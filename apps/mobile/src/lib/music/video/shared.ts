@@ -82,5 +82,3 @@ export const { errorKey, needsNewQuote, saysNothingOfPress } = errors;
 export interface MusicVideoTemplate { readonly id: string; readonly category: string; readonly mode: MusicVideoMode; readonly cuts: boolean; readonly captions: string | null }
 const templates = templateRules as unknown as { MUSIC_VIDEO_TEMPLATES: readonly MusicVideoTemplate[]; templateById(id: unknown): MusicVideoTemplate | null };
 export const { MUSIC_VIDEO_TEMPLATES, templateById } = templates;
-export type VideoResolution = '720p' | '1080p';
-export const RESOLUTIONS: readonly VideoResolution[] = ['720p', '1080p'];

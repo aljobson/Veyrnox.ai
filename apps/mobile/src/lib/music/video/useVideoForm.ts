@@ -6,7 +6,7 @@ import { getSong, listSongs } from '../client';
 import { asVideoError, readVideoSong } from './client';
 import { boughtWith, clearVideoDraft, markDraftPressed, pressedWith, loadVideoDraft, readVideoDraft, saveVideoDraft, type DraftSong, type VideoDraft } from './drafts';
 import { videoPressStore } from './pressStorage';
-import { buildStoryboard, partBounds, refitStoryboard, templateById, type Board, type MusicVideoMode, type MusicVideoTemplate, type Part, type VideoResolution } from './shared';
+import { buildStoryboard, partBounds, refitStoryboard, templateById, type Board, type MusicVideoMode, type MusicVideoTemplate, type Part } from './shared';
 import { plainT } from './text';
 import type { VideoError } from './types';
 import type { VideoAccount } from './useVideoAccount';
@@ -27,7 +27,6 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     const [lyricGuide, setLyricGuide] = useState(true);
     const [board, setBoard] = useState<Board | null>(null);
     const [templateId, setTemplateId] = useState<string | null>(null);
-    const [resolution, setResolution] = useState<VideoResolution>('720p');
     const [picking, setPicking] = useState<string | null>(null);
     const [songError, setSongError] = useState<VideoError | null>(null);
     const [last, setLast] = useState<DraftSong | null>(null);
@@ -57,7 +56,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             const nextMode = draft?.mvMode ?? 'story';
             const nextTemplate = templateById(draft?.templateId) ? draft!.templateId! : null;
             setMvMode(nextMode); setCharacter(draft?.character ?? ''); setLyricGuide(nextLyricGuide);
-            setTemplateId(nextTemplate); setResolution(draft?.resolution === '1080p' ? '1080p' : '720p');
+            setTemplateId(nextTemplate);
             setBoard(refit(next, nextPart, draft?.board ?? null, nextLyricGuide, nextMode, nextTemplate));
         } catch (reason) { if (asked.current === mine && !(automatic && refusedStartingSong(asVideoError(reason)))) setSongError(asVideoError(reason)); }
         finally { if (asked.current === mine) setPicking(null); }
@@ -105,10 +104,10 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     }, [account, api, choose, initialSong]);
 
     const draft = (): VideoDraft | null => (song && board
-        ? { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null }, part, lookId, look, mvMode, character, lyricGuide, board, templateId, resolution } : null);
+        ? { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null }, part, lookId, look, mvMode, character, lyricGuide, board, templateId } : null);
     useEffect(() => {
-        if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null }, part, lookId, look, mvMode, character, lyricGuide, board, templateId, resolution });
-    }, [account, song, part, lookId, look, mvMode, character, lyricGuide, board, templateId, resolution]);
+        if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null }, part, lookId, look, mvMode, character, lyricGuide, board, templateId });
+    }, [account, song, part, lookId, look, mvMode, character, lyricGuide, board, templateId]);
 
     const changePart = (patch: Partial<Part>) => {
         if (!song) return;
@@ -124,8 +123,8 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         setLyricGuide(value); setBoard(current => refit(song, part, current, value, mvMode, templateId));
     };
     const changeMode = (value: MusicVideoMode) => {
-        setMvMode(value);
-        if (song) setBoard(current => (current ? refit(song, part, current, lyricGuide, value, templateId) : current));
+        setTemplateId(null); setMvMode(value);
+        if (song) setBoard(current => (current ? refit(song, part, current, lyricGuide, value) : current));
     };
     // As on the site, a template replaces the mode, the look and every shot box (edited ones too). Its cut and caption
     // choices are not used: phones keep even cuts and no captions (ADR-0381).
@@ -135,10 +134,10 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         setBoard(refit(song, part, null, lyricGuide, tpl.mode, tpl.id));
     };
     return {
-        initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, look, mvMode, character, lyricGuide, board, templateId, resolution, picking, songError, choose, ready, draft, changePart: edit(changePart), setLook: edit(setLook), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide), applyTemplate: edit(applyTemplate), setResolution: edit(setResolution),
+        initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, look, mvMode, character, lyricGuide, board, templateId, picking, songError, choose, ready, draft, changePart: edit(changePart), setLook: edit((value: string) => { setTemplateId(null); setLook(value); }), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide), applyTemplate: edit(applyTemplate),
         retrySong: last && songError && ![404, 422].includes(songError.status ?? 0) && songError.code !== 'song_too_short' ? () => void choose(last) : undefined,
         markPressed: async (quoteId: string) => { const now = draft(); if (now) await markDraftPressed(account, now, quoteId); },
-        chooseLook: edit((id: string) => { setLookId(id); setLook(plainT(`app.music.video.look.${id}.text`)); }),
+        chooseLook: edit((id: string) => { setTemplateId(null); setLookId(id); setLook(plainT(`app.music.video.look.${id}.text`)); }),
         editShot: edit((index: number, text: string) => setBoard(current => (current
             ? { shots: current.shots.map((shot, i) => (i === index ? text : shot)), edited: current.edited.map((e, i) => (i === index ? true : e)) } : current))),
         changeSong: () => { edited.current = false; setInitialSongList(undefined); asked.current += 1; setPicking(null); setSong(null); setSongError(null); },

@@ -577,7 +577,6 @@ const es = {
     'app.music.video.frame.line': 'Ambiente del verso “{line}”. Sin palabras en pantalla.',
     'app.music.video.frame.sing': 'Quien canta interpreta “{line}” a cámara, con la cara visible. Sin palabras en pantalla.',
     'app.music.video.frame.singOpen': 'Quien canta actúa a cámara, con la cara visible.',
-    'app.music.video.output.quality': 'Calidad de renderizado',
     'app.music.video.templates.title': 'Plantillas',
     'app.music.video.templates.help': 'Una plantilla rellena el modo, el estilo y cada plano. No gasta créditos; cambia lo que quieras después.',
     'app.music.video.template.spotlight.name': 'Foco',

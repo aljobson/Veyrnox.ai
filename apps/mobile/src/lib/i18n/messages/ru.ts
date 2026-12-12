@@ -577,7 +577,6 @@ const ru = {
     'app.music.video.frame.line': 'Настроение строки «{line}». Без слов на экране.',
     'app.music.video.frame.sing': 'Исполнитель поёт «{line}» в камеру, лицо видно. Без слов на экране.',
     'app.music.video.frame.singOpen': 'Исполнитель поёт в камеру, лицо видно.',
-    'app.music.video.output.quality': 'Качество рендера',
     'app.music.video.templates.title': 'Шаблоны',
     'app.music.video.templates.help': 'Шаблон заполняет режим, стиль и каждый кадр. Кредиты не тратятся; потом можно изменить всё.',
     'app.music.video.template.spotlight.name': 'Прожектор',

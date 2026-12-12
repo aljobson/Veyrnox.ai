@@ -577,7 +577,6 @@ const ja = {
     'app.music.video.frame.line': '歌詞「{line}」の雰囲気。画面に文字は出さない。',
     'app.music.video.frame.sing': '歌い手がカメラに向かって「{line}」を歌う。顔が見える。画面に文字は出さない。',
     'app.music.video.frame.singOpen': '歌い手がカメラに向かって歌う。顔が見える。',
-    'app.music.video.output.quality': 'レンダー品質',
     'app.music.video.templates.title': 'テンプレート',
     'app.music.video.templates.help': 'テンプレートはモード、ルック、各ショットを入力します。クレジットは使いません。あとで自由に変更できます。',
     'app.music.video.template.spotlight.name': 'スポットライト',

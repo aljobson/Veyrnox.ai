@@ -577,7 +577,6 @@ const zh = {
     'app.music.video.frame.line': '歌词“{line}”的氛围。画面上不出现文字。',
     'app.music.video.frame.sing': '歌手面对镜头演唱“{line}”，脸部清晰可见。画面上不出现文字。',
     'app.music.video.frame.singOpen': '歌手面对镜头演唱，脸部清晰可见。',
-    'app.music.video.output.quality': '渲染质量',
     'app.music.video.templates.title': '模板',
     'app.music.video.templates.help': '模板会填好模式、风格和每个镜头。不会消耗积分；之后可以随意修改。',
     'app.music.video.template.spotlight.name': '聚光灯',

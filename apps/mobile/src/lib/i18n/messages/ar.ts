@@ -577,7 +577,6 @@ const ar = {
     'app.music.video.frame.line': 'أجواء السطر «{line}». بلا كلمات على الشاشة.',
     'app.music.video.frame.sing': 'المغني يغني «{line}» أمام الكاميرا والوجه ظاهر. بلا كلمات على الشاشة.',
     'app.music.video.frame.singOpen': 'المغني يؤدي أمام الكاميرا والوجه ظاهر.',
-    'app.music.video.output.quality': 'جودة التصيير',
     'app.music.video.templates.title': 'القوالب',
     'app.music.video.templates.help': 'يملأ القالب الوضع والمظهر وكل لقطة. لا يستهلك أي رصيد؛ غيّر ما تشاء بعد ذلك.',
     'app.music.video.template.spotlight.name': 'بقعة ضوء',

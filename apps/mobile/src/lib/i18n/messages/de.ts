@@ -577,7 +577,6 @@ const de = {
     'app.music.video.frame.line': 'Stimmung der Zeile „{line}“. Keine Wörter im Bild.',
     'app.music.video.frame.sing': 'Die Sängerin oder der Sänger singt „{line}“ in die Kamera, Gesicht sichtbar. Keine Wörter im Bild.',
     'app.music.video.frame.singOpen': 'Die Sängerin oder der Sänger singt in die Kamera, Gesicht sichtbar.',
-    'app.music.video.output.quality': 'Renderqualität',
     'app.music.video.templates.title': 'Vorlagen',
     'app.music.video.templates.help': 'Eine Vorlage füllt Modus, Look und jede Einstellung aus. Sie kostet keine Credits; danach kannst du alles ändern.',
     'app.music.video.template.spotlight.name': 'Spotlight',

@@ -31,24 +31,20 @@ The phone gets the list, the form and the page of music video, and its Library s
 - Chosen: a failed ordinary editor export that is opened by a notification or link says that it could not check what was refunded when the look-up cannot finish (no answer, 12 seconds, or 500 videos read). The job record alone cannot tell it from a music video's join, where that claim would be wrong.
 - No waveform, and the part is chosen with sliders.
 
-## Amendment: templates and render quality on the phone (2026-12-11)
+## Amendment: templates on the phone (2026-12-11)
 
-The phone's More sheet gets the site's eight templates and a 720p / 1080p "Render quality" choice. Client only: no
-server, database, flag or price change.
+The phone's More sheet gets the site's eight templates. Client only: no server, database, flag or price change.
 
 - **Templates are imported, not copied.** `shared.ts` imports `app/veyrnox/_lib/music/video/templates.mjs`. A template
   sets the mode, the look and every shot box (edited ones too) through the shared `buildStoryboard(..., templateId)`,
   as the site's `chooseTemplate` does. Its `cuts` and `captions` fields are **not used**: phones still keep even cuts
   and no captions (ADR-0381), and a phone never sends `cuts_ms`, `captions` or `caption_style`. A test pins the exact
-  keys of the quote body: `version_id, start_ms, length_seconds, aspect, look, shots, resolution`; never a price.
-- **Render quality.** The quote always carries `resolution` (`720p` by default). The server validates it, keeps it on
-  the quote and on redo, and prices it; today both qualities cost the same (0661), and the form shows whatever the
-  server quotes. A change of quality, like any other change, drops the current quote. Whether 1080p survives the
-  lip-sync pass is checked on staging before release; if not, the choice is removed.
-- **Drafts** keep `templateId` and `resolution` (optional; an older draft loads with no template and 720p). They join
-  the form's fingerprint only when not the defaults, so a form an older app sent still matches its quote.
-- **Wording** comes from the site's catalog: the template keys and `app.music.video.output.quality` are shared keys. The
-  phone's English for that key said "720p"; it now means "Render quality", as on the site.
+  keys of the quote body: `version_id, start_ms, length_seconds, aspect, look, shots`; never a price.
+- **Drafts** keep `templateId` (optional; an older draft loads with no template). It joins the form's fingerprint only
+  when set, so a form an older app sent still matches its quote.
+- **Render quality stays fixed at 720p.** The proposed 1080p choice was removed because final-after-lip-sync 1080p
+  output was not proved on staging. The phone therefore keeps its existing 720p output label and quote contract.
+- **Wording** for templates comes from the site's catalog.
 
 The status line above ("off by default") is out of date for production: `wrangler.jsonc` has had `musicVideo` on
 since 2026-12-03. The live value was not read for this change.

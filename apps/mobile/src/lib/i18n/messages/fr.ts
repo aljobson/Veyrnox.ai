@@ -577,7 +577,6 @@ const fr = {
     'app.music.video.frame.line': 'Ambiance du vers « {line} ». Aucun mot à l’écran.',
     'app.music.video.frame.sing': 'L’artiste chante « {line} » face caméra, visage visible. Aucun mot à l’écran.',
     'app.music.video.frame.singOpen': 'L’artiste chante face caméra, visage visible.',
-    'app.music.video.output.quality': 'Qualité du rendu',
     'app.music.video.templates.title': 'Modèles',
     'app.music.video.templates.help': 'Un modèle remplit le mode, le style et chaque plan. Il ne dépense aucun crédit ; modifiez tout ensuite.',
     'app.music.video.template.spotlight.name': 'Projecteur',

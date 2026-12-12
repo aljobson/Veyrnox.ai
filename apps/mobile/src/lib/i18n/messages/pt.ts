@@ -577,7 +577,6 @@ const pt = {
     'app.music.video.frame.line': 'Clima do verso “{line}”. Sem palavras na tela.',
     'app.music.video.frame.sing': 'Quem canta interpreta “{line}” para a câmera, com o rosto visível. Sem palavras na tela.',
     'app.music.video.frame.singOpen': 'Quem canta se apresenta para a câmera, com o rosto visível.',
-    'app.music.video.output.quality': 'Qualidade de renderização',
     'app.music.video.templates.title': 'Modelos',
     'app.music.video.templates.help': 'Um modelo preenche o modo, o visual e cada plano. Não gasta créditos; muda o que quiseres depois.',
     'app.music.video.template.spotlight.name': 'Holofote',

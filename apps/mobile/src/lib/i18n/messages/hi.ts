@@ -577,7 +577,6 @@ const hi = {
     'app.music.video.frame.line': '“{line}” पंक्ति का मूड। स्क्रीन पर कोई शब्द नहीं।',
     'app.music.video.frame.sing': 'गायक कैमरे की ओर “{line}” गाता है, चेहरा दिखता है। स्क्रीन पर कोई शब्द नहीं।',
     'app.music.video.frame.singOpen': 'गायक कैमरे की ओर गाता है, चेहरा दिखता है।',
-    'app.music.video.output.quality': 'रेंडर गुणवत्ता',
     'app.music.video.templates.title': 'टेम्पलेट',
     'app.music.video.templates.help': 'टेम्पलेट मोड, लुक और हर शॉट भर देता है। इसमें क्रेडिट खर्च नहीं होते; बाद में कुछ भी बदलें।',
     'app.music.video.template.spotlight.name': 'स्पॉटलाइट',

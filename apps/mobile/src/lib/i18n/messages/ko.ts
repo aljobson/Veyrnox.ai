@@ -577,7 +577,6 @@ const ko = {
     'app.music.video.frame.line': '가사 “{line}”의 분위기. 화면에 글자 없음.',
     'app.music.video.frame.sing': '가수가 카메라를 보며 “{line}”을 부른다. 얼굴이 보인다. 화면에 글자 없음.',
     'app.music.video.frame.singOpen': '가수가 카메라를 보며 노래한다. 얼굴이 보인다.',
-    'app.music.video.output.quality': '렌더 품질',
     'app.music.video.templates.title': '템플릿',
     'app.music.video.templates.help': '템플릿은 모드, 룩, 모든 숏을 채웁니다. 크레딧은 쓰지 않으며 이후 무엇이든 바꿀 수 있습니다.',
     'app.music.video.template.spotlight.name': '스포트라이트',
