@@ -35,8 +35,7 @@ export default function Calendar() {
     const date=useSyncExternalStore(noSubscription,today,noAccount);
     return <><AppNav/><Main className="max-w-[1100px] mx-auto px-4 sm:px-8 py-10">
         <Link href="/app/publish" className="text-sm text-vx-accent underline"><BrandName>Veyrnox.ai Publish</BrandName></Link>
-        <h1 data-testid="publish-calendar-title" className="text-3xl font-black mt-3 mb-2">{t("label.Publishing calendar")}</h1>
-        <p className="text-sm text-vx-fg-muted mb-4">{t("app.publish.calendar.intro")}</p>
+        <h1 data-testid="publish-calendar-title" className="text-3xl font-black mt-3 mb-4">{t("label.Publishing calendar")}</h1>
         {account && <BrandSwitcher />}
         {account&&date?<CalendarControls key={account} today={date}/>:<p className="text-sm">{t("app.publish.calendar.signIn")}{' '}<button type="button" className={button} onClick={()=>window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button></p>}
     </Main></>;

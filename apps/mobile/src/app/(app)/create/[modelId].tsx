@@ -4,6 +4,7 @@ import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip
 import { OptionSheet } from '../../../components/create/OptionSheet';
 import { AttachSheet, SourceTiles } from '../../../components/create/AttachSheet';
 import { ComposerStatus } from '../../../components/create/ComposerStatus';
+import { useIsOffline } from '../../../components/OfflineBanner';
 import { readAccountDestinationAspect } from '../../../lib/firstProfileStore';
 import { useOwnerProofCreate } from '../../../lib/useOwnerProofCreate'; import { SmartCutShapeHint, SmartCutShapeSession } from '../../../components/create/SmartCutShapeHint';
 import { useTemplateContract } from '../../../lib/useTemplateContract'; import { internalModelId } from '../../../lib/publicModelIds';
@@ -244,7 +245,7 @@ export default function CreateWithModel() {
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []));
     const discardDraft = () => {
         editDraft(() => setPrompt(''));
-        setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '' }));
+        setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '', loop: false }));
         setCameraOn(false);
         setCharacterOn(false);
         setCharacter({});
@@ -254,8 +255,10 @@ export default function CreateWithModel() {
         clearDraft(undefined, session.user ?? undefined, sceneServices.current.api, () => session.current() && decision(), draftForm.current).catch(() => undefined);
     };
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
+    const offline = useIsOffline();
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
     const isVideo = kindOf(model.modality) === 'video';
+    const facelessSoundRun = recipe === 'faceless-reel' && (followup ?? handedSources?.followup) === 'generated-sound' && model.id === 'wan-2.5-kie';
     const options = optionsFor(model), tier = resolveTier(options, opts.tier);
     const unit = swapScene?.credits ?? estimateCredits(model, duration, tier);
     const n = imageCount(model, opts.count);
@@ -271,7 +274,7 @@ export default function CreateWithModel() {
     const text_ = textInput(model);
     const promptTooLong = !!text_ && text.length > text_.max;
     const contract = swapScene ? null : loadedContract; const contractMissing = !swapScene && !!templateRouteContract(template?.id) && !contract;
-    const photoContract =  !cameraOn && !characterOn && fidelityTemplateId(contract, templateBoundPrompt(contract, text, modelId, contract?.slotCount || 1), modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier }), duration_seconds: isVideo ? duration : null }) ? contract : null;
+    const photoContract =  !cameraOn && !characterOn && fidelityTemplateId(contract, templateBoundPrompt(contract, text, modelId, contract?.slotCount || 1), modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), duration_seconds: isVideo ? duration : null }) ? contract : null;
     const boundCount = contract?.class === 'bound' && modelId === contract.modelId ? contract.slotCount || 0 : 0; const photosUnavailable = contract?.class === 'bound' && modelId === contract.modelId && templatePhotosUnavailable(contract, model?.capabilities?.media);
     const slots = slotsFor(model, swapScene).filter(slot => !photoContract || slot.slot === 'image' || references.some(ref => ref.slot === slot.slot)).map(slot => photoContract ? { ...slot, maxFiles: Math.min(slot.maxFiles ?? 1, photoContract.slotCount || 1), minSide: Math.max(slot.minSide || 0, photoContract.minPhotoDimension) } : slot);
     const waiting = attaching || Object.values(sending).some(Boolean);
@@ -291,7 +294,7 @@ export default function CreateWithModel() {
     const hasReference = references.length > 0 || !!startFile;
     const ready = !contractMissing && !photosUnavailable && (!boundCount || references.length === boundCount) && !fidelityBlocked(contract, template ? text : '') && (!photoContract || (references.length <= photoContract.requiredReferences.imageMax && references.every(ref => ref.slot === 'image'))) && (!swapScene || (references.length === swapScene.people && references.every(ref => ref.slot === 'image'))) && !waiting && !promptTooLong && slots.every(slot => (!slot.required || references.some(ref => ref.slot === slot.slot)) && references.filter(ref => ref.slot === slot.slot).length <= (slot.maxFiles ?? 1)) && (!promptRequired(model) || !!text.trim()) && !seedIsInvalid(opts.seed) && !voiceIsMissing(options, opts.voice) && !audioLengthInvalid(options, opts.audioSeconds);
     const requestPrompt = !cameraOn && !characterOn ? templateBoundPrompt(contract, text, modelId, references.length) : text;
-    let request: SubmitRequest = { analyticsKind: kindOf(model.modality), modelId: model.id, swap: swapScene?.id, prompt: requestPrompt, templateId: prompt === contract?.sourcePrompt && !cameraOn && !characterOn && (contract?.class !== 'bound' || references.length === contract.slotCount) ? fidelityTemplateId(contract, requestPrompt, modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier }), duration_seconds: !swapScene && isVideo ? duration : null }) : undefined, confirmedCredits: unit, durationSeconds: !swapScene && isVideo ? duration : null, references, sourceRights: hasReference ? true : undefined, textKey: text_?.key, extraInputs: settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier }), preset: !swapScene && templatePreset ? template?.id ?? undefined : undefined };
+    let request: SubmitRequest = { analyticsKind: kindOf(model.modality), modelId: model.id, swap: swapScene?.id, prompt: requestPrompt, templateId: prompt === contract?.sourcePrompt && !cameraOn && !characterOn && (contract?.class !== 'bound' || references.length === contract.slotCount) ? fidelityTemplateId(contract, requestPrompt, modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), duration_seconds: !swapScene && isVideo ? duration : null }) : undefined, confirmedCredits: unit, durationSeconds: !swapScene && isVideo ? duration : null, references, sourceRights: hasReference ? true : undefined, textKey: text_?.key, extraInputs: settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), preset: !swapScene && templatePreset ? template?.id ?? undefined : undefined };
     if (request.templateId && typeof request.extraInputs?.negative_prompt === 'string') request = { ...request, extraInputs: { ...request.extraInputs, negative_prompt: request.extraInputs.negative_prompt.trimEnd() } };
     const templatePromptHidden = !!template && isVideo && !swapScene && typeof presetPrompt === 'string' && prompt === presetPrompt && revealedPrompt !== presetPrompt; const signature = generationSignature(request, n);
     const revealTemplatePrompt = async () => { const id = placeholderTemplateId(prompt); if (id) { setRevealing('loading'); const full = await fetchPrivatePrompt(api, id); if (!full) { setRevealing('error'); return; } setRecoveredPrompt(full.own); setPrompt(full.own); } setRevealing('idle'); setRevealedPrompt(prompt); }; // private template: Edit prompt reads the words (ADR-0351 am. 23)
@@ -325,7 +328,7 @@ export default function CreateWithModel() {
             if (!current()) return;
             clearDraft(undefined, owner, sceneServices.current.api, current, draftForm.current).catch(() => undefined);
             // A single Faceless Reel clip still opens its job page, where the sound step is offered (ADR-0279).
-            const facelessSound = recipe === 'faceless-reel' && (followup ?? handedSources?.followup) === 'generated-sound' && model.id === 'wan-2.5-kie' && duration !== null && duration <= 8;
+            const facelessSound = facelessSoundRun && duration !== null && duration <= 8;
             if (run.count === 1 && firstId && facelessSound) router.replace({ pathname: '/job/[id]', params: { id: firstId, followup: 'faceless-sound' } });
             else setComplete(true);
         } catch (err) {
@@ -385,6 +388,8 @@ export default function CreateWithModel() {
                                 initialReady={references.some(ref => ref.slot === s.slot)}
                                 hint={s.slot === 'image' && model.id === 'seedance-2.0-reference' ? t('app.create.referenceLikenessNotice') : s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined}
                             /></View> }));
+    // Generated sound takes clips up to 8 seconds; a longer Faceless Reel run says so before it is made (web parity).
+    const soundPassTooLong = facelessSoundRun && !results && duration !== null && duration > 8;
     const optionProps = { options, values: opts, showCount: takesImageCount(model), resolution, audio, tier, onChange: (value: OptionValues) => editDraft(() => setOpts(value)) };
     const footer = <>
                     <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />
@@ -424,16 +429,20 @@ export default function CreateWithModel() {
             {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
+                offline ? { text: t('net.offlineAction'), testID: 'create-offline' } : null,
                 promptTooLong && text_ ? { text: t(text_.key === 'topic' ? 'public.TemplateRecipe.topicTooLong' : text_.max < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: text.length, max: text_.max }), danger: true } : null,
                 missing > 0 ? { text: plural('create.short', missing, { have: String(balance ?? 0), need: String(payable) }), action: <Button variant="tertiary" label={t('lowBalance.buy')} onPress={async () => { await flushDraft(); router.push('/credits'); }} /> } : null,
                 unsupportedProofSource ? { text: t('form.err.sourceMismatch'), danger: true, action: <Button variant="tertiary" label={t('chat.attach.removeN', { n: 1 })} onPress={removeProofImage} /> } : null,
                 photosUnavailable ? { text: t('presets.fidelity.photosUnavailable'), danger: true } : null,
                 contractMissing ? { text: t('presets.couldnotloadtemplatesCheckyourconnection'), action: contractLoading ? <ActivityIndicator /> : <Button variant="tertiary" label={t('recovery.retry')} onPress={retryContract} /> } : null,
                 fidelityBlocked(contract, template ? text : '') ? { text: t('public.TemplateRecipe.sourceVideoUnsupported'), danger: true } : null,
+                // m3c F1: the sound-pass note is a notice, so it sits after everything that blocks Generate.
+                soundPassTooLong ? { text: t('facelessReel.soundPassDuration'), testID: 'create-sound-pass-duration' } : null,
                 // Why the model changed outranks the general template notices.
                 note ? { text: note } : null,
-                template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') } : null,
-                template && !fidelityBlocked(contract, text) && !request.templateId ? { text: t('presets.fidelity.previewNotice') } : null,
+                // One template notice at most: a changed model already says the result will differ.
+                template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') }
+                    : template && !fidelityBlocked(contract, text) && !request.templateId ? { text: t('presets.fidelity.previewNotice') } : null,
                 contract && !boundCount ? { text: t(contract.photoGuidance) } : null,
                 startId && takesStartImage ? { text: startProblem ?? t('oddlings.animate.startNote') } : null,
                 restored ? { text: t('opt.draftRestored'), action: <Button variant="tertiary" label={t('opt.draftClear')} onPress={discardDraft} /> } : null,

@@ -40,7 +40,6 @@ export function MediaCanvas({ kind, media }) {
           <Icon name={kind === 'video' ? 'play' : kind === 'audio' ? 'music' : 'image'} size={24} />
         </div>
         <h1 className="vx-display mt-5 text-[32px]">{t("app.chat.media.create",{kind:label})}</h1>
-        <p className="mt-2 max-w-xl text-vx-fg-muted">{t("app.chat.media.help")}</p>
       </div>
     );
   }

@@ -44,8 +44,7 @@ export default function BrandKitPage() {
   return <>
     <AppNav active="brandKit" />
     <Main className="mx-auto max-w-3xl px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-3xl font-black sm:text-4xl">{t('app.editor.rail.brand')}</h1>
-      <p className="mt-3 mb-6 max-w-lg text-sm text-vx-fg-muted">{t('app.brandKit.page.intro')}</p>
+      <h1 className="mb-6 text-3xl font-black sm:text-4xl">{t('app.editor.rail.brand')}</h1>
       {signedOut && <div className="space-y-3 text-sm">
         <p>{t('app.brandKit.page.signIn')}</p>
         <Button type="button" className="min-h-11" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_in' } }))}>{t('oauth.signIn')}</Button>

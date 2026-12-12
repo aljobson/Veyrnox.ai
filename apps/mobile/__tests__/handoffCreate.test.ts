@@ -43,6 +43,24 @@ test('a model switch keeps the frame choice for models that take one, and drops 
     expect(acceptedSettings(model, { ...snapshot, frame: '9:16' }).frame).toBeUndefined();
     expect(read(createHandoff(kling, carry, { ...snapshot, frame: '1:1' }, refs)).settings?.frame).toBe('1:1');
 });
+// Seamless loop: every settings handoff rebuilds the form choices, so the switch has to be carried on purpose.
+const loopVideo = (id: string, loop: boolean): CatalogModel => ({ ...model, id, capabilities: { inputs: { prompt: { max: 2000 }, ...(loop ? { loop: { type: 'bool' } } : {}) } } as CatalogModel['capabilities'] });
+const loopOn: FormSnapshot = { ...snapshot, opts: { ...snapshot.opts, loop: true } };
+test('Seamless loop stays on when a submitted job is reopened', async () => {
+    const looping = loopVideo('loop-video', true);
+    jest.mocked(fetchCatalog).mockResolvedValue([looping]);
+    await rememberSubmitted('loop-job', { modelId: looping.id, prompt: 'Waves', durationSeconds: 5, confirmedCredits: 3 }, { prompt: 'Waves' }, loopOn);
+    const href = await submittedHref(api, 'loop-job', looping.id, () => true);
+    expect(read(href as ReturnType<typeof createHandoff>).settings?.opts.loop).toBe(true);
+});
+test('a model switch keeps Seamless loop on for a model that takes it, and drops it for one that does not', () => {
+    expect(read(createHandoff(loopVideo('other-loop', true), carry, loopOn, [])).settings?.opts.loop).toBe(true);
+    expect(read(createHandoff(loopVideo('no-loop', false), carry, loopOn, [])).settings?.opts).not.toHaveProperty('loop');
+});
+test('a snapshot saved before Seamless loop existed reads as off', () => {
+    expect(snapshot.opts).not.toHaveProperty('loop');
+    expect(acceptedSettings(loopVideo('loop-video', true), snapshot).opts.loop).toBe(false);
+});
 test.each([false, true])('P2: attaching with model change=%s preserves a settings snapshot and Faceless sound continuation', changed => {
     const target = changed ? { ...model, id: 'different', modality: 'text-to-image' } : model;
     const href = createHandoff(target, carry, snapshot, [...refs, refs[0], { slot: 'image', origin: 'upload', key: 'new-file' }], { followup: 'generated-sound' });

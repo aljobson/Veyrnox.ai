@@ -9317,5 +9317,8 @@ export default {
   "app.music.songTool.extend": "Estender",
   "app.music.songTool.cover": "Cover",
   "app.music.songTool.mashup": "Mashup",
-  "app.music.songTool.sample": "Sample"
+  "app.music.songTool.sample": "Sample",
+  "opt.loop": "Loop contínuo",
+  "opt.loopHelp": "Une o final ao início para reprodução em loop. O BPM e o tom continuam a fazer parte da descrição escrita, não são controles garantidos.",
+  "facelessReel.soundPassDuration": "O som gerado aceita vídeos de até 8 segundos. Crie um reel de 5 segundos ou conclua o download mais longo separadamente."
 } as const;

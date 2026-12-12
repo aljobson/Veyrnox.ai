@@ -71,6 +71,7 @@ export const NAVIGATION_MENU_LABELS = [
     'Create',
     'Tools',
     'Creative tools',
+    'Music Studio',
     'Smart Cut',
     'Editor',
     'Publish',
@@ -85,7 +86,7 @@ export const NAVIGATION_MENU_LABELS = [
 /** The same drawer with EXPO_PUBLIC_SHARED_NAV_ENABLED (ADR-0380 phase 7), in order, after Home. */
 export const SHARED_NAVIGATION_MENU_LABELS = [
     'Create', 'Editor', 'Library',
-    'Publish', 'Creative tools', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help',
+    'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help',
 ] as const;
 
 export const LANDSCAPE_ORIENTATIONS = ['landscape-left', 'landscape-right'] as const;

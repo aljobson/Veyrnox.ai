@@ -11,7 +11,6 @@ export default function HelpGuides() {
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
             <Stack.Screen options={{ title: t('helpGuides.title') }} />
             <Text style={styles.heading} accessibilityRole="header">{t('helpGuides.title')}</Text>
-            <Text style={styles.note}>{t('helpGuides.lead')}</Text>
             {HELP_GUIDES.map((guide, index) => (
                 <VividCard
                     key={guide.id}
@@ -33,5 +32,4 @@ const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     content: { padding: 16, paddingBottom: 16 + LIST_END_PADDING, gap: 16 },
     heading: { color: colors.text, fontFamily: fonts.display, fontSize: 24 },
-    note: { color: colors.muted, fontSize: 15, lineHeight: 22 },
 });

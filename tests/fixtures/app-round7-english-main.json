@@ -259,7 +259,7 @@
   },
   {
     "area": "captions",
-    "text": "Import timed subtitles or write captions. Text and timing remain editable.Import SRT, VTT, ASS or LRCTimestamped VTT and enhanced LRC retain word timing. ASS retains text and cue timing; its style tags use your editor style.Add manual captionExport SRTExport VTTStyle all captions0:01.0 — 0:03.0User caption unchangedStart of caption captionDuration of caption captionRemove captionCut this range",
+    "text": "Import SRT, VTT, ASS or LRCTimestamped VTT and enhanced LRC retain word timing. ASS retains text and cue timing; its style tags use your editor style.Add manual captionExport SRTExport VTTStyle all captions0:01.0 — 0:03.0User caption unchangedStart of caption captionDuration of caption captionRemove captionCut this range",
     "labels": [
       "aria-label=\"Captions and transcript\"",
       "aria-label=\"Import captions\"",
@@ -435,12 +435,12 @@
   },
   {
     "area": "statement",
-    "text": "Credit statementAll credit movements on your account, across devices. Charges and refunds appear separately.Your statement is unavailable. Try again",
+    "text": "Credit statementYour statement is unavailable. Try again",
     "labels": []
   },
   {
     "area": "statement",
-    "text": "Credit statementAll credit movements on your account, across devices. Charges and refunds appear separately.Welcome credits01/10/2026, 12:00:00+1,234 crGeneration01/10/2026, 12:00:00+1,234 crGeneration refund01/10/2026, 12:00:00+1,234 crCredit adjustment01/10/2026, 12:00:00+1,234 crLoad older movements",
+    "text": "Credit statementWelcome credits01/10/2026, 12:00:00+1,234 crGeneration01/10/2026, 12:00:00+1,234 crGeneration refund01/10/2026, 12:00:00+1,234 crCredit adjustment01/10/2026, 12:00:00+1,234 crLoad older movements",
     "labels": []
   },
   {
@@ -501,7 +501,7 @@
   },
   {
     "area": "oddling",
-    "text": "ODDLING CATALOGPick it, see it.Change anything, anytime, like a character creator. Every choice updates the real generation prompt.Hairuser-hairOutfitAnyBodyAnyA simple preview. The final picture is made by AI from these choices.1 chosenClear allWhoBodySkinHead &amp; faceEyesHair1ClothesHats &amp; extrasLimbsFinishKind of character, age and heritage",
+    "text": "ODDLING CATALOGPick it, see it.Hairuser-hairOutfitAnyBodyAnyA simple preview. The final picture is made by AI from these choices.1 chosenClear allWhoBodySkinHead &amp; faceEyesHair1ClothesHats &amp; extrasLimbsFinishKind of character, age and heritage",
     "labels": [
       "aria-label=\"Oddling catalog\"",
       "aria-label=\"Preview figure of your Oddling\"",

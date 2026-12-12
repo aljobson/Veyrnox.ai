@@ -101,7 +101,7 @@ export default function ContactImport() {
     if (done !== null) return <View style={s.screen}><Text accessibilityLiveRegion="polite">{t('publishOps.import.done', { count: done })}</Text><Button label={t('common.back')} onPress={() => router.back()} /></View>;
     return <KeyboardScreen><KeyboardFormScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled" accessibilityState={{ busy }}>
         <Stack.Screen options={{ title: t('publishOps.import.title') }} />
-        <Text accessibilityRole="header">{t('publishOps.import.title')}</Text><Text tone="secondary">{t('publishOps.import.help')}</Text>
+        <Text accessibilityRole="header">{t('publishOps.import.title')}</Text>
         <View pointerEvents={busy ? 'none' : 'auto'} accessibilityState={{ disabled: busy }} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}>
             <SegmentedControl value={mode} onChange={next => { if (!running.current) { setMode(next); setError(null); } }} options={[{ value: 'manual', label: t('publishOps.import.manual') }, { value: 'csv', label: t('publishOps.import.csv') }]} />
         </View>

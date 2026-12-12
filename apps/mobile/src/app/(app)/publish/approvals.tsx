@@ -46,7 +46,7 @@ export default function Approvals() {
                     keyExtractor={(r) => r.id}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
                     contentContainerStyle={{ paddingBottom: LIST_END_PADDING }}
-                    ListHeaderComponent={<View><Text style={styles.intro}>{t('approvals.intro')}</Text><Pressable accessibilityRole="button" style={[styles.ask, touchTarget]} onPress={() => router.push('/publish/approval-new')}><Text style={styles.askText}>{t('approvals.new')}</Text></Pressable></View>}
+                    ListHeaderComponent={<View><Pressable accessibilityRole="button" style={[styles.ask, touchTarget]} onPress={() => router.push('/publish/approval-new')}><Text style={styles.askText}>{t('approvals.new')}</Text></Pressable></View>}
                     ListEmptyComponent={<Text style={styles.muted}>{t('approvals.none')}</Text>}
                     renderItem={({ item }) => (
                         <View style={styles.card} accessible accessibilityLabel={rawText(`${approvalStatusLabel(item.status)}. ${item.text}`)}>
@@ -70,7 +70,6 @@ export default function Approvals() {
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 16 },
-    intro: { color: colors.body, paddingVertical: 14 },
     card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 6, marginBottom: 12 },
     status: { color: colors.accent, fontWeight: '600' },
     bad: { color: colors.danger },

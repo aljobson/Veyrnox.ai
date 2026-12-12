@@ -433,8 +433,274 @@ describe('custom draft autosave (gap 5)', () => {
     });
 
     test('simple mode never autosaves', async () => {
+        await flow.flushAutosave(); request.mockClear(); // the custom words are already saved
         flow.edit({ mode: 'simple' }); flow.edit({ prompt: 'piano', title: 'Night' }); await wait(5000);
         expect(puts()).toHaveLength(0);
+    });
+
+    // Leaving custom mode: the words typed there are still owed a save, and nothing typed in simple mode is.
+    const leave = () => flow.edit({ mode: 'simple', prompt: flow.snapshot().input.prompt, styles: flow.snapshot().input.styles });
+    const enter = () => flow.edit({ mode: 'custom', prompt: flow.snapshot().input.prompt, styles: flow.snapshot().input.styles });
+
+    test('leaving custom mode inside the pause saves the custom words once, with the custom model', async () => {
+        flow.edit({ lyrics: 'last words' }); await wait(100);
+        leave(); await wait(0);
+        expect(puts()).toHaveLength(1);
+        expect(body(0)).toMatchObject({ lyrics: 'last words', styles: custom.styles, title: custom.title, model_id: custom.model_id, revision: draft.revision });
+        await wait(5000); await flow.flushAutosave();
+        expect(puts()).toHaveLength(1);
+        expect(flow.snapshot().input.mode).toBe('simple');
+    });
+
+    test('leaving with nothing unsaved sends nothing', async () => {
+        flow.edit({ lyrics: 'kept' }); await wait(650); expect(puts()).toHaveLength(1);
+        leave(); await wait(5000); await flow.flushAutosave();
+        expect(puts()).toHaveLength(1);
+    });
+
+    test('leaving while an earlier save runs saves the newer words next, with the new revision', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650);
+        flow.edit({ lyrics: 'two' }); leave(); await wait(2000);
+        expect(puts()).toHaveLength(1);
+        held.resolve(undefined); await wait(0);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'two', revision: draft.revision + 1 });
+        await wait(5000); expect(puts()).toHaveLength(2);
+    });
+
+    test('leaving while a review save runs saves the newer words after it', async () => {
+        const held = holdNextPut();
+        const review = flow.review(); await wait(0);
+        flow.edit({ lyrics: 'typed during review' }); leave();
+        expect(puts()).toHaveLength(1);
+        held.resolve(undefined); await review; await wait(0);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'typed during review', revision: draft.revision + 1 });
+    });
+
+    test.each(['network', 'contract_stale'])('leaving while a review save runs and fails with %s still saves its words', async code => {
+        let reject!: (error: unknown) => void;
+        request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+        const review = flow.review(); await wait(0); leave();
+        reject(new ApiError(code === 'network' ? 0 : 409, code)); await review; await wait(0);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: custom.lyrics, title: custom.title, revision: draft.revision });
+        expect(flow.snapshot()).toMatchObject({ error: null, input: { mode: 'simple' } });
+        expect(request.mock.calls.filter(([path]) => path.endsWith('/generation-quotes'))).toHaveLength(0);
+    });
+
+    test('leaving while a review refreshes a stale contract keeps the words and never overwrites newer ones', async () => {
+        const newer = { ...draft, revision: 9, lyrics: 'newer on another phone' }, held = deferred();
+        const base = request.getMockImplementation()!;
+        request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (!path.endsWith('/drafts/custom')) return base(path, init);
+            if (!init) { await held.promise; return { draft: newer }; }
+            throw new ApiError(409, 'contract_stale');
+        });
+        const review = flow.review(); await wait(0);
+        flow.edit({ lyrics: 'typed last' }); leave();
+        held.resolve(undefined); await review; await wait(5000);
+        expect(puts().every(([, init]) => JSON.parse(init.body).revision === draft.revision)).toBe(true);
+        enter();
+        expect(flow.snapshot()).toMatchObject({ conflict: newer, input: { lyrics: 'typed last' } });
+    });
+
+    test('words typed before the draft loads are not written blind after leaving; they return to the form', async () => {
+        flow.dispose(); flow = makeFlow(); await flow.load(); flow.edit({ mode: 'custom' });
+        const held = deferred(), base = request.getMockImplementation()!;
+        request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (path.endsWith('/drafts/custom') && !init) { await held.promise; return { draft: { ...draft, revision: 4, lyrics: 'old song' } }; }
+            return base(path, init);
+        });
+        const loading = flow.loadDraft(); flow.edit({ title: custom.title, lyrics: 'early words' }); leave(); flow.edit({ title: 'Simple title' });
+        held.resolve(undefined); await loading; await wait(5000); await flow.flushAutosave();
+        expect(puts()).toHaveLength(0);
+        enter(); await wait(650);
+        expect(puts()).toHaveLength(1); expect(body(0)).toMatchObject({ lyrics: 'early words', title: custom.title, revision: 4 });
+    });
+
+    // a. A review clears the unsaved mark before its own save, so a failed save must put it back.
+    test('a review save that fails on the network is retried once by the next flush, with the newest text', async () => {
+        flow.edit({ lyrics: 'review words' });
+        request.mockRejectedValueOnce(new ApiError(0, 'network'));
+        await flow.review(); await wait(5000);
+        expect(puts()).toHaveLength(1); expect(flow.snapshot().error).toBe('network');
+        await flow.flushAutosave(); await flow.flushAutosave(); await wait(5000);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'review words', revision: draft.revision });
+    });
+
+    test('words typed while a review save fails are the ones retried', async () => {
+        let reject!: (error: unknown) => void;
+        request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+        const review = flow.review(); await wait(0); flow.edit({ lyrics: 'newest' });
+        reject(new ApiError(0, 'network')); await review; await flow.flushAutosave(); await wait(5000);
+        expect(puts()).toHaveLength(2); expect(body(1)).toMatchObject({ lyrics: 'newest' });
+    });
+
+    test.each(['custom', 'simple'] as const)('a review save that hits a conflict is not retried (%s mode by then)', async mode => {
+        const server = { ...draft, revision: 9, lyrics: 'server words' };
+        let reject!: (error: unknown) => void;
+        request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+        const review = flow.review(); await wait(0); if (mode === 'simple') leave();
+        reject(new ApiError(409, 'revision_conflict', { draft: server })); await review;
+        await flow.flushAutosave(); await wait(5000);
+        expect(puts()).toHaveLength(1);
+        if (mode === 'simple') enter();
+        expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: server });
+    });
+
+    test('a review on a stale contract shows the server words and does not save them back', async () => {
+        const server = { ...draft, revision: 5, lyrics: 'server words' };
+        flow.edit({ lyrics: 'mine' });
+        const base = request.getMockImplementation()!;
+        request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (path.endsWith('/drafts/custom')) { if (init) throw new ApiError(409, 'contract_stale'); return { draft: server }; }
+            return base(path, init);
+        });
+        await flow.review(); await flow.flushAutosave(); await wait(5000);
+        expect(flow.snapshot()).toMatchObject({ input: { lyrics: 'server words' }, previousText: { lyrics: 'mine' } });
+        expect(puts()).toHaveLength(1);
+    });
+
+    test('words typed while a review refreshes a stale contract are kept on screen and saved', async () => {
+        const held = deferred(), base = request.getMockImplementation()!; let stale = true;
+        request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (!path.endsWith('/drafts/custom')) return base(path, init);
+            if (!init) { await held.promise; return { draft: { ...draft, revision: 5, lyrics: 'server words' } }; }
+            if (stale) { stale = false; throw new ApiError(409, 'contract_stale'); }
+            return base(path, init);
+        });
+        const review = flow.review(); await wait(0); flow.edit({ lyrics: 'typed last' });
+        held.resolve(undefined); await review; await wait(5000);
+        expect(flow.snapshot().input.lyrics).toBe('typed last');
+        expect(JSON.parse(puts().at(-1)![1].body)).toMatchObject({ lyrics: 'typed last' });
+    });
+
+    test('a review whose contract refresh fails still owes its words a save', async () => {
+        flow.edit({ lyrics: 'mine' });
+        request.mockRejectedValueOnce(new ApiError(409, 'contract_stale')).mockRejectedValueOnce(new ApiError(0, 'network'));
+        await flow.review(); await wait(5000); expect(puts()).toHaveLength(1);
+        await flow.flushAutosave();
+        expect(puts()).toHaveLength(2); expect(body(1)).toMatchObject({ lyrics: 'mine' });
+    });
+
+    // b. "Saving..." ends when nothing is being saved any more.
+    test.each(['online', 'offline'])('"Saving" clears after leaving with a newer edit pending (%s)', async net => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650);
+        flow.edit({ lyrics: 'two' }); leave(); if (net === 'offline') markOffline();
+        held.resolve(undefined); await wait(5000);
+        expect(flow.snapshot().saveStatus).toBe(net === 'online' ? 'saved' : 'idle');
+    });
+
+    test('"Saving" clears when a review saves the pending words itself', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650); flow.edit({ lyrics: 'two' });
+        const review = flow.review(); held.resolve(undefined); await review; await wait(5000);
+        expect(puts()).toHaveLength(2); expect(flow.snapshot().saveStatus).toBe('saved');
+    });
+
+    // c. Only an edit made in custom mode can cause a save.
+    test.each([['title', { title: 'Simple title' }], ['model', { model_id: entitlements.models[1].id }]])(
+        'a %s change made in simple mode causes no save, also after switching back', async (_name, patch) => {
+            await flow.flushAutosave(); leave(); request.mockClear();
+            flow.edit(patch); await wait(5000); await flow.flushAutosave();
+            enter(); await wait(5000); await flow.flushAutosave();
+            expect(puts()).toHaveLength(0);
+            flow.edit({ lyrics: 'custom edit' }); await wait(650);
+            expect(puts()).toHaveLength(1);
+            expect(body(0)).toMatchObject({ lyrics: 'custom edit', title: flow.snapshot().input.title });
+        });
+
+    test('simple-mode typing never reaches the draft, not even with a save from leaving still waiting', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650);
+        flow.edit({ lyrics: 'two' }); leave();
+        flow.edit({ title: 'Simple title', prompt: 'piano' });
+        held.resolve(undefined); await wait(5000);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'two', title: custom.title });
+    });
+
+    test('a title typed in simple mode is not saved by a quick look at custom mode', async () => {
+        leave(); await wait(5000); request.mockClear();
+        flow.edit({ title: 'Simple title' }); enter(); await wait(100); leave(); await wait(5000);
+        expect(puts()).toHaveLength(0);
+    });
+
+    test('words typed after coming back are saved last, never replaced by the save from leaving', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650);
+        flow.edit({ lyrics: 'two' }); leave(); enter(); flow.edit({ lyrics: 'three' });
+        held.resolve(undefined); await wait(5000);
+        expect(flow.snapshot().input.lyrics).toBe('three');
+        expect(JSON.parse(puts().at(-1)![1].body)).toMatchObject({ lyrics: 'three' });
+        expect(puts().map(([, init]) => JSON.parse(init.body).revision)).toEqual([0, 1, 2].map(n => draft.revision + n));
+    });
+
+    test('a conflict found after leaving overwrites nothing, stays out of simple mode, and asks on return', async () => {
+        const server = { ...draft, revision: 9, lyrics: 'newer on another phone' };
+        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        flow.edit({ lyrics: 'mine' }); leave(); await wait(5000); await flow.flushAutosave();
+        expect(puts()).toHaveLength(1);
+        expect(flow.snapshot()).toMatchObject({ error: null, conflict: null });
+        enter(); await wait(5000);
+        expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: server, input: { lyrics: 'mine' } });
+        expect(puts()).toHaveLength(1);
+        flow.keepMine(); await wait(650);
+        expect(body(1)).toMatchObject({ lyrics: 'mine', revision: 9 });
+    });
+
+    test('leaving with a conflict on screen keeps it for the return', async () => {
+        const server = { ...draft, revision: 9, lyrics: 'server words' };
+        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        flow.edit({ lyrics: 'mine' }); await wait(650);
+        leave(); await wait(5000); expect(puts()).toHaveLength(1);
+        enter(); await wait(5000);
+        expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: server }); expect(puts()).toHaveLength(1);
+    });
+
+    test('a stale contract after leaving is refreshed, but newer server words are never overwritten', async () => {
+        request.mockRejectedValueOnce(new ApiError(409, 'contract_stale'));
+        request.mockResolvedValueOnce({ draft });
+        flow.edit({ lyrics: 'kept' }); leave(); await wait(0);
+        expect(puts()).toHaveLength(2); expect(body(1)).toMatchObject({ lyrics: 'kept' });
+        enter(); flow.edit({ lyrics: 'mine' });
+        const newer = { ...draft, revision: 9, lyrics: 'newer' };
+        request.mockRejectedValueOnce(new ApiError(409, 'contract_stale'));
+        request.mockResolvedValueOnce({ draft: newer });
+        leave(); await wait(5000);
+        expect(puts()).toHaveLength(3);
+        enter(); expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: newer });
+    });
+
+    test.each(['before', 'after'])('a save that fails %s leaving is retried by the next flush', async when => {
+        let reject!: (error: unknown) => void;
+        request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+        flow.edit({ lyrics: 'x' });
+        if (when === 'before') { await wait(650); leave(); } else leave();
+        reject(new ApiError(0, 'network')); await wait(5000);
+        expect(puts()).toHaveLength(1); expect(flow.snapshot().error).toBeNull();
+        flow.edit({ title: 'Simple title' });
+        await flow.flushAutosave();
+        expect(puts()).toHaveLength(2); expect(body(1)).toMatchObject({ lyrics: 'x', title: custom.title });
+    });
+
+    test('words typed offline and left behind are saved by a flush once online', async () => {
+        markOffline(); flow.edit({ lyrics: 'offline words' }); leave(); await wait(5000);
+        expect(puts()).toHaveLength(0);
+        markOnline(); await flow.flushAutosave();
+        expect(puts()).toHaveLength(1); expect(body(0)).toMatchObject({ lyrics: 'offline words' });
+    });
+
+    test('nothing is saved after an account switch closes the flow', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650);
+        flow.edit({ lyrics: 'two' }); leave(); flow.dispose();
+        held.resolve(undefined); await wait(5000); await flow.flushAutosave();
+        expect(puts()).toHaveLength(1);
     });
 
     test('review after edits sends exactly one save before the quote', async () => {

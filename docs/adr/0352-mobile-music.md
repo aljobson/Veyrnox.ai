@@ -88,3 +88,14 @@ submitted snapshot. A failed candidate does not claim its refund has completed; 
 Attempts and the queue are lost when the process is killed. The server still owns acceptance,
 refunds and library songs. Cross-device concurrency remains enforced by the server. Jest proofs
 use mocked clients and fixtures; no real generation is submitted during validation.
+
+## Buy credits amendment (2026-12-11)
+
+This replaces one sentence of the P2 amendment: "this screen spends existing credits and offers no
+purchase or web link." The owner approved a Buy credits button on the native create screen.
+
+It appears only when a quote costs more than the balance, beside "Not enough credits to confirm",
+and opens the in-app `/credits` screen, as Make a Video does (ADR-0220). Purchases there stay
+store-only. Music still has no web link-out, starts no purchase itself, and keeps quote, then
+confirm. The form stays in the account session, so the person returns to the same words and
+reviews the price again with the new balance.

@@ -9434,5 +9434,8 @@ export default {
   "app.music.songTool.extend": "Продлить",
   "app.music.songTool.cover": "Кавер",
   "app.music.songTool.mashup": "Мэшап",
-  "app.music.songTool.sample": "Сэмпл"
+  "app.music.songTool.sample": "Сэмпл",
+  "opt.loop": "Бесшовный цикл",
+  "opt.loopHelp": "Плавно соединяет конец с началом для повторного воспроизведения. Темп (BPM) и тональность остаются частью текстового описания, а не гарантированными настройками.",
+  "facelessReel.soundPassDuration": "Сгенерированный звук принимает видео длиной до 8 секунд. Создайте ролик на 5 секунд или завершите более длинную загрузку отдельно."
 } as const;

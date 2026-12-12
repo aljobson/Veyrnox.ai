@@ -52,7 +52,6 @@ export default function CreateTools() {
                 <View style={styles.guidedSection}>
                     <Text variant="caption" style={styles.eyebrow}>{t('tools.guided.kicker')}</Text>
                     <Text variant="title2" accessibilityRole="header">{t('tools.guided.title')}</Text>
-                    <Text variant="footnote" tone="secondary">{t('tools.guided.lead')}</Text>
                     {guided.map((tool) => (
                         <Pressable key={tool.id} accessibilityRole="button"
                             accessibilityLabel={rawText(`${tool.title}. ${t('tools.guided.needs', { what: tool.needs })} ${plural('library.cost', tool.model.credits)}`)}

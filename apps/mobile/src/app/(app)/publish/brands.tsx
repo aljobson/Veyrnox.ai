@@ -45,7 +45,6 @@ export default function Brands() {
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
                     ListHeaderComponent={
                         <View>
-                            <Text style={styles.intro}>{t('brands.intro')}</Text>
                             <Pressable accessibilityRole="button" accessibilityState={{ selected: selected === null }} style={[styles.row, touchTarget]} onPress={() => brandStore.set(null)}>
                                 <View style={styles.text}>
                                     <Text style={styles.name}>{t('brands.mine')}</Text>
@@ -73,7 +72,6 @@ export default function Brands() {
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 16 },
-    intro: { color: colors.body, paddingVertical: 14 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
     text: { flex: 1, gap: 2 },
     name: { color: colors.text, fontSize: 16 },

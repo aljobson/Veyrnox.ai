@@ -194,7 +194,7 @@
   },
   {
     "area": "setup",
-    "text": "Choose the tools you already use. Every later stage uses these choices.Image workflowVeyrnox.ai StudioExternal app or workflowImage modelChoose your modelVideo workflowVeyrnox.ai StudioExternal app or workflowVideo modelChoose your modelClip length10 secondsFrame format16:99:161:1Lock assets first. Keep one passport per asset and state variant. Change one prompt line per attempt. Version and log every result.",
+    "text": "Image workflowVeyrnox.ai StudioExternal app or workflowImage modelChoose your modelVideo workflowVeyrnox.ai StudioExternal app or workflowVideo modelChoose your modelClip length10 secondsFrame format16:99:161:1Lock assets first. Keep one passport per asset and state variant. Change one prompt line per attempt. Version and log every result.",
     "labels": [
       "aria-label=\"Image workflow\"",
       "aria-label=\"Image model\"",
@@ -206,7 +206,7 @@
   },
   {
     "area": "setup",
-    "text": "Project nameTarget film length30 seconds60 seconds90 seconds120 secondsFilm Studio keeps your project documents and production structure together.assets/characters/\nassets/locations/\nassets/props/\nprompts/\ngenerations/\nselects/\nedit/\ncolor/\nsound/\nmaster/\ndocs/Only approved takes in selects reach the edit.Raw generation attempts stay in generations for the prompt engineer.Reference filenames stay fixed. A new version gets a new file.",
+    "text": "Project nameTarget film length30 seconds60 seconds90 seconds120 secondsassets/characters/\nassets/locations/\nassets/props/\nprompts/\ngenerations/\nselects/\nedit/\ncolor/\nsound/\nmaster/\ndocs/Only approved takes in selects reach the edit.Raw generation attempts stay in generations for the prompt engineer.Reference filenames stay fixed. A new version gets a new file.",
     "labels": [
       "aria-label=\"Project name\"",
       "aria-label=\"Target film length\""

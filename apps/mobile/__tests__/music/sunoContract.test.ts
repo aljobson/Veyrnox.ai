@@ -1,10 +1,10 @@
 import { ApiError, type ApiClient } from '../../src/lib/api';
-import { buildCustomQuote, buildSimpleQuote, quoteBlockers } from '../../src/lib/music/createForm';
+import { buildCustomQuote, buildSimpleQuote, capMusicTitle, musicTitleLength, quoteBlockers } from '../../src/lib/music/createForm';
 import { applyReuseToDraft, createQuoteWithContractRefresh, getCustomDraft, getReuseDraftContext, saveCustomDraft, startGeneration } from '../../src/lib/music/client';
 import { createMusicCreateFlow } from '../../src/lib/music/createFlow';
 import { createGenerationTracker } from '../../src/lib/music/queue';
 import { isMusicDraft, isMusicEntitlements, isMusicQuote } from '../../src/lib/music/validate';
-import { crunCustom, crunDraft, crunEntitlements, crunQuote, generation } from '../fixtures/musicCreate';
+import { crunCustom, crunDraft, crunEntitlements, crunQuote, entitlements, generation, input } from '../fixtures/musicCreate';
 // @ts-ignore The server parser is intentionally shared to prove the exact mobile wire contract.
 import { parseCrunMusicQuote } from '../../../../lib/musicCrunContract.js';
 
@@ -208,4 +208,52 @@ test('successful confirmation refreshes the daily allowance projection without b
     expect(flow.snapshot().entitlements?.daily_allowance?.candidates_remaining).toBe(0);
     expect(entitlementReads).toBe(2);
     flow.dispose();
+});
+
+describe('Suno Describe title and length', () => {
+    const describeInput = { ...crunCustom, mode: 'simple' as const, prompt: 'warm synths', title: '  Evening  ', duration: 90, instrumental: true };
+
+    test.each([90, 60])('an instrumental sends the chosen title and %p seconds, and the server keeps both', duration => {
+        const payload = buildSimpleQuote({ ...describeInput, duration }, crunEntitlements);
+        expect(payload).toEqual({ mode: 'simple', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', prompt: 'warm synths',
+            instrumental: true, suno_model: 'v6', title: 'Evening', duration_seconds: duration, variety: null });
+        // providerMode custom is what makes the server pass the length on; a bare 60 would fall back to "not set".
+        expect(parseCrunMusicQuote(payload)).toMatchObject({ ok: true, providerMode: 'custom', title: 'Evening', durationSeconds: duration });
+    });
+
+    test('a blank title is left out and an out-of-range length is clamped to the model', () => {
+        const payload = buildSimpleQuote({ ...describeInput, title: '   ', duration: 999 }, crunEntitlements);
+        expect(payload).not.toHaveProperty('title');
+        expect(payload.duration_seconds).toBe(135);
+    });
+
+    test('a sung song and a model without these controls send neither', () => {
+        for (const input of [{ ...describeInput, instrumental: false }, { ...describeInput, model_id: 'ace-step' }]) {
+            const payload = buildSimpleQuote(input, crunEntitlements);
+            for (const key of ['title', 'duration_seconds', 'variety']) expect(payload).not.toHaveProperty(key);
+            expect(parseCrunMusicQuote(payload)).toMatchObject({ ok: true, providerMode: 'simple' });
+        }
+    });
+
+    test('an over-long title blocks only when it would be sent', () => {
+        const title = 'x'.repeat(81);
+        expect(quoteBlockers({ input: { ...describeInput, title }, entitlements: crunEntitlements, rights: false })).toContain('over_length');
+        expect(quoteBlockers({ input: { ...describeInput, title, instrumental: false }, entitlements: crunEntitlements, rights: false })).not.toContain('over_length');
+    });
+});
+
+test('song titles use the backend unit: Suno counts characters, fal counts UTF-16 units, and a model switch re-checks', () => {
+    const emoji = (n: number) => '🎵'.repeat(n);
+    expect(musicTitleLength(emoji(41), true)).toBe(41);
+    expect(musicTitleLength(emoji(41), false)).toBe(82);
+    expect(capMusicTitle(emoji(81), 80, true)).toBe(emoji(80));
+    expect(capMusicTitle(emoji(41), 80, false)).toBe(emoji(40));
+    expect(capMusicTitle(`${'a'.repeat(79)}🎵`, 80, false)).toBe('a'.repeat(79));
+    const mixed = { ...entitlements, models: [entitlements.models[0], crunEntitlements.models[1]] };
+    const suno = { ...input, model_id: crunEntitlements.models[1].id, instrumental: true, title: emoji(60) };
+    expect(quoteBlockers({ input: suno, entitlements: mixed, rights: true })).not.toContain('over_length');
+    expect(quoteBlockers({ input: { ...suno, title: emoji(81) }, entitlements: mixed, rights: true })).toContain('over_length');
+    const fal = { ...suno, model_id: entitlements.models[0].id };
+    expect(quoteBlockers({ input: fal, entitlements: mixed, rights: true })).toContain('over_length');
+    expect(quoteBlockers({ input: { ...fal, title: emoji(40) }, entitlements: mixed, rights: true })).not.toContain('over_length');
 });

@@ -12,7 +12,6 @@ export default function Discover() {
     const [mood, setMood] = useState('all'), router = useRouter(), s = useThemedStyles(sheets);
     return <SafeContentScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter}>
         <Stack.Screen options={{ title: t('musicDiscover.title') }} />
-        <Text>{t('musicDiscover.body')}</Text>
         <Button variant="secondary" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
         <SegmentedControl value={mood} onChange={setMood} options={['all', ...new Set(DISCOVER_SEEDS.map(seed => seed.mood))]
             .map(value => ({ value, label: t(`musicDiscover.mood.${value}`) }))} />

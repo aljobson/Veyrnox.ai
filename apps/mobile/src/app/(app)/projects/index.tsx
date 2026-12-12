@@ -250,7 +250,6 @@ export default function Projects() {
                             data={projects.filter((project) => folderFilter === 'all' || (folderFilter === 'unfiled' ? !project.folderId : project.folderId === folderFilter))}
                             keyExtractor={(p) => p.id}
                             ListEmptyComponent={<Text style={styles.muted}>{t('projects.noprojectsinthisworkspaceyet')}</Text>}
-                            ListFooterComponent={<Text style={styles.note}>{t('projects.openaprojecttorenameitdelete')}</Text>}
                             renderItem={({ item }) => (
                                 <SwipeToDelete label={t('projects.delete')} name={item.name} disabled={deletingId !== null} busy={deletingId === item.id} onDelete={() => confirmDeleteProject(item)}>
                                 <View style={styles.row}>
@@ -288,7 +287,6 @@ const styles = StyleSheet.create({
     name: { color: colors.text, fontSize: 16 },
     muted: { color: colors.muted },
     saved: { color: colors.accent, fontSize: 13, fontWeight: '600' },
-    note: { color: colors.muted, fontSize: 13, paddingVertical: 20 },
     error: { color: colors.danger },
     newRow: { minHeight: 64, width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, overflow: 'hidden' },
     actionIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },

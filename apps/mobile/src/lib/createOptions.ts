@@ -111,6 +111,8 @@ export interface ModelOptions {
     // model offers one tier only.
     readonly tiers: readonly { readonly id: string; readonly multiplier: number }[];
     readonly tierBase: string | null;
+    // Seamless loop on/off, for the models that declare a `loop` bool (web: "Seamless loop").
+    readonly loop: boolean;
 }
 
 export function optionsFor(model: CatalogModel): ModelOptions {
@@ -127,6 +129,7 @@ export function optionsFor(model: CatalogModel): ModelOptions {
         audioChoice: audioChoiceOf(model),
         tiers: (model.capabilities?.resolutionTiers?.options.length ?? 0) > 1 ? model.capabilities!.resolutionTiers!.options : [],
         tierBase: model.capabilities?.resolutionTiers?.base ?? null,
+        loop: (inputs.loop as { type?: unknown } | undefined)?.type === 'bool',
     };
 }
 
@@ -188,7 +191,7 @@ export function audioLengthInvalid(o: ModelOptions, value: string): boolean {
     return !/^\d+$/.test(value) || n < o.audioLength.min || n > o.audioLength.max;
 }
 
-export const hasSettings = (o: ModelOptions): boolean => o.seed || o.negativeMax !== null;
+export const hasSettings = (o: ModelOptions): boolean => o.seed || o.negativeMax !== null || o.loop;
 export const hasOutputChoice = (o: ModelOptions): boolean => o.resolutions.length > 0 || o.audioChoice || o.tiers.length > 0;
 export const hasAnyOption = (o: ModelOptions): boolean => hasSettings(o) || o.aspects.length > 0 || o.voice || o.audioLength !== null || hasOutputChoice(o);
 
@@ -206,7 +209,7 @@ export const seedIsInvalid = (seed: string): boolean => seed !== '' && !(/^\d+$/
 // What to send for the settings: only what the model takes and the person set. An invalid seed is dropped.
 export function settingsInputs(
     options: ModelOptions,
-    s: { seed: string; negative: string; aspect: string | null; voice?: string; audioSeconds?: string; resolution?: string | null; audio?: boolean | null; tier?: string | null },
+    s: { seed: string; negative: string; aspect: string | null; voice?: string; audioSeconds?: string; resolution?: string | null; audio?: boolean | null; tier?: string | null; loop?: boolean },
 ): Record<string, string | number | boolean> {
     const out: Record<string, string | number | boolean> = {};
     if (options.resolutions.length && s.resolution && options.resolutions.includes(s.resolution)) out.output_resolution = s.resolution;
@@ -216,6 +219,7 @@ export function settingsInputs(
     if (options.negativeMax !== null && s.negative.trim()) out.negative_prompt = s.negative.trim().slice(0, options.negativeMax);
     if (s.aspect && options.aspects.includes(s.aspect)) out.aspect_ratio = s.aspect;
     if (options.voice && s.voice?.trim()) out.voice_description = s.voice.trim().slice(0, VOICE_MAX);
+    if (options.loop) out.loop = s.loop === true;
     if (options.audioLength && !audioLengthInvalid(options, s.audioSeconds ?? '')) out.duration = s.audioSeconds ? Number(s.audioSeconds) : options.audioLength.def;
     return out;
 }
@@ -258,6 +262,8 @@ export interface CreateDraft {
     // The Character panel (ADR-0176): on or off, and the traits chosen.
     readonly characterOn?: boolean;
     readonly character?: Picks;
+    // Seamless loop (m3c); a draft saved before it reads back as off.
+    readonly loop?: boolean;
 }
 
 // A saved draft is read back only if it is well formed and for this model. Files and keys are never saved: a file
@@ -283,6 +289,7 @@ export function parseDraft(raw: unknown, modelId: string): CreateDraft | null {
         cinema: sanitizeCinema(d.cinema),
         characterOn: d.characterOn === true,
         character: sanitizePicks(d.character),
+        loop: d.loop === true,
     };
 }
 

@@ -15,7 +15,6 @@ export default function CreativeFeaturesPage() {
         <header className="max-w-4xl">
           <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.16em] text-vx-accent">{t('app.features.eyebrow')}</p>
           <h1 className="vx-display mt-4 text-[44px] leading-[0.94] sm:text-[68px]">{t('app.features.title')}</h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-vx-fg-muted">{t('app.features.intro')}</p>
         </header>
         <div className="mt-12 space-y-12">
           {creativeFeatureGroups().map(({ group, features }) => <section key={group}>

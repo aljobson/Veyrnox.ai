@@ -125,7 +125,6 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             </View>
             <View style={s.inset}>
                 <Text variant="bodyStrong">{t('app.music.video.ideas.title')}</Text>
-                <Text variant="footnote" tone="secondary">{t('app.music.video.ideas.help')}</Text>
                 <View style={s.row}>{MUSIC_VIDEO_IDEAS.map(idea => <Chip key={idea.id} label={t(`app.music.video.idea.${idea.id}`)} onPress={() => { form.changeMode(idea.mode); form.chooseLook(idea.lookId); }} />)}</View>
             </View>
             <Text variant="bodyStrong">{t('app.music.video.style.title')}</Text>
@@ -136,7 +135,6 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
                 problem={character ? problem(characterProblem) : null} />
         </OptionSheet>
         <OptionSheet title={t('app.music.video.step.storyboard')} visible={sheet === 'shots'} onClose={() => setSheet(null)}>
-            <Text tone="secondary">{t('app.music.video.storyboard.help')}</Text>
             {(board?.shots ?? []).map((text, i) => <VideoTextField key={i} testID={`video-shot-${i + 1}`} label={shotName(i + 1)} value={text} max={SHOT_MAX} onChange={value => form.editShot(i, value)}
                 problem={fresh?.at === i ? t('app.music.video.problem.refused') : problem(shotProblems[i])} />)}
             <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />

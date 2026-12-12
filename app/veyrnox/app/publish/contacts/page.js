@@ -32,8 +32,7 @@ export default function PublishContacts() {
       <Link href="/app/publish/inbox" className="text-vx-accent underline">{t("app.publish.inbox.title")}</Link>
       <Link href="/app/publish/analytics" className="text-vx-accent underline">{t("publish.f7.name")}</Link>
     </nav>
-    <h1 data-testid="publish-contacts-title" className="text-3xl font-black">{t("app.publish.nav.contacts")}</h1>
-    <p className="mt-2 mb-4 text-sm text-vx-fg-muted">{t("app.publish.contacts.intro")}</p>
+    <h1 data-testid="publish-contacts-title" className="mb-4 text-3xl font-black">{t("app.publish.nav.contacts")}</h1>
     {account && <BrandSwitcher />}
     {account ? <ContactsDashboard key={account} /> : <SignIn />}
   </Main></>;

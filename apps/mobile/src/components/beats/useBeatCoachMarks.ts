@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { userIdFromToken } from '../../lib/appCache';
-import { deviceTipStorage, tipsSeen, markTipsSeen, tipAt, tipAfter, type TipStorage } from '../../lib/beatNative/coachMarks';
+import { deviceTipStorage, markTipsSeen, tipAt, tipAfter, type TipStorage } from '../../lib/beatNative/coachMarks';
 import { BEAT_TIP_STEPS, type TipId } from '../../lib/beatNative/labs';
+// Tips open only from "Replay tips" in the controls sheet, never by themselves.
 export function useBeatCoachMarks(targets: ReadonlySet<TipId>, storage: TipStorage = deviceTipStorage) {
     const { getAccessToken, generation } = useAuth();
     const [account, setAccount] = useState<{ id: string; generation: number } | null>(null);
@@ -15,10 +16,9 @@ export function useBeatCoachMarks(targets: ReadonlySet<TipId>, storage: TipStora
             const id = token ? userIdFromToken(token) : null;
             if (!active || !id) return;
             setAccount({ id, generation });
-            if (!tipsSeen(storage, id)) setCurrent(BEAT_TIP_STEPS[0].id);
         })();
         return () => { active = false; };
-    }, [getAccessToken, generation, storage]);
+    }, [getAccessToken, generation]);
     const step = userId && current !== null ? tipAt(current, targets) : null;
     const finish = () => { markTipsSeen(storage, userId); setCurrent(null); };
     return { canReplay: !!userId, step, last: !!step && !tipAfter(step.id, targets),

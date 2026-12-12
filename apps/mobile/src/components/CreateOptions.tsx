@@ -1,7 +1,7 @@
 import { rawText } from '../lib/i18n/translate';
 import { Text, TextField, Button, Chip, themedStyles, useThemedStyles } from './ui';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import { IMAGE_COUNTS, SEED_MAX, VOICE_MAX, audioLengthInvalid, seedIsInvalid, type ModelOptions } from '../lib/createOptions';
 import { t } from '../lib/i18n';
@@ -20,6 +20,8 @@ export interface OptionValues {
     readonly audio?: boolean | null;
     // Unset means the tier the catalog price buys (resolveTier).
     readonly tier?: string | null;
+    // Seamless loop, for the models that take one. Unset means off.
+    readonly loop?: boolean;
 }
 
 interface Props {
@@ -79,6 +81,15 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
             ) : null}
             {outputPrice && (options.resolutions.length > 0 || options.audioChoice) ? (
                 <Text variant="footnote" tone="warning" accessibilityLiveRegion="polite">{outputPrice}</Text>
+            ) : null}
+            {options.loop ? (
+                <View style={styles.field}>
+                    <View style={styles.switchRow}>
+                        <Text variant="bodyStrong" tone="secondary" style={[styles.fieldLabel, styles.switchLabel]}>{t('opt.loop')}</Text>
+                        <Switch accessibilityLabel={t('opt.loop')} accessibilityHint={t('opt.loopHelp')} value={values.loop === true} onValueChange={(loop) => set({ loop })} trackColor={{ true: styles.accentInk.color, false: styles.borderInk.color }} />
+                    </View>
+                    <Text variant="caption" tone="tertiary" style={styles.help}>{t('opt.loopHelp')}</Text>
+                </View>
             ) : null}
             {options.voice ? (
                 <View style={styles.field}>
@@ -184,6 +195,10 @@ function Group({ label, children }: { readonly label: string; readonly children:
 
 const sheets = themedStyles((p) => ({
     mutedInk: { color: p.textTertiary },
+    accentInk: { color: p.accent },
+    borderInk: { color: p.borderSubtle },
+    switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.md, minHeight: 44 },
+    switchLabel: { flex: 1 },
 
     wrap: { gap: ds.space.md },
     group: { gap: ds.space.sm },

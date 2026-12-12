@@ -224,7 +224,7 @@ export type MusicSimpleQuoteInput = {
     readonly provider_contract?: MusicProviderContract;
     readonly duration_seconds?: number;
     readonly suno_model?: MusicSunoModel;
-    readonly variety?: number;
+    readonly variety?: number | null;
     readonly style_influence?: number;
     readonly exclude_styles?: string | null;
     readonly bpm?: number | null;

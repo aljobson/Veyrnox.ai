@@ -9081,5 +9081,8 @@ export default {
   "app.music.songTool.extend": "연장",
   "app.music.songTool.cover": "커버",
   "app.music.songTool.mashup": "매시업",
-  "app.music.songTool.sample": "샘플"
+  "app.music.songTool.sample": "샘플",
+  "opt.loop": "매끄러운 반복",
+  "opt.loopHelp": "끝부분을 시작 부분과 자연스럽게 이어 반복 재생할 수 있게 합니다. BPM과 조성은 글로 쓴 설명의 일부일 뿐 보장되는 설정이 아닙니다.",
+  "facelessReel.soundPassDuration": "생성된 사운드는 최대 8초 길이의 동영상만 지원합니다. 5초 릴을 만들거나 더 긴 다운로드는 따로 마무리하세요."
 } as const;

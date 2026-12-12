@@ -25,11 +25,12 @@ function harness(kind, search = '', gateway) {
     if (!(index in slots)) slots[index] = typeof value === 'function' ? value() : value;
     return [slots[index], value => { const next = typeof value === 'function' ? value(slots[index]) : value; changed ||= next !== slots[index]; slots[index] = next; }];
   };
+  const effectHook = (effect, deps) => { const index = cursor++; if (!slots[index] || deps.some((value, i) => value !== slots[index].deps[i])) pending.push(() => { slots[index]?.cleanup?.(); slots[index] = { deps, cleanup: effect() }; }); };
   const hooks = {
     Suspense: 'suspense', useState: state,
     useRef(value) { const index = cursor++; return slots[index] ||= { current: value }; },
     useCallback(callback, deps) { const index = cursor++; if (!slots[index] || deps.some((value, i) => value !== slots[index].deps[i])) slots[index] = { deps, callback }; return slots[index].callback; },
-    useEffect(effect, deps) { const index = cursor++; if (!slots[index] || deps.some((value, i) => value !== slots[index].deps[i])) pending.push(() => { slots[index]?.cleanup?.(); slots[index] = { deps, cleanup: effect() }; }); },
+    useEffect: effectHook, useLayoutEffect: effectHook,
   };
   const fetch = async (path, init = {}) => {
     requests.push({ path, method: init.method || 'GET' });

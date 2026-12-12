@@ -66,7 +66,6 @@ export default function BrandKit() {
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Stack.Screen options={{ title: t('brand.title') }} />
-            <Text style={shared.help}>{t('brand.intro')}</Text>
             {spaces && spaces.length > 1 ? (
                 <View style={styles.chips} accessibilityRole="tablist">
                     {spaces.map((w) => (

@@ -58,7 +58,7 @@ export default function Stems() {
                         {state.balance !== null ? <Text>{t('musicActions.action.remaining', { balance: state.balance })}</Text> : null}
                         {state.poll?.state === 'waiting' ? <MusicNotice message={t('musicActions.action.waiting')} /> : null}
                         {state.poll?.state === 'waiting' ? <Button label={t('musicActions.action.refresh')} onPress={() => void flow.refresh()} /> : null}
-                        {status === 'ready' ? <><Text>{t('musicActions.stems.external')}</Text>
+                        {status === 'ready' ? <>
                             <Button label={t('musicActions.stems.zip')} disabled={opening} onPress={() => void openZip()} /></> : null}
                     </Card>}
                     {state.error ? <MusicNotice message={actionMessage(state.error)} /> : null}

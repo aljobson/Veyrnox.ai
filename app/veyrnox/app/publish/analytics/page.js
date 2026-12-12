@@ -409,7 +409,7 @@ function ContentPerformance({ posts }) {
   const leaders = topContent(posts, effectiveMetric);
   const hashtags = hashtagPerformance(posts);
   return <section className="rounded-2xl border border-vx-border p-5 space-y-6" aria-labelledby="content-performance-heading">
-    <div><h2 id="content-performance-heading" className="font-bold">{t("app.publish.analytics.performance")}</h2><p className="mt-1 text-sm text-vx-fg-muted">{t("app.publish.analytics.performanceIntro")}</p></div>
+    <div><h2 id="content-performance-heading" className="font-bold">{t("app.publish.analytics.performance")}</h2></div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead><tr className="text-start text-xs text-vx-fg-muted"><th scope="col" className="pb-2 pe-3">{t("app.publish.analytics.format")}</th><th scope="col" className="pb-2 pe-3 text-end">{t("app.publish.analytics.posts")}</th><th scope="col" className="pb-2 pe-3 text-end">{t("app.publish.analytics.perPost")}</th><th scope="col" className="pb-2 pe-3 text-end">{t("app.publish.analytics.reach")}</th><th scope="col" className="pb-2 text-end">{t("app.publish.smartlink.views")}</th></tr></thead>
       <tbody>{formats.map((row) => <tr key={typeLabel(row.type)} className="border-t border-vx-border"><td className="py-2 pe-3 font-bold capitalize">{typeLabel(row.type)}</td><td className="py-2 pe-3 text-end tabular-nums">{whole.format(row.posts)}</td><td className="py-2 pe-3 text-end tabular-nums">{oneDecimal.format(row.interactionsPerPost)}</td><td className="py-2 pe-3 text-end tabular-nums">{metric(row.reach)}</td><td className="py-2 text-end tabular-nums">{metric(row.views)}</td></tr>)}</tbody>

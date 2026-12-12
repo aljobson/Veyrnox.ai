@@ -98,10 +98,9 @@ export default function StudioSkills() {
         {models === null && !error ? <ActivityIndicator color={styles.accentInk.color} /> :
             <ScrollView contentContainerStyle={[styles.list, { paddingBottom: LIST_END_PADDING + (selected.length ? footerHeight : 0) }]} keyboardShouldPersistTaps="handled">
                 <View style={styles.hero}><Text variant="display" accessibilityRole="header" style={styles.center}>{t('chat.skills.title')}</Text>
-                    <Text variant="callout" tone="secondary" style={styles.center}>{t('chat.skills.help')}</Text></View>
+                    </View>
                 <Text variant="caption" tone="accent">{t('skillsUi.wfKicker')}</Text>
                 <Text variant="title1" accessibilityRole="header">{t('chatDepth.wfTitle')}</Text>
-                <Text variant="callout" tone="secondary">{t('chatDepth.wfHelp')}</Text>
                 <View style={styles.pill}><Text variant="caption">{t('skillsUi.wfControl')}</Text></View>
                 {STUDIO_WORKFLOWS.filter(w => FILM_STUDIO_ENABLED || w.href !== '/film').map(w => <WorkflowCard key={w.id} workflow={w} disabled={creating} onPress={() => { setSkill(null); setWorkflow(w); }} />)}
                 <Text variant="title1" accessibilityRole="header">{t('skillsUi.skillsTitle')}</Text>

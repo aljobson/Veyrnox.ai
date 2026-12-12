@@ -230,7 +230,6 @@ export default function Credits() {
 
             <View style={styles.section}>
                 <Text variant="title2" tone="primary" accessibilityRole="header" style={styles.sectionTitle}>{t('credits.packs.title')}</Text>
-                <Text variant="body" tone="tertiary" style={styles.sectionBody}>{t('credits.packs.body')}</Text>
                 {storeBusy ? null : packCatalogStatus === 'loading' ? <PurchaseState kind="loading" text={t('common.loading')} /> : packs.length === 0 ? (
                     <PurchaseState kind="unavailable" text={t('credits.unavailable')}><Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryPackCatalog} /></PurchaseState>
                 ) : <View style={styles.packList}>{packs.map(item => (

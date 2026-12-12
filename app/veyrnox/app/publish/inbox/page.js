@@ -49,8 +49,7 @@ export default function PublishInbox() {
       <Link href="/app/publish/contacts" className="text-vx-accent underline">{t("app.publish.nav.contacts")}</Link>
       <Link href="/app/publish/workflows" className="text-vx-accent underline">{t("app.publish.inbox.workflows")}</Link>
     </nav>
-    <h1 data-testid="publish-inbox-title" className="text-3xl font-black">{t("app.publish.inbox.title")}</h1>
-    <p className="mt-2 mb-4 text-sm text-vx-fg-muted">{t("app.publish.inbox.intro")}</p>
+    <h1 data-testid="publish-inbox-title" className="mb-4 text-3xl font-black">{t("app.publish.inbox.title")}</h1>
     {account && <BrandSwitcher />}
     {account ? <InboxDashboard key={account} /> : <SignIn />}
   </Main></>;
