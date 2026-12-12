@@ -1,5 +1,8 @@
 # Free allowance on staging: apply 0205 to 0207, deploy, walk it (2026-10-05)
 
+> **Update:** Sana v1.5 (`sana-1.5-4.8b`) is retired (migration 0675) and can no longer be offered. Pick an image model
+> that is active now.
+
 ADR-0069. Target: Supabase project `veyrnox.ai staging` (`yrqzwqywxfesmbvhzjgj`) and Worker `veyrnox-ai-staging`.
 Production is untouched by this runbook. Every step below was checked read-only against staging on 2026-10-05.
 
@@ -56,7 +59,7 @@ The table refuses a model that breaks the ADR's bounds (per-generation price, at
 spend per model), so a typo fails loudly. Suggested start: one image model and one chat model, 3 a day each.
 
 ```sql
-update public.model_catalog set free_allowance_per_day = 3, free_allowance_daily_budget = 100 where id = 'sana-1.5-4.8b';        -- $1.00 a day at most
+update public.model_catalog set free_allowance_per_day = 3, free_allowance_daily_budget = 100 where id = '<image-model-id>';   -- an active image model inside the bounds
 update public.model_catalog set free_allowance_per_day = 3, free_allowance_daily_budget = 100 where id = 'chat-mistral-small';   -- $0.20 a day at most
 select id, free_allowance_per_day, free_allowance_daily_budget, provider_cost_per_unit from public.model_catalog where free_allowance_per_day > 0;
 select * from public.reconcile_free_allowance();   -- still zero rows (the total across models is far under $5 a day)
@@ -85,7 +88,7 @@ Rollback if anything looks wrong: `npx wrangler rollback <version-id> --env stag
 ## 5. Walk it (needs a staging account that has its signup grant, so its email is confirmed)
 
 Studio, `/app/create`:
-- The `sana-1.5-4.8b` row shows `FREE · 3 left` in place of its credit price. The cost card reads `−0 cr` with `FREE · 3 LEFT TODAY`.
+- The row of the image model you chose shows `FREE · 3 left` in place of its credit price. The cost card reads `−0 cr` with `FREE · 3 LEFT TODAY`.
 - Note the balance. Generate one image. It runs; the **balance does not change**; the row now says 2 left.
 - Set IMAGES to 4 (`FREE · 2 OF 4`): the total reads the price of the 2 that are not free. Send it: balance drops by that, not by 4.
 - With none left the row shows its credit price again, no banner, and a generation costs 1 Credit.
