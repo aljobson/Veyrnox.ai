@@ -3822,6 +3822,18 @@
     "ratio": 1.82
   },
   {
+    "id": "music.draft.saving",
+    "english": "Saving…",
+    "translation": "Wird gespeichert…",
+    "ratio": 2.43
+  },
+  {
+    "id": "music.draft.saved",
+    "english": "Saved",
+    "translation": "Gespeichert",
+    "ratio": 2.2
+  },
+  {
     "id": "music.create.track",
     "english": "Track",
     "translation": "Musikstück",

@@ -7114,6 +7114,8 @@ export default {
     "music.create.moreOptions.hide": "إخفاء الكلمات والتخصيص المتقدم",
     "music.create.draftRestored": "تمت استعادة مسودة كلماتك المحفوظة.",
     "music.create.startFresh": "ابدأ من جديد",
+    "music.draft.saving": "جارٍ الحفظ…",
+    "music.draft.saved": "تم الحفظ",
     "music.create.track": "مقطع",
     "music.create.lyrics": "كلمات الأغنية",
     "music.create.smart.title": "توجيه ذكي",

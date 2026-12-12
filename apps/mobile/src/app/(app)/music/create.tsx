@@ -16,6 +16,7 @@ import { MusicSunoControls, MusicSunoDuration } from '../../../components/music/
 import { MusicInspirationCard } from '../../../components/music/MusicInspirationCard';
 import { MusicLyricistProfiles } from '../../../components/music/MusicLyricistProfiles';
 import { useAuth } from '../../../auth/AuthProvider';
+import { getCacheUser } from '../../../lib/appCache';
 import { canMergeSmartDirectionText, EMPTY_MUSIC_SMART_DIRECTION, mergeSmartDirectionText, MusicSmartDirectionControls, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
@@ -107,11 +108,19 @@ export default function MusicCreate() {
         }
     }, [e, input.instrumental, input.lyrics, input.mode, lyricReview, model, state.draft]);
 
-    function openLyricAssistant() {
-        if (!state.draft || !lyricLimit) return;
-        const token = stageMusicLyricHandoff({ sourceLyrics: input.lyrics, lyricLimit, request: lyricRequest,
-            draftId: state.draft.id, draftRevision: state.draft.revision });
-        if (!token) { setLyricNotice(t(Array.from(input.lyrics).length > lyricLimit
+    async function openLyricAssistant() {
+        // Save pending words first, so a late autosave cannot make the returning proposal look stale.
+        const owner = getCacheUser();
+        await flow.flushAutosave();
+        // An account switch during the save disposes this session: never stage or open the old account's words for the new one.
+        if (flow.isDisposed() || !owner || getCacheUser() !== owner) return;
+        const current = flow.snapshot();
+        // The save can open the choice card: its answer comes first, and nothing goes to Chat.
+        if (current.conflict || current.busy) { if (current.conflict) setSheet(null); return; }
+        if (!current.draft || !lyricLimit) return;
+        const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request: lyricRequest,
+            draftId: current.draft.id, draftRevision: current.draft.revision });
+        if (!token) { setLyricNotice(t(Array.from(current.input.lyrics).length > lyricLimit
             ? 'music.lyricAssistant.overLength' : 'music.lyricAssistant.requestRequired')); return; }
         setLyricNotice(null);
         setLyricReview(null);
@@ -164,6 +173,8 @@ export default function MusicCreate() {
         <Button size="sm" variant="secondary" label={t('music.create.startFresh')} disabled={Boolean(pending) || state.busy}
             onPress={() => { flow.startFresh(); setLyricReview(null); }} />
     </View> : null;
+    // No new Lyricist request while a save choice is open or the screen is busy.
+    const lyricistOff = !!state.conflict || state.busy;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
     const showReview = !pending || (!ambiguous && blockers.length > 0);
     const instrumentalRow = (disabled?: boolean) => <View style={s.switchRow}>
@@ -200,6 +211,8 @@ export default function MusicCreate() {
                             <PromptBox><MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })} /></PromptBox>
                             {advancedToggle}
                         </>}
+                        {input.mode === 'custom' && state.draft && state.saveStatus !== 'idle'
+                            ? <Text accessibilityLiveRegion="polite">{t(state.saveStatus === 'saving' ? 'music.draft.saving' : 'music.draft.saved')}</Text> : null}
                         {restoredNotice}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
                         {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}
@@ -292,8 +305,8 @@ export default function MusicCreate() {
                                 value={lyricRequest} maxLength={MUSIC_LYRIC_REQUEST_MAX} multiline onChangeText={setLyricRequest} />
                             <View style={s.row}>
                                 <Button variant="secondary" label={t('music.lyricAssistant.manageProfiles')} onPress={() => router.push('/chat/personas')} />
-                                <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim()}
-                                    onPress={openLyricAssistant} />
+                                <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim() || lyricistOff}
+                                    onPress={() => void openLyricAssistant()} />
                             </View>
                         </View> : null}
                         {lyricNotice ? <MusicNotice message={lyricNotice} /> : null}

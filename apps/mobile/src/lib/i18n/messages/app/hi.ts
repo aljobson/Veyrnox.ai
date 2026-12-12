@@ -6779,6 +6779,8 @@ export default {
     "music.create.moreOptions.hide": "बोल और उन्नत अनुकूलन छिपाएँ",
     "music.create.draftRestored": "आपका सहेजा गया गीत ड्राफ़्ट वापस लाया गया।",
     "music.create.startFresh": "नए सिरे से शुरू करें",
+    "music.draft.saving": "सहेजा जा रहा है…",
+    "music.draft.saved": "सहेजा गया",
     "music.create.track": "ट्रैक",
     "music.create.lyrics": "गीत के बोल",
     "music.create.smart.title": "स्मार्ट निर्देशन",

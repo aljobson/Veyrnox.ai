@@ -3,7 +3,7 @@ import { crunCustom, crunDraft, crunEntitlements } from './fixtures/musicCreate'
 import { isMusicDraft, isMusicGenerationView, isMusicCandidateView } from '../src/lib/music/validate';
 import { getCustomDraft, saveCustomDraft, getGeneration, conflictDraft } from '../src/lib/music/client';
 import { ApiError, type ApiClient } from '../src/lib/api';
-import { entitlements as e, input, custom, draft, view, quote } from './fixtures/musicCreate';
+import { entitlements as e, input, custom, draft, draftConflict, view, quote } from './fixtures/musicCreate';
 // @ts-ignore server parser proves exact request acceptance
 import { parseMusicQuote } from '../../../lib/musicBackend.js';
 for (const [name, validate, fixture] of [
@@ -28,6 +28,13 @@ test('client draft and generation paths, exact save keys, conflict helper', asyn
     expect(request.mock.calls[2][0]).toBe(`/api/v1/music/generations/${view.id}`);
     expect(conflictDraft(new ApiError(409, 'revision_conflict', { draft }))).toEqual(draft);
     expect(conflictDraft(new ApiError(409, 'revision_conflict', { draft: { revision: 1 } }))).toBeNull();
+});
+test('a refused save gives its contract to the conflict draft, which the server sends without one', async () => {
+    const server = { ...draft, revision: 4 }, refused = draftConflict(server);
+    const api = { request: jest.fn().mockRejectedValue(refused) } as unknown as ApiClient;
+    const thrown = async (input: Parameters<typeof saveCustomDraft>[1]) => saveCustomDraft(api, input).then(() => null, (error: unknown) => error);
+    expect(conflictDraft(await thrown({ ...draft, provider_contract: 'crun-suno-v1', draft_id: null }))).toEqual({ ...server, provider_contract: 'crun-suno-v1' });
+    expect(await thrown(draft)).toBe(refused);
 });
 test('exact quote key sets and parser acceptance', () => {
     const simple = buildSimpleQuote(input, e), other = buildCustomQuote(custom, e, 2, true);

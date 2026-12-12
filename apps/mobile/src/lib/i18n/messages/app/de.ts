@@ -6780,6 +6780,8 @@ export default {
     "music.create.moreOptions.hide": "Songtext und erweiterte Anpassung ausblenden",
     "music.create.draftRestored": "Dein gespeicherter Songtext-Entwurf wurde wiederhergestellt.",
     "music.create.startFresh": "Neu beginnen",
+    "music.draft.saving": "Wird gespeichert…",
+    "music.draft.saved": "Gespeichert",
     "music.create.track": "Musikstück",
     "music.create.lyrics": "Songtext",
     "music.create.smart.title": "Intelligente Ausrichtung",

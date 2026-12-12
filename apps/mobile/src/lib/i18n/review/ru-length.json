@@ -3762,6 +3762,12 @@
     "ratio": 2
   },
   {
+    "id": "music.draft.saved",
+    "english": "Saved",
+    "translation": "Сохранено",
+    "ratio": 1.8
+  },
+  {
     "id": "music.create.lyrics",
     "english": "Lyrics",
     "translation": "Текст песни",

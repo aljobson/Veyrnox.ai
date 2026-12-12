@@ -1,4 +1,5 @@
 import type { MusicDraft, MusicEntitlements, MusicGeneration, MusicGenerationView, MusicInputSnapshot, MusicQuote } from '../../src/lib/music/types';
+import { ApiError } from '../../src/lib/api';
 import { JOB, HOOK_JOB } from './music';
 export const controls = { description: true, seed: false, variety: false, style_influence: false, exclude_styles: false, tempo_key_meter: false,
     duration_seconds: { min: 10, max: 60, default: 60 }, lyrics: false, styles: false, instrumental: 'required' as const };
@@ -51,3 +52,6 @@ export const crunCustom: MusicInputSnapshot = { ...custom, duration: 135, styles
 export const crunQuote: MusicQuote = { ...quote, mode: 'custom', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5',
     credits_per_candidate: 4, total_credits: 8, balance_after: 92, suno_model: 'v6_wild', vocal_gender: 'female',
     style_weight: 0.7, weirdness: 0.35, variety: 3, exclude_styles_applied_chars: 200 };
+/** A refused save exactly as PUT /drafts/custom answers it: the saved draft's columns, never its provider contract. */
+export const draftConflict = ({ id, model_id, lyrics, styles, title, revision, updated_at }: MusicDraft) =>
+    new ApiError(409, 'revision_conflict', { error: 'revision_conflict', draft: { id, model_id, lyrics, styles, title, revision, updated_at } });

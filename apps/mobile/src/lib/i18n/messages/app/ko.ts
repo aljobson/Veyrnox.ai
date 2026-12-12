@@ -6694,6 +6694,8 @@ export default {
     "music.create.moreOptions.hide": "가사 및 고급 맞춤 설정 숨기기",
     "music.create.draftRestored": "저장한 가사 초안을 복원했습니다.",
     "music.create.startFresh": "새로 시작",
+    "music.draft.saving": "저장 중…",
+    "music.draft.saved": "저장됨",
     "music.create.track": "트랙",
     "music.create.lyrics": "가사",
     "music.create.smart.title": "스마트 방향",

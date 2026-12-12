@@ -6865,6 +6865,8 @@ export default {
     "music.create.moreOptions.hide": "Masquer les paroles et la personnalisation avancée",
     "music.create.draftRestored": "Votre brouillon de paroles enregistré a été restauré.",
     "music.create.startFresh": "Recommencer",
+    "music.draft.saving": "Enregistrement…",
+    "music.draft.saved": "Enregistré",
     "music.create.track": "Morceau",
     "music.create.lyrics": "Paroles",
     "music.create.smart.title": "Direction intelligente",

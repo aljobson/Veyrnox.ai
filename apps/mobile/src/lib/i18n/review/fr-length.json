@@ -5736,6 +5736,18 @@
     "ratio": 1.61
   },
   {
+    "id": "music.draft.saving",
+    "english": "Saving…",
+    "translation": "Enregistrement…",
+    "ratio": 2.14
+  },
+  {
+    "id": "music.draft.saved",
+    "english": "Saved",
+    "translation": "Enregistré",
+    "ratio": 2
+  },
+  {
     "id": "music.create.smart.controls",
     "english": "Smart music controls",
     "translation": "Commandes musicales intelligentes",
