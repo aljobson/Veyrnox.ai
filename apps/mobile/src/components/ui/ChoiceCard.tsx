@@ -1,21 +1,22 @@
 import { rawText } from '../../lib/i18n/translate';
-import { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { playSelection } from '../../lib/haptics';
 import { ds, featureHue, type FeatureHue } from '../../theme';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { Card } from './Card';
 import { Text } from './Text';
 import { Icon } from './Icon';
 import { themedStyles, useThemedStyles, useAppearance } from './AppearanceContext';
+import { MotionPressable } from './MotionPressable';
 
 // `hue` gives the card a soft wash of a feature colour and tints its icon, like the Tools tiles (IconBadge).
 export function ChoiceCard({ icon, title, detail, selected, hue, onPress }: { icon: MenuIcon; title: string; detail?: string; selected?: boolean; hue?: FeatureHue; onPress: () => void }) {
     const s = useThemedStyles(sheets);
     const { scheme } = useAppearance();
     const colour = hue ? featureHue(hue, scheme) : null;
-    const tint = useMemo(() => colour ? { card: { backgroundColor: colour.wash, borderColor: selected ? undefined : colour.edge }, circle: { backgroundColor: colour.wash, borderWidth: 1, borderColor: colour.edge } } : null, [colour?.wash, colour?.edge, selected]);
+    const tint = colour ? { card: { backgroundColor: colour.wash, borderColor: selected ? undefined : colour.edge }, circle: { backgroundColor: colour.wash, borderWidth: 1, borderColor: colour.edge } } : null;
     return (
-        <Pressable accessibilityRole="button" accessibilityLabel={rawText(detail ? `${title}. ${detail}` : title)} accessibilityState={{ selected }} onPress={onPress}>
+        <MotionPressable accessibilityRole="button" accessibilityLabel={rawText(detail ? `${title}. ${detail}` : title)} accessibilityState={{ selected }} onPress={() => { if (!selected) void playSelection(); onPress(); }}>
             <Card selected={selected} style={[s.card, tint?.card]}>
                 <View style={s.top}>
                     <View style={[s.circle, tint?.circle]}>
@@ -34,7 +35,7 @@ export function ChoiceCard({ icon, title, detail, selected, hue, onPress }: { ic
                     </Text>
                 ) : null}
             </Card>
-        </Pressable>
+        </MotionPressable>
     );
 }
 

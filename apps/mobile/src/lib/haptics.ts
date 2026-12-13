@@ -13,6 +13,8 @@ let loaded: Haptics | null | undefined;
 function haptics(): Haptics | null {
     if (loaded !== undefined) return loaded;
     try {
+        // Optional at runtime so an older native development build stays usable.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         loaded = require('expo-haptics') as Haptics;
     } catch {
         loaded = null;
@@ -37,6 +39,16 @@ export async function playSelection(): Promise<void> {
     }
 }
 
+// A restrained physical acknowledgement for an important, user-triggered action.
+export async function playImpact(): Promise<void> {
+    try {
+        const h = haptics();
+        if (h) await h.impactAsync(h.ImpactFeedbackStyle.Light);
+    } catch {
+        // The action itself never depends on the vibration motor.
+    }
+}
+
 export async function playError(): Promise<void> {
     try {
         const h = haptics();
@@ -48,10 +60,5 @@ export async function playError(): Promise<void> {
 
 // One soft tap when the little Vey lands in the middle of the first-launch page. A refinement, never the only feedback.
 export async function playLanding(): Promise<void> {
-    try {
-        const h = haptics();
-        if (h) await h.impactAsync(h.ImpactFeedbackStyle.Light);
-    } catch {
-        // No motor, or the setting is off: nothing to do.
-    }
+    await playImpact();
 }

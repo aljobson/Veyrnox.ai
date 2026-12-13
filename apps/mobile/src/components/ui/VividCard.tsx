@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View, type AccessibilityRole, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type AccessibilityRole, type StyleProp, type ViewStyle } from 'react-native';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { rawText } from '../../lib/i18n/translate';
 import { ds, vividHue, type VividHue } from '../../theme';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import { useAppearance } from './AppearanceContext';
-import { usePressStyle } from './usePressStyle';
+import { MotionPressable } from './MotionPressable';
 
 export type VividCardLayout = 'tile' | 'wide' | 'row' | 'compact' | 'mini';
 
@@ -42,7 +42,6 @@ export function VividCard({
     const { scheme } = useAppearance();
     const tone = vividHue(hue, scheme);
     const isSelected = selected ?? false;
-    const pressStyle = usePressStyle(layout === 'row' ? 'row' : 'card');
     const colour = useMemo(() => ({
         backgroundColor: tone.fill,
         borderColor: isSelected ? tone.foreground : tone.edge,
@@ -73,16 +72,17 @@ export function VividCard({
     );
     const container = [styles.card, styles[layout], colour, style];
     if (onPress) return (
-        <Pressable
+        <MotionPressable
+            motion={layout === 'row' ? 'row' : 'card'}
             accessibilityRole={role}
             accessibilityLabel={label}
             accessibilityHint={rawText(accessibilityHint)}
             accessibilityState={{ ...(selected === undefined ? {} : { selected: isSelected }), ...(role === 'radio' ? { checked: isSelected } : {}) }}
             onPress={onPress}
-            style={({ pressed }) => [container, pressed && pressStyle]}
+            style={container}
         >
             {content}
-        </Pressable>
+        </MotionPressable>
     );
     return <View accessible accessibilityRole={accessibilityRole} accessibilityLabel={label} style={container}>{content}</View>;
 }
