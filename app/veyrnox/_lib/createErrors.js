@@ -104,6 +104,7 @@ export const ERROR_COPY = {
   'inputs_invalid:prompt_missing': 'Write a prompt first. Nothing was charged.',
   'inputs_invalid:prompt_too_long': 'That prompt is too long for this model (up to {max} characters). Nothing was charged.',
   'inputs_invalid:voice_description':'Describe the voice in up to 500 characters. Nothing was charged.',
+  'inputs_invalid:tts_voice': 'This voice does not work with the selected model. Choose another voice and try again. Nothing was charged.',
 };
 
 // What a FAILED job says. "Credits refunded" only once /jobs/:id reports the

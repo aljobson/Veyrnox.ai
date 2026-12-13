@@ -30,7 +30,6 @@ import { useCatalog } from '../../_lib/useCatalog';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
 import { sendInOrder, submitErrorCode } from '../../_lib/imageBatch';
 import {
-  DEFAULT_TTS_SETTINGS,
   TTS_EMOTIONS,
   speechContractFor,
   defaultSpeechSettings,
@@ -60,7 +59,7 @@ export default function TextToSpeechStudio() {
   const isQwen = modelId === 'qwen3-tts';
   const scriptLimit = contract.scriptLimit;
   const [script, setScript] = useState('');
-  const [settings, setSettings] = useState(DEFAULT_TTS_SETTINGS);
+  const [settings, setSettings] = useState(() => defaultSpeechSettings('qwen3-tts'));
   const [balance, setBalance] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
@@ -172,7 +171,7 @@ export default function TextToSpeechStudio() {
   }
 
   const blocked = busy || catalogLoading || !model || !cleanScript || script.length > scriptLimit || balance == null || totalCredits > balance || (boardActive && !boardReady);
-  const errorCopy = error?.code === 'recipe_unavailable' ? t('app.audio.qwen.recipeUnavailable') : error ? ERROR_COPY[error.code] || 'The speech job did not start. Check Library before trying again.' : '';
+  const errorCopy = error?.code === 'recipe_unavailable' ? t('app.audio.qwen.recipeUnavailable') : error?.code === 'inputs_invalid:tts_voice' ? t('app.create.error.inputs_invalid:tts_voice') : error ? ERROR_COPY[error.code] || 'The speech job did not start. Check Library before trying again.' : '';
   const reusedRecipeMatches = Boolean(reusedRecipe && voiceRecipesMatch({ ...settings, modelId }, reusedRecipe.settings));
 
   return (
