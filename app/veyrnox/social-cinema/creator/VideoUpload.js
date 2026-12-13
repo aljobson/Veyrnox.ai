@@ -1,5 +1,6 @@
 'use client';
 import { useI18n } from '../../../../components/I18nProvider.jsx';
+import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { Icon } from '../../_components/Icon';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
@@ -88,7 +89,7 @@ export function VideoUpload({content,proxyUploadsEnabled=false,onClose}) {
     </div>}
     {picking&&<LibraryPicker kind="video" onPick={fromLibrary} onClose={()=>setPicking(false)} />}
     {error&&<p role="alert">{error}</p>}
-    <div className="flex flex-wrap gap-3">{upload&&<Button variant="ghost" disabled={busy||state==='checking'||confirmRemoval} onClick={refresh}>{state==='checking'?t("cinema.videoUpload.checking"):t("cinema.videoUpload.refreshStatus")}</Button>}{upload&&!['provisioning','deleting'].includes(upload.state)&&!confirmRemoval&&<Button ref={removeButton} variant="ghost" disabled={busy||state==='checking'} onClick={()=>{setError('');setConfirmRemoval(true);}}>{t("cinema.videoUpload.removeVideo")}</Button>}<Button variant="ghost" onClick={onClose}>{t("cinema.videoUpload.backToDrafts")}</Button></div>
+    <div className="flex flex-wrap gap-3">{upload&&<Button variant="ghost" disabled={busy||state==='checking'||confirmRemoval} onClick={refresh}>{state==='checking'?t("cinema.videoUpload.checking"):tOr(t, 'cinema.videoUpload.retryStatus', 'Retry status check')}</Button>}{upload&&!['provisioning','deleting'].includes(upload.state)&&!confirmRemoval&&<Button ref={removeButton} variant="ghost" disabled={busy||state==='checking'} onClick={()=>{setError('');setConfirmRemoval(true);}}>{t("cinema.videoUpload.removeVideo")}</Button>}<Button variant="ghost" onClick={onClose}>{t("cinema.videoUpload.backToDrafts")}</Button></div>
   </section>;
 }
 function CreatorVideoPoster({contentId,title}) {

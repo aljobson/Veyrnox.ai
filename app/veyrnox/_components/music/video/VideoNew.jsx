@@ -290,8 +290,8 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
             label={visualReference ? 'Replace visual reference' : 'Attach your visual'}
             onChoose={chooseVisualReference}
             onRemove={removeVisualReference}
+            error={visualReferenceError}
           />
-          {visualReferenceError ? <p role="alert" className="mt-2 text-xs text-vx-danger">{visualReferenceError}</p> : null}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <ControlPopover closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>

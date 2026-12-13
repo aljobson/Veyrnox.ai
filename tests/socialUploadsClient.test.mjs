@@ -25,11 +25,12 @@ function requests() {
     return { calls,call };
 }
 test('device upload sends File bytes with immutable headers and completes only after PUT success', async () => {
-    const { calls,call } = requests(); outcome = 'ok'; const progress = [];
-    assert.equal((await uploadSocialFile(file,{ call,onProgress:(n) => progress.push(n) })).id,id);
+    const { calls,call } = requests(); outcome = 'ok'; const progress = [], stages = [];
+    assert.equal((await uploadSocialFile(file,{ call,onProgress:(n) => progress.push(n),onStage:(stage) => stages.push(stage) })).id,id);
     assert.equal(sent,file); assert.equal(headers['If-None-Match'],'*'); assert.equal(headers['Content-Length'],undefined);
     assert.equal(headers['Content-Type'],'video/mp4'); assert.equal(calls[0].body.rights_confirmed,true);
     assert.deepEqual(progress,[100]); assert.equal(calls[1].body.action,'complete');
+    assert.deepEqual(stages,['reserving','uploading','checking']);
 });
 test('failed or canceled transfers never finalize; their reservation is queued for cleanup', async () => {
     for (const canceled of [false,true]) {

@@ -3,11 +3,15 @@ import { TIERS, TIER_LABEL } from '../../_lib/modelTiers';
 import { tOr, pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { freeLeftFor } from '../../_lib/freeAllowance';
 import { Icon } from '../../_components/Icon';
+import { useState } from 'react';
+import { filterModelsForPicker } from '../../_lib/createModelPicker';
 
 export function CreateModelList({
     t, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel, modelSwapIssueText, modelId,
     freeMap, locale, number, receiptLayout
 }) {
+  const [query, setQuery] = useState('');
+  const pickerModels = filterModelsForPicker(visibleModels, query);
   return (<>            <div className="flex items-baseline justify-between mb-3">
               <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
@@ -26,7 +30,17 @@ export function CreateModelList({
                   : t("app.create.pricingUnavailable")}
               </p>
             )}
-            <div className="flex gap-1.5 mb-3" role="group" aria-label={t("app.create.priceTier")}>
+            <label className="mb-3 block text-xs font-bold text-vx-fg-body">
+              Find a model
+              <span className="mt-1.5 flex min-h-11 items-center rounded-xl border border-vx-border bg-vx-base px-3 focus-within:border-vx-accent">
+                <Icon name="search" size={14} className="me-2 text-vx-fg-muted" />
+                <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search models" aria-label="Search models" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-vx-fg-faint" />
+                {query ? <button type="button" onClick={() => setQuery('')} aria-label="Clear model search" className="grid h-11 w-11 place-items-center rounded-full"><Icon name="close" size={14} /></button> : null}
+              </span>
+            </label>
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label={t("app.create.priceTier")}>
+              <button type="button" onClick={() => setTier(null)} aria-pressed={tier == null}
+                className={`vx-press inline-flex min-h-10 items-center rounded-full border px-3 py-1 font-vx-mono text-[10px] uppercase tracking-[0.1em] pointer-coarse:min-h-11 ${tier == null ? 'border-vx-accent text-vx-accent' : 'border-vx-fg/15 text-vx-fg-muted hover:bg-vx-fg/[0.04]'}`}>All</button>
               {TIERS.map((type) => (
                 <button
                   key={type}
@@ -47,7 +61,7 @@ export function CreateModelList({
                 </p>
               )}
               <div role="group" aria-label={t("pricing.col.model")} aria-describedby={linkedTemplate ? 'create-template-model-lock' : undefined} className="flex flex-col gap-2">
-                {visibleModels.map((m) => {
+                {pickerModels.map((m) => {
                   const issue = modelSwapIssue(m);
                   return <button
                     key={m.id}
@@ -79,5 +93,10 @@ export function CreateModelList({
                   </button>;
                 })}
               </div>
+              {!pickerModels.length ? <div className="mt-3 rounded-xl border border-vx-border p-4 text-sm text-vx-fg-muted">
+                <strong className="block text-vx-fg">No matching model</strong>
+                <span className="mt-1 block">Clear the search and show every model for this creation type.</span>
+                <button type="button" className="mt-3 min-h-11 rounded-full border border-vx-border px-4 font-bold text-vx-fg" onClick={() => { setQuery(''); setTier(null); }}>Show every model</button>
+              </div> : null}
             </div></>);
 }

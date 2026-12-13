@@ -13,6 +13,9 @@ import { CreateShell } from '../../_components/create/CreateShell';
 import { CreateGoalPicker } from '../../_components/CreateGoalPicker';
 import { CreateForm } from './CreateForm';
 import { CreateResults } from './CreateResults';
+import { CreateJourneyRail } from '../../_components/CreateJourneyRail';
+import { createJourneyStages } from '../../_lib/createJourney';
+import { createInputBlockers } from '../../_lib/createReadiness';
 
 export default function CreateStudioEntry() {
   return <SwapCreateEntry><CreateStudio /></SwapCreateEntry>;
@@ -22,6 +25,8 @@ function CreateStudio() {
 
   const state = useCreateState();
   const { swap, swapId, model, accountEpoch, setSwap, balance, catalogLoading, t, locale, openingTemplate, draftRecovery, goal, pickGoal, oddlingTransfer } = state;
+  const inputBlockers = createInputBlockers(state);
+  const journeyStages = createJourneyStages({ ...state, inputBlockers });
   const swapEntry = <Suspense fallback={null}><SwapSceneEntry onChange={setSwap} accountEpoch={accountEpoch} /></Suspense>;
   if (swapId !== null && (swap.loading || !swap.scene || !model)) return <div className="min-h-dvh">{swapEntry}<AppNav balance={balance} active="create" /><Main><p role="status">{swap.loading || catalogLoading ? t('app.create.openingTemplate') : t('app.chat.error.model_not_found')}</p></Main></div>;
   return <SmartCutShapeSession key={accountEpoch}><div className="min-h-dvh">
@@ -31,6 +36,7 @@ function CreateStudio() {
     <DraftChoiceDialog choice={draftRecovery.choice} />
     <CreateShell title={t('label.Create')} subtitle={swap.scene?.name} balance={balance} locale={localeTag(locale, 'en-US')} balanceLabel={t('app.nav.balance', { count: balance == null ? '—' : balance.toLocaleString(localeTag(locale, 'en-US')) })}
       inert={draftRecovery.restoring} aria-busy={draftRecovery.restoring}
+      progress={<CreateJourneyRail stages={journeyStages} />}
       switcher={!oddlingTransfer && <CreateGoalPicker goal={goal} onChange={pickGoal} />}
       form={<CreateForm {...state} state={state} />} results={<CreateResults {...state} />} />
   </div></SmartCutShapeSession>;

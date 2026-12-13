@@ -3,6 +3,7 @@ import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { rich } from '../../../../lib/i18n/rich';
 import { PricedGenerateButton } from '../../_components/create/PricedGenerateButton';
 import LegalLink from '../../../../components/LegalLink';
+import { createActionLabel } from '../../_lib/createModelPicker';
 
 export function CreateAction({
     offerNew, cancel, onSubmit, draftRecovery, sending, attachConverting, sourcesConverting, hasJobs, editedAfterResult,
@@ -17,7 +18,7 @@ export function CreateAction({
         onClick={offerNew ? cancel : onSubmit}
         disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
         ariaLabel={catalogStatus !== 'live' && !offerNew ? undefined : sending ? undefined : offerNew ? t("app.create.newGeneration") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
-        label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}
+        label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : createActionLabel(model, n)}
         price={offerNew ? null : model && catalogStatus === 'live' ? generationCostLabel(cost) : null} />
     </div>
     <div className="mt-2 text-center text-[11px] text-vx-fg-muted">

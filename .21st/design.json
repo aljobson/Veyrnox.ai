@@ -171,6 +171,46 @@
       "id": "music-saved-mix-library",
       "choice": "Save sample customizations as compact account-scoped recipes, surface them as a dedicated Music Library collection, and keep Edit and Use in Create as separate actions.",
       "reason": "People can return to an exact tempo and layer balance without duplicating audio or confusing a 12-second preview with an unrestricted finished soundtrack."
+    },
+    {
+      "id": "create-model-finding-and-action-copy",
+      "choice": "Keep Create's compact model summary, add explicit all/price-tier states and capability search with recoverable empty results, and name the priced action after its actual output or transformation.",
+      "reason": "The Studio Three Dot patterns make long choices easier to scan and buttons easier to predict. Veyrnox applies that clarity without changing its live catalogue, price-before-submit control or existing visual language."
+    },
+    {
+      "id": "create-input-readiness",
+      "choice": "Keep guidance next to each Create input, show bounded character counts, and place one compact readiness checklist beside the exact price whenever required inputs are incomplete.",
+      "reason": "The selected Studio Three Dot input patterns reduce disabled-button ambiguity. Veyrnox keeps the paid action honest by explaining exactly what remains without moving validation into a popup or hiding the live Credit quote."
+    },
+    {
+      "id": "scoped-recovery-copy-and-accent",
+      "choice": "Name recovery and reset actions after the exact operation or data they affect, and reserve solid mint for the current selection, primary action or meaningful success state.",
+      "reason": "The Studio Three Dot copy and 60/30/10 patterns make consequence and hierarchy immediately legible. Scoped labels prevent the wrong retry or reset, while outlined metadata keeps Veyrnox's mint accent decisive."
+    },
+    {
+      "id": "create-seven-stage-journey",
+      "choice": "Expose Create's existing brief, model, inputs, price, generation, result and reuse moments as one compact horizontal progress rail with exactly one current stage.",
+      "reason": "The Studio Three Dot seven-card narrative makes a dense sequence legible. Veyrnox adapts that pacing without adding seven panels, a walkthrough modal or decorative motion, and derives progress only from real creation state."
+    },
+    {
+      "id": "create-source-transfer-trust",
+      "choice": "Keep every selected Create source in one persistent inline row, validate type and size before transfer, expose truthful local and library states, and keep price confirmation before upload and generation.",
+      "reason": "The Studio Three Dot upload patterns treat transfer as a trust moment. Veyrnox applies their per-file clarity without simulated percentages, unsupported pause controls or popup feedback."
+    },
+    {
+      "id": "prompt-asset-local-ledger",
+      "choice": "Present prompt references as persistent local-only rows with an explicit nothing-uploaded boundary, inline validation, and preserved existing attachments when a replacement is invalid.",
+      "reason": "Prompt assets support private planning rather than transport. Reusing the visual grammar of upload state while naming the true local state keeps the Studio Three Dot trust principle without implying that a file has left the device."
+    },
+    {
+      "id": "music-source-private-transfer",
+      "choice": "Expose owned Music source transfer as an inline three-stage ledger—reserve, upload and verify—with local validation, exact failure boundaries and same-reservation retry.",
+      "reason": "The upload queue references make operational state legible, while Veyrnox preserves its real idempotent reservation contract and states clearly that verification does not start generation."
+    },
+    {
+      "id": "publish-device-upload-ledger",
+      "choice": "Separate Publish device selection from transfer, then expose reservation, measured byte upload, server checking and ready states in one persistent inline ledger with local-file retry.",
+      "reason": "The upload queue references clarify a consequential transport step. Veyrnox keeps genuine upload progress, requires per-file rights confirmation and states that readiness does not post or schedule the file."
     }
   ],
   "evidence": [
