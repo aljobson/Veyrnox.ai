@@ -31,7 +31,7 @@ const mockBilling = { status: 'ready', canPurchase: true, canRestore: true, sale
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: mockGeneration, beginSessionTask: mockBegin }) }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
 jest.mock('../src/lib/firstRunPending', () => ({ useFirstRunPending: () => false }));
-jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn(), playSuccess: jest.fn(), playError: jest.fn() }));
+jest.mock('../src/lib/haptics', () => ({ playImpact: jest.fn(), playSelection: jest.fn(), playSuccess: jest.fn(), playError: jest.fn() }));
 jest.mock('../src/lib/useAnnouncement', () => ({ ...jest.requireActual('../src/lib/useAnnouncement'), useAnnouncement: jest.fn() }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [] }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ push: mockPush }), router: { push: mockPush },
