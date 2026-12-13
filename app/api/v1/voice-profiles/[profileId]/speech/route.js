@@ -111,7 +111,7 @@ export async function POST(req, { params }) {
   const submitted = await recordSubmittedJob({
     jobId, provider: VERIFIED_VOICE_TTS_PROVIDER, providerJobId: jobId,
   }, cfg);
-  if (!submitted) return unknownSubmitResponse(jobId, cfg);
+  if (!submitted) return unknownSubmitResponse(jobId, cfg, { result: { errorCode: 'submission_not_recorded' } });
 
   let speech;
   try { speech = await synthesizeSpeech({ voiceId: profile.provider_voice_id, text: body.text }, provider); }

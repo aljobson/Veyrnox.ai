@@ -15,20 +15,50 @@ Provider ceilings added by migration `0329_provider_spend_and_submit_guards.sql`
 | OpenRouter Chat | $10 | $25 |
 | OpenRouter Help | $1 | $5 |
 
+Migration `0434_abuse_cost_guards.sql` adds Crun and BytePlus to the same
+protected provider policy.
+
 These sit below the shared $50/hour and $250/day circuit breaker. The policy
 tables are not readable or writable by browser roles or by the Worker service
 role; an operator changes them through the protected database control plane.
 
 ## Ambiguous asynchronous submissions
 
-Fal, KIE, GrsAI and OpenRouter video submissions are never retried after a
-timeout, 5xx response, malformed success receipt, or lost database
-acknowledgement. The job remains `DEBITED` with
-`error_code = 'provider_outcome_unknown'`. The generic stuck-job sweep excludes
-only these provider-reserved jobs, preventing both a supplier charge and a
-customer refund from being recorded for the same uncertain request.
+Crun, fal, KIE, GrsAI, OpenRouter video and Higgsfield submissions are never
+retried after a timeout, 5xx response, malformed success receipt, or lost
+database acknowledgement. The job remains `DEBITED` with
+`error_code = 'provider_outcome_unknown'`. The generic stuck-job sweep holds
+such a job when it has a spend reservation, whichever supplier holds it
+(migration 0414). This prevents both a supplier charge and a customer refund
+from being recorded for the same uncertain request.
 
-Before resolving one, check the supplier dashboard or support record. Never
+Each one on the generic submit path writes one Worker log line with
+`"event":"generation.submit_unknown"`:
+
+| Field | Meaning |
+| --- | --- |
+| `job_id` | The Veyrnox job |
+| `reason_code` | One of the codes below |
+| `http_status` | Supplier HTTP status, or `null` when none was kept |
+| `body_code` | Status code inside the supplier's reply, or `null`. Crun repeats the HTTP status when its reply has none |
+| `elapsed_ms` | Time spent submitting, including any earlier route; `null` when nothing was sent |
+
+| `reason_code` | What happened |
+| --- | --- |
+| `provider_timeout` | No answer in time, or HTTP 408 |
+| `provider_unreachable` | With a status: a supplier server error, in the HTTP status or in the reply's own code. Without one: the connection failed |
+| `provider_unavailable` | Supplier server error, or HTTP 408 (GrsAI, OpenRouter) |
+| `provider_bad_response` | A success status with a reply that could not be read |
+| `provider_response_invalid` | The connection failed or the reply could not be read (GrsAI, Higgsfield) |
+| `provider_missing_task_id` | A success reply without a usable task id |
+| `submission_not_recorded` | Our database did not confirm the submission; not a supplier fault |
+| `provider_unspecified` | The adapter gave no known reason |
+
+The line never holds a prompt, supplier text or a key. A reason code alone does
+not prove whether the supplier accepted the request.
+
+Before resolving one, check the supplier dashboard or support record. For Crun,
+use the Logs page in its dashboard and match the model and the time. Never
 guess. With service-role access, record a confirmed acceptance and its real
 supplier handle:
 
@@ -48,4 +78,7 @@ select public.reconcile_provider_submit_unknown(
 ```
 
 The RPC refuses jobs that are not still ambiguous, not still debited, or not
-backed by a matching fal/KIE/GrsAI/OpenRouter spend reservation.
+backed by a spend reservation. It accepts any supplier, Crun included, and uses
+the supplier of the last attempt. Crun music uses its own dispatch record:
+follow `docs/runbooks/crun-suno-music-activation.md` for it. Music video jobs
+are refused here with `MUSIC_VIDEO_RECONCILE_REQUIRED`.
