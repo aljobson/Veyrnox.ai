@@ -16,11 +16,26 @@ import { Icon } from './Icon';
 
 // Each preview costs one asset-link request (120 a minute, 0110).
 const SHOWN = 12;
+const REQUEST_LIMIT_MS = 15_000;
 const KINDS = ({
   image: { prefix: 'image/', noun: 'image', plural: 'images' },
   video: { prefix: 'video/', noun: 'video', plural: 'videos' },
   audio: { prefix: 'audio/', noun: 'audio', plural: 'audioFiles' },
 });
+
+// One slow answer must not hold the whole list, so each request has a limit.
+async function limitedFetch(path) {
+  const stop = new AbortController();
+  let timer;
+  try {
+    return await Promise.race([
+      gatewayFetch(path, { signal: stop.signal }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => { reject(Object.assign(new Error('library_timeout'), { timedOut: true })); stop.abort(); }, REQUEST_LIMIT_MS);
+      }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
 
 export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mimeTypes }) {
   const { t } = useI18n();
@@ -41,29 +56,41 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
     let busy = false, started = false, cursor = null;
     const queue = [];
     setItems(null); setHasMore(false); setError(false); setLoading(false);
+    const wanted = KINDS[kind] ? kind : 'image';
     const load = async () => {
-      if (busy || cancelled || !actor) return;
+      if (busy || cancelled) return;
+      if (!actor) { setError(true); return; }
       busy = true; setLoading(true); setError(false);
       try {
         if (!started || (!queue.length && cursor)) {
-          const page = await gatewayFetch(started ? jobsPagePath(cursor, 48) : '/jobs?limit=48');
+          const page = await limitedFetch(started ? jobsPagePath(cursor, 48) : '/jobs?limit=48');
           if (cancelled) return;
           if (!Array.isArray(page.jobs) || (cursor && page.next && jobsPagePath(cursor) === jobsPagePath(page.next))) throw new Error('invalid_page');
-          queue.push(...page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && !j.held));
+          queue.push(...page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && !j.held
+            && (!j.output_kind || j.output_kind === wanted)));
           cursor = page.next || null; started = true;
         }
-        const found = [];
+        let found = 0;
         let checked = 0;
-        while (queue.length && found.length < SHOWN && checked++ < SHOWN * 2 && !cancelled) {
+        while (queue.length && found < SHOWN && checked++ < SHOWN * 2 && !cancelled) {
           const j = queue.shift();
           try {
-            const a = await gatewayFetch(`/jobs/${j.job_id}/asset`);
+            const a = await limitedFetch(`/jobs/${j.job_id}/asset`);
+            if (cancelled) return;
             const mimeType = String(a.mime_type);
-            if (mimeType.startsWith(prefix) && (!allowed || allowed.split(',').includes(mimeType))) found.push({ id: j.job_id, url: a.url, mimeType, label: j.label || t('public.library.label', { type: noun }) });
-          } catch { /* expired or unreadable: leave it out */ }
+            if (mimeType.startsWith(prefix) && (!allowed || allowed.split(',').includes(mimeType))) {
+              found += 1;
+              const item = { id: j.job_id, url: a.url, mimeType, label: j.label || t('public.library.label', { type: noun }) };
+              setItems((prev) => [...new Map([...(prev || []), item].map((row) => [row.id, row])).values()]);
+            }
+          } catch (e) {
+            // Too slow: show Retry, and ask for this one last next time.
+            if (e?.timedOut) { queue.push(j); throw e; }
+            /* expired or unreadable: leave it out */
+          }
         }
         if (!cancelled) {
-          setItems((prev) => [...new Map([...(prev || []), ...found].map((item) => [item.id, item])).values()]);
+          setItems((prev) => prev || []);
           setHasMore(queue.length > 0 || !!cursor);
         }
       } catch {
@@ -75,7 +102,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
     };
     loadRef.current = load; load();
     return () => { cancelled = true; loadRef.current = null; };
-  }, [prefix, noun, allowed, actor, t]);
+  }, [kind, prefix, noun, allowed, actor, t]);
 
   return (
     <Modal onCancel={onClose} initialFocusRef={closeRef} aria-label={t('public.library.choose', { type: sourceLabel ? t.label(sourceLabel) : noun })}
@@ -88,7 +115,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" /></button>
         </div>
         {error && <p role="alert" className="mt-4 text-sm text-vx-danger">{t("public.LibraryPicker.yourLibraryCouldNotBeLoaded")}</p>}
-        {!error && items == null && <p className="mt-4 text-sm text-vx-fg-muted">{t('public.library.loading', { type: plural })}</p>}
+        {!error && (items == null || (loading && !hasMore)) && <p role="status" className="mt-4 text-sm text-vx-fg-muted">{t('public.library.loading', { type: plural })}</p>}
         {items && items.length === 0 && <p className="mt-4 text-sm text-vx-fg-muted">{hasMore ? t('public.library.noMatch', { type: plural }) : t('public.library.empty', { type: plural })}</p>}
         {items && items.length > 0 && (
           <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2">
