@@ -5,7 +5,7 @@ import { DisabledTextContext } from './DisabledTextContext';
 import type { ComponentRef, ReactNode } from 'react';
 import { forwardRef, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { type AnimatedStyle } from 'react-native-reanimated';
+import Animated, { cubicBezier, type AnimatedStyle } from 'react-native-reanimated';
 import { ds } from '../../theme';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { playImpact, playSelection } from '../../lib/haptics';
@@ -14,7 +14,7 @@ import { Icon } from './Icon';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
 import { useReducedMotion } from './useReducedMotion';
 
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)' as const;
+const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
     label: string;
     children?: ReactNode;

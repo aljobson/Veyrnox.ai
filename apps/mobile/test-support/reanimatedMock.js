@@ -18,6 +18,7 @@ const MockAnimated = {
 module.exports = {
     __esModule: true,
     default: MockAnimated,
+    cubicBezier: (x1, y1, x2, y2) => ({ x1, y1, x2, y2 }),
     FadeIn: transition(),
     FadeInDown: transition(),
     FadeOut: transition(),

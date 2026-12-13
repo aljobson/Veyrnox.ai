@@ -7,13 +7,13 @@ import {
     type StyleProp,
     type ViewStyle,
 } from 'react-native';
-import Animated, { type AnimatedStyle } from 'react-native-reanimated';
+import Animated, { cubicBezier, type AnimatedStyle } from 'react-native-reanimated';
 
 import { ds } from '../../theme';
 import { useReducedMotion } from './useReducedMotion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)' as const;
+const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 
 export type MotionPressableProps = Omit<PressableProps, 'style'> & {
     /** Cards scale and fade; rows only fade so dividers stay visually anchored. */
@@ -46,8 +46,6 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
         if (disabled) setPressed(false);
     }, [disabled]);
 
-    const state: PressableStateCallbackType = { pressed, hovered: false };
-    const resolvedStyle = typeof style === 'function' ? style(state) : style;
     const motionStyle: AnimatedStyle<ViewStyle> = motion === 'none' ? {} : {
         ...(pressed && !disabled ? { opacity: pressedOpacity } : {}),
         ...(pressed && !disabled && canMove ? { transform: [{ scale: pressedScale }] } : {}),
@@ -69,7 +67,12 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
                 setPressed(false);
                 onPressOut?.(event);
             }}
-            style={[...(Array.isArray(resolvedStyle) ? resolvedStyle : [resolvedStyle]), motionStyle]}
+            style={typeof style === 'function'
+                ? (state: PressableStateCallbackType) => {
+                    const resolvedStyle = style(state);
+                    return [...(Array.isArray(resolvedStyle) ? resolvedStyle : [resolvedStyle]), motionStyle];
+                }
+                : [...(Array.isArray(style) ? style : [style]), motionStyle]}
         />
     );
 });
