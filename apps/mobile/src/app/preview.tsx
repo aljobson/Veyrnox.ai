@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     heading: { color: colors.text, fontSize: 20, fontWeight: '700' },
     card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
     poster: { height: 160, backgroundColor: colors.border, overflow: 'hidden' },
-    posterFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 6 },
+    posterFallback: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
     cardTitle: { color: colors.text, fontSize: 16, fontWeight: '600', padding: 10, paddingBottom: 2 },
     cardMeta: { color: colors.money, fontSize: 14, paddingHorizontal: 10, paddingBottom: 10 },
     note: { color: colors.body, fontSize: 15, lineHeight: 22 },
