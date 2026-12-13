@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as React from 'react';
+import { waitForStepUp } from '../app/lib/mfaStepUpWait.js';
 import { fixture } from './helpers/publicSiteRender.mjs';
 
 // UAT ISSUE-04: "From library" asked for every song and showed nothing until the last answer.
@@ -11,30 +12,34 @@ const refuse = (status, code) => Promise.reject(Object.assign(new Error('refused
 const cursor = (n) => ({ before: `2026-12-0${n}T00:00:00.000Z`, before_id: `00000000-0000-4000-8000-00000000000${n}` });
 const never = () => new Promise(() => {});
 
-function open(jobs, { assetFor = asset, actor = 'user', kind, mimeTypes, pages } = {}) {
-  const calls = [], state = [], effects = [];
-  let index = 0, run;
+function open(jobs, { assetFor = asset, actor = 'user', kind, mimeTypes, pages, session } = {}) {
+  const calls = [], state = [], refs = [], effects = [], layout = [];
+  let index = 0, refIndex = 0;
   const react = {
     ...React,
-    useState: (value) => { const at = index++; state[at] = value; return [value, (next) => { state[at] = typeof next === 'function' ? next(state[at]) : next; }]; },
-    useRef: (value) => { const ref = { current: value }; run ??= ref; return ref; },
+    useState: (value) => { const at = index++; if (!(at in state)) state[at] = value; return [state[at], (next) => { state[at] = typeof next === 'function' ? next(state[at]) : next; }]; },
+    useRef: (value) => (refs[refIndex++] ??= { current: value }),
+    useLayoutEffect: (effect) => layout.push(effect),
     useEffect: (effect) => effects.push(effect),
     useSyncExternalStore: () => actor,
   };
   const page = fixture('en', '/app/chat', { signedIn: true, moduleMocks: {
     react,
-    '../_lib/gateway': { gatewayFetch: (path) => {
+    '../_lib/gateway': { gatewayFetch: (path, init, _retried, _brand, noStepUpWait) => {
       calls.push(path);
-      if (!path.startsWith('/jobs?')) return assetFor(path.split('/')[2]);
+      if (!path.startsWith('/jobs?')) return assetFor(path.split('/')[2], { init, noStepUpWait });
       const at = calls.filter((call) => call.startsWith('/jobs?')).length - 1;
       return pages ? pages(at) : Promise.resolve({ jobs, next: null });
     } },
+    ...(session ? { '../../lib/mfaStepUpWait': { waitForStepUp: (options) => waitForStepUp({ ...session, ...options }) } } : {}),
     './Modal': { Modal: () => null }, './Icon': { Icon: () => null },
     '../../../components/I18nProvider.jsx': { useI18n: () => ({ t: (key) => key }) },
   } });
-  page.load('app/veyrnox/_components/LibraryPicker.js').LibraryPicker({ onPick() {}, onClose() {}, kind, mimeTypes });
-  effects.forEach((effect) => effect());
-  return { calls, items: () => state[0]?.map((item) => item.id) ?? null, error: () => Boolean(state[1]), problem: () => state[1], skipped: () => state[4], loading: () => state[2], more: () => state[3], load: () => run.current() };
+  const { LibraryPicker } = page.load('app/veyrnox/_components/LibraryPicker.js');
+  const draw = () => { index = 0; refIndex = 0; layout.length = 0; LibraryPicker({ onPick() {}, onClose() {}, kind, mimeTypes }); layout.forEach((effect) => effect()); };
+  draw();
+  const close = effects.map((effect) => effect()).find(Boolean);
+  return { calls, items: () => state[0]?.map((item) => item.id) ?? null, error: () => Boolean(state[1]), problem: () => state[1], skipped: () => state[4], loading: () => state[2], more: () => state[3], load: () => refs[0].current(), refs, draw, close };
 }
 
 test('a file known to be another type is never asked for; an unknown one still is', async () => {
@@ -151,48 +156,124 @@ test('a file that is gone or not allowed stays quietly out', async () => {
 });
 
 test('a sign-in lost while files load asks the person to sign in and drops nothing', async () => {
+  const signedOutNow = { getAal: () => 'aal1', getStoredUserId: () => null };
   for (const refused of [() => refuse(401, 'unauthenticated'), () => refuse(403, 'mfa_required')]) {
-    const picker = open(pics('pic1', 'pic2'), { assetFor: (id) => (id === 'pic2' ? refused() : asset(id)) });
+    const picker = open(pics('pic1', 'pic2'), { assetFor: (id) => (id === 'pic2' ? refused() : asset(id)), session: signedOutNow });
     await settle();
     assert.equal(picker.problem(), 'signIn');
     assert.deepEqual(picker.items(), ['pic1']);
   }
 });
 
-test('a file stored without a usable type is shown by its model, as on the Library page', async () => {
-  for (const mime_type of ['application/octet-stream', '', undefined, null]) {
-    const stored = () => Promise.resolve({ mime_type, url: 'https://files.test/x' });
-    const made = (model_id) => [{ ...job('only'), model_id }];
-    const picture = open(made('nano-banana-pro-grsai'), { assetFor: stored });
-    await settle();
-    assert.deepEqual(picture.items(), ['only']);
-    assert.equal(picture.skipped(), false);
-    // A tool that takes set file types cannot be promised this one.
-    const limited = open(made('nano-banana-pro-grsai'), { assetFor: stored, mimeTypes: ['image/png'] });
-    await settle();
-    assert.deepEqual(limited.items(), []);
-    assert.equal(limited.skipped(), true);
-    // Known to be a picture, so it is simply not a video.
-    const videos = open(made('nano-banana-pro-grsai'), { assetFor: stored, kind: 'video' });
-    await settle();
-    assert.deepEqual(videos.items(), []);
-    assert.equal(videos.skipped(), false);
+// A two-step prompt that stays open, as the real request helper meets it.
+function prompt() {
+  const listeners = new Set();
+  const who = { aal: 'aal1', user: 'user' };
+  const session = { getAal: () => who.aal, getStoredUserId: () => who.user, onSessionChange: (tell) => { listeners.add(tell); return () => listeners.delete(tell); } };
+  const change = (next) => { Object.assign(who, next); for (const tell of [...listeners]) tell(); };
+  // Without the last argument the helper waits inside the request, so it does not answer.
+  const guarded = (answer) => (id, { noStepUpWait }) => (who.aal === 'aal2' ? answer(id) : noStepUpWait ? refuse(403, 'mfa_required') : never());
+  return { session, change, guarded, listeners };
+}
+
+test('the time in an open two-step prompt does not count against the file', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const step = prompt();
+  const picker = open(pics('pic1', 'pic2'), { assetFor: step.guarded(asset), session: step.session });
+  await settle(); t.mock.timers.tick(60_000); await settle();
+  assert.equal(picker.error(), false);
+  assert.equal(picker.loading(), true);
+  step.change({ aal: 'aal2' });
+  await settle();
+  assert.equal(picker.error(), false);
+  assert.equal(picker.skipped(), false);
+  assert.deepEqual(picker.items(), ['pic1', 'pic2']);
+});
+
+test('a two-step prompt that is cancelled or runs out asks to sign in and keeps every file', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const end of [(step) => step.change({ user: null }), () => t.mock.timers.tick(120_000)]) {
+    const step = prompt();
+    const picker = open(pics('pic1', 'pic2'), { assetFor: step.guarded(asset), session: step.session });
+    for (let n = 0; n < 2; n += 1) {
+      await settle(); end(step); await settle();
+      assert.equal(picker.problem(), 'signIn');
+      assert.equal(picker.skipped(), false);
+      step.change({ user: 'user' });
+      if (n === 0) picker.load();
+    }
+    step.change({ aal: 'aal2' });
+    await picker.load();
+    assert.equal(picker.error(), false);
+    assert.deepEqual(picker.items(), ['pic1', 'pic2']);
   }
 });
 
-test('a file whose kind nobody knows is left out with the note', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 503 }));
-  const picker = open([{ ...job('only'), model_id: 'not-in-any-list' }], { assetFor: () => Promise.resolve({ mime_type: 'application/octet-stream', url: 'x' }) });
+test('after the two-step code a file still has 15 seconds, and closing the window stops the wait', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const step = prompt();
+  const picker = open(pics('pic1'), { assetFor: step.guarded(never), session: step.session });
+  await settle(); t.mock.timers.tick(60_000); await settle();
+  step.change({ aal: 'aal2' });
+  await settle(); t.mock.timers.tick(14_999); await settle();
+  assert.equal(picker.error(), false);
+  t.mock.timers.tick(1); await settle();
+  assert.equal(picker.problem(), 'files');
+  const other = prompt();
+  const closing = open(pics('pic1'), { assetFor: other.guarded(asset), session: other.session });
   await settle();
-  assert.deepEqual(picker.items(), []);
-  assert.equal(picker.skipped(), true);
+  assert.equal(other.listeners.size, 1);
+  closing.close();
+  assert.equal(other.listeners.size, 0);
 });
 
-test('a model only the live list knows is read from there', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ models: [{ id: 'brand-new', name: 'New', modality: 'text-to-image', credits: 1 }] }) }));
-  const picker = open([{ ...job('only'), model_id: 'brand-new' }], { assetFor: () => Promise.resolve({ mime_type: 'application/octet-stream', url: 'x' }) });
+test('a file stored without a usable type is always left out with the note, unless it is known to be another kind', async (t) => {
+  const asked = t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 503 }));
+  for (const mime_type of ['application/octet-stream', '', undefined, null]) {
+    const assetFor = () => Promise.resolve({ mime_type, url: 'https://files.test/x' });
+    for (const [model_id, options, note] of [
+      ['nano-banana-pro-grsai', {}, true],
+      ['nano-banana-pro-grsai', { mimeTypes: ['image/png'] }, true],
+      ['not-in-any-list', {}, true],
+      ['nano-banana-pro-grsai', { kind: 'video' }, false],
+    ]) {
+      const picker = open([{ ...job('only'), model_id }], { assetFor, ...options });
+      await settle();
+      assert.deepEqual(picker.items(), []);
+      assert.equal(picker.error(), false);
+      assert.equal(picker.skipped(), note);
+    }
+  }
+  assert.equal(asked.mock.callCount(), 0);
+});
+
+// Focus: the window has no page here, so each drawn file is a stand-in that remembers being focused.
+async function lastPage(t, { first, second }) {
+  const focused = [];
+  const control = (name) => ({ name, focus: () => focused.push(name) });
+  const pages = (at) => Promise.resolve(at === 0 ? { jobs: first, next: cursor(1) } : { jobs: second, next: null });
+  const picker = open(null, { pages });
   await settle();
-  assert.deepEqual(picker.items(), ['only']);
+  const [, closeButton, moreButton, files] = picker.refs;
+  closeButton.current = control('Close');
+  moreButton.current = control('Load older');
+  const before = globalThis.document;
+  globalThis.document = { activeElement: moreButton.current };
+  t.after(() => { globalThis.document = before; });
+  await picker.load();
+  assert.equal(picker.more(), false);
+  files.current = picker.items().length ? { children: picker.items().map(control) } : null;
+  picker.draw();
+  picker.draw();
+  return focused;
+}
+
+test('after the last page the focus goes to the first new file and not back to the top', async (t) => {
+  assert.deepEqual(await lastPage(t, { first: pics('pic1', 'pic2'), second: pics('old1', 'old2') }), ['old1']);
+  // Nothing new: the last file. The same file listed twice is not new.
+  assert.deepEqual(await lastPage(t, { first: pics('pic1', 'pic2'), second: [job('song1', 'audio')] }), ['pic2']);
+  assert.deepEqual(await lastPage(t, { first: pics('pic1', 'pic2'), second: pics('pic1') }), ['pic2']);
+  assert.deepEqual(await lastPage(t, { first: [job('song1')], second: [job('song2', 'audio')] }), ['Close']);
 });
 
 test('a page with only other file types goes on by itself, up to a limit', async () => {
@@ -232,4 +313,9 @@ test('the words on the window match what happened', () => {
   // The loading line sits under the pictures, so they do not move when it goes.
   const loading = draw([{ id: 'a', url: 'https://files.test/a', label: 'Kite' }], null, true, false, false);
   assert.ok(loading.indexOf('Loading your images') > loading.indexOf('Kite'));
+  // An error sits under the pictures, directly above its Retry button.
+  const failed = draw([{ id: 'a', url: 'https://files.test/a', label: 'Kite' }], 'files', false, true, true);
+  const order = ['Kite', 'Some files could not be shown', 'Some files did not load', 'Retry Library'].map((text) => failed.indexOf(text));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(order[0] >= 0);
 });

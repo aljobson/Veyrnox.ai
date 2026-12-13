@@ -1,12 +1,13 @@
 'use client';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider.jsx';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
+import { waitForStepUp } from '../../lib/mfaStepUpWait';
 import { jobsPagePath } from '../../../lib/jobListCursor';
 import { kindOfRow } from '../_lib/libraryFilter';
-import { fromApi, fromFallback } from '../_lib/useCatalog';
+import { fromFallback } from '../_lib/useCatalog';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 
@@ -28,15 +29,17 @@ const KINDS = ({
 // The list goes on to older pages by itself when a page has nothing to show, up to this many at once.
 const PAGES = 4;
 // Files whose format was not recognised are stored without a usable type (packages/adapters/r2Copy.js).
+// No tool can use one: the server refuses the stored type before it reads the file (lib/resolveSource.js).
 const UNTYPED = ['', 'application/octet-stream'];
 
 // One slow answer must not hold the whole list, so each request has a limit.
-async function limitedFetch(path) {
+async function timedFetch(path) {
   const stop = new AbortController();
   let timer;
   try {
     return await Promise.race([
-      gatewayFetch(path, { signal: stop.signal }),
+      // The last argument: do not wait for the two-step code in there, where it would use up the limit.
+      gatewayFetch(path, { signal: stop.signal }, false, undefined, true),
       new Promise((_, reject) => {
         timer = setTimeout(() => { reject(Object.assign(new Error('library_timeout'), { timedOut: true })); stop.abort(); }, REQUEST_LIMIT_MS);
       }),
@@ -44,14 +47,13 @@ async function limitedFetch(path) {
   } finally { clearTimeout(timer); }
 }
 
-// What the job's model makes, as on the Library page. The live list is only read for a model this build does not know.
-async function kindByModel(job) {
-  const known = kindOfRow(job, fromFallback());
-  if (known) return known;
-  try {
-    const res = await fetch('/api/catalog', { signal: AbortSignal.timeout(REQUEST_LIMIT_MS) });
-    return res.ok ? kindOfRow(job, fromApi((await res.json()).models)) : null;
-  } catch { return null; }
+// The time a person takes to enter the two-step code is not the file's fault: wait for it here, then ask once more.
+async function limitedFetch(path, closed) {
+  try { return await timedFetch(path); } catch (e) {
+    if (e?.code !== 'mfa_required') throw e;
+    try { await waitForStepUp({ signal: closed }); } catch { throw e; }
+    return timedFetch(path);
+  }
 }
 
 const SIGN_IN = 'signIn';
@@ -67,6 +69,8 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
   const loadRef = useRef(null);
   const closeRef = useRef(null);
   const moreRef = useRef(null);
+  const filesRef = useRef(null);
+  const focusNext = useRef(null);
   const actor = useSyncExternalStore(onSessionChange, getStoredUserId, () => null);
   const { prefix, noun: nounKey, plural: pluralKey } = KINDS[kind] || KINDS.image;
   const noun = tOr(t, `public.library.${nounKey}`, nounKey);
@@ -75,12 +79,13 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
 
   useEffect(() => {
     let cancelled = false;
+    const closed = new AbortController();
     let busy = false, started = false, cursor = null;
-    const queue = [], failedOnce = new Set();
+    const queue = [], failedOnce = new Set(), shownIds = new Set();
     setItems(null); setHasMore(false); setError(null); setLoading(false); setLeftOut(false);
     const wanted = KINDS[kind] ? kind : 'image';
     const nextPage = async () => {
-      const page = await limitedFetch(started ? jobsPagePath(cursor, 48) : '/jobs?limit=48');
+      const page = await limitedFetch(started ? jobsPagePath(cursor, 48) : '/jobs?limit=48', closed.signal);
       if (!Array.isArray(page.jobs) || (cursor && page.next && jobsPagePath(cursor) === jobsPagePath(page.next))) throw new Error('invalid_page');
       queue.push(...page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && !j.held
         && (!j.output_kind || j.output_kind === wanted)));
@@ -99,7 +104,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
       if (busy || cancelled) return;
       if (!actor) { setError(SIGN_IN); return; }
       busy = true; setLoading(true);
-      let problem = null, reading = 'library';
+      let problem = null, reading = 'library', firstNew = null;
       try {
         let found = 0, checked = 0, pages = 0;
         while (!cancelled && found < SHOWN && checked < SHOWN * 2) {
@@ -112,17 +117,17 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
           const j = queue.shift();
           checked += 1; reading = 'files';
           let a;
-          try { a = await limitedFetch(`/jobs/${j.job_id}/asset`); } catch (e) { if (cancelled) return; fileFailed(j, e); continue; }
+          try { a = await limitedFetch(`/jobs/${j.job_id}/asset`, closed.signal); } catch (e) { if (cancelled) return; fileFailed(j, e); continue; }
           const mimeType = String(a.mime_type ?? '');
-          let shown = mimeType.startsWith(prefix) && (!allowed || allowed.split(',').includes(mimeType));
-          if (UNTYPED.includes(mimeType)) {
-            const made = await kindByModel(j);
-            shown = made === wanted && !allowed;
-            if (!cancelled && !shown && (!made || made === wanted)) setLeftOut(true);
-          }
           if (cancelled) return;
-          if (!shown) continue;
+          if (UNTYPED.includes(mimeType)) {
+            const made = kindOfRow(j, fromFallback());
+            if (!made || made === wanted) setLeftOut(true);
+            continue;
+          }
+          if (!mimeType.startsWith(prefix) || (allowed && !allowed.split(',').includes(mimeType))) continue;
           found += 1;
+          if (!shownIds.has(j.job_id)) { shownIds.add(j.job_id); firstNew ??= j.job_id; }
           const item = { id: j.job_id, url: a.url, mimeType, label: j.label || t('public.library.label', { type: noun }) };
           setItems((prev) => [...new Map([...(prev || []), item].map((row) => [row.id, row])).values()]);
         }
@@ -133,15 +138,23 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
         busy = false;
         if (!cancelled) {
           const more = queue.length > 0 || !!cursor;
-          // The button goes away when nothing is left to ask for, so the keyboard focus moves on first.
-          if (!more && !problem && moreRef.current && document.activeElement === moreRef.current) closeRef.current?.focus();
+          // The button goes away when nothing is left to ask for. The focus moves on with the next draw.
+          if (!more && !problem && moreRef.current && document.activeElement === moreRef.current) focusNext.current = { id: firstNew };
           setHasMore(more); setError(problem); setLoading(false);
         }
       }
     };
     loadRef.current = load; load();
-    return () => { cancelled = true; loadRef.current = null; };
+    return () => { cancelled = true; closed.abort(); loadRef.current = null; focusNext.current = null; };
   }, [kind, prefix, noun, allowed, actor, t]);
+
+  // Keep the person's place: the first new file, else the last file, else Close.
+  useLayoutEffect(() => {
+    if (!focusNext.current || loading) return;
+    const at = (items || []).findIndex((it) => it.id === focusNext.current.id);
+    focusNext.current = null;
+    ([...(filesRef.current?.children || [])].at(at) || closeRef.current)?.focus();
+  }, [items, loading]);
 
   return (
     <Modal onCancel={onClose} initialFocusRef={closeRef} aria-label={t('public.library.choose', { type: sourceLabel ? t.label(sourceLabel) : noun })}
@@ -153,11 +166,9 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
           <button type="button" ref={closeRef} onClick={onClose} aria-label={t("authGate.close")}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" /></button>
         </div>
-        {error && !loading && <p role="alert" className="mt-4 text-sm text-vx-danger">{error === SIGN_IN ? t("public.LibraryPicker.signIn")
-          : error === 'files' ? t("public.LibraryPicker.someFilesDidNotLoad") : t("public.LibraryPicker.yourLibraryCouldNotBeLoaded")}</p>}
         {items && items.length === 0 && !error && !loading && !leftOut && <p className="mt-4 text-sm text-vx-fg-muted">{hasMore ? t('public.library.noMatch', { type: plural }) : t('public.library.empty', { type: plural })}</p>}
         {items && items.length > 0 && (
-          <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2">
+          <div ref={filesRef} className="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2">
             {items.map((it) => (
               <button key={it.id} type="button" onClick={() => onPick(it)} title={it.label} aria-label={it.label}
                 className="aspect-square overflow-hidden rounded-lg border border-vx-border hover:border-vx-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent">
@@ -168,8 +179,13 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
             ))}
           </div>
         )}
-        {leftOut && <p role="status" className="mt-4 text-sm text-vx-fg-muted">{t("public.LibraryPicker.someFilesLeftOut")}</p>}
         {!error && !hasMore && (items == null || loading) && <p role="status" className="mt-4 text-sm text-vx-fg-muted">{t('public.library.loading', { type: plural })}</p>}
+        {leftOut && <p role="status" className="mt-4 text-sm text-vx-fg-muted">{t("public.LibraryPicker.someFilesLeftOut")}</p>}
+        {error && !loading && <div role="alert" className="mt-4 text-sm text-vx-danger">
+          {error === SIGN_IN && <p>{t("public.LibraryPicker.signIn")}</p>}
+          {error === 'files' && <p>{t("public.LibraryPicker.someFilesDidNotLoad")}</p>}
+          {error === 'library' && <p>{t("public.LibraryPicker.yourLibraryCouldNotBeLoaded")}</p>}
+        </div>}
         {actor && (hasMore || error) && <button type="button" ref={moreRef} aria-disabled={loading} aria-busy={loading} onClick={() => loadRef.current?.()}
           className="mt-4 min-h-11 rounded-full border border-vx-border px-4 py-2 text-sm font-bold text-vx-fg hover:border-vx-accent aria-disabled:opacity-50">
           {loading ? t("public.LibraryPicker.loadingOlder") : error ? t("public.LibraryPicker.retryLibrary") : t('public.library.older', { type: plural })}
