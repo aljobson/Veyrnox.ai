@@ -9068,6 +9068,7 @@ export default {
   "projects.smartCutBatch.state.completed": "Terminé",
   "projects.smartCutBatch.state.failed": "Nouvel essai requis",
   "projects.smartCutBatch.state.cancelled": "Annulé",
+  "app.create.readiness.pending.many": "{count} ÉTAPES AVANT DE VOIR LE PRIX",
   "projectCloud.title": "Synchronisation cloud", "projectCloud.enabled": "Les modifications sont enregistrées dans votre compte Veyrnox.ai.", "projectCloud.disabled": "Les modifications de l’éditeur sont stockées uniquement sur cet iPhone.", "projectCloud.resume": "La synchronisation reprendra à l’ouverture de l’éditeur.", "projectCloud.paused": "Les prochaines modifications resteront sur cet iPhone jusqu’à l’activation de la synchronisation.", "projectCloud.error": "Impossible de modifier la synchronisation cloud.",
   "email.codeCta": "M’envoyer un code à 6 chiffres",
   "editor.behindSubject": "Derrière le sujet", "editor.behindSubjectHelp": "Placez ce titre ou cette image entre la scène d’origine et un masque du corps entier. Le média source reste inchangé.", "editor.maskedSubject": "Sujet masqué", "editor.behindSubjectMissing": "Le sujet masqué ne couvre plus cette superposition. Désactivez l’effet ou ajustez sa durée.", "editor.axisX": "Axe X", "editor.axisY": "Axe Y",

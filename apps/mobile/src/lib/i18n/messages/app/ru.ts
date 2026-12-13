@@ -9182,6 +9182,7 @@ export default {
   "projects.smartCutBatch.state.completed": "Завершён",
   "projects.smartCutBatch.state.failed": "Нужно повторить",
   "projects.smartCutBatch.state.cancelled": "Отменён",
+  "app.create.readiness.pending.few": "ОСТАЛОСЬ ШАГОВ ДО ПРОВЕРКИ ЦЕНЫ: {count}", "app.create.readiness.pending.many": "ОСТАЛОСЬ ШАГОВ ДО ПРОВЕРКИ ЦЕНЫ: {count}",
   "projectCloud.title": "Облачная синхронизация", "projectCloud.enabled": "Изменения сохраняются в вашей учётной записи Veyrnox.ai.", "projectCloud.disabled": "Изменения редактора хранятся только на этом iPhone.", "projectCloud.resume": "Синхронизация возобновится при открытии редактора.", "projectCloud.paused": "Новые изменения останутся на этом iPhone, пока облачная синхронизация не будет включена.", "projectCloud.error": "Не удалось изменить облачную синхронизацию.",
   "email.codeCta": "Отправить мне 6-значный код",
   "editor.behindSubject": "Позади объекта", "editor.behindSubjectHelp": "Поместите этот заголовок или изображение между исходной сценой и маской человека в полный рост. Исходный файл не изменится.", "editor.maskedSubject": "Объект с маской", "editor.behindSubjectMissing": "Объект с маской больше не перекрывает этот слой. Отключите эффект или измените его время.", "editor.axisX": "Ось X", "editor.axisY": "Ось Y",
