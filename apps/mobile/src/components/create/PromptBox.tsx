@@ -7,6 +7,7 @@ import type { MenuIcon } from '../../lib/menuIcons';
 import { ComposerIconButton } from './OptionChip';
 import { CREATE_LOOK, promptTextMax } from './createLook';
 import { rawText, t } from '../../lib/i18n';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 
 /**
  * The one prompt box of every Create screen. A screen passes only the tools it has; their order is fixed here
@@ -26,6 +27,7 @@ export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, enhanceI
     const [height, setHeight] = useState<number>(CREATE_LOOK.textMin);
     const [focused, setFocused] = useState(false);
     const max = promptTextMax(useWindowDimensions().height);
+    useAnnouncement(saved ? rawText(saved) : null, { everywhere: true });
     const nothingToImprove = !enhanceLabel && !props.value?.trim();
     const tools = onAttach || onEnhance || dictate || onTemplates || saved || counter ? <View style={s.footer}>
         <View style={s.actions}>
@@ -33,7 +35,7 @@ export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, enhanceI
             {onEnhance && <ComposerIconButton icon={enhanceIcon} label={enhanceLabel ?? t('create.workspace.promptWriter')} disabled={nothingToImprove} onPress={onEnhance} />}
             {dictate}
             {onTemplates && <ComposerIconButton icon="layout" label={t('label.Templates')} onPress={onTemplates} />}
-            {saved ? <View accessible accessibilityLabel={rawText(saved)} accessibilityLiveRegion="polite" style={s.saved}><Icon name="check" size={16} /></View> : null}
+            {saved ? <View accessible accessibilityLabel={rawText(saved)} style={s.saved}><Icon name="check" size={16} /></View> : null}
         </View>
         {counter ? <Text variant="caption" tone="tertiary" style={s.counter}>{counter}</Text> : null}
     </View> : undefined;

@@ -239,16 +239,15 @@ describe('starter and picker models', () => {
         expect(pickerModels(list, list[0]).map(m => m.id)).toEqual(['cheap', 'dear']);
         expect(pickerModels(list, list[2]).map(m => m.id)).toEqual(['edit', 'edit-2']);
     });
-    test('the model row lists open models of the kind that start the same way, cheapest catalog price first', () => {
+    test('the model row lists every open model of the kind, also those that ask for a photo, cheapest catalog price first', () => {
         const list = [prompt('dear', 9), prompt('cheap', 2), upload('edit', 1), prompt('clip', 1, 'text-to-video'), prompt('locked', 1, 'text-to-image', { gated: true })];
-        // Make an image: edit tools that need a picture are not offered...
-        expect(modelChoices(list, list[0]).map(m => m.id)).toEqual(['cheap', 'dear']);
-        // ...until a file is attached.
+        // Like the website, a model that needs a photo is listed before one is attached; the form then asks for it.
+        expect(modelChoices(list, list[0]).map(m => m.id)).toEqual(['edit', 'cheap', 'dear']);
         expect(modelChoices(list, list[0], true).map(m => m.id)).toEqual(['edit', 'cheap', 'dear']);
         expect(modelChoices(list, list[3]).map(m => m.id)).toEqual(['clip']);
         // A locked current model is still listed.
-        expect(modelChoices(list, list[4]).map(m => m.id)).toEqual(['locked', 'cheap', 'dear']);
-        expect(modelChoices(list, list[2]).map(m => m.id)).toEqual(['edit']);
+        expect(modelChoices(list, list[4]).map(m => m.id)).toEqual(['edit', 'locked', 'cheap', 'dear']);
+        expect(modelChoices(list, list[2]).map(m => m.id)).toEqual(['edit', 'cheap', 'dear']);
     });
     test('an audio picker lists only the same job: music, effects, speech, voice clone or stems', () => {
         const a = (id: string, name: string, modality = 'text-to-audio') => ({ ...prompt(id, 3, modality), name });

@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import Create from '../src/app/(app)/create/[modelId]';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { readCreativeSourceHandoff } from '../src/lib/creativeSourceHandoff';
+import { fetchPremiumModels } from '../src/lib/premiumModels';
 import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
@@ -16,6 +17,7 @@ let mockParams: Record<string, string>;
 jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => effect(), [effect]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: mockReplace, push: jest.fn() }), useLocalSearchParams: () => mockParams }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ beginSessionTask: () => ({ user: 'A', current: () => true }), api: {} }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
+jest.mock('../src/lib/premiumModels', () => ({ fetchPremiumModels: jest.fn().mockResolvedValue([]) }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
 jest.mock('../src/lib/useFreeLeft', () => ({ useFreeLeft: () => ({}), useFreeLeftState: () => ({ left: {}, loading: false }) }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: jest.fn().mockResolvedValue(null) }));
@@ -57,6 +59,32 @@ test('the model row opens a picker of every image model with its catalog price',
         expect(byLabel(`${m.name}, ${plural('create.from', price)}`)).toHaveLength(1);
     }
     expect(root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Veo'))).toHaveLength(0);
+});
+
+test('a video model that needs a photo is listed without one attached, and its form asks for the photo', async () => {
+    const photo = image('kling-photo', 'Kling Photo', 23, { modality: 'image-to-video', durations: [5], capabilities: { inputs: { prompt: { max: 800 } }, media: { image: { required: true } } } });
+    jest.mocked(fetchCatalog).mockResolvedValue([veo, photo]);
+    mockParams = { modelId: veo.id, prompt: 'A red kite over the sea' };
+    await render();
+    await act(async () => byLabel(modelChipLabel(veo.name))[0].props.onClick(event));
+    await act(async () => byLabel(`Kling Photo, ${plural('create.from', 23)}`)[0].props.onClick(event));
+    expect(mockReplace.mock.calls[0][0].params).toMatchObject({ modelId: photo.id, prompt: 'A red kite over the sea' });
+    await act(async () => root.unmount()); root = createRoot();
+    mockParams = { modelId: photo.id, prompt: 'A red kite over the sea' };
+    await render();
+    expect(root.container.queryAll(n => n.props.testID === 'create-needs').length).toBeGreaterThan(0);
+});
+
+test('a Premium video model is listed with its tag and cannot be picked', async () => {
+    const premium = image('veo-premium', 'Veo 3.1 (8s)', 90, { modality: 'text-to-video', durations: [5], gated: true });
+    jest.mocked(fetchPremiumModels).mockResolvedValueOnce([premium]);
+    const onPick = jest.fn();
+    await act(async () => root.render(<ModelPickerSheet visible models={[veo]} currentId={veo.id} freeLeft={{}} onPick={onPick} onClose={() => undefined} />));
+    const row = byLabel(`Veo 3.1 (8s), ${plural('create.from', 90)}, ${t('projectHome.premiumClosed')}`);
+    expect(row).toHaveLength(1);
+    expect(row[0].props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => row[0].props.onClick?.(event));
+    expect(onPick).not.toHaveBeenCalled();
 });
 
 test('the Model chip is the one way to the picker and says it opens options', async () => {
