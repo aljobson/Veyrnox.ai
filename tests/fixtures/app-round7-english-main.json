@@ -28,7 +28,7 @@
   },
   {
     "area": "sources",
-    "text": "START IMAGE · OPTIONALUser file.pngDrawReplaceEND IMAGE · OPTIONALFrom library: User imageReplaceVIDEO · OPTIONALFrom library: User videoReplaceAUDIO · OPTIONALUser audio.wavReplace",
+    "text": "START IMAGE · OPTIONALUser file.png READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATIONDrawReplaceEND IMAGE · OPTIONALFrom library: User image READY · USING YOUR LIBRARY ASSETReplaceVIDEO · OPTIONALFrom library: User video READY · USING YOUR LIBRARY ASSETReplaceAUDIO · OPTIONALUser audio.wav READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATIONReplace",
     "labels": [
       "alt=\"Start image\"",
       "aria-label=\"Remove start image\"",
@@ -435,7 +435,7 @@
   },
   {
     "area": "statement",
-    "text": "Credit statementYour statement is unavailable. Try again",
+    "text": "Credit statementYour statement is unavailable. Reload statement",
     "labels": []
   },
   {

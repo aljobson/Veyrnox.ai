@@ -28,7 +28,7 @@ export function VoiceDescription({ value, onChange }) {
         placeholder={t("app.create.voice.example")}
       />
       <p id="vx-voice-help" className="mt-1.5 text-xs text-vx-fg-muted">
-        {t("app.create.voice.help")}</p>
+        {t("app.create.voice.help")} <span className="whitespace-nowrap">{value.length} / {VOICE_MAX}</span></p>
     </div>
   );
 }

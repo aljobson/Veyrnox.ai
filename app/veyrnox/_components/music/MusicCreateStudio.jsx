@@ -39,6 +39,7 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
   const [title, setTitle] = useState(() => challengeTitle.slice(0, 80));
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const [error, setError] = useState('');
+  const [assetError, setAssetError] = useState('');
   const [sending, setSending] = useState(false);
   const [referenceAudio, setReferenceAudio] = useState(null);
   const sendingRef = useRef(false);
@@ -86,23 +87,28 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
     event.currentTarget.value = '';
     if (!file) return;
     if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|flac)$/i.test(file.name)) {
-      setError('Choose an audio file to attach to this song prompt.');
+      setAssetError('Choose an MP3, WAV, M4A or FLAC file. Your current reference is unchanged.');
+      return;
+    }
+    if (!Number.isSafeInteger(file.size) || file.size < 1) {
+      setAssetError('Choose a non-empty audio file. Your current reference is unchanged.');
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
-      setError('Choose an audio reference no larger than 20 MB.');
+      setAssetError('Choose an audio reference no larger than 20 MB. Your current reference is unchanged.');
       return;
     }
     if (referenceUrl.current) URL.revokeObjectURL(referenceUrl.current);
     referenceUrl.current = URL.createObjectURL(file);
     setReferenceAudio({ file, url: referenceUrl.current });
-    setError('');
+    setAssetError('');
   }
 
   function removeReferenceAudio() {
     if (referenceUrl.current) URL.revokeObjectURL(referenceUrl.current);
     referenceUrl.current = '';
     setReferenceAudio(null);
+    setAssetError('');
   }
 
   return (
@@ -158,6 +164,8 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
               hint="Add an owned recording as a private reference for this prompt. Browser preview files stay on this device."
               onChoose={chooseReferenceAudio}
               onRemove={removeReferenceAudio}
+              error={assetError}
+              disabled={sending}
               assets={referenceAudio ? [{ id: 'song-reference', kind: 'audio', label: referenceAudio.file.name, detail: `${(referenceAudio.file.size / 1024 / 1024).toFixed(1)} MB · private reference` }] : []}
             />
             {referenceAudio ? <VxAudio preload="metadata" src={referenceAudio.url} aria-label={`Play attached audio ${referenceAudio.file.name}`} className="w-full" /> : null}

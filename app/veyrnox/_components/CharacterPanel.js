@@ -182,7 +182,7 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
                 ))}
                 <span className="flex-1" />
                 <button onClick={mutateOne} className={pill(false)}>{t("app.create.character.remix")}</button>
-                <button onClick={() => { onChange({}); setNotice(t("app.create.character.clean")); }} className={pill(false)}>{t("app.enhance.reset")}</button>
+                <button onClick={() => { onChange({}); setNotice(t("app.create.character.clean")); }} className={pill(false)}>{t('app.create.character.clear')}</button>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {CHARACTER_GROUPS.filter((group) => group.tab === tab).map((group) => (

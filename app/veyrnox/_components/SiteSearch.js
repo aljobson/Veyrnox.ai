@@ -134,6 +134,7 @@ function SearchOverlay({ onClose }) {
     [models, oddlingsPublic, t, presets, receipt],
   );
   const results = useMemo(() => searchIndex(index, query), [index, query]);
+  const starters = ['/app/create', '/tools', '/presets'].map((path) => index.find((item) => item.href === path)).filter(Boolean);
 
   const go = useCallback(
     (item) => {
@@ -149,6 +150,12 @@ function SearchOverlay({ onClose }) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, results.length - 1)); }
     if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
     if (e.key === 'Enter') { e.preventDefault(); go(results[cursor]); }
+  }
+
+  function clearQuery() {
+    setQuery('');
+    setCursor(0);
+    inputRef.current?.focus();
   }
 
   const short = query.trim().length > 0 && query.trim().length < MIN_QUERY;
@@ -195,15 +202,37 @@ function SearchOverlay({ onClose }) {
           </button>
         </div>
 
-        <div id="vx-search-results" className="max-h-[52vh] overflow-y-auto" role="listbox" aria-label={t('search.results')}>
-          {results.length === 0 ? (
+        <div id="vx-search-results" className="max-h-[52vh] overflow-y-auto" role={query.trim() && results.length ? 'listbox' : 'region'} aria-label={t('search.results')}>
+          {query.trim() === '' ? (
+            <div className="px-5 py-5">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-vx-fg-muted">{t('search.starters')}</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {starters.map((item) => (
+                  <button key={item.href} type="button" onClick={() => go(item)} className="vx-press min-h-20 rounded-xl border border-vx-border p-3 text-start hover:border-vx-accent">
+                    <strong className="block text-sm text-vx-fg">{item.title}</strong>
+                    <span className="mt-1 block text-xs leading-4 text-vx-fg-muted">{item.detail}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : results.length === 0 && short ? (
             <p className="px-5 py-6 text-[13px] text-vx-fg-muted">
-              {query.trim() === ''
-                ? t('search.hint')
-                : short
-                  ? t('search.keepTyping', { n: MIN_QUERY })
-                  : t('search.none', { q: query.trim() })}
+              {t('search.keepTyping', { n: MIN_QUERY })}
             </p>
+          ) : results.length === 0 ? (
+            <div className="px-5 py-6 text-center" aria-live="polite">
+              <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-vx-base text-vx-fg-muted" aria-hidden="true">⌕</span>
+              <p className="mt-3 text-sm font-extrabold text-vx-fg">{t('search.none', { q: query.trim() })}</p>
+              <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-vx-fg-muted">{t('search.noMatchHelp')}</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={clearQuery} className="vx-press min-h-11 rounded-xl bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover">
+                  {t('search.clear')}
+                </button>
+                <button type="button" onClick={() => go({ href: '/tools' })} className="vx-press min-h-11 rounded-xl border border-vx-border px-4 text-xs font-extrabold text-vx-fg hover:border-vx-accent">
+                  {t('search.browseTools')}
+                </button>
+              </div>
+            </div>
           ) : (
             results.map((item, i) => (
               <button

@@ -38,7 +38,7 @@ export function CreditStatement() {
   return (
     <section className="max-w-[1200px] mx-auto px-4 sm:px-8 pb-10" aria-labelledby="credit-statement-title">
       <h2 id="credit-statement-title" className="text-xl font-black mb-4">{t("label.Credit statement")}</h2>
-      {error && <p role="alert" className="text-sm text-vx-danger mb-3">{t("app.credits.statement.failed")}{' '}<button type="button" onClick={() => load()} className="underline">{t("recovery.retry")}</button></p>}
+      {error && <p role="alert" className="text-sm text-vx-danger mb-3">{t("app.credits.statement.failed")}{' '}<button type="button" onClick={() => load()} className="underline">{t('app.credits.statement.reload')}</button></p>}
       {!entries.length && !error && <p className="rounded-2xl border border-vx-border bg-vx-panel p-6 text-sm text-vx-fg-muted" role="status">{busy ? t("app.credits.statement.loading") : t("app.credits.statement.empty")}</p>}
       {!!entries.length && <ul className="border-t-2 border-vx-fg max-w-[760px]">
         {entries.map(entry => <li key={entry.id} className="flex items-baseline gap-3 py-3 border-b border-vx-border">

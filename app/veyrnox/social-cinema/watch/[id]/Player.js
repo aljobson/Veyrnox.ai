@@ -1,6 +1,7 @@
 'use client';
 import { localeTag } from '../../../../../lib/i18n/locales.mjs';
 import { rich } from '../../../../../lib/i18n/rich';
+import { tOr } from '../../../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../../../components/I18nProvider.jsx';
 
 import Link from 'next/link';
@@ -56,6 +57,7 @@ export function Player({ id, titleId = null, seriesSlug = null }) {
   const watchSession = useRef(null);
   const [scriptNonce, setScriptNonce] = useState('');
   const [sdkReady, setSdkReady] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     // Client navigation has a new server nonce but retains the current document
@@ -96,7 +98,7 @@ export function Player({ id, titleId = null, seriesSlug = null }) {
     mint();
     renewal.current = () => { if (Date.now() >= expires - RENEW_BEFORE_MS) void mint(); };
     return () => { active = false; renewal.current = null; resume.current = null; };
-  }, [id, account, sdkReady, externalSrc]);
+  }, [id, account, sdkReady, externalSrc, retry]);
 
   useEffect(() => {
     if (state !== 'playing' || !src || !sdkReady || !frame.current) return undefined;
@@ -182,7 +184,8 @@ export function Player({ id, titleId = null, seriesSlug = null }) {
       <iframe ref={frame} title={t("cinema.player.nowPlaying")} src={src} allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full" />
     </div> : state === 'loading' ? <p role="status" className="text-vx-fg-muted">{t("cinema.player.preparingPlayback")}</p>
       : state === 'signin' ? <div><p className="mb-4 text-vx-fg-body">{t("cinema.player.signInToWatch")}</p><Button onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</Button></div>
-        : <p role="status">{copy[state === 'blocked' ? reason : state] || copy.error}</p>}
+        : state === 'blocked' && reason === 'error' ? <div><p role="status">{copy.error}</p><Button className="mt-4" onClick={() => setRetry((value) => value + 1)}>{t('cinema.player.retryPlayback')}</Button></div>
+          : <p role="status">{copy[state === 'blocked' ? reason : state] || copy.error}</p>}
     {state === 'external' && <p className="mt-3 text-xs text-vx-fg-muted">{rich(t('cinema.player.rights'), { creator: <a href={localize(series.creator.url)} target="_blank" rel="noreferrer" className="underline">{series.creator.name}</a> })}</p>}
     {nextEpisode && <Link href={localize(`/social-cinema/watch/${nextEpisode.id}?series=${series.slug}`)} className="mt-6 inline-flex rounded-full bg-vx-accent px-5 py-3 text-sm font-bold text-vx-accent-ink">{t('cinema.player.next', { title: nextEpisode.title })}</Link>}
     {back}
