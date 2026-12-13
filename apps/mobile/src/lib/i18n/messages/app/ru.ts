@@ -9186,7 +9186,7 @@ export default {
   "projects.smartCutBatch.state.completed": "Завершён",
   "projects.smartCutBatch.state.failed": "Нужно повторить",
   "projects.smartCutBatch.state.cancelled": "Отменён",
-  "projectCloud.title": "Облачная синхронизация", "projectCloud.enabled": "Изменения сохраняются в вашей учётной записи Veyrnox.ai.", "projectCloud.disabled": "Изменения редактора хранятся только на этом iPhone.", "projectCloud.resume": "Синхронизация возобновится при открытии редактора.", "projectCloud.paused": "Новые изменения останутся на этом iPhone, пока облачная синхронизация не будет включена.", "projectCloud.error": "Не удалось изменить облачную синхронизацию.",
+  "projectCloud.title": "Облачная синхронизация", "projectCloud.enabled": "Изменения сохраняются в вашей учётной записи Veyrnox.ai.", "projectCloud.disabled": "Изменения в редакторе не сохраняются в вашей учётной записи Veyrnox.ai. Изменения на этой странице сохраняются.", "projectCloud.resume": "Синхронизация возобновится при открытии редактора.", "projectCloud.paused": "Новые изменения в редакторе не будут сохраняться в вашей учётной записи Veyrnox.ai, пока вы не включите облачную синхронизацию.", "projectCloud.error": "Не удалось изменить облачную синхронизацию.",
   "email.codeCta": "Отправить мне 6-значный код",
   "editor.behindSubject": "Позади объекта", "editor.behindSubjectHelp": "Поместите этот заголовок или изображение между исходной сценой и маской человека в полный рост. Исходный файл не изменится.", "editor.maskedSubject": "Объект с маской", "editor.behindSubjectMissing": "Объект с маской больше не перекрывает этот слой. Отключите эффект или измените его время.", "editor.axisX": "Ось X", "editor.axisY": "Ось Y",
   "editorParity.addNotes": "Добавить заметки",

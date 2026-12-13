@@ -9072,7 +9072,7 @@ export default {
   "projects.smartCutBatch.state.completed": "Completado",
   "projects.smartCutBatch.state.failed": "Necesita otro intento",
   "projects.smartCutBatch.state.cancelled": "Cancelado",
-  "projectCloud.title": "Sincronización en la nube", "projectCloud.enabled": "Los cambios se guardan en tu cuenta de Veyrnox.ai.", "projectCloud.disabled": "Los cambios del editor se guardan solo en este iPhone.", "projectCloud.resume": "La sincronización se reanudará cuando se abra el editor.", "projectCloud.paused": "Los cambios futuros permanecerán en este iPhone hasta que se active la sincronización.", "projectCloud.error": "No se pudo cambiar la sincronización en la nube.",
+  "projectCloud.title": "Sincronización en la nube", "projectCloud.enabled": "Los cambios se guardan en tu cuenta de Veyrnox.ai.", "projectCloud.disabled": "Los cambios del editor no se guardan en tu cuenta de Veyrnox.ai. Los cambios que haces en esta página sí.", "projectCloud.resume": "La sincronización se reanudará cuando se abra el editor.", "projectCloud.paused": "Los nuevos cambios del editor no se guardarán en tu cuenta de Veyrnox.ai hasta que actives la sincronización en la nube.", "projectCloud.error": "No se pudo cambiar la sincronización en la nube.",
   "email.codeCta": "Enviarme un código de 6 dígitos",
   "editor.behindSubject": "Detrás del sujeto", "editor.behindSubjectHelp": "Coloca este título o imagen entre la escena original y una máscara de cuerpo entero. El archivo original no cambia.", "editor.maskedSubject": "Sujeto enmascarado", "editor.behindSubjectMissing": "El sujeto enmascarado ya no cubre esta superposición. Desactiva el efecto o ajusta su tiempo.", "editor.axisX": "Eje X", "editor.axisY": "Eje Y",
   "editorParity.addNotes": "Añadir notas",
