@@ -805,6 +805,7 @@ const zh = {
     'tools.guided.videoEnhancer.needs': '一段短视频',
     'tools.guided.livePrice': '工具内显示实时价格',
     'app.create.goal.label': '创作目标',
+    'app.create.promptOrPreset': '输入提示词或选择预设',
     'public.library.image': '图像',
     'public.library.video': '视频',
     'app.create.workflow.musicVideo.label': '制作 AI 音乐视频',

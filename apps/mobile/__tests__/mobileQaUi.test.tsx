@@ -3,7 +3,7 @@ import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { Text, Button, AppearanceContext } from '../src/components/ui';
-import { EntryTile } from '../src/app/(app)/(tabs)/create';
+import { CreateTypeTabs } from '../src/components/create/CreateTypeTabs';
 import { DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
 import { useAnnouncement } from '../src/lib/useAnnouncement';
 import { fontScaleCap } from '../src/lib/a11y';
@@ -24,15 +24,19 @@ beforeEach(() => { jest.clearAllMocks(); (globalThis as any).IS_REACT_ACT_ENVIRO
 afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); });
 const style = (node: any) => RN.StyleSheet.flatten(node.props.style);
 
-test('Create tile uses the full row at largest system and app text size without truncating', async () => {
+test('Create types scroll sideways and keep whole words at the largest system and app text size', async () => {
     await act(async () => root.render(<AppearanceContext value={{ ...DEFAULT_APPEARANCE, textSize: 'xl' }}>
-        <EntryTile icon="squares" label="Templates" onPress={jest.fn()} />
+        <CreateTypeTabs value="image" onChange={jest.fn()} />
     </AppearanceContext>));
-    const tile = root.container.queryAll(n => n.props.accessibilityLabel === 'Templates')[0];
-    expect(style(tile).width).toBe('100%');
-    const label = tile.queryAll(n => n.children.includes('Templates'))[0];
-    expect(label.props.numberOfLines).toBeUndefined();
-    expect(label.props.maxFontSizeMultiplier).toBe(fontScaleCap('bodyStrong'));
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'tablist')).toHaveLength(1);
+    const tabs = root.container.queryAll(n => n.props.accessibilityRole === 'tab');
+    expect(tabs).toHaveLength(4);
+    for (const tab of tabs) {
+        expect(style(tab).width).toBeUndefined();
+        const label = tab.queryAll(n => n.children.includes(tab.props.accessibilityLabel))[0];
+        expect(label.props.numberOfLines).toBeUndefined();
+        expect(label.props.maxFontSizeMultiplier).toBe(fontScaleCap('footnote'));
+    }
 });
 test('every ui Text variant defaults to its policy cap', async () => {
     for (const variant of ['display', 'title1', 'title2', 'title3', 'body', 'bodyStrong', 'callout', 'footnote', 'caption', 'micro'] as const) {

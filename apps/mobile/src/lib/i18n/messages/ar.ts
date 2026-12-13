@@ -805,6 +805,7 @@ const ar = {
     'tools.guided.videoEnhancer.needs': 'فيديو قصير',
     'tools.guided.livePrice': 'السعر الحالي بالداخل',
     'app.create.goal.label': 'هدف الإنشاء',
+    'app.create.promptOrPreset': 'اكتب وصفاً أو اختر إعداداً مسبقاً',
     'public.library.image': 'صورة',
     'public.library.video': 'فيديو',
     'app.create.workflow.musicVideo.label': 'إنشاء فيديو موسيقي بالذكاء الاصطناعي',

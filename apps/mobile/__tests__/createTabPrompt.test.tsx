@@ -1,0 +1,212 @@
+import { act, createContext, useContext, useEffect, type ReactNode } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root, type TestInstance } from 'test-renderer';
+import Create from '../src/app/(app)/(tabs)/create';
+import CreatePage from '../src/app/(app)/create/[modelId]';
+import { appCache, bindCacheUser, resetCacheUser } from '../src/lib/appCache';
+import { createCache, createMemoryStorage, POLICIES } from '../src/lib/cache';
+import { readCreateType } from '../src/lib/createType';
+import { fetchCatalog, fetchCatalogCached, type CatalogModel } from '../src/lib/media';
+import { t } from '../src/lib/i18n';
+
+jest.setTimeout(30000);
+
+// The Create tab with the real form and the real draft store: what a person typed survives every way in and out of the tab.
+let mockParams: Record<string, string> = {};
+const mockPush = jest.fn(), mockRequest = jest.fn(), mockEnsure = jest.fn(async () => {});
+let mockAgreed = true, mockFocused = 'home';
+const mockListeners = new Set<() => void>();
+const mockScreen = createContext('tab');
+jest.mock('expo-router', () => {
+    const React = jest.requireActual('react');
+    const router = { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: jest.fn() };
+    return {
+        Stack: { Screen: () => null }, useRouter: () => router, useLocalSearchParams: () => mockParams,
+        // Like the real one: runs when this screen comes to the front, cleans up when another one covers it.
+        useFocusEffect: (effect: () => void | (() => void)) => {
+            const name = React.useContext(mockScreen);
+            const focused = React.useSyncExternalStore((listen: () => void) => { mockListeners.add(listen); return () => mockListeners.delete(listen); }, () => mockFocused === name);
+            React.useEffect(() => focused ? effect() : undefined, [effect, focused]);
+        },
+    };
+});
+jest.mock('../src/auth/AuthProvider', () => { const api = { request: (...args: unknown[]) => mockRequest(...args) }; const task = { user: 'A', current: () => true }; const auth = { generation: 1, beginSessionTask: () => task, api }; return { useAuth: () => auth }; });
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn(), fetchCatalogCached: jest.fn() }));
+jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
+jest.mock('../src/lib/useFreeLeft', () => ({ useFreeLeft: () => ({}), useFreeLeftState: () => ({ left: {}, loading: false }) }));
+jest.mock('../src/lib/creatorProfileStore', () => ({ ...jest.requireActual('../src/lib/creatorProfileStore'), loadVibe: jest.fn().mockResolvedValue(null) }));
+jest.mock('../src/lib/montage', () => ({ fetchAgentListing: async () => null }));
+jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => 'skipped', writeFirstGoal: async () => undefined, homeStartRecorded: () => true }));
+jest.mock('../src/lib/firstGoalSync', () => ({ fetchRemoteFirstGoal: async () => ({ kind: 'unavailable' }), pushFirstGoal: jest.fn(async () => undefined) }));
+jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
+jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
+jest.mock('../src/components/create/CreateResult', () => ({ CreateResult: ({ batch }: any) => require('react').createElement(require('react-native').View, { testID: 'result', accessibilityValue: { text: batch.ids.join(',') } }) }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: () => mockEnsure(), hasAgreed: async () => mockAgreed, canAsk: () => true } }));
+void [RN.View, RN.Text, RN.TextInput, RN.Pressable, useContext, useEffect];
+
+const picture: CatalogModel = { id: 'picture', name: 'Picture', modality: 'text-to-image', credits: 5, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
+const picture2: CatalogModel = { ...picture, id: 'picture-2', name: 'Picture Two' };
+const clip: CatalogModel = { ...picture, id: 'clip', name: 'Clip', modality: 'text-to-video', credits: 7, durations: [5, 10] };
+let root: Root, account = 0;
+const all = () => root.container.queryAll(() => true);
+const inside = (screen: string) => root.container.queryAll(n => n.props.testID === `screen-${screen}`)[0];
+const box = (screen = 'tab') => inside(screen)?.queryAll(n => !!n.props.onChangeText && n.props.accessibilityLabel === t('mobile.prompt'))[0];
+const words = (screen = 'tab') => box(screen)?.props.value;
+const control = (label: string | ((text: string) => boolean), screen = 'tab') => inside(screen).queryAll(n => ['button', 'tab'].includes(n.props.accessibilityRole) && typeof n.props.accessibilityLabel === 'string'
+    && (typeof label === 'string' ? n.props.accessibilityLabel === label : label(n.props.accessibilityLabel)))[0];
+// A plain label when there is nothing else to choose from, a button otherwise.
+const model = () => inside('tab').queryAll(n => String(n.props.accessibilityLabel).startsWith(`${t('create.model')}: `))[0]?.props.accessibilityLabel;
+const selected = () => inside('tab').queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel);
+const settle = (ms = 150) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
+const type = (text: string, screen = 'tab') => act(async () => { box(screen)!.props.onChangeText(text); });
+const press = async (node: TestInstance | undefined) => { expect(node).toBeDefined(); await act(async () => { node!.props.onClick({ nativeEvent: {} }); }); await settle(); };
+const front = async (name: string) => { await act(async () => { mockFocused = name; mockListeners.forEach(listen => listen()); }); await settle(); };
+const Screen = ({ name, children }: { name: string; children: ReactNode }) => <mockScreen.Provider value={name}><RN.View testID={`screen-${name}`}>{children}</RN.View></mockScreen.Provider>;
+const show = (page: boolean) => root.render(<><Screen name="tab"><Create /></Screen>{page ? <Screen name="page"><CreatePage /></Screen> : null}</>);
+const draw = async () => { await act(async () => show(false)); await settle(); };
+// A page opens or closes and the focus moves in the same moment, as in the app.
+const move = async (page: boolean) => { await act(async () => { mockFocused = page ? 'page' : 'tab'; show(page); mockListeners.forEach(listen => listen()); }); await settle(); };
+const openPage = (modelId: string) => { mockParams = { modelId }; return move(true); };
+const closePage = () => move(false);
+const signIn = async (user: string, storage = createMemoryStorage()) => { await bindCacheUser(user, createCache(storage), storage, createMemoryStorage()); };
+const priceButton = () => control(text => text.startsWith(`${t('slip.generate')}. `));
+
+beforeEach(async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    resetCacheUser(); await signIn(`owner-${++account}`); // a form that closes late never writes into the next test
+    root = createRoot(); mockFocused = 'home'; mockAgreed = true; mockParams = {};
+    mockPush.mockReset(); mockEnsure.mockClear();
+    mockRequest.mockReset().mockRejectedValue(new Error('not in this test'));
+    const models = [picture, picture2, clip];
+    jest.mocked(fetchCatalog).mockReset().mockResolvedValue(models);
+    jest.mocked(fetchCatalogCached).mockReset().mockImplementation(async (onData?: any) => { const meta = { fromCache: false, stale: false, savedAt: Date.now(), ageMs: 0 }; onData?.(models, meta); return { value: models, meta }; });
+});
+afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); });
+
+test('the tab opens on the prompt box, with the type and the model around it', async () => {
+    await draw(); await front('tab');
+    expect(words()).toBe('');
+    expect(selected()).toEqual([t('public.library.image')]);
+    expect(model()).toBe(`${t('create.model')}: Picture`);
+    expect(priceButton()).toBeDefined();
+});
+
+test('1: words typed in a page on top win', async () => {
+    await draw(); await front('tab');
+    await type('A red kite');
+    await openPage('picture-2');
+    await type('A red kite at dawn', 'page');
+    await closePage();
+    expect(words()).toBe('A red kite at dawn');
+    expect(model()).toBe(`${t('create.model')}: Picture Two`);
+});
+
+test('1: a page for the same model opens with the words from the tab', async () => {
+    await draw(); await front('tab');
+    await type('A red kite');
+    await openPage('picture');
+    expect(words('page')).toBe('A red kite');
+});
+
+test('1: the newest words also win when the older save is slow', async () => {
+    const write = appCache.write;
+    let release = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let held = false;
+    jest.spyOn(appCache, 'write').mockImplementation(async (policy, value, user) => {
+        if (policy === POLICIES.createDraft && !held) { held = true; await gate; }
+        return write.call(appCache, policy, value, user);
+    });
+    await draw(); await front('tab');
+    await type('Older words');
+    await openPage('picture-2');
+    await type('Newer words', 'page');
+    await act(async () => release());
+    await closePage(); await settle(100);
+    expect(words()).toBe('Newer words');
+});
+
+test('a page that was only looked at does not take the words away', async () => {
+    await draw(); await front('tab');
+    await type('Keep me');
+    await openPage('picture-2');
+    await closePage();
+    expect(words()).toBe('Keep me');
+    expect(model()).toBe(`${t('create.model')}: Picture`);
+});
+
+test('2: another account starts empty, on its own type', async () => {
+    await draw(); await front('tab');
+    await press(control(t('public.library.video')));
+    await type('Private words');
+    expect(selected()).toEqual([t('public.library.video')]);
+    await act(async () => { resetCacheUser(); await signIn('second-owner'); });
+    await settle();
+    expect(words()).toBe('');
+    expect(selected()).toEqual([t('public.library.image')]);
+    expect(all().some(n => n.children.includes('Private words') || n.props.value === 'Private words')).toBe(false);
+});
+
+test('3: Image to Video and back keeps the words and stays in the tab', async () => {
+    await draw(); await front('tab');
+    await type('A red kite');
+    await press(control(t('public.library.video')));
+    expect(model()).toBe(`${t('create.model')}: Clip`);
+    expect(words()).toBe('A red kite');
+    await expect(readCreateType()).resolves.toBe('video');
+    await press(control(t('public.library.image')));
+    expect(model()).toBe(`${t('create.model')}: Picture`);
+    expect(words()).toBe('A red kite');
+    expect(mockPush).not.toHaveBeenCalled();
+});
+
+test('4: leaving the tab during a request and coming back sends nothing again and shows its one result', async () => {
+    const sent: any[] = [];
+    let answer = (_value: unknown) => {};
+    mockRequest.mockImplementation(async (path: string, options: any) => {
+        if (!path.includes('/generations')) throw new Error('not in this test');
+        sent.push(options);
+        return new Promise(resolve => { answer = resolve; });
+    });
+    await draw(); await front('tab');
+    await type('A red kite');
+    await press(priceButton());
+    expect(sent).toHaveLength(1);
+    await front('home'); await front('tab');
+    await act(async () => answer({ job_id: 'job-1', balance_after: 995 }));
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(all().filter(n => n.props.testID === 'result').map(n => n.props.accessibilityValue.text)).toEqual(['job-1']);
+});
+
+test('5: behind Home nothing is asked; the first visit asks for the AI agreement once', async () => {
+    mockAgreed = false;
+    await draw();
+    expect(mockEnsure).not.toHaveBeenCalled();
+    await front('tab');
+    expect(mockEnsure).toHaveBeenCalledTimes(1);
+    await front('home'); await front('tab');
+    await press(control(t('public.library.video')));
+    expect(mockEnsure).toHaveBeenCalledTimes(1);
+});
+
+test('6: when the model list cannot load, the reason, Retry and the other ways to start are there', async () => {
+    jest.mocked(fetchCatalogCached).mockRejectedValue(new Error('offline'));
+    await draw(); await front('tab');
+    expect(all().some(n => n.children.includes(t('create.loadError')))).toBe(true);
+    expect(control(t('recovery.retry'))).toBeDefined();
+    for (const [label, href] of [[t('label.Templates'), '/create/presets'], [t('beat.title'), '/beats'], [t('musicLicensed.entry'), '/music/licensed'], [t('app.create.workflow.song.label'), '/music/create'], [t('app.create.workflow.musicVideo.label'), '/music/videos/new']]) {
+        await press(control(label));
+        expect(mockPush).toHaveBeenLastCalledWith(href);
+    }
+});
+
+test('7: a draft on a model that left goes back to a working one, with one way out and no loop', async () => {
+    // The saved list still has the model; the live one does not.
+    jest.mocked(fetchCatalog).mockResolvedValue([picture2, clip]);
+    await draw(); await front('tab');
+    expect(all().some(n => n.children.includes(t('form.modelGone')))).toBe(true);
+    await press(control(t('form.modelGoneChoose')));
+    expect(model()).toBe(`${t('create.model')}: Picture Two`);
+    expect(all().some(n => n.children.includes(t('form.modelGone')))).toBe(false);
+});

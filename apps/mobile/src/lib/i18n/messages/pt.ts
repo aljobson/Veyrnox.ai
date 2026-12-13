@@ -805,6 +805,7 @@ const pt = {
     'tools.guided.videoEnhancer.needs': 'um vídeo curto',
     'tools.guided.livePrice': 'PREÇO ATUAL NO INTERIOR',
     'app.create.goal.label': 'Objetivo da criação',
+    'app.create.promptOrPreset': 'Digite um prompt ou escolha um preset',
     'public.library.image': 'imagem',
     'public.library.video': 'vídeo',
     'app.create.workflow.musicVideo.label': 'Criar um videoclipe com IA',

@@ -14,14 +14,14 @@ const TABS: readonly { type: CreateType; icon: MenuIcon; label: Parameters<typeo
     { type: 'song', icon: 'musicNote', label: 'app.create.workflow.song.label' },
 ];
 /** What to make: the website's four choices, in its order. The row scrolls sideways, so long words are never cut. */
-export function CreateTypeTabs({ value, onChange }: { value: CreateType; onChange: (next: CreateType) => void }) {
+export function CreateTypeTabs({ value, onChange, disabled = false }: { value: CreateType; onChange: (next: CreateType) => void; disabled?: boolean }) {
     const s = useThemedStyles(sheets);
     return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityRole="tablist"
         accessibilityLabel={rawText(t('app.create.goal.label'))} style={s.scroll} contentContainerStyle={s.row}>
         {TABS.map(tab => {
             const selected = tab.type === value;
-            return <Pressable key={tab.type} accessibilityRole="tab" accessibilityLabel={rawText(t(tab.label))} accessibilityState={{ selected }}
-                onPress={() => { if (!selected) onChange(tab.type); }} style={[s.item, selected && s.selected]}>
+            return <Pressable key={tab.type} accessibilityRole="tab" accessibilityLabel={rawText(t(tab.label))} accessibilityState={{ selected, disabled }} disabled={disabled}
+                onPress={() => { if (!selected) onChange(tab.type); }} style={[s.item, selected && s.selected, disabled && !selected && s.disabled]}>
                 <Icon name={tab.icon} size={CREATE_LOOK.icon} tone={selected ? 'accent' : 'secondary'} />
                 <Text variant="footnote" tone={selected ? 'accent' : 'secondary'} style={s.label}>{t(tab.label)}</Text>
             </Pressable>;
@@ -32,6 +32,6 @@ const sheets = themedStyles(p => ({
     scroll: { flexGrow: 0 },
     row: { gap: ds.space.xs, padding: ds.space.xs, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: CREATE_LOOK.tabRadius, backgroundColor: p.bgElevated1 },
     item: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, minHeight: MIN_TARGET, paddingHorizontal: ds.space.md, borderRadius: CREATE_LOOK.tabItemRadius },
-    selected: { backgroundColor: p.bg },
+    selected: { backgroundColor: p.bg }, disabled: { opacity: CREATE_LOOK.disabledOpacity },
     label: { textTransform: 'capitalize', fontWeight: '500' },
 }));

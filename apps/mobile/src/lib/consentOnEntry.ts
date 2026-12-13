@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import type { ConsentGate } from './aiConsent';
 import { consentFirst } from './generationSubmit';
 
@@ -21,8 +21,15 @@ export function useConsentOnEntry(
     gate: EntryConsentGate,
     asking: MutableRefObject<boolean>,
     onRefused: (message: string) => void,
+    // The Create tab asks once, when the person first opens it: not while it waits behind Home, and not again for each type.
+    enabled = true,
+    onStart?: () => void,
 ): void {
+    const [on, setOn] = useState(enabled);
+    if (enabled && !on) setOn(true);
     useEffect(() => {
+        if (!on) return;
+        onStart?.();
         let mounted = true;
         let tries = 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -37,5 +44,5 @@ export function useConsentOnEntry(
         };
         run();
         return () => { mounted = false; if (timer) clearTimeout(timer); };
-    }, [gate, asking, onRefused]);
+    }, [gate, asking, onRefused, on, onStart]);
 }

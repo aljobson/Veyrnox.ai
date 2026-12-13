@@ -805,6 +805,7 @@ const ru = {
     'tools.guided.videoEnhancer.needs': 'короткое видео',
     'tools.guided.livePrice': 'АКТУАЛЬНАЯ ЦЕНА ВНУТРИ',
     'app.create.goal.label': 'Цель создания',
+    'app.create.promptOrPreset': 'Введите промпт или выберите пресет',
     'public.library.image': 'изображение',
     'public.library.video': 'видео',
     'app.create.workflow.musicVideo.label': 'Создать музыкальное ИИ-видео',

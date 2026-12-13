@@ -805,6 +805,7 @@ const hi = {
     'tools.guided.videoEnhancer.needs': 'एक छोटा वीडियो',
     'tools.guided.livePrice': 'मौजूदा कीमत अंदर',
     'app.create.goal.label': 'रचना का लक्ष्य',
+    'app.create.promptOrPreset': 'प्रॉम्प्ट लिखें या प्रीसेट चुनें',
     'public.library.image': 'चित्र',
     'public.library.video': 'वीडियो',
     'app.create.workflow.musicVideo.label': 'AI म्यूज़िक वीडियो बनाएँ',

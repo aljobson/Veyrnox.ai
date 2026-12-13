@@ -805,6 +805,7 @@ const ja = {
     'tools.guided.videoEnhancer.needs': '短い動画',
     'tools.guided.livePrice': '現在の価格はツール内',
     'app.create.goal.label': '作成の目的',
+    'app.create.promptOrPreset': 'プロンプトを入力するかプリセットを選択',
     'public.library.image': '画像',
     'public.library.video': '動画',
     'app.create.workflow.musicVideo.label': 'AIミュージックビデオを作成',

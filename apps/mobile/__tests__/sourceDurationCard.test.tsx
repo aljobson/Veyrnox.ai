@@ -37,6 +37,8 @@ test('only latentsync adds the speech note', async () => {
 });
 test('Create renders the source duration card in More, and the shortfall in the status line', () => {
     const source = readFileSync(resolve(__dirname, '../src/components/create/CreateForm.tsx'), 'utf8');
-    expect(source).toMatch(/<OptionSheet title=\{t\('create.composer.more'\)\}[\s\S]*<SourceDurationCard model=\{model\} \/>/);
+    const sheets = readFileSync(resolve(__dirname, '../src/components/create/CreateOptionSheets.tsx'), 'utf8');
+    expect(sheets).toMatch(/<OptionSheet title=\{t\('create.composer.more'\)\}[\s\S]*<SourceDurationCard model=\{model\} \/>/);
+    expect(source).toContain('<CreateOptionSheets');
     expect(source).toContain("missing > 0 ? { text: plural('create.short', missing");
 });

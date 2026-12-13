@@ -609,6 +609,7 @@ export default {
     'app.music.video.publish.help': 'Nothing appears in AI Social Streaming until you opt in and complete the creator review flow.',
     'app.music.video.publish.action': 'Post to AI Social Streaming',
     'app.create.goal.label': 'Creation goal',
+    'app.create.promptOrPreset': 'Type a prompt or pick a preset',
     'app.create.workflow.musicVideo.label': 'Make an AI Music Video',
     'app.create.workflow.song.label': 'Make a Song',
 } as const;

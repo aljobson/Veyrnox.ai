@@ -1,168 +1,132 @@
-import { firstRunEnabled } from '../../../lib/signupDraft';
-import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
-import { rawText } from '../../../lib/i18n/translate';
-import { createTileColumns } from '../../../lib/createLayout';
-import { SectionLabel } from '../../../components/create/SectionLabel';
-import { Button, Text, VividCard, themedStyles, useThemedStyles, useAppearance, type VividCardLayout } from '../../../components/ui';
-
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ScrollView, View } from 'react-native';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
-import { fetchCatalogCached, type CatalogModel, type Kind } from '../../../lib/media';
-import { starterModel } from '../../../lib/createOptions';
+import { CreateForm } from '../../../components/create/CreateForm';
+import { CreateMoreWays } from '../../../components/create/CreateMoreWays';
+import { CreateTypeTabs, type CreateType } from '../../../components/create/CreateTypeTabs';
 import { EXAMPLE, FirstGoalCard } from '../../../components/create/FirstGoalCard';
-import { firstGoalTarget, type FirstGoal } from '../../../lib/firstGoal';
-import { homeStartRecorded, readFirstGoal, writeFirstGoal } from '../../../lib/firstGoalStore';
-import { fetchRemoteFirstGoal, pushFirstGoal } from '../../../lib/firstGoalSync';
-import { useAuth } from '../../../auth/AuthProvider';
-import { fetchAgentListing } from '../../../lib/montage';
-import { type MenuIcon } from '../../../lib/menuIcons';
-import { type FeatureIcon } from '../../../lib/featureIcons';
-import { ds, TEXT_SCALE, LIST_END_PADDING, type VividHue } from '../../../theme';
+import type { CreateEntry } from '../../../components/create/createEntry';
+import type { CreateHost } from '../../../components/create/createHost';
+import { useFirstGoal } from '../../../components/create/useFirstGoal';
+import { Button, Text, themedStyles, useAppearance, useThemedStyles } from '../../../components/ui';
+import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
+import { phoneDraftModel } from '../../../lib/createDraftStore';
+import { starterModel } from '../../../lib/createOptions';
+import { isFormType, readCreateType, rememberCreateType, type FormType } from '../../../lib/createType';
 import { t } from '../../../lib/i18n';
+import { fetchCatalog, fetchCatalogCached, kindOf, type CatalogModel } from '../../../lib/media';
+import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
+import { ds } from '../../../theme';
 
-export function EntryTile({ icon, label, hue = 'blue', layout = 'compact', accessibilityLabel, full = false, onPress }: { readonly full?: boolean; readonly icon: MenuIcon; readonly label: string; readonly hue?: VividHue; readonly layout?: VividCardLayout; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
-    const styles = useThemedStyles(sheets);
-    const { width, fontScale } = useWindowDimensions();
-    const { settings } = useAppearance();
-    const single = full || createTileColumns(width, fontScale, TEXT_SCALE[settings.textSize]) === 1;
-    return <VividCard hue={hue} icon={icon} title={label} layout={layout} showChevron accessibilityLabel={rawText(accessibilityLabel ?? label)} onPress={onPress} style={[styles.entry, { width: single ? '100%' : '48.7%' }]} />;
-}
-
-// The Create chooser has four outcomes. Media tools stay inside the chosen workspace;
-// Instruments stays inside Music instead of becoming a fifth Create outcome.
-const MAKE: readonly { readonly kind: Kind; readonly label: string; readonly badge: FeatureIcon }[] = [
-    { kind: 'image', label: 'create.goal.image', badge: { icon: 'image', hue: 'sky' } },
-    { kind: 'video', label: 'create.goal.video', badge: { icon: 'video', hue: 'iris' } },
-];
-
-// Create starts from what you want to make, not from a list of models. Each goal opens the form with its starter
-// model (the cheapest one that works from a prompt alone, as on the web); "Change model" on the form switches it, and
-// Generate shows the exact cost.
+// Create opens on the form itself, as on the website: the prompt box first, with the type, the model and the settings
+// around it. Everything else that starts here stays one tap away in the row under the form.
 export default function Create() {
     const { scheme } = useAppearance();
+    // Another account starts with its own form: no words, files, price or type of the one before.
+    const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);
+    return <>
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        <CreateTab key={owner ?? ''} />
+    </>;
+}
+
+const formType = (models: readonly CatalogModel[], id: string): FormType | null => {
+    const model = models.find(m => m.id === id && !m.gated);
+    const kind = model ? kindOf(model.modality) : null;
+    return isFormType(kind) ? kind : null;
+};
+
+function CreateTab() {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const [publicModels, setModels] = useState<CatalogModel[] | null>(null);
     const models = useOwnerProofCatalog(publicModels ?? []);
     const [failed, setFailed] = useState(false);
-    const [agent, setAgent] = useState<{ readonly credits: number } | null>(null);
-    const [showMore, setShowMore] = useState(false);
+    const [type, setType] = useState<FormType>('image');
+    const [shown, setShown] = useState<{ readonly entry: CreateEntry; readonly key: number } | null>(null);
+    const [asked, setAsked] = useState(false);
+    // What the person picked before there was a form to show it in.
+    const wanted = useRef<FormType | null>(null), opened = useRef(false);
 
-    // A saved copy of the catalog is enough to choose the starter model; the form loads the live one.
-    const loadCatalog = useCallback(() => {
-        setFailed(false);
-        fetchCatalogCached((list) => setModels(list)).catch(() => setFailed(true));
+    const show = useCallback((list: readonly CatalogModel[], entry: CreateEntry) => {
+        const next = formType(list, entry.modelId);
+        if (next) { setType(next); void rememberCreateType(next); }
+        opened.current = true;
+        setShown(previous => ({ entry, key: (previous?.key ?? 0) + 1 }));
     }, []);
-    useEffect(() => {
-        loadCatalog();
-        fetchAgentListing().then(setAgent);
-    }, [loadCatalog]);
+    const open = useCallback((entry: CreateEntry) => show(models, entry), [models, show]);
 
-    const starters = useMemo(() => MAKE
-        .map((goal) => ({ ...goal, model: starterModel(models ?? [], goal.kind) }))
-        .filter((goal) => goal.model), [models]);
+    // First the draft on this phone, then the type used last, then whatever works.
+    const openFirst = useCallback(async (list: readonly CatalogModel[], live: () => boolean) => {
+        const [draft, saved] = await Promise.all([phoneDraftModel().catch(() => null), readCreateType()]);
+        if (!live() || opened.current) return;
+        if (!wanted.current && draft && formType(list, draft)) { show(list, { modelId: draft }); return; }
+        const first = wanted.current ?? saved;
+        const starter = starterModel(list, first) ?? (wanted.current ? null : starterModel(list, first === 'image' ? 'video' : 'image'));
+        if (starter) show(list, { modelId: starter.id }); else setType(first);
+    }, [show]);
+    // A saved copy of the catalog is enough to choose the model; the form loads the live one.
+    const alive = useRef(true);
+    useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+    const load = useCallback(() => {
+        setFailed(false);
+        fetchCatalogCached(list => { if (!alive.current) return; setModels(list); void openFirst(list, () => alive.current); })
+            .catch(() => { if (alive.current && !opened.current) setFailed(true); });
+    }, [openFirst]);
+    useEffect(load, [load]);
 
-    // The first-goal question is asked once per account. The account's own answer wins when the server has one (so a
-    // second phone, or a second account on this phone, is right); only when it cannot be asked does this phone's copy decide.
-    // Until the answer is known nothing is shown.
-    const { api } = useAuth();
-    const oneQuestion = firstRunEnabled();
-    const [asked, setAsked] = useState<'checking' | 'ask' | 'done'>('checking');
-    useEffect(() => {
-        if (oneQuestion) return;
-        let alive = true;
-        (async () => {
-            if (homeStartRecorded()) { setAsked('done'); return; }
-            const remote = await fetchRemoteFirstGoal(api);
-            if (!alive) return;
-            if (remote.kind === 'goal') { void writeFirstGoal(remote.goal); setAsked('done'); return; }
-            if (remote.kind === 'none') { setAsked('ask'); return; }
-            const local = await readFirstGoal();
-            if (alive) setAsked(local ? 'done' : 'ask');
-        })();
-        return () => { alive = false; };
-    }, [api, oneQuestion]);
-    const chooseFirstGoal = useCallback((goal: FirstGoal) => {
-        setAsked('done');
-        void writeFirstGoal(goal);
-        void pushFirstGoal(api, goal);
-        const target = firstGoalTarget(goal);
-        if (target.kind === 'tab') return router.push(target.href);
-        if (target.kind !== 'create') return;
-        const model = starters.find((s) => s.kind === target.goal)?.model;
-        if (model) router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: EXAMPLE[target.goal]() } });
-    }, [api, router, starters]);
-    const skipFirstGoal = useCallback(() => { setAsked('done'); void writeFirstGoal('skipped'); void pushFirstGoal(api, 'skipped'); }, [api]);
+    const openType = useCallback((next: FormType) => {
+        wanted.current = next; setType(next);
+        const starter = starterModel(models, next);
+        if (starter) show(models, { modelId: starter.id }); else if (failed) load();
+    }, [models, show, failed, load]);
+    const current = shown?.entry;
+    // Asks the live catalog, never the saved copy: that one may still list the model that left.
+    const recover = useCallback(async () => {
+        try {
+            const list = await fetchCatalog();
+            if (!alive.current) return;
+            setModels(list);
+            const starter = starterModel(list, type) ?? starterModel(list, type === 'image' ? 'video' : 'image');
+            if (current && formType(list, current.modelId)) show(list, current);
+            else if (starter) show(list, { modelId: starter.id, ...(current?.prompt ? { prompt: current.prompt } : {}) });
+            else setShown(null);
+        } catch { if (alive.current) { opened.current = false; setShown(null); setFailed(true); } }
+    }, [current, show, type]);
 
-    const openStarter = (kind: Kind) => {
-        const model = starters.find((starter) => starter.kind === kind)?.model;
-        if (model) router.push({ pathname: '/create/[modelId]', params: { modelId: model.id } });
+    const openExample = useCallback((kind: FormType) => {
+        const starter = starterModel(models, kind);
+        if (starter) show(models, { modelId: starter.id, prompt: EXAMPLE[kind]() });
+    }, [models, show]);
+    const goal = useFirstGoal(openExample);
+    const onConsentAsked = useCallback(() => setAsked(true), []);
+    const question = useMemo(() => goal.state === 'ask' ? <FirstGoalCard onChoose={goal.choose} onSkip={goal.skip} /> : null, [goal.state, goal.choose, goal.skip]);
+    const faceless = models.some(m => m.id === 'wan-2.5-kie' && !m.gated);
+    const host: CreateHost = {
+        open, type, openType, recover: () => void recover(), askConsent: goal.state === 'done' && !asked, onConsentAsked, question,
+        below: <CreateMoreWays faceless={faceless} />,
     };
-    const workflow = (<>
-        <SectionLabel style={styles.sectionTop}>{t('label.Create')}</SectionLabel>
-        <View style={styles.entries}>
-            {starters.some((starter) => starter.kind === 'image') ? <EntryTile hue="blue" icon="image" label={t('create.goal.image')} onPress={() => openStarter('image')} /> : null}
-            {starters.some((starter) => starter.kind === 'video') ? <EntryTile hue="purple" icon="video" label={t('create.goal.video')} onPress={() => openStarter('video')} /> : null}
-            <EntryTile hue="pink" icon="filmReel" label={t('create.goal.musicVideo')} onPress={() => router.push('/music/videos/new')} />
-            <EntryTile hue="pink" icon="audio" label={t('create.goal.song')} onPress={() => router.push('/music/create')} />
-        </View>
-    </>);
+    if (shown) return <CreateForm key={shown.key} entry={shown.entry} host={host} />;
 
-    return (
-        <View style={styles.screen}>
-            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            <Stack.Screen options={{ title: t('label.Create') }} />
-            {failed ? (
-                <ScrollView contentContainerStyle={styles.list}>
-                    <Text variant="body" tone="danger" style={styles.error}>{t('create.loadError')}</Text>
-                    <Button label={t('recovery.retry')} onPress={loadCatalog} />
-                    {workflow}
-                </ScrollView>
-            ) : publicModels === null ? (
-                <ScrollView contentContainerStyle={styles.list}>
-                    {workflow}
-                    <LoadingSkeleton variant="tiles" />
-                </ScrollView>
-            ) : (
-                <ScrollView contentContainerStyle={styles.list}>
-                    <View style={styles.intro}>
-                        <Text variant="title1" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Create')}</Text>
-                    </View>
-
-                    {!oneQuestion && asked === 'ask' ? <FirstGoalCard onChoose={chooseFirstGoal} onSkip={skipFirstGoal} /> : null}
-
-                    {oneQuestion || asked !== 'ask' ? workflow : null}
-                    {starters.length === 0 ? <Text variant="body" tone="tertiary">{t('create.noModels', { kind: t('library.type.all') })}</Text> : null}
-
-                    <SectionLabel style={styles.sectionTop}>{t('create.startFrom')}</SectionLabel>
-                    <View style={styles.entries}>
-                        {/* One Templates entry: the screen switches Video / Image / Templates inside. Long labels get a full-width row so no word breaks mid-word. */}
-                        <EntryTile full hue="green" icon="squares" label={t('label.Templates')} onPress={() => router.push('/create/presets')} />
-                        <EntryTile full hue="purple" icon="waveform" label={t('beat.title')} onPress={() => router.push('/beats')} />
-                        <EntryTile full hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
-                        {showMore ? <>
-                            {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile full hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
-                            {agent ? <EntryTile full hue="teal" icon="filmReel" label={t('create.agentTitle')} accessibilityLabel={rawText(`${t('create.agentTitle')}. ${t('create.agentHint')}`)} onPress={() => router.push('/create/agent')} /> : null}
-                            <EntryTile full hue="green" icon="chat" label={t('chat.skills.title')} onPress={() => router.push('/chat/skills')} />
-                        </> : <EntryTile full hue="purple" icon="plus" label={t('create.more')} onPress={() => setShowMore(true)} />}
-                    </View>
-                </ScrollView>
-            )}
-        </View>
-    );
+    const pick = (next: CreateType) => isFormType(next) ? openType(next) : router.push(next === 'song' ? '/music/create' : '/music/videos/new');
+    return <View style={styles.screen}>
+        <Stack.Screen options={{ title: t('label.Create') }} />
+        <ScrollView contentContainerStyle={styles.body}>
+            <CreateTypeTabs value={type} onChange={pick} />
+            {failed ? <>
+                <Text variant="body" tone="danger" accessibilityRole="alert">{t('create.loadError')}</Text>
+                <Button label={t('recovery.retry')} onPress={load} />
+            </> : publicModels === null ? <LoadingSkeleton variant="tiles" />
+                : starterModel(models, type) ? null : <Text variant="body" tone="tertiary">{t('create.noModels', { kind: t('library.type.all') })}</Text>}
+        </ScrollView>
+        <View style={styles.ways}><CreateMoreWays templates faceless={faceless} /></View>
+    </View>;
 }
 
-const sheets = themedStyles((p) => ({
+const sheets = themedStyles(p => ({
     screen: { flex: 1, backgroundColor: p.bg },
-    body: { paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.lg },
-    list: { paddingHorizontal: ds.space.gutter, paddingTop: ds.space.xl, paddingBottom: LIST_END_PADDING, gap: ds.space.md },
-    intro: { gap: ds.space.sm },
-    heading: { color: p.textPrimary },
-    sectionTop: { marginTop: ds.space.md },
-    entries: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.sm },
-    entry: { minHeight: 64 },
-    error: { color: p.danger },
+    body: { padding: ds.space.gutter, gap: ds.space.md },
+    ways: { paddingHorizontal: ds.space.gutter },
 }));

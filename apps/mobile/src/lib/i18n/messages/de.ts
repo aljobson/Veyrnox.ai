@@ -805,6 +805,7 @@ const de = {
     'tools.guided.videoEnhancer.needs': 'ein kurzes Video',
     'tools.guided.livePrice': 'AKTUELLER PREIS IM TOOL',
     'app.create.goal.label': 'Erstellungsziel',
+    'app.create.promptOrPreset': 'Gib einen Prompt ein oder wähle ein Preset',
     'public.library.image': 'Bild',
     'public.library.video': 'Video',
     'app.create.workflow.musicVideo.label': 'KI-Musikvideo erstellen',

@@ -805,6 +805,7 @@ const es = {
     'tools.guided.videoEnhancer.needs': 'un vídeo corto',
     'tools.guided.livePrice': 'PRECIO ACTUAL DENTRO',
     'app.create.goal.label': 'Objetivo de creación',
+    'app.create.promptOrPreset': 'Escribe un prompt o elige un preset',
     'public.library.image': 'imagen',
     'public.library.video': 'vídeo',
     'app.create.workflow.musicVideo.label': 'Crear un videoclip con IA',

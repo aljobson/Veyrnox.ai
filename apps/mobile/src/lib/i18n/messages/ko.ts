@@ -805,6 +805,7 @@ const ko = {
     'tools.guided.videoEnhancer.needs': '짧은 영상',
     'tools.guided.livePrice': '현재 가격은 도구 안에서',
     'app.create.goal.label': '제작 목표',
+    'app.create.promptOrPreset': '프롬프트를 입력하거나 프리셋을 선택하세요',
     'public.library.image': '이미지',
     'public.library.video': '영상',
     'app.create.workflow.musicVideo.label': 'AI 뮤직비디오 만들기',

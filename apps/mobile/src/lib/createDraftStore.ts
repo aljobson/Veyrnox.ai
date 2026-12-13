@@ -237,6 +237,12 @@ export async function releaseSignupConflict(userId: string, current: () => boole
     return current();
 }
 
+/** The model of the draft on this phone, so the Create tab can open on it. Null when there is nothing to show. */
+export async function phoneDraftModel(userId: string | undefined = getCacheUser(), cache: Cache = appCache): Promise<string | null> {
+    const phone = userId ? await readPhone(cache, userId) : null;
+    return phone?.state === 'present' ? keptDraft(phone.value, parseDraft)?.modelId ?? null : null;
+}
+
 const KEPT_READ_MS = 2000;
 // The draft, null when there is something here that is not one, undefined when there is nothing to keep.
 const keptDraft = (value: unknown, read: (value: unknown, modelId: string) => CreateDraft | null): CreateDraft | null | undefined => {

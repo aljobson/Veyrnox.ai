@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { CreateForm, type CreateEntry } from '../../../components/create/CreateForm';
+import { CreateForm } from '../../../components/create/CreateForm';
+import type { CreateEntry } from '../../../components/create/createEntry';
 
 export default function CreateWithModel() {
     const params = useLocalSearchParams<CreateEntry & Record<string, string>>();

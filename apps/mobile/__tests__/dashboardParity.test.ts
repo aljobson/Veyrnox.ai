@@ -49,20 +49,22 @@ describe('the native Create dashboard mirrors the website Studio', () => {
     });
 
     test('Create keeps separate media workflows, contextual tools, and no model list or prices', () => {
-        expect(create).toContain("t('create.startFrom')");
-        expect(create).toContain("t('create.goal.image')");
-        expect(create).toContain("t('create.goal.video')");
+        const tabs = read('components', 'create', 'CreateTypeTabs.tsx');
+        const ways = read('components', 'create', 'CreateMoreWays.tsx');
+        expect(create).toContain('<CreateForm');
+        expect(create).toContain('<CreateTypeTabs');
+        expect(create).toContain('<CreateMoreWays');
+        for (const type of ['image', 'video', 'musicVideo', 'song']) expect(tabs).toContain(`{ type: '${type}'`);
         expect(create).toContain('starterModel(');
         expect(create).not.toContain("t('create.model')");
         expect(create).not.toContain("t('create.livePrices')");
         expect(create).not.toContain("plural('create.from'");
-        expect(create).toContain("pathname: '/create/[modelId]'");
-        expect(create).toContain("router.push('/music/videos/new')");
-        expect(create).toContain("router.push('/music/create')");
-        expect(create).toContain("t('create.goal.musicVideo')");
-        expect(create).toContain("t('create.goal.song')");
-        expect(create).toContain("label={t('beat.title')} onPress={() => router.push('/beats')}");
-        expect(create).not.toContain("router.push('/instruments')");
-        expect(create).not.toContain("pathname: '/create/tools'");
+        expect(create).toContain("router.push(next === 'song' ? '/music/create' : '/music/videos/new')");
+        expect(ways).toContain("setting={t('beat.title')} onPress={() => router.push('/beats')}");
+        expect(ways).toContain("router.push('/music/licensed')");
+        for (const source of [create, ways]) {
+            expect(source).not.toContain("router.push('/instruments')");
+            expect(source).not.toContain("pathname: '/create/tools'");
+        }
     });
 });
