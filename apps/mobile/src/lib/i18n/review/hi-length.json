@@ -1248,10 +1248,22 @@
     "ratio": 3.67
   },
   {
+    "id": "preview.retry",
+    "english": "Try again",
+    "translation": "फिर से कोशिश करें",
+    "ratio": 1.89
+  },
+  {
     "id": "preview.signIn",
     "english": "Sign in",
     "translation": "साइन इन करें",
     "ratio": 1.71
+  },
+  {
+    "id": "preview.signInToUse",
+    "english": "Sign in to use this template",
+    "translation": "इस टेम्पलेट का उपयोग करने के लिए साइन इन करें",
+    "ratio": 1.61
   },
   {
     "id": "privacyExport.waiting",

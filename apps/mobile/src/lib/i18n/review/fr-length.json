@@ -3840,6 +3840,12 @@
     "ratio": 1.69
   },
   {
+    "id": "preview.signInToWatch",
+    "english": "Sign in to watch",
+    "translation": "Se connecter pour regarder",
+    "ratio": 1.63
+  },
+  {
     "id": "preview.tab.templates",
     "english": "Templates",
     "translation": "Modèles prêts à l’emploi",

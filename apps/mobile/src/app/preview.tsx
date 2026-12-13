@@ -131,8 +131,8 @@ export default function Preview() {
                 ListHeaderComponent={<View style={styles.listHeader}>
                     <Text variant="inherit" style={styles.heading} accessibilityRole="header">{t(tab === 'templates' ? 'preview.templates.heading' : 'preview.cinema.heading')}</Text>
                     {loading && !failed ? <LoadingSkeleton label={t('common.loading')} variant="posters" /> : null}
-                    {failed ? <View style={styles.state} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                        <Text variant="inherit" style={styles.note}>{t('preview.error')}</Text>
+                    {failed ? <View style={styles.state}>
+                        <Text variant="inherit" style={styles.note} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('preview.error')}</Text>
                         <Button variant="secondary" label={t('preview.retry')} onPress={retry} />
                     </View> : null}
                     {empty ? <Text variant="inherit" style={styles.note}>{t(tab === 'templates' ? 'preview.templates.empty' : 'preview.cinema.empty')}</Text> : null}
