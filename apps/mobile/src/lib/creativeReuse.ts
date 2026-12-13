@@ -1,5 +1,6 @@
 import { CREATIVE_FEATURES, type CreativeFeature } from './creativeFeatures';
 import type { Kind } from './media';
+import type { Href } from 'expo-router';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const KINDS: readonly Kind[] = ['image', 'video', 'audio'];
@@ -32,6 +33,13 @@ export const creativeReuseHref = (jobId: string, kind: Kind) => ({
     pathname: '/features',
     params: { sourceJobId: jobId, sourceKind: kind },
 }) as const;
+
+// Put the selected card's slug in the URL path itself, rather than depending on a dynamic-route parameter.
+export function creativeFeatureHref(slug: string, reuse?: CreativeReuse): Href {
+    const path = `/features/${encodeURIComponent(slug)}`;
+    if (!reuse) return path as Href;
+    return `${path}?sourceJobId=${encodeURIComponent(reuse.jobId)}&sourceKind=${reuse.kind}` as Href;
+}
 
 export const creativeReuseTargetHref = (slug: string, reuse: CreativeReuse) => ({
     pathname: '/features/[slug]',

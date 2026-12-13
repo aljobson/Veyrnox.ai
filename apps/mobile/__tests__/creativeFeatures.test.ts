@@ -1,6 +1,6 @@
 import en from '../src/lib/i18n/messages/en';
 import { CREATIVE_FEATURES, CREATIVE_FEATURE_GROUPS, creativeFeature, examplePlaysOn } from '../src/lib/creativeFeatures';
-import { compatibleCreativeFeatures, creativeReuseHref, creativeReuseTargetHref, kindForMime, readCreativeReuse } from '../src/lib/creativeReuse';
+import { compatibleCreativeFeatures, creativeFeatureHref, creativeReuseHref, creativeReuseTargetHref, kindForMime, readCreativeReuse } from '../src/lib/creativeReuse';
 declare const require: (id: string) => any;
 declare const __dirname: string;
 const { readFileSync } = require('fs') as { readFileSync: (path: string, encoding: 'utf8') => string };
@@ -26,12 +26,37 @@ describe('guided creative feature registry', () => {
         expect(creativeFeature('text-to-speech')?.model).toBe('inworld-tts');
     });
 
+    test.each([
+        ['ai-human-generator', 'AI Human Generator', 'nano-banana-pro-edit-grsai'],
+        ['ai-influencer-generator', 'AI Influencer Generator', 'nano-banana-pro-edit-grsai'],
+        ['avatar-dialogue', 'Avatar Dialogue', 'kling-avatar-v2'],
+        ['talking-cartoon', 'Talking Cartoon', 'kling-avatar-v2'],
+        ['talking-animals', 'Talking Animals', 'kling-avatar-v2'],
+        ['ai-baby-podcast', 'AI Baby Podcast', 'kling-avatar-v2'],
+        ['ai-ad-clone', 'AI Ad Clone', 'nano-banana-pro-edit-grsai'],
+        ['product-avatar', 'Product Avatar', 'kling-avatar-v2'],
+        ['product-video-generator', 'Product Video Generator', 'kling-3.0-i2v-kie'],
+        ['product-image-generator', 'Product Image Generator', 'nano-banana-pro-edit-grsai'],
+    ])('builds an exact route for the selected %s workflow with aligned title and model', (slug, title, model) => {
+        const feature = creativeFeature(slug);
+        expect(feature).toEqual(expect.objectContaining({ slug, title, model }));
+        expect(creativeFeatureHref(slug)).toBe(`/features/${slug}`);
+        expect(creativeFeatureHref(slug, { jobId: 'job_123', kind: 'image' })).toBe(`/features/${slug}?sourceJobId=job_123&sourceKind=image`);
+    });
+
+    test('uses Talking Avatar only when the Talking Avatar card is selected', () => {
+        expect(creativeFeatureHref('talking-avatar')).toBe('/features/talking-avatar');
+        expect(creativeFeatureHref('ai-human-generator')).not.toBe('/features/talking-avatar');
+    });
+
     test('mobile routes provide the hub, detail, example, upload, consent and Create handoff', () => {
         const root = join(__dirname, '..', 'src', 'app', '(app)', 'features');
         const hub = readFileSync(join(root, 'index.tsx'), 'utf8');
         const detail = readFileSync(join(root, '[slug].tsx'), 'utf8');
         const create = readFileSync(join(root, '..', 'create', '[modelId].tsx'), 'utf8');
         expect(hub).toContain('CREATIVE_FEATURE_GROUPS');
+        expect(hub).toContain('creativeFeatureHref(feature.slug, reuse ?? undefined)');
+        expect(hub).not.toContain("pathname: '/features/[slug]'");
         expect(hub).toContain('feature.example.posterUrl ?? feature.example.url');
         expect(hub).toContain('contentFit="contain"');
         expect(detail).toContain('<Example feature={feature} />');
@@ -79,7 +104,6 @@ describe('reuse a finished creation in a compatible guided tool', () => {
         const detail = readFileSync(join(root, '[slug].tsx'), 'utf8');
         const picker = readFileSync(join(__dirname, '..', 'src', 'components', 'SourcePicker.tsx'), 'utf8');
         expect(hub).toContain('compatibleCreativeFeatures(reuse.kind)');
-        expect(hub).toContain('creativeReuseTargetHref(feature.slug, reuse)');
         expect(detail).toContain("[{ slot: reuse.kind, origin: 'asset', asset_id: reuse.jobId }]");
         expect(detail).toContain('references={references.filter(ref => ref.slot === slot.slot)}');
         expect(detail).toContain('uploaded: {}, fromLibrary: {}, references');

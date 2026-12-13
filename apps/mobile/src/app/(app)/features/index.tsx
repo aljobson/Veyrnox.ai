@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CREATIVE_FEATURE_DIRECTORY, CREATIVE_FEATURE_GROUPS, examplePlaysOn } from '../../../lib/creativeFeatures';
-import { compatibleCreativeFeatures, creativeReuseTargetHref, readCreativeReuse } from '../../../lib/creativeReuse';
+import { compatibleCreativeFeatures, creativeFeatureHref, readCreativeReuse } from '../../../lib/creativeReuse';
 import { t } from '../../../lib/i18n';
 import { colors, fonts } from '../../../theme';
 import { Icon } from '../../../components/ui/Icon';
@@ -29,7 +29,7 @@ export default function CreativeFeatures() {
                 return <View key={displayLabel(group)} style={styles.group}>
                     <View style={styles.groupHeading}><Text style={styles.groupTitle} accessibilityRole="header">{displayLabel(group)}</Text><Text style={styles.count}>{t('features.tools', { value1: features.length })}</Text></View>
                     <View style={styles.grid}>{features.map((feature) => (
-                        <Pressable key={feature.slug} accessibilityRole="button" accessibilityLabel={rawText(`${feature.title}. ${feature.steps.join('. ')}`)} style={({ pressed }) => [styles.card, pressed && styles.pressed]} onPress={() => router.push(reuse ? creativeReuseTargetHref(feature.slug, reuse) : { pathname: '/features/[slug]', params: { slug: feature.slug } })}>
+                        <Pressable key={feature.slug} accessibilityRole="button" accessibilityLabel={rawText(`${feature.title}. ${feature.steps.join('. ')}`)} style={({ pressed }) => [styles.card, pressed && styles.pressed]} onPress={() => router.push(creativeFeatureHref(feature.slug, reuse ?? undefined))}>
                             <View style={styles.mediaFrame}>
                                 <Image source={{ uri: feature.example.posterUrl ?? feature.example.url }} style={styles.thumb} contentFit="contain" accessibilityLabel={rawText(t('features.example', { value1: feature.title }))} accessibilityIgnoresInvertColors />
                                 {examplePlaysOn(feature.example, Platform.OS) ? <View style={styles.playBadge} accessibilityElementsHidden><Icon name="playTriangle" size={24} tint={colors.accent} /></View> : null}
