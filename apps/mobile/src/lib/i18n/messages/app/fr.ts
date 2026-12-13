@@ -1899,8 +1899,6 @@ export default {
   "create.workspace.stageReference": "Votre référence est prête",
   "create.workspace.stagePrompt": "Votre prompt est prêt",
   "create.workspace.stageTemplate": "{name} est prêt",
-  "create.workspace.terms": "L’usage commercial dépend des conditions du modèle et du fournisseur sélectionnés.",
-  "create.workspace.termsLink": "Consultez les Conditions avant de publier.",
   "create.workspace.total": "Coût total",
   "creativeFeatures.aIAdClone": "Recréation publicitaire par IA",
   "creativeFeatures.aIAvatarGenerator": "Générateur d’avatars IA",

@@ -43,6 +43,8 @@ const retiredCreateKnowledge = {
         // One-screen Create: goal help and the secondary credit-comparison paragraph are deliberately removed.
         'Free to use — this only narrows the model list and picks its lowest-cost open option.',
         'Compare a monthly plan with a one-off pack before leaving the Studio.',
+        // The owner removed the Terms reminder under the Create button; sign-in still links the Terms.
+        'Commercial use depends on the selected model and provider terms. Check the Terms before publishing.',
     ]),
     controls: new Set(['Generation model']), // The native select is replaced by the Model chip.
 

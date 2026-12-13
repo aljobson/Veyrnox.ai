@@ -104,8 +104,6 @@ export default {
     'create.workspace.rightsNeeded': 'Tick the box above to confirm you own these files or have permission to use them, then Generate.',
     'create.workspace.onlyModel': 'No other model takes these files right now.',
     'create.workspace.refund': 'Refund on failure · always',
-    'create.workspace.terms': 'Commercial use depends on the selected model and provider terms.',
-    'create.workspace.termsLink': 'Check the Terms before publishing.',
     "create.s": "{value1}s",
     "create.lengthCost": "{value1}s \u00b7 {credits} cr",
     'create.firstRun.personalise': 'We\'ll use this to personalise your experience',

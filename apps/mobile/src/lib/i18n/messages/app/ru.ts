@@ -1927,8 +1927,6 @@ export default {
   "create.workspace.stageReference": "Ваш референс готов",
   "create.workspace.stagePrompt": "Ваш промпт готов",
   "create.workspace.stageTemplate": "{name} готово",
-  "create.workspace.terms": "Коммерческое использование зависит от выбранной модели и условий провайдера.",
-  "create.workspace.termsLink": "Перед публикацией прочитайте Условия.",
   "create.workspace.total": "Общая стоимость",
   "creativeFeatures.aIAdClone": "ИИ-клонирование рекламы",
   "creativeFeatures.aIAvatarGenerator": "ИИ-генератор аватаров",

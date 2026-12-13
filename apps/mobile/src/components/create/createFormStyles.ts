@@ -31,6 +31,5 @@ export const createFormSheets = themedStyles((p) => ({
     cost: { marginTop: ds.space.xs, color: p.warning, fontVariant: ['tabular-nums'], },
     balance: { color: p.textSecondary, fontVariant: ['tabular-nums'], },
     refund: { textAlign: 'center' },
-    terms: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' },
     error: { color: p.danger },
 }));

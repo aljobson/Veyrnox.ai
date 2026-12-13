@@ -391,13 +391,7 @@ export default function CreateWithModel() {
     // Generated sound takes clips up to 8 seconds; a longer Faceless Reel run says so before it is made (web parity).
     const soundPassTooLong = facelessSoundRun && !results && duration !== null && duration > 8;
     const optionProps = { options, values: opts, showCount: takesImageCount(model), resolution, audio, tier, onChange: (value: OptionValues) => editDraft(() => setOpts(value)) };
-    const footer = <>
-                    <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />
-                    <View style={styles.terms}>
-                        <Text variant="caption" tone="tertiary">{t('create.workspace.terms')}{' '}</Text>
-                        <Button variant="tertiary" size="sm" accessibilityRole="link" onPress={() => void router.push('/legal/terms')} label={t('create.workspace.termsLink')} />
-                    </View>
-    </>;
+    const footer = <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />;
     return <SmartCutShapeSession key={owner}>
         <CreateComposer scrollRef={scrollRef} footer={footer} attachOpen={sheet === 'attach'} onTemplates={!template && !results ? () => router.push('/create/presets') : undefined}
             attach={<AttachSheet visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>

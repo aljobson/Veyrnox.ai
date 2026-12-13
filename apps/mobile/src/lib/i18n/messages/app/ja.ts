@@ -1834,8 +1834,6 @@ export default {
   "create.workspace.stageReference": "参考素材の準備ができました",
   "create.workspace.stagePrompt": "プロンプトの準備ができました",
   "create.workspace.stageTemplate": "{name}の準備ができました",
-  "create.workspace.terms": "商用利用の可否は、選択したモデルとプロバイダーの規約によって異なります。",
-  "create.workspace.termsLink": "公開する前に利用規約をご確認ください。",
   "create.workspace.total": "合計費用",
   "creativeFeatures.acheerfulfictionalbabyinasoft": "柔らかな絵本の世界の子供部屋にいる、陽気な架空の赤ちゃん…",
   "creativeFeatures.addanavatarimage": "アバター画像を追加",
