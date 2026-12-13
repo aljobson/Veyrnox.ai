@@ -1,0 +1,136 @@
+import { act } from 'react';
+import { StyleSheet } from 'react-native';
+import { createRoot, type Root } from 'test-renderer';
+import Preview from '../src/app/preview';
+import { fetchTitlesPage, type CinemaTitle } from '../src/lib/cinema';
+import { fetchPresets, presetPrice, type Preset } from '../src/lib/presets';
+import { t } from '../src/lib/i18n';
+
+jest.setTimeout(20000);
+
+const mockPush = jest.fn(), mockReplace = jest.fn(), mockBack = jest.fn();
+jest.mock('expo-router', () => ({
+    Redirect: () => null,
+    useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, canGoBack: () => true }),
+}));
+jest.mock('expo-image', () => ({ Image: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'preview-image' }) }));
+jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 10, bottom: 20, left: 0, right: 0 }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedOut' }) }));
+jest.mock('../src/lib/launchSplash', () => ({ useReleaseLaunchSplash: jest.fn() }));
+jest.mock('../src/lib/analytics/events', () => ({ captureEvent: jest.fn() }));
+jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn() }));
+jest.mock('../src/lib/signupDraft', () => ({ firstRunEnabled: () => false }));
+jest.mock('../src/lib/preAuthOnboarding', () => ({ reopenPreAuthOnboarding: jest.fn(async () => true) }));
+jest.mock('../src/lib/presets', () => ({ ...jest.requireActual('../src/lib/presets'), fetchPresets: jest.fn() }));
+jest.mock('../src/lib/cinema', () => ({ ...jest.requireActual('../src/lib/cinema'), fetchTitlesPage: jest.fn() }));
+
+const preset: Preset = {
+    id: 'hero', title: 'Action Hero Strut', category: 'STYLE', modelId: 'video-model', modelName: 'Veo Fast', modality: 'image-to-video',
+    prompt: 'Walk toward the camera like an action hero.', needs: 'Add one portrait photo.', durationSeconds: 10, credits: 27,
+    available: true, isNew: false, previewUrl: null, posterUrl: 'https://example.test/hero.webp',
+};
+const title: CinemaTitle = {
+    id: 'film', contentType: 'FILM', rootId: null, seriesTitle: null, language: 'en', aiDisclosures: [], title: 'Lemonade',
+    synopsis: 'A musician finds an unexpected audience.', creator: 'Vey Studio', creatorUsername: 'veystudio', episodeCount: 0,
+    durationSeconds: 125, publishedAt: '2026-01-01T00:00:00Z', categories: ['music'],
+};
+
+let root: Root;
+const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
+const nodes = () => root.container.queryAll(() => true);
+const button = (label: string) => nodes().find(node => node.props.accessibilityLabel === label && node.props.onClick);
+const press = async (label: string) => { await act(async () => { button(label)!.props.onClick(event); await Promise.resolve(); }); };
+const pressTab = async (index: number) => { const tabs = nodes().filter(node => node.props.accessibilityRole === 'tab'); await act(async () => { tabs[index].props.onClick(event); await Promise.resolve(); }); };
+const hasText = (value: string) => nodes().some(node => node.children.includes(value));
+const mount = async () => { await act(async () => { root.render(<Preview />); await Promise.resolve(); await Promise.resolve(); }); };
+
+beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    root = createRoot();
+    jest.clearAllMocks();
+    jest.mocked(fetchPresets).mockResolvedValue([preset]);
+    jest.mocked(fetchTitlesPage).mockResolvedValue({ titles: [title], next: null });
+});
+afterEach(async () => { await act(async () => root.unmount()); });
+
+test('template and Cinema cards reveal public details before their protected sign-in actions', async () => {
+    await mount();
+    await press(`${preset.title}, ${presetPrice(preset)}`);
+    expect(hasText(preset.prompt)).toBe(true);
+    expect(hasText(t('preview.signInToUse'))).toBe(true);
+    expect(mockPush).not.toHaveBeenCalled();
+    await press(t('preview.signInToUse'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'preview' } });
+
+    mockPush.mockClear();
+    await pressTab(1);
+    await press(title.title);
+    expect(hasText(title.synopsis)).toBe(true);
+    expect(hasText(t('preview.signInToWatch'))).toBe(true);
+    expect(mockPush).not.toHaveBeenCalled();
+    await press(t('preview.signInToWatch'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'preview' } });
+});
+
+test('a Templates failure does not contaminate Cinema and Retry reloads only Templates', async () => {
+    jest.mocked(fetchPresets).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([preset]);
+    await mount();
+    expect(hasText(t('preview.error'))).toBe(true);
+    await pressTab(1);
+    expect(hasText(title.title)).toBe(true);
+    expect(hasText(t('preview.error'))).toBe(false);
+    await pressTab(0);
+    await press(t('preview.retry'));
+    expect(hasText(preset.title)).toBe(true);
+    expect(fetchPresets).toHaveBeenCalledTimes(2);
+    expect(fetchTitlesPage).toHaveBeenCalledTimes(1);
+});
+
+test('a Cinema failure does not contaminate Templates and Retry reloads only Cinema', async () => {
+    jest.mocked(fetchTitlesPage).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ titles: [title], next: null });
+    await mount();
+    expect(hasText(preset.title)).toBe(true);
+    expect(hasText(t('preview.error'))).toBe(false);
+    await pressTab(1);
+    expect(hasText(t('preview.error'))).toBe(true);
+    await press(t('preview.retry'));
+    expect(hasText(title.title)).toBe(true);
+    expect(fetchTitlesPage).toHaveBeenCalledTimes(2);
+    expect(fetchPresets).toHaveBeenCalledTimes(1);
+});
+
+test('both tabs distinguish a successful empty response from loading and failure', async () => {
+    jest.mocked(fetchPresets).mockResolvedValue([]);
+    jest.mocked(fetchTitlesPage).mockResolvedValue({ titles: [], next: null });
+    await mount();
+    expect(hasText(t('preview.templates.empty'))).toBe(true);
+    expect(hasText(t('preview.error'))).toBe(false);
+    await pressTab(1);
+    expect(hasText(t('preview.cinema.empty'))).toBe(true);
+    expect(hasText(t('preview.error'))).toBe(false);
+});
+
+test('poster errors remove the failed image while preserving the card title and metadata', async () => {
+    await mount();
+    const image = nodes().find(node => node.props.testID === 'preview-image' && node.props.accessibilityLabel === preset.title)!;
+    await act(async () => image.props.onError());
+    expect(nodes().some(node => node.props.testID === 'preview-image' && node.props.accessibilityLabel === preset.title)).toBe(false);
+    expect(hasText(preset.title)).toBe(true);
+    expect(hasText(presetPrice(preset))).toBe(true);
+    expect(hasText(t('preview.posterUnavailable'))).toBe(true);
+});
+
+test('rendered chrome keeps safe-area clearance, 48pt Back, 52pt wrapping tabs and a scrollable footer', async () => {
+    await mount();
+    const back = button(t('preview.back'))!;
+    expect(StyleSheet.flatten(back.props.style)).toMatchObject({ width: 48, height: 48, minWidth: 48, minHeight: 48 });
+    const tabs = nodes().filter(node => node.props.accessibilityRole === 'tab');
+    expect(tabs).toHaveLength(2);
+    expect(tabs.map(node => StyleSheet.flatten(node.props.style).minHeight)).toEqual([52, 52]);
+    const templateTabText = nodes().find(node => node.children.includes(t('preview.tab.templates')) && node.props.numberOfLines === 2)!;
+    expect(templateTabText.props.numberOfLines).toBe(2);
+    const list = nodes().find(node => node.props.contentContainerStyle !== undefined && node.queryAll(child => child.props.accessibilityLabel === t('preview.signIn')).length > 0)!;
+    expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom).toBe(36);
+    const screen = nodes().find(node => StyleSheet.flatten(node.props.style)?.paddingTop === 10)!;
+    expect(StyleSheet.flatten(screen.props.style)).toMatchObject({ paddingTop: 10, paddingLeft: 0, paddingRight: 0 });
+});

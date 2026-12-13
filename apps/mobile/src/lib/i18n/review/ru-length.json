@@ -2466,6 +2466,12 @@
     "ratio": 1.67
   },
   {
+    "id": "preview.retry",
+    "english": "Try again",
+    "translation": "Повторить попытку",
+    "ratio": 1.89
+  },
+  {
     "id": "preview.title",
     "english": "Preview",
     "translation": "Предпросмотр",

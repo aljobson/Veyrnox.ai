@@ -359,6 +359,7 @@
   "publishDeveloper.webhook": "Established French term or label: Webhook.",
   "publishHome.attention": "Established French term or label: Attention.",
   "publishLinks.confirmVariant": "Established French term or label: {network}: {text}.",
+  "preview.tab.cinema": "Cinema is the product name and is retained unchanged across locales.",
   "publishOps.accountLabel": "Formatting template; words are localized separately.",
   "publishOps.inbox.count": "Formatting template; words are localized separately.",
   "publishOps.inbox.meta": "Formatting template; words are localized separately.",

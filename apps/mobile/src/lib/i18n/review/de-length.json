@@ -2328,6 +2328,12 @@
     "ratio": 3
   },
   {
+    "id": "preview.retry",
+    "english": "Try again",
+    "translation": "Erneut versuchen",
+    "ratio": 1.78
+  },
+  {
     "id": "projects.rename",
     "english": "Rename",
     "translation": "Umbenennen",

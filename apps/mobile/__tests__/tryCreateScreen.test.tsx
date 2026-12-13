@@ -11,6 +11,7 @@ declare const __dirname: string;
 jest.setTimeout(20000);
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 const mockRedirect = jest.fn();
 let mockStatus = 'signedOut';
 let mockParams: Record<string, string> = {};
@@ -18,7 +19,7 @@ let mockEnabled = true;
 const mockApiRequest = jest.fn();
 jest.mock('expo-router', () => ({
     Redirect: (props: { href: string }) => { mockRedirect(props.href); return null; },
-    useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+    useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn(), canGoBack: () => true }),
     useLocalSearchParams: () => mockParams,
 }));
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -50,7 +51,7 @@ beforeEach(() => {
     mockStatus = 'signedOut';
     mockParams = {};
     mockEnabled = true;
-    for (const fn of [mockPush, mockRedirect, mockApiRequest]) fn.mockClear();
+    for (const fn of [mockPush, mockReplace, mockRedirect, mockApiRequest]) fn.mockClear();
     jest.mocked(fetchCatalog).mockReset().mockResolvedValue([video, image]);
     jest.mocked(readSignupDraft).mockReset().mockResolvedValue(null);
     jest.mocked(writeSignupDraft).mockReset().mockResolvedValue(true);
@@ -94,6 +95,38 @@ test('Generate keeps the kind, model and typed words, then goes to sign-up', asy
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'create' } });
     expect(JSON.stringify(mockPush.mock.calls)).not.toContain('My own words');
     expect(mockApiRequest).not.toHaveBeenCalled();
+});
+
+test('Browse examples leaves the price screen without saving, signing in or calling an account API', async () => {
+    await mount();
+    await press(t('onboarding.preview'));
+    expect(mockReplace).toHaveBeenCalledWith('/preview');
+    expect(writeSignupDraft).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockApiRequest).not.toHaveBeenCalled();
+});
+
+test('Generate and Browse have one navigation owner while the local draft write is pending', async () => {
+    let finishWrite!: (saved: boolean) => void;
+    jest.mocked(writeSignupDraft).mockImplementationOnce(() => new Promise(resolve => { finishWrite = resolve; }));
+    await mount();
+    const staleBrowse = labelled(t('onboarding.preview'))!;
+    await press(t('tryCreate.generate'));
+    await act(async () => staleBrowse.props.onClick(event));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    await act(async () => { finishWrite(true); await Promise.resolve(); });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'create' } });
+});
+
+test('a stale Generate event cannot run after Browse owns navigation', async () => {
+    await mount();
+    const staleGenerate = labelled(t('tryCreate.generate'))!;
+    await press(t('onboarding.preview'));
+    await act(async () => staleGenerate.props.onClick(event));
+    expect(mockReplace).toHaveBeenCalledWith('/preview');
+    expect(writeSignupDraft).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
 });
 
 test('stays on the screen and says so when the words cannot be kept', async () => {

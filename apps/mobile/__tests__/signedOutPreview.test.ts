@@ -22,8 +22,12 @@ describe('the signed-out preview', () => {
         expect(screen).not.toContain('api.request');
     });
 
-    test('every action asks to sign in; nothing plays, creates or buys', () => {
+    test('public card details stay on the preview; only their protected CTA signs in', () => {
         expect(screen).toContain("router.push({ pathname: '/sign-in', params: { from: 'preview' } })");
+        expect(screen).toContain('accessibilityState={{ expanded }}');
+        expect(screen).toContain("t('preview.signInToUse')");
+        expect(screen).toContain("t('preview.signInToWatch')");
+        expect(screen).not.toContain('style={styles.card} onPress={signIn}');
         expect(screen).not.toContain("'/cinema/watch");
         expect(screen).not.toContain("'/create/");
         expect(screen).not.toContain("'/credits'");
@@ -52,5 +56,21 @@ describe('the signed-out preview', () => {
         expect(screen).toContain("'preview.tab.cinema'");
         expect(screen).toContain('accessibilityRole="tab"');
         expect(screen).toContain('accessibilityRole="header"');
+    });
+
+    test('each tab has its own failure state, retry and empty state', () => {
+        expect(screen).toContain('presetFailed');
+        expect(screen).toContain('cinemaFailed');
+        expect(screen).toContain("t('preview.retry')");
+        expect(screen).toContain("'preview.templates.empty'");
+        expect(screen).toContain("'preview.cinema.empty'");
+    });
+
+    test('the source contract keeps measured controls and a virtualized, scrollable footer', () => {
+        expect(screen).toContain('width: 48, height: 48, minWidth: 48, minHeight: 48');
+        expect(screen).toContain('minHeight: 52');
+        expect(screen).toContain('numberOfLines={2}');
+        expect(screen).toContain('<FlatList<PreviewRow>');
+        expect(screen).toContain('ListFooterComponent={<View style={styles.footer}>');
     });
 });

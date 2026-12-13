@@ -12,4 +12,11 @@ export default {
     'preview.signIn': 'Sign in',
     'preview.error': 'The preview could not load. Check your connection and try again.',
     'preview.back': 'Back',
+    'preview.detailHint': 'Shows public details. No account needed.',
+    'preview.signInToUse': 'Sign in to use this template',
+    'preview.signInToWatch': 'Sign in to watch',
+    'preview.retry': 'Try again',
+    'preview.templates.empty': 'No templates are available right now. Try again later.',
+    'preview.cinema.empty': 'Nothing is showing in Cinema right now. Try again later.',
+    'preview.posterUnavailable': 'Preview unavailable',
 } as const;
