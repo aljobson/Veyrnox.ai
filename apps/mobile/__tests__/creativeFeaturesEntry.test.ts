@@ -35,7 +35,8 @@ describe('guided features entry and play badge', () => {
         expect(list).toContain('examplePlaysOn(feature.example, Platform.OS)');
         expect(list).not.toContain('Redirect');
         expect(list).toContain('reuse ? compatibleCreativeFeatures(reuse.kind) : CREATIVE_FEATURE_DIRECTORY');
-        expect(list).toContain("pathname: '/features/[slug]'");
+        expect(list).toContain('creativeFeatureHref(feature.slug, reuse ?? undefined)');
+        expect(list).not.toContain("pathname: '/features/[slug]'");
         expect(list).not.toContain("feature.example.kind === 'video' ?");
         expect(list).toContain('CREATIVE_FEATURE_DIRECTORY');
         expect(read('src/app/(app)/(tabs)/create.tsx')).not.toContain("router.push('/features')");
