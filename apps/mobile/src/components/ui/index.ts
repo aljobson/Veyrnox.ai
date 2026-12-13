@@ -2,6 +2,8 @@ export * from './Text';
 export * from './Icon';
 export * from './IconLabel';
 export * from './Button';
+export * from './MotionPressable';
+export * from './StatusNotice';
 export * from './AuthProviderButton';
 export * from './TextField';
 export * from './Card';

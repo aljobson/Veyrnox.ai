@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type PressableProps } from 'react-native';
+import { View, type PressableProps } from 'react-native';
 import { ds } from '../../theme';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { Text } from './Text';
 import { Icon } from './Icon';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
-import { usePressStyle } from './usePressStyle';
+import { MotionPressable } from './MotionPressable';
 export function ListRow({ title, subtitle, icon, trailing, leading, style, ...props }: Omit<PressableProps, 'children'> & { title: ReactNode; subtitle?: ReactNode; icon?: MenuIcon; trailing?: ReactNode; leading?: ReactNode }) {
     const s = useThemedStyles(sheets);
-    const pressStyle = usePressStyle('row');
     return (
-        <Pressable {...props} accessibilityRole={props.accessibilityRole ?? "button"} style={(state) => [s.row, typeof style === 'function' ? style(state) : style, state.pressed && pressStyle]}>
+        <MotionPressable {...props} motion="row" accessibilityRole={props.accessibilityRole ?? "button"} style={(state) => [s.row, typeof style === 'function' ? style(state) : style]}>
             {leading ?? (icon ? <Icon name={icon} /> : null)}
             <View style={s.copy}>
                 <Text variant="bodyStrong">{title}</Text>
@@ -21,7 +20,7 @@ export function ListRow({ title, subtitle, icon, trailing, leading, style, ...pr
                 ) : null}
             </View>
             {trailing ?? <Icon name="caretRight" size={20} />}
-        </Pressable>
+        </MotionPressable>
     );
 }
 const sheets = themedStyles((p) => ({

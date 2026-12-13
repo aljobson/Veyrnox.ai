@@ -1,12 +1,14 @@
 import { rawText } from '../../lib/i18n/translate';
 import { ControlLabelContext } from './ControlLabelContext';
 import { getLocale } from '../../lib/i18n';
-import { Pressable, View, type ViewProps } from 'react-native';
+import { View, type ViewProps } from 'react-native';
 import { ds } from '../../theme';
+import { playSelection } from '../../lib/haptics';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
+import { MotionPressable } from './MotionPressable';
 export function SegmentedControl<T extends string>({ options, value, onChange, disabled = false, ...props }: ViewProps & { options: readonly { value: T; label: string; accessibilityLabel?: string; icon?: MenuIcon }[]; value: T; disabled?: boolean; onChange: (next: T) => void }) {
     const s = useThemedStyles(sheets);
     const translated = getLocale() !== 'en';
@@ -14,13 +16,13 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
         <ControlLabelContext value>
             <View {...props} style={[s.row, disabled && s.disabled, props.style]} accessibilityRole="tablist" accessibilityState={{ ...props.accessibilityState, disabled }}>
                 {options.map((option) => (
-                    <Pressable
+                    <MotionPressable
                         key={option.value}
                         accessibilityRole="tab"
                         accessibilityLabel={rawText(option.accessibilityLabel ?? option.label)}
                         accessibilityState={{ selected: value === option.value, disabled }}
                         disabled={disabled}
-                        onPress={() => { if (!disabled) onChange(option.value); }}
+                        onPress={() => { if (!disabled && value !== option.value) { void playSelection(); onChange(option.value); } }}
                         style={[s.item, value === option.value && s.selected]}
                     >
                         {value === option.value ? <View pointerEvents="none" style={s.outline} /> : null}
@@ -32,7 +34,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
                                 {option.label}
                             </Text>
                         </View>
-                    </Pressable>
+                    </MotionPressable>
                 ))}
             </View>
         </ControlLabelContext>

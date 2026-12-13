@@ -2,13 +2,14 @@ import { rawText } from '../../lib/i18n/translate';
 import { ControlLabelContext } from './ControlLabelContext';
 import { getLocale } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
-import { Pressable, View, type PressableProps } from 'react-native';
+import { View, type PressableProps } from 'react-native';
 import { ds } from '../../theme';
 import type { ReactNode } from 'react';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
+import { MotionPressable } from './MotionPressable';
 export function Chip({ label, selected, onPress, style, fullWidth = false, icon, trailingIcon, children, ...props }: Omit<PressableProps, 'children'> & { label: string; selected?: boolean; fullWidth?: boolean; icon?: MenuIcon; trailingIcon?: MenuIcon; children?: ReactNode }) {
     const s = useThemedStyles(sheets);
     const translated = getLocale() !== 'en';
@@ -22,9 +23,9 @@ export function Chip({ label, selected, onPress, style, fullWidth = false, icon,
     // A tick only when the tap changes something: a selected chip stays selected, a switch always flips.
     const ticks = !selected || props.accessibilityRole === 'switch';
     return onPress ? (
-        <Pressable {...props} accessibilityRole={props.accessibilityRole ?? "button"} accessibilityLabel={rawText(props.accessibilityLabel ?? label)} accessibilityState={{ ...props.accessibilityState, ...(selected === undefined || props.accessibilityRole === 'switch' ? {} : { selected }) }} onPress={(event) => { if (ticks) void playSelection(); onPress(event); }} style={(state) => [s.hit, props.disabled && s.disabled, typeof style === 'function' ? style(state) : style]}>
+        <MotionPressable {...props} accessibilityRole={props.accessibilityRole ?? "button"} accessibilityLabel={rawText(props.accessibilityLabel ?? label)} accessibilityState={{ ...props.accessibilityState, ...(selected === undefined || props.accessibilityRole === 'switch' ? {} : { selected }) }} onPress={(event) => { if (ticks) void playSelection(); onPress(event); }} style={(state) => [s.hit, props.disabled && s.disabled, typeof style === 'function' ? style(state) : style]}>
             <View style={[s.chip, translated && { maxWidth: '100%' }, fullWidth && s.fullWidth, selected && s.selected]}>{selected ? <View pointerEvents="none" style={s.outline} /> : null}{content}</View>
-        </Pressable>
+        </MotionPressable>
     ) : (
         <View style={[s.chip, translated && { maxWidth: '100%' }, fullWidth && s.fullWidth, selected && s.selected, typeof style === 'function' ? undefined : style]}>{selected ? <View pointerEvents="none" style={s.outline} /> : null}{content}</View>
     );
