@@ -63,7 +63,7 @@ const SCOPE = [
     'src/app/email.tsx',
     'src/app/(app)/(tabs)/index.tsx',
     'src/app/(app)/(tabs)/create.tsx',
-    'src/app/(app)/create/[modelId].tsx',
+    'src/components/create/CreateForm.tsx',
     'src/app/(app)/job/[id].tsx',
     'src/app/(app)/(tabs)/library.tsx',
     'src/app/(app)/account.tsx',

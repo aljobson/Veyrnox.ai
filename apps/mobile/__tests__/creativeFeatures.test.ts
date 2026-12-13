@@ -30,7 +30,7 @@ describe('guided creative feature registry', () => {
         const root = join(__dirname, '..', 'src', 'app', '(app)', 'features');
         const hub = readFileSync(join(root, 'index.tsx'), 'utf8');
         const detail = readFileSync(join(root, '[slug].tsx'), 'utf8');
-        const create = readFileSync(join(root, '..', 'create', '[modelId].tsx'), 'utf8');
+        const create = readFileSync(join(__dirname, '..', 'src', 'components', 'create', 'CreateForm.tsx'), 'utf8');
         expect(hub).toContain('CREATIVE_FEATURE_GROUPS');
         expect(hub).toContain('feature.example.posterUrl ?? feature.example.url');
         expect(hub).toContain('contentFit="contain"');

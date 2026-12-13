@@ -9,7 +9,7 @@ const KEYS = ['presets.photoExample.title', 'presets.photoExample.face', 'preset
 
 test('every photo upload shows the required example on web and mobile', () => {
   for (const path of ['public/examples/photo-face.jpg', 'public/examples/photo-full-body.jpg', 'apps/mobile/assets/examples/photo-face.jpg', 'apps/mobile/assets/examples/photo-full-body.jpg']) assert.equal(existsSync(new URL(`../${path}`, import.meta.url)), false, `${path}: the guide must not ship a real person's photo`);
-  for (const path of ['app/veyrnox/_components/SwapComposer.js', 'app/veyrnox/_components/TemplatePhotoSlots.js', 'app/veyrnox/_components/UseTemplate.js', 'apps/mobile/src/components/templates/SwapComposer.tsx', 'apps/mobile/src/components/TemplatePhotoSlots.tsx', 'apps/mobile/src/app/(app)/create/[modelId].tsx']) assert.match(read(path), /<TemplatePhotoExample/, path);
+  for (const path of ['app/veyrnox/_components/SwapComposer.js', 'app/veyrnox/_components/TemplatePhotoSlots.js', 'app/veyrnox/_components/UseTemplate.js', 'apps/mobile/src/components/templates/SwapComposer.tsx', 'apps/mobile/src/components/TemplatePhotoSlots.tsx', 'apps/mobile/src/components/create/CreateForm.tsx']) assert.match(read(path), /<TemplatePhotoExample/, path);
 });
 
 test('the swap status follows Generate, so progress is on screen after the tap', () => {
@@ -25,7 +25,7 @@ test('the swap status follows Generate, so progress is on screen after the tap',
   assert.match(status, /presets\.swap\.refundedReason/);
   assert.match(status, /filter\(a => a\.body\)\.reverse\(\)/, 'the newest attempt sits directly under Generate');
   assert.match(read('apps/mobile/src/components/templates/SwapAttemptStatus.tsx'), /filter\(a => a\.body\)\.reverse\(\)/);
-  assert.match(read('apps/mobile/src/app/(app)/create/[modelId].tsx'), /add\('photoGuide', photoGuide\)/);
+  assert.match(read('apps/mobile/src/components/create/CreateForm.tsx'), /add\('photoGuide', photoGuide\)/);
   const phone = read('apps/mobile/src/app/(app)/templates/[id].tsx');
   assert.ok(phone.indexOf('<SwapComposer offer=') < phone.lastIndexOf('<SwapAttemptStatus templateId={id} revealAttempt'));
 });

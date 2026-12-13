@@ -4,7 +4,7 @@ const fs = require('fs') as { readFileSync: (p: string, e: 'utf8') => string };
 const path = require('path') as { join: (...p: string[]) => string };
 
 describe('the native Create workspace mirrors the website contract', () => {
-    const screen = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', '(app)', 'create', '[modelId].tsx'), 'utf8');
+    const screen = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateForm.tsx'), 'utf8');
 
     const composer = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateComposer.tsx'), 'utf8');
     // Phone one-screen layout: references, prompt, setting chips, one status line, pinned paid button.

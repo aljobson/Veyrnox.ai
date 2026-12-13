@@ -42,7 +42,7 @@ test('the box has the website\'s corners', async () => {
 });
 
 test('every Create screen uses the one box and the one option chip, and none builds its own', () => {
-    const screens = ['app/(app)/create/[modelId].tsx', 'app/(app)/create/agent.tsx', 'app/(app)/music/create.tsx', 'components/music/video/VideoForm.tsx', 'components/speech/SpeechStudio.tsx'];
+    const screens = ['components/create/CreateForm.tsx', 'app/(app)/create/agent.tsx', 'app/(app)/music/create.tsx', 'components/music/video/VideoForm.tsx', 'components/speech/SpeechStudio.tsx'];
     for (const file of screens) { expect(read(file)).toContain('<PromptBox'); expect(read(file)).toContain('<OptionChip'); }
     const parts = readdirSync(join(SRC, 'components/create')).filter(file => file.endsWith('.tsx') && file !== 'PromptBox.tsx').map(file => `components/create/${file}`);
     // Two long fields are not the main box: the Agent's narration sheet and the lyric assistant's request.

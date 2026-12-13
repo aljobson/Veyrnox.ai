@@ -3,7 +3,7 @@ declare const __dirname: string;
 const { readFileSync } = require('fs') as { readFileSync: (p: string, e: 'utf8') => string };
 const { join } = require('path') as { join: (...p: string[]) => string };
 
-const source = readFileSync(join(__dirname, '..', 'src', 'app', '(app)', 'create', '[modelId].tsx'), 'utf8');
+const source = readFileSync(join(__dirname, '..', 'src', 'components', 'create', 'CreateForm.tsx'), 'utf8');
 
 // Source pins for the Create form (it needs the whole app to render): the primary button keeps its in-progress
 // state until every result has settled, names what is missing, and promises a rough time for video.
