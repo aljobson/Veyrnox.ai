@@ -6,7 +6,7 @@ const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'u
 const search = source('app/veyrnox/_components/SiteSearch.js');
 const library = source('app/veyrnox/_components/LibraryPicker.js');
 const pickers = source('app/veyrnox/_components/SourcePickers.js');
-const publicCopy = source('lib/i18n/messages/studiothreedotPublic.mjs');
+const publicCopy = source('lib/i18n/messages/presets/en/studiothreedotPublic.mjs');
 const appCopy = source('lib/i18n/messages/app/studiothreedot.mjs');
 
 test('global search offers useful starts and a recoverable no-result state', () => {

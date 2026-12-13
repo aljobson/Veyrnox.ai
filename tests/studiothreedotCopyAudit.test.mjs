@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('recovery actions name the exact operation they repeat', () => {
-  const publicCopy = read('lib/i18n/messages/studiothreedotPublic.mjs');
+  const publicCopy = read('lib/i18n/messages/presets/en/studiothreedotPublic.mjs');
   const appCopy = read('lib/i18n/messages/app/studiothreedot.mjs');
   assert.match(publicCopy, /Reload programme/);
   assert.match(publicCopy, /Retry playback/);
