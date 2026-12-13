@@ -42,6 +42,10 @@ const button = (label: string) => nodes().find(node => node.props.accessibilityL
 const press = async (label: string) => { await act(async () => { button(label)!.props.onClick(event); await Promise.resolve(); }); };
 const pressTab = async (index: number) => { const tabs = nodes().filter(node => node.props.accessibilityRole === 'tab'); await act(async () => { tabs[index].props.onClick(event); await Promise.resolve(); }); };
 const hasText = (value: string) => nodes().some(node => node.children.includes(value));
+const renderedAndAccessibleText = () => nodes().flatMap(node => [
+    ...node.children.filter((child): child is string => typeof child === 'string'),
+    ...['accessibilityLabel', 'accessibilityHint'].map(key => node.props[key]).filter((value): value is string => typeof value === 'string'),
+]).join('\n');
 const mount = async () => { await act(async () => { root.render(<Preview />); await Promise.resolve(); await Promise.resolve(); }); };
 
 beforeEach(() => {
@@ -70,6 +74,31 @@ test('template and Cinema cards reveal public details before their protected sig
     expect(mockPush).not.toHaveBeenCalled();
     await press(t('preview.signInToWatch'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'preview' } });
+});
+
+test('a flagged private template shows neutral copy and only its CTA navigates to sign-in', async () => {
+    const token = '[[template-prompt:hero]]';
+    jest.mocked(fetchPresets).mockResolvedValue([{ ...preset, prompt: token, sourcePrompt: token, sourcePromptOrigin: 'community-source-exact', promptPrivate: true }]);
+    await mount();
+    await press(`${preset.title}, ${presetPrice(preset)}`);
+    expect(hasText(t('preview.promptPrivate'))).toBe(true);
+    expect(renderedAndAccessibleText()).not.toContain(token);
+    expect(mockPush).not.toHaveBeenCalled();
+    await press(t('preview.signInToUse'));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'preview' } });
+});
+
+test('an unflagged canonical media token is never rendered or exposed to accessibility', async () => {
+    const token = '<<<image_1>>>';
+    const tokenPrompt = `Replace the subject with ${token}.`;
+    jest.mocked(fetchPresets).mockResolvedValue([{ ...preset, prompt: tokenPrompt }]);
+    await mount();
+    await press(`${preset.title}, ${presetPrice(preset)}`);
+    expect(hasText(t('preview.promptPrivate'))).toBe(true);
+    expect(renderedAndAccessibleText()).not.toContain(token);
+    expect(renderedAndAccessibleText()).not.toContain(tokenPrompt);
+    expect(mockPush).not.toHaveBeenCalled();
 });
 
 test('a Templates failure does not contaminate Cinema and Retry reloads only Templates', async () => {

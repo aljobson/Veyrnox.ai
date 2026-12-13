@@ -4174,6 +4174,7 @@ export default {
   "preview.footer": "चलाने, बनाने और खरीदने के लिए खाता चाहिए।",
   "preview.cinema.empty": "अभी Cinema में कुछ भी नहीं चल रहा है। बाद में फिर कोशिश करें।",
   "preview.posterUnavailable": "प्रीव्यू उपलब्ध नहीं है",
+  "preview.promptPrivate": "साइन इन करने के बाद प्रॉम्प्ट का विवरण उपलब्ध होगा।",
   "preview.retry": "फिर से कोशिश करें",
   "preview.signIn": "साइन इन करें",
   "preview.signInHint": "पहले साइन इन करने को कहता है।",

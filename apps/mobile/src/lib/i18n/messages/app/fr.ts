@@ -4253,6 +4253,7 @@ export default {
   "preview.footer": "La lecture, la création et les achats nécessitent un compte.",
   "preview.cinema.empty": "Aucun programme n’est disponible dans Cinema pour le moment. Réessayez plus tard.",
   "preview.posterUnavailable": "Aperçu indisponible",
+  "preview.promptPrivate": "Les détails du prompt sont disponibles après connexion.",
   "preview.retry": "Réessayer",
   "preview.signIn": "Se connecter",
   "preview.signInHint": "Vous demande de vous connecter au préalable.",

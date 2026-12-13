@@ -17,6 +17,7 @@ import { captureEvent } from '../lib/analytics/events';
 import { firstRunEnabled } from '../lib/signupDraft';
 import { reopenPreAuthOnboarding } from '../lib/preAuthOnboarding';
 import { captureIssue } from '../lib/crash';
+import { hasPrivatePromptToken } from '../lib/privateTemplate';
 
 type Tab = 'templates' | 'cinema';
 type PreviewRow = { kind: 'template'; value: Preset } | { kind: 'cinema'; value: CinemaTitle };
@@ -167,6 +168,8 @@ function Poster({ uri, label }: { uri: string | null; label: string }) {
 }
 
 function TemplatePreview({ preset, expanded, onToggle, onSignIn }: { preset: Preset; expanded: boolean; onToggle: () => void; onSignIn: () => void }) {
+    const prompt = preset.sourcePrompt ?? preset.prompt;
+    const promptPrivate = preset.promptPrivate === true || hasPrivatePromptToken(preset.prompt) || hasPrivatePromptToken(preset.sourcePrompt);
     return <View style={styles.card}>
         <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${preset.title}, ${presetPrice(preset)}`)} accessibilityHint={t('preview.detailHint')} accessibilityState={{ expanded }} onPress={onToggle}>
             <Poster uri={preset.posterUrl} label={preset.title} />
@@ -176,7 +179,7 @@ function TemplatePreview({ preset, expanded, onToggle, onSignIn }: { preset: Pre
         {expanded ? <View style={styles.detail}>
             <Text variant="bodyStrong">{preset.modelName}</Text>
             {preset.needs ? <Text tone="secondary">{preset.needs}</Text> : null}
-            <Text tone="secondary" numberOfLines={4}>{preset.sourcePrompt ?? preset.prompt}</Text>
+            <Text tone="secondary" numberOfLines={4}>{promptPrivate ? t('preview.promptPrivate') : prompt}</Text>
             <Button variant="secondary" label={t('preview.signInToUse')} onPress={onSignIn} />
         </View> : null}
     </View>;

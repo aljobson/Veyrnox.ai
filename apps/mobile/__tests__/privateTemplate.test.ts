@@ -1,4 +1,4 @@
-import { fetchPrivatePrompt, withTemplateWords } from '../src/lib/privateTemplate';
+import { fetchPrivatePrompt, hasPrivatePromptToken, withTemplateWords } from '../src/lib/privateTemplate';
 import { parsePresets } from '../src/lib/presets';
 import { readTemplateSource } from '../src/lib/templateSourceCache';
 import { phonePhotoHints } from '../src/lib/templatePhotoHintText';
@@ -14,6 +14,14 @@ const detail = { id: 'pet-demo', prompt: words, sourcePrompt: words, sourcePromp
 const fakeApi = (answer: unknown, ok = true) => ({ request: jest.fn(async (path: string) => { if (!ok) throw new Error('401'); return answer; }), stream: jest.fn(), getBalance: jest.fn() });
 
 describe('a private video template on the phone', () => {
+    it('recognizes only private-template and canonical media transport tokens', () => {
+        for (const value of ['[[template-prompt:pet-demo]]', 'Before <<<image_1>>> after', '<<< IMAGE-2 >>>', '<<<video_3>>>', '<<<audio 4>>>']) {
+            expect(hasPrivatePromptToken(value)).toBe(true);
+        }
+        for (const value of [null, '', 'Ordinary public prompt.', '<image_1>', '<<<concept>>>', 'Image 1:', '@image1']) {
+            expect(hasPrivatePromptToken(value)).toBe(false);
+        }
+    });
     it('keeps the placeholder and the private flag from the feed, and never invents words', () => {
         const [p] = parsePresets({ presets: [feed] });
         expect(p!.prompt).toBe(templatePromptPlaceholder('pet-demo'));

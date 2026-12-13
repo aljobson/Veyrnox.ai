@@ -4481,6 +4481,7 @@ export default {
   "preview.footer": "يتطلب التشغيل والإنشاء والشراء حسابًا.",
   "preview.cinema.empty": "لا يُعرض شيء في Cinema حاليًا. حاول مجددًا لاحقًا.",
   "preview.posterUnavailable": "المعاينة غير متاحة",
+  "preview.promptPrivate": "تتوفر تفاصيل المطالبة بعد تسجيل الدخول.",
   "preview.retry": "حاول مجددًا",
   "preview.signIn": "تسجيل الدخول",
   "preview.signInHint": "يطلب منك تسجيل الدخول أولًا.",

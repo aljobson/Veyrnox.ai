@@ -4096,6 +4096,7 @@ export default {
   "preview.footer": "播放、创作和购买需要账户。",
   "preview.cinema.empty": "Cinema 目前没有内容，请稍后再试。",
   "preview.posterUnavailable": "预览不可用",
+  "preview.promptPrivate": "登录后可查看提示词详情。",
   "preview.retry": "重试",
   "preview.signIn": "登录",
   "preview.signInHint": "将请你先登录。",

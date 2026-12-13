@@ -2424,6 +2424,12 @@
     "ratio": 2.11
   },
   {
+    "id": "preview.promptPrivate",
+    "english": "Prompt details available after sign-in.",
+    "translation": "Los detalles del prompt estarán disponibles después de iniciar sesión.",
+    "ratio": 1.79
+  },
+  {
     "id": "preview.retry",
     "english": "Try again",
     "translation": "Volver a intentarlo",
