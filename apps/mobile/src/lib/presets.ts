@@ -1,6 +1,6 @@
 import { rememberTemplateSource } from './templateSourceCache';
 import { templateRoute } from './templateRoute';
-import { t } from './i18n';
+import { plural, t } from './i18n';
 import { ApiError, API_BASE } from './api';
 import { templateParams } from './templateHandoff';
 import type { CatalogModel } from './media';
@@ -196,7 +196,8 @@ export function presetHref(p: Preset, overrides: TemplateChoices & { templateCli
 }
 
 export function presetPrice(p: Preset): string {
-    return p.durationSeconds ? `${p.credits} credits · ${p.durationSeconds} s` : `${p.credits} credits`;
+    const credits = plural('credits.pack', p.credits);
+    return p.durationSeconds ? `${credits} · ${plural('form.seconds', p.durationSeconds)}` : credits;
 }
 
 // Exact community prompts remain discoverable, including those without an adaptation.

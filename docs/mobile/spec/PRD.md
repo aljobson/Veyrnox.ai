@@ -112,7 +112,7 @@ Key: **Built** or **Shipped** means source merged at the pinned revision, not de
 |---------|-------|
 | Five-tab shell, balance chip, avatar to Account | Built: Explore, Create, Cinema, Library, Publish (`src/app/(app)/(tabs)/_layout.tsx`) |
 | First-run intro and credits explanation with the real free amount | Built after sign-in at `/welcome`; `GET /api/v1/balance` (`free_credits`), versioned local seen flag (`src/lib/firstRun.ts`) |
-| Signed-out preview of Explore and the Cinema list | Built at `/preview`, entered through the Browse first text link on sign-in (#1445); templates/Cinema list only. Selecting content asks to sign in; automatic return to the selected item is not implemented there |
+| Signed-out preview of Explore and the Cinema list | Built at `/preview`, entered through explicit Browse-first actions in onboarding, signed-out Create and sign-in. Templates and Cinema cards reveal public list metadata inline; only the explicit use/watch action asks the person to sign in. Automatic return to the selected item is not implemented there |
 | Vey mascot as the chat entry on every screen | Partial: animated sheet entry on Explore/Create/Library/Publish tabs; excluded from Cinema and stack screens by the tab layout |
 | Result screen next steps: Edit, Publish, Make another | Built (`src/lib/nextSteps.ts`, ADR-0147), availability depends on output |
 | Explore as the home screen | Built: prompt collage, type/category/search, templates before the Oddlings banner (#1447), recents; empty states and low-balance prompt also built |

@@ -1,4 +1,5 @@
 import { ApiError } from '../src/lib/api';
+import { chooseLocale } from '../src/lib/i18n';
 import { fetchPresets, groupByCategory, groupByTheme, parsePresets, presetHref, presetPrice, searchPresets, themeTitle } from '../src/lib/presets';
 
 const base = {
@@ -124,11 +125,20 @@ describe('searchPresets', () => {
 describe('presetPrice', () => {
     test('is the number from the server, worded with its length', () => {
         const [p] = parsePresets({ presets: [base] });
-        expect(presetPrice(p)).toBe('68 credits · 10 s');
+        expect(presetPrice(p)).toBe('68 credits · 10 seconds');
     });
     test('has no length when the server gave none', () => {
         const [p] = parsePresets({ presets: [{ ...base, durationSeconds: undefined }] });
         expect(presetPrice(p)).toBe('68 credits');
+    });
+    test('uses the selected language for credits and duration', () => {
+        const [p] = parsePresets({ presets: [base] });
+        try {
+            expect(chooseLocale('fr')).toBe(true);
+            expect(presetPrice(p)).toBe('68 crédits · 10 secondes');
+        } finally {
+            chooseLocale('en');
+        }
     });
 });
 

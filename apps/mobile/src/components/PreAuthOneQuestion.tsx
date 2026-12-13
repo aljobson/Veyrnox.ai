@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { captureEvent } from '../lib/analytics/events';
 import type { OneQuestionGoal, StoredDestination, StoredRole } from '../lib/firstProfile';
-import { completePreAuthOnboarding, readPreAuthOnboarding, savePreAuthAnswers, skipPreAuthOnboarding, type PreAuthAnswers } from '../lib/preAuthOnboarding';
+import { browsePreAuthOnboarding, completePreAuthOnboarding, readPreAuthOnboarding, savePreAuthAnswers, skipPreAuthOnboarding, type PreAuthAnswers } from '../lib/preAuthOnboarding';
 import { markWelcomeSeen } from '../lib/markWelcomeSeen';
 import { FirstRunQuestion } from './FirstRunQuestion';
 import { FirstRunFollowUp } from './FirstRunFollowUp';
@@ -88,8 +88,16 @@ export function PreAuthOneQuestion() {
         leaving.current = false; setBusy(false);
     }
 
+    async function browse() {
+        if (leaving.current) return;
+        leaving.current = true; setBusy(true);
+        await Promise.all([browsePreAuthOnboarding(), markWelcomeSeen()]);
+        navigation.current.replace('/preview');
+        leaving.current = false; setBusy(false);
+    }
+
     if (stage === 'goal' || loading) {
-        return <FirstRunQuestion loading={loading} busy={busy} progress={{ step: 1, total: TOTAL }} onAnswer={goal => { void answer('goal', goal); }} onExisting={() => { void existing(); }} />;
+        return <FirstRunQuestion loading={loading} busy={busy} progress={{ step: 1, total: TOTAL }} onAnswer={goal => { void answer('goal', goal); }} onBrowse={() => { void browse(); }} onExisting={() => { void existing(); }} />;
     }
     return <FirstRunFollowUp question={stage} step={stage === 'role' ? 2 : 3} total={TOTAL} busy={busy}
         onAnswer={value => { void answer(stage, value as StoredRole | StoredDestination); }}

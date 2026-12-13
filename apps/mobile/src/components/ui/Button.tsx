@@ -87,7 +87,7 @@ const sheets = themedStyles((p) => ({
     base: { minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ds.space.sm, borderRadius: ds.radius.md, paddingHorizontal: ds.space.lg },
     lg: { minHeight: 52 },
     md: { minHeight: 44 },
-    sm: { minHeight: 32 },
+    sm: { minHeight: 44 },
     disabled: { opacity: 0.4 },
     disabledPrimary: { backgroundColor: p.surface },
     disabledInk: { color: p.textTertiary },

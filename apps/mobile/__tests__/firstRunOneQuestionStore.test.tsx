@@ -212,4 +212,13 @@ describe('the signed-out screen', () => {
         expect(stored()).toMatchObject({ goal: null, pending: false });
         expect(SecureStore.setItemAsync).toHaveBeenCalled();
     });
+
+    test('Browse examples is visible on question one and reaches preview without claiming an answer', async () => {
+        await mount();
+        expect(hasText(t('onboarding.preview'))).toBe(true);
+        await press(t('onboarding.preview'));
+        expect(mockReplace).toHaveBeenCalledWith('/preview');
+        expect(mockPush).not.toHaveBeenCalled();
+        expect(stored()).toMatchObject({ goal: null, role: null, destination: null, completed: true, pending: false, resume: 'preview' });
+    });
 });

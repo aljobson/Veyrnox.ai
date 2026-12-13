@@ -21,8 +21,8 @@ const GOAL_CHOICE_HUE = { image: 'rose', video: 'iris', audio: 'sky', 'edit-vide
 export const GOAL_CHOICE_ICON = { image: 'image', video: 'video', audio: 'audio', 'edit-video': 'film', 'edit-music': 'waveform' } as const satisfies Record<OneQuestionChoice, MenuIcon>;
 const STEP = { make: () => t('create.firstRun.journey.make'), edit: () => t('create.firstRun.journey.edit'), share: () => t('create.firstRun.journey.share') };
 
-export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onExisting }: {
-    loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal, choice?: OneQuestionChoice) => void; onExisting?: () => void;
+export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onBrowse, onExisting }: {
+    loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal, choice?: OneQuestionChoice) => void; onBrowse?: () => void; onExisting?: () => void;
 }) {
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
@@ -50,6 +50,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
                     layout="row" role="button" disabled={busy} onPress={() => onAnswer(choice.goal, choice.id)} />)}
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
+            {onBrowse ? <Button variant="secondary" label={t('onboarding.preview')} accessibilityHint={rawText(t('preview.browseHint'))} disabled={busy} onPress={onBrowse} /> : null}
             {onExisting ? <Button variant="tertiary" label={t('onboarding.existing')} disabled={busy} onPress={onExisting} /> : null}
         </ScrollView>}
     </View>;

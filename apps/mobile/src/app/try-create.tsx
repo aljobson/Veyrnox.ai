@@ -82,6 +82,12 @@ function SignedOutCreate() {
         else setSaveFailed(true);
     };
 
+    const browse = () => {
+        if (leaving.current || saving) return;
+        leaving.current = true;
+        router.replace('/preview');
+    };
+
     return (
         <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <OfflineBanner />
@@ -112,6 +118,7 @@ function SignedOutCreate() {
                 </Card>}
                 <Button label={t('tryCreate.generate')} accessibilityLabel={price === null ? t('tryCreate.generate') : rawText(`${t('tryCreate.generate')}. ${costLine(price, 1, 0, price)}`)} disabled={!ready} loading={saving} onPress={() => void generate()} />
                 <Text variant="footnote" tone="secondary">{t('tryCreate.next')}</Text>
+                <Button variant="secondary" label={t('onboarding.preview')} accessibilityHint={rawText(t('preview.browseHint'))} disabled={saving} onPress={browse} />
                 {saveFailed ? <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.saveFailed')}</Text> : null}
             </ScrollView>
         </KeyboardAvoidingView>

@@ -46,19 +46,19 @@ The earlier target order (Explore, Cinema, centred Create, Library, Publish), ic
 ## 3. Phases
 
 ```
-Launch → Sign in ───────────────────────→ Welcome (once) → Explore → Create → Wait → Result
-           └→ Public preview → Sign in                                  │          ├→ Edit
-                                                    Vey sheet ←────────┘          └→ Publish
+Launch → First-run questions → Signed-out Create → Sign in → Welcome (once) → Explore → Create → Wait → Result
+           └→ Browse first ─→ Public preview ─→ Public detail              │          ├→ Edit
+                                                   └→ Sign in to use/watch ┘          └→ Publish
 ```
 
-Preview is optional from sign-in, not the cold-launch default. Film import and Oddlings can hand a draft to Create; that handoff never spends Credits.
+Preview is an explicit no-account option from first-run onboarding, signed-out Create and sign-in. Film import and Oddlings can hand a draft to Create; that handoff never spends Credits.
 
 ## 4. First run *(new, N2 and N3)*
 
 The heading retains the original slice naming; N2/N3 are now built (`src/app/preview.tsx`, `src/app/(app)/welcome.tsx`, `src/lib/firstRun.ts`).
 
-1. **Launch/sign-in.** Root redirects signed-out users to sign-in; the 18+ check precedes provider sign-in. Browse first is an optional text-link entry there (#1445).
-2. **Preview.** Public templates and the Cinema list use anonymous reads; selecting an item opens sign-in. Returning automatically to that specific item is not implemented in this screen.
+1. **Launch/sign-in.** First-run signed-out users see the three-question onboarding. Browse first is explicit on question one and on the signed-out Create price screen; sign-in retains its public preview entry.
+2. **Preview.** Public templates and the Cinema list use anonymous reads. Selecting an item reveals only its public list metadata inline; the explicit use/watch action opens sign-in. Returning automatically to that specific item is not implemented in this screen.
 3. **Welcome after sign-in.** Three skippable cards (`hello`, `credits`, `start`); a versioned SecureStore seen flag; an Account reset control is not implemented in the inspected source. No pre-auth looping preview sequence is claimed.
 4. **Credits.** Reads `free_credits` from `GET /api/v1/balance`; shows a number only when positive and readable, otherwise explains Credits without promising a grant.
 5. **Permissions.** Media and push remain contextual; real permission prompts on iOS/Android are **not verified** in this refresh.
@@ -93,7 +93,7 @@ Every row says what the person sees and what happens to their credits.
 | Store purchase fails or is cancelled | Message on Buy credits; nothing credited | None |
 | Purchase refunded by the store | Balance reduced by the clawback; nothing shown unless it empties the balance | Clawback caps at the Pack balance |
 | Push denied | The job screen still polls while open; Library shows the result later | None |
-| Deep link while signed out | App-link mapping preserves supported targets; preview item selection only opens sign-in. Device return behaviour **not verified** | None |
+| Deep link while signed out | App-link mapping preserves supported targets; preview item selection stays public and only its use/watch action opens sign-in. Device return behaviour **not verified** | None |
 | Locked Cinema title | Reason shown, not a spinner | None |
 | Account deletion blocked (Frozen or held account) | The server's reason on the delete screen | Balance left as it is |
 
