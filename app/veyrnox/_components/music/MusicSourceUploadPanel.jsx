@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../_lib/gateway';
 import { encodeAudioBufferAsWav } from '../../_lib/performanceStudio';
 import { MUSIC_SOURCE_MAX_BYTES } from '../../../../lib/musicSources';
+import { Icon } from '../Icon';
 
 const RECORDING_LIMIT_SECONDS = 60;
 const putSourceFile = (...args) => fetch(...args);
@@ -324,14 +325,14 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
         <section data-testid="music-source-transfer" aria-label="Selected private source" className={`mt-3 rounded-2xl border p-3 ${transfer.failed ? 'border-vx-danger/45 bg-vx-danger/[0.04]' : 'border-vx-border bg-vx-panel'}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0"><strong className="block break-all text-sm text-vx-fg">{file.name}</strong><span className="mt-0.5 block text-xs text-vx-fg-muted">{(file.size / 1024 / 1024).toFixed(1)} MB · private source</span></div>
-            <span role="status" aria-atomic="true" className={`basis-full break-words font-vx-mono text-[10px] font-bold tracking-[0.06em] sm:basis-auto sm:text-right ${transfer.failed ? 'text-vx-danger' : 'text-vx-fg-body'}`}><span aria-hidden="true" className={transfer.failed ? 'text-vx-danger' : 'text-vx-accent'}>●</span> {transferStatus(transfer)}</span>
+            <span role="status" aria-atomic="true" className={`basis-full break-words font-vx-mono text-[10px] font-bold tracking-[0.06em] sm:basis-auto sm:text-right ${transfer.failed ? 'text-vx-danger' : 'text-vx-fg-body'}`}><Icon name="dot" size={10} className={`inline-block ${transfer.failed ? 'text-vx-danger' : 'text-vx-accent'}`} /> {transferStatus(transfer)}</span>
           </div>
           <ol aria-label="Private source transfer status" className="mt-3 grid grid-cols-3 gap-2 border-t border-vx-border pt-3">
             {TRANSFER_STEPS.map((step, index) => {
               const currentIndex = TRANSFER_STEPS.findIndex((item) => item.id === transfer.phase);
               const complete = currentIndex > index;
               const current = currentIndex === index && transfer.phase !== 'idle';
-              return <li key={step.id} className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] ${current ? transfer.failed ? 'text-vx-danger' : 'text-vx-fg' : complete ? 'text-vx-fg-body' : 'text-vx-fg-muted'}`}><span aria-hidden="true" className={`font-vx-mono ${complete ? 'text-vx-accent' : ''}`}>{complete ? '✓' : current ? '●' : index + 1}</span>{step.label}</li>;
+              return <li key={step.id} className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] ${current ? transfer.failed ? 'text-vx-danger' : 'text-vx-fg' : complete ? 'text-vx-fg-body' : 'text-vx-fg-muted'}`}><span aria-hidden="true" className={`font-vx-mono ${complete ? 'text-vx-accent' : ''}`}>{complete ? <Icon name="check" size={12} /> : current ? <Icon name="dot" size={10} /> : index + 1}</span>{step.label}</li>;
             })}
           </ol>
         </section>
@@ -349,7 +350,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
         <fieldset className="mt-5"><legend className="text-sm font-bold">Ready sources</legend><div className="mt-2 space-y-2">
           {sources.map((source) => <div key={source.id} className={`flex flex-wrap items-center gap-3 rounded-xl border bg-vx-panel p-3 ${selectedId === source.id ? 'border-vx-accent/50' : 'border-vx-border'}`}>
             <label className="flex min-w-0 basis-full items-center gap-3 text-sm sm:basis-auto sm:flex-1"><input ref={focusReadyId === source.id ? readySourceRef : null} type="radio" name="music-owned-source" checked={selectedId === source.id} onChange={() => onSelectionChange(source.id)} className="h-4 w-4 shrink-0 accent-vx-accent" /><span className="min-w-0"><strong className="block break-all sm:truncate">{source.filename}</strong><span className="text-xs text-vx-fg-muted">{formatDuration(source.duration_seconds)} · rights v1</span></span></label>
-            <span className="basis-full font-vx-mono text-[10px] font-bold tracking-[0.06em] text-vx-fg-body sm:basis-auto"><span aria-hidden="true" className="text-vx-accent">●</span> VERIFIED · PRIVATE</span>
+            <span className="basis-full font-vx-mono text-[10px] font-bold tracking-[0.06em] text-vx-fg-body sm:basis-auto"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> VERIFIED · PRIVATE</span>
             <button type="button" onClick={() => remove(source.id)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">Remove</button>
           </div>)}
         </div></fieldset>

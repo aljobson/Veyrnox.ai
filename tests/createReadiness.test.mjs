@@ -15,25 +15,25 @@ test('readiness lists each missing input in the order the form presents it', () 
     missingSourceSlots: ['image', 'audio'],
     missingConsent: true,
   }), [
-    { id: 'prompt', label: 'Add a topic' },
-    { id: 'voice', label: 'Describe the voice' },
-    { id: 'source-image', label: 'Add the required image' },
-    { id: 'source-audio', label: 'Add the required audio' },
-    { id: 'consent', label: 'Confirm you have permission to use the source file' },
+    { id: 'prompt', key: 'app.create.readiness.prompt', vars: { inputKey: 'app.create.readiness.topic' } },
+    { id: 'voice', key: 'app.create.readiness.voice' },
+    { id: 'source-image', key: 'app.create.readiness.sourceSlot', vars: { slot: 'image' } },
+    { id: 'source-audio', key: 'app.create.readiness.sourceSlot', vars: { slot: 'audio' } },
+    { id: 'consent', key: 'app.create.readiness.consent' },
   ]);
 });
 
 test('readiness supports the current Create state generic source blocker', () => {
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' }, missingSource: true }), [
-    { id: 'source', label: 'Add the required source file' },
+    { id: 'source', key: 'app.create.readiness.source' },
   ]);
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' } }), []);
 });
 
 test('Create explains why the priced action is waiting in the modular form', () => {
   assert.match(form, /createInputBlockers\(state\)/);
-  assert.match(form, /'STEP' : 'STEPS'/);
-  assert.match(form, /INPUTS READY/);
+  assert.match(form, /app\.create\.readiness\.pending/);
+  assert.match(form, /app\.create\.readiness\.ready/);
   assert.match(form, /inputBlockers\.map/);
   assert.match(voice, /\{value\.length\} \/ \{VOICE_MAX\}/);
 });

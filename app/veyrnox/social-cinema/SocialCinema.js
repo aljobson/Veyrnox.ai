@@ -104,7 +104,7 @@ function Profile() {
     }
   }
   if (state === 'loading') return <p role="status" className="mt-4 text-vx-fg-muted">{t("cinema.socialCinema.loadingYourProfile")}</p>;
-  if (state === 'closed' || state === 'error') return <div className="mt-4"><p role="status">{error}</p>{state === 'error' && <Button className="mt-4" onClick={() => setAttempt(n => n + 1)}>{tOr(t, 'cinema.socialCinema.reloadProgramme', 'Reload programme')}</Button>}</div>;
+  if (state === 'closed' || state === 'error') return <div className="mt-4"><p role="status">{error}</p>{state === 'error' && <Button className="mt-4" onClick={() => setAttempt(n => n + 1)}>{t('cinema.socialCinema.reloadProgramme')}</Button>}</div>;
   if (profile) return <><div className="mt-5 rounded-2xl border border-vx-border p-6"><h3 className="text-xl font-bold">{profile.display_name}</h3><p className="mt-1 text-vx-accent">@{profile.username}</p><p className="mt-4 whitespace-pre-wrap wrap-break-word text-vx-fg-body">{profile.bio}</p><p className="mt-5 text-sm text-vx-fg-muted">{t("cinema.socialCinema.yourProfileIsSavedPublishingAnd")}</p></div><CreatorApplication />{profile.role === 'creator' && <Link href={localize("/social-cinema/creator")} className="mt-6 inline-flex rounded-full border border-vx-border px-5 py-3 font-bold text-vx-accent">{t("cinema.socialCinema.openCreatorWorkspace")}</Link>}</>;
   const input = 'mt-2 w-full rounded-xl border border-vx-border bg-vx-panel px-4 py-3 text-vx-fg focus:outline-solid focus:outline-2 focus:outline-vx-accent';
   return <form onSubmit={submit} className="mt-4 max-w-lg space-y-5">

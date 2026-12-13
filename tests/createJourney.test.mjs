@@ -27,7 +27,7 @@ test('Create renders the seven-stage narrative as an accessible progress rail', 
   const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
   const rail = readFileSync(new URL('../app/veyrnox/_components/CreateJourneyRail.jsx', import.meta.url), 'utf8');
   assert.match(page, /<CreateJourneyRail stages=\{journeyStages\}/);
-  assert.match(rail, /aria-label="Creation progress"/);
+  assert.match(rail, /aria-label=\{t\('app\.create\.journey\.aria'\)\}/);
   assert.match(rail, /aria-current=\{currentStep \? 'step'/);
   assert.match(rail, /grid-cols-7/);
 });

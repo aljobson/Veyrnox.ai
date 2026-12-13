@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { Icon } from './Icon';
+import { pluralKey } from '../../../lib/i18n/translate.mjs';
 
 function assetIcon(kind) {
   if (kind === 'image') return 'image';
@@ -21,7 +22,7 @@ export function PromptAssetPicker({
   onChoose,
   onRemove,
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const input = useRef(null);
   const buttonLabel = label || t('app.music.promptAssets.attach');
 
@@ -38,13 +39,13 @@ export function PromptAssetPicker({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-vx-border pt-3 text-[10px] font-bold uppercase tracking-[0.1em]">
-        <span className="text-vx-fg-muted">{assets.length ? `${assets.length} local ${assets.length === 1 ? 'reference' : 'references'}` : 'No references selected'}</span>
-        <span className="break-words text-vx-fg-body"><span aria-hidden="true" className="text-vx-accent">●</span> Nothing uploaded · LOCAL · NOT UPLOADED</span>
+        <span className="text-vx-fg-muted">{assets.length ? t(pluralKey(t, locale, 'app.music.promptAssets.count', assets.length), { count: assets.length }) : t('app.music.promptAssets.none')}</span>
+        <span className="break-words text-vx-fg-body"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {t('app.music.promptAssets.local')}</span>
       </div>
       {error ? <p role="alert" className="mt-2 rounded-xl border border-vx-danger/35 bg-vx-danger/[0.06] px-3 py-2 text-xs leading-5 text-vx-danger">{error}</p> : null}
 
       {assets.length ? (
-        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Attached assets">
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label={t('app.music.promptAssets.attached')}>
           {assets.map((asset) => (
             <li key={asset.id} className="flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-vx-border bg-vx-panel py-1.5 ps-2 pe-1.5">
               {asset.previewUrl && asset.kind === 'image' ? (

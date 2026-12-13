@@ -12,20 +12,20 @@ export function filterModelsForPicker(models, query = '') {
   ].some((value) => String(value || '').toLowerCase().includes(wanted)));
 }
 
-export function createActionLabel(model, count = 1) {
-  if (!model) return 'Create';
-  if (model.kind === 'image' && count > 1) return `Create ${count} images`;
+export function createActionLabel(model, count = 1, t) {
+  if (!model) return t('app.create.journey.create');
+  if (model.kind === 'image' && count > 1) return t('app.create.action.images', { count });
 
   const media = model.media || {};
-  if (model.kind === 'video' && media.image?.required) return 'Animate image';
-  if (model.kind === 'audio' && media.video?.required) return 'Add sound to video';
-  if (model.kind === 'image' && media.image?.required) return 'Transform image';
+  if (model.kind === 'video' && media.image?.required) return t('app.create.action.animate');
+  if (model.kind === 'audio' && media.video?.required) return t('app.create.action.sound');
+  if (model.kind === 'image' && media.image?.required) return t('app.create.action.transform');
 
   return model.kind === 'video'
-    ? 'Create video'
+    ? t('app.create.action.video')
     : model.kind === 'audio'
-      ? 'Create audio'
+      ? t('app.create.action.audio')
       : model.kind === 'image'
-        ? 'Create image'
-        : 'Create result';
+        ? t('app.create.action.image')
+        : t('app.create.action.result');
 }

@@ -14,7 +14,7 @@ async function catalogsIn(server) {
   const [output] = Object.values(result.metafile.outputs);
   return Object.entries(output.inputs)
     .filter(([path, { bytesInOutput }]) => bytesInOutput > 0
-      && /lib\/i18n\/messages\/(?!en\.mjs|presets\/en\/)/.test(path))
+      && /lib\/i18n\/messages\/(?!en\.mjs|studiothreedotPublic\.mjs|presets\/en\/)/.test(path))
     .map(([path]) => path);
 }
 

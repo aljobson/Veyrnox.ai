@@ -15,12 +15,6 @@ import { faqAnswerKey } from '../../../lib/i18n/priceWordingKeys.mjs';
 import { useReceiptLayout } from '../_lib/useReceiptLayout';
 import { useI18n } from '../../../components/I18nProvider';
 
-const SEARCH_STARTERS = [
-  { title: 'Create', detail: 'Start an image, video or audio generation', href: '/app/create' },
-  { title: 'Tools', detail: 'Begin with a file you already own', href: '/tools' },
-  { title: 'Templates', detail: 'Start from a proven treatment', href: '/presets' },
-];
-
 // Site-wide search. Everything this site contains is either a route, a
 // catalog row, a preset or an FAQ answer, and all four fit in memory — so
 // this is a client-side index, not a search service. Models come from the
@@ -140,6 +134,7 @@ function SearchOverlay({ onClose }) {
     [models, oddlingsPublic, t, presets, receipt],
   );
   const results = useMemo(() => searchIndex(index, query), [index, query]);
+  const starters = ['/app/create', '/tools', '/presets'].map((path) => index.find((item) => item.href === path)).filter(Boolean);
 
   const go = useCallback(
     (item) => {
@@ -210,9 +205,9 @@ function SearchOverlay({ onClose }) {
         <div id="vx-search-results" className="max-h-[52vh] overflow-y-auto" role={query.trim() && results.length ? 'listbox' : 'region'} aria-label={t('search.results')}>
           {query.trim() === '' ? (
             <div className="px-5 py-5">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-vx-fg-muted">Where do you want to go?</p>
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-vx-fg-muted">{t('search.starters')}</p>
               <div className="grid gap-2 sm:grid-cols-3">
-                {SEARCH_STARTERS.map((item) => (
+                {starters.map((item) => (
                   <button key={item.href} type="button" onClick={() => go(item)} className="vx-press min-h-20 rounded-xl border border-vx-border p-3 text-start hover:border-vx-accent">
                     <strong className="block text-sm text-vx-fg">{item.title}</strong>
                     <span className="mt-1 block text-xs leading-4 text-vx-fg-muted">{item.detail}</span>
@@ -227,14 +222,14 @@ function SearchOverlay({ onClose }) {
           ) : results.length === 0 ? (
             <div className="px-5 py-6 text-center" aria-live="polite">
               <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-vx-base text-vx-fg-muted" aria-hidden="true">⌕</span>
-              <p className="mt-3 text-sm font-extrabold text-vx-fg">No exact match for “{query.trim()}”</p>
-              <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-vx-fg-muted">Try a model, task or page name, or clear the search and browse the main creation tools.</p>
+              <p className="mt-3 text-sm font-extrabold text-vx-fg">{t('search.none', { q: query.trim() })}</p>
+              <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-vx-fg-muted">{t('search.noMatchHelp')}</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={clearQuery} className="vx-press min-h-11 rounded-xl bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover">
-                  Clear search
+                  {t('search.clear')}
                 </button>
                 <button type="button" onClick={() => go({ href: '/tools' })} className="vx-press min-h-11 rounded-xl border border-vx-border px-4 text-xs font-extrabold text-vx-fg hover:border-vx-accent">
-                  Browse tools
+                  {t('search.browseTools')}
                 </button>
               </div>
             </div>

@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { STUDIO_THREEDOT_APP as messages } from '../lib/i18n/messages/app/studiothreedot.mjs';
 
 const picker = readFileSync(new URL('../app/veyrnox/_components/PromptAssetPicker.jsx', import.meta.url), 'utf8');
 
 test('prompt attachments expose a persistent local-only ledger', () => {
-  assert.match(picker, /Nothing uploaded/);
-  assert.match(picker, /LOCAL · NOT UPLOADED/);
-  assert.match(picker, /assets\.length \? `\$\{assets\.length\} local/);
-  assert.match(picker, /aria-label="Attached assets"/);
+  assert.equal(messages['app.music.promptAssets.local'], 'Nothing uploaded · LOCAL · NOT UPLOADED');
+  assert.equal(messages['app.music.promptAssets.attached'], 'Attached assets');
+  assert.match(picker, /app\.music\.promptAssets\.local/);
+  assert.match(picker, /app\.music\.promptAssets\.count/);
+  assert.match(picker, /app\.music\.promptAssets\.attached/);
 });
 
 test('prompt attachment errors stay inline without removing the existing rows', () => {

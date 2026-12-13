@@ -1,11 +1,11 @@
 const JOURNEY_STEPS = [
-  { id: 'brief', label: 'Brief', description: 'Write the direction' },
-  { id: 'model', label: 'Model', description: 'Choose the engine' },
-  { id: 'inputs', label: 'Inputs', description: 'Add required media' },
-  { id: 'price', label: 'Price', description: 'Review exact credits' },
-  { id: 'create', label: 'Create', description: 'Start and track' },
-  { id: 'result', label: 'Result', description: 'Inspect the output' },
-  { id: 'reuse', label: 'Next move', description: 'Download, post or continue' },
+  { id: 'brief' },
+  { id: 'model' },
+  { id: 'inputs' },
+  { id: 'price' },
+  { id: 'create' },
+  { id: 'result' },
+  { id: 'reuse' },
 ];
 
 function activeJourneyStep({ model, missingPrompt, inputBlockers = [], jobs = [], sending, generating }) {

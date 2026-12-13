@@ -37,9 +37,11 @@ const pill = 'inline-flex min-h-11 items-center font-vx-mono text-[11px] font-bo
  */
 // How a prompt names an attached file: @Image1, @Video1, @Audio1 (a model-facing token, not UI copy).
 const promptToken = (kind, n) => ['@', { image: 'Image', video: 'Video' }[kind] || 'Audio', n].join('');
-function fileSize(bytes) {
+function fileSize(bytes, t) {
   if (!Number.isFinite(bytes) || bytes < 1) return '';
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} ${t('app.create.sources.megabytes')}`
+    : `${Math.ceil(bytes / 1024)} ${t('app.create.sources.kilobytes')}`;
 }
 
 export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReorder, onConvertingChange, resetKey = '', epochRef, locked = false, tokens: showTokens = false, frame = '' }) {
@@ -133,8 +135,8 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
             {picked ? (picked.file ? picked.file.name : picked.sourceKey ? picked.label : t('app.create.sources.libraryName', {name: tOr(t, `app.helpers.message.${picked.labelCode}`, picked.label)})) : [hint, ...limits].join(', ')}
           </div>
           {picked ? <p id={helpId} className="mt-1 break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body">
-            <span aria-hidden="true" className="text-vx-accent">●</span>{' '}
-            {picked.file ? `READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATION${fileSize(picked.file.size) ? ` · ${fileSize(picked.file.size)}` : ''}` : 'READY · USING YOUR LIBRARY ASSET'}
+            <Icon name="dot" size={10} className="inline-block text-vx-accent" />{' '}
+            {picked.file ? `${t('app.create.sources.localReady')}${fileSize(picked.file.size, t) ? ` · ${fileSize(picked.file.size, t)}` : ''}` : t('app.create.sources.libraryReady')}
           </p> : null}
           {picked && (spec.minSeconds || spec.minSide || spec.maxSide) ? <p className="text-xs text-vx-fg-muted mt-1">{(mp4Only ? [hint, ...limits] : limits).join(', ')}</p> : null}
         </div>
@@ -167,7 +169,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         {kind === 'image' && picked.previewUrl && <img src={picked.previewUrl} alt={t(slot === 'endImage' ? 'app.create.sources.endAlt' : 'app.create.sources.startAlt')} className="w-16 h-16 rounded-sm object-cover" />}
         {showTokens && <span className="font-vx-mono text-[10px] text-vx-fg-muted shrink-0">{promptToken(kind, index + 1)}</span>}
         <span className="min-w-0 flex-1 truncate text-xs">{picked.file?.name || picked.label || t('app.create.sources.image.label')}</span>
-        <span className="basis-full break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body"><span aria-hidden="true" className="text-vx-accent">●</span> {picked.file ? `READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATION${fileSize(picked.file.size) ? ` · ${fileSize(picked.file.size)}` : ''}` : 'READY · USING YOUR LIBRARY ASSET'}</span>
+        <span className="basis-full break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {picked.file ? `${t('app.create.sources.localReady')}${fileSize(picked.file.size, t) ? ` · ${fileSize(picked.file.size, t)}` : ''}` : t('app.create.sources.libraryReady')}</span>
         {picked.needsUpload && <label className={pill}><Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{t('app.create.reattach')}<input type="file" className="sr-only" accept={accept} disabled={hold} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pickFile(slot, file, entries[index].index); }} /></label>}
         {picked.file && slot === 'image' && entries[index].index === 0 && onDraw && <button type="button" onClick={onDraw} disabled={hold} className={pill}>{t('app.create.sources.draw')}</button>}
         {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, entries[index].index, entries[index - 1].index)} aria-label={t('app.create.sources.moveEarlier')}><Icon name="arrowUp" size={14} /></button>}

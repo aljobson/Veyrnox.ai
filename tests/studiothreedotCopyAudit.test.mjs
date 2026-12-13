@@ -5,15 +5,17 @@ import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('recovery actions name the exact operation they repeat', () => {
-  assert.match(read('app/veyrnox/social-cinema/SocialCinema.js'), /Reload programme/);
-  assert.match(read('app/veyrnox/social-cinema/watch/[id]/Player.js'), /Retry playback/);
-  assert.match(read('app/veyrnox/social-cinema/creator/VideoUpload.js'), /Retry status check/);
-  assert.match(read('app/veyrnox/app/projects/page.js'), /Reload projects/);
-  assert.match(read('app/veyrnox/_components/CreditStatement.js'), /Reload statement/);
+  const publicCopy = read('lib/i18n/messages/studiothreedotPublic.mjs');
+  const appCopy = read('lib/i18n/messages/app/studiothreedot.mjs');
+  assert.match(publicCopy, /Reload programme/);
+  assert.match(publicCopy, /Retry playback/);
+  assert.match(publicCopy, /Retry status check/);
+  assert.match(appCopy, /Reload projects/);
+  assert.match(appCopy, /Reload statement/);
 });
 
 test('reset actions say what data they clear', () => {
-  assert.match(read('app/veyrnox/_components/CharacterPanel.js'), /Clear character details/);
+  assert.match(read('lib/i18n/messages/app/studiothreedot.mjs'), /Clear character details/);
 });
 
 test('model metadata stays quiet so selection and the paid action own solid accent', () => {

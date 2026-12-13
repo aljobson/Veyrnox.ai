@@ -38,6 +38,8 @@ const retiredChatKnowledge = {
 const retiredCreateKnowledge = {
     descriptions: new Set([
         'This confirmation applies only to this tab and these sources. Replacing a source or opening another draft requires a new confirmation.',
+        // The voice field now appends a live character count to this help.
+        'Describe how the voice sounds (age, accent, pace, tone), not a real person. The box above holds the words it will say, up to 1,000 characters.',
         // One-screen Create: goal help and the secondary credit-comparison paragraph are deliberately removed.
         'Free to use — this only narrows the model list and picks its lowest-cost open option.',
         'Compare a monthly plan with a one-off pack before leaving the Studio.',
@@ -116,8 +118,11 @@ const isRetiredSupplierDisclosure = (route, field, expected) => ['/legal/privacy
 // ADR-0262: each attachment supplies its own type; the global media-type
 // selector and the single-selection instruction were replaced by an ordered strip.
 const retiredPublishKnowledge = {
-    controls: new Set(['Media type']),
-    descriptions: new Set(['Media selected. Choose accounts, add a caption and confirm when to post.']),
+    controls: new Set(['Media type', 'Choose file from device', 'Upload progress']),
+    descriptions: new Set([
+        'Media selected. Choose accounts, add a caption and confirm when to post.',
+        'No uploads yet. Choose a file from your device.',
+    ]),
 };
 // WCAG 2.5.3 (Label in Name): the editor's "Fit all" button's accessible name now starts with its visible text,
 // so the former standalone label "Fit whole timeline" became "Fit all, Fit whole timeline".

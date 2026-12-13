@@ -36,7 +36,7 @@ function CreateStudio() {
     <DraftChoiceDialog choice={draftRecovery.choice} />
     <CreateShell title={t('label.Create')} subtitle={swap.scene?.name} balance={balance} locale={localeTag(locale, 'en-US')} balanceLabel={t('app.nav.balance', { count: balance == null ? '—' : balance.toLocaleString(localeTag(locale, 'en-US')) })}
       inert={draftRecovery.restoring} aria-busy={draftRecovery.restoring}
-      progress={<CreateJourneyRail stages={journeyStages} />}
+      progress={<CreateJourneyRail stages={journeyStages} t={t} />}
       switcher={!oddlingTransfer && <CreateGoalPicker goal={goal} onChange={pickGoal} />}
       form={<CreateForm {...state} state={state} />} results={<CreateResults {...state} />} />
   </div></SmartCutShapeSession>;
