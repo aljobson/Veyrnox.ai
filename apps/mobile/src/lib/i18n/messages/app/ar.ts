@@ -1989,8 +1989,6 @@ export default {
   "create.workspace.stageReference": "مرجعك جاهز",
   "create.workspace.stagePrompt": "وصفك جاهز",
   "create.workspace.stageTemplate": "{name} جاهز",
-  "create.workspace.terms": "يعتمد الاستخدام التجاري على شروط النموذج والمزوّد المختارين.",
-  "create.workspace.termsLink": "تحقق من الشروط قبل النشر.",
   "create.workspace.total": "التكلفة الإجمالية",
   "creativeFeatures.aIAdClone": "محاكاة إعلان بالذكاء الاصطناعي",
   "creativeFeatures.aIAvatarGenerator": "مولّد الشخصيات الافتراضية بالذكاء الاصطناعي",

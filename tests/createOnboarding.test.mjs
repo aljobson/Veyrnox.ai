@@ -138,9 +138,9 @@ test('catalog quote state is tri-state and stale prices cannot submit', () => {
   assert.match(page, /Live prices are unavailable[\s\S]*generation is paused/);
 });
 
-test('Create explains commercial-rights uncertainty and links the Terms', () => {
+test('Create does not repeat the Terms under the Create button and keeps the refund line', () => {
   const page = resolveI18nSource(readCreateSource());
-  assert.match(page, /Commercial use depends on the selected model and provider terms/);
-  assert.match(readCreateSource(), /terms:<LegalLink element="Link" href="\/legal\/terms"/);
-  assert.match(page, /Check the Terms before publishing/);
+  assert.doesNotMatch(page, /Commercial use depends on|Check the Terms before publishing/);
+  assert.doesNotMatch(readCreateSource(), /href="\/legal\/terms"/);
+  assert.match(readCreateSource(), /t\("mobile\.refund"\)/);
 });

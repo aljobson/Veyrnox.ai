@@ -1866,8 +1866,6 @@ export default {
   "create.workspace.stageReference": "आपका रेफ़रेंस तैयार है",
   "create.workspace.stagePrompt": "आपका प्रॉम्प्ट तैयार है",
   "create.workspace.stageTemplate": "{name} तैयार है",
-  "create.workspace.terms": "व्यावसायिक उपयोग चुने गए मॉडल और प्रदाता की शर्तों पर निर्भर है।",
-  "create.workspace.termsLink": "प्रकाशित करने से पहले शर्तें जाँचें।",
   "create.workspace.total": "कुल लागत",
   "creativeFeatures.acheerfulfictionalbabyinasoft": "कहानी की किताब जैसे नरम शिशु कक्ष में खुश काल्पनिक शिशु…",
   "creativeFeatures.addanavatarimage": "अवतार की इमेज जोड़ें",

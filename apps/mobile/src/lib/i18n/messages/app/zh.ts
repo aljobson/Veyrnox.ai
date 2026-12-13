@@ -1834,8 +1834,6 @@ export default {
   "create.workspace.stageReference": "你的参考素材已就绪",
   "create.workspace.stagePrompt": "你的提示词已就绪",
   "create.workspace.stageTemplate": "{name} 已就绪",
-  "create.workspace.terms": "能否商用取决于所选模型及服务商条款。",
-  "create.workspace.termsLink": "发布前请查看条款。",
   "create.workspace.total": "总费用",
   "creativeFeatures.acheerfulfictionalbabyinasoft": "柔和的绘本风婴儿房里，一个开心的虚构宝宝…",
   "creativeFeatures.addanavatarimage": "添加虚拟形象图片",

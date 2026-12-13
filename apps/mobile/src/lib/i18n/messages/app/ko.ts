@@ -1834,8 +1834,6 @@ export default {
   "create.workspace.stageReference": "참고 자료가 준비되었습니다",
   "create.workspace.stagePrompt": "프롬프트가 준비되었습니다",
   "create.workspace.stageTemplate": "{name} 준비 완료",
-  "create.workspace.terms": "상업적 사용은 선택한 모델과 제공업체 약관에 따라 달라집니다.",
-  "create.workspace.termsLink": "게시 전에 약관을 확인하세요.",
   "create.workspace.total": "총비용",
   "creativeFeatures.aIAdClone": "AI 광고 재구성",
   "creativeFeatures.aIAvatarGenerator": "AI 아바타 생성기",

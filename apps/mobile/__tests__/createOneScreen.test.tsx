@@ -69,6 +69,13 @@ test('the primary button sits in the pinned footer, outside the scroll content, 
     expect(inScroll(prompt)).toBe(true);
 });
 
+test('the form does not repeat the Terms under the Create button', async () => {
+    await open('nano-banana');
+    expect(generateButton()).toBeDefined();
+    expect(texts().join(' ')).not.toMatch(/\bTerms\b|Commercial use/);
+    expect(button(label => /\bTerms\b/.test(label))).toBeUndefined();
+});
+
 test('the default form has no in-body balance and no receipt or cost card', async () => {
     await open('nano-banana');
     expect(texts()).not.toContain(t('create.workspace.balance', { credits: '1000' }));

@@ -1,8 +1,6 @@
 'use client';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
-import { rich } from '../../../../lib/i18n/rich';
 import { PricedGenerateButton } from '../../_components/create/PricedGenerateButton';
-import LegalLink from '../../../../components/LegalLink';
 import { createActionLabel } from '../../_lib/createModelPicker';
 
 export function CreateAction({
@@ -22,8 +20,7 @@ export function CreateAction({
         price={offerNew ? null : model && catalogStatus === 'live' ? generationCostLabel(cost) : null} />
     </div>
     <div className="mt-2 text-center text-[11px] text-vx-fg-muted">
-      {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}{' '}
-      <p className="inline">{rich(t('app.create.commercial'),{terms:<LegalLink element="Link" href="/legal/terms" className="text-vx-accent underline underline-offset-2">{t('home.publish.terms')}</LegalLink>})}</p>
+      {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}
     </div>
   </div>
   {activeBatch && <button type="button" disabled={sending} onClick={cancel} className="min-h-11 w-full p-2 text-xs">{t('app.create.startNewBatch')}</button>}

@@ -1867,8 +1867,6 @@ export default {
   "create.workspace.stageReference": "Deine Referenz ist bereit",
   "create.workspace.stagePrompt": "Dein Prompt ist bereit",
   "create.workspace.stageTemplate": "{name} ist bereit",
-  "create.workspace.terms": "Kommerzielle Nutzung hängt vom gewählten Modell und den Anbieterbedingungen ab.",
-  "create.workspace.termsLink": "Prüfe vor der Veröffentlichung die AGB.",
   "create.workspace.total": "Gesamtkosten",
   "creativeFeatures.acheerfulfictionalbabyinasoft": "Ein fröhliches fiktives Baby in einem sanften Bilderbuch-Kinderzimmer…",
   "creativeFeatures.addanavatarimage": "Avatarbild hinzufügen",
