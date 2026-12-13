@@ -15,7 +15,7 @@ import { cleanProjectName, deleteProject, fetchProject, fetchProjectFolders, fol
 import { EDITOR_ENABLED } from '../../../lib/editorFlag';
 import { formatLocale, t } from '../../../lib/i18n';
 import { REVISION_CAP } from '../../../lib/projectDocumentDraft';
-import { projectCloudSyncEnabled, setProjectCloudSyncEnabled } from '../../../lib/projectSyncPreference';
+import { projectSync, setProjectSync, type ProjectSync } from '../../../lib/projectSyncPreference';
 import { colors } from '../../../theme';
 
 const changedAccount = (err: unknown) => (err as { code?: unknown } | null)?.code === 'account_changed';
@@ -53,7 +53,7 @@ function Detail({ id }: { id: string }) {
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState<{ text: string; reload: boolean } | null>(null);
     const [preview, setPreview] = useState<number | null>(null);
-    const [cloudSync, setCloudSync] = useState(true);
+    const [cloudSync, setCloudSync] = useState<ProjectSync | null>(null);
     const history = useProjectHistory(api, id, owned);
     const refreshHistory = history.refresh;
     const reloadProject = useCallback(async () => {
@@ -93,18 +93,21 @@ function Detail({ id }: { id: string }) {
     useEffect(() => {
         void load();
     }, [load]);
-    useEffect(() => { void projectCloudSyncEnabled(id).then(value => { if (owned()) setCloudSync(value); }).catch(() => undefined); }, [id, owned]);
+    useEffect(() => { void projectSync(id).then(value => { if (owned()) setCloudSync(value); }); }, [id, owned]);
 
     async function changeCloudSync(enabled: boolean) {
         if (busy) return;
         setBusy(true); setNote(null);
         try {
-            await setProjectCloudSyncEnabled(id, enabled);
+            await setProjectSync(id, enabled);
             if (owned()) {
-                setCloudSync(enabled);
+                setCloudSync(enabled ? 'on' : 'off');
                 setNote({ text: enabled ? t('projectCloud.resume') : t('projectCloud.paused'), reload: false });
             }
-        } catch { if (owned()) setNote({ text: t('projectCloud.error'), reload: false }); }
+        } catch {
+            const value = await projectSync(id);
+            if (owned()) { setCloudSync(value); setNote({ text: t('projectCloud.error'), reload: false }); }
+        }
         finally { if (owned()) setBusy(false); }
     }
 
@@ -252,9 +255,9 @@ function Detail({ id }: { id: string }) {
                         <View style={styles.syncRow}>
                             <View style={styles.syncCopy}>
                                 <Text style={styles.name}>{t('projectCloud.title')}</Text>
-                                <Text style={styles.muted}>{cloudSync ? t('projectCloud.enabled') : t('projectCloud.disabled')}</Text>
+                                {cloudSync && <Text style={styles.muted}>{cloudSync === 'on' ? t('projectCloud.enabled') : t('projectCloud.disabled')}</Text>}
                             </View>
-                            <Switch accessibilityLabel={t('projectCloud.title')} value={cloudSync} disabled={busy} onValueChange={value => void changeCloudSync(value)} />
+                            <Switch accessibilityLabel={t('projectCloud.title')} value={cloudSync === 'on'} disabled={busy || !cloudSync || cloudSync === 'unknown'} onValueChange={value => void changeCloudSync(value)} />
                         </View>
                         <Pressable accessibilityRole="button" disabled={busy} style={touchTarget} onPress={chooseFolder}><Text style={styles.action}>{t('projects.folder')}: {project.folderId ? folderLabel(folders.find((folder) => folder.id === project.folderId) ?? { id: project.folderId, workspaceId: project.workspaceId ?? '', parentId: null, name: t('projects.folder'), version: 1 }, folders) : t('projects.unfiled')} · {t('projects.move')}</Text></Pressable>
                         {moving ? <View style={styles.folderChoices}>

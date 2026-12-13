@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { createCache, type Cache, type CacheStorage } from './cache';
 import { clearBeatExports } from './beatNative/exportFiles';
+import { isSyncChoiceKey } from './projectSyncKeys';
 
 // The app's one cache: a small file per key under the private cache directory (the OS may reclaim it, which only
 // costs a refetch). Library labels are personal data, so every per-user entry is keyed by user id and the whole
@@ -123,7 +124,7 @@ export async function wipeCache(cache: Cache = appCache, docs: CacheStorage = us
     clearExportFiles();
     clearBeatExports();
     clearInstrumentTakeFiles();
-    await Promise.all([cache.clear(live), docs.keys().then(keys => Promise.all(keys.map(key => live() ? docs.remove(key) : undefined)))]);
+    await Promise.all([cache.clear(live), docs.keys().then(keys => Promise.all(keys.map(key => live() && !isSyncChoiceKey(key) ? docs.remove(key) : undefined)))]);
 }
 
 // For tests.
@@ -137,6 +138,7 @@ export async function sweepUserDocs(userId: string, storage: CacheStorage = user
     const keys = await storage.keys();
     if (!live()) return;
     for (const key of keys) {
+        if (isSyncChoiceKey(key)) continue;
         let value: string | null;
         try { value = await storage.get(key); }
         catch { continue; } // A failed read says nothing about the record's owner.

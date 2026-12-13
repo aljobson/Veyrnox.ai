@@ -23,6 +23,8 @@ jest.mock('expo-router', () => ({
     useFocusEffect: (callback: () => void) => { mockFocus = callback; require('react').useEffect(() => { callback(); }, []); },
 }));
 jest.mock('../src/lib/editorFlag', () => ({ __esModule: true, EDITOR_ENABLED: true }));
+let mockSync: 'on' | 'off' | 'unknown' = 'on'; const mockSetSync = jest.fn(async (_id: string, _on: boolean) => {});
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => mockSync, setProjectSync: (id: string, on: boolean) => mockSetSync(id, on) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ removeProjectMedia: (...args: unknown[]) => mockRemove(...args) }));
 const mockRequest = jest.fn();
 const mockAuth: { api: unknown; beginSessionTask?: () => { current(): boolean } } = { api: { request: (...args: unknown[]) => mockRequest(...args) }, beginSessionTask: () => ({ current: () => true }) };
@@ -62,7 +64,7 @@ beforeEach(async () => {
     jest.useFakeTimers();
     resetNetworkState(); resetCacheUser(); await bindCacheUser('alice');
     calls.length = 0; mockPush.mockClear(); mockBack.mockClear(); mockDisable.mockClear(); mockRemove.mockClear();
-    mockFocused = true; mockFocus = null;
+    mockFocused = true; mockFocus = null; mockSync = 'on'; mockSetSync.mockReset().mockResolvedValue(undefined);
     head = { revision: 3, document: doc('Hello') };
     history = async () => ({ versions: range(3, 1) });
     onPut = async (body) => ({ revision: body.expected_revision + 1, document: body.document ?? doc(`Old ${body.restore_revision}`) });
@@ -498,4 +500,16 @@ test('a restore answered RATE_LIMITED is tried again with the same key once the 
     expect(puts()[1].body).toEqual(puts()[0].body); expect(puts()[1].key).toBe(puts()[0].key);
     expect(field().props.value).toBe(`Old ${puts()[0].body.restore_revision}`);
     expect(has(en['projectDocument.paused'])).toBe(false);
+});
+
+const syncSwitch = () => root.container.queryAll(n => n.props.accessibilityLabel === 'Cloud sync' && n.props.accessibilityRole === 'switch')[0];
+test.each([['on', true, false], ['off', false, false], ['unknown', false, true]] as const)('the sync switch shows the saved choice: %s', async (sync, value, blocked) => {
+    mockSync = sync; await render();
+    expect(syncSwitch().props.value).toBe(value); expect(!!syncSwitch().props.disabled).toBe(blocked);
+    expect(has('Changes are saved to your Veyrnox.ai account.')).toBe(value);
+});
+test('a choice that could not be kept says so and shows what is saved', async () => {
+    mockSetSync.mockRejectedValueOnce(new Error('disk')); await render(); mockSync = 'unknown';
+    await act(async () => syncSwitch().props.onChange({ nativeEvent: { value: false } })); await flush();
+    expect(mockSetSync).toHaveBeenCalledWith('project', false); expect(has('Could not change cloud sync.')).toBe(true); expect(syncSwitch().props.disabled).toBe(true);
 });

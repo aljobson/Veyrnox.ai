@@ -20,6 +20,7 @@ let mockOwner = 'owner', mockSession: ReturnType<typeof useFullEditorSession>, m
 const mockListeners = new Set<() => void>(), mockStorage = new Map<string, string>();
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn() }, mockRequest = jest.fn(), mockPut = jest.fn();
 const mockApi = { request: mockRequest }, mockBegin = () => { const owner = mockOwner; return { current: () => owner === mockOwner }; };
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (fn: () => void) => { mockListeners?.add(fn); return () => mockListeners?.delete(fn); }, userDocStorage: {
     get: async (key: string) => mockStorage.get(key) ?? null, set: async (key: string, value: string) => { mockStorage.set(key, value); }, remove: async (key: string) => { mockStorage.delete(key); }, keys: async () => [...mockStorage.keys()],
 } }));
