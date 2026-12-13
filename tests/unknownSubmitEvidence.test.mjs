@@ -167,6 +167,44 @@ for (const [provider, submit] of Object.entries(ADAPTERS)) {
   });
 }
 
+// Crun models whose replies are redacted return a plain string with no typed code, so each case needs its own proof.
+const REDACTED_CRUN = {
+  'google/veo3-1-fast-i2v': { prompt: 'PRIVATE PROMPT', image_url: 'https://media.test/private.png' },
+  'qwen3-tts/speech-synthesis': { prompt: 'PRIVATE PROMPT' },
+  'bytedance/seedance2-0-r2v': { prompt: 'PRIVATE PROMPT', image_url: 'https://media.test/private.png' },
+};
+const privateReply = (body) => async () => Response.json({ message: 'PRIVATE REPLY', ...body });
+const hangUntilAborted = (_url, { signal }) => new Promise((_resolve, reject) => {
+  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+});
+
+for (const [name, answer, reason, status, code, submitted] of [
+  ['HTTP 200 with a server error in the reply', privateReply({ code: 500 }), 'provider_unreachable', 200, 500,
+    { error: 'crun 200/500' }],
+  ['HTTP 200 without a task id', privateReply({ code: 200, data: {} }), 'provider_missing_task_id', 200, 200,
+    { error: 'crun 200/200' }],
+  // No errorCode here: other callers store that field, and what they store must not change.
+  ['our own time limit', hangUntilAborted, 'provider_timeout', null, null,
+    { error: 'transport', unknownReason: 'provider_timeout' }],
+]) {
+  test(`redacted crun models: ${name} logs ${reason}`, async (t) => {
+    for (const [model, inputs] of Object.entries(REDACTED_CRUN)) {
+      t.mock.method(globalThis, 'fetch', answer);
+      const result = await crun.submitTask({ job_id: 'job', provider_endpoint: `crun:${model}`, inputs },
+        { apiKey: 'PRIVATE KEY', timeoutMs: 20 });
+      t.mock.restoreAll();
+      const { event, logs, body, calls } = await finish(t, result, { takesMs: 1_500 });
+      assert.deepEqual(event, { event: 'generation.submit_unknown', job_id: 'job',
+        reason_code: reason, http_status: status, body_code: code, elapsed_ms: 1_500 }, model);
+      assert.deepEqual(result, { ok: false, outcome: 'unknown', ...submitted }, model);
+      assert.doesNotMatch(JSON.stringify([result, logs]), /private/i);
+      assert.deepEqual(body, { error: 'outcome_unknown', job_id: 'job' });
+      assert.deepEqual(calls, [['job_submit_rejected', { p_job_id: 'job', p_error_code: 'provider_outcome_unknown' }]]);
+      t.mock.restoreAll();
+    }
+  });
+}
+
 test('the operator guide covers every guarded supplier and every logged field', () => {
   const guide = readFileSync(new URL('../docs/operations/provider-spend-guards.md', import.meta.url), 'utf8');
   const section = guide.split('## Ambiguous asynchronous submissions')[1];

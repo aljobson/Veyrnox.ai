@@ -48,9 +48,9 @@ Each one on the generic submit path writes one Worker log line with
 | `provider_timeout` | No answer in time, or HTTP 408 |
 | `provider_unreachable` | With a status: a supplier server error, in the HTTP status or in the reply's own code. Without one: the connection failed |
 | `provider_unavailable` | Supplier server error, or HTTP 408 (GrsAI, OpenRouter) |
-| `provider_bad_response` | A success status with a reply that could not be read |
-| `provider_response_invalid` | The connection failed or the reply could not be read (GrsAI, Higgsfield) |
-| `provider_missing_task_id` | A success reply without a usable task id |
+| `provider_bad_response` | A success status with a reply that could not be read. OpenRouter also logs this when the task id is missing |
+| `provider_response_invalid` | The connection failed or the reply could not be read (GrsAI, Higgsfield). GrsAI also logs this when the task id is missing |
+| `provider_missing_task_id` | A success reply without a usable task id (Crun, fal, KIE, Higgsfield) |
 | `submission_not_recorded` | Our database did not confirm the submission; not a supplier fault |
 | `provider_unspecified` | The adapter gave no known reason |
 
@@ -58,9 +58,10 @@ The line never holds a prompt, supplier text or a key. A reason code alone does
 not prove whether the supplier accepted the request.
 
 Before resolving one, check the supplier dashboard or support record. For Crun,
-use the Logs page in its dashboard and match the model and the time. Never
-guess. With service-role access, record a confirmed acceptance and its real
-supplier handle:
+use the Logs page in its dashboard and match the model and the time. If more
+than one task fits, do not settle the job: leave it held until the supplier
+confirms which task is ours. Never guess. With service-role access, record a
+confirmed acceptance and its real supplier handle:
 
 ```sql
 select public.reconcile_provider_submit_unknown(
