@@ -84,6 +84,18 @@ test('sign-in consent survives touch and accessibility legal reading, including 
     expect(checkbox().props.accessibilityState.checked).toBe(true);
 });
 
+test('inline legal links have real 44 point frames inside a wrapping compact sentence', async () => {
+    await act(async () => root.render(<ConsentRow agreed={false} onChange={jest.fn()} />));
+    const links = root.container.queryAll(n => n.props.accessibilityRole === 'link' && ['Terms', 'Privacy Policy'].includes(n.props.accessibilityLabel));
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+        expect(RN.StyleSheet.flatten(link.props.style)).toMatchObject({ minWidth: 44, minHeight: 44, justifyContent: 'center' });
+        expect(link.props.hitSlop).toBeUndefined();
+        expect(RN.StyleSheet.flatten(link.parent!.props.style)).toMatchObject({ maxWidth: '100%' });
+        expect(RN.StyleSheet.flatten(link.parent!.parent!.props.style)).toMatchObject({ flexWrap: 'wrap', alignItems: 'center' });
+    }
+});
+
 test('legal documents render entity slots, strong text, native links and inert external addresses', async () => {
     const navigate = jest.fn();
     const open = jest.spyOn(RN.Linking, 'openURL').mockResolvedValue(undefined);

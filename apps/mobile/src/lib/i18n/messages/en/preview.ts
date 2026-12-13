@@ -11,6 +11,8 @@ export default {
     'preview.footer': 'Playing, creating and buying need an account.',
     'preview.signIn': 'Sign in',
     'preview.error': 'The preview could not load. Check your connection and try again.',
+    'preview.loading.templates': 'Loading templates…',
+    'preview.loading.cinema': 'Loading Cinema…',
     'preview.back': 'Back',
     'preview.detailHint': 'Shows public details. No account needed.',
     'preview.signInToUse': 'Sign in to use this template',
@@ -20,4 +22,6 @@ export default {
     'preview.cinema.empty': 'Nothing is showing in Cinema right now. Try again later.',
     'preview.posterUnavailable': 'Preview unavailable',
     'preview.promptPrivate': 'Prompt details available after sign-in.',
+    'preview.originalLanguage': 'Original language: {value1}',
+    'preview.licenceLink': 'Licence link: {value1}',
 } as const;

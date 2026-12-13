@@ -89,6 +89,20 @@ describe('sign-in screen', () => {
         expect(announce).toHaveBeenCalledWith(t('signIn.ready'));
     });
 
+    test('below-fold guidance is explanatory while consent still owns provider availability', async () => {
+        await act(async () => root.render(<SignIn />));
+        expect(textNode('signIn.methodsBelow')).toBeDefined();
+        const consent = root.container.queryAll((n) => n.props.testID === 'consent')[0];
+        const providers = () => root.container.queryAll((n) => ['apple', 'google', 'email'].includes(n.props.testID));
+        expect(providers().map(node => node.props.consent)).toEqual([false, false, false]);
+        const passkey = root.container.queryAll((n) => n.props.testID === t('passkey.signIn'))[0];
+        expect(passkey.props.disabled).toBe(true);
+        await act(async () => consent.props.onChange(true));
+        expect(textNode('signIn.methodsBelow')).toBeDefined();
+        expect(providers().map(node => node.props.consent)).toEqual([true, true, true]);
+        expect(root.container.queryAll((n) => n.props.testID === t('passkey.signIn'))[0].props.disabled).toBe(false);
+    });
+
     test('scrolled content protects portrait top and landscape side insets', async () => {
         await act(async () => root.render(<SignIn />));
         const scroll = root.container.queryAll((n) => n.type === 'RCTScrollView' || n.props.keyboardShouldPersistTaps === 'handled')[0];

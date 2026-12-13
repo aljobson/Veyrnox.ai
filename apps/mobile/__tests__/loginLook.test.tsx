@@ -256,8 +256,7 @@ test('login words reach 4.5:1 and the link targets 44 points', async () => {
     for (const fill of [look.consent.fill, look.consent.onFill]) for (const ink of [look.consent.ink, look.consent.link]) expect(contrast(channels(ink), channels(fill))).toBeGreaterThanOrEqual(4.5);
     await show();
     for (const link of links()) {
-        const line = Math.max(...[link, ...link.queryAll(() => true)].map(n => flat(n).lineHeight ?? 0));
-        expect(line + link.props.hitSlop.top + link.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+        expect(flat(link)).toMatchObject({ minWidth: 44, minHeight: 44 });
     }
 });
 

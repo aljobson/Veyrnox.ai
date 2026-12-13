@@ -148,6 +148,7 @@ export default function SignIn() {
                 <View style={styles.authCard}>
                     <Text variant="title2">{t('signIn.choose')}</Text>
                     <ConsentRow agreed={agreed} onChange={setAgreed} />
+                    <Text variant="footnote" tone="secondary">{t('signIn.methodsBelow')}</Text>
                     <Text variant="footnote" tone={agreed ? 'accent' : 'tertiary'}>
                         {t(agreed ? 'signIn.ready' : 'signIn.tickFirst')}
                     </Text>
