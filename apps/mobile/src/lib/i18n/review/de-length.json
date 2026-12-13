@@ -6070,5 +6070,23 @@
     "english": "Remove an overlay from work you own or may alter.",
     "translation": "Entferne eine Überlagerung aus einem Werk, das dir gehört oder das du ändern darfst.",
     "ratio": 1.71
+  },
+  {
+    "id": "app.create.character.title",
+    "english": "Make a creator nobody has met",
+    "translation": "Erschaffe einen Creator, den noch niemand kennt",
+    "ratio": 1.62
+  },
+  {
+    "id": "app.create.readiness.ready",
+    "english": "INPUTS READY",
+    "translation": "EINGABEN VOLLSTÄNDIG",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.create.readiness.sourceSlot",
+    "english": "Add the required {slot}",
+    "translation": "Erforderliche Datei hinzufügen: {slot}",
+    "ratio": 1.65
   }
 ]

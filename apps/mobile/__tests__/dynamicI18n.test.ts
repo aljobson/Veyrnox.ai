@@ -3,6 +3,7 @@ import { VIDEO_EFFECTS, TRANSITIONS, EFFECT_CATEGORIES, TRANSITION_CATEGORIES } 
 import { HSL_CHANNELS, CURVE_CHANNELS } from '../../../app/veyrnox/_lib/editorColour.mjs';
 import { BLENDS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { CATALOGS, createTranslator, startupLocale, setLocaleFromDevice } from '../src/lib/i18n';
+import { JOURNEY_STEPS } from '../src/lib/createJourney';
 import { SKILL_GROUPS } from '../src/lib/studioSkills';
 import { CREATOR_ANSWERS } from '../src/lib/creatorAnswers';
 import { creatorCardName } from '../src/lib/creatorCardLabels';
@@ -15,6 +16,9 @@ const fs = require('fs'), path = require('path'), ts = require('typescript');
 // Fixed id domains for the dynamic t() families in production source. New families require a fixture;
 // these are input ids, deliberately independent of translated output and the current catalog contents.
 const domains: Record<string, readonly string[]> = {
+    'app.create.journey.{}': JOURNEY_STEPS,
+    'app.create.journey.{}Help': JOURNEY_STEPS,
+    'app.create.readiness.{}': ['topic', 'script', 'brief'],
     'app.music.video.look.{}.text': LOOKS,
     'app.music.video.look.{}.name': LOOKS,
     'app.music.video.mode.{}': MUSIC_VIDEO_MODES,

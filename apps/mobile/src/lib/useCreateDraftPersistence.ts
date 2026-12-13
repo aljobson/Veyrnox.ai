@@ -5,7 +5,7 @@ import { getCacheUser } from './appCache';
 import { captureHandoffOwner } from './accountHandoffStore';
 import { startDraftRecovery } from './createDraftRecoveryFence';
 import { captureSignupDecision } from './signupDraft';
-import { saveDraft } from './createDraftStore';
+import { draftIsOnPhone, saveDraft } from './createDraftStore';
 import { claimDraftTurn, draftTurn, trackDraftSave } from './createDraftTurn';
 import type { DraftForm } from './draftWords';
 import { SAVED_DRAFT_VERSION, draftIsEmpty, type CreateDraft } from './createOptions';
@@ -23,6 +23,9 @@ export function useCreateDraftPersistence({ model, prompt, duration, opts, camer
     const turn = useRef({});
     const draftRecovery = useRef<ReturnType<typeof startDraftRecovery> | null>(null);
     const [readyVersion, setReadyVersion] = useState(0);
+    // The draft the phone is known to hold, for the saved tick. Any later edit makes it differ, so the tick goes by itself.
+    const [savedKey, setSavedKey] = useState<string | null>(null);
+    const now: CreateDraft | null = model ? { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, loop: opts.loop === true, cinemaOn: cameraOn, cinema, characterOn, character } : null;
     const editDraft = useCallback((change: () => void) => { draftRecovery.current?.edit(); change(); }, []);
     const beginRecovery = useCallback(() => {
         draftReady.current = false; arrivalShown.current = false; draftForm.current = new Set();
@@ -39,7 +42,7 @@ export function useCreateDraftPersistence({ model, prompt, duration, opts, camer
         if (!model || !draftReady.current || !draftRecovery.current?.current()) return;
         // A form that finishes opening behind another one has nothing newer to say.
         if (!front && draftTurn(turn.current) !== 'mine') return;
-        const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, loop: opts.loop === true, cinemaOn: cameraOn, cinema, characterOn, character };
+        const draft = now!;
         const owner = getCacheUser(), ownerCurrent = captureHandoffOwner();
         const session = sceneServices.current.beginSessionTask();
         const decision = captureSignupDecision();
@@ -52,7 +55,8 @@ export function useCreateDraftPersistence({ model, prompt, duration, opts, camer
             // Already saved by a flush, or taken away by an account change.
             if (unsaved.current?.draft !== draft) return;
             unsaved.current = null;
-            if (current()) trackDraftSave(saveDraft(draft, undefined, owner, sceneServices.current.api, current, shown, edited, undefined, form)).catch(() => undefined);
+            if (current()) trackDraftSave(saveDraft(draft, undefined, owner, sceneServices.current.api, current, shown, edited, undefined, form))
+                .then(async () => { if (!draftIsEmpty(draft) && await draftIsOnPhone(draft, owner) && current()) setSavedKey(JSON.stringify(draft)); }).catch(() => undefined);
         }, 600);
         return () => clearTimeout(id);
     }, [model, prompt, duration, opts, cameraOn, cinema, characterOn, character, readyVersion, sceneServices]); // eslint-disable-line react-hooks/exhaustive-deps -- `front` is read, but coming back alone is no change to save
@@ -66,5 +70,7 @@ export function useCreateDraftPersistence({ model, prompt, duration, opts, camer
     // Leaving the screen saves at once, so the next form reads these words.
     useEffect(() => { if (!front) void flushDraft(); }, [front, flushDraft]);
     const resaveDraft = useCallback(() => setReadyVersion(value => value + 1), []);
-    return { turn, resaveDraft, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft };
+    const forgetSaved = useCallback(() => setSavedKey(null), []);
+    const saved = savedKey !== null && now !== null && savedKey === JSON.stringify(now);
+    return { saved, forgetSaved, turn, resaveDraft, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft };
 }

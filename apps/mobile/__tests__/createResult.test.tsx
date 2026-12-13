@@ -11,6 +11,7 @@ import { ApiError, type ApiClient, type Balance } from '../src/lib/api';
 import type { CatalogModel } from '../src/lib/media';
 import { plural, t } from '../src/lib/i18n';
 import { failedJobMessage } from '../src/lib/failedJob';
+import { createButtonText, isCreateButton } from './fixtures/createButton';
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 const mockPost = jest.fn(), mockFree = jest.fn(), mockJob = jest.fn(), mockAsset = jest.fn();
 const mockApi = { stream: jest.fn(), getBalance: jest.fn(), request: jest.fn(async (path: string, init: any) => {
@@ -60,7 +61,7 @@ const deferred = <T,>() => { let resolve!: (value: T) => void; const promise = n
 const balance = (amount: number): Balance => ({ balance: amount, free_credits: 0, free_expires_at: null });
 const controls = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
 const text = (message: string) => root.container.queryAll(n => n.children.includes(message));
-const generate = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(t('slip.generate')) || n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(t('opt.generateCount', { count: '2' })))[0];
+const generate = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && isCreateButton(n.props.accessibilityLabel))[0];
 async function click(control: any) { await act(async () => control.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function render() { await act(async () => root.render(<Create />)); }
 // The count control lives in the More sheet on the one-screen form.
@@ -115,9 +116,9 @@ test.each([true, false, undefined])('cancelled Create result retains its existin
 });
 test('free allowance is refreshed after a run and Generate is disabled until the fresh answer', async () => {
     const fresh = deferred<any>(); mockFree.mockResolvedValueOnce({ enabled: true, left: { m: 1 } }).mockReturnValueOnce(fresh.promise);
-    await render(); expect(text(t('create.workspace.generateFree')).length).toBeGreaterThan(0); await click(generate());
+    await render(); expect(text(createButtonText('image', null)).length).toBeGreaterThan(0); await click(generate());
     await settleJobs(); await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(generate().props.accessibilityState.disabled).toBe(true);
-    expect(text(t('create.workspace.generate', { credits: '10' })).length).toBeGreaterThan(0);
+    expect(text(createButtonText('image', 10)).length).toBeGreaterThan(0);
     await act(async () => fresh.resolve({ enabled: true, left: {} })); expect(generate().props.accessibilityState.disabled).toBe(false);
 });
 test('partial 2x10 batch retries at most ten with the same keys and two deduplicated tiles; New uses fresh keys', async () => {
@@ -233,7 +234,8 @@ test('QA create-result: a prompt that arrived with the link is ready, so the sta
     await render();
     // One-screen form: no stage placeholder; nothing says a prompt is still needed.
     expect(text(t('create.workspace.stageEmpty'))).toHaveLength(0);
-    expect(root.container.queryAll(n => n.props.testID === 'create-needs')).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.testID === 'create-step-price')).toHaveLength(1);
+    expect(text(t('app.create.readiness.ready'))).toHaveLength(1);
 });
 test('QA create-result: a started job lowers the keyboard and scrolls its card into view once', async () => {
     const dismiss = jest.spyOn(RN.Keyboard, 'dismiss');

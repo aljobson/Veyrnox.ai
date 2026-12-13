@@ -38,11 +38,15 @@ function readModule(path: string): Record<string, string> {
         }
         return '';
     });
-    return new Function(...names, source.replace(/^export default\s+/m, 'return '))(...values) as Record<string, string>;
+    return new Function(...names, source.replace(/^export (?:default\s+|const STUDIO_THREEDOT_APP = )/m, 'return '))(...values) as Record<string, string>;
 }
 function readWebCatalog(code: string): Record<string, string> {
     return {
         ...readModule(join(repo, 'lib', 'i18n', 'messages', `${code}.mjs`)),
+        ...(code === 'en' ? readModule(join(repo, 'lib', 'i18n', 'messages', 'app', 'studiothreedot.mjs')) : {}),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-studio.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-one-screen.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-character.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish-composer.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-sources.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'data-errors.mjs')),

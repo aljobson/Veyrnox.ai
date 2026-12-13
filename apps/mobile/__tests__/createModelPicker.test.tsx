@@ -72,7 +72,7 @@ test('a video model that needs a photo is listed without one attached, and its f
     await act(async () => root.unmount()); root = createRoot();
     mockParams = { modelId: photo.id, prompt: 'A red kite over the sea' };
     await render();
-    expect(root.container.queryAll(n => n.props.testID === 'create-needs').length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n => n.props.testID === 'create-readiness' && n.queryAll(line => String(line.props.children).startsWith('• ')).length === 1).length).toBeGreaterThan(0);
 });
 
 test('a Premium video model is listed with its tag and cannot be picked', async () => {

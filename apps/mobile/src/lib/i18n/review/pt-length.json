@@ -5392,5 +5392,17 @@
     "english": "GUIDED AI TOOLS",
     "translation": "FERRAMENTAS DE IA GUIADAS",
     "ratio": 1.67
+  },
+  {
+    "id": "app.create.journey.inputsHelp",
+    "english": "Add required media",
+    "translation": "Adicione as mídias necessárias",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.create.readiness.sourceSlot",
+    "english": "Add the required {slot}",
+    "translation": "Adicione o arquivo obrigatório: {slot}",
+    "ratio": 1.65
   }
 ]

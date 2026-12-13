@@ -209,6 +209,13 @@ async function retireOnceSafe(draft: CreateDraft, cache: Cache, userId: string, 
     await retireSignupDraft(userId, current);
 }
 
+/** Whether the phone really holds exactly this draft: a failed write is silent, so only reading it back can tell. */
+export async function draftIsOnPhone(draft: CreateDraft, userId: string | undefined = getCacheUser(), cache: Cache = appCache): Promise<boolean> {
+    const phone = await readPhone(cache, userId);
+    if (phone.state !== 'present' || !phone.value || typeof phone.value !== 'object') return false;
+    const { signupConflict: _conflict, ...held } = phone.value as PhoneDraft;
+    return JSON.stringify(held) === JSON.stringify(draft);
+}
 export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner(), form?: DraftForm): Promise<void> {
     if (!userId || !current() || await signupDraftHeld(userId) || !current()) return;
     await retireSignupDraft(userId, current);

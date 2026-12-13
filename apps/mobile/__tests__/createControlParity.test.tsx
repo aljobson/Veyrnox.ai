@@ -7,6 +7,7 @@ import controls from './fixtures/createControls.json';
 import { MusicModeSwitch } from '../src/components/music/MusicModeSwitch';
 import { PromptBox } from '../src/components/create/PromptBox';
 import { CREATE_LOOK } from '../src/components/create/createLook';
+import { JOURNEY_STEPS } from '../src/lib/createJourney';
 import { t } from '../src/lib/i18n';
 
 // The app half of the shared list. The website half is tests/createControlParity.test.mjs in the repository root.
@@ -39,6 +40,17 @@ test('the box has the website\'s corners', async () => {
     const root = await draw(<PromptBox accessibilityLabel="box" value="" onChangeText={() => {}} />);
     expect(root.container.queryAll(n => RN.StyleSheet.flatten(n.props.style)?.borderRadius === controls.boxRadius).length).toBeGreaterThan(0);
     await act(async () => root.unmount());
+});
+
+test('the Image and Video form has the website\'s chips, icons, steps and place for the shape hint', () => {
+    const form = read('components/create/CreateForm.tsx');
+    const row = form.slice(form.indexOf('<OptionChipRow'), form.indexOf('</OptionChipRow>'));
+    const at = (icon: string) => { const found = row.indexOf(`icon="${icon}"`); expect(found).toBeGreaterThan(-1); return found; };
+    const order = controls.form.chips.map(chip => at(chip.app));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(row.indexOf('<SmartCutShapeHint')).toBeGreaterThan(at('timer'));
+    expect(row.indexOf('<SmartCutShapeHint')).toBeLessThan(at('expand'));
+    expect([...JOURNEY_STEPS]).toEqual(controls.form.steps);
 });
 
 test('every Create screen uses the one box and the one option chip, and none builds its own', () => {

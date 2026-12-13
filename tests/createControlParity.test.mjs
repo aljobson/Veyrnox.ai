@@ -26,6 +26,17 @@ test('the website box still has the corners in the shared list', () => {
   assert.match(read('app/veyrnox/_components/create/PromptBox.js'), /rounded-2xl/);
 });
 
+test('the Image and Video form on the website matches the shared list', () => {
+  const chips = read('app/veyrnox/app/create/CreateChips.js');
+  const NAMES = { models: 'model' };
+  const found = [...chips.matchAll(/<(?:ChipSelect|CreateControlMenu) assistantTarget="create\.(\w+)"[\s\S]*?icon="(\w+)"/g)].map(([, id, web]) => ({ id: NAMES[id] ?? id, web }));
+  assert.deepEqual(found, controls.form.chips.map(({ id, web }) => ({ id, web })), `update ${LIST}`);
+  const hint = chips.indexOf('<SmartCutShapeHint actor');
+  assert.ok(hint > chips.indexOf(`create.${controls.form.shapeHintAfter}"`) && hint < chips.indexOf('create.aspect"'), `update ${LIST}`);
+  const steps = [...read('app/veyrnox/_lib/createJourney.js').matchAll(/\{ id: '(\w+)' \}/g)].map(([, id]) => id);
+  assert.deepEqual(steps, controls.form.steps, `update ${LIST}`);
+});
+
 test('every known gap names the slice that closes it', () => {
   for (const row of controls.song.lyricsChips) assert.match(row.pending, /^S\d$/);
 });

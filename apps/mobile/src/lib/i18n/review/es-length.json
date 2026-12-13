@@ -5554,5 +5554,17 @@
     "english": "Image motion",
     "translation": "Movimiento de imagen",
     "ratio": 1.67
+  },
+  {
+    "id": "app.create.journey.inputsHelp",
+    "english": "Add required media",
+    "translation": "Añade los archivos necesarios",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.create.journey.createHelp",
+    "english": "Start and track",
+    "translation": "Inicia y sigue el proceso",
+    "ratio": 1.67
   }
 ]

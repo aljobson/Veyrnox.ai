@@ -5586,9 +5586,21 @@
     "ratio": 1.67
   },
   {
+    "id": "app.create.fixedOutput",
+    "english": "FIXED OUTPUT",
+    "translation": "ФИКСИРОВАННЫЙ РЕЗУЛЬТАТ",
+    "ratio": 1.92
+  },
+  {
     "id": "public.library.image",
     "english": "image",
     "translation": "изображение",
     "ratio": 2.2
+  },
+  {
+    "id": "app.create.action.transform",
+    "english": "Transform image",
+    "translation": "Преобразовать изображение",
+    "ratio": 1.67
   }
 ]

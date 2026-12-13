@@ -4,13 +4,16 @@ import { OptionChip, OptionChipRow } from './OptionChip';
 import { CreateOptionSheets } from './CreateOptionSheets';
 import { CreateResultPlaceholder } from './CreateResultPlaceholder';
 import { CreateTypeTabs, type CreateType } from './CreateTypeTabs';
+import { CreateAction } from './CreateAction';
+import { CreateJourneyRail, CreateReadiness } from './CreateJourney';
+import { createActionKey, inputBlockers, journeyStep } from '../../lib/createJourney';
 import type { CreateEntry } from './createEntry';
 import { entryOf, useCreateTabReturn, type CreateHost } from './createHost';
 import { AttachSheet, SourceTiles } from './AttachSheet';
 import { ComposerStatus } from './ComposerStatus';
 import { useIsOffline } from '../OfflineBanner';
 import { readAccountDestinationAspect } from '../../lib/firstProfileStore';
-import { useOwnerProofCreate } from '../../lib/useOwnerProofCreate'; import { SmartCutShapeSession } from './SmartCutShapeHint';
+import { useOwnerProofCreate } from '../../lib/useOwnerProofCreate'; import { SmartCutShapeHint, SmartCutShapeSession } from './SmartCutShapeHint';
 import { useTemplateContract } from '../../lib/useTemplateContract'; import { internalModelId } from '../../lib/publicModelIds';
 import { phonePhotoHints } from '../../lib/templatePhotoHintText'; import { templatePhotosUnavailable, templateRouteContract, templateBoundPrompt, fidelityBlocked, fidelityTemplateId } from '../../lib/templateFidelity';
 import { fetchSwapScene, swapSceneModel, type SwapScene } from '../../lib/swapScenes';
@@ -53,7 +56,7 @@ import { isFormType } from '../../lib/createType';
 import { useScreenFront } from '../../lib/useScreenFront';
 import { firstRunEnabled, captureSignupDecision, retireSignupDraft } from '../../lib/signupDraft';
 import { clearDraft, connectDraftAccount } from '../../lib/createDraftStore';
-import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, starterModel, voiceIsMissing } from '../../lib/createOptions';
+import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, starterModel, takesImageCount, voiceIsMissing } from '../../lib/createOptions';
 import { loadVibe } from '../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../lib/creatorTaste';
 import { TemplatePromptReady } from '../templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../lib/templateHandoff';
@@ -114,7 +117,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const [publicCatalog, setCatalog] = useState<CatalogModel[]>([]); const { catalog, model, unsupportedProofSource, removeProofImage } = useOwnerProofCreate({ publicCatalog, publicModel, swapScene, accountEpoch, references, startFile, setReferences, setStartFile, setError }); const frame = useFrameChoice(model?.id);
     const [results, setResults] = useState<ResultBatch | null>(null);
     const [complete, setComplete] = useState(false);
-    const [settled, setSettled] = useState(0);
+    const [settled, setSettled] = useState(0); const [failedBatch, setFailedBatch] = useState<number | null>(null);
     const [sheet, setSheet] = useState<string | null>(null); const [sourceSlot, setSourceSlot] = useState<string | null>(null);
     const [attaching, setAttaching] = useState(false);
     const [confirmed, setConfirmed] = useState(0);
@@ -124,7 +127,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const balance = useBalance();
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
-    const { unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft, turn, resaveDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices, front);
+    const { saved, forgetSaved, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft, turn, resaveDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices, front);
+    useEffect(() => { if (complete) forgetSaved(); }, [complete, forgetSaved]); // sent: the draft is gone from the phone
     useEffect(() => {
         const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); if (firstRunEnabled()) setOpts(value => ({ ...value, aspect: null })); unsaved.current = null; draftReady.current = false; };
         const unsubscribe = subscribeCacheUser(clear);
@@ -322,7 +326,11 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const matchingRetry = retry.current?.signature === signature ? retry.current : null;
     // Only an unchanged request retains its confirmed items and retry price.
     const quote = matchingRetry?.quote ?? pending.current.snapshot(request, n, matchingRetry?.unit ?? unit, freeLeft);
-    const price = quote.total, stillNeeded = missingRequiredSlots(model, references, !!startFile);
+    const price = quote.total;
+    const media = (slot: SlotName) => slots.some(s => s.slot === slot && s.required);
+    const action = t(createActionKey(kindOf(model.modality), media('image'), media('video'), n), { count: String(n) });
+    const missingPrompt = promptRequired(model) && !text.trim(), missingFiles = (!!boundCount && references.length !== boundCount) || (!!swapScene && references.length !== swapScene.people);
+    const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
         if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
@@ -381,17 +389,17 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     }
     const generation = batch.current;
     const owner = getCacheUser();
-    const resultSettled = () => { if (generation !== batch.current) return; setSettled(count => count + 1); void refreshBalance(api, owner, () => generation === batch.current, balanceSeq); };
+    const resultSettled = (state: 'succeeded' | 'failed') => { if (generation !== batch.current) return; setSettled(count => count + 1); if (state === 'failed') setFailedBatch(generation); void refreshBalance(api, owner, () => generation === batch.current, balanceSeq); };
     const inProgress = complete && settled < (results?.ids.length ?? 0);
     const payable = quote.payable ?? price;
     const missing = complete ? 0 : shortfall(balance, payable);
     const disabled = busy || waiting || inProgress || (!complete && (unsupportedProofSource || freeLoading || (!ready && !matchingRetry) || missing > 0));
     // A swap scene, a Tools recipe or a bound template is made for one model; anywhere else the model row opens the picker.
     const choices = modelChoices(catalog, model, references.length > 0), changeModel = choices.length > 1 && !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && !busy && !waiting ? modelSwitch.open : undefined;
-    const needKey = complete || busy || waiting || inProgress || missing > 0 ? null : missingNeedKey(model, references, !!startFile, promptRequired(model) && !text.trim());
+    const needKey = complete || busy || waiting || inProgress || missing > 0 ? null : missingNeedKey(model, references, !!startFile, missingPrompt);
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
-    const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate')}. ${costLine(price, n, freeLeft, unit)}`;
+    const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${action}. ${costLine(price, n, freeLeft, unit)}`;
     const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => ({ key: s.slot, label: s.label, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
                             <SourcePicker
                                 key={s.slot}
@@ -410,7 +418,10 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                             /></View> }));
     // Generated sound takes clips up to 8 seconds; a longer Faceless Reel run says so before it is made (web parity).
     const soundPassTooLong = facelessSoundRun && !results && duration !== null && duration > 8;
-    const footer = <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />;
+    const step = journeyStep({ missingPrompt, blocked: !!blockers.length, working: busy || inProgress, failed: !!results && failedBatch === generation, finished: complete && !inProgress });
+    const footer = <CreateAction refund={price !== 0} action={{ accessibilityRole: 'button', accessibilityLabel: rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel),
+        accessibilityHint: needText ? rawText(needText) : undefined, accessibilityState: { busy: busy || inProgress, disabled }, disabled, loading: busy || inProgress, onPress: complete ? newGeneration : generate,
+        label: inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : rawText(`${action} · ${price === 0 ? t('library.costFree') : t('app.create.cost', { count: String(price) })}`) }} />;
     // Made for one model or one template: there is no other type to switch to. The question gives way as soon as the person writes.
     const typed = !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && isFormType(kindOf(model.modality));
     const question = !prompt.trim() && !results ? host?.question : null;
@@ -422,15 +433,17 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>}>
             {typed ? <CreateTypeTabs value={isVideo ? 'video' : 'image'} onChange={openType} disabled={busy || waiting} /> : null}
+            <CreateJourneyRail step={step} />
             {results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : null}
             {boundCount && !photosUnavailable ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : null}
             {sourceItems.length > 0 && <SourceTiles items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}
             {text_ ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
                             value={prompt}
                             onChangeText={value => editDraft(() => setPrompt(value))}
-                            placeholder={t(PLACEHOLDER[text_.key] ?? (speech ? 'form.describeSpeech' : isSoundPass(model) ? 'form.describeSoundPass' : promptRequired(model) ? 'form.describeCreate' : isVideo ? 'form.describeMotion' : kindOf(model.modality) === 'audio' ? 'form.describeSound' : 'form.describeChange'))}
+                            placeholder={t(PLACEHOLDER[text_.key] ?? (speech ? 'form.describeSpeech' : isSoundPass(model) ? 'form.describeSoundPass' : promptRequired(model) ? (kindOf(model.modality) === 'audio' ? 'form.describeCreate' : 'mobile.describe') : isVideo ? 'form.describeMotion' : kindOf(model.modality) === 'audio' ? 'form.describeSound' : 'form.describeChange'))}
                             placeholderTextColor={styles.mutedInk.color}
                             accessibilityLabel={rawText(text_.key === 'topic' ? t('form.topic') : speech ? t('create.workspace.script') : t('mobile.prompt'))}
+                            saved={saved && !results ? t('create.workspace.saved') : undefined}
                             counter={`${text.length}/${text_.max}`} onAttach={() => { setSourceSlot(null); setSheet('attach'); }}
                             onEnhance={() => router.push(skillPromptHref('prompt-writer', prompt, model.id))} onTemplates={template || results ? undefined : () => router.push('/create/presets')}
                         /> : null}
@@ -439,8 +452,10 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 <OptionChip icon="cube" setting={t('create.model')} value={modelLabel} onPress={changeModel} />
                 {/* No prompt box (hidden template prompt, or a model without text) means no paperclip: attaching stays one chip away. */}
                 {(!text_ || templatePromptHidden) && !swapScene && !boundCount && sourceItems.length === 0 ? <OptionChip icon="paperclip" setting={t('create.workspace.references')} onPress={() => { setSourceSlot(null); setSheet('attach'); }} /> : null}
-                {options.aspects.length > 0 || frame.node ? <OptionChip icon="expand" setting={t('opt.aspect')} value={opts.aspect || frame.value || t('create.frameOriginal')} onPress={() => setSheet('aspect')} /> : null}
                 {isVideo && model.durations.length > 1 && <OptionChip icon="timer" setting={t('chat.make.length')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
+                <SmartCutShapeHint api={api} video={isVideo} options={options.aspects} value={opts.aspect} onChange={aspect => editDraft(() => setOpts(value => ({ ...value, aspect })))} />
+                {options.aspects.length > 0 || frame.node ? <OptionChip icon="expand" setting={t('opt.aspect')} value={opts.aspect || frame.value || t('create.frameOriginal')} onPress={() => setSheet('aspect')} /> : null}
+                {takesImageCount(model) ? <OptionChip icon="gridFour" setting={t('opt.count')} value={`×${n}`} onPress={() => setSheet('count')} /> : null}
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
             {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
@@ -463,15 +478,15 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 contract && !boundCount ? { text: t(contract.photoGuidance) } : null,
                 startId && takesStartImage ? { text: startProblem ?? t('oddlings.animate.startNote') } : null,
                 restored ? { text: t('opt.draftRestored'), action: <Button variant="tertiary" label={t('opt.draftClear')} onPress={discardDraft} /> } : null,
-                needText ? { text: needText, testID: 'create-needs' } : null,
                 expectedMinutes ? { text: t('create.expectedVideo', { minutes: String(expectedMinutes) }), testID: 'create-expected' } : null,
             ]} />
+            <CreateReadiness blockers={blockers} />
             {/* A partial batch retries only what is unfinished: the most it can cost stays visible beside any error. */}
             {!complete && results ? <Text variant="caption" tone="secondary">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text> : null}
             {!complete && results ? <Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /> : null}
             {question}
             <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} onClose={modelSwitch.close} onPick={switchTo} />
-            <CreateOptionSheets open={sheet} onClose={() => setSheet(null)} api={api} model={model} catalog={catalog} video={isVideo} frame={frame.node} choices={{ options, resolution, audio, tier }} unit={unit} receipt={firstRunEnabled()}
+            <CreateOptionSheets open={sheet} onClose={() => setSheet(null)} model={model} catalog={catalog} frame={frame.node} choices={{ options, resolution, audio, tier }} unit={unit} receipt={firstRunEnabled()}
                 opts={opts} onOpts={value => editDraft(() => setOpts(value))} duration={duration} onDuration={value => editDraft(() => setDuration(value))} prompt={prompt} onModel={switchTo}
                 character={takesCharacter ? { on: characterOn, picks: character, onToggle: value => editDraft(() => setCharacterOn(value)), onChange: value => editDraft(() => setCharacter(value)) } : null}
                 camera={takesCamera ? { on: cameraOn, value: cinema, onToggle: value => editDraft(() => setCameraOn(value)), onChange: value => editDraft(() => setCinema(value)) } : null} />

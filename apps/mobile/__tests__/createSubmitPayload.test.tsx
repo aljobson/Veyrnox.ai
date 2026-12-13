@@ -6,6 +6,7 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
+import { isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(20000);
 
@@ -38,7 +39,7 @@ const press = async (match: (label: string) => boolean) => { const node = button
 const open = async (modelId: string) => { mockParams = { modelId }; await act(async () => root.render(<Create />)); };
 const type = async (value: string) => { await act(async () => all().find(n => n.props.accessibilityLabel === t('mobile.prompt') && n.props.onChangeText)!.props.onChangeText(value)); };
 const shape = async (value: string) => { await press(label => label.startsWith(`${t('opt.aspect')}: `)); await press(label => label === value || label.startsWith(`${value},`) || label.startsWith(`${value} `)); };
-const generate = () => press(label => label.startsWith(t('slip.generate')) || label.startsWith(t('opt.generateCount', { count: '3' })));
+const generate = () => press(isCreateButton);
 const paid = () => mockRequest.mock.calls.filter(([path, init]) => path === '/api/v1/generations' && init?.method === 'POST');
 const bodies = () => paid().map(([, init]) => JSON.parse(init.body));
 const KEY = /^key-\d+$/;
@@ -59,7 +60,7 @@ test('one picture sends one request with the typed words, shape and confirmed pr
 
 test('three pictures send three requests, each with its own key and its own price', async () => {
     await open('nano-banana'); await type('A red kite over the sea'); await shape('1:1');
-    await press(label => label === t('create.composer.more')); await press(label => label === '3');
+    await press(label => label === `${t('opt.count')}: ×1`); await press(label => label === '3');
     await generate();
     const sent = bodies();
     const one = { model_id: 'nano-banana', idempotency_key: expect.stringMatching(KEY), confirmed_credits: 5, max_charge_credits: 5, inputs: { aspect_ratio: '1:1', prompt: 'A red kite over the sea' }, references: [] };

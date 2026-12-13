@@ -8,6 +8,7 @@ import { createCache, createMemoryStorage, POLICIES } from '../src/lib/cache';
 import { readCreateType } from '../src/lib/createType';
 import { fetchCatalog, fetchCatalogCached, type CatalogModel } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
+import { isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(30000);
 
@@ -69,7 +70,7 @@ const move = async (page: boolean) => { await act(async () => { mockFocused = pa
 const openPage = (modelId: string) => { mockParams = { modelId }; return move(true); };
 const closePage = () => move(false);
 const signIn = async (user: string, storage = createMemoryStorage()) => { await bindCacheUser(user, createCache(storage), storage, createMemoryStorage()); };
-const priceButton = () => control(text => text.startsWith(`${t('slip.generate')}. `));
+const priceButton = () => control(isCreateButton);
 
 beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
