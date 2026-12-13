@@ -46,6 +46,9 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
         if (disabled) setPressed(false);
     }, [disabled]);
 
+    // Reanimated's wrapper drops a style function, and every style in it with it. Resolve it here.
+    const ownStyle = typeof style === 'function' ? style({ pressed: pressed && !disabled }) : style;
+
     const motionStyle: AnimatedStyle<ViewStyle> = motion === 'none' ? {} : {
         ...(pressed && !disabled ? { opacity: pressedOpacity } : {}),
         ...(pressed && !disabled && canMove ? { transform: [{ scale: pressedScale }] } : {}),
@@ -67,12 +70,7 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
                 setPressed(false);
                 onPressOut?.(event);
             }}
-            style={typeof style === 'function'
-                ? (state: PressableStateCallbackType) => {
-                    const resolvedStyle = style(state);
-                    return [...(Array.isArray(resolvedStyle) ? resolvedStyle : [resolvedStyle]), motionStyle];
-                }
-                : [...(Array.isArray(style) ? style : [style]), motionStyle]}
+            style={[...(Array.isArray(ownStyle) ? ownStyle : [ownStyle]), motionStyle]}
         />
     );
 });
