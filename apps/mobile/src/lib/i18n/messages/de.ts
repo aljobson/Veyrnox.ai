@@ -804,6 +804,11 @@ const de = {
     'tools.guided.videoEnhancer.blurb': 'Öffne einen kurzen Clip im Editor für Farbe, Timing und Finish.',
     'tools.guided.videoEnhancer.needs': 'ein kurzes Video',
     'tools.guided.livePrice': 'AKTUELLER PREIS IM TOOL',
+    'app.create.goal.label': 'Erstellungsziel',
+    'public.library.image': 'Bild',
+    'public.library.video': 'Video',
+    'app.create.workflow.musicVideo.label': 'KI-Musikvideo erstellen',
+    'app.create.workflow.song.label': 'Song erstellen',
 } as const;
 
 export default de;

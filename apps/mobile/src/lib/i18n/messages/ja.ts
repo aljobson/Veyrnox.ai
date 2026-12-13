@@ -804,6 +804,11 @@ const ja = {
     'tools.guided.videoEnhancer.blurb': '短いクリップをエディターで開き、色、タイミング、仕上げを調整します。',
     'tools.guided.videoEnhancer.needs': '短い動画',
     'tools.guided.livePrice': '現在の価格はツール内',
+    'app.create.goal.label': '作成の目的',
+    'public.library.image': '画像',
+    'public.library.video': '動画',
+    'app.create.workflow.musicVideo.label': 'AIミュージックビデオを作成',
+    'app.create.workflow.song.label': '曲を作成',
 } as const;
 
 export default ja;

@@ -800,5 +800,10 @@
   "tools.guided.videoEnhancer.title",
   "tools.guided.videoEnhancer.blurb",
   "tools.guided.videoEnhancer.needs",
-  "tools.guided.livePrice"
+  "tools.guided.livePrice",
+  "app.create.goal.label",
+  "public.library.image",
+  "public.library.video",
+  "app.create.workflow.musicVideo.label",
+  "app.create.workflow.song.label"
 ]

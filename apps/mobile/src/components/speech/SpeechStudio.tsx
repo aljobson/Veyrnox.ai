@@ -119,9 +119,9 @@ export function SpeechStudio({ reopen, retired = false }: { reopen?: string | st
             <Button label={t('speech.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
             <PromptBox accessibilityLabel={t('speech.script')} value={script} onChangeText={editScript} maxLength={Math.max(contract.scriptLimit, script.length)}
                 editable={!busy && !restored.loading} counter={t('speech.counter', { count: script.length, max: contract.scriptLimit })}
-                enhanceLabel={t('speech.examples')} onEnhance={() => setSheet('examples')} />
+                enhanceLabel={t('speech.examples')} enhanceIcon="magicWand" onEnhance={() => setSheet('examples')} />
             <OptionChipRow>
-                {availableModels.length > 1 && <OptionChip icon="cpu" setting={t('create.model')} value={model.name} onPress={() => setSheet('model')} />}
+                {availableModels.length > 1 && <OptionChip icon="cube" setting={t('create.model')} value={model.name} onPress={() => setSheet('model')} />}
                 <OptionChip icon="microphone" setting={t('speech.voice')} value={contract.voices.find(voice => voice.id === settings.voice)?.label ?? t('speech.voice')} onPress={() => setSheet('voice')} />
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>

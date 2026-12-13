@@ -49,3 +49,5 @@ Result-screen icons: play-fill and pause-fill (Phosphor fill weight 2.1.1) for t
 Instrument picker additions: speaker-hifi, waves, wave-sawtooth, megaphone-simple, music-note-simple (Phosphor regular 2.1.1, same white 96 × 96 render with rsvg-convert, from the locally cached package).
 Smart Cut feedback: thumbs-down (Phosphor regular 2.1.1, same render steps).
 Stepper minus: minus (Phosphor regular 2.1.1, same render steps), so the minus matches the plain plus beside it.
+
+Create screens: timer, grid-four and text-align-left (named `textLines`), Phosphor regular 2.1.1, drawn from the same paths as the website (`app/veyrnox/_components/phosphorIcons.mjs`), same render steps.

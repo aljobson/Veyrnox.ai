@@ -32,7 +32,7 @@ const mount = async () => { await act(async () => root.render(<MusicCreate />));
 const remount = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
 // One-screen layout: settings live in bottom sheets opened from chips labelled "<Setting>: <value>".
 const SHEET = { model: t('create.model'), vocals: t('music.about.vocals'), duration: t('music.create.suno.duration'),
-    custom: t('modelPage.fact.mode'), more: t('create.composer.more') };
+    more: t('create.composer.more') };
 const openSheet = async (setting: string) => {
     const chip = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function'
         && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(n.props.accessibilityLabel ?? '')))[0];
@@ -42,12 +42,9 @@ const inScroll = (node: { type: unknown; parent: unknown }) => {
     for (let n = node as { type: unknown; parent: unknown } | null; n; n = n.parent as typeof n) if (/ScrollView/.test(String(n.type))) return true;
     return false;
 };
-const mode = async (value: string) => {
-    await openSheet(SHEET.custom);
-    const label = value === 'simple' ? 'music.create.moreOptions.hide' : 'music.create.moreOptions.show';
-    const toggle = root.container.queryAll(n => n.props.accessibilityLabel === t(label) && typeof n.props.onClick === 'function')[0];
-    await act(async () => toggle.props.onClick({ nativeEvent: {} }));
-};
+const modeTab = (value: string) => root.container.queryAll(n => n.props.accessibilityRole === 'tab'
+    && n.props.accessibilityLabel === t(value === 'simple' ? 'music.create.describe' : 'music.create.lyrics') && typeof n.props.onClick === 'function')[0];
+const mode = async (value: string) => { await act(async () => modeTab(value).props.onClick({ nativeEvent: {} })); };
 const customVocal = async () => {
     await mode('custom');
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);

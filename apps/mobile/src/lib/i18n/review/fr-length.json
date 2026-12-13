@@ -5730,12 +5730,6 @@
     "ratio": 1.79
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Personnalisé",
-    "ratio": 2
-  },
-  {
     "id": "music.create.draftRestored",
     "english": "Restored your saved lyrics draft.",
     "translation": "Votre brouillon de paroles enregistré a été restauré.",

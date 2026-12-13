@@ -91,8 +91,6 @@ export default {
     'music.writeError': 'Could not save this change. Please try again.',
 
     "music.create.title": "Create music",
-    "music.create.simple": "Simple",
-    "music.create.custom": "Custom",
     "music.create.prompt": "Describe your music",
     "music.create.inspiration.title": "Inspire from your media",
     "music.create.inspiration.body": "Choose your audio or an image, then review an original music brief before applying it. Images are redrawn without location metadata before upload.",
@@ -114,8 +112,6 @@ export default {
     "music.create.songTitle": "Song title",
     "music.create.styles": "Styles",
     "music.create.describe": "Describe",
-    "music.create.moreOptions.show": "Add lyrics or advanced customisation",
-    "music.create.moreOptions.hide": "Hide lyrics and advanced customisation",
     "music.create.draftRestored": "Restored your saved lyrics draft.",
     "music.create.startFresh": "Start fresh",
     "music.draft.saving": "Saving…",

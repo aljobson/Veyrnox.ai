@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// The website half of the shared list. When this fails, the website's Create controls changed: update
+// apps/mobile/__tests__/fixtures/createControls.json, and the app's half then says what the app still lacks.
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const LIST = 'apps/mobile/__tests__/fixtures/createControls.json';
+const controls = JSON.parse(read(LIST));
+
+test('the Song switch on the website matches the shared list', () => {
+  const icons = Object.fromEntries([...read('app/veyrnox/_components/music/MusicCreateIcon.jsx').matchAll(/(\w+): '(\w+)'/g)].map(([, name, icon]) => [name, icon]));
+  const sides = [...read('app/veyrnox/_components/music/MusicCreationModeTabs.jsx').matchAll(/\{ value: '(\w+)', label: '([^']+)', icon: '(\w+)' \}/g)]
+    .map(([, value, label, icon]) => ({ value, label, web: icons[icon] ?? icon }));
+  assert.deepEqual(sides, controls.song.modeSwitch.map(({ value, label, web }) => ({ value, label, web })), `update ${LIST}`);
+});
+
+test('the Song page on the website has the title in the shared list', () => {
+  for (const file of ['MusicServerStudio.jsx', 'MusicCreateStudio.jsx'])
+    assert.match(read(`app/veyrnox/_components/music/${file}`), new RegExp(`<h1[^>]*>${controls.song.title}</h1>`), `update ${LIST}`);
+});
+
+test('the website box still has the corners in the shared list', () => {
+  const [, rem] = read('app/globals.css').match(/--radius-2xl:\s*([\d.]+)rem/) ?? [];
+  assert.equal(Number(rem) * 16, controls.boxRadius, `update ${LIST}`);
+  assert.match(read('app/veyrnox/_components/create/PromptBox.js'), /rounded-2xl/);
+});
+
+test('every known gap names the slice that closes it', () => {
+  for (const row of controls.song.lyricsChips) assert.match(row.pending, /^S\d$/);
+});

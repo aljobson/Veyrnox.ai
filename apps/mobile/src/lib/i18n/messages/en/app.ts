@@ -608,4 +608,7 @@ export default {
     'app.music.video.publish.title': 'Keep it private or choose to post it.',
     'app.music.video.publish.help': 'Nothing appears in AI Social Streaming until you opt in and complete the creator review flow.',
     'app.music.video.publish.action': 'Post to AI Social Streaming',
+    'app.create.goal.label': 'Creation goal',
+    'app.create.workflow.musicVideo.label': 'Make an AI Music Video',
+    'app.create.workflow.song.label': 'Make a Song',
 } as const;

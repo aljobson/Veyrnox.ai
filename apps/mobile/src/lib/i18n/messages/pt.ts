@@ -804,6 +804,11 @@ const pt = {
     'tools.guided.videoEnhancer.blurb': 'Leve um vídeo curto para o editor para ajustar cor, tempo e acabamento.',
     'tools.guided.videoEnhancer.needs': 'um vídeo curto',
     'tools.guided.livePrice': 'PREÇO ATUAL NO INTERIOR',
+    'app.create.goal.label': 'Objetivo da criação',
+    'public.library.image': 'imagem',
+    'public.library.video': 'vídeo',
+    'app.create.workflow.musicVideo.label': 'Criar um videoclipe com IA',
+    'app.create.workflow.song.label': 'Criar uma música',
 } as const;
 
 export default pt;

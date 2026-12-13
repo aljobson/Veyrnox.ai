@@ -3816,12 +3816,6 @@
     "ratio": 1.64
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Individuell",
-    "ratio": 1.83
-  },
-  {
     "id": "music.create.draftRestored",
     "english": "Restored your saved lyrics draft.",
     "translation": "Dein gespeicherter Songtext-Entwurf wurde wiederhergestellt.",

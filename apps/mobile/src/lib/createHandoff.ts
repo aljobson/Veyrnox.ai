@@ -62,4 +62,4 @@ export function createHandoff(model: CatalogModel, carry: Readonly<Record<string
         adjusted: accepted.adjusted + skipped, followup: previous?.followup ?? (carry.followup === 'generated-sound' ? carry.followup : undefined) });
     return { pathname: '/create/[modelId]' as const, params: { ...normalizeTemplateCarry(carry, carry.modelId || previous?.modelId || model.id), modelId: model.id, recipe, sourceHandoff, ...(switched ? { switched: '1' } : {}) } };
 }
-export const skillPromptHref = (skill: string, prompt: string, modelId: string) => ({ pathname: '/chat/skills' as const, params: { skill, prompt, modelId } });
+export const skillPromptHref = (skill: string, prompt: string, modelId?: string) => ({ pathname: '/chat/skills' as const, params: { skill, prompt, ...(modelId ? { modelId } : {}) } });

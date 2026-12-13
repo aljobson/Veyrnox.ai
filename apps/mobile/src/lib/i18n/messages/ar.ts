@@ -804,6 +804,11 @@ const ar = {
     'tools.guided.videoEnhancer.blurb': 'افتح مقطعًا قصيرًا في المحرر لضبط اللون والتوقيت واللمسات الأخيرة.',
     'tools.guided.videoEnhancer.needs': 'فيديو قصير',
     'tools.guided.livePrice': 'السعر الحالي بالداخل',
+    'app.create.goal.label': 'هدف الإنشاء',
+    'public.library.image': 'صورة',
+    'public.library.video': 'فيديو',
+    'app.create.workflow.musicVideo.label': 'إنشاء فيديو موسيقي بالذكاء الاصطناعي',
+    'app.create.workflow.song.label': 'إنشاء أغنية',
 } as const;
 
 export default ar;

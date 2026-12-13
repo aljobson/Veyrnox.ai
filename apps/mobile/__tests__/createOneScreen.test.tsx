@@ -116,21 +116,24 @@ test('the Duration sheet lists each length with its catalog figure', async () =>
     expect(texts()).toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
 });
 
-test('icon buttons have a label and draw their icon at 22 pt', async () => {
+test('icon buttons have a label and draw their icon at 20 pt, chip arrows at 16', async () => {
     await open('edit');
     const attach = button(label => label === t('create.workspace.references'));
     const enhance = button(label => label === t('create.workspace.promptWriter'));
-    for (const [node, icon] of [[attach, 'icon:paperclip'], [enhance, 'icon:magicWand']] as const) {
+    for (const [node, icon] of [[attach, 'icon:paperclip'], [enhance, 'icon:sparkle']] as const) {
         expect(node).toBeDefined();
         expect(String(node!.props.accessibilityLabel).trim()).not.toBe('');
         const [drawn] = node!.queryAll(n => n.props.testID === icon);
         expect(drawn).toBeDefined();
-        expect(RN.StyleSheet.flatten(drawn.props.style)).toMatchObject({ width: 22, height: 22 });
+        expect(RN.StyleSheet.flatten(drawn.props.style)).toMatchObject({ width: 20, height: 20 });
     }
     const [row] = byTestID('create-option-chips');
     const icons = row.queryAll(n => String(n.props.testID).startsWith('icon:'));
     expect(icons.length).toBeGreaterThan(0);
-    for (const icon of icons) expect(RN.StyleSheet.flatten(icon.props.style)).toMatchObject({ width: 22, height: 22 });
+    for (const icon of icons) {
+        const size = icon.props.testID === 'icon:caretDown' ? 16 : 20;
+        expect(RN.StyleSheet.flatten(icon.props.style)).toMatchObject({ width: size, height: size });
+    }
 });
 
 test('the status line is absent with nothing to say and appears once with an error', async () => {

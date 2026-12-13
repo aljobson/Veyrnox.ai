@@ -1,0 +1,17 @@
+{
+  "about": "The controls of the four Create options, in the website's order, with the website's icon and the app's icon. Read by tests/createControlParity.test.mjs (website half) and apps/mobile/__tests__/createControlParity.test.tsx (app half). When the website gains, loses or moves a control, change this list first, then the app, or write a reason and a slice here. A row marked pending is a known gap.",
+  "boxRadius": 24,
+  "song": {
+    "title": "Make a Song",
+    "modeSwitch": [
+      { "value": "simple", "label": "Describe", "web": "article", "app": "article" },
+      { "value": "custom", "label": "Lyrics", "web": "textLines", "app": "textLines" }
+    ],
+    "lyricsChips": [
+      { "label": "Vocals", "web": "microphone", "pending": "S3" },
+      { "label": "Length", "web": "timer", "pending": "S3" },
+      { "label": "Model version", "web": "sparkle", "pending": "S3" },
+      { "label": "Style", "web": "sliders", "pending": "S3" }
+    ]
+  }
+}

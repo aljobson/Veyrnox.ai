@@ -1,6 +1,7 @@
 import { HeaderCredits } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip';
+import { MusicModeSwitch } from '../../../components/music/MusicModeSwitch';
 import { OptionSheet } from '../../../components/create/OptionSheet';
 import { ComposerStatus } from '../../../components/create/ComposerStatus';
 import { useEffect, useRef, useState } from 'react';
@@ -163,10 +164,9 @@ export default function MusicCreate() {
         setDirection(EMPTY_MUSIC_SMART_DIRECTION);
     };
     const advancedToggle = <OptionChipRow>
-        {e && e.models.filter(m => m.generation_modes.includes(input.mode)).length > 1 && <OptionChip icon="cpu" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} />}
+        {e && e.models.filter(m => m.generation_modes.includes(input.mode)).length > 1 && <OptionChip icon="cube" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} />}
         <OptionChip icon="microphone" setting={t('music.about.vocals')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')} onPress={() => setSheet('vocals')} />
-        {(!suno || describe.duration) && <OptionChip icon="hourglass" setting={t('music.create.suno.duration')} value={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
-        <OptionChip icon="penNib" setting={t('modelPage.fact.mode')} value={t(input.mode === 'custom' ? 'music.create.custom' : 'music.create.simple')} selected={input.mode === 'custom'} onPress={() => setSheet('mode')} />
+        {(!suno || describe.duration) && <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
         <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
     </OptionChipRow>;
     // Saved words never fill a new song silently: the screen says they were restored and offers a clean start.
@@ -197,12 +197,13 @@ export default function MusicCreate() {
     const lyricTools: MusicLyricTools | undefined = input.mode === 'custom' && !input.instrumental && state.draft && lyricLimit
         ? { editDisabled: lyricistOff, onEditSelection: (selection, request) => void openLyricAssistant(request, selection) } : undefined;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
-        <Stack.Screen options={{ title: t('music.create.title'), headerRight: () => <HeaderCredits /> }} />
+        <Stack.Screen options={{ title: t('app.create.workflow.song.label'), headerRight: () => <HeaderCredits /> }} />
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} />
                     : e && e.models.length === 0 ? <MusicNotice message={t('music.create.unavailable')} />
                         : e ? <>
+                        <MusicModeSwitch mode={input.mode} onChange={switchMode} />
                         {input.mode === 'simple' ? <>
                             <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={input.prompt}
                                 counter={t('music.create.counter', { count: input.prompt.length, max: suno && model ? modelCounterLimit(model, 'prompt') ?? 500 : 500 })}
@@ -261,11 +262,6 @@ export default function MusicCreate() {
                         <OptionSheet title={t('music.about.vocals')} visible={sheet === 'vocals'} onClose={() => setSheet(null)}>
                             {model?.controls.instrumental ? instrumentalRow(model.controls.instrumental === 'required') : null}
                             <MusicSmartDirectionControls only="voice" value={direction} onChange={updateDirection} voiceLocked={model?.controls.instrumental === 'required'} />
-                        </OptionSheet>
-                        <OptionSheet title={t('music.create.custom')} visible={sheet === 'mode'} onClose={() => setSheet(null)}>
-                            <Button variant="secondary" accessibilityRole="button" accessibilityState={{ expanded: input.mode === 'custom' }}
-                                label={t(input.mode === 'custom' ? 'music.create.moreOptions.hide' : 'music.create.moreOptions.show')}
-                                onPress={() => switchMode(input.mode === 'custom' ? 'simple' : 'custom')} />
                         </OptionSheet>
                         <OptionSheet title={t('music.create.suno.duration')} visible={sheet === 'duration'} onClose={() => setSheet(null)}>
                             {suno && model?.controls.duration_seconds ? <MusicSunoDuration value={input.duration} bounds={model.controls.duration_seconds}

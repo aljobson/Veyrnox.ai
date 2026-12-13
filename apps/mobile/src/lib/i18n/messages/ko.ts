@@ -804,6 +804,11 @@ const ko = {
     'tools.guided.videoEnhancer.blurb': '짧은 영상을 편집기로 가져와 색상, 타이밍과 마감을 조정해요.',
     'tools.guided.videoEnhancer.needs': '짧은 영상',
     'tools.guided.livePrice': '현재 가격은 도구 안에서',
+    'app.create.goal.label': '제작 목표',
+    'public.library.image': '이미지',
+    'public.library.video': '영상',
+    'app.create.workflow.musicVideo.label': 'AI 뮤직비디오 만들기',
+    'app.create.workflow.song.label': '노래 만들기',
 } as const;
 
 export default ko;

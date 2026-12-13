@@ -96,7 +96,7 @@ export default function AppLayout() {
                     <Stack.Screen name="legal/[doc]" options={{ title: t('label.Terms') }} />
                     <Stack.Screen name="model/[id]" options={{ title: t('mdl.title') }} />
                     <Stack.Screen name="model/compare" options={{ title: t('modelCompare.title') }} />
-                    <Stack.Screen name="music/create" options={{ title: t('music.create.title') }} />
+                    <Stack.Screen name="music/create" options={{ title: t('app.create.workflow.song.label') }} />
                     <Stack.Screen name="music/track/[slug]" options={{ title: t('musicPublic.track') }} />
                     <Stack.Screen name="music/creator/[handle]" options={{ title: t('musicPublic.creator') }} />
                     <Stack.Screen name="music/album/[slug]" options={{ title: t('musicAlbums.publicTitle') }} />

@@ -6,11 +6,13 @@ import type { MenuIcon } from '../../lib/menuIcons';
 import { MIN_TARGET } from '../../lib/a11y';
 import { rawText, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
+import { CREATE_LOOK } from './createLook';
 
-export function ComposerIconButton({ icon, label, onPress }: { icon: MenuIcon; label: string; onPress: () => void }) {
+export function ComposerIconButton({ icon, label, disabled = false, onPress }: { icon: MenuIcon; label: string; disabled?: boolean; onPress: () => void }) {
     const s = useThemedStyles(sheets);
-    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={() => { void playSelection(); onPress(); }} style={s.icon}>
-        <Icon name={icon} size={22} />
+    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }} disabled={disabled}
+        onPress={() => { void playSelection(); onPress(); }} style={[s.icon, disabled && s.disabled]}>
+        <Icon name={icon} size={CREATE_LOOK.icon} />
     </Pressable>;
 }
 export function OptionChipRow({ children }: { children: ReactNode }) {
@@ -18,11 +20,13 @@ export function OptionChipRow({ children }: { children: ReactNode }) {
     // Wraps onto a second line instead of scrolling sideways, so no chip is ever hidden past the screen edge.
     return <View testID="create-option-chips" style={s.row}>{children}</View>;
 }
-export function OptionChip({ icon, setting, value, onPress, disabled, selected }: {
-    icon: MenuIcon; setting: string; value?: string; onPress?: () => void; disabled?: boolean; selected?: boolean;
+/** `arrow={false}` is for Music Video, whose website chips have no arrow. A chip that opens nothing never has one. */
+export function OptionChip({ icon, setting, value, onPress, disabled, selected, arrow = true }: {
+    icon: MenuIcon; setting: string; value?: string; onPress?: () => void; disabled?: boolean; selected?: boolean; arrow?: boolean;
 }) {
     const s = useThemedStyles(sheets);
-    const content = <><Icon name={icon} size={22} tone={selected ? 'accent' : 'secondary'} /><Text variant="footnote" tone={selected ? 'accent' : 'secondary'} numberOfLines={1} style={s.label}>{value ?? setting}</Text></>;
+    const content = <><Icon name={icon} size={CREATE_LOOK.icon} tone={selected ? 'accent' : 'secondary'} /><Text variant="caption" tone={selected ? 'accent' : 'primary'} numberOfLines={1} style={s.label}>{value ?? setting}</Text>
+        {onPress && arrow ? <Icon name="caretDown" size={16} tone={selected ? 'accent' : 'secondary'} /> : null}</>;
     const label = rawText(value === undefined ? setting : `${setting}: ${value}`);
     if (!onPress) return <View accessibilityLabel={label} style={s.chip}>{content}</View>;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('create.composer.opensOptions')}
@@ -31,7 +35,7 @@ export function OptionChip({ icon, setting, value, onPress, disabled, selected }
 }
 const sheets = themedStyles(p => ({
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm, alignItems: 'center' },
-    chip: { minHeight: MIN_TARGET, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.md, borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
-    label: { flexShrink: 1 }, selected: { borderColor: p.accent }, disabled: { opacity: 0.5 },
+    chip: { minHeight: MIN_TARGET, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.md, borderRadius: CREATE_LOOK.pill, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
+    label: { flexShrink: 1 }, selected: { borderColor: p.accent }, disabled: { opacity: CREATE_LOOK.disabledOpacity },
     icon: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
 }));

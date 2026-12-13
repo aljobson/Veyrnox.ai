@@ -804,6 +804,11 @@ const ru = {
     'tools.guided.videoEnhancer.blurb': 'Откройте короткий ролик в редакторе для настройки цвета, времени и финальной обработки.',
     'tools.guided.videoEnhancer.needs': 'короткое видео',
     'tools.guided.livePrice': 'АКТУАЛЬНАЯ ЦЕНА ВНУТРИ',
+    'app.create.goal.label': 'Цель создания',
+    'public.library.image': 'изображение',
+    'public.library.video': 'видео',
+    'app.create.workflow.musicVideo.label': 'Создать музыкальное ИИ-видео',
+    'app.create.workflow.song.label': 'Создать песню',
 } as const;
 
 export default ru;

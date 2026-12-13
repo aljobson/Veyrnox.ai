@@ -804,6 +804,11 @@ const hi = {
     'tools.guided.videoEnhancer.blurb': 'रंग, टाइमिंग और फ़िनिश के लिए छोटा क्लिप एडिटर में खोलें।',
     'tools.guided.videoEnhancer.needs': 'एक छोटा वीडियो',
     'tools.guided.livePrice': 'मौजूदा कीमत अंदर',
+    'app.create.goal.label': 'रचना का लक्ष्य',
+    'public.library.image': 'चित्र',
+    'public.library.video': 'वीडियो',
+    'app.create.workflow.musicVideo.label': 'AI म्यूज़िक वीडियो बनाएँ',
+    'app.create.workflow.song.label': 'गाना बनाएँ',
 } as const;
 
 export default hi;

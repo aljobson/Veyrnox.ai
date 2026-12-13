@@ -3762,12 +3762,6 @@
     "ratio": 1.62
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Свой вариант",
-    "ratio": 2
-  },
-  {
     "id": "music.draft.saved",
     "english": "Saved",
     "translation": "Сохранено",
@@ -5590,5 +5584,11 @@
     "english": "Image motion",
     "translation": "Анимация изображения",
     "ratio": 1.67
+  },
+  {
+    "id": "public.library.image",
+    "english": "image",
+    "translation": "изображение",
+    "ratio": 2.2
   }
 ]

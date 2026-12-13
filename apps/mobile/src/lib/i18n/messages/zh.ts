@@ -804,6 +804,11 @@ const zh = {
     'tools.guided.videoEnhancer.blurb': '将短视频带入编辑器，调整色彩、节奏和最终效果。',
     'tools.guided.videoEnhancer.needs': '一段短视频',
     'tools.guided.livePrice': '工具内显示实时价格',
+    'app.create.goal.label': '创作目标',
+    'public.library.image': '图像',
+    'public.library.video': '视频',
+    'app.create.workflow.musicVideo.label': '制作 AI 音乐视频',
+    'app.create.workflow.song.label': '制作歌曲',
 } as const;
 
 export default zh;
