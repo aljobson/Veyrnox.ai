@@ -4,12 +4,12 @@ import { Button, Icon, Text } from '../components/ui';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, FlatList, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
 import { touchTarget } from '../lib/a11y';
 import { fetchTitlesPage, formatDuration, posterUrl, type CinemaTitle } from '../lib/cinema';
-import { t } from '../lib/i18n';
+import { getLocale, t } from '../lib/i18n';
 import { fetchPresets, presetPrice, type Preset } from '../lib/presets';
 import { colors } from '../theme';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -18,6 +18,8 @@ import { firstRunEnabled } from '../lib/signupDraft';
 import { reopenPreAuthOnboarding } from '../lib/preAuthOnboarding';
 import { captureIssue } from '../lib/crash';
 import { hasPrivatePromptToken } from '../lib/privateTemplate';
+import { useAnnouncement } from '../lib/useAnnouncement';
+import { differentSourceLanguage, previewSynopsisParts, TEMPLATE_CATALOG_SOURCE_LANGUAGE } from '../lib/previewContent';
 
 type Tab = 'templates' | 'cinema';
 type PreviewRow = { kind: 'template'; value: Preset } | { kind: 'cinema'; value: CinemaTitle };
@@ -89,8 +91,6 @@ export default function Preview() {
         return () => subscription.remove();
     }, [goBack, status]);
 
-    if (status === 'signedIn') return <Redirect href="/" />;
-
     // While Back is reopening onboarding, going forward would hand on half-rewritten answers.
     const signIn = () => { if (!leaving.current) router.push({ pathname: '/sign-in', params: { from: 'preview' } }); };
     const loading = tab === 'templates' ? presets === null : titles === null;
@@ -101,6 +101,9 @@ export default function Preview() {
     const rows: PreviewRow[] = tab === 'templates'
         ? (presets ?? []).slice(0, 30).map(value => ({ kind: 'template', value }))
         : (titles ?? []).map(value => ({ kind: 'cinema', value }));
+    const loadingMessage = status === 'signedOut' && loading && !failed ? t(tab === 'templates' ? 'preview.loading.templates' : 'preview.loading.cinema') : null;
+    useAnnouncement(loadingMessage, { onMount: true });
+    if (status === 'signedIn') return <Redirect href="/" />;
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
             <View style={styles.bar}>
@@ -131,7 +134,10 @@ export default function Preview() {
                 ItemSeparatorComponent={() => <View style={styles.separator} />}
                 ListHeaderComponent={<View style={styles.listHeader}>
                     <Text variant="inherit" style={styles.heading} accessibilityRole="header">{t(tab === 'templates' ? 'preview.templates.heading' : 'preview.cinema.heading')}</Text>
-                    {loading && !failed ? <LoadingSkeleton label={t('common.loading')} variant="posters" /> : null}
+                    {loadingMessage ? <View style={styles.loadingState}>
+                        <Text variant="inherit" style={styles.note} accessibilityLiveRegion="polite">{loadingMessage}</Text>
+                        <LoadingSkeleton label={loadingMessage} variant="posters" />
+                    </View> : null}
                     {failed ? <View style={styles.state}>
                         <Text variant="inherit" style={styles.note} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('preview.error')}</Text>
                         <Button variant="secondary" label={t('preview.retry')} onPress={retry} />
@@ -178,6 +184,7 @@ function TemplatePreview({ preset, expanded, onToggle, onSignIn }: { preset: Pre
         </Pressable>
         {expanded ? <View style={styles.detail}>
             <Text variant="bodyStrong">{preset.modelName}</Text>
+            <SourceLanguage code={TEMPLATE_CATALOG_SOURCE_LANGUAGE} />
             {preset.needs ? <Text tone="secondary">{preset.needs}</Text> : null}
             <Text tone="secondary" numberOfLines={4}>{promptPrivate ? t('preview.promptPrivate') : prompt}</Text>
             <Button variant="secondary" label={t('preview.signInToUse')} onPress={onSignIn} />
@@ -194,9 +201,26 @@ function CinemaPreview({ title, expanded, onToggle, onSignIn }: { title: CinemaT
             {meta ? <Text variant="inherit" style={styles.cardMeta}>{meta}</Text> : null}
         </Pressable>
         {expanded ? <View style={styles.detail}>
-            {title.synopsis ? <Text tone="secondary">{title.synopsis}</Text> : null}
+            <SourceLanguage code={title.language} />
+            {title.synopsis ? <Synopsis value={title.synopsis} /> : null}
             <Button variant="secondary" label={t('preview.signInToWatch')} onPress={onSignIn} />
         </View> : null}
+    </View>;
+}
+
+function SourceLanguage({ code }: { code: string | null | undefined }) {
+    const language = differentSourceLanguage(code, getLocale());
+    return language ? <Text variant="footnote" tone="secondary" testID="preview-source-language">{t('preview.originalLanguage', { value1: language.name })}</Text> : null;
+}
+
+function Synopsis({ value }: { value: string }) {
+    return <View style={styles.synopsis}>
+        {previewSynopsisParts(value).map((part, index) => part.kind === 'text'
+            ? <Text key={index} tone="secondary" style={styles.synopsisText}>{part.value}</Text>
+            : <Pressable key={index} accessibilityRole="link" accessibilityLabel={t('preview.licenceLink', { value1: part.host })}
+                style={styles.licenceLink} onPress={() => void Linking.openURL(part.href).catch(() => undefined)}>
+                <Text variant="footnote" style={styles.licenceLinkText}>{t('preview.licenceLink', { value1: part.host })}</Text>
+            </Pressable>)}
     </View>;
 }
 
@@ -208,9 +232,9 @@ const styles = StyleSheet.create({
     backText: { color: colors.text, fontSize: 32, lineHeight: 36 },
     barTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
     tabs: { flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 0 },
-    tab: { flex: 1, minHeight: 52, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+    tab: { flex: 1, minHeight: 60, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-    tabText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+    tabText: { width: '100%', minHeight: 44, color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center', textAlignVertical: 'center' },
     tabTextOn: { color: colors.accentInk },
     scroll: { flex: 1 },
     body: { flexGrow: 1, padding: 16 },
@@ -223,7 +247,12 @@ const styles = StyleSheet.create({
     cardTitle: { color: colors.text, fontSize: 16, fontWeight: '600', padding: 10, paddingBottom: 2 },
     cardMeta: { color: colors.money, fontSize: 14, paddingHorizontal: 10, paddingBottom: 10 },
     note: { color: colors.body, fontSize: 15, lineHeight: 22 },
+    loadingState: { gap: 10 },
     detail: { padding: 12, paddingTop: 4, gap: 10, borderTopWidth: 1, borderTopColor: colors.border },
+    synopsis: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 },
+    synopsisText: { flexShrink: 1 },
+    licenceLink: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
+    licenceLinkText: { color: colors.accent, fontWeight: '700', textDecorationLine: 'underline' },
     state: { gap: 10 },
     footer: { marginTop: 8, paddingTop: 16, gap: 8, borderTopWidth: 1, borderTopColor: colors.border },
     primary: { backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingHorizontal: 16 },

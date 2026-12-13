@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { saveAccountLanguage, saveLanguageSync } from '../lib/languageStore';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, type ScrollViewInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Text, themedStyles, useThemedStyles } from './ui';
@@ -25,12 +25,29 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
     const s = useThemedStyles(sheets);
     const scroll = useRef<ScrollViewInstance>(null);
     const [size, setSize] = useState({ view: 0, content: 0, offset: 0 });
+    const rows = useRef(new Map<string, { y: number; height: number }>());
+    const optionsY = useRef<number | null>(null);
+    const initialReveal = useRef(true);
     // Rows below the fold: a fade over the list's bottom edge says it scrolls. It goes once the last row is in view.
     const more = size.content - size.view > 1 && size.offset + size.view < size.content - 1;
     const overflows = size.content - size.view > 1;
     useEffect(() => { if (overflows) scroll.current?.flashScrollIndicators(); }, [overflows]);
+    const revealRow = useCallback((code: string, animated: boolean) => {
+        const row = rows.current.get(code);
+        if (!row || optionsY.current === null || size.view <= 0) return false;
+        const y = optionsY.current + row.y;
+        const top = size.offset + ds.space.sm;
+        const bottom = size.offset + size.view - LANGUAGE_FADE_CLEARANCE;
+        if (y < top) scroll.current?.scrollTo({ y: Math.max(0, y - ds.space.sm), animated });
+        else if (y + row.height > bottom) scroll.current?.scrollTo({ y: Math.max(0, y + row.height - size.view + LANGUAGE_FADE_CLEARANCE), animated });
+        return true;
+    }, [size.offset, size.view]);
+    const revealInitial = useCallback(() => {
+        if (initialReveal.current && revealRow(picked, false)) initialReveal.current = false;
+    }, [picked, revealRow]);
     const onLayout = (e: LayoutChangeEvent) => { const view = e.nativeEvent.layout.height; setSize(v => ({ ...v, view })); };
     const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const offset = e.nativeEvent.contentOffset.y; setSize(v => ({ ...v, offset })); };
+    useEffect(() => { revealInitial(); }, [revealInitial, size.content]);
     async function apply() {
         if (running.current) return;
         running.current = true;
@@ -70,16 +87,27 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
                 {brand ? <BrandHeader /> : null}
                 <Text variant="title1" accessibilityRole="header">{t('vibe.language.title')}</Text>
                 <Text tone="secondary">{t('vibe.language.hint')}</Text>
-                <View style={s.options} accessibilityRole="radiogroup" accessibilityLabel={t('vibe.language.title')}>
+                <View style={s.options} accessibilityRole="radiogroup" accessibilityLabel={t('vibe.language.title')} onLayout={event => {
+                    optionsY.current = event.nativeEvent.layout.y;
+                    revealInitial();
+                }}>
                     {activeLanguages(active).map((l, i) => {
                         const on = picked === l.code;
                         // The flag is decoration: the chip's own label (the plain native name) is what VoiceOver reads. A row (not a start-aligned
                         // column) puts the flag at the reading start in RTL too, and the name wraps beside it at large text sizes.
-                        const row = <Chip label={l.name} accessibilityLanguage={l.tag} accessibilityRole="radio" accessibilityState={{ checked: on }} selected={on} disabled={busy} fullWidth onPress={() => setPicked(l.code)}>
-                            <Text variant="caption" testID={`language-flag-${l.code}`} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{l.flag}</Text>
-                            <Text variant="caption" style={s.name} tone={on ? 'primary' : 'secondary'}>{l.name}</Text>
-                        </Chip>;
-                        return brand ? <Reveal key={l.code} index={i} active={reveal}>{row}</Reveal> : <Fragment key={l.code}>{row}</Fragment>;
+                        const chip = <Chip label={l.name} accessibilityLanguage={l.tag} accessibilityRole="radio" accessibilityState={{ checked: on }} selected={on} disabled={busy} fullWidth onPress={() => {
+                                setPicked(l.code);
+                                revealRow(l.code, true);
+                            }}>
+                                <Text variant="caption" testID={`language-flag-${l.code}`} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{l.flag}</Text>
+                                <Text variant="caption" style={s.name} tone={on ? 'primary' : 'secondary'}>{l.name}</Text>
+                            </Chip>;
+                        const row = brand ? <Reveal index={i} active={reveal}>{chip}</Reveal> : chip;
+                        return <View key={l.code} testID={`language-row-${l.code}`} onLayout={event => {
+                            const { y, height } = event.nativeEvent.layout;
+                            rows.current.set(l.code, { y, height });
+                            revealInitial();
+                        }}>{row}</View>;
                     })}
                 </View>
                 {failed ? <Text tone="danger" accessibilityRole="alert">{t('language.failed')}</Text> : null}
@@ -94,10 +122,11 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
 }
 // Stepped bands of the screen colour, light to solid, stand in for a gradient (no gradient library in the app).
 const FADE_STEPS = [0.2, 0.45, 0.7, 0.9] as const;
+const LANGUAGE_FADE_CLEARANCE = 80;
 const sheets = themedStyles(p => ({
     screen: { flex: 1, backgroundColor: p.bg },
     list: { flex: 1 },
-    body: { flexGrow: 1, justifyContent: 'center', padding: ds.space.gutter, gap: ds.space.md },
+    body: { flexGrow: 1, justifyContent: 'center', padding: ds.space.gutter, paddingBottom: ds.space.gutter + LANGUAGE_FADE_CLEARANCE, gap: ds.space.md },
     options: { gap: ds.space.md },
     name: { flexShrink: 1, textAlign: 'center' },
     fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },

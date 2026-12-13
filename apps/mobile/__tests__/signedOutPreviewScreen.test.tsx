@@ -1,10 +1,10 @@
 import { act } from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import Preview from '../src/app/preview';
 import { fetchTitlesPage, type CinemaTitle } from '../src/lib/cinema';
 import { fetchPresets, presetPrice, type Preset } from '../src/lib/presets';
-import { t } from '../src/lib/i18n';
+import { setLocaleFromDevice, t } from '../src/lib/i18n';
 
 jest.setTimeout(20000);
 
@@ -52,6 +52,7 @@ beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     root = createRoot();
     jest.clearAllMocks();
+    setLocaleFromDevice(['en']);
     jest.mocked(fetchPresets).mockResolvedValue([preset]);
     jest.mocked(fetchTitlesPage).mockResolvedValue({ titles: [title], next: null });
 });
@@ -74,6 +75,63 @@ test('template and Cinema cards reveal public details before their protected sig
     expect(mockPush).not.toHaveBeenCalled();
     await press(t('preview.signInToWatch'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'preview' } });
+});
+
+test('recognized source language is labelled only when it differs from the app language', async () => {
+    setLocaleFromDevice(['fr']);
+    jest.mocked(fetchTitlesPage).mockResolvedValue({ titles: [{ ...title, language: 'en-US' }], next: null });
+    await mount();
+    await press(`${preset.title}, ${presetPrice(preset)}`);
+    expect(hasText(t('preview.originalLanguage', { value1: 'English' }))).toBe(true);
+    await pressTab(1);
+    await press(title.title);
+    expect(hasText(t('preview.originalLanguage', { value1: 'English' }))).toBe(true);
+});
+
+test.each([null, 'unknown'])('same, missing or unrecognized source language makes no language claim (%s)', async language => {
+    jest.mocked(fetchTitlesPage).mockResolvedValue({ titles: [{ ...title, language }], next: null });
+    await mount();
+    await press(`${preset.title}, ${presetPrice(preset)}`);
+    expect(nodes().filter(node => node.props.testID === 'preview-source-language')).toHaveLength(0);
+    await pressTab(1);
+    await press(title.title);
+    expect(nodes().filter(node => node.props.testID === 'preview-source-language')).toHaveLength(0);
+});
+
+test('Cinema makes only parsed credential-free HTTPS targets into user-pressed links', async () => {
+    const synopsis = 'Licence https://licence.example/path). Ignore http://plain.example, javascript:alert(1), data:text/plain,no, https://user:pass@evil.example/x, wordhttps://hidden.example and https://%.';
+    jest.mocked(fetchTitlesPage).mockResolvedValue({ titles: [{ ...title, synopsis }], next: null });
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await mount();
+    await pressTab(1);
+    await press(title.title);
+    expect(open).not.toHaveBeenCalled();
+    const links = nodes().filter(node => node.props.accessibilityRole === 'link');
+    expect(links).toHaveLength(1);
+    expect(links[0].props.accessibilityLabel).toBe(t('preview.licenceLink', { value1: 'licence.example' }));
+    expect(renderedAndAccessibleText()).toContain('http://plain.example');
+    expect(renderedAndAccessibleText()).toContain('javascript:alert(1');
+    expect(renderedAndAccessibleText()).toContain('https://user:pass@evil.example/x');
+    expect(renderedAndAccessibleText()).toContain('wordhttps://hidden.example');
+    await act(async () => links[0].props.onClick(event));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith('https://licence.example/path');
+    open.mockRestore();
+});
+
+test('visible loading copy is announced once and is distinct from empty, error and poster failure', async () => {
+    jest.mocked(fetchPresets).mockReturnValue(new Promise(() => undefined));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await mount();
+    expect(hasText(t('preview.loading.templates'))).toBe(true);
+    expect(nodes().find(node => node.children.includes(t('preview.loading.templates')))!.props.accessibilityLiveRegion).toBe('polite');
+    expect(hasText(t('preview.templates.empty'))).toBe(false);
+    expect(hasText(t('preview.error'))).toBe(false);
+    expect(hasText(t('preview.posterUnavailable'))).toBe(false);
+    expect(announce).toHaveBeenCalledTimes(1);
+    await act(async () => root.render(<Preview />));
+    expect(announce).toHaveBeenCalledTimes(1);
+    announce.mockRestore();
 });
 
 test('a flagged private template shows neutral copy and only its CTA navigates to sign-in', async () => {
@@ -149,15 +207,19 @@ test('poster errors remove the failed image while preserving the card title and 
     expect(hasText(t('preview.posterUnavailable'))).toBe(true);
 });
 
-test('rendered chrome keeps safe-area clearance, 48pt Back, 52pt wrapping tabs and a scrollable footer', async () => {
+test('rendered chrome keeps safe-area clearance, 48pt Back, balanced wrapping tabs and a scrollable footer', async () => {
     await mount();
     const back = button(t('preview.back'))!;
     expect(StyleSheet.flatten(back.props.style)).toMatchObject({ width: 48, height: 48, minWidth: 48, minHeight: 48 });
     const tabs = nodes().filter(node => node.props.accessibilityRole === 'tab');
     expect(tabs).toHaveLength(2);
-    expect(tabs.map(node => StyleSheet.flatten(node.props.style).minHeight)).toEqual([52, 52]);
-    const templateTabText = nodes().find(node => node.children.includes(t('preview.tab.templates')) && node.props.numberOfLines === 2)!;
-    expect(templateTabText.props.numberOfLines).toBe(2);
+    expect(tabs.map(node => StyleSheet.flatten(node.props.style).minHeight)).toEqual([60, 60]);
+    const tabText = nodes().filter(node => [t('preview.tab.templates'), t('preview.tab.cinema')].some(label => node.children.includes(label)) && node.props.numberOfLines === 2);
+    expect(tabText).toHaveLength(2);
+    for (const label of tabText) {
+        expect(StyleSheet.flatten(label.props.style)).toMatchObject({ minHeight: 44, lineHeight: 22, textAlign: 'center', textAlignVertical: 'center' });
+        expect(label.props.maxFontSizeMultiplier).toBeUndefined();
+    }
     const list = nodes().find(node => node.props.contentContainerStyle !== undefined && node.queryAll(child => child.props.accessibilityLabel === t('preview.signIn')).length > 0)!;
     expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom).toBe(36);
     const screen = nodes().find(node => StyleSheet.flatten(node.props.style)?.paddingTop === 10)!;

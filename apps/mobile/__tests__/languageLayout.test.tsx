@@ -123,6 +123,65 @@ test('Account chooser lists all eleven languages and applies a pick only on Cont
     expect(getLocale()).toBe('en');
     expect(reloadAppAsync).not.toHaveBeenCalled();
 });
+test('the initially selected off-screen language scrolls into view once, not on unrelated rerenders', async () => {
+    setLocaleFromDevice(['ko']);
+    const scrollTo = jest.spyOn(RN.ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    await act(async () => root.render(<LanguageChoice active={['en', 'ko']} returnPath="/account" />));
+    const scroller = root.container.queryAll(n => n.props.persistentScrollbar)[0];
+    const options = root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')[0];
+    const selected = root.container.queryAll(n => n.props.testID === 'language-row-ko')[0];
+    await act(async () => {
+        scroller.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
+        options.props.onLayout({ nativeEvent: { layout: { y: 140 } } });
+        selected.props.onLayout({ nativeEvent: { layout: { y: 280, height: 44 } } });
+        scroller.props.onContentSizeChange(320, 520);
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 344, animated: false });
+    await act(async () => {
+        scroller.props.onContentSizeChange(320, 540);
+        root.render(<LanguageChoice active={['en', 'ko']} returnPath="/account" />);
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    scrollTo.mockRestore();
+});
+test('an explicit language pick owns one animated reveal and later layout changes do not repeat it', async () => {
+    const scrollTo = jest.spyOn(RN.ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    await act(async () => root.render(<LanguageChoice active={['en', 'ko']} returnPath="/account" />));
+    const scroller = root.container.queryAll(n => n.props.persistentScrollbar)[0];
+    const options = root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')[0];
+    const english = root.container.queryAll(n => n.props.testID === 'language-row-en')[0];
+    const korean = root.container.queryAll(n => n.props.testID === 'language-row-ko')[0];
+    await act(async () => {
+        scroller.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
+        options.props.onLayout({ nativeEvent: { layout: { y: 40 } } });
+        english.props.onLayout({ nativeEvent: { layout: { y: 0, height: 44 } } });
+        korean.props.onLayout({ nativeEvent: { layout: { y: 380, height: 44 } } });
+        scroller.props.onContentSizeChange(320, 520);
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+    await act(async () => root.container.queryAll(n => n.props.label === '한국어')[0].props.onPress());
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 344, animated: true });
+    await act(async () => {
+        korean.props.onLayout({ nativeEvent: { layout: { y: 384, height: 44 } } });
+        scroller.props.onContentSizeChange(320, 560);
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    scrollTo.mockRestore();
+});
+test('overflow fade reserves scroll clearance and disappears at the true bottom', async () => {
+    await act(async () => root.render(<LanguageChoice active={['en', 'es']} returnPath="/account" />));
+    const scroller = root.container.queryAll(n => n.props.persistentScrollbar)[0];
+    expect(RN.StyleSheet.flatten(scroller.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(80);
+    await act(async () => {
+        scroller.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
+        scroller.props.onContentSizeChange(320, 500);
+    });
+    expect(root.container.queryAll(n => n.props.testID === 'language-more')).toHaveLength(1);
+    await act(async () => scroller.props.onScroll({ nativeEvent: { contentOffset: { y: 300 } } }));
+    expect(root.container.queryAll(n => n.props.testID === 'language-more')).toHaveLength(0);
+});
 test('the language screen returns to Account after a reload', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../src/app/(app)/language.tsx'), 'utf8');
     expect(src).toContain('returnPath="/account"');

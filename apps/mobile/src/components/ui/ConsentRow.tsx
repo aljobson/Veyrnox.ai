@@ -12,8 +12,6 @@ import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
 
 const DOCS: Record<string, LegalDoc> = { terms: 'terms', privacy: 'privacy' };
-const LINK_SLOP = { top: 14, bottom: 14 };
-
 // The login screen's consent box. The whole box is one checkbox; Terms and Privacy Policy are links inside its sentence.
 // A screen reader reads the box as one item, so it gets the two documents as actions as well.
 export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (value: boolean) => void }) {
@@ -54,7 +52,7 @@ export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (v
                         {splitSlots(word, ['terms', 'privacy']).map((piece, part) => typeof piece === 'string'
                             ? <Text key={part} variant="footnote" style={styles.ink}>{piece}</Text>
                             : (
-                                <Pressable key={part} accessibilityRole="link" accessibilityLabel={rawText(name(piece.slot))} hitSlop={LINK_SLOP} onPress={() => setDocument(DOCS[piece.slot])} style={styles.linkBox}>
+                                <Pressable key={part} accessibilityRole="link" accessibilityLabel={rawText(name(piece.slot))} onPress={() => setDocument(DOCS[piece.slot])} style={styles.linkBox}>
                                     <Text variant="footnote" style={styles.link}>{name(piece.slot)}</Text>
                                 </Pressable>
                             ))}
@@ -73,9 +71,9 @@ const sheets = themedStyles((p) => ({
     tick: { color: p.onAccent },
     // A touch area never reaches past its parent, so the space above and below the words belongs to this view.
     // All three sentences read left to right, also when the app itself is in a right-to-left language.
-    sentence: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: ds.space.xs, paddingVertical: ds.space.md, direction: 'ltr' },
+    sentence: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: ds.space.xs, paddingVertical: ds.space.md, direction: 'ltr' },
     word: { flexDirection: 'row', maxWidth: '100%' },
-    linkBox: { flexShrink: 1 },
+    linkBox: { minWidth: 44, minHeight: 44, justifyContent: 'center', flexShrink: 1 },
     ink: { color: loginLook.consent.ink, writingDirection: 'ltr' },
     link: { color: loginLook.consent.link, fontWeight: '700', textDecorationLine: 'underline', writingDirection: 'ltr' },
 }));
