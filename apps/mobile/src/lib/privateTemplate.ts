@@ -2,6 +2,14 @@ import type { ApiClient } from './api';
 import { rememberTemplateSource } from './templateSourceCache';
 import { hasTemplatePlaceholder } from '../../../../lib/templatePromptPlaceholder';
 
+// Signed-out preview must never print transport tokens. Keep this deliberately narrower than
+// the full template-binding grammar: ordinary prompt prose and arbitrary angle-bracket text remain public.
+const PRIVATE_MEDIA_PLACEHOLDER = /<<<\s*(?:image|video|audio)[_\s-]*\d+\s*>>>/i;
+
+export function hasPrivatePromptToken(value: unknown): boolean {
+    return typeof value === 'string' && (hasTemplatePlaceholder(value) || PRIVATE_MEDIA_PLACEHOLDER.test(value));
+}
+
 // With templatePromptsPrivate on (ADR-0351 amendment 23) the feed carries a placeholder where a video template's prompt was. The phone
 // treats it as the template's own unedited prompt and sends it as it is; the server puts the words in. Edit prompt reads them here,
 // for the signed-in person only, and the contract the screen already holds is replaced by the full one so the run stays audited.

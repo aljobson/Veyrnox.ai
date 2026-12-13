@@ -19,4 +19,5 @@ export default {
     'preview.templates.empty': 'No templates are available right now. Try again later.',
     'preview.cinema.empty': 'Nothing is showing in Cinema right now. Try again later.',
     'preview.posterUnavailable': 'Preview unavailable',
+    'preview.promptPrivate': 'Prompt details available after sign-in.',
 } as const;

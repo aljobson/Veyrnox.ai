@@ -4096,6 +4096,7 @@ export default {
   "preview.footer": "再生・作成・購入にはアカウントが必要です。",
   "preview.cinema.empty": "現在Cinemaで上映中の作品はありません。後でもう一度お試しください。",
   "preview.posterUnavailable": "プレビューを利用できません",
+  "preview.promptPrivate": "プロンプトの詳細はログイン後に表示されます。",
   "preview.retry": "もう一度試す",
   "preview.signIn": "ログイン",
   "preview.signInHint": "先にログインを求めます。",

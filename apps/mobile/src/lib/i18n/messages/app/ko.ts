@@ -4096,6 +4096,7 @@ export default {
   "preview.footer": "재생, 만들기, 구매에는 계정이 필요합니다.",
   "preview.cinema.empty": "현재 Cinema에서 상영 중인 콘텐츠가 없습니다. 나중에 다시 시도하세요.",
   "preview.posterUnavailable": "미리보기를 사용할 수 없습니다",
+  "preview.promptPrivate": "프롬프트 세부 정보는 로그인 후 확인할 수 있습니다.",
   "preview.retry": "다시 시도",
   "preview.signIn": "로그인",
   "preview.signInHint": "먼저 로그인을 요청합니다.",

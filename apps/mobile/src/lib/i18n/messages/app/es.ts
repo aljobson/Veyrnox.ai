@@ -4253,6 +4253,7 @@ export default {
   "preview.footer": "Reproducir, crear y comprar requieren una cuenta.",
   "preview.cinema.empty": "No hay nada en Cinema ahora. Vuelve a intentarlo más tarde.",
   "preview.posterUnavailable": "Vista previa no disponible",
+  "preview.promptPrivate": "Los detalles del prompt estarán disponibles después de iniciar sesión.",
   "preview.retry": "Volver a intentarlo",
   "preview.signIn": "Iniciar sesión",
   "preview.signInHint": "Te pide iniciar sesión primero.",

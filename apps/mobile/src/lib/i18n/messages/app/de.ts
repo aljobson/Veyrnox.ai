@@ -4175,6 +4175,7 @@ export default {
   "preview.footer": "Zum Abspielen, Erstellen und Kaufen brauchst du ein Konto.",
   "preview.cinema.empty": "In Cinema wird derzeit nichts gezeigt. Versuche es später erneut.",
   "preview.posterUnavailable": "Vorschau nicht verfügbar",
+  "preview.promptPrivate": "Prompt-Details sind nach der Anmeldung verfügbar.",
   "preview.retry": "Erneut versuchen",
   "preview.signIn": "Anmelden",
   "preview.signInHint": "Bittet dich zuerst, dich anzumelden.",

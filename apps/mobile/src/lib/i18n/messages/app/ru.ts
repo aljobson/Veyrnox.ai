@@ -4327,6 +4327,7 @@ export default {
   "preview.footer": "Для воспроизведения, создания и покупок нужен аккаунт.",
   "preview.cinema.empty": "Сейчас в Cinema ничего не показывают. Повторите попытку позже.",
   "preview.posterUnavailable": "Предпросмотр недоступен",
+  "preview.promptPrivate": "Подробности промпта доступны после входа.",
   "preview.retry": "Повторить попытку",
   "preview.signIn": "Войти",
   "preview.signInHint": "Сначала попросит войти.",
