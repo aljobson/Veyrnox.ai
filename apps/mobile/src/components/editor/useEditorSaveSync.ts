@@ -47,6 +47,7 @@ export function useEditorSaveSync(options: Options) {
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
         // Edits stay on this device: account saving is off, or the choice could not be read.
         const phoneOnly = () => gate !== 'loading' && choice !== 'on';
+        let manualAttempt = 0, manualInFlight = false;
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
         const nothingKept = () => ({ identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' });
         let draftState = nothingKept(), draftWrites = 0;
@@ -320,6 +321,7 @@ export function useEditorSaveSync(options: Options) {
                     return { committed: false, clean: false, revision: null, credits: null };
                 } finally {
                     if (saving === op) saving = null;
+                    if (manualInFlight) { manualAttempt++; manualInFlight = false; }
                     saveRun = null; watchGen++;
                     if (live()) {
                         notify();
@@ -562,7 +564,13 @@ export function useEditorSaveSync(options: Options) {
             ], { cancelable: true, onDismiss: () => resolve(false) }));
         }
         return {
-            live, changed, loaded, beginImport, flushDraft, save: () => runSave().then(result => result.clean),
+            live, changed, loaded, beginImport, flushDraft, get manualAttempt() { return manualAttempt; },
+            save: () => {
+                const idle = !saving;
+                const run = runSave();
+                if (idle && saving) manualInFlight = true;
+                return run.then(result => result.clean);
+            },
             savePaid: (credits: number): Promise<PaidSaveResult> => runSave(credits).then(({ committed, revision, credits: charged }) => ({ committed, revision, credits: charged })),
             beginPaidDelivery: async (): Promise<number | null> => {
                 const op = paidDelivery;
@@ -642,7 +650,9 @@ export function useEditorSaveSync(options: Options) {
     });
     useEffect(() => sync.attach(), [sync]);
     // Keep the error announcement in the session so opening Review cannot repeat it.
-    useAnnouncement(sync.saveError ?? sync.saveStatus);
+    useAnnouncement(sync.saveError ?? sync.saveStatus, {
+        everywhere: !!sync.saveError, eventKey: sync.saveError ? sync.manualAttempt : undefined,
+    });
     return sync;
 }
 export type EditorSaveSync = ReturnType<typeof useEditorSaveSync>;

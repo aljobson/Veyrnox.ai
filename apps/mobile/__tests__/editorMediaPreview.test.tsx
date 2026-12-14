@@ -133,10 +133,45 @@ test('comparison seeks a warm cut without a second load, but waits on a new sour
     await act(async () => store.set(90));
     expect(mockPlayer.currentTime).toBeCloseTo(192 / timeline.fps);
     expect(mockDecode).toHaveBeenCalledTimes(1);
-    expect(ready).not.toHaveBeenCalledWith(false);
+    expect(ready).toHaveBeenLastCalledWith(false);
     await act(async () => store.set(180));
     expect(mockDecode).toHaveBeenCalledTimes(2);
     expect(ready).toHaveBeenLastCalledWith(false);
     await act(async () => mockFrame());
     expect(ready).toHaveBeenLastCalledWith(true);
+});
+
+test.each(['land', 'error', 'unmount', 'timeout'])('one comparison seek waits for forward progress: %s', async mode => {
+    jest.useFakeTimers();
+    let time = 0;
+    const writes: number[] = [];
+    Object.defineProperty(mockPlayer, 'currentTime', { configurable:true, get: () => time, set: value => writes.push(value) });
+    try {
+        const store = createFrameStore(), ready = jest.fn(), fail = jest.fn(), timeline = webSequenceV3();
+        const clip = timeline.video[0];
+        timeline.video = [clip, { ...clip, id: 'join', start: 90, in: 94 }];
+        await act(async () => root.render(<PlaybackPreview api={{ request: jest.fn() }} timeline={timeline}
+            localMediaUris={{ m: 'file:///m' }} frameStore={store} playing onPreviewReady={ready} onPreviewError={fail} />));
+        await act(async () => mockFrame());
+        time = 90 / timeline.fps;
+        writes.length = 0;
+        await act(async () => store.set(90));
+        expect(ready).toHaveBeenLastCalledWith(false);
+        await act(async () => jest.advanceTimersByTimeAsync(600));
+        time = 94 / timeline.fps;
+        await act(async () => { mockStatus({status:'readyToPlay'}); await jest.advanceTimersByTimeAsync(600); });
+        expect(ready).toHaveBeenLastCalledWith(false);
+        expect(writes).toEqual([time]);
+        if (mode === 'error') await act(async () => { mockStatus({status:'error'}); mockStatus({status:'readyToPlay'}); });
+        if (mode === 'unmount') await act(async () => root.render(<></>));
+        if (mode === 'timeout') await act(async () => jest.advanceTimersByTimeAsync(5000));
+        time += .025;
+        await act(async () => jest.advanceTimersByTimeAsync(100));
+        expect(ready).toHaveBeenLastCalledWith(mode === 'land');
+        expect(fail).toHaveBeenCalledTimes(mode === 'error' || mode === 'timeout' ? 1 : 0);
+        expect(writes).toHaveLength(1);
+    } finally {
+        Object.defineProperty(mockPlayer,'currentTime',{configurable:true,writable:true,value:0});
+        jest.useRealTimers();
+    }
 });

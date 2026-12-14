@@ -58,7 +58,7 @@ export function useBestCutEditor(session: Session, projectId: string, autoOpen: 
     };
     return {
         available: !!quote, launch, refund, focusPlay, focused, review: () => { session.setPlaying(false); setFocused(true); },
-        result: comparison && after && valid() && !session.sync.replacing ? <BestCutResult onBack={() => setFocused(false)} onUndo={undo} onOpen={() => session.setPlaying(false)} onCreateAnother={instruction => { setFocused(false); launch(instruction); }} problem={session.problem || session.sync.saveError}
+        result: comparison && after && valid() && !session.sync.replacing ? <BestCutResult onBack={() => setFocused(false)} onUndo={undo} onOpen={() => session.setPlaying(false)} onCreateAnother={instruction => { setFocused(false); launch(instruction); }} problem={session.problem} saveError={session.sync.saveError}
             before={comparison.before} after={{ ...after, aspect: canvasOf(session.document?.canvas).aspect_ratio }} plan={comparison.plan} captionsOmitted={comparison.captionsOmitted} refunded={comparison.refunded} api={session.api} uris={session.localMediaUris} /> : null,
         sheet: open ? <BestCutSheet canvasAspect={canvasOf(session.document?.canvas).aspect_ratio} api={session.api} projectId={projectId} quote={quote}
             timeline={after ?? undefined} localMediaUris={session.localMediaUris} initialNotes={initialNotes}

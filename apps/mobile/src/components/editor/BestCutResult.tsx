@@ -13,7 +13,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { StatusBar } from 'expo-status-bar';
 import { BestCutCanvas, PreviewPosition } from './BestCutCanvas';
-export function BestCutResult({ problem, onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { problem?: string | null; onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
+export function BestCutResult({ saveError, problem, onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { saveError?: string | null; problem?: string | null; onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
     const insets = useOptionalSafeAreaInsets();
     const [open, setOpen] = useState(false), [view, setView] = useState<'before' | 'after'>('after');
     const [playing, setPlaying] = useState(false), [store] = useState(createFrameStore);
@@ -24,7 +24,8 @@ export function BestCutResult({ problem, onUndo, onBack, before, after, plan, ap
     useEffect(() => { if (!playing) return; const timer = setInterval(() => { const next = store.get() + 1; if (next >= total) { setPlaying(false); store.set(0); } else store.set(next); }, 1000 / timeline.fps); return () => clearInterval(timer); }, [playing, open, total, timeline.fps, store]);
     const show = (next: 'before' | 'after' = 'after') => { onOpen(); setPlaying(false); setView(next); store.set(0); setOpen(true); };
     const details = <>
-        {problem ? <Text accessibilityRole="alert" tone="danger">{problem}</Text> : null}
+        {problem ? <Text accessibilityRole="alert" tone="danger">{problem}</Text>
+            : saveError ? <Text tone="danger">{saveError}</Text> : null}
         {refund ? <Text variant="bodyStrong">{refund}</Text> : null}
         {plan?.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
         {plan && nothingWasCut(plan, after) ? <Text>{t('bestCut.alreadyClean')}</Text> : null}

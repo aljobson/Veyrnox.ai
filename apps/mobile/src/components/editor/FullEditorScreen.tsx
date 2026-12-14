@@ -692,7 +692,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
     // Until something is known to be saved it is a quiet Save, and in its own row it shows the same words as VoiceOver.
     const nothingToSay = !dirty && saveStatus === '';
-    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus || t('projects.save')} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus || t('projects.save')} accessibilityLiveRegion={Platform.OS === 'android' && !sync.saveError ? 'polite' : undefined}
         disabled={nothingToSay} accessibilityState={{ disabled: nothingToSay }} onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
         <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty || nothingToSay ? t('projects.save') : sync.phoneOnly ? saveStatus : t('editor.saved')}</Text>
     </Pressable>;
@@ -729,7 +729,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('projects.rename')} ${displayName}`} onPress={openRename} style={({ pressed }) => [styles.titleGroup, touchTarget, pressed && styles.pressed]}>
                 <View style={styles.titleRow}><Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.title}>{displayName}</Text><Icon name="penNib" size={16} tint={styles.titleEdit.color} /></View>
-                {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
+                {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' && !sync.saveError ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
             </Pressable>
             {advanced ? <Button label={t('editorSave.versions')} variant="tertiary" size="sm" containerStyle={{ marginVertical: -2 }} onPress={sync.openVersions} /> : null}
             {!advanced && !sync.phoneOnly ? saveButton : null}

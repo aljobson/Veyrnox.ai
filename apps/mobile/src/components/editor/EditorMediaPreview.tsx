@@ -4,7 +4,7 @@ import { useEditorFrame, type FrameStore } from './editorFrameStore';
 import { t } from '../../lib/i18n';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
@@ -115,6 +115,7 @@ function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit
     }, [player, onDimensions]);
     const rejected = useRef(false);
     const previousClip = useRef(clip.id);
+    const landing = useRef<ReturnType<typeof setInterval> | null>(null);
     const [displayed, setDisplayed] = useState(false);
     useEffect(() => {
         let active = true;
@@ -129,18 +130,62 @@ function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit
                 return;
             }
             onFailure(status === 'error');
-            onPreviewReady?.(displayed && status === 'readyToPlay');
+            onPreviewReady?.(displayed && !landing.current && status === 'readyToPlay');
         };
         update(player.status);
         const subscription = player.addListener('statusChange', ({ status }) => update(status));
         return () => { active = false; subscription.remove(); onPreviewReady?.(false); };
     }, [player, onFailure, displayed, onPreviewReady, onPreviewError]);
 
-    useEffect(() => {
-        const wanted = editorSourceTimeSeconds(clip, frame, fps);
-        // Seek even across a cut shorter than normal playback drift tolerance.
-        if (onPreviewReady && previousClip.current !== clip.id) player.currentTime = wanted;
+    // Same player, new take. A ready status can describe the previous frame.
+    // Keep the clock stopped until two distinct in-range samples show progress.
+    useLayoutEffect(() => {
+        if (!onPreviewReady || rejected.current || previousClip.current === clip.id) return;
         previousClip.current = clip.id;
+        const target = editorSourceTimeSeconds(clip, clip.start, fps);
+        const rate = editorPlaybackRate(clip, clip.start);
+        const limit = Math.min(.1, clip.len / fps) * rate;
+        let last: number | undefined;
+        const deadline = Date.now() + 3000;
+        const stop = () => {
+            clearInterval(timer);
+            if (landing.current === timer) landing.current = null;
+        };
+        const fail = () => {
+            stop();
+            rejected.current = true;
+            onPreviewError?.();
+        };
+        const timer = setInterval(() => {
+            if (landing.current !== timer || rejected.current || frameStore.get() !== clip.start) { stop(); return; }
+            if (Date.now() >= deadline) { fail(); return; }
+            try {
+                const sample = player.currentTime;
+                if (player.status !== 'readyToPlay' || !Number.isFinite(sample) || sample < target || sample >= target + limit) {
+                    last = undefined;
+                    return;
+                }
+                if (last !== undefined && sample > last) {
+                    stop();
+                    onPreviewReady(true);
+                } else last = sample;
+            } catch { fail(); }
+        }, 16);
+        landing.current = timer;
+        onPreviewReady(false);
+        try {
+            player.playbackRate = rate;
+            player.preservesPitch = clip.preservePitch === true;
+            player.volume = editorClipGain(clip, clip.start);
+            player.currentTime = target;
+            player.play();
+        } catch { fail(); }
+        return stop;
+    }, [clip, fps, player, frameStore, onPreviewReady, onPreviewError]);
+
+    useEffect(() => {
+        if (landing.current || rejected.current) return;
+        const wanted = editorSourceTimeSeconds(clip, frame, fps);
         syncPlayer(player, clip, wanted, playing && !rejected.current, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
     }, [clip, fps, frame, player, playing, onPreviewReady]);
 

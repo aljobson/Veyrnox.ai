@@ -22,6 +22,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const [store] = useState(createFrameStore);
     const [version, setVersion] = useState({ short: false, id: 0 });
     const [playing, setPlaying] = useState(false);
+    const [fallback, setFallback] = useState(false);
     const [failure, setFailure] = useState('');
     const [ready, setReady] = useState(false);
     const insets = useOptionalSafeAreaInsets();
@@ -65,6 +66,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         guard.failed = true;
         readiness(false);
         setPlaying(false);
+        setFallback(short);
         setFailure(short ? t('bestCut.secondUnavailable') : t('editor.previewunavailable'));
         if (short) select(false);
     }, [id, readiness, select, short]);
@@ -75,11 +77,13 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             const guard = current.current;
             if (!guard.live || !guard.ready || id !== guard.id) return;
             const next = store.get() + 1;
-            if (next >= framesIn(timeline)) { setPlaying(false); store.set(0); }
-            else store.set(next);
+            if (next >= framesIn(timeline)) { select(short); return; }
+            // Close the gate before publishing a cut, even if React defers rendering.
+            if (timeline.video.some(clip => clip.start === next)) readiness(false);
+            store.set(next);
         }, 1000 / timeline.fps);
         return () => clearInterval(timer);
-    }, [timeline, playing, ready, id, store]);
+    }, [timeline, playing, ready, id, store, readiness, select, short]);
     const close = () => { if (!current.current.live) return; current.current.live = false; current.current.replay = false; onClose(); };
     return <Modal visible onRequestClose={close}>
         <ScrollView style={{ backgroundColor: studioColors.background }} contentContainerStyle={{ ...modalSafePadding(insets), gap: 12 }}>
@@ -98,11 +102,11 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
                         onPreviewReady={readiness} onPreviewError={fail} localMediaUris={uris} />
                 </BestCutCanvas>
             </View>
-            {!ready && !failure
+            {!ready && (!failure || fallback)
                 ? <Text variant="caption" accessibilityLiveRegion={playing ? 'none' : 'polite'}>{t('editor.loadingmediapreview')}</Text>
                 : <PreviewPosition store={store} fps={timeline.fps} total={framesIn(timeline)} />}
             <Button variant="secondary" disabled={!ready} label={playing ? t('editor.pause') : t('editor.play')} onPress={() => setPlaying(!playing)} />
-            <Button variant="tertiary" disabled={!ready && !failure} label={t('bestCut.replay')} onPress={() => select(short, true)} />
+            <Button variant="tertiary" disabled={!ready && (!failure || fallback)} label={t('bestCut.replay')} onPress={() => select(short, true)} />
             <Button disabled={short && !ready} label={short ? t('bestCut.applySecond') : t('bestCut.applyBoth')} onPress={() => {
                 const guard = current.current;
                 if (!guard.live || guard.id !== id || (short && (!guard.ready || guard.failed))) return;

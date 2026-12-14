@@ -1,3 +1,5 @@
+import { BestCutResult } from '../src/components/editor/BestCutResult';
+jest.mock('../src/components/editor/EditorPlayback', () => ({ PlaybackPreview: () => null, PlaybackTransport: () => null }));
 import type { ProjectDocument } from '../src/lib/editorBridge';
 import { nearLimit } from './fixtures/editorNearLimit';
 import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
@@ -33,7 +35,13 @@ jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
 let root: Root, session: ReturnType<typeof useFullEditorSession>, stored: EditorDraft | null;
 let background: (state: AppStateStatus) => void, head: { revision: number; document: ProjectDocument };
-function Harness({ jobId }: { jobId?: string }) { session = useFullEditorSession({ projectId: id, jobId, onOwnerChange: mockOwnerChange, onCopy: mockCopy }); return null; }
+function Harness({ jobId, result }: { jobId?: string; result?: boolean }) { session = useFullEditorSession({ projectId: id, jobId, onOwnerChange: mockOwnerChange, onCopy: mockCopy });
+    if (!result || !session.document) return null;
+    const timeline = webSequenceV3();
+    return <BestCutResult problem={session.problem} saveError={session.sync.saveError}
+        onBack={jest.fn()} onUndo={jest.fn()} onOpen={jest.fn()} onCreateAnother={jest.fn()}
+        before={timeline} after={timeline} plan={null} api={session.api} uris={{}} />;
+}
 function deferred<T>() { let resolve!: (value: T) => void, reject!: (error: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const tick = async (ms: number) => { await act(async () => jest.advanceTimersByTimeAsync(ms)); };
 const edit = async (brief = 'edit') => { await act(async () => session.markDocument({ ...session.currentDocument()!, brief })); };
@@ -511,4 +519,20 @@ describe('the project choice', () => {
         mockSync = 'off'; jest.mocked(writeDraft).mockResolvedValue(false); await open(); await edit('only here'); mockSync = 'on'; await tick(60000);
         expect(session.document?.brief).toBe('only here'); expect(session.dirty).toBe(true); expect(sends()).toHaveLength(0);
     });
+});
+
+test('result and Review have one save announcement owner, manual retry reports a new failure', async () => {
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await act(async () => root.render(<Harness result />));
+    await edit();
+    mockRequest.mockImplementation(async () => { throw new ApiError(0, 'network'); });
+    const errors = () => spoken.mock.calls.filter(([line]) => line === session.sync.saveError).length;
+    await act(async () => session.save());
+    expect(errors()).toBe(1);
+    await tick(5000);
+    const button = root.container.queryAll(n => n.props.accessibilityLabel === t('editorParity.reviewAiEdit') && typeof n.props.onClick === 'function')[0];
+    await act(async () => button.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(errors()).toBe(1);
+    await act(async () => session.save());
+    expect(errors()).toBe(2);
 });

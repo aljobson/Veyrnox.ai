@@ -230,6 +230,8 @@ test.each(['both','shorter','close','error'])('opening preview waits for an expl
         await act(async () => mockFailure());
         await act(async () => late(true));
         expect(visible(t('bestCut.secondUnavailable'))).toBe(true);
+        expect(visible(t('editor.loadingmediapreview'))).toBe(true);
+        await act(async () => mockReady(true));
         expect(visible(t('editor.loadingmediapreview'))).toBe(false);
         expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
         expect(mockApply).not.toHaveBeenCalled();
