@@ -6,6 +6,8 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
+import { aspectLabel } from '../src/lib/platformFormats';
+import { aspectLabel as webAspectLabel } from '../../../lib/platformFormats.js';
 import { isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(20000);
@@ -56,6 +58,14 @@ test('one picture sends one request with the typed words, shape and confirmed pr
     await open('nano-banana'); await type('A red kite over the sea'); await shape('9:16'); await generate();
     expect(bodies()).toEqual([{ model_id: 'nano-banana', idempotency_key: expect.stringMatching(KEY), confirmed_credits: 5, max_charge_credits: 5,
         inputs: { aspect_ratio: '9:16', prompt: 'A red kite over the sea' }, references: [] }]);
+});
+
+test('every shape says which networks use it, by the same names as on the website', async () => {
+    await open('nano-banana'); await press(label => label.startsWith(`${t('opt.aspect')}: `));
+    for (const value of shapes.aspect_ratio.values) {
+        expect(aspectLabel(value)).not.toBe(value); expect(aspectLabel(value)).toBe(webAspectLabel(value));
+        expect(all().some(n => n.children.includes(aspectLabel(value) as never))).toBe(true);
+    }
 });
 
 test('three pictures send three requests, each with its own key and its own price', async () => {
