@@ -51,6 +51,8 @@ These user-linked tables are deliberately left out of the file (the drift guard 
 
 Film Studio saved films (`film_studio_projects`, from #1476, behind two flags that are off) and their rate-limit windows (`film_studio_save_windows`) are classified as not exported for now. The films are the person's own data, so a Film Studio section must be added to this export before `FILM_STUDIO_CLOUD_ENABLED` is turned on; the drift guard in `scripts/test-privacy-export.mjs` is what caught the missing classification.
 
+`unknown_submit_settlements` (ADR-0401) is internal bookkeeping about refunds that were made automatically: ids and fixed words only. The refund itself is in the file, in the job and in the credit history.
+
 ## Owner decisions
 
 1. The 24-hour limit of one export per account.
