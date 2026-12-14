@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, midiToFrequency } from '../lib/musicInstruments.js';
 import { playEvent, makeNoise } from '../app/veyrnox/_lib/music/instrumentEngine.js';
 import { startVoice } from '../app/veyrnox/_lib/music/beat/beatVoices.js';
+import { buildMaster } from '../app/veyrnox/_lib/music/beat/beatMixGraph.js';
 import { OfflineAudio, centsOff, highest, loudness } from './helpers/offlineAudio.mjs';
 
 const ways = {
@@ -54,5 +55,16 @@ test('a full strum of six strings stays inside what the output limiter takes', (
   for (const { id } of PRESETS.guitar) {
     const level = highest(render(ways['the Instruments page'], id, [40, 47, 52, 56, 59, 64]));
     assert.ok(level < 2.8, `${id}: ${level}`);
+  }
+});
+
+// The measuring limiter was checked against Chromium: at the old guitar level it gives the same 1.01 to 1.11 for this strum.
+test('a strummed chord at full strength stays below full level behind a saved song\'s limiter', () => {
+  for (const { id } of PRESETS.guitar) {
+    const context = new OfflineAudio(48000, 48000), noise = makeNoise(context);
+    const master = buildMaster(context, { tracks: [], master: { gain: 0.8, limiter: true } });
+    [40, 47, 52, 56, 59, 64].forEach((note, i) => startVoice(context, master.input, noise, { engine: 'voice', id: 'guitar', preset: id }, note, 127, i * 0.015));
+    const level = highest(context.render());
+    assert.ok(level < 1 && level > 0.7, `${id}: ${level}`);
   }
 });

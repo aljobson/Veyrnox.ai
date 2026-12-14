@@ -21,6 +21,8 @@ export const VIDEO_EFFECTS = Object.freeze([
     { id: 'posterize', name: 'Posterize', category: 'Style', description: helperEnglish('reduce_the_picture_to_bold_colour_bands') },
 ]);
 
+/** The strength a new effect starts at. Half a negative is plain grey, so Negative starts at full strength. */
+export const effectStartStrength = type => type === 'negative' ? 1 : 0.5;
 export const EFFECT_TYPES = Object.freeze(VIDEO_EFFECTS.map(effect => effect.id));
 export const EFFECT_CATEGORIES = Object.freeze(['All', ...new Set(VIDEO_EFFECTS.map(effect => effect.category))]);
 
