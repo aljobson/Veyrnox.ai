@@ -23,7 +23,7 @@ export function RequestControls<R extends Receipt>({ request, view, elapsed, off
             <QuoteCard quote={view.quote} original={!!view.record && !view.record.requestId} subject={subject} />
             <Button label={t(view.record?.requestId ? 'beatAi.check' : view.record ? 'beatAi.retry' : 'beatAi.send')}
                 disabled={disabled || view.busy || offline || !view.quote.affordable} onPress={() => void request.send()} />
-            {!view.record ? <Button label={t('beatAi.change')} disabled={disabled || view.busy} onPress={request.reset} /> : null}
+            {!view.record ? <Button variant="secondary" label={t('beatAi.change')} disabled={disabled || view.busy} onPress={request.reset} /> : null}
         </> : null}
         {view.record ? <Button label={t('beatAi.discard')} disabled={disabled || view.busy} onPress={() => confirmDiscard(() => void request.discard())} /> : null}
         {view.pricing ? <Text>{t('beatAi.pricing')}</Text> : null}

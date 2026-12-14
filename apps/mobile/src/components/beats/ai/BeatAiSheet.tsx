@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button, Checkbox, Text, TextField, themedStyles, useThemedStyles } from '../../ui';
 import { BeatModal } from '../BeatModal';
@@ -14,6 +14,7 @@ import { partMark, recordName, requestName, sourceLabels } from '../../../lib/be
 import { promptDrafts } from '../../../lib/beatAi/drafts';
 import { RequestControls } from './RequestControls';
 import { ChoiceButton } from './ChoiceButton';
+import { PriceInViewContext } from './usePriceInView';
 import { aiConsent } from '../../../lib/aiConsentStore';
 import { useConsentOnEntry } from '../../../lib/consentOnEntry';
 import { consentFirst } from '../../../lib/generationSubmit';
@@ -73,7 +74,7 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
     const price = () => {
         const captured = built, capturedAsked = asked, capturedMark = mark;
         if (!captured || preparingNow.current) return;
-        preparingNow.current = true; setPreparing(true);
+        preparingNow.current = true; askedPrice.current = true; setPreparing(true);
         setPartChanged(false);
         void consentFirst(aiConsent, asking, setConsentError).then(agreed => {
             if (!agreed || !request.current()) return;
@@ -87,6 +88,16 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
             });
         }).finally(() => { preparingNow.current = false; setPreparing(false); });
     };
+    // Bring the price area into view while the price is fetched, and again for the card or the message that comes instead.
+    const inView = useContext(PriceInViewContext), askedPrice = useRef(false);
+    const answered = !!view.quote || !!view.error || partChanged || !!consentError;
+    useEffect(() => () => { inView?.stop(); inView?.place(null); }, [inView]);
+    useEffect(() => { if (view.pricing) inView?.show(); }, [view.pricing, inView]);
+    useEffect(() => {
+        if (preparing || !askedPrice.current) return;
+        askedPrice.current = false;
+        if (answered && request.current()) inView?.show(); else inView?.stop();
+    }, [preparing, answered, request, inView]);
     const sourceHeading = t(separates ? 'beatAi.chooseSong' : 'beatAi.chooseSource'), rightsText = t(separates ? 'beatAi.rightsSeparate' : 'beatAi.rights');
     const content = <>
         {!view.record ? <>
@@ -109,9 +120,11 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
             {(!embedded || !promptNeeded) && !view.quote ? <Button testID="music-ai-price" label={t('beatAi.price')} loading={view.pricing || preparing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
         </> : <Text>{recordName(view.record)}</Text>}
         {draftError ? <Text>{t('beatAi.error')}</Text> : null}
+        <View testID="music-ai-price-area" style={embedded ? s.priceArea : s.priceAreaSheet} onLayout={event => inView?.place(event.nativeEvent.layout.y)}>
         {consentError ? <Text accessibilityRole="alert">{consentError}</Text> : null}
         <RequestControls request={request} view={view} elapsed={view.elapsed} offline={view.offline} disabled={disabled || outdated}
             subject={selected && !view.record ? requestName(op, labels[regions.indexOf(selected)], instrument) : undefined} />
+        </View>
         {!embedded ? <Button label={t('beatAi.close')} disabled={view.busy} onPress={onClose} /> : null}
     </>;
     return embedded ? <View testID={`music-ai-${op}-composer`} style={s.composer}>{content}</View>
@@ -120,6 +133,8 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
 const styles = themedStyles(p => ({
     composer: { gap: ds.space.xs, borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle,
         backgroundColor: p.bgElevated1, padding: ds.space.sm },
+    // The same distances as the form around it.
+    priceArea: { gap: ds.space.xs }, priceAreaSheet: { gap: ds.space.lg },
     instruments: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.xs },
     options: { flexDirection: 'row', gap: ds.space.xs, paddingRight: ds.space.sm },
 }));
