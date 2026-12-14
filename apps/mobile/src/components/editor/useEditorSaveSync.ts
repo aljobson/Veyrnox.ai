@@ -47,7 +47,10 @@ export function useEditorSaveSync(options: Options) {
         // Edits stay on this device: account saving is off, or the choice could not be read.
         const phoneOnly = () => gate !== 'loading' && choice !== 'on';
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
-        let draftState = { identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' };
+        const nothingKept = () => ({ identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' });
+        let draftState = nothingKept(), draftWrites = 0;
+        // Set when the draft on this device could not be read, so nobody knows yet whether it holds later edits.
+        let draftUnread = false;
         let saveRun: Promise<SaveOutcome> | null = null;
         const timers: Partial<Record<'auto' | 'retry' | 'draft' | 'watch', ReturnType<typeof setTimeout>>> = {};
         const o = () => latest.current;
@@ -70,12 +73,17 @@ export function useEditorSaveSync(options: Options) {
             if (!live() || gate !== 'open' || !doc || !o().dirtyRef.current) return;
             const merged = o().mergeBackups(doc);
             const document = documentProblem(merged) === null ? merged : doc;
-            const captured = epoch, id = identity();
+            const captured = epoch, id = identity(), write = ++draftWrites;
             let kept = false;
             try { kept = await queue.write({ owner: owner || '', projectId: o().projectId, baseRevision: o().revisionRef.current, document, updatedAt: Date.now() }, () => live() && epoch === captured) === true; } catch { /* Storage failure is reflected in the leave prompt. */ }
-            if (live() && captured === epoch && id === identity()) draftState = { identity: id, kept: kept ? 'kept' : 'failed' };
+            // A later write still waits in the queue and will replace this one, so this one proves nothing.
+            if (write !== draftWrites || !live() || captured !== epoch) return;
+            if (kept) draftUnread = false;
+            if (id === identity()) draftState = { identity: id, kept: kept ? 'kept' : 'failed' };
         }
         const draftKept = () => draftState.identity === identity() && draftState.kept === 'kept';
+        // "Saved" is only said for what is known: the account version, or a draft that this session wrote.
+        const knownSaved = () => gate !== 'loading' && (choice === 'on' ? !draftUnread : draftKept());
         // Read again right before anything leaves the device.
         const syncOn = async () => choice === 'on' && await projectSync(o().projectId) === 'on';
         async function requireSync() { if (!await syncOn()) throw new ApiError(0, 'offline'); }
@@ -121,7 +129,7 @@ export function useEditorSaveSync(options: Options) {
             if (identity() !== expected) { conflict(head); return; }
             clear('auto', 'retry', 'draft'); watchGen++; epoch++; op.epoch = epoch;
             pending = null; paidReconcile = null; copy = null; failure = null; failureCode = null; recovered = false; remote = null; recovery = null;
-            o().baseline(head);
+            o().baseline(head); draftState = nothingKept(); draftUnread = false;
             const baselineIdentity = identity(), captured = epoch;
             await queue.remove(() => live() && epoch === captured && identity() === baselineIdentity && !o().dirtyRef.current).catch(() => undefined);
             if (!holds(op)) return;
@@ -143,7 +151,7 @@ export function useEditorSaveSync(options: Options) {
             o().revisionRef.current = revision;
             o().saved(op.document);
             if (identity() === documentIdentity(op.document)) {
-                o().dirtyRef.current = false;
+                o().dirtyRef.current = false; draftState = nothingKept(); draftUnread = false;
                 const captured = epoch;
                 await queue.remove(() => live() && epoch === captured && identity() === documentIdentity(op.document) && !o().dirtyRef.current).catch(() => undefined);
                 if (!holds(op)) return false;
@@ -509,7 +517,7 @@ export function useEditorSaveSync(options: Options) {
             if (!live() || captured !== epoch) return;
             if (unreadable) {
                 // Keep editing and saving; the unreadable draft is left in place until a new one replaces it.
-                gate = 'open'; await o().entryImport();
+                draftUnread = true; gate = 'open'; await o().entryImport();
                 if (!live()) return;
                 if (o().dirtyRef.current) changed();
                 o().setProblem(t('editorSave.draftUnreadable')); notify(); return;
@@ -609,9 +617,10 @@ export function useEditorSaveSync(options: Options) {
             get canStart() { return canStart(locks()); }, get copyAllowed() { return choice === 'on' && !!workspaceId && (copy ? canRetry(locks(), copy) : canStart(locks())); },
             get restoreUnknown() { return restoreOp?.state === 'ambiguous'; }, get retryAllowed() { return !!restoreOp && canRetry(locks(), restoreOp); },
             get saving() { return !!saving; }, get dirty() { return o().dirtyRef.current; }, get revision() { return o().revisionRef.current; },
-            get phoneOnly() { return phoneOnly(); },
+            get phoneOnly() { return phoneOnly(); }, get opening() { return live() && gate === 'loading'; },
+            /** Empty while nothing is known to be saved yet. */
             get saveStatus() {
-                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
+                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : !knownSaved() ? '' : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {

@@ -56,7 +56,7 @@ import { EditorSaveSheets } from './EditorSaveSheets';
 import { EditorVersionsSheet } from './EditorVersionsSheet';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
-import { EditorLoadState } from './EditorLoadState';
+import { EditorLoadState, useOpening } from './EditorLoadState';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { editorLayoutBudget } from '../../lib/editorLayoutBudget';
@@ -295,7 +295,8 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         stopAtEnd(); return frameStore.subscribe(stopAtEnd);
     }, [clipPreview, frameStore, playing, setPlaying]);
     useEffect(() => { setClipPreview(null); }, [clipRunKey, tool]);
-    if (!document) return <EditorLoadState problem={problem} onRetry={session.retryLoad} onBack={() => router.back()} />;
+    const opening = useOpening(!!document && sync.opening);
+    if (!document || opening) return <EditorLoadState problem={problem} onRetry={session.retryLoad} onBack={() => router.back()} />;
     const canvas = canvasOf(document.canvas);
     const safeGuideSize = canvasAspectSize(canvas.aspect_ratio) ?? { width: 16, height: 9 };
     const safeGuideFrame = safeAreaPercentStyle(safeAreaGuideId, safeGuideSize.width, safeGuideSize.height);
@@ -682,9 +683,11 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         addText, updateSelectedText, addCaption, setFrame, addTimelineMarker, setPlaying, currentDocument, selectedMedia, selectedTrack,
         canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack, };
     // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
-    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
-        onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
-        <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty ? t('projects.save') : sync.phoneOnly ? t('editorSave.onPhone') : t('editor.saved')}</Text>
+    // Until something is known to be saved it is a quiet Save, and in its own row it shows the same words as VoiceOver.
+    const nothingToSay = !dirty && saveStatus === '';
+    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus || t('projects.save')} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+        disabled={nothingToSay} accessibilityState={{ disabled: nothingToSay }} onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
+        <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty || nothingToSay ? t('projects.save') : sync.phoneOnly ? saveStatus : t('editor.saved')}</Text>
     </Pressable>;
     return <View style={[styles.screen, {
         paddingTop: topInset,
@@ -785,7 +788,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
                     onPress={() => setSafeAreaGuideId(guide.id)} compact />)}
             </ScrollView> : null}
             {safeGuideFrame ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
-            <View testID="editor-preview-frame" style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame]]}>
+            <View testID="editor-preview-frame" style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
                 <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
                     <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} staticPreview
@@ -795,7 +798,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                     </View>
                 </View>
-                {!advanced && !panelOpen ? <View testID="editor-preview-quick-actions" style={styles.previewQuickActions}>
+                {!advanced && !panelOpen ? <View testID="editor-preview-quick-actions" style={[styles.previewQuickActions, sync.phoneOnly && styles.previewQuickSnug]}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.rotation')} +90°`} accessibilityState={{ disabled: selection?.track !== 'video' || !selected }} hitSlop={4}
                         disabled={selection?.track !== 'video' || !selected} onPress={() => motionActions.transform('rotation', (((selected as Clip)?.transform?.rotation ?? 0) + 90) % 360)}
                         style={({ pressed }) => [styles.previewQuickButton, (selection?.track !== 'video' || !selected) && styles.disabled, pressed && styles.pressed]}><Icon name="seekForward" size={24} tint={styles.previewQuickIcon.color} /></Pressable>
