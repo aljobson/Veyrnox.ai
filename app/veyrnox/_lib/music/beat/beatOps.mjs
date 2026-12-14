@@ -183,9 +183,20 @@ export const splitRegion = (doc, id, atTick, now = Date.now()) => edit(doc, now,
   track.regions.push(right);
   track.regions.sort((a, b) => a.start - b.start);
 });
+// The copy goes in the first free space after the original that is long enough, so it never replaces another part.
+// The whole range of a recorded take group counts as taken, also where its current take is shorter.
 export const duplicateRegion = (doc, id, now = Date.now()) => {
   const { track, region } = regionById(doc, id);
-  return copyRegion(doc, id, region.start + region.length, track.id, now);
+  let start = region.start + region.length;
+  for (const other of [...track.regions, ...(track.takeGroups || [])].sort((a, b) => a.start - b.start)) {
+    if (other.start >= start + region.length) break;
+    start = Math.max(start, other.start + other.length);
+  }
+  return copyRegion(doc, id, start, track.id, now);
+};
+export const addedRegionId = (before, after) => {
+  const old = new Set(before.tracks.flatMap((t) => t.regions.map((r) => r.id)));
+  return after.tracks.flatMap((t) => t.regions).find((r) => !old.has(r.id))?.id ?? null;
 };
 export const deleteRegion = (doc, id, now = Date.now()) => edit(doc, now, (d) => {
   const { track } = regionById(d, id);

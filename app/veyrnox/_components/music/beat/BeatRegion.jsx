@@ -11,7 +11,7 @@ import { COLOUR_CLIP } from '../../../_lib/music/beat/beatTrackColours.mjs';
 import * as ops from '../../../_lib/music/beat/beatOps.mjs';
 
 const trimModes = ['trim', 'resize'];
-export default function BeatRegion({ colour, region, track, doc, zoom, snap, locator, selected, select, edit, drag, onDelete }) {
+export default function BeatRegion({ colour, region, track, doc, zoom, snap, locator, selected, select, edit, drag, onDelete, onDuplicate }) {
   const { t, locale } = useI18n();
   const position = { left: region.start / 3840 * zoom, width: region.length / 3840 * zoom };
   const asset = region.assetId && doc.assets[region.assetId];
@@ -22,7 +22,7 @@ export default function BeatRegion({ colour, region, track, doc, zoom, snap, loc
     t('app.music.beat.status.s45', { p0: formatPosition(region.start, t), p1: formatPosition(region.start + region.length, t), p2: loops, p3: asset ? t('app.music.beat.status.s46', { p0: region.gainDb }) : '', p4: region.tailSec ? t('app.music.beat.status.s47', { p0: Math.round(region.tailSec * 1000) }) : '' });
   function key(event) {
     const command = event.ctrlKey || event.metaKey;
-    let operation, label;
+    let operation, label, focusId = region.id;
     const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (direction) {
       label = event.shiftKey ? BEAT_ACTIONS.a44 : BEAT_ACTIONS.a42;
@@ -36,7 +36,7 @@ export default function BeatRegion({ colour, region, track, doc, zoom, snap, loc
       label = BEAT_ACTIONS.a43;
       operation = (d) => ops.trimRegionStart(d, region.id, region.start + (event.key === '[' ? -snap : snap));
     } else if (command && event.key.toLowerCase() === 'd') {
-      label = BEAT_ACTIONS.a6; operation = (d) => ops.duplicateRegion(d, region.id);
+      label = BEAT_ACTIONS.a6; operation = onDuplicate;
     } else if (command && event.key.toLowerCase() === 'e') {
       label = BEAT_ACTIONS.a5; operation = (d) => ops.splitRegion(d, region.id, locator);
     } else if (['Delete', 'Backspace'].includes(event.key)) {
@@ -45,11 +45,12 @@ export default function BeatRegion({ colour, region, track, doc, zoom, snap, loc
     if (operation) {
       event.preventDefault();
       if (['Delete', 'Backspace'].includes(event.key) && onDelete) onDelete();
+      else if (operation === onDuplicate) focusId = onDuplicate();
       else edit(operation, { label, regionId: region.id });
       // Moving between keyed lanes remounts the button. Keep keyboard editing continuous.
       requestAnimationFrame(() => {
         const buttons = document.querySelectorAll('[data-region-id]');
-        const next = [...buttons].find((element) => element.dataset.regionId === region.id);
+        const next = [...buttons].find((element) => element.dataset.regionId === focusId);
         (next || document.querySelector('[data-beat-ruler-position]'))?.focus();
       });
     }

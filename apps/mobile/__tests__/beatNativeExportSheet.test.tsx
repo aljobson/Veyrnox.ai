@@ -118,3 +118,11 @@ test('N7-RV-006: phone save failures direct people to Render and share', () => {
         }
     }
 });
+test('the title and the X stay in view: only the choices below them scroll', async () => {
+    await render();
+    const scrolls = (node: any): boolean => { for (let at = node?.parent; at; at = at.parent) if (/ScrollView/.test(String(at.type))) return true; return false; };
+    const heading = root.container.queryAll(n => n.props.accessibilityRole === 'header' && n.props.accessibilityLabel === t('beatExport.title'))[0];
+    expect(heading).toBeDefined(); expect(scrolls(heading)).toBe(false); expect(scrolls(button(t('common.close')))).toBe(false);
+    expect(scrolls(button(t('beatExport.render')))).toBe(true);
+    await press(t('common.close')); expect(mockClose).toHaveBeenCalledTimes(1);
+});

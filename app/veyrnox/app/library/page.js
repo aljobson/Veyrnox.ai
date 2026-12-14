@@ -18,7 +18,7 @@ import { EditSheet } from '../../_components/EditSheet';
 import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
 import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
-import { mergeHydrated, shouldPoll } from '../../_lib/jobWindow';
+import { mergeHydrated, shouldPoll, withAccountList } from '../../_lib/jobWindow';
 import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
 import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
@@ -141,9 +141,7 @@ export default function Library() {
             const h = labels.get(j.job_id) || local.get(j.job_id) || {};
             return serverRow(j, h);
           });
-          // A job submitted seconds ago may not be in this page yet; keep it.
-          const seen = new Set(server.map((r) => r.job_id));
-          return [...prev.filter((r) => !seen.has(r.job_id) && r.state === 'queued'), ...server];
+          return withAccountList(prev, server);
         });
         setNextCursor(page.next || null);
         setListLive(true);

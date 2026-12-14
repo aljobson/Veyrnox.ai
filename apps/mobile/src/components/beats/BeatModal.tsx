@@ -29,8 +29,8 @@ export function BeatModal({ title, testID, onClose, onDismiss, scrollable = true
             style={[s.sheet, !scrollable && s.fixedSheet]} accessibilityViewIsModal onAccessibilityEscape={onClose}>
         <View style={s.handle} accessibilityElementsHidden />
         {scrollable ? <KeyboardAvoidingView style={s.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <KeyboardFormScrollView style={s.scroller} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-            {header}
+            <View style={s.pinned}>{header}</View>
+            <KeyboardFormScrollView style={s.scroller} contentContainerStyle={[s.content, s.underHeader]} keyboardShouldPersistTaps="handled">
             {children}
         </KeyboardFormScrollView></KeyboardAvoidingView> : <View style={[s.content, s.fixed]}>
             {header}
@@ -49,6 +49,8 @@ const sheets = themedStyles(p => ({
     scroller: { flexGrow: 0 },
     handle: { width: 36, height: 4, alignSelf: 'center', marginTop: ds.space.sm, borderRadius: ds.radius.pill, backgroundColor: p.borderStrong },
     content: { padding: ds.space.gutter, paddingTop: ds.space.md, paddingBottom: ds.space.xxl, gap: ds.space.lg },
+    pinned: { paddingHorizontal: ds.space.gutter, paddingTop: ds.space.md, paddingBottom: ds.space.sm },
+    underHeader: { paddingTop: ds.space.sm },
     fixed: { flex: 1 },
     header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     heading: { flex: 1, minWidth: 0 },

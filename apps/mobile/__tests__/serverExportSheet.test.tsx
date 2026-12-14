@@ -10,6 +10,7 @@ import { randomUUID } from 'expo-crypto';
 import { editorDeviceMedia } from '../src/lib/editorDeviceMedia';
 import * as exportUploads from '../src/lib/editorServerExportUploads';
 import type { ExportRecord } from '../src/lib/editorServerExportStore';
+import { closeButtons, tapHeight } from './helpers/editorSheets';
 void [Modal, Pressable, ScrollView, Text, View];
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
 let mockRecord: ExportRecord | null = null;
@@ -234,4 +235,15 @@ test.each(['preparing', 'quoted', 'uploading'])('local backup metadata arriving 
     expect(visible('The project changed. Save it and check the export price again.')).toBe(false);
     expect(creates()).toHaveLength(1);
     expect(JSON.parse(creates()[0][1].body).document.timeline.media[`u-${A}`].assetSource).toBeUndefined();
+});
+test('the title and an X stay on screen above the scrolling content, also while the export runs', async () => {
+    await render();
+    const { fixed, scrolling } = closeButtons(root.container);
+    expect(fixed).toHaveLength(1); expect(scrolling).toHaveLength(1);
+    expect(tapHeight(fixed[0]).width).toBeGreaterThanOrEqual(44); expect(tapHeight(fixed[0]).height).toBeGreaterThanOrEqual(44);
+    await press('Confirm export');
+    expect(closeButtons(root.container).fixed).toHaveLength(1); expect(visible('Cancel export')).toBe(true);
+    const before = request.mock.calls.length;
+    await act(async () => closeButtons(root.container).fixed[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(close).toHaveBeenCalledTimes(1); expect(request.mock.calls).toHaveLength(before); expect(mockRemove).not.toHaveBeenCalled();
 });

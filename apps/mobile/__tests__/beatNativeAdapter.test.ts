@@ -121,7 +121,8 @@ describe('the shared web engine on a library-shaped context', () => {
         const kinds = new Set(mock.created);
         const missing = [...kinds].filter((kind) => !SUPPORTED.has(kind));
         expect(missing).toEqual([]);
-        for (const kind of ['oscillator', 'gain', 'biquad', 'bufferSource', 'waveShaper', 'delay', 'periodicWave', 'stereoPanner']) expect(kinds.has(kind)).toBe(true);
+        // The guitar is played back as a finished sound, so no track needs a live delay or shaper loop any more.
+        for (const kind of ['oscillator', 'gain', 'biquad', 'bufferSource', 'periodicWave', 'stereoPanner']) expect(kinds.has(kind)).toBe(true);
         const stats = session.stats();
         expect(stats.tracks).toBe(N0_TRACKS.length);
         expect(stats.notes).toBeGreaterThan(20);

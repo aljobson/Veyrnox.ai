@@ -10,7 +10,8 @@ export function regionName(doc: BeatDoc, region: BeatRegionDoc) {
 export function regionLabel(doc: BeatDoc, track: BeatTrackDoc, region: BeatRegionDoc) {
     return t('beat.region.label', { kind: t(region.clipId ? 'beat.kind.midi' : region.assetId ? 'beat.kind.audio' : 'beat.kind.drums'), name: regionName(doc, region), track: track.name, start: position(region.start), end: position(region.start + region.length) });
 }
-export function regionActions(doc: BeatDoc, track: BeatTrackDoc, region: BeatRegionDoc, snap: number, locator: number, ripple = false) {
+export type RegionAction = { name: string; label: string; operation: Edit };
+export function regionActions(doc: BeatDoc, track: BeatTrackDoc, region: BeatRegionDoc, snap: number, locator: number, ripple = false): RegionAction[] {
     const neighbour = (delta: number) => doc.tracks[Math.max(0, Math.min(doc.tracks.length - 1, doc.tracks.findIndex(item => item.id === track.id) + delta))].id;
     return [
         { name: 'earlier', label: t('beat.region.earlier'), operation: (d: BeatDoc) => moveRegion(d, region.id, Math.max(0, region.start - snap), track.id) },

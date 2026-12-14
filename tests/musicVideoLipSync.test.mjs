@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runMusicVideoLipSync, reapStagedLipSyncAudio } from '../lib/musicVideoLipSync.js';
+import { cleanReplies, unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const env = {
   SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', FAL_KEY: 'key',
@@ -301,6 +302,49 @@ test('when Crun refuses and fal takes over, the staged cut is deleted; when Crun
   const kept = crunHarness({ deleteStaged: async key => { deleted.push(key); } });
   await kept.run();
   assert.equal(deleted.length, 1);
+});
+
+// The real adapter answers here: only the network is replaced, so the class it gives a reply is part of the test.
+async function realCrunRun(t, status, body) {
+  const deleted = [];
+  let crunCalls = 0, falCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.match(String(url), /\/api\/v1\/client\/job\/CreateTask$/);
+    crunCalls += 1;
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+  });
+  const h = crunHarness({ submitCrun: undefined, deleteStaged: async key => { deleted.push(key); },
+    submit: async () => { falCalls += 1; return { ok: true, providerJobId: 'fal-request' }; } });
+  const result = await h.run();
+  return { result, records: h.log.records, deleted: deleted.length, crunCalls, falCalls };
+}
+
+test('a Crun 505 refunds the finishing line once and never moves to fal', async (t) => {
+  for (const [status, body] of [505, 200].flatMap(status => cleanReplies(505).map(body => [status, body]))) {
+    const out = await realCrunRun(t, status, body);
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 1], JSON.stringify([status, body]));
+    assert.deepEqual(out.records, [{ p_job_id: job, p_attempt_token: token, p_outcome: 'REJECTED',
+      p_provider_job_id: null, p_failure_code: 'provider_route_unavailable', p_supplier: 'crun' }]);
+    assert.deepEqual(out.result, { settled: { ok: true }, started: 1, failed: 1 });
+  }
+});
+
+test('an unclear 455 or 505 is held: one Crun call, no refund, no fal', async (t) => {
+  const unclear = [455, 505].flatMap(code => [code, 200].flatMap(status => unclearReplies(code).map(body => [status, body])));
+  for (const [status, body] of [...unclear, [505, '<html>505</html>'], [505, { code: 200 }], [455, '<html>455</html>'], [455, { code: 200 }],
+    [422, { code: 505, data: [{ id: 'task-a' }] }]]) {
+    const out = await realCrunRun(t, status, body);
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 0], JSON.stringify([status, body]));
+    assert.deepEqual(out.records.map(r => r.p_outcome), ['UNKNOWN']);
+  }
+});
+
+test('a Crun 455 (maintenance) or 422 (input) still falls back to fal', async (t) => {
+  for (const [status, body] of [[422, { code: 422, message: 'vendor text' }], ...cleanReplies(455).flatMap(body => [[455, body], [200, body]])]) {
+    const out = await realCrunRun(t, status, body);
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 1, 1], JSON.stringify([status, body]));
+    assert.deepEqual(out.records.map(r => [r.p_outcome, r.p_provider_job_id]), [['ACCEPTED', 'fal-request']]);
+  }
 });
 
 const NOW = Date.UTC(2026, 11, 5, 12, 2);

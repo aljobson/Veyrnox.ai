@@ -7,6 +7,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { errorReason } from '../../../../lib/logReasons.js';
 import { envConfig } from '../../../../packages/db/supabase-client.js';
 import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../../../packages/adapters/r2.js';
 import { verifyRunnerBody, SIGNATURE_HEADER, TIMESTAMP_HEADER } from '../../../../lib/montageSigning.js';
@@ -47,7 +48,7 @@ async function handler(req) {
         const result = await handleRunnerEvent({ event, step, deps: montageDeps({ cfg, r2cfg, ...rt }), cfg });
         return NextResponse.json(result.body, { status: result.status });
     } catch (err) {
-        console.error('[video-agent-webhook] failed:', err);
+        console.error('[video-agent-webhook] failed:', runId, errorReason(err));
         return NextResponse.json({ error: 'internal' }, { status: 500 });
     }
 }

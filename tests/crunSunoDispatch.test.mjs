@@ -6,6 +6,7 @@ import { crunDeferredRetrySeconds, runCrunDispatchAttempt, runCrunDispatch, vali
 import { sweepCrunSunoMusic, SUNO_PENDING_ALERT_MINUTES } from '../lib/crunSunoSweep.js';
 import { paceCrunTaskInfo, resetCrunPollPacer } from '../lib/crunPollPacer.js';
 import { providerFor } from '../packages/provider-sdk/registry.js';
+import { unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const cfg = { supabaseUrl: 'https://db.test', serviceRoleKey: 'service' };
@@ -144,6 +145,7 @@ test('a fenced music attempt submits once and records accepted, deferred, ready,
     [{ ok: false, outcome: 'rejected', errorCode: 'provider_rate_limited', scope: 'deferred', retryAfterSeconds: 9 }, 'DEFERRED'],
     [{ ok: false, outcome: 'rejected', errorCode: 'provider_auth_failed', scope: 'account' }, 'READY'],
     [{ ok: false, outcome: 'rejected', errorCode: 'provider_input_rejected', scope: 'rejected' }, 'REJECTED'],
+    [{ ok: false, outcome: 'rejected', errorCode: 'provider_route_unavailable', scope: 'route' }, 'REJECTED'],
     [{ ok: false, outcome: 'unknown', errorCode: 'provider_unreachable' }, 'UNKNOWN'],
   ];
   for (const [answer, expected] of cases) {
@@ -473,4 +475,37 @@ test('Suno metadata recorder refusals, exceptions and a missing RPC never block 
   }
   assert.deepEqual(logs, Array.from({ length: 3 }, () => ({ event: 'crun.suno_tracks_record_alert',
     job_id: uuid(10), code: 'supplier_tracks_record_failed' })));
+});
+
+test('an HTTP 505 refusal sends the song once and ends the run, even when its breaker cannot be set', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let sent = 0, claims = 0; const records = [];
+  t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json({ code: 505, message: 'PRIVATE' }, { status: 505 }); });
+  await runCrunDispatch({ CRUN_ENABLED: 'true', CRUN_API_KEY: 'key', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service' }, {
+    now: () => 0, rpc: async (name, args) => {
+      if (name === 'claim_crun_dispatch') { claims += 1; return claim(); }
+      if (name === 'record_crun_dispatch') records.push(args);
+      return { ok: name !== 'trip_crun_endpoint_routes' };
+    },
+  });
+  assert.deepEqual([sent, claims, records.length], [1, 1, 1]);
+  assert.deepEqual([records[0].p_outcome, records[0].p_failure_code], ['REJECTED', 'provider_route_unavailable']);
+});
+
+test('a 455 or 505 that could describe work holds the song: one send, no refund, no closed route', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const body of [...unclearReplies(455), ...unclearReplies(505)]) {
+    let sent = 0, claims = 0; const records = [], names = [];
+    t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json(body, { status: body.code }); });
+    await runCrunDispatch({ CRUN_ENABLED: 'true', CRUN_API_KEY: 'key', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service' }, {
+      now: () => 0, rpc: async (name, args) => {
+        names.push(name);
+        if (name === 'claim_crun_dispatch') { claims += 1; return claims === 1 ? claim() : { ok: false, code: 'EMPTY' }; }
+        if (name === 'record_crun_dispatch') records.push(args.p_outcome);
+        return { ok: true };
+      },
+    });
+    assert.deepEqual([sent, records], [1, ['UNKNOWN']], JSON.stringify(body));
+    assert.equal(names.includes('trip_crun_endpoint_routes'), false);
+  }
 });
