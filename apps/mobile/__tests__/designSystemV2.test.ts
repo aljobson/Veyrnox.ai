@@ -54,7 +54,7 @@ const migrated = [
     'app/(app)/(tabs)/index.tsx',
     'app/(app)/(tabs)/_layout.tsx',
     'components/HeaderChips.tsx',
-    ...['(tabs)/create', 'create/[modelId]', 'job/[id]', '(tabs)/library', 'credits'].map(name => `app/(app)/${name}.tsx`),
+    ...['(tabs)/create', 'job/[id]', '(tabs)/library', 'credits'].map(name => `app/(app)/${name}.tsx`),
     ...['FreeAllowanceCard', 'CameraPanel', 'CharacterPanel', 'CreateOptions', 'AttachFromDevice', 'SourcePicker', 'TemplateBanner', 'VeyCardPeek', 'JobProvenance', 'StemList', 'LibraryItem', 'StaleNote', 'EmptyState', 'OfflineBanner', 'ServiceBanner', 'LowBalanceNote'].map(name => `components/${name}.tsx`),
     ...fs.readdirSync(path.join(root, 'components/create')).map(name => `components/create/${name}`),
     ...fs.readdirSync(path.join(root, 'components/ui')).map((name) => `components/ui/${name}`),

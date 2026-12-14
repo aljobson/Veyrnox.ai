@@ -1,5 +1,5 @@
 jest.mock('expo-crypto', () => ({ randomUUID: () => `film-${Math.random()}` }));
-import { acceptedSettings, createHandoff, nearestDuration, type FormSnapshot } from '../src/lib/createHandoff';
+import { acceptedSettings, createHandoff, leaveType, nearestDuration, returnToType, type FormSnapshot } from '../src/lib/createHandoff';
 import { readCreativeSourceHandoff } from '../src/lib/creativeSourceHandoff';
 import { DEFAULT_CINEMA } from '../src/lib/cinemaCamera';
 import { fetchCatalog, mediaApi, type CatalogModel } from '../src/lib/media';
@@ -176,4 +176,33 @@ test('replay uses the stored origin even when submitted on another model', async
     expect(templateOnOriginalModel(href!.params, other.id)).toBe(false);
     const back = createHandoff(model, href!.params as Record<string, string>, snapshot, []);
     expect(activeTemplate(back.params, model.id, ['veyrnox.ai'])?.id).toBe('paper');
+});
+
+describe('Image and Video keep what the other could not take', () => {
+    const photo = { slot: 'image' as const, origin: 'upload' as const, key: 'uploads/a/photo.jpg' };
+    const starter = { ...model, id: 'cheap-image', modality: 'text-to-image', credits: 1, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } } as CatalogModel;
+    const chosen = { ...starter, id: 'chosen-image', credits: 20, capabilities: { inputs: { prompt: { max: 800 } }, media: { image: { required: false, maxFiles: 2 } } } } as CatalogModel;
+    const clip = { ...starter, id: 'clip', modality: 'text-to-video', credits: 7, durations: [5] } as CatalogModel;
+    beforeEach(async () => { resetCacheUser(); const storage = createMemoryStorage(); await bindCacheUser('left-owner', createCache(storage), storage, createMemoryStorage()); });
+    test('it travels in the private handoff, also over a change of the video model, and never in the address', () => {
+        const first = createHandoff(clip, {}, undefined, [photo], { left: leaveType(chosen, clip, [photo]) });
+        expect(JSON.stringify(first)).not.toContain(photo.key);
+        const read = readCreativeSourceHandoff(first.params.sourceHandoff, first.params.recipe, clip.id)!;
+        const other = { ...clip, id: 'clip-2' };
+        const next = createHandoff(other, {}, undefined, [], read);
+        const left = readCreativeSourceHandoff(next.params.sourceHandoff, next.params.recipe, other.id)!.left;
+        expect(returnToType([starter, chosen, other], 'image', left)).toEqual({ model: chosen, held: [photo] });
+    });
+    test('a chosen model that left or is closed gives way to the starter; the files are still offered to it', () => {
+        const left = leaveType(chosen, clip, [photo]);
+        expect(returnToType([starter, clip], 'image', left)).toEqual({ model: starter, held: [photo] });
+        expect(returnToType([starter, { ...chosen, gated: true }, clip], 'image', left).model).toBe(starter);
+    });
+    test('another type, another account or a fresh form gets only the starter', () => {
+        const left = leaveType(chosen, clip, [photo]);
+        expect(returnToType([starter, chosen, clip], 'video', left)).toEqual({ model: clip, held: [] });
+        expect(returnToType([starter, chosen, clip], 'image', undefined)).toEqual({ model: starter, held: [] });
+        resetCacheUser();
+        expect(returnToType([starter, chosen, clip], 'image', left)).toEqual({ model: starter, held: [] });
+    });
 });

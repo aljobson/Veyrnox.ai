@@ -25,9 +25,9 @@ export function EditorClipAudioSheet({ visible, clip, fps, focus, onClose, onPat
         }]}>
             <View style={styles.grabber} />
             <View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeClipSound')} onPress={onClose} style={styles.close}><Text style={styles.closeText}>{t('common.close')}</Text></Pressable><Text accessibilityRole="header" style={styles.title}>{t(focus === 'volume' ? 'editorParity.volume' : 'editorSimple.fade')}</Text></View>
-            <Slider label={t('editorParity.volume')} value={clip.volume ?? 1} min={0} max={2} step={.05} format={value => `${Math.round(value * 100)}%`} onChange={volume => onPatch({ volume })} />
-            <Slider label={t('editorParity.fadeIn')} value={clip.fadeIn ?? 0} min={0} max={Math.max(1, Math.floor(clip.len / 2))} step={1} format={seconds} onChange={fadeIn => onPatch({ fadeIn })} />
-            <Slider label={t('editorParity.fadeOut')} value={clip.fadeOut ?? 0} min={0} max={Math.max(1, Math.floor(clip.len / 2))} step={1} format={seconds} onChange={fadeOut => onPatch({ fadeOut })} />
+            <Slider inModal label={t('editorParity.volume')} value={clip.volume ?? 1} min={0} max={2} step={.05} format={value => `${Math.round(value * 100)}%`} onChange={volume => onPatch({ volume })} />
+            <Slider inModal label={t('editorParity.fadeIn')} value={clip.fadeIn ?? 0} min={0} max={Math.max(1, Math.floor(clip.len / 2))} step={1} format={seconds} onChange={fadeIn => onPatch({ fadeIn })} />
+            <Slider inModal label={t('editorParity.fadeOut')} value={clip.fadeOut ?? 0} min={0} max={Math.max(1, Math.floor(clip.len / 2))} step={1} format={seconds} onChange={fadeOut => onPatch({ fadeOut })} />
             <Pressable accessibilityRole="button" accessibilityLabel={t('editorSimple.done')} onPress={onClose} style={styles.primary}><Text style={styles.primaryText}>{t('editorSimple.done')}</Text></Pressable>
         </View>
     </Modal>;

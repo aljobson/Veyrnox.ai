@@ -50,7 +50,8 @@ test('web and mobile only change vocal mode after an explicit Voice change', () 
   const mobileSource = readFileSync(new URL('../apps/mobile/src/app/(app)/music/create.tsx', import.meta.url), 'utf8');
   assert.match(webSource, /const voiceChanged = next\.voice !== direction\.voice;/);
   assert.match(webSource, /if \(voiceChanged\) setControls\(\(current\) => \(\{ \.\.\.current, \.\.\.sunoVoiceControls\(next\.voice\) \}\)\);/);
-  assert.match(mobileSource, /const voicePatch = instrumentalOverride !== undefined[\s\S]*?: !voiceChanged \? \{\}/);
+  // The same Voice again changes nothing; only another Voice, or the Instrumental switch itself, touches the vocal mode.
+  assert.match(mobileSource, /instrumentalOverride !== undefined[\s\S]*?: next\.voice === direction\.voice \? \{\} : \{/);
 });
 
 test('the single-track billing and refund decision is recorded', () => {

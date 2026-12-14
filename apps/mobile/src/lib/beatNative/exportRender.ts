@@ -2,14 +2,14 @@ import type { BeatDoc } from './doc';
 import { beatTakes, configureNativeTakeStorage, hydrateBeatTakes, loadBeatTake, type TakeRow } from './takeShared';
 import { loadNativeOfflineContext, withWindowOfflineContext, type AdapterReport, type NativeOfflineCtor, type NativeOfflineContext } from './nativeContext';
 import { AUDIO_RATE, assembleExport, checkDecoded, createWavWriter, encodeWav, exportFilename, exportSeed, MB, planExport, renderBeat,
-    decodeReserve, pcmBytes, renderSong, renderStarterSound, seededRandom, soundDuration, usedAssets, validAsset,
+    decodeReserve, keptNoteBytes, pcmBytes, renderSong, renderStarterSound, reversedAssets, seededRandom, soundDuration, usedAssets, validAsset,
     type ExportOptions, type ExportPlan, type OfflineContextFactory, type PCMBuffer, type SongBuffers } from './exportShared';
 import type { NativeExportAssetSession, NativeExportSelection } from './nativeExportAssets';
 import { NATIVE_INFLATE_PEAK_BYTES, STEM_ZIP_LIMIT } from './stemArchive';
 
 import { ExportFailure } from './exportFailure';
 export { ExportFailure } from './exportFailure';
-const reverseUsed = (doc: BeatDoc, id: string) => doc.tracks.some(t => t.regions.some(r => r.assetId === id && r.reverse));
+const reverseUsed = (doc: BeatDoc, id: string) => reversedAssets(doc).has(id);
 function nativeAsset(doc: BeatDoc, id: string) {
     const asset = doc.assets?.[id];
     if (!asset) throw new ExportFailure('beatExport.source');
@@ -58,7 +58,7 @@ export function nativeExportBytes(doc: BeatDoc, plan: Pick<ExportPlan, 'frames' 
             }
             return asset.source === 'song' || asset.source === 'target' ? decodeReserve(asset) : 0;
         }));
-        return prepared + Math.max(activeRemote, activeSound * 2 + (activeSound ? AUDIO_RATE * 4 : 0));
+        return prepared + keptNoteBytes(part) + Math.max(activeRemote, activeSound * 2 + (activeSound ? AUDIO_RATE * 4 : 0));
     }));
     return bytes + nativePeak + plan.frames * 2 * 4 + 44 + plan.frames * 2 * plan.bitDepth / 8;
 }
@@ -118,8 +118,10 @@ export async function prepareExportBuffers(doc: BeatDoc, context: NativeOfflineC
         buffers.clear(); throw error;
     }
 }
-export type RenderedExport = { bytes: ArrayBuffer; filename: string; report: AdapterReport; selection: NativeExportSelection };
-export type RenderDeps = { Context?: NativeOfflineCtor | null; progress?(seconds: number, total: number): void; current?(): boolean; retainedBytes?(): number; assets?: NativeExportAssetSession };
+/** Place in a run of several files; `next` is the track that follows. */
+export type ExportFile = { index: number; count: number; next?: string };
+export type RenderedExport = { file?: ExportFile; bytes: ArrayBuffer; filename: string; report: AdapterReport; selection: NativeExportSelection };
+export type RenderDeps = { Context?: NativeOfflineCtor | null; /** First file to make, from 1: a run can go on where it ended. */ from?: number; progress?(seconds: number, total: number, file?: ExportFile): void; current?(): boolean; retainedBytes?(): number; assets?: NativeExportAssetSession };
 /** Render/consume one stem at a time. No native buffer or output is retained in UI state. */
 export async function renderNativeExport(doc: BeatDoc, options: ExportOptions, consume: (result: RenderedExport) => Promise<void>, deps: RenderDeps = {}) {
     const report: AdapterReport = { gaps: [], latencyHint: 'offline' };
@@ -129,32 +131,34 @@ export async function renderNativeExport(doc: BeatDoc, options: ExportOptions, c
         check();
         if (options.kind === 'pattern') {
             deps.progress?.(0, options.loops * doc.steps * 60 / doc.tempo.bpm / 4);
-            const rendered = await renderBeat(doc, options.loops, options.editTrackId); check();
+            const rendered = await renderBeat(options.pattern ? { ...doc, currentPattern: options.pattern } : doc, options.loops, options.editTrackId); check();
             deps.progress?.(rendered.samples.length / rendered.sampleRate, rendered.samples.length / rendered.sampleRate);
-            await consume({ bytes: encodeWav(rendered.samples, rendered.sampleRate), filename: exportFilename(doc.title), report, selection: { pattern: true } });
+            await consume({ bytes: encodeWav(rendered.samples, rendered.sampleRate), filename: exportFilename(doc.title, options.pattern && `Pattern ${options.pattern}`), report, selection: { pattern: true } });
             return;
         }
         assertNativeSources(doc);
         if (!doc.tracks.some(t => t.regions.length)) throw new ExportFailure('beatExport.empty');
         const plan = planExport(doc, { ...options, phone: true });
         configureNativeTakeStorage(); await hydrateBeatTakes(); check();
-        const tracks = options.output === 'stems' ? plan.tracks.filter(t => t.audible) : [{ id: undefined, filename: exportFilename(doc.title) }];
+        const tracks = options.output === 'stems' ? plan.tracks.filter(t => t.audible) : [{ id: undefined, name: doc.title, filename: exportFilename(doc.title) }];
         if (!tracks.length) throw new ExportFailure('beatExport.empty');
         if (nativeExportBytes(doc, plan, beatTakes(), options.output === 'stems' ? tracks.map(track => track.id!) : undefined) + (deps.retainedBytes?.() ?? 0) > 300 * MB) throw new ExportFailure('beatExport.phone');
         // Verify the whole document before constructing the first native context or sharing a stem.
         await checkExportSources(doc); check();
-        for (const track of tracks) {
-            check(); deps.progress?.(0, plan.frames / plan.sampleRate);
+        for (const [index, track] of tracks.entries()) {
+            if (index + 1 < (deps.from ?? 1)) continue;
+            const file = tracks.length > 1 ? { index: index + 1, count: tracks.length, next: tracks[index + 1]?.name } : undefined;
+            check(); deps.progress?.(0, plan.frames / plan.sampleRate, file);
             const selection: NativeExportSelection = { range: options.range, soloTrackId: track.id };
             const buffers = await prepareExportBuffers(trackDoc(doc, track.id), make(1, 1, plan.sampleRate), { make, check, assets: deps.assets });
             let bytes: ArrayBuffer;
             try {
                 check();
-                bytes = await assembleExport(plan, chunk => renderSong(doc, { buffers, range: options.range, soloTrackId: track.id,
-                    assertAssets: deps.assets ? () => deps.assets!.assertAssets(selection) : undefined, ...chunk }), createWavWriter(plan));
+                bytes = await assembleExport(plan, async chunk => { check(); return renderSong(doc, { buffers, range: options.range, soloTrackId: track.id,
+                    assertAssets: deps.assets ? () => deps.assets!.assertAssets(selection) : undefined, ...chunk }); }, createWavWriter(plan));
             } finally { buffers.clear(); await deps.assets?.releaseBatch(); }
-            check(); deps.progress?.(plan.frames / plan.sampleRate, plan.frames / plan.sampleRate);
-            await consume({ bytes, filename: track.filename, report, selection });
+            check(); deps.progress?.(plan.frames / plan.sampleRate, plan.frames / plan.sampleRate, file);
+            await consume({ bytes, filename: track.filename, report, selection, file });
         }
     });
 }

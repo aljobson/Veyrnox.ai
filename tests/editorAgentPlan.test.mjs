@@ -153,6 +153,7 @@ test('the stub model understands a few fixed phrases from the instruction only, 
     const tl = timeline();
     const plan = text => stubModel(buildAgentRequest(tl, text), tl);
     assert.deepEqual(plan('split the first clip at 2 seconds').commands, [{ op: 'split', kind: 'video', id: 'v1', frame: 60 }]);
+    for (const unit of ['1 second', '1 sec', '1 secs', '1 seconds', '1s']) assert.deepEqual(plan(`split the first clip at ${unit}`).commands, [{ op: 'split', kind: 'video', id: 'v1', frame: 30 }], unit);
     assert.deepEqual(plan('remove the last clip').commands, [{ op: 'remove', kind: 'video', id: 'v3', ripple: true }]);
     assert.deepEqual(plan('set the volume of the first clip to 40%').commands, [{ op: 'setVolume', kind: 'video', id: 'v1', volume: 0.4 }]);
     assert.deepEqual(plan('add the title "Day one"').commands, [{ op: 'addText', text: 'Day one', start: 0, len: 90 }]);

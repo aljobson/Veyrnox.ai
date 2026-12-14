@@ -1,6 +1,6 @@
 // Typed seams only. The web renderer, planner, WAV encoder and save rules remain the source of truth.
 import './takeRuntime';
-import type { BeatAsset, BeatDoc, BeatTrackDoc } from './doc';
+import type { BeatAsset, BeatDoc, BeatTrackDoc, PatternSlot } from './doc';
 // @ts-ignore shared JavaScript
 import * as render from '../../../../../app/veyrnox/_lib/music/beat/beatMixdown.js';
 // @ts-ignore shared JavaScript
@@ -23,7 +23,7 @@ import * as sources from '../../../../../app/veyrnox/_lib/music/beat/beatMixdown
 import * as attempts from '../../../../../app/veyrnox/_lib/music/beat/beatSaveAttempt.mjs';
 export { encodeWav } from '../instrumentShared';
 export type ExportRange = 'song' | 'cycle';
-export type ExportOptions = { kind: 'song' | 'pattern'; loops: number; range: ExportRange; output: 'mix' | 'stems'; bitDepth: 16 | 24; editTrackId?: string };
+export type ExportOptions = { kind: 'song' | 'pattern'; loops: number; range: ExportRange; output: 'mix' | 'stems'; bitDepth: 16 | 24; editTrackId?: string; pattern?: PatternSlot };
 export type PCMBuffer = { length: number; sampleRate: number; numberOfChannels: number; getChannelData(channel: number): Float32Array };
 export type SongBuffers = Map<string, { buffer?: PCMBuffer; reverse?: PCMBuffer; missing: boolean }>;
 export type Chunk = { startSec: number; endSec: number; originSec: number; contextFrames: number };
@@ -44,8 +44,10 @@ export const { planExport, assembleExport, exportFilename } = planner as {
     exportFilename(title: string, suffix?: string): string;
 };
 export const { createWavWriter } = wav as { createWavWriter(options: { channels: number; frames: number; sampleRate: number; bitDepth: 16 | 24 }): WavWriter };
-export const { usedAssets, estimateExport, pcmBytes, decodeReserve, MB, AUDIO_RATE, validAsset, checkDecoded } = audio as {
+export const { usedAssets, reversedAssets, keptNoteBytes, estimateExport, pcmBytes, decodeReserve, MB, AUDIO_RATE, validAsset, checkDecoded } = audio as {
     usedAssets(doc: BeatDoc): string[];
+    reversedAssets(doc: BeatDoc): Set<string>;
+    keptNoteBytes(doc: BeatDoc): number;
     estimateExport(doc: BeatDoc, frames: number): number;
     pcmBytes(asset: BeatAsset): number;
     decodeReserve(asset: BeatAsset): number;

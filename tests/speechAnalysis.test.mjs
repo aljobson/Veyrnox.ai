@@ -118,7 +118,7 @@ test('source removed before late callback is refunded and ignored', async () => 
     const f = fixture(); await f.run(request()); f.options.removed = true; await f.callback(); assert.equal(f.job().state, 'REFUNDED'); assert.equal(f.job().analysis, undefined);
     assert.equal((await f.get(request(null), JOB)).status, 404);
 });
-test('submission sanitization suppresses echoed URL/body and exception text; ordinary callers unchanged', async t => {
+test('submission sanitization suppresses echoed URL/body and exception text; ordinary callers keep it in the result only', async t => {
     const lines = []; t.mock.method(console, 'error', (...args) => lines.push(args));
     const job = { job_id: JOB, provider_endpoint: 'fal-ai/test', inputs: {} }, cfg = { falKey: 'test', webhookBaseUrl: 'https://worker.test/api/webhook/fal' };
     for (const fetcher of [async () => new Response('https://r2.test/?signed=SECRET transcript', { status: 400 }), async () => { throw Error('https://r2.test/?signed=SECRET'); }]) {
@@ -126,7 +126,8 @@ test('submission sanitization suppresses echoed URL/body and exception text; ord
         assert.doesNotMatch(JSON.stringify(result), /https|SECRET|transcript/);
     }
     assert.doesNotMatch(JSON.stringify(lines), /https|SECRET|transcript/);
-    await submitJob(job, cfg, async () => new Response('ordinary-body', { status: 400 })); assert.match(JSON.stringify(lines), /ordinary-body/);
+    const ordinary = await submitJob(job, cfg, async () => new Response('ordinary-body', { status: 400 }));
+    assert.match(JSON.stringify(ordinary), /ordinary-body/); assert.doesNotMatch(JSON.stringify(lines), /ordinary-body/);
 });
 test('no transcript/provider payload in any handler logs or responses on errors', async t => {
     const lines = []; for (const method of ['error', 'warn', 'log', 'info']) t.mock.method(console, method, (...args) => lines.push(args));

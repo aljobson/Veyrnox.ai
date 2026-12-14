@@ -91,7 +91,7 @@ test('all eleven locales share Swap keys and bound-agnostic errors with mobile',
 });
 
 test('the short consent notice is scoped to both Swap models in each existing Create flow', () => {
-  for (const path of ['app/veyrnox/app/create/page.js', 'apps/mobile/src/app/(app)/create/[modelId].tsx']) {
+  for (const path of ['app/veyrnox/app/create/page.js', 'apps/mobile/src/components/create/CreateForm.tsx']) {
     const source = (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path));
     assert.match(source, /\['swap-recast', 'swap-quick'\]\.includes\(model(?:Id|\.id)\)[^\n]+t\('app\.create\.swapConsentNotice'\)/);
     assert.equal((source.match(/app\.create\.swapConsentNotice/g) || []).length, 1);

@@ -17,7 +17,7 @@ jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValu
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: mockBegin }) }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn().mockResolvedValue(true), removeDraft: jest.fn() }));
-jest.mock('../src/lib/projectSyncPreference', () => ({ projectCloudSyncEnabled: () => Promise.resolve(mockCloudSync) }));
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: () => Promise.resolve(mockCloudSync ? 'on' : 'off') }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}) } }));
 let root: Root, session: ReturnType<typeof useFullEditorSession>;
 function Harness() { session = useFullEditorSession({ projectId: envelope(null).project_id }); return null; }

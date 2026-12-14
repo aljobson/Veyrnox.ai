@@ -6,10 +6,18 @@ import { buildCustomQuote, buildSimpleQuote, clampDuration, effectiveInput, norm
 import { createQuoteGate } from './shared';
 import { isMusicOff, probeMusic } from './probe';
 import { isOffline } from '../networkState';
+import { musicVoiceSettings, splitMusicStyleDirection } from './musicStyleDirection';
 import type { MusicDraft, MusicEntitlements, MusicInputSnapshot } from './types';
 const empty: MusicInputSnapshot = { mode: 'simple', model_id: '', prompt: '', title: '', lyrics: '', styles: '', instrumental: true, duration: 60,
     variety: 50, styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,
     bpm: '', keyScale: '', timeSignature: '' };
+/** What each side of the form keeps for itself. The length and the styles to leave out belong to both. */
+const SIDE_FIELDS = ['instrumental', 'vocalGender', 'sunoModel', 'styleInfluence', 'weirdness', 'variety'] as const;
+type Side = Pick<MusicInputSnapshot, 'model_id' | typeof SIDE_FIELDS[number]>;
+const sideOf = ({ model_id, instrumental, vocalGender, sunoModel, styleInfluence, weirdness, variety }: MusicInputSnapshot): Side =>
+    ({ model_id, instrumental, vocalGender, sunoModel, styleInfluence, weirdness, variety });
+/** Where a Suno song with the person's own lyrics starts, as on the web. */
+const SUNO_LYRICS_START = { instrumental: false, sunoModel: 'v6', vocalGender: 'auto', styleInfluence: 50, weirdness: 0.5, variety: 25 } as const;
 type State = Readonly<{
     status: 'loading' | 'on' | 'off' | 'error'; entitlements: MusicEntitlements | null;
     input: MusicInputSnapshot; rights: boolean; draft: MusicDraft | null; conflict: MusicDraft | null;
@@ -46,6 +54,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
     // Not the person's edits in custom mode: a title typed in simple mode, and fields emptied after a custom song.
     let simpleTitle = false;
     const emptied = new Set<TextField>();
+    // The settings of the side that is not on screen, so a look at the other side changes nothing.
+    const sides: Partial<Record<MusicInputSnapshot['mode'], Side>> = {};
     const listeners = new Set<() => void>();
     const emit = () => listeners.forEach(fn => fn());
     const update = (patch: Partial<State>) => {
@@ -77,10 +87,11 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             }
             const model = e.models.find(m => m.id === input.model_id);
             if (model) {
-                if (patch.mode === 'custom' && model.provider_contract === 'crun-suno-v1') {
-                    input = { ...input, instrumental: false, sunoModel: 'v6', vocalGender: 'auto',
-                        styleInfluence: 50, weirdness: 0.5, variety: 25 };
-                }
+                const switched = !!patch.mode && patch.mode !== before.mode;
+                if (switched) sides[before.mode] = sideOf(before);
+                const kept = switched && patch.mode ? sides[patch.mode] : undefined;
+                if (kept?.model_id === model.id) input = { ...input, ...kept, ...patch, model_id: model.id };
+                else if (switched && patch.mode === 'custom' && model.provider_contract === 'crun-suno-v1') input = { ...input, ...SUNO_LYRICS_START };
                 input = normalizeInput(input, model);
             }
         }
@@ -199,6 +210,12 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
         if (leaving) { await runAutosave(); while (autosaveRun) await autosaveRun; }
         if (!autosaveFailed) await runAutosave();
     }
+    /** Saved words that name a voice sing with it: the Vocals choice and the words never say different things. */
+    function withSavedVoice(input: MusicInputSnapshot): MusicInputSnapshot {
+        const { voice } = splitMusicStyleDirection(input.styles).direction;
+        const model = state.entitlements?.models.find(m => m.id === input.model_id);
+        return voice && model ? normalizeInput({ ...input, ...musicVoiceSettings(voice) }, model) : input;
+    }
     /** The saved draft's model, only while it can still make a custom song. */
     const savedModel = (draft: MusicDraft) => state.entitlements?.models.find(m => m.id === draft.model_id && m.available && m.generation_modes.includes('custom'));
     async function loadDraft() {
@@ -215,8 +232,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             autosaveDirty = false;
             if (draft.title) simpleTitle = false;
             const model = savedModel(draft);
-            update({ draft, restored: true, input: { ...form, lyrics: draft.lyrics, styles: draft.styles, title: draft.title || form.title,
-                ...(model ? { model_id: model.id } : {}) } });
+            update({ draft, restored: true, input: withSavedVoice({ ...form, lyrics: draft.lyrics, styles: draft.styles, title: draft.title || form.title,
+                ...(model ? { model_id: model.id } : {}) }) });
         } catch (error) {
             if (disposed) return;
             if (isMusicOff(error)) fail(error);
@@ -245,8 +262,12 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                     ?? model.limits?.duration_seconds.default ?? empty.duration }, model) : empty });
         },
         edit, loadDraft, flushAutosave,
-        /** Clears the restored draft's words from the form; the next review saves the new words over it. */
-        startFresh() { emptied.clear(); edit({ title: '', lyrics: '', styles: '' }); update({ restored: false }); },
+        /** Clears the restored draft's words and settings from the form; the next review saves the new words over it. */
+        startFresh() {
+            emptied.clear();
+            const suno = state.entitlements?.models.find(m => m.id === state.input.model_id)?.provider_contract === 'crun-suno-v1';
+            edit({ title: '', lyrics: '', styles: '', ...(suno ? SUNO_LYRICS_START : {}) }, false); update({ restored: false });
+        },
         async refreshEntitlements() {
             if (disposed || refreshing || state.status !== 'on' || !state.entitlements) return;
             refreshing = true;
@@ -407,6 +428,7 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             const draft = state.conflict; if (!draft) return;
             const model = savedModel(draft);
             edit({ title: draft.title, lyrics: draft.lyrics, styles: draft.styles, ...(model ? { model_id: model.id } : {}) });
+            update({ input: withSavedVoice(state.input) });
             // The saved words are already on the server; nothing to autosave.
             chosen();
             update({ draft, conflict: null, error: null, saveStatus: 'saved' });

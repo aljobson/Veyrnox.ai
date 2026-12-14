@@ -52,6 +52,7 @@ const mockApi = { request: mockRequest, getBalance: jest.fn().mockResolvedValue(
 const mockScreenRender = jest.fn();
 const mockStackOptions = jest.fn();
 
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn().mockResolvedValue(true), removeDraft: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}), files: jest.fn().mockResolvedValue({}), copy: jest.fn().mockResolvedValue(null), backup: jest.fn().mockResolvedValue(null) } }));
@@ -944,6 +945,21 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     expect(labelled('Add')).toHaveLength(0);
     await press('Cut');
     expect(labelled('Add')).toHaveLength(1);
+});
+
+test('Filters is in the tools of a selected video clip, and its strength slider changes that clip', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-a1')[0].props.onAccessibilityTap());
+    expect(labelled('Filters')).toHaveLength(0);
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Filters');
+    const slider = () => root.container.queryAll(node => node.props.accessibilityRole === 'adjustable' && node.props.accessibilityLabel === 'Intensity')[0];
+    expect(slider()).toBeDefined();
+    await press('Warm filter');
+    await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
+    const { filter } = (await savedTimeline()).video[0];
+    expect(filter.hue).toBeCloseTo(7.6);
 });
 
 test('a selected audio clip has a Volume button in the simple view that opens its volume control', async () => {

@@ -185,6 +185,56 @@ test.each(operations)('A5 inspector %s matches shared op and undoes', async (nam
     if (name === 'delete') expect(node('region-inspector')).toBeUndefined();
     await press(t('beat.undo')); expect(same(current())).toEqual(same(before));
 });
+test('A5 duplicate keeps the next part, selects the copy and undo removes only the copy', async () => {
+    const before = await open(d => splitRegion(d, 'r1', 7680)); await choose(); await press(t('beat.region.duplicate'));
+    const regions = current().tracks[0].regions, copy = regions[2];
+    expect(regions.map(r => [r.start, r.length])).toEqual([[0, 7680], [7680, 7680], [15360, 7680]]);
+    expect(node(`region-${copy.id}`).props.accessibilityState.selected).toBe(true);
+    expect(node('region-r1').props.accessibilityState.selected).toBe(false);
+    await press(t('beat.undo')); expect(same(current())).toEqual(same(before));
+});
+const partAction = async (id: string, name: string) => { await act(async () => node(`region-${id}`).props.onAccessibilityAction({ nativeEvent: { actionName: name } })); };
+const chosenTrack = () => current().tracks.filter(track => root.container.queryAll(n => n.props.accessibilityLabel === track.name
+    && n.props.accessibilityState?.selected === true).length).map(track => track.id);
+const twoTracks = (pattern: 'A' | 'B' = 'A'): Edit => d => {
+    const next = structuredClone(addKitTrack(d, '808'));
+    next.tracks[1].regions = [{ id: 'other', start: 0, length: 7680, offset: 0, pattern }];
+    expect(validateBeat(next).ok).toBe(true);
+    return next;
+};
+test('A5 duplicate of an unselected part on another track makes the track of the copy active', async () => {
+    const before = await open(twoTracks()), second = before.tracks[1].id;
+    await choose(); expect(chosenTrack()).toEqual(['t1']);
+    await partAction('other', 'duplicate');
+    const copy = current().tracks[1].regions.find(region => region.id !== 'other')!;
+    expect(node(`region-${copy.id}`).props.accessibilityState.selected).toBe(true);
+    expect(chosenTrack()).toEqual([second]); expect(current().currentPattern).toBe('A');
+    await press(t('beat.region.add'));
+    expect(current().tracks[0].regions).toEqual(before.tracks[0].regions);
+});
+test('A5 duplicate of a part with another pattern makes that pattern active and undo removes only the copy', async () => {
+    const before = await open(twoTracks('B')); await choose(); mockAnnounce.mockClear();
+    await partAction('other', 'duplicate');
+    const copy = current().tracks[1].regions.find(region => region.id !== 'other')!;
+    expect(copy.pattern).toBe('B'); expect(current().currentPattern).toBe('B');
+    expect(chosenTrack()).toEqual([before.tracks[1].id]);
+    expect(mockAnnounce).toHaveBeenCalledWith(t('beat.region.duplicate'));
+    await press(t('beat.undo'));
+    expect(same(current())).toEqual(same({ ...before, currentPattern: 'B' }));
+});
+test('A5 duplicate of the selected part keeps its track and pattern active', async () => {
+    const before = await open(twoTracks('B')); await choose('other');
+    expect(current().currentPattern).toBe('B'); await press(t('beat.region.duplicate'));
+    expect(current().currentPattern).toBe('B'); expect(chosenTrack()).toEqual([before.tracks[1].id]);
+});
+test('A5 split and the other actions on an unselected part leave the selected part, track and pattern alone', async () => {
+    await open(twoTracks('B')); await choose(); await press(t('beat.ruler.next'));
+    for (const name of ['split', 'later', 'shorter', 'delete']) {
+        await partAction('other', name);
+        expect(node('region-r1').props.accessibilityState.selected).toBe(true);
+        expect(chosenTrack()).toEqual(['t1']); expect(current().currentPattern).toBe('A');
+    }
+});
 test('A5 region pattern undoes; shared web history preserves the active pattern selection', async () => {
     const before = await open(); await choose(); await press(t('beat.region.patternNamed', { pattern: 'B' }));
     expect(same(current())).toEqual(same(selectPattern(setRegionPattern(before, 'r1', 'B'), 'B')));

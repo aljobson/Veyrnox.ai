@@ -116,7 +116,7 @@ test('real whitespace-bearing templates survive web Create, Film Studio, chat dr
   const store = new Map();
   const storage = { getItem: key => store.get(key), setItem: (key,value) => store.set(key,value), removeItem: key => store.delete(key) };
   const web = readCreateSource();
-  const mobile = readFileSync(new URL('../apps/mobile/src/app/(app)/create/[modelId].tsx', import.meta.url), 'utf8');
+  const mobile = readFileSync(new URL('../apps/mobile/src/components/create/CreateForm.tsx', import.meta.url), 'utf8');
   // Execute the production preparation expressions, so a reintroduced trim fails.
   const body = web.match(/function finalPrompt\(\) \{([\s\S]*?)\n  \}/)[1];
   const prepareWeb = new Function('prompt', 'templateData', 'model', 'characterOn', 'takesCamera', 'cinemaOn', 'recoveredPrompt', body);

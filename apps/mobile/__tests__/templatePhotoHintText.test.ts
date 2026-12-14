@@ -26,7 +26,7 @@ describe('photo slot reference line', () => {
         expect(phonePhotoHints({ class: 'free', slotCount: 1, sourcePrompt: '', tokenMap: [] })).toEqual([]);
     });
     it('both template screens use it and the slot text is not line-clipped', () => {
-        for (const file of ['../src/app/(app)/templates/[id].tsx', '../src/app/(app)/create/[modelId].tsx']) {
+        for (const file of ['../src/app/(app)/templates/[id].tsx', '../src/components/create/CreateForm.tsx']) {
             const source = readFileSync(join(__dirname, file), 'utf8');
             expect(source).toContain('hints={phonePhotoHints(contract)}');
         }

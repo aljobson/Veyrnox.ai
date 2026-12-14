@@ -23,6 +23,7 @@ jest.mock('../src/lib/editorFlag', () => ({
     EDITOR_SPEECH_CUT_ENABLED: true,
 }));
 jest.mock('../src/lib/voiceoverRecorder', () => ({ VOICEOVER_AVAILABLE: false }));
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => {
     mockListeners = new Set<() => void>();
     return { getCacheUser: () => mockOwner, subscribeCacheUser: (fn: () => void) => { mockListeners.add(fn); return () => mockListeners.delete(fn); } };

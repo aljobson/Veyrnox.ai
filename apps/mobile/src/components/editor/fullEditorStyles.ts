@@ -17,6 +17,8 @@ export const styles = StyleSheet.create({
     simpleSaveButton: { minWidth: 58, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderRadius: 18, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft },
     simpleSaveIdle: { borderColor: '#343438', backgroundColor: '#1a1a1c' },
     simpleSaveText: { color: colors.accent, fontSize: 12, fontWeight: '900' },
+    simpleSaveRow: { flexDirection: 'row', justifyContent: 'center', paddingHorizontal: 10, paddingBottom: 4, backgroundColor: '#000000' },
+    simpleSaveWide: { height: undefined, minHeight: 36, flexShrink: 1, paddingVertical: 4 }, simpleSaveWideText: { textAlign: 'center' },
     cutBadge: { height: 38, minWidth: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.background },
     cutMark: { color: colors.accent, fontFamily: fonts.displayHeavy, fontSize: 19 }, cutLabel: { color: colors.text, fontSize: 12, fontWeight: '900', letterSpacing: 1.1 },
     coverButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.background },
@@ -40,7 +42,11 @@ export const styles = StyleSheet.create({
     safeAreaStrip: { flexGrow: 0, marginBottom: 5 }, safeAreaControls: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6 }, safeAreaHelp: { color: colors.muted, fontSize: 12, marginBottom: 5 },
     previewFrame: { height: 122, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 12, backgroundColor: '#050506' },
     simplePreviewFrame: { minHeight: 172, borderRadius: 0 },
+    // The save row takes 40 points, so the picture gives 40 back and the player stays in view on a small iPhone.
+    simplePreviewBelowSave: { minHeight: 132 },
     previewQuickActions: { position: 'absolute', end: 8, top: '50%', transform: [{ translateY: -66 }], justifyContent: 'center', gap: 1, paddingHorizontal: 3, paddingVertical: 6, borderRadius: 22, borderWidth: 1, borderColor: '#36363a', backgroundColor: 'rgba(26,26,28,0.88)' },
+    // 130 points high in total, so the three buttons fit in the smallest picture.
+    previewQuickSnug: { paddingVertical: 3, transform: [{ translateY: -65 }] },
     previewQuickButton: { width: 38, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 0, backgroundColor: 'transparent' },
     previewQuickSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
     previewQuickIcon: { color: colors.accent, fontSize: 20, fontWeight: '800' },

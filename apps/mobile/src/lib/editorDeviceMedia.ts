@@ -7,6 +7,7 @@ import { canonicalType } from './editorServerExportUploads';
 import { UUID } from './editorServerExportStore';
 import type { ProjectDocument } from './editorBridge';
 import { editorMedia } from './editorMedia';
+import { projectSync, subscribeProjectSync } from './projectSyncPreference';
 import type { Media, Timeline } from './nativeEditorModel';
 
 export type DeviceFile = { file: string; type: string; size: number; seconds?: number; verified?: true };
@@ -36,7 +37,8 @@ export function createEditorMediaStore(storage: CacheStorage = userDocStorage) {
     let owner: string | null = null, epoch = 0;
     let pending: Promise<unknown> = Promise.resolve();
     let backupOff = false;
-    const controllers = new Set<AbortController>();
+    const controllers = new Map<AbortController, string>();
+    subscribeProjectSync((projectId, sync) => { if (sync !== 'on') controllers.forEach((id, controller) => { if (id === projectId) controller.abort(); }); });
     const serial = <T,>(fn: () => Promise<T>) => { const result = pending.then(fn); pending = result.catch(() => undefined); return result; };
     const slot = (prefix: string, user: string, project: string) => `${prefix}${user}.${project}`;
     const folder = (user: string, project: string) => {
@@ -54,7 +56,7 @@ export function createEditorMediaStore(storage: CacheStorage = userDocStorage) {
         return { owner: user, projectId, items: {} };
     }
     function setOwner(next: string | null) {
-        if (next !== owner) { epoch++; backupOff = false; controllers.forEach(c => c.abort()); controllers.clear(); }
+        if (next !== owner) { epoch++; backupOff = false; controllers.forEach((_, controller) => controller.abort()); controllers.clear(); }
         owner = next;
         const token = epoch;
         return serial(async () => {
@@ -150,16 +152,18 @@ export function createEditorMediaStore(storage: CacheStorage = userDocStorage) {
         const user = owner, token = epoch;
         if (!user || backupOff || !['video/mp4', 'audio/mpeg', 'audio/wav', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)
             || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > (file.type === 'video/mp4' ? 100 : 20) * 1024 * 1024) return null;
-        const controller = new AbortController(); controllers.add(controller);
+        const controller = new AbortController(); controllers.set(controller, projectId);
         const live = () => token === epoch && !controller.signal.aborted;
+        const allowed = async () => await projectSync(projectId) === 'on' && live();
         const path = `/api/v1/projects/${encodeURIComponent(projectId)}/assets`;
         try {
+            if (!await allowed()) return null;
             const grant = await api.request<{ asset_id: string; upload_url: string; content_type: string; headers?: Record<string, string> }>(path, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `edm-${mediaId.slice(2)}` }, body: JSON.stringify({ media_type: file.type, size_bytes: file.size }) });
-            if (!live() || !UUID.test(grant.asset_id) || !grant.upload_url?.startsWith('https://') || grant.content_type !== file.type) return null;
+            if (!await allowed() || !UUID.test(grant.asset_id) || !grant.upload_url?.startsWith('https://') || grant.content_type !== file.type) return null;
             await put(grant.upload_url, { 'Content-Type': grant.content_type, ...grant.headers }, file.file, () => {}, controller.signal);
-            if (!live()) return null;
+            if (!await allowed()) return null;
             const result = await api.request<{ state: string }>(`${path}/${encodeURIComponent(grant.asset_id)}/inspect`, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: '{}' });
-            return live() && result.state === 'inspected' ? { projectId, assetId: grant.asset_id } : null;
+            return result.state === 'inspected' && await allowed() ? { projectId, assetId: grant.asset_id } : null;
         } catch (error) { if (live() && (error as { status?: number }).status === 404) backupOff = true; return null; }
         finally { controllers.delete(controller); }
     }

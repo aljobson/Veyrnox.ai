@@ -16,6 +16,7 @@ import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { english } from '../src/lib/i18n/binding';
 import { claimSignupDraft } from '../src/lib/signupClaim';
 import { forgetSignupDraft, pendingSignupDraft, resolveSignupRecord, settleSignupDecision, writeSignupDraft } from '../src/lib/signupDraft';
+import { isCreateButton } from './fixtures/createButton';
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockRun = jest.fn();
@@ -94,7 +95,7 @@ test.each([{ duration:'5', hand:true, sound:true, follow:true },{ duration:'10',
     mockParams.duration = c.duration;
     if (c.hand) handoff(c.sound ? { followup: 'generated-sound' } : {});
     await render();
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate')+'.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     expect(generate.props.accessibilityState.disabled).toBe(false);
     await act(async () => generate.props.onClick(event));
     expect(mockRun).toHaveBeenCalled();
@@ -115,7 +116,7 @@ test.each([{ blocker: 'balance' }, { blocker: 'prompt' }])('the sound-pass note 
     mockParams.duration = '10'; handoff({ followup: 'generated-sound' });
     if (c.blocker === 'balance') mockBalance = 0; else mockParams.prompt = 'x'.repeat(801);
     await render();
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate')+'.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     expect(generate.props.accessibilityState.disabled).toBe(true);
     expect(root.container.queryAll(n => n.props.children === t('facelessReel.soundPassDuration'))).toHaveLength(0);
     if (c.blocker === 'balance') {
@@ -128,7 +129,7 @@ test.each([{ blocker: 'balance' }, { blocker: 'prompt' }])('the sound-pass note 
 test.each([['9:16', '9:16'], ['unsupported', '16:9']])('Film Studio aspect %s opens as %s', async (aspect, expected) => {
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...video, capabilities: { inputs: { prompt: { max: 800 }, aspect_ratio: { values: ['9:16', '16:9'] } } } }]);
     mockParams.aspect = aspect; await render();
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate')+'.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     await act(async () => generate.props.onClick(event));
     expect(mockRun.mock.calls[0][1].extraInputs.aspect_ratio).toBe(expected);
 });
@@ -139,7 +140,7 @@ test('a valid aspect parameter also wins over a restored draft', async () => {
     delete mockParams.prompt; mockParams.aspect = '9:16';
     jest.mocked(loadDraft).mockResolvedValueOnce({ v: 1, modelId: video.id, prompt: 'Restored scene', duration: 5, aspect: '16:9', count: 1, seed: '', negative: '' } as any);
     await render();
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate')+'.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     await act(async () => generate.props.onClick(event));
     expect(mockRun.mock.calls[0][1].extraInputs.aspect_ratio).toBe('9:16');
 });
@@ -151,7 +152,7 @@ test('Create initialization finishes after blur and is ready when focused again'
     await act(async () => finish([video]));
     mockFocused = true; await render();
     expect(input().props.value).toBe(mockParams.prompt);
-    expect(root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.')).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel)).length).toBeGreaterThan(0);
 });
 const templatesEntry = () => root.container.queryAll(n => n.props.accessibilityLabel === t('label.Templates'));
 
@@ -168,7 +169,7 @@ test('a form opened from a template does not offer Templates', async () => {
 });
 test('Templates goes away once a result arrives', async () => {
     await render();
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate')+'.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     await act(async () => generate.props.onClick(event));
     expect(mockRun).toHaveBeenCalled();
     expect(templatesEntry()).toHaveLength(0);
@@ -182,7 +183,7 @@ test('QA-003: an automatic model switch keeps the template card and says why', a
     await render();
     expect(root.container.queryAll(n => n.children.includes(t('create.template.label'))).length).toBeGreaterThan(0);
     expect(root.container.queryAll(n => n.children.includes(t('handoff.switchedModel', { model: 'Image Edit' }))).length).toBeGreaterThan(0);
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     mockRun.mockImplementation(async () => undefined);
     await act(async () => generate.props.onClick(event));
     expect(mockRun.mock.calls.at(-1)?.[1].preset).toBeUndefined();
@@ -215,11 +216,11 @@ test.each([false, true])('API identity refresh preserves model, photos and uploa
     expect(jest.mocked(fetchCatalog)).toHaveBeenCalledTimes(reads);
     expect(mockFetchScene).toHaveBeenCalledTimes(sceneReads);
     expect(picker().references).toEqual(picked);
-    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+    const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     expect(generate.props.accessibilityState.disabled).toBe(true);
     await act(async () => { picker().onBusy?.(false); });
     // The mounted form's next request still belongs to the selected model.
-    const readyGenerate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+    const readyGenerate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     await act(async () => readyGenerate.props.onClick(event));
     expect(mockRun.mock.calls.at(-1)?.[1]).toMatchObject({ modelId: selected.id, references: picked, sourceRights: true });
 });
@@ -240,7 +241,7 @@ test('a signup arrival wins in the real form and only a second Generate press su
         expect(input().props.value).toBe('Words kept before signup');
         expect(loadDraft).not.toHaveBeenCalled(); expect(mockRun).not.toHaveBeenCalled();
         expect(await pendingSignupDraft('create-owner', video.id, () => true)).not.toBeNull();
-        const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+        const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
         await act(async () => generate.props.onClick(event));
         expect(mockRun).toHaveBeenCalledTimes(1);
         expect(mockRun.mock.calls[0][1].prompt).toBe('Words kept before signup');
@@ -265,7 +266,7 @@ test.each(['store-construction', 'restore-rejection'] as const)('signup %s failu
         expect(loadDraft).toHaveBeenCalledWith(video.id, undefined, undefined, mockApi);
         expect(input().props.value).toBe('Normal saved words');
         expect(root.container.queryAll(n => n.children.includes(t('form.modelLoad')))).toHaveLength(0);
-        const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+        const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
         expect(generate.props.accessibilityState.disabled).toBe(false);
         expect(mockRun).not.toHaveBeenCalled();
     } finally { factory?.mockRestore(); process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; }

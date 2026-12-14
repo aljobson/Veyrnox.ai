@@ -2,9 +2,9 @@ import { rawText } from '../../../lib/i18n/translate';
 import { Text as StatusText } from '../../../components/ui/Text';
 import { removeProjectMedia } from '../../../lib/editorDeviceMedia';
 import { removeProjectFonts } from '../../../lib/editorFontFiles';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { ProjectDocumentCard } from '../../../components/projects/ProjectDocumentCard';
 import { useBeginTask, useProjectDocument, useProjectHistory, type RestoreBlock, type Task } from '../../../components/projects/useProjectDocument';
@@ -15,7 +15,7 @@ import { cleanProjectName, deleteProject, fetchProject, fetchProjectFolders, fol
 import { EDITOR_ENABLED } from '../../../lib/editorFlag';
 import { formatLocale, t } from '../../../lib/i18n';
 import { REVISION_CAP } from '../../../lib/projectDocumentDraft';
-import { projectCloudSyncEnabled, setProjectCloudSyncEnabled } from '../../../lib/projectSyncPreference';
+import { projectSync, setProjectSync, type ProjectSync } from '../../../lib/projectSyncPreference';
 import { colors } from '../../../theme';
 
 const changedAccount = (err: unknown) => (err as { code?: unknown } | null)?.code === 'account_changed';
@@ -53,7 +53,10 @@ function Detail({ id }: { id: string }) {
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState<{ text: string; reload: boolean } | null>(null);
     const [preview, setPreview] = useState<number | null>(null);
-    const [cloudSync, setCloudSync] = useState(true);
+    const [cloudSync, setCloudSync] = useState<ProjectSync | null>(null);
+    const [choiceBusy, setChoiceBusy] = useState(true);
+    const choiceRead = useRef(0);
+    const savingChoice = useRef(false);
     const history = useProjectHistory(api, id, owned);
     const refreshHistory = history.refresh;
     const reloadProject = useCallback(async () => {
@@ -93,19 +96,32 @@ function Detail({ id }: { id: string }) {
     useEffect(() => {
         void load();
     }, [load]);
-    useEffect(() => { void projectCloudSyncEnabled(id).then(value => { if (owned()) setCloudSync(value); }).catch(() => undefined); }, [id, owned]);
+    const readChoice = useCallback(async () => {
+        if (savingChoice.current) return;
+        const read = ++choiceRead.current;
+        setChoiceBusy(true);
+        const value = await projectSync(id);
+        // A newer read or a tap since then wins.
+        if (read === choiceRead.current && owned()) { setCloudSync(value); setChoiceBusy(false); }
+    }, [id, owned]);
+    useFocusEffect(useCallback(() => { void readChoice(); }, [readChoice]));
+    useEffect(() => {
+        const listener = AppState.addEventListener('change', state => { if (state === 'active') void readChoice(); });
+        return () => listener.remove();
+    }, [readChoice]);
 
+    // Only a tap writes the choice. Afterwards the page shows what is stored, also when the save failed.
     async function changeCloudSync(enabled: boolean) {
-        if (busy) return;
-        setBusy(true); setNote(null);
-        try {
-            await setProjectCloudSyncEnabled(id, enabled);
-            if (owned()) {
-                setCloudSync(enabled);
-                setNote({ text: enabled ? t('projectCloud.resume') : t('projectCloud.paused'), reload: false });
-            }
-        } catch { if (owned()) setNote({ text: t('projectCloud.error'), reload: false }); }
-        finally { if (owned()) setBusy(false); }
+        if (savingChoice.current || !owned()) return;
+        savingChoice.current = true; choiceRead.current++;
+        setChoiceBusy(true); setNote(null);
+        const saved = await setProjectSync(id, enabled).then(() => true, () => false);
+        const value = await projectSync(id);
+        savingChoice.current = false;
+        if (!owned()) return;
+        const kept = saved && value === (enabled ? 'on' : 'off');
+        setCloudSync(value); setChoiceBusy(false);
+        setNote({ text: !kept ? t('projectCloud.error') : enabled ? t('projectCloud.resume') : t('projectCloud.paused'), reload: false });
     }
 
     function showError(err: unknown) {
@@ -252,9 +268,10 @@ function Detail({ id }: { id: string }) {
                         <View style={styles.syncRow}>
                             <View style={styles.syncCopy}>
                                 <Text style={styles.name}>{t('projectCloud.title')}</Text>
-                                <Text style={styles.muted}>{cloudSync ? t('projectCloud.enabled') : t('projectCloud.disabled')}</Text>
+                                {/* The last known text stays while the choice is read again or saved, so the page keeps its height; the switch waits. */}
+                                {cloudSync && <Text style={styles.muted}>{cloudSync === 'on' ? t('projectCloud.enabled') : cloudSync === 'off' ? t('projectCloud.disabled') : t('projectCloud.unknown')}</Text>}
                             </View>
-                            <Switch accessibilityLabel={t('projectCloud.title')} value={cloudSync} disabled={busy} onValueChange={value => void changeCloudSync(value)} />
+                            <Switch accessibilityLabel={t('projectCloud.title')} accessibilityHint={cloudSync === 'unknown' ? t('projectCloud.unknown') : undefined} value={cloudSync === 'on'} disabled={choiceBusy} onValueChange={value => void changeCloudSync(value)} />
                         </View>
                         <Pressable accessibilityRole="button" disabled={busy} style={touchTarget} onPress={chooseFolder}><Text style={styles.action}>{t('projects.folder')}: {project.folderId ? folderLabel(folders.find((folder) => folder.id === project.folderId) ?? { id: project.folderId, workspaceId: project.workspaceId ?? '', parentId: null, name: t('projects.folder'), version: 1 }, folders) : t('projects.unfiled')} · {t('projects.move')}</Text></Pressable>
                         {moving ? <View style={styles.folderChoices}>

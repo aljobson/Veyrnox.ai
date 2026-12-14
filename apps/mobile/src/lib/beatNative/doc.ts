@@ -78,6 +78,7 @@ const o = ops as unknown as {
     trimRegionStart: (doc: BeatDoc, id: string, start: number) => BeatDoc;
     splitRegion: (doc: BeatDoc, id: string, at: number) => BeatDoc;
     duplicateRegion: (doc: BeatDoc, id: string) => BeatDoc;
+    addedRegionId: (before: BeatDoc, after: BeatDoc) => string | null;
     deleteRegion: (doc: BeatDoc, id: string) => BeatDoc;
     setRegionPattern: (doc: BeatDoc, id: string, pattern: PatternSlot) => BeatDoc;
     selectPattern: (doc: BeatDoc, pattern: PatternSlot) => BeatDoc;
@@ -101,7 +102,7 @@ const i = instruments as unknown as { DRUM_PADS: PadInfo[]; PRESETS: { drums: Ki
 
 export const { BEAT_LIMITS, createBeat, validateBeat, songEnd } = d;
 export const { BeatRefusal, toggleStep, cycleVelocity, addHitToPattern, setTempo, rename, renameTrack, removeTrack, setTrackKit, setTrackMute, setTrackSolo, setTrackGain, setTrackPan, tryOp } = o;
-export const { addRegion, moveRegion, copyRegion, resizeRegion, trimRegionStart, splitRegion, duplicateRegion, deleteRegion, setRegionPattern, selectPattern, setSwing, setSteps, copyPattern, clearPattern, setMetronome, setCycle, setView, setAudioRegion, addAudioRegion } = o;
+export const { addRegion, moveRegion, copyRegion, resizeRegion, trimRegionStart, splitRegion, duplicateRegion, addedRegionId, deleteRegion, setRegionPattern, selectPattern, setSwing, setSteps, copyPattern, clearPattern, setMetronome, setCycle, setView, setAudioRegion, addAudioRegion } = o;
 export const { eventsAtStep, recordTarget } = e;
 export const { eventTime, stepSeconds, snapTick, clampLocator, barTicks } = t;
 export const DRUM_PADS: readonly PadInfo[] = i.DRUM_PADS;
@@ -131,6 +132,15 @@ export const hasHit = (doc: BeatDoc, pad: PadId, step: number): boolean => hitsF
 /** True for any real hit in the slot, including steps 17-32 while a 16-step view hides them. */
 export const patternHasHits = (doc: BeatDoc, slot: PatternSlot): boolean =>
     Object.values(doc.patterns[slot]?.rows ?? {}).some(hits => (hits?.length ?? 0) > 0);
+/** True when a loop of the slot sounds: only the steps that play count. */
+export const patternSounds = (doc: BeatDoc, slot: PatternSlot): boolean =>
+    Object.values(doc.patterns[slot]?.rows ?? {}).some(hits => hits?.some(([step]) => step < doc.steps));
+/** The open pattern when it sounds, else one the song uses, else any that sounds. Undo can leave an empty one open. */
+export function exportPattern(doc: BeatDoc): PatternSlot {
+    const used = doc.tracks.flatMap(track => track.regions.map(region => region.pattern));
+    const sounding = PATTERN_SLOTS.filter(slot => patternSounds(doc, slot));
+    return sounding.find(slot => slot === doc.currentPattern) ?? sounding.find(slot => used.includes(slot)) ?? sounding[0] ?? doc.currentPattern;
+}
 export const kitLabel = (id?: string): string => DRUM_KITS.find(k => k.id === id)?.label ?? id ?? DRUM_KITS[0].label;
 export const anySolo = (doc: BeatDoc): boolean => doc.tracks.some(track => track.solo);
 /** Gain the strip should carry: mute and solo fold in, as the web song view does. */

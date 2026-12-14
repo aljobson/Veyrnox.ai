@@ -6,11 +6,11 @@ import { t } from '../../lib/i18n';
 import { copyRegion, moveRegion, resizeRegion, trimRegionStart, type BeatDoc, type BeatRegionDoc, type BeatTrackDoc } from '../../lib/beatNative/doc';
 import { dragValue, tickToX, xToTick, type DragMode, type DragValue } from '../../lib/beatNative/arrange';
 import { useRegionHold } from '../../lib/beatNative/useRegionHold';
-import { position, regionActions, regionLabel, regionName, type Apply } from '../../lib/beatNative/regionActions';
+import { position, regionActions, regionLabel, regionName, type Apply, type RegionAction } from '../../lib/beatNative/regionActions';
 
 type Props = {
     doc: BeatDoc; track: BeatTrackDoc; region: BeatRegionDoc; zoom: number; snap: number; locator: number;
-    selected: boolean; copy: boolean; ripple: boolean; disabled: boolean; apply: Apply; select: () => void; announce: (message: string) => void;
+    selected: boolean; copy: boolean; ripple: boolean; disabled: boolean; apply: Apply; runAction: (action: RegionAction) => void; select: () => void; announce: (message: string) => void;
     laneHeight: number;
     lock: (held: boolean) => void; preview: (value: DragValue | null) => void; trackAt: (dy: number, originY: number) => string;
 };
@@ -50,7 +50,7 @@ function Handle({ mode, props, style }: { mode: 'trim' | 'resize'; props: Props;
             : resizeRegion(d, props.region.id, props.region.length + (event.nativeEvent.actionName === 'increment' ? props.snap : -props.snap)), t('beat.region.changed'))} /></View>;
 }
 export function BeatRegionView(props: Props) {
-    const { doc, region, track, zoom, selected, apply } = props;
+    const { doc, region, track, zoom, selected } = props;
     const s = useThemedStyles(sheets);
     const handlers = useDrag(props, 'move');
     const actions = regionActions(doc, track, region, props.snap, props.locator, props.ripple);
@@ -73,7 +73,7 @@ export function BeatRegionView(props: Props) {
             onAccessibilityAction={event => {
                 if (event.nativeEvent.actionName === 'activate') { props.select(); return; }
                 const action = actions.find(item => item.name === event.nativeEvent.actionName);
-                if (action && !props.disabled) apply(action.operation, action.label);
+                if (action && !props.disabled) props.runAction(action);
             }}
             hitSlop={{ left: 0, right: Math.max(0, 44 - width), top: 0, bottom: 0 }}
             style={[s.block, { width }, region.clipId ? s.midi : region.assetId ? s.audio : s.drums, selected && s.selected]}>

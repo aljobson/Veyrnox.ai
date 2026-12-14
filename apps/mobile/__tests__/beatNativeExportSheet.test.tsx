@@ -25,7 +25,7 @@ const disabled = (label: string) => { const b = button(label); return b.props.di
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks();
     mockReset.mockImplementation(() => { mockState.saved = null; mockState.message = ''; mockState.state = 'ready'; });
-    mockState = { state: 'ready', probe: 'on', message: '', busy: false, saved: null, percent: 0, offline: false, run: mockRun, retryProbe: mockProbe, resetSaved: mockReset };
+    mockState = { state: 'ready', probe: 'on', message: '', busy: false, saved: null, percent: 0, offline: false, run: mockRun, canShareAgain: () => false, retryProbe: mockProbe, resetSaved: mockReset };
 });
 afterEach(async () => { await act(async () => root.unmount()); });
 test('song controls expose names/roles, disable cycle with hint, and preserve default stereo mix options', async () => {
@@ -117,4 +117,12 @@ test('N7-RV-006: phone save failures direct people to Render and share', () => {
             expect((catalog as Record<string, string>)[`beatExport.${key}`]).toContain((catalog as Record<string, string>)['beatExport.render']);
         }
     }
+});
+test('the title and the X stay in view: only the choices below them scroll', async () => {
+    await render();
+    const scrolls = (node: any): boolean => { for (let at = node?.parent; at; at = at.parent) if (/ScrollView/.test(String(at.type))) return true; return false; };
+    const heading = root.container.queryAll(n => n.props.accessibilityRole === 'header' && n.props.accessibilityLabel === t('beatExport.title'))[0];
+    expect(heading).toBeDefined(); expect(scrolls(heading)).toBe(false); expect(scrolls(button(t('common.close')))).toBe(false);
+    expect(scrolls(button(t('beatExport.render')))).toBe(true);
+    await press(t('common.close')); expect(mockClose).toHaveBeenCalledTimes(1);
 });

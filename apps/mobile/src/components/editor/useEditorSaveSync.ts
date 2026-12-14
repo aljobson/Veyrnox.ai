@@ -14,7 +14,7 @@ import { restoreVersion, projectsErrorMessage } from '../../lib/projects';
 import { isOffline } from '../../lib/networkState';
 import { t } from '../../lib/i18n';
 import { useAnnouncement } from '../../lib/useAnnouncement';
-import { projectCloudSyncEnabled } from '../../lib/projectSyncPreference';
+import { projectSync, type ProjectSync } from '../../lib/projectSyncPreference';
 
 type Ref<T> = MutableRefObject<T>;
 type Options = {
@@ -37,14 +37,20 @@ export function useEditorSaveSync(options: Options) {
     const [, update] = useState(0);
     const [sync] = useState(() => {
         const owner = getCacheUser(), session = sessionFactory.current();
-        let mounted = true, stopped = false, epoch = 0, watchGen = 0, imports = 0, localOnly = false;
+        let mounted = true, stopped = false, epoch = 0, watchGen = 0, imports = 0;
+        let choice: ProjectSync = 'unknown';
         let saving: Operation | null = null, replacing: Operation | null = null;
         let pending: Save | null = null, paidReconcile: Save | null = null, paidDelivery: Save | null = null, restoreOp: Restore | null = null, copy: Copy | null = null;
         let remote: DocumentHead | null = null, recovery: EditorDraft | null = null;
         let sheet: 'conflict' | 'recovery' | 'versions' | null = null;
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
+        // Edits stay on this device: account saving is off, or the choice could not be read.
+        const phoneOnly = () => gate !== 'loading' && choice !== 'on';
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
-        let draftState = { identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' };
+        const nothingKept = () => ({ identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' });
+        let draftState = nothingKept(), draftWrites = 0;
+        // Set when the draft on this device could not be read, so nobody knows yet whether it holds later edits.
+        let draftUnread = false;
         let saveRun: Promise<SaveOutcome> | null = null;
         const timers: Partial<Record<'auto' | 'retry' | 'draft' | 'watch', ReturnType<typeof setTimeout>>> = {};
         const o = () => latest.current;
@@ -67,11 +73,20 @@ export function useEditorSaveSync(options: Options) {
             if (!live() || gate !== 'open' || !doc || !o().dirtyRef.current) return;
             const merged = o().mergeBackups(doc);
             const document = documentProblem(merged) === null ? merged : doc;
-            const captured = epoch, id = identity();
+            const captured = epoch, id = identity(), write = ++draftWrites;
             let kept = false;
             try { kept = await queue.write({ owner: owner || '', projectId: o().projectId, baseRevision: o().revisionRef.current, document, updatedAt: Date.now() }, () => live() && epoch === captured) === true; } catch { /* Storage failure is reflected in the leave prompt. */ }
-            if (live() && captured === epoch && id === identity()) draftState = { identity: id, kept: kept ? 'kept' : 'failed' };
+            // A later write still waits in the queue and will replace this one, so this one proves nothing.
+            if (write !== draftWrites || !live() || captured !== epoch) return;
+            if (kept) draftUnread = false;
+            if (id === identity()) draftState = { identity: id, kept: kept ? 'kept' : 'failed' };
         }
+        const draftKept = () => draftState.identity === identity() && draftState.kept === 'kept';
+        // "Saved" is only said for what is known: the account version, or a draft that this session wrote.
+        const knownSaved = () => gate !== 'loading' && (choice === 'on' ? !draftUnread : draftKept());
+        // Read again right before anything leaves the device.
+        const syncOn = async () => choice === 'on' && await projectSync(o().projectId) === 'on';
+        async function requireSync() { if (!await syncOn()) throw new ApiError(0, 'offline'); }
         function changed() {
             if (!live()) return;
             draftState = { identity: identity(), kept: 'pending' };
@@ -114,7 +129,7 @@ export function useEditorSaveSync(options: Options) {
             if (identity() !== expected) { conflict(head); return; }
             clear('auto', 'retry', 'draft'); watchGen++; epoch++; op.epoch = epoch;
             pending = null; paidReconcile = null; copy = null; failure = null; failureCode = null; recovered = false; remote = null; recovery = null;
-            o().baseline(head);
+            o().baseline(head); draftState = nothingKept(); draftUnread = false;
             const baselineIdentity = identity(), captured = epoch;
             await queue.remove(() => live() && epoch === captured && identity() === baselineIdentity && !o().dirtyRef.current).catch(() => undefined);
             if (!holds(op)) return;
@@ -136,7 +151,7 @@ export function useEditorSaveSync(options: Options) {
             o().revisionRef.current = revision;
             o().saved(op.document);
             if (identity() === documentIdentity(op.document)) {
-                o().dirtyRef.current = false;
+                o().dirtyRef.current = false; draftState = nothingKept(); draftUnread = false;
                 const captured = epoch;
                 await queue.remove(() => live() && epoch === captured && identity() === documentIdentity(op.document) && !o().dirtyRef.current).catch(() => undefined);
                 if (!holds(op)) return false;
@@ -192,6 +207,9 @@ export function useEditorSaveSync(options: Options) {
                 saving = op; watchGen++; notify();
                 saveRun = (async () => {
                     try {
+                        const on = await syncOn();
+                        if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                        if (!on) { op.state = 'ambiguous'; return { committed: false, clean: false, revision: null, credits: null }; }
                         const result = await putPaidDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key, expectedCredits);
                         if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
                         paidDelivery = op;
@@ -238,13 +256,21 @@ export function useEditorSaveSync(options: Options) {
                 try {
                     await flushDraft();
                     if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
-                    if (localOnly) {
-                        if (op.expectedCredits !== undefined) throw new ApiError(0, 'offline');
-                        pending = null; failure = null; failureCode = null; attempt = 0; recovered = false;
-                        o().saved(op.document);
-                        if (identity() === documentIdentity(op.document)) o().dirtyRef.current = false;
-                        else timers.auto = setTimeout(() => void runSave(), 0);
-                        return { committed: false, clean: !o().dirtyRef.current, revision: o().revisionRef.current, credits: null };
+                    const now = await projectSync(o().projectId);
+                    if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                    if (now !== 'on' || choice !== 'on') {
+                        if (now !== 'on') choice = now;
+                        if (op.expectedCredits !== undefined) return { committed: false, clean: false, revision: null, credits: null };
+                        pending = null;
+                        if (!draftKept()) {
+                            // An edit during the write goes round again; a failed write stays unsaved and is tried again.
+                            if (draftState.kept === 'failed') { failure = 500; retry(new ApiError(500, 'draft_failed'), runSave); }
+                            return { committed: false, clean: false, revision: null, credits: null };
+                        }
+                        failure = null; failureCode = null; attempt = 0; recovered = false;
+                        o().saved(o().documentRef.current!); o().dirtyRef.current = false;
+                        if (now === 'on') timers.auto = setTimeout(() => void rejoin(), 0);
+                        return { committed: false, clean: true, revision: o().revisionRef.current, credits: null };
                     }
                     if (!validDocument(op.document, o().projectId)) throw new ApiError(400, 'invalid_document');
                     let result;
@@ -253,7 +279,7 @@ export function useEditorSaveSync(options: Options) {
                         result = await putPaidDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key, op.expectedCredits);
                     } catch (error) {
                         const status = (error as ApiError).status ?? 500;
-                        if (!ambiguous(status) || op.paidReplayAttempted) throw error;
+                        if (!ambiguous(status) || op.paidReplayAttempted || !await syncOn() || !holds(op)) throw error;
                         // One same-key replay remains part of this explicit
                         // action. The server serializes it and cannot debit it
                         // twice; no charge request is ever replayed by a timer.
@@ -303,9 +329,10 @@ export function useEditorSaveSync(options: Options) {
             return saveRun;
         }
         async function useSavedNow() {
-            if (localOnly || !canStart(locks())) return;
+            if (choice !== 'on' || !canStart(locks())) return;
             const op = start(), agreed = identity(); replacing = op; watchGen++; notify();
             try {
+                await requireSync();
                 const head = await getDocument(o().api, o().projectId);
                 if (holds(op)) await adopt(head, op, agreed);
             } catch (error) { if (isAccountChanged(error)) drop(); else if (holds(op)) o().setProblem(t(editorErrorKey((error as ApiError).status))); }
@@ -349,11 +376,13 @@ export function useEditorSaveSync(options: Options) {
             try {
                 if (!validDocument(op.document, o().projectId)) throw new ApiError(400, 'invalid_document');
                 if (!op.id) {
+                    await requireSync(); if (!holds(op)) return;
                     const created = await createProject(o().api, op.workspaceId, op.name, op.createKey);
                     if (!holds(op)) return; op.id = created.id;
                 }
                 const copied = { ...op.document, project_id: op.id };
                 if (!validDocument(copied, op.id)) throw new ApiError(400, 'invalid_document');
+                await requireSync(); if (!holds(op)) return;
                 await putDocument(o().api, op.id, 0, copied, op.saveKey);
                 if (!holds(op)) return;
                 const files = await editorDeviceMedia.files(o().projectId).catch(() => ({}));
@@ -393,6 +422,8 @@ export function useEditorSaveSync(options: Options) {
             if (!op || !canRetry(locks(), op)) return;
             op.token = {}; op.state = 'inflight'; replacing = op; clear('retry'); watchGen++; notify();
             try {
+                const on = await syncOn(); if (!holds(op)) return;
+                if (!on) { restoreOp = null; o().setProblem(t(editorErrorKey(0))); return; }
                 const raw = await restoreVersion(o().api, o().projectId, op.current, op.restore, op.key) as DocumentHead;
                 if (!holds(op)) return;
                 if (!Number.isSafeInteger(raw?.revision) || raw.revision <= op.current || !validDocument(raw.document, o().projectId)) {
@@ -416,7 +447,7 @@ export function useEditorSaveSync(options: Options) {
             } finally { if (replacing === op) { replacing = null; settle(); } watchGen++; if (live()) notify(); }
         }
         function restore(revision: number) {
-            if (localOnly) return;
+            if (choice !== 'on') return;
             const allowed = () => canStart(locks()) && !o().dirtyRef.current && revision !== o().revisionRef.current;
             if (!allowed()) return;
             Alert.alert(t('projects.restoreversion', { value1: revision }), t('projects.thissavesanewversioncopiedfrom'), [
@@ -427,10 +458,31 @@ export function useEditorSaveSync(options: Options) {
                 } },
             ]);
         }
+        // Sync is on again: take a fresh server copy and make the normal draft decision before anything is sent.
+        async function rejoin() {
+            if (choice === 'on' || gate !== 'open' || sheet || !canStart(locks())) return;
+            const op = start(); replacing = op; watchGen++; notify();
+            try {
+                await flushDraft();
+                if (!holds(op) || (o().dirtyRef.current && !draftKept())) return;
+                const agreed = identity();
+                const head = await getDocument(o().api, o().projectId), draft = await readDraft(o().projectId);
+                const now = await projectSync(o().projectId);
+                if (!holds(op) || now !== 'on' || identity() !== agreed) return;
+                clear('auto', 'retry', 'draft'); epoch++; choice = 'on'; replacing = null;
+                failure = null; failureCode = null; attempt = 0; recovered = false;
+                o().baseline(head);
+                await decide(head, draft);
+            } catch (error) { if (isAccountChanged(error)) drop(); }
+            finally {
+                if (replacing === op) { replacing = null; settle(); if (o().dirtyRef.current) changed(); }
+                watchGen++; if (live()) notify();
+            }
+        }
         async function watch() {
-            if (localOnly) return;
             const allowed = () => live() && gate === 'open' && AppState.currentState === 'active' && !saving && !pending && !replacing && !sheet && (!restoreOp || restoreOp.state === 'ambiguous');
             if (!allowed()) return;
+            if (choice !== 'on') { if (await projectSync(o().projectId) === 'on') await rejoin(); return; }
             const gen = watchGen, captured = epoch;
             try {
                 const head = await getDocument(o().api, o().projectId);
@@ -461,16 +513,16 @@ export function useEditorSaveSync(options: Options) {
             const captured = epoch;
             let draft: EditorDraft | null = null, unreadable = false;
             try { draft = await readDraft(o().projectId); } catch { unreadable = true; }
-            localOnly = !(await projectCloudSyncEnabled(o().projectId).catch(() => true));
+            choice = await projectSync(o().projectId);
             if (!live() || captured !== epoch) return;
             if (unreadable) {
                 // Keep editing and saving; the unreadable draft is left in place until a new one replaces it.
-                gate = 'open'; await o().entryImport();
+                draftUnread = true; gate = 'open'; await o().entryImport();
                 if (!live()) return;
                 if (o().dirtyRef.current) changed();
                 o().setProblem(t('editorSave.draftUnreadable')); notify(); return;
             }
-            if (localOnly) {
+            if (choice !== 'on') {
                 gate = 'open';
                 if (draft) {
                     o().baseline({ document: draft.document, revision: draft.baseRevision });
@@ -481,7 +533,10 @@ export function useEditorSaveSync(options: Options) {
                 if (live()) notify();
                 return;
             }
-            const decision = decideDraft(draft, head);
+            await decide(head, draft);
+        }
+        async function decide(head: DocumentHead, draft: EditorDraft | null) {
+            const captured = epoch, decision = decideDraft(draft, head);
             if (decision === 'none') {
                 if (draft) await queue.remove(() => live() && captured === epoch).catch(() => undefined);
                 if (!live() || captured !== epoch) return;
@@ -500,7 +555,7 @@ export function useEditorSaveSync(options: Options) {
             if (o().dirtyRef.current && failure !== 429 && !isOffline()) await runSave();
             if (!live()) return false;
             if (!o().dirtyRef.current) return true;
-            return new Promise<boolean>(resolve => Alert.alert(t(draftState.identity === identity() && draftState.kept === 'kept' ? 'editor.leaveKept' : 'editor.leaveLost'), undefined, [
+            return new Promise<boolean>(resolve => Alert.alert(t(draftKept() ? 'editor.leaveKept' : 'editor.leaveLost'), undefined, [
                 { text: t('editor.stay'), style: 'cancel', onPress: () => resolve(false) },
                 { text: t('editor.leave'), style: 'destructive', onPress: () => resolve(live()) },
             ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -541,9 +596,10 @@ export function useEditorSaveSync(options: Options) {
                 if (paidDelivery === op) paidDelivery = null;
                 return true;
             },
-            quotePaid: () => {
+            quotePaid: async () => {
+                const on = await syncOn();
                 const document = o().documentRef.current;
-                if (!live() || gate !== 'open' || localOnly || imports > 0 || paidReconcile || !document) return Promise.reject(new ApiError(0, 'offline'));
+                if (!live() || gate !== 'open' || !on || imports > 0 || paidReconcile || !document) throw new ApiError(0, 'offline');
                 return quoteManualEditorCommit(o().api, o().projectId, o().revisionRef.current, document);
             },
             leaveEditor, restore, retryRestore: runRestore, accountChanged: drop,
@@ -558,11 +614,13 @@ export function useEditorSaveSync(options: Options) {
             settle,
             get draftDecided() { return gate === 'open'; },
             get sheet() { return sheet; }, get replacing() { return !!replacing; }, get imports() { return imports; }, get epoch() { return epoch; },
-            get canStart() { return canStart(locks()); }, get copyAllowed() { return !localOnly && !!workspaceId && (copy ? canRetry(locks(), copy) : canStart(locks())); },
+            get canStart() { return canStart(locks()); }, get copyAllowed() { return choice === 'on' && !!workspaceId && (copy ? canRetry(locks(), copy) : canStart(locks())); },
             get restoreUnknown() { return restoreOp?.state === 'ambiguous'; }, get retryAllowed() { return !!restoreOp && canRetry(locks(), restoreOp); },
             get saving() { return !!saving; }, get dirty() { return o().dirtyRef.current; }, get revision() { return o().revisionRef.current; },
+            get phoneOnly() { return phoneOnly(); }, get opening() { return live() && gate === 'loading'; },
+            /** Empty while nothing is known to be saved yet. */
             get saveStatus() {
-                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : localOnly ? 'Saved on this iPhone' : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
+                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : !knownSaved() ? '' : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {

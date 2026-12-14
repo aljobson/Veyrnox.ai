@@ -160,7 +160,7 @@ export default function Agent() {
             <Text variant="caption" tone={expired ? 'danger' : 'secondary'}>{expired ? t('videoAgent.expired') : t('videoAgent.expires', { minutes: String(left) })}</Text>
         </Card> : null}
         <OptionChipRow>
-            <OptionChip icon="crop" setting={t('videoAgent.aspect')} value={aspect} onPress={() => setSheet('aspect')} />
+            <OptionChip icon="expand" setting={t('videoAgent.aspect')} value={aspect} onPress={() => setSheet('aspect')} />
             <OptionChip icon="microphone" setting={t('create.composer.narration')} onPress={() => setSheet('narration')} />
             <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
         </OptionChipRow>

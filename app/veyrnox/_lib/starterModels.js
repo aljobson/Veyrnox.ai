@@ -15,7 +15,7 @@ function hasRequiredMedia(model) {
   return Object.values(model.media || {}).some((slot) => slot?.required);
 }
 
-function canStartFromPrompt(model) {
+export function canStartFromPrompt(model) {
   return !model.gated
     && !model.isEdit
     && !model.takesPlan

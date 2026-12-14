@@ -83,7 +83,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   const card = useRef(null);
 
   const isAudio = !!row.mime_type?.startsWith('audio/');
-  const title = row.name || row.prompt || modelName || row.job_id.slice(0, 8);
+  const title = row.name || row.prompt || row.song_title || modelName || row.job_id.slice(0, 8);
   const shape = videoShapeLabel(row, t);
   // How long the file is kept sits in the menu until it is urgent, or there is no file to show.
   const retention = assetRetention(row);
@@ -140,7 +140,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           <div className="line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-sm font-bold">{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : title}</div>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-vx-fg-muted">
             <span className="min-w-0 truncate">
-              {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : modelName || row.model_id}
+              {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : row.song_title ? t('app.library.vocalSplit') : modelName || row.model_id}
               {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
             </span>
             <span dir="ltr" className={`shrink-0 font-vx-mono font-bold vx-num ${deltaCls}`}>{delta}{free || !delta ? '' : ' cr'}</span>

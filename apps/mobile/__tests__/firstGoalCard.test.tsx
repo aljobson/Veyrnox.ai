@@ -17,10 +17,17 @@ jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: jest.fn(), writeF
 jest.mock('../src/auth/AuthProvider', () => { const api = {}; return { useAuth: () => ({ api }) }; }); // a stable client, so the first-goal effect runs once
 jest.mock('../src/lib/firstGoalSync', () => ({ fetchRemoteFirstGoal: jest.fn(), pushFirstGoal: jest.fn(async () => undefined) }));
 
+// The form has its own tests; here it only says what the tab asked it to show.
+jest.mock('../src/components/create/CreateForm', () => ({ CreateForm: ({ entry, host }: any) => {
+    const { createElement: h } = require('react'); const { View } = require('react-native');
+    return h(View, { testID: 'form', accessibilityValue: { text: JSON.stringify(entry) } }, host.question, host.below);
+} }));
+
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 const buttons = () => root.container.queryAll(n => n.props.accessibilityRole === 'button');
 const labelled = (label: string) => buttons().find(n => n.props.accessibilityLabel === label);
+const opened = () => { const form = root.container.queryAll(n => n.props.testID === 'form')[0]; return form && JSON.parse(form.props.accessibilityValue.text); };
 const hasText = (text: string) => root.container.queryAll(n => n.children.includes(text)).length > 0;
 const meta: CacheMeta = { fromCache: false, stale: false, savedAt: Date.now(), ageMs: 0 };
 
@@ -44,7 +51,8 @@ test('a first visit asks what to make first; a creation goal opens the starter f
     expect(hasText(t('create.firstGoal.title'))).toBe(true);
     await act(async () => { labelled(t('create.firstGoal.image'))!.props.onClick(event); });
     expect(writeFirstGoal).toHaveBeenCalledWith('image');
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'prompt-image', prompt: t('create.firstGoal.example.image') } });
+    expect(opened()).toEqual({ modelId: 'prompt-image', prompt: t('create.firstGoal.example.image') });
+    expect(mockPush).not.toHaveBeenCalled();
     expect(hasText(t('create.firstGoal.title'))).toBe(false);
 });
 
@@ -69,10 +77,10 @@ test('once answered, the question is not asked again', async () => {
     jest.mocked(readFirstGoal).mockResolvedValue('audio');
     await act(async () => root.render(<Create />));
     expect(hasText(t('create.firstGoal.title'))).toBe(false);
-    expect(labelled(t('create.goal.image'))).toBeDefined();
+    expect(opened()).toEqual({ modelId: 'prompt-image' });
 });
 
-test('"Not sure yet" shows an example for each visual creation area; picking one opens the form with it and remembers that goal', async () => {
+test('"Not sure yet" shows an example for each visual creation area; picking one puts it in the form and remembers that goal', async () => {
     jest.mocked(readFirstGoal).mockResolvedValue(null);
     await act(async () => root.render(<Create />));
     await act(async () => { labelled(t('create.firstGoal.unsure'))!.props.onClick(event); });
@@ -86,17 +94,18 @@ test('"Not sure yet" shows an example for each visual creation area; picking one
     expect(labelled(t('create.firstGoal.edit'))).toBeUndefined();
     await act(async () => { rows[0].props.onClick(event); });
     expect(writeFirstGoal).toHaveBeenCalledWith('image');
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'prompt-image', prompt: t('create.firstGoal.example.image') } });
+    expect(opened()).toEqual({ modelId: 'prompt-image', prompt: t('create.firstGoal.example.image') });
+    expect(mockPush).not.toHaveBeenCalled();
 });
 
-test('Skip from the examples remembers the dismissal and shows the usual goal list', async () => {
+test('Skip from the examples remembers the dismissal and leaves the empty form', async () => {
     jest.mocked(readFirstGoal).mockResolvedValue(null);
     await act(async () => root.render(<Create />));
     await act(async () => { labelled(t('create.firstGoal.unsure'))!.props.onClick(event); });
     await act(async () => { labelled(t('create.firstGoal.skip'))!.props.onClick(event); });
     expect(writeFirstGoal).toHaveBeenLastCalledWith('skipped');
     expect(hasText(t('create.firstGoal.title'))).toBe(false);
-    expect(labelled(t('create.goal.image'))).toBeDefined();
+    expect(opened()).toEqual({ modelId: 'prompt-image' });
 });
 
 test('the account\'s own answer wins: a goal on the server hides the question and is kept on this phone', async () => {
@@ -105,7 +114,7 @@ test('the account\'s own answer wins: a goal on the server hides the question an
     await act(async () => root.render(<Create />));
     expect(hasText(t('create.firstGoal.title'))).toBe(false);
     expect(writeFirstGoal).toHaveBeenCalledWith('video');
-    expect(labelled(t('create.goal.image'))).toBeDefined();
+    expect(opened()).toEqual({ modelId: 'prompt-image' });
 });
 
 test('a second account on a phone that already answered is still asked: the server has none for it', async () => {
