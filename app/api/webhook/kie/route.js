@@ -14,6 +14,7 @@ import { findJob, completeJob, extFromUrl } from '../../../../lib/providerComple
 import { findStep, runtimeDeps, runtimeKeys } from '../../../../lib/autoShortRuntime.js';
 import { handleStepCallback } from '../../../../lib/autoShortWebhook.js';
 import { withDeliveryLog } from '../../../../lib/webhookDelivery.js';
+import { taskReadEvidence } from '../../../../lib/unknownSubmitEvidence.js';
 
 const SOURCE = 'kie';
 
@@ -57,7 +58,7 @@ async function handler(req) {
 
         const outcome = await fetchTask(job.provider_endpoint, taskId, { apiKey });
         if (!outcome.ok) {
-            console.error('[kie-webhook] task re-read failed', taskId, outcome.error);
+            console.error('[kie-webhook] task re-read failed', job.id, taskId, JSON.stringify(taskReadEvidence(outcome.error)));
             return NextResponse.json({ error: 'provider_unavailable' }, { status: 502 });
         }
         if (outcome.state === 'pending') return NextResponse.json({ ok: true, pending: true });

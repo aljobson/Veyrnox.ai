@@ -12,6 +12,7 @@ import { envConfig } from '../../../../packages/db/supabase-client.js';
 import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../../../packages/adapters/r2.js';
 import { findJob, completeJob } from '../../../../lib/providerCompletion.js';
 import { withDeliveryLog } from '../../../../lib/webhookDelivery.js';
+import { taskReadEvidence } from '../../../../lib/unknownSubmitEvidence.js';
 
 const SOURCE = 'openrouter';
 
@@ -42,7 +43,7 @@ async function handler(req) {
 
         const status = await fetchVideo(videoId, { apiKey });
         if (!status.ok) {
-            console.error('[openrouter-webhook] job re-read failed', videoId, status.error);
+            console.error('[openrouter-webhook] job re-read failed', job.id, videoId, JSON.stringify(taskReadEvidence(status.error)));
             return NextResponse.json({ error: 'provider_unavailable' }, { status: 502 });
         }
         if (status.state === 'pending') return NextResponse.json({ ok: true, pending: true });
