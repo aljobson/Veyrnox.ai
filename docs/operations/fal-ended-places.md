@@ -81,8 +81,14 @@ Database Architect.
    before you compare. If the page shows no zone, find a request there whose
    `sent_at` you know and compare the two times. If you are still not sure of the
    zone, there is no outcome: keep the place and escalate.
-6. If you have a request id, check that no other job has it. Read only, and it
-   can take some seconds. Go on only if `answer` starts with `ok`:
+6. **Encode the id.** If you have a request id, also one from the list, follow
+   [Encode a supplier id](provider-spend-guards.md#encode-a-supplier-id) first. Paste
+   only the line that the script printed, without quotes, never the id itself. If
+   the script refuses, stop and keep the place.
+
+   Then check that no other job has the id. Read only, and it can take some
+   seconds. Go on only if `answer` starts with `ok` and `request_id` is the id
+   that you saw at fal:
 
    <!-- sql:fal-place-request -->
    ```sql
@@ -92,7 +98,7 @@ Database Architect.
                WHEN o.job_ids IS NOT NULL THEN 'stop: it belongs to another job'
                ELSE 'ok: no other job has it' END AS answer,
           o.job_ids AS other_jobs
-     FROM (SELECT '<job uuid>'::uuid AS job_id, '<fal request id>' AS request_id) c
+     FROM (SELECT '<job uuid>'::uuid AS job_id, <encoded id> AS request_id) c
     CROSS JOIN LATERAL (
           SELECT array_agg(DISTINCT s.job_id) AS job_ids
             FROM (SELECT id AS job_id, provider_job_id AS task FROM public.jobs
@@ -120,19 +126,19 @@ Database Architect.
 
    <!-- sql:fal-place-free -->
    ```sql
-   SELECT public.release_ended_fal_place('<job uuid>', '<fal request id>', '<outcome>', '<work name>') AS answer;
+   SELECT public.release_ended_fal_place('<job uuid>', <encoded id>, '<outcome>', '<work name>') AS answer;
    ```
 
-   | Outcome from step 7 | Write for `'<fal request id>'` | Write for `'<outcome>'` |
+   | Outcome from step 7 | Write for `<encoded id>` | Write for `'<outcome>'` |
    |---|---|---|
-   | `completed`, `failed` or `cancelled` | the id exactly as fal shows it, in quotes | that word, in quotes |
+   | `completed`, `failed` or `cancelled` | the same printed line as in step 6, **without quotes** | that word, in quotes |
    | `never_ran` | `NULL`, **without quotes** | `'never_ran'` |
 
-   `never_ran` means that fal has no request, so there is no id and no final
-   status. Write `NULL` without quotes, and never together with `completed`,
-   `failed` or `cancelled`. `'NULL'` in quotes, `'none'` or our job uuid with one
-   of these three words is accepted and saved for ever as if it were a real fal
-   request.
+   `never_ran` means that fal has no request, so there is no id to encode and no
+   final status. Write `NULL` without quotes, and never together with `completed`,
+   `failed` or `cancelled`. Never write an id here yourself: `'NULL'` in quotes,
+   `'none'` or our job uuid with one of these three words is accepted and saved for
+   ever as if it were a real fal request.
 
    A placeholder that is left in gives an error or an `INVALID_...` answer, and
    nothing changes.
@@ -144,7 +150,7 @@ Database Architect.
    |---|---|
    | `INVALID_STAFF`, `INVALID_OUTCOME`, `INVALID_REQUEST_ID` | a value is missing or has a wrong form; `never_ran` takes no request id |
    | `JOB_NOT_FOUND`, `NOT_REFUNDED` | wrong job, or it did not end with a refund |
-   | `NO_HELD_PLACE` | the place is free already; run the list again |
+   | `NO_HELD_PLACE` | the place is free already. After a lost answer, run step 9 first. A row there means that your first call worked. No row: run the list again |
    | `WRONG_SEND_STATE` | the normal release or the recovery job handles it |
    | `REQUEST_MISMATCH` | we know another request id for this job |
    | `REQUEST_TAKEN` | this request belongs to another job: stop and check |

@@ -3,8 +3,9 @@
 // Disposable replay DB only. Start with test-unknown-submit-settle.mjs.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import {
-    UNKNOWN, age, alerts, blocked, breakStep, check, connect, fal, finish, freeJob, guideSql, held, job, later, music, one, picture, policy,
+    UNKNOWN, age, alerts, blocked, breakStep, check, connect, encodedId, fal, finish, freeJob, guideSql, held, job, later, music, one, picture, policy,
     q, record, refunded, refunds, release, retryNow, settle, setup, sounds, status, user, val,
 } from './lib/unknown-submit-fixtures.mjs';
 
@@ -293,7 +294,7 @@ try {
     });
     await check('the guide finds a supplier task that another job already uses, wherever it is saved', async () => {
         const sql = await guideSql('task-links'), u = await user();
-        const uses = async (task) => (await q(sql.replace('<supplier task id>', task))).map((r) => `${r.job_id} ${r.saved_in}`).sort();
+        const uses = async (task) => (await q(sql.replace('<encoded id>', encodedId(task)))).map((r) => `${r.job_id} ${r.saved_in}`).sort();
         const taken = await sounds(u), free = `task-${taken}`;
         assert.deepEqual(await uses(free), []);
         await val("SELECT public.job_submitted($1,'crun',$2)", [taken, free]);
@@ -308,6 +309,26 @@ try {
         assert.equal(rows.length, 1); assert.equal(rows[0].state, 'UNKNOWN');
         const refund = async () => (await val("SELECT public.reconcile_music_video_dispatch_unknown($1,$2,'REJECTED',NULL)", [shot, rows[0].attempt_token])).code;
         assert.equal(await refund(), 'UNKNOWN_TOO_YOUNG');
+    });
+    await check('an encoded supplier id is exactly the same text in the database', async () => {
+        for (const id of ['0191a-Ab_c.9', 'a', '-', 'x'.repeat(128), randomUUID()]) {
+            assert.deepEqual(await one(`SELECT ${encodedId(id)} AS id, pg_typeof(${encodedId(id)})::text AS type`), { id, type: 'text' });
+        }
+    });
+    await check('the attach commands of both guides work with the encoded id; with the placeholder left in nothing changes', async () => {
+        const u = await user(), song = await music(u), shot = await sounds(u), direct = await sounds(u);
+        const token = await val("INSERT INTO public.music_video_dispatch(job_id,endpoint,payload,state,resolved_at,attempt_token) VALUES($1,'crun:google/veo3-1-lite-t2v','{}','UNKNOWN',now(),gen_random_uuid()) RETURNING attempt_token", [shot]);
+        const runbook = await readFile(new URL('../docs/runbooks/crun-suno-music-activation.md', import.meta.url), 'utf8');
+        for (const [id, sql, table, values] of [
+            [direct, await guideSql('attach-task'), 'jobs', { '<job uuid>': direct }],
+            [shot, (await guideSql('video-shot-settle')).split('-- otherwise')[0], 'music_video_dispatch', { '<job uuid>': shot, '<attempt token>': token }],
+            [song.jobs[0], runbook.match(/`(SELECT public\.reconcile_crun_dispatch_unknown\([^`]*'ACCEPTED'[^`]*)`/)[1], 'crun_dispatch', { '<job>': song.jobs[0], '<attempt_token>': song.tokens[0] }]]) {
+            const ready = Object.entries(values).reduce((s, [k, v]) => s.replace(`'${k}'`, `'${v}'`), sql), before = await picture(id);
+            await assert.rejects(q(ready), (e) => e.code === '42601'); assert.equal(await picture(id), before);
+            const task = `task.${id}`, answer = await val(ready.replace('<encoded id>', encodedId(task)));
+            assert.equal(answer.ok, true, `${table} ${JSON.stringify(answer)}`);
+            assert.equal(await val(`SELECT provider_job_id FROM public.${table} WHERE ${table === 'jobs' ? 'id' : 'job_id'}=$1`, [id]), task);
+        }
     });
     // The list that staff read before the switch goes on. It must name the jobs of the first run and change nothing.
     const readOnly = async (sql) => {

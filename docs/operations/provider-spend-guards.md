@@ -87,18 +87,41 @@ fixed reason, never the supplier's text.
 | `[<supplier>-webhook] provider failure` | Job id, supplier task id and the supplier's failure code. For the message itself, open that task in the supplier's dashboard |
 | `[<supplier>-webhook] ... re-read failed` | Job id, supplier task id, then the same three values as the first line |
 
+### Encode a supplier id
+
+A task id or request id copied from a supplier's page never goes into SQL as it
+is. A changed id could end the quotes and run as a command. Do this on your own
+computer, in the folder of this repository, before you use the id:
+
+1. Save the id, and nothing else, in a new plain text file outside the
+   repository, for example `supplier-id.txt` in your home folder. Never paste the
+   id in a terminal.
+2. Run the script. It only checks and converts; it connects to nothing:
+
+   ```bash
+   node scripts/encode-supplier-id.mjs < ~/supplier-id.txt
+   ```
+
+3. Put the printed line, which starts with `convert_from(`, in the place of
+   `<encoded id>`. Add no quotes. Paste only the line that the script printed,
+   never the id itself.
+4. If the script refuses, stop. Change nothing, keep the job and its place as
+   they are, and escalate.
+
+Delete the file afterwards, and make a new one for each id.
+
 ### Settle rule
 
 Check the supplier dashboard first. For Crun, use the Logs page in its
 dashboard. Then follow the one case that fits:
 
 1. **Exactly one supplier task fits by time, model and content, and it is not
-   linked to another Veyrnox job.** Check the link first. Any row here means
-   that the task is taken: use case 2.
+   linked to another Veyrnox job.** [Encode the id](#encode-a-supplier-id), then
+   check the link. Any row here means that the task is taken: use case 2.
 
    <!-- sql:task-links -->
    ```sql
-   WITH task AS (SELECT '<supplier task id>'::text AS id)
+   WITH task AS (SELECT <encoded id> AS id)
    SELECT l.job_id, l.saved_in
      FROM task JOIN (
           SELECT id AS job_id, provider_job_id, 'jobs' AS saved_in FROM public.jobs
@@ -111,11 +134,12 @@ dashboard. Then follow the one case that fits:
    ```
 
    No row: attach it. With service-role access, record the acceptance and the
-   real supplier handle:
+   real supplier handle, with the same encoded id:
 
+   <!-- sql:attach-task -->
    ```sql
    select public.reconcile_provider_submit_unknown(
-     '<job uuid>', 'ACCEPTED', '<supplier task id>'
+     '<job uuid>', 'ACCEPTED', <encoded id>
    );
    ```
 
@@ -144,9 +168,10 @@ dashboard. Then follow the one case that fits:
      FROM public.music_video_dispatch WHERE job_id = '<job uuid>';
    ```
 
+   <!-- sql:video-shot-settle -->
    ```sql
    -- found and not taken
-   SELECT public.reconcile_music_video_dispatch_unknown('<job uuid>', '<attempt token>', 'ACCEPTED', '<supplier task id>');
+   SELECT public.reconcile_music_video_dispatch_unknown('<job uuid>', '<attempt token>', 'ACCEPTED', <encoded id>);
    -- otherwise: refund once
    SELECT public.reconcile_music_video_dispatch_unknown('<job uuid>', '<attempt token>', 'REJECTED', NULL);
    ```

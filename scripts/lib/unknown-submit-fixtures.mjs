@@ -3,6 +3,7 @@
 // They write committed rows and change shared settings, so they refuse anything but a
 // disposable local database.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
@@ -47,6 +48,13 @@ export async function guideSql(name) {
     const found = text.match(new RegExp(`<!-- sql:${name} -->\\s*\`\`\`sql\\n([\\s\\S]*?)\`\`\``));
     assert.ok(found, `guide block ${name} is missing`);
     return found[1];
+}
+
+/** What staff paste for `<encoded id>`: the real output of the script, for an id copied from a supplier. */
+export function encodedId(id) {
+    const r = spawnSync(process.execPath, [new URL('../encode-supplier-id.mjs', import.meta.url).pathname], { input: `${id}\n`, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
 }
 
 /** One-time setup: generous supplier ceilings, and the two models the fixtures need. */
