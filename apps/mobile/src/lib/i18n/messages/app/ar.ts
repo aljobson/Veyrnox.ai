@@ -7169,6 +7169,7 @@ export default {
     "music.create.advanced.auto": "تلقائي",
     "music.create.advanced.key": "المقام",
     "music.create.advanced.meter": "الميزان الموسيقي",
+    "music.create.attachAudio": "أرفق صوتك",
     "music.create.review": "مراجعة السعر",
     "music.create.confirm": "تأكيد · {credits} رصيد",
     "music.create.check": "التحقق من النتيجة",

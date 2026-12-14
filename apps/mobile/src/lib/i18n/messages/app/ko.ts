@@ -6749,6 +6749,7 @@ export default {
     "music.create.advanced.auto": "자동",
     "music.create.advanced.key": "조성",
     "music.create.advanced.meter": "박자표",
+    "music.create.attachAudio": "내 오디오 첨부",
     "music.create.review": "가격 확인",
     "music.create.confirm": "확인 · {credits}크레딧",
     "music.create.check": "결과 확인",

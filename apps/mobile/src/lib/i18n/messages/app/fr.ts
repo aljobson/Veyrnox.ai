@@ -6920,6 +6920,7 @@ export default {
     "music.create.advanced.auto": "Automatique",
     "music.create.advanced.key": "Tonalité",
     "music.create.advanced.meter": "Signature rythmique",
+    "music.create.attachAudio": "Joignez votre audio",
     "music.create.review": "Voir le prix",
     "music.create.confirm": "Confirmer · {credits} crédits",
     "music.create.check": "Vérifier le résultat",

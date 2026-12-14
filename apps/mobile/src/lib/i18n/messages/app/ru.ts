@@ -7001,6 +7001,7 @@ export default {
     "music.create.advanced.auto": "Авто",
     "music.create.advanced.key": "Тональность",
     "music.create.advanced.meter": "Размер",
+    "music.create.attachAudio": "Прикрепите своё аудио",
     "music.create.review": "Проверить цену",
     "music.create.confirm": "Подтвердить · {credits} кредитов",
     "music.create.check": "Проверить результат",

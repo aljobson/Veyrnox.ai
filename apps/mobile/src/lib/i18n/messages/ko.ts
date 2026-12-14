@@ -855,6 +855,16 @@ const ko = {
     'app.create.readiness.voice': '목소리를 설명하세요',
     'app.create.readiness.sourceSlot': '필수 파일 추가: {slot}',
     'app.create.readiness.source': '필수 원본 파일을 추가하세요',
+    'app.music.suno.createSong': '노래 만들기',
+    'app.music.suno.surprise': '새로운 제안',
+    'app.music.suno.yourSongs': '내 노래 ({count})',
+    'app.music.suno.structure': '노래 구조',
+    'app.music.suno.coWrite': 'Chat에서 함께 쓰기',
+    'app.music.suno.rights': '이 가사를 직접 썼거나 사용할 권한이 있습니다.',
+    'app.music.suno.describeVocalControls': '보컬이 있는 곡의 제목이나 정확한 길이를 지정하려면 가사 탭을 사용하세요.',
+    'app.music.suno.hint.style_required': '가격을 검토하기 전에 스타일 방향을 추가하세요.',
+    'app.music.suno.hint.lyrics_required': '가격을 검토하기 전에 가사를 추가하거나 연주곡을 선택하세요.',
+    'app.music.suno.hint.rights_required': '가사를 직접 썼거나 사용할 권한이 있는지 확인하세요.',
 } as const;
 
 export default ko;

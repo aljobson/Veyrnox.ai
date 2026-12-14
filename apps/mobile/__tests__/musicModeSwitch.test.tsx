@@ -11,7 +11,7 @@ import { entitlements, draft, quote, generation, view, custom } from './fixtures
 // The Describe | Lyrics switch above the Song box: one tap changes the mode, and no typed word is lost on the way.
 const mockApi = { request: jest.fn() };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn(), setParams: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() }),
     useLocalSearchParams: () => ({}), useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/components/music/MusicPlayer', () => ({ MusicPlayer: () => null }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
@@ -20,7 +20,8 @@ void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
 const DESCRIBE = 'music.create.describe', LYRICS = 'music.create.lyrics';
 const all = (match: (props: Record<string, any>) => boolean) => root.container.queryAll(n => match(n.props));
-const tabs = () => all(p => p.accessibilityRole === 'tab' && typeof p.onClick === 'function');
+// The type tabs above are tabs too; this is only the Describe and Lyrics switch.
+const tabs = () => all(p => p.testID === 'music-mode')[0].queryAll(n => n.props.accessibilityRole === 'tab' && typeof n.props.onClick === 'function');
 const tab = (key: typeof DESCRIBE | typeof LYRICS) => tabs().find(n => n.props.accessibilityLabel === t(key))!;
 const tap = async (key: typeof DESCRIBE | typeof LYRICS) => { await act(async () => tab(key).props.onClick({ nativeEvent: {} })); };
 const selected = () => tabs().filter(n => n.props.accessibilityState.selected).map(n => n.props.accessibilityLabel);
@@ -73,7 +74,7 @@ test('words typed while the saved lyrics still load survive a switch away and ba
 });
 
 test('a tap on the side that is already on changes nothing: same form, same price, no request', async () => {
-    await type('music.create.prompt', 'Quiet piano'); await press(t('music.create.review'));
+    await type('music.create.prompt', 'Quiet piano'); await press(t('app.music.suno.createSong'));
     const confirm = () => all(p => p.accessibilityRole === 'button' && p.accessibilityLabel === t('music.create.confirm', { credits: 10 }));
     expect(confirm().length).toBeGreaterThan(0);
     const input = flow().snapshot().input, requests = mockApi.request.mock.calls.length;

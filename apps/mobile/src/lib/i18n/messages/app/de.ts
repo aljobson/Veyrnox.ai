@@ -6835,6 +6835,7 @@ export default {
     "music.create.advanced.auto": "Automatisch",
     "music.create.advanced.key": "Tonart",
     "music.create.advanced.meter": "Taktart",
+    "music.create.attachAudio": "Eigenes Audio anhängen",
     "music.create.review": "Preis prüfen",
     "music.create.confirm": "Bestätigen · {credits} Credits",
     "music.create.check": "Ergebnis prüfen",

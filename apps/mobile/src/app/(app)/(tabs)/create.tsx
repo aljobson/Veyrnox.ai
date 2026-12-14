@@ -8,7 +8,7 @@ import { CreateMoreWays } from '../../../components/create/CreateMoreWays';
 import { CreateTypeTabs, type CreateType } from '../../../components/create/CreateTypeTabs';
 import { EXAMPLE, FirstGoalCard } from '../../../components/create/FirstGoalCard';
 import type { CreateEntry } from '../../../components/create/createEntry';
-import type { CreateHost } from '../../../components/create/createHost';
+import { useRequestedType, type CreateHost } from '../../../components/create/createHost';
 import { useFirstGoal } from '../../../components/create/useFirstGoal';
 import { Button, Text, themedStyles, useAppearance, useThemedStyles } from '../../../components/ui';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
@@ -82,6 +82,8 @@ function CreateTab() {
         const starter = starterModel(models, next);
         if (starter) show(models, { modelId: starter.id }); else if (failed) load();
     }, [models, show, failed, load]);
+    // With a form on screen the form answers: it carries the words over.
+    useRequestedType(openType, !shown);
     const current = shown?.entry;
     // Asks the live catalog, never the saved copy: that one may still list the model that left.
     const recover = useCallback(async () => {

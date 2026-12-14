@@ -20,18 +20,28 @@ export function OptionChipRow({ children }: { children: ReactNode }) {
     // Wraps onto a second line instead of scrolling sideways, so no chip is ever hidden past the screen edge.
     return <View testID="create-option-chips" style={s.row}>{children}</View>;
 }
-/** `arrow={false}` is for Music Video, whose website chips have no arrow. A chip that opens nothing never has one. */
-export function OptionChip({ icon, setting, value, onPress, disabled, selected, arrow = true }: {
-    icon: MenuIcon; setting: string; value?: string; onPress?: () => void; disabled?: boolean; selected?: boolean; arrow?: boolean;
+/** `spoken` is the full value for a screen reader when the chip itself shows a short one ("180s"). `arrow={false}` is for Music Video, whose website chips have no arrow. A chip that opens nothing never has one. */
+export function OptionChip({ icon, setting, value, spoken = value, onPress, disabled, selected, arrow = true }: {
+    icon: MenuIcon; setting: string; value?: string; spoken?: string; onPress?: () => void; disabled?: boolean; selected?: boolean; arrow?: boolean;
 }) {
     const s = useThemedStyles(sheets);
     const content = <><Icon name={icon} size={CREATE_LOOK.icon} tone={selected ? 'accent' : 'secondary'} /><Text variant="caption" tone={selected ? 'accent' : 'primary'} numberOfLines={1} style={s.label}>{value ?? setting}</Text>
         {onPress && arrow ? <Icon name="caretDown" size={16} tone={selected ? 'accent' : 'secondary'} /> : null}</>;
-    const label = rawText(value === undefined ? setting : `${setting}: ${value}`);
-    if (!onPress) return <View accessibilityLabel={label} style={s.chip}>{content}</View>;
+    const label = rawText(spoken === undefined ? setting : `${setting}: ${spoken}`);
+    if (!onPress) return <View accessible accessibilityLabel={label} style={s.chip}>{content}</View>;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('create.composer.opensOptions')}
         accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={() => { void playSelection(); onPress(); }}
         style={[s.chip, selected && s.selected, disabled && s.disabled]}>{content}</Pressable>;
+}
+/** A chip that changes one thing at once and opens nothing. It shows what is on now; `setting` is what on means. */
+export function ToggleChip({ icon, setting, value, on, onChange, disabled }: {
+    icon: MenuIcon; setting: string; value: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean;
+}) {
+    const s = useThemedStyles(sheets);
+    return <Pressable accessibilityRole="switch" accessibilityLabel={rawText(setting)} accessibilityState={{ checked: on, disabled: !!disabled }}
+        disabled={disabled} onPress={() => { void playSelection(); onChange(!on); }} style={[s.chip, disabled && s.disabled]}>
+        <Icon name={icon} size={CREATE_LOOK.icon} tone="secondary" /><Text variant="caption" numberOfLines={1} style={s.label}>{value}</Text>
+    </Pressable>;
 }
 const sheets = themedStyles(p => ({
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm, alignItems: 'center' },

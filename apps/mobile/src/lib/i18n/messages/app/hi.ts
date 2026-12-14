@@ -6834,6 +6834,7 @@ export default {
     "music.create.advanced.auto": "स्वचालित",
     "music.create.advanced.key": "सुर",
     "music.create.advanced.meter": "ताल चिह्न",
+    "music.create.attachAudio": "अपना ऑडियो जोड़ें",
     "music.create.review": "कीमत देखें",
     "music.create.confirm": "पुष्टि करें · {credits} क्रेडिट",
     "music.create.check": "परिणाम जाँचें",

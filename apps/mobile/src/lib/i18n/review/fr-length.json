@@ -8440,5 +8440,11 @@
     "english": "Remove an overlay from work you own or may alter.",
     "translation": "Retirez une surimpression d’une œuvre qui vous appartient ou que vous pouvez modifier.",
     "ratio": 1.76
+  },
+  {
+    "id": "app.music.suno.structure",
+    "english": "Song structure",
+    "translation": "Structure de la chanson",
+    "ratio": 1.64
   }
 ]

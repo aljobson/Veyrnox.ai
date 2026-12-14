@@ -89,6 +89,7 @@ export const MENU_ICONS = {
     timer: require('../../assets/icons/timer.png'),
     gridFour: require('../../assets/icons/grid-four.png'),
     textLines: require('../../assets/icons/text-align-left.png'),
+    treeStructure: require('../../assets/icons/tree-structure.png'),
     penNib: require('../../assets/icons/pen-nib.png'),
     bandaids: require('../../assets/icons/bandaids.png'),
     chatText: require('../../assets/icons/chat-text.png'),

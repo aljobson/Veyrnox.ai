@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { FormType } from '../../lib/createType';
+import { subscribeRequestedCreateType, takeRequestedCreateType, type FormType } from '../../lib/createType';
 import type { CreateRoute } from './useModelSwitch';
 import type { CreateEntry } from './createEntry';
 import { getCacheUser } from '../../lib/appCache';
@@ -23,6 +23,18 @@ export interface CreateHost {
     readonly below: ReactNode;
 }
 export const entryOf = (route: CreateRoute): CreateEntry => route.params as unknown as CreateEntry;
+
+/** Answers Image or Video chosen on the Song or Music Video page, also when it was chosen before this screen existed. */
+export function useRequestedType(openType: (type: FormType) => unknown, active: boolean) {
+    const latest = useRef(openType);
+    useEffect(() => { latest.current = openType; });
+    useEffect(() => {
+        if (!active) return;
+        const answer = () => { const type = takeRequestedCreateType(); if (type) void latest.current(type); };
+        answer();
+        return subscribeRequestedCreateType(answer);
+    }, [active]);
+}
 
 const REFRESH_MS = 60_000;
 type Form = {

@@ -22,7 +22,8 @@ function readModule(path: string): Record<string, string> {
     const names: string[] = [];
     const values: unknown[] = [];
     // A whole catalog imported for spreading (`import en from '../en/smart-cut.mjs';` then `...en,`).
-    const source = readFileSync(path, 'utf8').replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, name: string, spec: string) => {
+    // Some catalogs end `}; export default messages;` on one line.
+    const source = readFileSync(path, 'utf8').replace(/\};[ \t]+(export default \w+;\s*)$/, '};\n$1').replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, name: string, spec: string) => {
         names.push(name);
         values.push(readModule(join(dirname(path), spec)));
         return '';
@@ -53,6 +54,7 @@ function readWebCatalog(code: string): Record<string, string> {
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account-mfa.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-video.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-suno.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish.mjs')),
         // Smart Cut locale modules spread the English-first catalog and override what they translate.

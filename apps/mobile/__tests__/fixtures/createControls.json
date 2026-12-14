@@ -19,10 +19,10 @@
       { "value": "custom", "label": "Lyrics", "web": "textLines", "app": "textLines" }
     ],
     "lyricsChips": [
-      { "label": "Vocals", "web": "microphone", "pending": "S3" },
-      { "label": "Length", "web": "timer", "pending": "S3" },
-      { "label": "Model version", "web": "sparkle", "pending": "S3" },
-      { "label": "Style", "web": "sliders", "pending": "S3" }
+      { "label": "Vocals", "web": "microphone", "app": "microphone" },
+      { "label": "Length", "web": "timer", "app": "timer" },
+      { "label": "Model version", "web": "sparkle", "app": "sparkle" },
+      { "label": "Style", "web": "sliders", "app": "sliders" }
     ]
   }
 }

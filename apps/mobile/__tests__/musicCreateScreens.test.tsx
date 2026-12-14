@@ -14,25 +14,26 @@ import { bindMusicLyricThread, consumeMusicLyricReview, musicLyricChatSeed, MUSI
 import { entitlements, draft, quote, generation, view, custom, crunEntitlements, crunDraft } from './fixtures/musicCreate';
 import { JOB } from './fixtures/music';
 import { buildMusicLyricSelectionPrompt, MUSIC_REPLACEMENT_END, MUSIC_REPLACEMENT_START, MUSIC_STYLE_DETAILS } from '../src/lib/music/musicWriting';
-const mockApi = { request: jest.fn() }, mockPush = jest.fn(), mockSetParams = jest.fn();
+const mockApi = { request: jest.fn() }, mockPush = jest.fn(), mockSetParams = jest.fn(), mockReplace = jest.fn(), mockDismissTo = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush, setParams: mockSetParams }),
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush, setParams: mockSetParams, replace: mockReplace, dismissTo: mockDismissTo }),
     useLocalSearchParams: () => mockParams, useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/components/music/MusicPlayer', () => ({ MusicPlayer: () => require('react').createElement(require('react-native').View, { testID: 'music-player' }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
+const REVIEW = t('app.music.suno.createSong'), RIGHTS = t('app.music.suno.rights'), RIGHTS_HINT = t('app.music.suno.hint.rights_required');
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const button = (value: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === value)[0];
 const click = async (value: string) => { await act(async () => button(value).props.onClick({ nativeEvent: {} })); };
 const field = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onChangeText === 'function')[0];
-const edit = async (key: string, value: string) => { await act(async () => field(t(`music.create.${key}`)).props.onChangeText(value)); };
+// Style and title are behind the Style chip, so they are opened first when they are not in view.
+const edit = async (key: string, value: string) => { if (!field(t(`music.create.${key}`)) && (key === 'styles' || key === 'songTitle')) await openSheet(SHEET.style); await act(async () => field(t(`music.create.${key}`)).props.onChangeText(value)); };
 const mount = async () => { await act(async () => root.render(<MusicCreate />)); };
 const remount = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
 // One-screen layout: settings live in bottom sheets opened from chips labelled "<Setting>: <value>".
-const SHEET = { model: t('create.model'), vocals: t('music.about.vocals'), duration: t('music.create.suno.duration'),
-    more: t('create.composer.more') };
+const SHEET = { model: t('create.model'), duration: t('music.create.suno.duration'), style: t('music.create.suno.style'), chat: t('app.music.suno.coWrite') };
 const openSheet = async (setting: string) => {
     const chip = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function'
         && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(n.props.accessibilityLabel ?? '')))[0];
@@ -49,8 +50,10 @@ const customVocal = async () => {
     await mode('custom');
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
     await act(async () => { await flow.loadDraft(); flow.edit({ instrumental: false }); });
-    await openSheet(SHEET.more);
 };
+const ask = async (value: string) => { if (!field(t('music.lyricAssistant.request'))) await openSheet(SHEET.chat); await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText(value)); };
+const vocals = () => root.container.queryAll(n => n.props.accessibilityRole === 'switch' && n.props.accessibilityLabel === t('music.create.instrumental') && typeof n.props.onClick === 'function')[0];
+const sing = async () => { await act(async () => vocals().props.onClick({ nativeEvent: {} })); };
 const baseResponse = async (path: string, init?: RequestInit): Promise<unknown> => {
     if (path.endsWith('/entitlements')) return entitlements;
     if (path.endsWith('/drafts/custom')) return { draft: init ? { ...draft, ...JSON.parse(init.body as string), revision: 1 } : draft };
@@ -88,7 +91,7 @@ test.each(['foreground', 'focus'])('%s refreshes entitlements for an already-loa
         listeners.push(callback); return { remove: jest.fn() };
     });
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? longEntitlements : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more); await edit('songTitle', 'Evening');
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.style); await edit('songTitle', 'Evening');
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient), refresh = jest.spyOn(flow, 'refreshEntitlements');
     expect(flow.snapshot().status).toBe('on');
     await openSheet(SHEET.duration);
@@ -104,7 +107,7 @@ test.each(['foreground', 'focus'])('%s refreshes entitlements for an already-loa
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(mockApi.request.mock.calls).toEqual([['/api/v1/music/entitlements']]);
     expect(field(t('music.create.prompt')).props.value).toBe('Quiet piano');
-    await openSheet(SHEET.more);
+    await openSheet(SHEET.style);
     expect(field(t('music.create.songTitle')).props.value).toBe('Evening');
     await openSheet(SHEET.duration);
     expect(text(t('music.create.duration', { seconds: 60 })).length).toBeGreaterThan(0);
@@ -115,7 +118,7 @@ test('a deferred submit cannot restore the old duration maximum or hint after a 
     const submitted = new Promise<typeof generation>(resolve => { finish = resolve; });
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? longEntitlements
         : path.endsWith('/generations') ? submitted : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Quiet piano'); await click(t('music.create.review'));
+    await mount(); await edit('prompt', 'Quiet piano'); await click(REVIEW);
     await openSheet(SHEET.duration);
     expect(text(t('music.create.durationPriceHint')).length).toBeGreaterThan(0);
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
@@ -148,7 +151,7 @@ test('the empty prompt box says what to write', async () => {
 });
 test('price and balance after appear before confirm and only confirm spends', async () => {
     await mount(); expect(button(t('music.create.confirm', { credits: 10 }))).toBeUndefined();
-    await edit('prompt', 'Quiet piano'); await click(t('music.create.review'));
+    await edit('prompt', 'Quiet piano'); await click(REVIEW);
     // The server total rides on the pinned footer button; the quote card keeps the per-song price and the balance after.
     const confirm = button(t('music.create.confirm', { credits: 10 }));
     expect(confirm.props.accessibilityState.disabled).toBe(false);
@@ -161,10 +164,10 @@ test('price and balance after appear before confirm and only confirm spends', as
 });
 test('insufficient balance hides confirm and offers only the in-app credits screen', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, affordable: false, balance_after: -10 } : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW);
     // One primary button: a blocked quote offers Review (re-quote) instead of a disabled Confirm; no spend control is reachable.
     expect(button(t('music.create.confirm', { credits: 10 }))).toBeUndefined();
-    expect(button(t('music.create.review'))).toBeDefined();
+    expect(button(REVIEW)).toBeDefined();
     expect(text(t('music.create.not_affordable')).length).toBeGreaterThan(0);
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
     const purchase = root.container.queryAll(n => n.props.accessibilityRole === 'button' && /purchase|buy|upgrade/i.test(n.props.accessibilityLabel ?? ''));
@@ -174,16 +177,16 @@ test('insufficient balance hides confirm and offers only the in-app credits scre
     // Back from the store: the words are still there and a new review picks up the new balance.
     expect(field(t('music.create.prompt')).props.value).toBe('Piano');
     mockApi.request.mockImplementation(baseResponse);
-    await click(t('music.create.review'));
+    await click(REVIEW);
     expect(button(t('lowBalance.buy'))).toBeUndefined();
     expect(button(t('music.create.confirm', { credits: 10 }))).toBeDefined();
 });
 test('an affordable quote and a blocker other than balance show no Buy credits', async () => {
-    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW);
     expect(button(t('lowBalance.buy'))).toBeUndefined();
     await act(async () => root.unmount()); root = createRoot(); resetCacheUser(); await bindCacheUser('music-create-user');
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, expires_at: '2000-01-01T00:00:00Z' } : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW);
     expect(text(t('music.create.quote_expired')).length).toBeGreaterThan(0);
     expect(button(t('lowBalance.buy'))).toBeUndefined();
 });
@@ -192,12 +195,12 @@ test('locked model is visible, disabled and cannot submit', async () => {
     await mount(); await openSheet(SHEET.model); const locked = button(t('music.create.paidModel', { model: 'ACE-Step 1.5' }));
     expect(locked.props.accessibilityState.disabled).toBe(true);
     await act(async () => locked.props.onClick({ nativeEvent: {} })); await edit('prompt', 'Piano');
-    await click(t('music.create.review')); expect(mockApi.request.mock.calls.filter(([p]) => /generation/.test(p))).toHaveLength(0);
+    await click(REVIEW); expect(mockApi.request.mock.calls.filter(([p]) => /generation/.test(p))).toHaveLength(0);
 });
 test('advanced controls are capability-gated progressive disclosure and never render in Custom', async () => {
-    await mount(); await openSheet(SHEET.more);
+    await mount(); await openSheet(SHEET.style);
     expect(button(t('music.create.advanced.show'))).toBeUndefined();
-    await openSheet(SHEET.model); await click('ACE-Step 1.5'); await openSheet(SHEET.more);
+    await openSheet(SHEET.model); await click('ACE-Step 1.5'); await openSheet(SHEET.style);
     const disclosure = button(t('music.create.advanced.show'));
     expect(disclosure.props.accessibilityState.expanded).toBe(false);
     await click(t('music.create.advanced.show'));
@@ -209,53 +212,46 @@ test('advanced controls are capability-gated progressive disclosure and never re
     const bpm = field(t('music.create.advanced.bpm'));
     await act(async () => bpm.props.onChangeText('221'));
     expect(text(t('music.create.advanced.bpmInvalid', { min: 40, max: 220 })).length).toBeGreaterThan(0);
-    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(true);
+    expect(button(REVIEW).props.accessibilityState.disabled).toBe(true);
     await click(t('music.create.advanced.hide'));
     expect(field(t('music.create.advanced.bpm'))).toBeUndefined();
     expect(text(t('music.create.advanced.bpmInvalid', { min: 40, max: 220 })).length).toBeGreaterThan(0);
-    await mode('custom'); await openSheet(SHEET.more);
+    await mode('custom'); await openSheet(SHEET.style);
     expect(button(t('music.create.advanced.hide'))).toBeUndefined();
     expect(field(t('music.create.advanced.excludeStyles'))).toBeUndefined();
     expect(field(t('music.create.advanced.bpm'))).toBeUndefined();
-    await mode('simple'); await openSheet(SHEET.more);
+    await mode('simple'); await openSheet(SHEET.style);
     expect(button(t('music.create.advanced.hide')).props.accessibilityState.expanded).toBe(true);
     expect(text(t('music.create.advanced.bpmInvalid', { min: 40, max: 220 })).length).toBeGreaterThan(0);
 });
 test('Lyricist profiles render only for Custom vocals', async () => {
-    await mount(); await openSheet(SHEET.more);
-    expect(text(t('musicLyricist.title'))).toHaveLength(0);
-    await mode('custom'); await openSheet(SHEET.more);
-    expect(text(t('musicLyricist.title'))).toHaveLength(0);
-    const instrumental = () => root.container.queryAll(n => n.props.accessibilityLabel === t('music.create.instrumental')
-        && typeof n.props.onChange === 'function')[0];
-    await openSheet(SHEET.vocals);
-    await act(async () => instrumental().props.onChange({ nativeEvent: { value: false } }));
-    await openSheet(SHEET.more);
+    await mount(); expect(button(SHEET.chat)).toBeUndefined();
+    await mode('custom');
+    if (!vocals().props.accessibilityState.checked) await sing();
+    expect(button(SHEET.chat).props.accessibilityState.disabled).toBe(true);
+    await sing(); await openSheet(SHEET.chat);
     expect(text(t('musicLyricist.title')).length).toBeGreaterThan(0);
-    await openSheet(SHEET.vocals);
-    await act(async () => instrumental().props.onChange({ nativeEvent: { value: true } }));
-    await openSheet(SHEET.more);
-    expect(text(t('musicLyricist.title'))).toHaveLength(0);
-    await mode('simple'); await openSheet(SHEET.more);
-    expect(text(t('musicLyricist.title'))).toHaveLength(0);
+    await sing();
+    expect(text(t('musicLyricist.title'))).toHaveLength(0); expect(button(SHEET.chat).props.accessibilityState.disabled).toBe(true);
+    await mode('simple'); expect(button(SHEET.chat)).toBeUndefined();
 });
 test('custom saves draft then quotes saved revision and resolves conflict', async () => {
-    await mount(); await mode('custom'); await edit('lyrics', 'My lyrics'); await openSheet(SHEET.more); await edit('styles', 'warm piano');
+    await mount(); await mode('custom'); await edit('lyrics', 'My lyrics'); await openSheet(SHEET.style); await edit('styles', 'warm piano');
     let conflicted = false;
     mockApi.request.mockImplementation((path, init) => {
         if (init?.method === 'PUT' && !conflicted) { conflicted = true; throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' }); }
         return baseResponse(path, init);
     });
-    await click(t('music.create.review')); expect(text('server lyrics').length).toBeGreaterThan(0);
+    await click(REVIEW); expect(text('server lyrics').length).toBeGreaterThan(0);
     await click(t('music.create.keepMine'));
     const puts = mockApi.request.mock.calls.filter(([, init]) => init?.method === 'PUT'); expect(JSON.parse(puts[1][1].body)).toMatchObject({ revision: 9, lyrics: 'My lyrics' });
     const body = JSON.parse(mockApi.request.mock.calls.find(([p]) => p.endsWith('/generation-quotes'))![1].body);
     expect(body.draft_revision).toBe(1);
 });
 test('custom vocal creation stages only an opaque Lyricist handoff and does not quote', async () => {
-    await mount(); await customVocal();
+    await mount(); await customVocal(); await openSheet(SHEET.chat);
     expect(field(t('music.lyricAssistant.request'))).toBeDefined();
-    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make the chorus more vivid.'));
+    await ask('Make the chorus more vivid.');
     mockApi.request.mockClear();
     await click(t('music.lyricAssistant.work'));
     const route = mockPush.mock.calls.at(-1)?.[0];
@@ -266,7 +262,7 @@ test('custom vocal creation stages only an opaque Lyricist handoff and does not 
 });
 test('Work with Lyricist stages nothing when the account switches during its save', async () => {
     await mount(); await customVocal(); await edit('lyrics', 'Old account words');
-    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    await ask('Make it brighter.');
     let release: (() => void) | undefined;
     mockApi.request.mockImplementation((path, init) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT'
         ? new Promise(resolve => { release = () => resolve(baseResponse(path, init)); }) : baseResponse(path, init));
@@ -279,7 +275,7 @@ test('Work with Lyricist stages nothing when the account switches during its sav
 });
 test('Work with Lyricist saves pending words first, so the returned proposal still matches the draft', async () => {
     await mount(); await customVocal(); await edit('lyrics', 'Fresh words');
-    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    await ask('Make it brighter.');
     mockApi.request.mockClear();
     await click(t('music.lyricAssistant.work'));
     const puts = mockApi.request.mock.calls.filter(([path, init]) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT');
@@ -295,7 +291,7 @@ test('Work with Lyricist saves pending words first, so the returned proposal sti
 const off = (label: string) => button(label).props.accessibilityState?.disabled;
 test.each(['the choice card is open', 'a Review save runs'])('Work with Lyricist is off while %s', async when => {
     await mount(); await customVocal(); await edit('styles', 'warm piano');
-    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    await ask('Make it brighter.');
     expect(off(t('music.lyricAssistant.work'))).toBeFalsy();
     let release = () => {};
     mockApi.request.mockImplementation((path, init) => {
@@ -313,7 +309,7 @@ test.each(['the choice card is open', 'a Review save runs'])('Work with Lyricist
 });
 test('Work with Lyricist stays on the screen when its own save opens the choice card', async () => {
     await mount(); await customVocal(); await edit('lyrics', 'My words');
-    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    await ask('Make it brighter.');
     mockApi.request.mockImplementation((path, init) => { if (init?.method === 'PUT') throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' }); return baseResponse(path, init); });
     mockApi.request.mockClear(); mockPush.mockClear();
     await click(t('music.lyricAssistant.work'));
@@ -337,7 +333,7 @@ test('a draft that does not load keeps its error and Retry while the person type
 test('the Lyricist section is also available for the Suno custom-vocal contract', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? crunEntitlements
         : path.endsWith('/drafts/custom') && !init ? { draft: crunDraft } : baseResponse(path, init));
-    await mount(); await customVocal();
+    await mount(); await customVocal(); await openSheet(SHEET.chat);
     expect(field(t('music.lyricAssistant.request'))).toBeDefined();
 });
 test('returned Lyricist proposal requires review, resets rights, and never quotes on Apply', async () => {
@@ -352,6 +348,7 @@ test('returned Lyricist proposal requires review, resets rights, and never quote
     stageMusicLyricProposal(token, 'thread-one', 'assistant-one', `${MUSIC_LYRIC_BEGIN}\nNew words\n${MUSIC_LYRIC_END}`);
     mockApi.request.mockClear(); mockParams = { lyricHandoff: token };
     await act(async () => root.render(<MusicCreate />));
+    expect(button(t('music.lyricAssistant.apply'))).toBeUndefined(); await click(t('music.lyricAssistant.reviewInMusic')); 
     expect(button(t('music.lyricAssistant.apply'))).toBeDefined();
     expect(flow.snapshot().input.lyrics).toBe('Old words');
     await click(t('music.lyricAssistant.apply'));
@@ -378,7 +375,7 @@ test('a stale returned proposal is rejected and a reviewed proposal can be disca
     selectMusicLyricPersona(fresh, 'p'); bindMusicLyricThread(fresh, 'p', 't2');
     stageMusicLyricProposal(fresh, 't2', 'a2', `${MUSIC_LYRIC_BEGIN}\nDiscard me\n${MUSIC_LYRIC_END}`);
     mockParams = { lyricHandoff: fresh }; await act(async () => root.render(<MusicCreate />));
-    await click(t('music.lyricAssistant.discard'));
+    await click(t('music.lyricAssistant.reviewInMusic')); await click(t('music.lyricAssistant.discard'));
     expect(flow.snapshot().input.lyrics).toBe('Locally changed');
     await act(async () => root.render(<MusicCreate />));
     expect(button(t('music.lyricAssistant.apply'))).toBeUndefined();
@@ -391,6 +388,7 @@ test('a returned proposal is withdrawn if the active lyric limit shrinks before 
     selectMusicLyricPersona(token, 'p'); bindMusicLyricThread(token, 'p', 't');
     stageMusicLyricProposal(token, 't', 'a', `${MUSIC_LYRIC_BEGIN}\nLong proposal\n${MUSIC_LYRIC_END}`);
     mockParams = { lyricHandoff: token }; await act(async () => root.render(<MusicCreate />));
+    expect(button(t('music.lyricAssistant.apply'))).toBeUndefined(); await click(t('music.lyricAssistant.reviewInMusic')); 
     expect(button(t('music.lyricAssistant.apply'))).toBeDefined();
     const smaller = { ...entitlements, custom_drafts: { ...entitlements.custom_drafts, lyrics_max: 3 } };
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? smaller : baseResponse(path, init));
@@ -408,11 +406,11 @@ test('lost acknowledgement survives expiry and remount with same key and snapsho
         }
         return baseResponse(path, init);
     });
-    await mount(); await mode('custom'); await edit('lyrics', 'Submitted words'); await openSheet(SHEET.more); await edit('styles', 'warm piano');
+    await mount(); await mode('custom'); await edit('lyrics', 'Submitted words'); await openSheet(SHEET.style); await edit('styles', 'warm piano');
     await act(async () => getMusicCreateSession(mockApi as unknown as ApiClient).edit({ instrumental: false }));
     const rights = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0];
     await act(async () => rights.props.onClick({ nativeEvent: {} }));
-    await click(t('music.create.review')); await click(t('music.create.confirm', { credits: 10 }));
+    await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
     await edit('lyrics', 'Changed draft'); await act(async () => jest.advanceTimersByTime(2000)); await remount();
     expect(button(t('music.create.check')).props.accessibilityState.disabled).toBe(false);
     await click(t('music.create.check')); expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
@@ -420,11 +418,11 @@ test('lost acknowledgement survives expiry and remount with same key and snapsho
 });
 test('unsubmitted expiry disables confirm and account change removes quote', async () => {
     jest.useFakeTimers(); mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, expires_at: new Date(Date.now() + 1000).toISOString() } : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW);
     expect(button(t('music.create.confirm', { credits: 10 })).props.accessibilityState.disabled).toBe(false);
     // One primary button: once the quote expires the footer offers a fresh quote (Review) and no Confirm can spend.
     await act(async () => jest.advanceTimersByTime(1001)); expect(button(t('music.create.confirm', { credits: 10 }))).toBeUndefined();
-    expect(button(t('music.create.review'))).toBeDefined(); expect(text(t('music.create.quote_expired')).length).toBeGreaterThan(0);
+    expect(button(REVIEW)).toBeDefined(); expect(text(t('music.create.quote_expired')).length).toBeGreaterThan(0);
     await act(async () => bindCacheUser('another-user')); expect(button(t('music.create.confirm', { credits: 10 }))).toBeUndefined();
     expect(text(t('music.create.quote_expired'))).toHaveLength(0);
 });
@@ -455,24 +453,24 @@ test('lyrics insertion uses selection, appends, and respects max; instrumental r
 test('poll off propagates to screen and stops all future requests', async () => {
     jest.useFakeTimers();
     mockApi.request.mockImplementation((path, init) => path.includes('/generations/') ? Promise.reject(new ApiError(404, 'music_unavailable')) : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review')); await click(t('music.create.confirm', { credits: 10 }));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
     await act(async () => jest.advanceTimersByTimeAsync(800)); expect(text(t('music.off')).length).toBeGreaterThan(0);
     const count = mockApi.request.mock.calls.length; await remount(); await act(async () => jest.advanceTimersByTimeAsync(20000));
     expect(mockApi.request).toHaveBeenCalledTimes(count);
 });
 test('server concurrency rejection displays the local slot message', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generations') ? Promise.reject(new ApiError(409, 'concurrency_limit')) : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review')); await click(t('music.create.confirm', { credits: 10 }));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
     expect(text(t('music.create.no_slot')).length).toBeGreaterThan(0);
 });
 test('editing while a saved draft loads keeps local text and asks which words to keep', async () => {
     let finish!: (value: unknown) => void;
     mockApi.request.mockImplementation((path, init) => path.endsWith('/drafts/custom') && !init ? new Promise(resolve => { finish = resolve; }) : baseResponse(path, init));
-    await mount(); await mode('custom'); await edit('lyrics', 'New local words'); await openSheet(SHEET.more); await edit('styles', 'warm piano');
+    await mount(); await mode('custom'); await edit('lyrics', 'New local words'); await openSheet(SHEET.style); await edit('styles', 'warm piano');
     await act(async () => finish({ draft: { ...draft, lyrics: 'Old server words' } }));
     expect(field(t('music.create.lyrics')).props.value).toBe('New local words');
     expect(text('Old server words').length).toBeGreaterThan(0); expect(button(t('music.create.useServer'))).toBeDefined();
-    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(true);
+    expect(button(REVIEW).props.accessibilityState.disabled).toBe(true);
     const puts = () => mockApi.request.mock.calls.filter(([, init]) => init?.method === 'PUT'); expect(puts()).toHaveLength(0);
     await click(t('music.create.keepMine'));
     expect(JSON.parse(puts()[0][1].body)).toMatchObject({ lyrics: 'New local words', styles: 'warm piano' });
@@ -490,8 +488,8 @@ test('F1 Check the result stays enabled when current model or text limits change
         }
         return baseResponse(path, init);
     });
-    await mount(); await edit('prompt', 'Piano'); await openSheet(SHEET.more); await edit('songTitle', 'Evening');
-    await click(t('music.create.review')); await click(t('music.create.confirm', { credits: 10 }));
+    await mount(); await edit('prompt', 'Piano'); await openSheet(SHEET.style); await edit('songTitle', 'Evening');
+    await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
     changed.models[0].available = false; changed.custom_drafts.title_max = 1;
     await remount(); expect(button(t('music.create.check')).props.accessibilityState.disabled).toBe(false);
     await click(t('music.create.check')); expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
@@ -501,7 +499,7 @@ test('F1 Discard forgets an ambiguous attempt without sending a cancellation and
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generations')
         ? Promise.reject(new ApiError(503, 'pair_acceptance_unknown')) : baseResponse(path, init));
     await mount(); expect(button(t('music.create.discard'))).toBeUndefined();
-    await edit('prompt', 'Piano'); await click(t('music.create.review')); await click(t('music.create.confirm', { credits: 10 }));
+    await edit('prompt', 'Piano'); await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
     expect(text(t('music.create.discardBody')).length).toBeGreaterThan(0);
     const requests = mockApi.request.mock.calls.length;
     await click(t('music.create.discard'));
@@ -509,45 +507,49 @@ test('F1 Discard forgets an ambiguous attempt without sending a cancellation and
     await remount();
     expect(mockApi.request.mock.calls.slice(requests)).toEqual([['/api/v1/music/entitlements']]);
     expect(button(t('music.create.check'))).toBeUndefined(); expect(button(t('music.create.discard'))).toBeUndefined();
-    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(false);
-    await click(t('music.create.review')); expect(button(t('music.create.confirm', { credits: 10 }))).toBeDefined();
+    expect(button(REVIEW).props.accessibilityState.disabled).toBe(false);
+    await click(REVIEW); expect(button(t('music.create.confirm', { credits: 10 }))).toBeDefined();
 });
 
 test.each([[400, 'prompt_not_allowed'], [503, 'model_unavailable'], [503, 'plan_unavailable']] as const)(
     'F3 %i %s displays specific localized copy', async (status, code) => {
         mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes')
             ? Promise.reject(new ApiError(status, code)) : baseResponse(path, init));
-        await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+        await mount(); await edit('prompt', 'Piano'); await click(REVIEW);
         expect(text(t(`music.create.${code}`)).length).toBeGreaterThan(0);
         expect(text(t('music.create.error'))).toHaveLength(0);
     });
 
 test('F3 the rights blocker has its own message, separate from the checkbox label', async () => {
-    await mount(); await mode('custom'); await edit('lyrics', 'My lyrics'); await openSheet(SHEET.more); await edit('styles', 'warm piano');
+    await mount(); await mode('custom'); await edit('lyrics', 'My lyrics'); await openSheet(SHEET.style); await edit('styles', 'warm piano');
     await act(async () => getMusicCreateSession(mockApi as unknown as ApiClient).edit({ instrumental: false }));
-    expect(t('music.create.rights_required')).not.toBe(t('music.create.rights'));
-    expect(text(t('music.create.rights_required')).length).toBeGreaterThan(0);
-    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(true);
+    expect(RIGHTS_HINT).not.toBe(RIGHTS);
+    expect(text(RIGHTS_HINT).length).toBeGreaterThan(0);
+    expect(button(REVIEW).props.accessibilityState.disabled).toBe(true);
     const rights = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0];
-    expect(rights.props.accessibilityLabel).toBe(t('music.create.rights'));
+    expect(rights.props.accessibilityLabel).toBe(RIGHTS);
     await act(async () => rights.props.onClick({ nativeEvent: {} }));
-    expect(text(t('music.create.rights_required'))).toHaveLength(0);
-    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(false);
+    expect(text(RIGHTS_HINT)).toHaveLength(0);
+    expect(button(REVIEW).props.accessibilityState.disabled).toBe(false);
 });
 
-test('Simple Instrumental switch sits below the prompt box, not inside it, so tapping it never focuses the prompt', async () => {
-    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? crunEntitlements : baseResponse(path, init));
-    await mount(); await openSheet(SHEET.vocals);
-    const isSwitch = (n: { type: unknown; props: Record<string, unknown> }) => n.props.accessibilityLabel === t('music.create.instrumental') && n.props.accessibilityRole === 'switch';
-    expect(root.container.queryAll(isSwitch).length).toBeGreaterThan(0);
-    expect(field(t('music.create.prompt')).parent!.queryAll(isSwitch)).toHaveLength(0);
+test('the vocals chip sits below the prompt box, not inside it, and one tap changes it', async () => {
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? { ...crunEntitlements, models: [crunEntitlements.models[1]] } : baseResponse(path, init));
+    await mount();
+    const on = () => vocals().props.accessibilityState.checked, before = on();
+    expect(field(t('music.create.prompt')).parent!.queryAll(n => n.props.accessibilityRole === 'switch')).toHaveLength(0);
+    await sing(); expect(on()).toBe(!before);
+    expect(getMusicCreateSession(mockApi as unknown as ApiClient).snapshot().input.instrumental).toBe(!before);
 });
 
 describe('lyrics autosave (gap 5)', () => {
     const puts = () => mockApi.request.mock.calls.filter(([path, init]) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT');
     const lyrics = (value: string) => act(async () => field(t('music.create.lyrics')).props.onChangeText(value));
-    test('the caption shows Saving… then Saved, politely announced', async () => {
-        await mount(); await customVocal();
+    test('the caption shows Saving… then the Saved tick, politely announced', async () => {
+        // With a style and the rights tick nothing is missing, so the status line is free for the save.
+        await mount(); await customVocal(); await edit('styles', 'warm piano');
+        await act(async () => root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0].props.onClick({ nativeEvent: {} }));
+        mockApi.request.mockClear();
         let release!: () => void;
         mockApi.request.mockImplementation(async (path: string, init?: RequestInit) => {
             if (init?.method === 'PUT') await new Promise<void>(resolve => { release = resolve; });
@@ -562,7 +564,8 @@ describe('lyrics autosave (gap 5)', () => {
         expect(saving[0].props.accessibilityLiveRegion).toBe('polite');
         await act(async () => { release(); await jest.advanceTimersByTimeAsync(0); });
         expect(text(t('music.draft.saving'))).toHaveLength(0);
-        expect(text(t('music.draft.saved'))).toHaveLength(1);
+        // Saved is the tick in the prompt box: an icon with its name, never shown before a real save.
+        expect(root.container.queryAll(n => n.props.accessibilityLabel === t('music.draft.saved'))).toHaveLength(1);
         expect(puts()).toHaveLength(1);
     });
     test('pending words are saved at once when the app goes to background and when the screen closes', async () => {
@@ -604,7 +607,7 @@ describe('lyric tools (gap 4)', () => {
         // The returned reply replaces only the selected lines, after review.
         expect(stageMusicLyricProposal(token, 't', 'a', `${MUSIC_REPLACEMENT_START}\nBright line\n${MUSIC_REPLACEMENT_END}`)).toBe(true);
         mockParams = { lyricHandoff: token }; await act(async () => root.render(<MusicCreate />));
-        await click(t('music.lyricAssistant.apply'));
+        await click(t('music.lyricAssistant.reviewInMusic')); await click(t('music.lyricAssistant.apply'));
         expect(getMusicCreateSession(mockApi as unknown as ApiClient).snapshot().input.lyrics).toBe('[Verse]\nBright line\nKeep this');
         expect(mockApi.request.mock.calls.some(([path]) => String(path).includes('/chat/') || String(path).includes('generation'))).toBe(false);
     }, 20000);
@@ -638,19 +641,20 @@ describe('lyric tools (gap 4)', () => {
         await mount(); await customVocal(); await edit('styles', 'warm piano'); await edit('lyrics', 'Old line'); await select(0, 8);
         await click(t('music.lyricTools.editLines'));
         await act(async () => field(t('music.lyricTools.request')).props.onChangeText('Brighter'));
-        const states = () => [t('music.lyricTools.editLines'), t('music.lyricTools.editInChat')].map(label => !!off(label));
-        expect(states()).toEqual([false, false]);
+        // The sheet closes on the way to Chat; its button above the lyrics is then the only way in.
+        const state = () => !!off(t('music.lyricTools.editLines'));
+        expect([state(), !!off(t('music.lyricTools.editInChat'))]).toEqual([false, false]);
         mockApi.request.mockImplementation((path, init) => { if (init?.method === 'PUT') throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' }); return baseResponse(path, init); });
         mockPush.mockClear(); await click(t('music.lyricTools.editInChat'));
-        expect(mockPush).not.toHaveBeenCalled(); expect(text('server lyrics').length).toBeGreaterThan(0); expect(states()).toEqual([true, true]);
+        expect(mockPush).not.toHaveBeenCalled(); expect(text('server lyrics').length).toBeGreaterThan(0); expect(state()).toBe(true);
         let release = () => {};
         mockApi.request.mockImplementation((path, init) => init?.method === 'PUT' ? new Promise(resolve => { release = () => resolve(baseResponse(path, init)); }) : baseResponse(path, init));
         const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
         await act(async () => { flow.keepMine(); flow.edit({}, true); });
-        expect(states()).toEqual([false, false]);
+        expect(state()).toBe(false);
         let review: Promise<void> | undefined; await act(async () => { review = flow.review(); await Promise.resolve(); });
-        expect(states()).toEqual([true, true]);
-        await act(async () => { release(); await review; }); expect(states()).toEqual([false, false]);
+        expect(state()).toBe(true);
+        await act(async () => { release(); await review; }); expect(state()).toBe(false);
     }, 20000);
     test('Expand style appends the next fixed phrase without any request', async () => {
         await mount(); await customVocal(); await edit('styles', 'warm piano');
@@ -700,7 +704,7 @@ describe('lyric tools (gap 4)', () => {
 });
 
 test('a fal song title is capped at 80 UTF-16 units without splitting an emoji', async () => {
-    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.style);
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
     const emoji = (n: number) => '🎵'.repeat(n);
     expect(field(t('music.create.songTitle'))!.props.maxLength).toBeUndefined();
@@ -713,7 +717,7 @@ test('a fal song title is capped at 80 UTF-16 units without splitting an emoji',
 test('Suno Describe title counts emoji as one character and an 80-emoji title stays editable', async () => {
     const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.style);
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
     await act(async () => flow.edit({ instrumental: true }));
     // iOS maxLength counts UTF-16 units, so the field must not set one: the cap is applied by code point instead.
@@ -734,10 +738,10 @@ test('Suno Describe offers title and length for an instrumental only, and sends 
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
     const slider = () => root.container.queryAll(n => n.props.accessibilityRole === 'adjustable' && n.props.accessibilityLabel === SHEET.duration)[0];
     const lengthChip = () => root.container.queryAll(n => String(n.props.accessibilityLabel ?? '').startsWith(`${SHEET.duration}: `));
-    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.style);
     // Suno sings by default: neither control applies.
     expect(field(t('music.create.songTitle'))).toBeUndefined();
-    expect(lengthChip()).toHaveLength(0);
+    expect(lengthChip()[0].props).toMatchObject({ accessibilityLabel: `${SHEET.duration}: ${t('music.create.suno.gender.auto')}`, accessibilityState: expect.objectContaining({ disabled: true }) });
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
     await act(async () => flow.edit({ instrumental: true }));
     await edit('songTitle', 'Evening');
@@ -747,7 +751,7 @@ test('Suno Describe offers title and length for an instrumental only, and sends 
     await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
     const chosen = flow.snapshot().input.duration;
     expect(chosen).toBeGreaterThan(before);
-    await click(t('music.create.review'));
+    await click(REVIEW);
     const call = mockApi.request.mock.calls.find(([path]) => path.endsWith('/generation-quotes'))!;
     expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Evening', duration_seconds: chosen, variety: null, instrumental: true });
 });

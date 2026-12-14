@@ -855,6 +855,16 @@ const fr = {
     'app.create.readiness.voice': 'Décrivez la voix',
     'app.create.readiness.sourceSlot': 'Ajoutez le fichier requis : {slot}',
     'app.create.readiness.source': 'Ajoutez le fichier source requis',
+    'app.music.suno.createSong': 'Créer une chanson',
+    'app.music.suno.surprise': 'Surprends-moi',
+    'app.music.suno.yourSongs': 'Vos chansons ({count})',
+    'app.music.suno.structure': 'Structure de la chanson',
+    'app.music.suno.coWrite': 'Coécrire dans Chat',
+    'app.music.suno.rights': 'J’ai écrit ces paroles ou j’ai la permission de les utiliser.',
+    'app.music.suno.describeVocalControls': 'Pour définir un titre ou une durée précise avec une voix, utilisez Paroles.',
+    'app.music.suno.hint.style_required': 'Ajoutez une direction de style avant de vérifier le prix.',
+    'app.music.suno.hint.lyrics_required': 'Ajoutez des paroles ou choisissez Instrumental avant de vérifier le prix.',
+    'app.music.suno.hint.rights_required': 'Confirmez que vous avez écrit ces paroles ou êtes autorisé à les utiliser.',
 } as const;
 
 export default fr;

@@ -8,7 +8,7 @@ import { CreateAction } from './CreateAction';
 import { CreateJourneyRail, CreateReadiness } from './CreateJourney';
 import { createActionKey, inputBlockers, journeyStep } from '../../lib/createJourney';
 import type { CreateEntry } from './createEntry';
-import { entryOf, useCreateTabReturn, type CreateHost } from './createHost';
+import { entryOf, useCreateTabReturn, useRequestedType, type CreateHost } from './createHost';
 import { AttachSheet, SourceTiles } from './AttachSheet';
 import { ComposerStatus } from './ComposerStatus';
 import { useIsOffline } from '../OfflineBanner';
@@ -266,6 +266,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         const starter = starterModel(catalog, type);
         if (starter) switchTo(starter.id); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
     };
+    useRequestedType(type => { if (!busy && !waiting && type !== host?.type) return openType(type); }, !!host);
     const discardDraft = () => {
         editDraft(() => setPrompt(''));
         setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '', loop: false }));

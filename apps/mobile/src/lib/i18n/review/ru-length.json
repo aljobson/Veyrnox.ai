@@ -5602,5 +5602,11 @@
     "english": "Transform image",
     "translation": "Преобразовать изображение",
     "ratio": 1.67
+  },
+  {
+    "id": "app.music.suno.describeVocalControls",
+    "english": "For a title or exact duration with vocals, use Lyrics.",
+    "translation": "Чтобы задать название или точную длительность песни с вокалом, используйте вкладку «Текст».",
+    "ratio": 1.69
   }
 ]

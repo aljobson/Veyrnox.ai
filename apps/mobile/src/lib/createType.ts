@@ -5,6 +5,14 @@ import { POLICIES, type Cache } from './cache';
 export type FormType = 'image' | 'video';
 export const isFormType = (value: unknown): value is FormType => value === 'image' || value === 'video';
 
+// The Song and Music Video pages ask the Create tab for Image or Video: they have no models of their own to choose from.
+let requested: FormType | null = null;
+const listeners = new Set<() => void>();
+export function requestCreateType(type: FormType): void { requested = type; listeners.forEach(fn => fn()); }
+/** The type that was asked for, once. */
+export function takeRequestedCreateType(): FormType | null { const type = requested; requested = null; return type; }
+export function subscribeRequestedCreateType(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
+
 export async function readCreateType(cache: Cache = appCache, userId: string | undefined = getCacheUser()): Promise<FormType> {
     if (!userId) return 'image';
     const saved = await cache.read<unknown>(POLICIES.createType, userId).catch(() => null);

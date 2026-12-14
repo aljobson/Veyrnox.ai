@@ -37,6 +37,10 @@ test('the Image and Video form on the website matches the shared list', () => {
   assert.deepEqual(steps, controls.form.steps, `update ${LIST}`);
 });
 
-test('every known gap names the slice that closes it', () => {
-  for (const row of controls.song.lyricsChips) assert.match(row.pending, /^S\d$/);
+test('the app has an icon for every Song chip on the website', () => {
+  assert.equal(controls.song.lyricsChips.length, 4);
+  for (const row of controls.song.lyricsChips) {
+    assert.equal(row.pending, undefined, row.label);
+    assert.match(read('apps/mobile/src/app/(app)/music/create.tsx'), new RegExp(`'${row.app}'|"${row.app}"`), row.label);
+  }
 });

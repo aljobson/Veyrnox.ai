@@ -6749,6 +6749,7 @@ export default {
     "music.create.advanced.auto": "自动",
     "music.create.advanced.key": "调性",
     "music.create.advanced.meter": "拍号",
+    "music.create.attachAudio": "附加你的音频",
     "music.create.review": "查看价格",
     "music.create.confirm": "确认 · {credits}积分",
     "music.create.check": "查看结果",

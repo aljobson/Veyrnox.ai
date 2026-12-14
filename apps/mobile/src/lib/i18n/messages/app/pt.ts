@@ -6918,6 +6918,7 @@ export default {
     "music.create.advanced.auto": "Automático",
     "music.create.advanced.key": "Tonalidade",
     "music.create.advanced.meter": "Compasso",
+    "music.create.attachAudio": "Anexe seu áudio",
     "music.create.review": "Revisar preço",
     "music.create.confirm": "Confirmar · {credits} créditos",
     "music.create.check": "Verificar resultado",

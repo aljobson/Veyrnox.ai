@@ -855,6 +855,16 @@ const hi = {
     'app.create.readiness.voice': 'आवाज़ का वर्णन करें',
     'app.create.readiness.sourceSlot': 'ज़रूरी फ़ाइल जोड़ें: {slot}',
     'app.create.readiness.source': 'ज़रूरी सोर्स फ़ाइल जोड़ें',
+    'app.music.suno.createSong': 'गीत बनाएँ',
+    'app.music.suno.surprise': 'कुछ नया सुझाएँ',
+    'app.music.suno.yourSongs': 'आपके गीत ({count})',
+    'app.music.suno.structure': 'गीत की संरचना',
+    'app.music.suno.coWrite': 'Chat में मिलकर लिखें',
+    'app.music.suno.rights': 'मैंने ये गीत लिखे हैं या मुझे इनके उपयोग की अनुमति है।',
+    'app.music.suno.describeVocalControls': 'गायन के साथ शीर्षक या सटीक अवधि चुनने के लिए गीत के बोल टैब का उपयोग करें।',
+    'app.music.suno.hint.style_required': 'कीमत देखने से पहले शैली दिशा जोड़ें।',
+    'app.music.suno.hint.lyrics_required': 'कीमत देखने से पहले गीत जोड़ें या वाद्य चुनें।',
+    'app.music.suno.hint.rights_required': 'पुष्टि करें कि आपने गीत लिखे हैं या उन्हें उपयोग करने की अनुमति है।',
 } as const;
 
 export default hi;

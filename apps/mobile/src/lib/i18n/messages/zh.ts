@@ -855,6 +855,16 @@ const zh = {
     'app.create.readiness.voice': '描述声音',
     'app.create.readiness.sourceSlot': '添加所需文件：{slot}',
     'app.create.readiness.source': '添加所需的源文件',
+    'app.music.suno.createSong': '创作歌曲',
+    'app.music.suno.surprise': '给我惊喜',
+    'app.music.suno.yourSongs': '你的歌曲（{count}）',
+    'app.music.suno.structure': '歌曲结构',
+    'app.music.suno.coWrite': '在 Chat 中共同创作',
+    'app.music.suno.rights': '这些歌词由我创作，或我已获准使用。',
+    'app.music.suno.describeVocalControls': '如需为人声歌曲设置标题或准确时长，请使用“歌词”选项卡。',
+    'app.music.suno.hint.style_required': '请先添加风格方向，再查看价格。',
+    'app.music.suno.hint.lyrics_required': '请先添加歌词或选择纯音乐，再查看价格。',
+    'app.music.suno.hint.rights_required': '请确认歌词由你创作，或你已获准使用。',
 } as const;
 
 export default zh;

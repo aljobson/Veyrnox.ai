@@ -190,6 +190,7 @@ export default {
     "music.create.advanced.auto": "Auto",
     "music.create.advanced.key": "Key",
     "music.create.advanced.meter": "Time signature",
+    "music.create.attachAudio": "Attach your audio",
     "music.create.review": "Review price",
     "music.create.confirm": "Confirm · {credits} credits",
     "music.create.check": "Check the result",

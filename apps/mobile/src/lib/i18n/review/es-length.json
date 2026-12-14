@@ -5566,5 +5566,11 @@
     "english": "Start and track",
     "translation": "Inicia y sigue el proceso",
     "ratio": 1.67
+  },
+  {
+    "id": "app.music.suno.structure",
+    "english": "Song structure",
+    "translation": "Estructura de la canción",
+    "ratio": 1.71
   }
 ]

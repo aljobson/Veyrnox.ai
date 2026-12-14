@@ -855,6 +855,16 @@ const es = {
     'app.create.readiness.voice': 'Describe la voz',
     'app.create.readiness.sourceSlot': 'Añade el archivo obligatorio: {slot}',
     'app.create.readiness.source': 'Añade el archivo de origen obligatorio',
+    'app.music.suno.createSong': 'Crear canción',
+    'app.music.suno.surprise': 'Sorpréndeme',
+    'app.music.suno.yourSongs': 'Tus canciones ({count})',
+    'app.music.suno.structure': 'Estructura de la canción',
+    'app.music.suno.coWrite': 'Escribir juntos en Chat',
+    'app.music.suno.rights': 'Escribí esta letra o tengo permiso para usarla.',
+    'app.music.suno.describeVocalControls': 'Para elegir un título o una duración exacta con voz, usa Letras.',
+    'app.music.suno.hint.style_required': 'Añade una dirección de estilo antes de revisar el precio.',
+    'app.music.suno.hint.lyrics_required': 'Añade letra o elige Instrumental antes de revisar el precio.',
+    'app.music.suno.hint.rights_required': 'Confirma que escribiste la letra o tienes permiso para usarla.',
 } as const;
 
 export default es;

@@ -43,3 +43,14 @@ export function replaceMusicStyleText(styles: string, text: string, max = Infini
 export function expandMusicStyle(styles: string, max: number): string {
     return replaceMusicStyleText(styles, augmentMusicStyle(splitMusicStyleDirection(styles).text, max), max);
 }
+
+/** What a Smart direction voice means for the song's own settings. Other voices sing, without a chosen gender. */
+export function musicVoiceSettings(voice: string): { instrumental: boolean; vocalGender: 'auto' | 'female' | 'male' } {
+    return { instrumental: voice === 'Instrumental', vocalGender: voice === 'Female vocal' ? 'female' : voice === 'Male vocal' ? 'male' : 'auto' };
+}
+
+/** True when the person gave no words and no choice beyond the voice: that alone does not describe a song. */
+export function musicDirectionMissing(value: string): boolean {
+    const { text, direction } = splitMusicStyleDirection(value);
+    return !text.trim() && !direction.genre && !direction.mood && !direction.tempo && !direction.structure;
+}

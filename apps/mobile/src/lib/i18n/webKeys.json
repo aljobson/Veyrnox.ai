@@ -851,5 +851,15 @@
   "app.create.readiness.brief",
   "app.create.readiness.voice",
   "app.create.readiness.sourceSlot",
-  "app.create.readiness.source"
+  "app.create.readiness.source",
+  "app.music.suno.createSong",
+  "app.music.suno.surprise",
+  "app.music.suno.yourSongs",
+  "app.music.suno.structure",
+  "app.music.suno.coWrite",
+  "app.music.suno.rights",
+  "app.music.suno.describeVocalControls",
+  "app.music.suno.hint.style_required",
+  "app.music.suno.hint.lyrics_required",
+  "app.music.suno.hint.rights_required"
 ]

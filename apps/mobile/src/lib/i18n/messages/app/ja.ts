@@ -6749,6 +6749,7 @@ export default {
     "music.create.advanced.auto": "自動",
     "music.create.advanced.key": "キー",
     "music.create.advanced.meter": "拍子",
+    "music.create.attachAudio": "自分の音声を添付",
     "music.create.review": "料金を確認",
     "music.create.confirm": "確認 · {credits}クレジット",
     "music.create.check": "結果を確認",

@@ -855,6 +855,16 @@ const ar = {
     'app.create.readiness.voice': 'صِف الصوت',
     'app.create.readiness.sourceSlot': 'أضف الملف المطلوب: {slot}',
     'app.create.readiness.source': 'أضف الملف المصدر المطلوب',
+    'app.music.suno.createSong': 'إنشاء أغنية',
+    'app.music.suno.surprise': 'فاجئني',
+    'app.music.suno.yourSongs': 'أغانيك ({count})',
+    'app.music.suno.structure': 'بنية الأغنية',
+    'app.music.suno.coWrite': 'الكتابة معًا في الدردشة',
+    'app.music.suno.rights': 'كتبت هذه الكلمات أو لدي إذن باستخدامها.',
+    'app.music.suno.describeVocalControls': 'لتحديد عنوان أو مدة دقيقة مع الغناء، استخدم تبويب الكلمات.',
+    'app.music.suno.hint.style_required': 'أضف اتجاهًا للنمط قبل مراجعة السعر.',
+    'app.music.suno.hint.lyrics_required': 'أضف كلمات أو اختر موسيقى فقط قبل مراجعة السعر.',
+    'app.music.suno.hint.rights_required': 'أكد أنك كتبت الكلمات أو لديك إذن باستخدامها.',
 } as const;
 
 export default ar;

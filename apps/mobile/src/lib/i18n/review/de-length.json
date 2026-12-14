@@ -6088,5 +6088,11 @@
     "english": "Add the required {slot}",
     "translation": "Erforderliche Datei hinzufügen: {slot}",
     "ratio": 1.65
+  },
+  {
+    "id": "app.music.suno.coWrite",
+    "english": "Co-write in Chat",
+    "translation": "Gemeinsam im Chat schreiben",
+    "ratio": 1.69
   }
 ]

@@ -13,8 +13,8 @@ const TABS: readonly { type: CreateType; icon: MenuIcon; label: Parameters<typeo
     { type: 'musicVideo', icon: 'slate', label: 'app.create.workflow.musicVideo.label' },
     { type: 'song', icon: 'musicNote', label: 'app.create.workflow.song.label' },
 ];
-/** What to make: the website's four choices, in its order. The row scrolls sideways, so long words are never cut. */
-export function CreateTypeTabs({ value, onChange, disabled = false }: { value: CreateType; onChange: (next: CreateType) => void; disabled?: boolean }) {
+/** What to make: the website's four choices, in its order. The row scrolls sideways, so long words are never cut. `onStudio` adds the Music Studio, which is a place to go and not a choice. */
+export function CreateTypeTabs({ value, onChange, onStudio, disabled = false }: { value: CreateType; onChange: (next: CreateType) => void; onStudio?: () => void; disabled?: boolean }) {
     const s = useThemedStyles(sheets);
     return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityRole="tablist"
         accessibilityLabel={rawText(t('app.create.goal.label'))} style={s.scroll} contentContainerStyle={s.row}>
@@ -26,6 +26,10 @@ export function CreateTypeTabs({ value, onChange, disabled = false }: { value: C
                 <Text variant="footnote" tone={selected ? 'accent' : 'secondary'} style={s.label}>{t(tab.label)}</Text>
             </Pressable>;
         })}
+        {onStudio ? <Pressable accessibilityRole="link" accessibilityLabel={rawText(t('beat.title'))} onPress={onStudio} style={s.item}>
+            <Icon name="pianoKeys" size={CREATE_LOOK.icon} tone="secondary" />
+            <Text variant="footnote" tone="secondary" style={s.label}>{t('beat.title')}</Text>
+        </Pressable> : null}
     </ScrollView>;
 }
 const sheets = themedStyles(p => ({
