@@ -54,7 +54,7 @@ import { isAccountChanged } from '../../auth/sessionTask';
 import { useEditorLeaveGuard } from './useEditorLeaveGuard';
 import { EditorSaveSheets } from './EditorSaveSheets';
 import { EditorVersionsSheet } from './EditorVersionsSheet';
-import { Button } from '../ui/Button';
+import { Button } from '../ui/Button'; import { AppearanceContext, useAppearance } from '../ui/AppearanceContext';
 import { Icon } from '../ui/Icon';
 import { EditorLoadState } from './EditorLoadState';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -101,8 +101,13 @@ import { useEditorSpeechCaptions } from './tools/useEditorSpeechCaptions';
 import { editorMotionSelectedRange, useEditorMotionProcessing } from './tools/useEditorMotionProcessing';
 import { useEditorPersonMask } from './tools/useEditorPersonMask';
 type PickedEditorAsset = { uri: string; fileName?: string | null; name?: string; mimeType?: string | null; duration?: number | null; fileSize?: number | null; size?: number | null; width?: number; height?: number };
-export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBestCut = false, startAdd = false }: { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; startAdvanced?:
-    boolean; startBestCut?: boolean; startAdd?: boolean }) {
+type FullEditorProps = { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; startAdvanced?: boolean; startBestCut?: boolean; startAdd?: boolean };
+/** The editor is always dark. Shared text, buttons and chips follow this too, so they stay readable when the phone is light. */
+export function FullEditorScreen(props: FullEditorProps) {
+    const { settings } = useAppearance();
+    return <AppearanceContext value={{ ...settings, theme: 'dark' }}><EditorScreen {...props} /></AppearanceContext>;
+}
+function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBestCut = false, startAdd = false }: FullEditorProps) {
     const mounted = useRef(true); const [libraryPending, setLibraryPending] = useState(false); const [viewport, setViewport] = useState(0);
     const [timelineTouch, setTimelineTouch] = useState(false); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);

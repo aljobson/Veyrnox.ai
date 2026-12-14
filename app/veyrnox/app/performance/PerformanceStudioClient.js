@@ -4,6 +4,7 @@ import StudioExampleCard from '../../_components/StudioExampleCard';
 import { PromptBox } from '../../_components/PromptBox';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useI18n } from '../../../../components/I18nProvider';
 import { usePathname } from 'next/navigation';
 import { AppNav } from '../../_components/NavBar';
 import { Button } from '../../_components/Button';
@@ -103,7 +104,7 @@ function TalkingPhotoSamples({ selectedId, loadingId, onSelect, disabled }) {
           <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">FICTIONAL STARTERS</p>
           <h3 id="talking-photo-samples-title" className="mt-1 text-sm font-black">Choose a Veyrnox.ai-original portrait</h3>
         </div>
-        <p className="max-w-sm text-[10px] leading-4 text-vx-fg-muted">Original fictional adults · no competitor media · selecting costs nothing</p>
+        <p className="max-w-sm text-[10px] leading-4 text-vx-fg-muted">Original fictional adults · selecting costs nothing</p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" role="list" aria-label="Fictional talking-photo portraits">
         {TALKING_PHOTO_SAMPLES.map((sample) => {
@@ -444,19 +445,20 @@ function SpeechCard({
 }
 
 function PreviewGate() {
+  const { t } = useI18n();
   return (
     <div className="min-h-dvh">
       <AppNav active="performance" />
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-8 sm:py-16">
         <section className={`${card} p-8 sm:p-10`}>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">CLEAN-ROOM PREVIEW</p>
-          <h1 className="mt-3 text-3xl font-black sm:text-4xl">Performance Studio is behind a browser preview flag.</h1>
+          <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t('app.performance.preview.badge')}</p>
+          <h1 className="mt-3 text-3xl font-black sm:text-4xl">{t('app.performance.preview.title')}</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">
-            This first slice uses Veyrnox.ai&apos;s existing model catalog, consent record, upload validation, credit ledger and refund path. It does not copy competitor media, code or private behavior.
+            {t('app.performance.preview.body')}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <Button onClick={() => enablePerformancePreview()}>Enable this preview</Button>
-            <Link href="/app/create" className="text-sm font-bold text-vx-accent underline underline-offset-4">Review all 22 recipes</Link>
+            <Button onClick={() => enablePerformancePreview()}>{t('app.performance.preview.start')}</Button>
+            <Link href="/app/create" className="text-sm font-bold text-vx-accent underline underline-offset-4">{t('app.performance.preview.models')}</Link>
           </div>
         </section>
       </div>
@@ -1734,8 +1736,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
             </p>
           </div>
           <div className="max-w-xs lg:text-right">
-            <p className="text-xs leading-5 text-vx-fg-muted">{dedicatedProductPresenter ? 'Dedicated live product-presenter route. No competitor code, media or avatar library is used.' : 'Clean-room feature map recorded with this preview. No competitor code or media is used.'}</p>
-            <Link href="/app/create" className="mt-3 inline-block text-xs font-black text-vx-accent underline underline-offset-4">Explore all 24 creation recipes</Link>
+            <Link href="/app/create" className="inline-block text-xs font-black text-vx-accent underline underline-offset-4">Explore all 24 creation recipes</Link>
           </div>
         </header>
 

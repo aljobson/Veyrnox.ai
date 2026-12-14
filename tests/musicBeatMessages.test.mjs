@@ -26,6 +26,15 @@ test('arrangement announcements describe committed destinations, ranges and trac
     { label: 'resize region', regionId: 'r1' }), 'Now bar 1 to bar 5');
 });
 
+test('duplicate names the bars where the copy really is', () => {
+  const split = ops.splitRegion(make(), 'r1', 2 * 3840);
+  assert.equal(arrangementMessage(split, ops.duplicateRegion(split, 'r1'), { label: 'duplicate region', regionId: 'r1' }),
+    'Duplicated to bar 5 to bar 7');
+  const gap = ops.moveRegion(split, 'r2', 4 * 3840, 't1');
+  assert.equal(arrangementMessage(gap, ops.duplicateRegion(gap, 'r1'), { label: 'duplicate region', regionId: 'r1' }),
+    'Duplicated to bar 3 to bar 5');
+});
+
 test('overlap fragments do not displace the region being announced', () => {
   const doc = make();
   const inserted = ops.addRegion(doc, 't1', 3840, 'B');
