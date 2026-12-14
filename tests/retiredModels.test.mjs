@@ -14,6 +14,8 @@ const { serverRow, hydrateFromHistory } = await import('../app/veyrnox/_lib/libr
 const list = await import('../app/api/v1/jobs/route.js');
 const detail = await import('../app/api/v1/jobs/[id]/route.js');
 
+// Switched off for a time, not for good (0684): they keep their catalog name and come back through a later migration.
+const PAUSED = ['ace-step-1.5', 'suno-sounds'];
 const SQL = new URL('../packages/db/schema/supabase/', import.meta.url);
 const id = (n) => `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`;
 const row = (n, model_id, extra = {}) => ({
@@ -54,7 +56,8 @@ test('every model a migration switched off for good is in the retired list', () 
     }
     const off = [...active].filter(([, on]) => !on).map(([name]) => name).sort();
     assert.ok(off.includes('sana-1.5-4.8b') && off.includes('latentsync') && off.length > 20, 'the migrations were read');
-    assert.deepEqual(off.filter((name) => !retiredModel(name)), []);
+    assert.deepEqual(off.filter((name) => !retiredModel(name) && !PAUSED.includes(name)), []);
+    assert.deepEqual(PAUSED.filter((name) => active.get(name) !== false || retiredModel(name)), [], 'a paused model is off and not retired');
     assert.deepEqual(Object.keys(RETIRED_MODELS).filter((name) => active.get(name)), [], 'a model that is sold is not retired');
 });
 
