@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../../lib/i18n';
+import { rawText } from '../../lib/i18n/translate';
 import { ASPECT_RATIOS, BRIEF_MAX, FRAME_RATES, REVISION_CAP, customCanvasParts, formatCustomCanvasAspect, type Editable, type Head } from '../../lib/projectDocumentDraft';
 import { ds } from '../../theme';
-import { Button, Card, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, Chip, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 import type { ProjectDocumentState } from './useProjectDocument';
 
 const ASPECT_KEYS = { '16:9': 'projectDocument.landscape', '9:16': 'projectDocument.portrait', '1:1': 'projectDocument.square' } as const;
@@ -117,13 +118,15 @@ export function ProjectDocumentCard({ doc }: { doc: ProjectDocumentState }) {
                     <Text variant="caption" tone="tertiary" style={s.counter}>{t('projectDocument.counter', { value1: draft.brief.length, value2: BRIEF_MAX })}</Text>
                     <Text variant="footnote" tone="secondary">{t('projectDocument.aspectRatio')}</Text>
                     <View {...lockedProps(locked, t('projectDocument.aspectRatio'), aspectLabel(draft.aspectRatio), s.off)}>
-                        <SegmentedControl
-                            accessibilityLabel={t('projectDocument.aspectRatio')}
-                            options={[...ASPECT_RATIOS.map((value) => ({ value, label: aspectLabel(value), accessibilityLabel: aspectLabel(value) })),
-                                { value: 'custom', label: t('editorTools.custom'), accessibilityLabel: t('editorTools.custom') }]}
-                            value={custom ? 'custom' : draft.aspectRatio}
-                            onChange={(value) => pick('aspectRatio', value === 'custom' ? customValue ?? 'custom:4x5' : value as Editable['aspectRatio'])}
-                        />
+                        {/* Five long names do not fit one row, so each choice is as wide as its words and the row wraps. */}
+                        <View accessibilityRole="radiogroup" accessibilityLabel={rawText(t('projectDocument.aspectRatio'))} style={s.shapes}>
+                            {([...ASPECT_RATIOS, 'custom'] as const).map((value) => {
+                                const selected = value === (custom ? 'custom' : draft.aspectRatio);
+                                return <Chip key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }} selected={selected}
+                                    label={value === 'custom' ? t('editorTools.custom') : aspectLabel(value)}
+                                    onPress={() => pick('aspectRatio', value === 'custom' ? customValue ?? 'custom:4x5' : value)} />;
+                            })}
+                        </View>
                     </View>
                     {custom ? <><View style={s.customRow}><TextField label={t('editorLook.crop.width')} value={customWidth} maxLength={3} keyboardType="number-pad"
                         editable={!locked} onChangeText={setCustomWidth} containerStyle={s.customField} /><TextField label={t('editorLook.crop.height')} value={customHeight} maxLength={3}
@@ -164,6 +167,7 @@ const sheets = themedStyles((p) => ({
     brief: { minHeight: 120, textAlignVertical: 'top' },
     counter: { alignSelf: 'flex-end' },
     off: { opacity: 0.4 },
+    shapes: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     customRow: { flexDirection: 'row', gap: ds.space.sm },
     customField: { flex: 1 },
     panel: { gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderStrong },

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Example } from '../../../components/ExampleCard';
+import { FeatureUnavailable } from '../../../components/features/FeatureUnavailable';
 import { SourcePicker } from '../../../components/SourcePicker';
 import { creativeFeature, featurePrompt, type CreativeFeature } from '../../../lib/creativeFeatures';
 import { readCreativeReuse, type CreativeReuse } from '../../../lib/creativeReuse';
@@ -14,9 +15,12 @@ import { stageCreativeSourceHandoff } from '../../../lib/creativeSourceHandoff';
 import { fetchCatalog, type CatalogModel } from '../../../lib/media';
 import { requiredNamedSlots, type Slot, type GenerationReference, replaceSlotReferences, type SlotName } from '../../../lib/sources';
 import { plural, t } from '../../../lib/i18n';
+import { Button } from '../../../components/ui';
 import { colors, fonts } from '../../../theme';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
+
+const CHECK_LIMIT_MS = 15_000;
 
 export default function CreativeFeatureDetail() {
     const { slug, sourceJobId, sourceKind } = useLocalSearchParams<{ slug?: string; sourceJobId?: string; sourceKind?: string }>();
@@ -32,15 +36,20 @@ function FeatureStudio({ feature, reuse }: { feature: CreativeFeature; reuse: Cr
     const { api } = useAuth();
     const [brief, setBrief] = useState('');
     const [script, setScript] = useState<string | null>(null);
+    // undefined: still checking, null: not offered. A check that failed or took too long is neither.
     const [model, setModel] = useState<CatalogModel | null | undefined>(undefined);
+    const [checkFailed, setCheckFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [error, setError] = useState('');
     const [references, setReferences] = useState<readonly GenerationReference[]>(() => reuse ? [{ slot: reuse.kind, origin: 'asset', asset_id: reuse.jobId }] : []);
     const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
     useEffect(() => {
         let live = true;
-        fetchCatalog().then((models) => { if (live) setModel(models.find((item) => item.id === feature.model) ?? null); }, () => { if (live) setModel(null); });
-        return () => { live = false; };
-    }, [feature.model]);
+        const fail = () => { if (live) { live = false; setCheckFailed(true); } };
+        const timer = setTimeout(fail, CHECK_LIMIT_MS);
+        fetchCatalog().then((models) => { if (live) { live = false; setModel(models.find((item) => item.id === feature.model) ?? null); } }, fail).finally(() => clearTimeout(timer));
+        return () => { live = false; clearTimeout(timer); };
+    }, [feature.model, attempt]);
     const required = useMemo(() => feature.media.map((slot) => slot === 'image' ? 'image' : slot === 'video' ? 'video' : 'audio recording'), [feature.media]);
     const slots = useMemo<Slot[]>(() => {
         if (!model) return [];
@@ -50,7 +59,8 @@ function FeatureStudio({ feature, reuse }: { feature: CreativeFeature; reuse: Cr
     const waiting = Object.values(sending).some(Boolean);
     const sourcesReady = slots.every(slot => (!slot.required || references.some(ref => ref.slot === slot.slot)) && references.filter(ref => ref.slot === slot.slot).length <= (slot.maxFiles ?? 1));
     const prompt = featurePrompt(feature, brief);
-    const canContinue = model !== undefined && model !== null && hasEverySlot && !waiting && sourcesReady && (!feature.scriptUpload || !!script) && (feature.slug === 'lip-sync' || !!brief.trim());
+    const unavailable = model === null || (!!model && !hasEverySlot);
+    const canContinue = !!model && hasEverySlot && !waiting && sourcesReady && (!feature.scriptUpload || !!script) && (feature.slug === 'lip-sync' || !!brief.trim());
 
     async function chooseScript() {
         setError('');
@@ -66,7 +76,7 @@ function FeatureStudio({ feature, reuse }: { feature: CreativeFeature; reuse: Cr
     }
     function openCreate() {
         if (!canContinue) {
-            setError(model === null || !hasEverySlot ? t('features.thelivemodelisnotavailableright') : waiting ? t('features.waitforeveryuploadtofinish') : !sourcesReady ? t('features.addeveryrequiredsource') : feature.scriptUpload && !script ? t('features.uploadascriptfirst') : t('features.completefirst', { value1: feature.input }));
+            setError(waiting ? t('features.waitforeveryuploadtofinish') : !sourcesReady ? t('features.addeveryrequiredsource') : feature.scriptUpload && !script ? t('features.uploadascriptfirst') : t('features.completefirst', { value1: feature.input }));
             return;
         }
         const sourceHandoff = stageCreativeSourceHandoff({ recipe: feature.slug, modelId: feature.model, aspect: feature.kind === 'video' ? '9:16' : '1:1', uploaded: {}, fromLibrary: {}, references, rightsConfirmed: true });
@@ -74,16 +84,19 @@ function FeatureStudio({ feature, reuse }: { feature: CreativeFeature; reuse: Cr
     }
     return <KeyboardScreen style={styles.screen}><KeyboardFormScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Stack.Screen options={{ title: feature.title }} />
-        <View style={styles.hero}><Text style={styles.kicker}>{feature.group.toUpperCase()} · {feature.kind.toUpperCase()}</Text><Text style={styles.title} accessibilityRole="header">{feature.title}</Text><Text style={styles.lead}>{t('features.followtheguidedsetupthenreviewuploads')}</Text></View>
+        <View style={styles.hero}><Text style={styles.kicker}>{feature.group.toUpperCase()} · {feature.kind.toUpperCase()}</Text><Text style={styles.title} accessibilityRole="header">{feature.title}</Text>{unavailable ? null : <Text style={styles.lead}>{t('features.followtheguidedsetupthenreviewuploads')}</Text>}</View>
+        {unavailable ? <FeatureUnavailable feature={feature} reuse={reuse} /> : null}
         <Example feature={feature} />
+        {unavailable ? null : <>
         <View style={styles.card}>
             <View style={styles.row}><Text style={styles.cardTitle}>{feature.input}</Text><Text style={styles.counter}>{brief.length}/1000</Text></View>
             {feature.scriptUpload ? <><Pressable accessibilityRole="button" style={styles.secondary} onPress={() => void chooseScript()}><Text style={styles.secondaryText}>{script ? t('features.replacescript') : t('features.uploadTXTorMarkdownscript')}</Text></Pressable>{script ? <Text style={styles.note}>{script}</Text> : null}</> : null}
             <TextInput accessibilityLabel={rawText(feature.input)} value={brief} onChangeText={(value) => { setBrief(value.slice(0, 1000)); setError(''); }} placeholder={feature.placeholder} placeholderTextColor={colors.muted} style={styles.input} multiline maxLength={1000} />
         </View>
-        <View style={styles.card}><Text style={styles.kicker}>{t('features.rEQUIREDSOURCES')}</Text><Text style={styles.cardTitle}>{required.length ? required.join(' + ') : t('features.nomediarequired')}</Text>{model && slots.length ? slots.map((slot) => <SourcePicker key={slot.slot} slot={slot} api={api} references={references.filter(ref => ref.slot === slot.slot)} onReferences={files => { setReferences(all => replaceSlotReferences(all, slot.slot, files)); }} onChange={() => {}} onLibrary={() => {}} onBusy={(busy) => setSending((current) => ({ ...current, [slot.slot]: busy }))} hint={t('features.requiredfor', { value1: feature.title })} initialReady={reuse?.kind === slot.slot} initialReadyLabel={reuse?.kind === slot.slot ? t('features.reuse.selected') : undefined} />) : <Text style={styles.note}>{required.length ? t('features.checkingtheliveuploadrequirements') : t('features.yourscriptisthesourceforthis')}</Text>}</View>
+        <View style={styles.card}><Text style={styles.kicker}>{t('features.rEQUIREDSOURCES')}</Text><Text style={styles.cardTitle}>{required.length ? required.join(' + ') : t('features.nomediarequired')}</Text>{model && slots.length ? slots.map((slot) => <SourcePicker key={slot.slot} slot={slot} api={api} references={references.filter(ref => ref.slot === slot.slot)} onReferences={files => { setReferences(all => replaceSlotReferences(all, slot.slot, files)); }} onChange={() => {}} onLibrary={() => {}} onBusy={(busy) => setSending((current) => ({ ...current, [slot.slot]: busy }))} hint={t('features.requiredfor', { value1: feature.title })} initialReady={reuse?.kind === slot.slot} initialReadyLabel={reuse?.kind === slot.slot ? t('features.reuse.selected') : undefined} />) : checkFailed ? null : <Text style={styles.note}>{required.length ? t('features.checkingtheliveuploadrequirements') : t('features.yourscriptisthesourceforthis')}</Text>}</View>
         <View style={styles.card}><Text style={styles.kicker}>{t('features.wORKFLOW')}</Text>{feature.steps.map((step, index) => <View key={step} style={styles.step}><Text style={styles.number}>0{index + 1}</Text><Text style={styles.stepText}>{step}</Text></View>)}</View>
-        <View style={styles.card}><Text style={styles.kicker}>{t('features.lIVEMODEL')}</Text>{model === undefined ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.cardTitle}>{model ? plural('features.modelCredits', model.credits, { name: feature.title }) : t('features.unavailable')}</Text>}{error ? <StatusText variant="inherit" accessibilityRole="alert" style={styles.error}>{error}</StatusText> : null}<Pressable accessibilityRole="button" disabled={model === undefined || waiting} style={[styles.primary, (model === undefined || waiting) && styles.off]} onPress={openCreate}><Text style={styles.primaryText}>{t('features.continuetofinalreview')}</Text></Pressable><Text style={styles.note}>{t('features.youwillseetheexactpricebefore')}</Text></View>
+        <View style={styles.card}><Text style={styles.kicker}>{t('features.lIVEMODEL')}</Text>{checkFailed ? <><StatusText variant="inherit" accessibilityRole="alert" style={styles.error}>{t('catalog.failed')}</StatusText><Button variant="secondary" label={t('recovery.retry')} onPress={() => { setCheckFailed(false); setAttempt(n => n + 1); }} /></> : model ? <Text style={styles.cardTitle}>{plural('features.modelCredits', model.credits, { name: feature.title })}</Text> : <ActivityIndicator color={colors.accent} />}{error ? <StatusText variant="inherit" accessibilityRole="alert" style={styles.error}>{error}</StatusText> : null}<Pressable accessibilityRole="button" accessibilityState={{ disabled: !model || waiting }} disabled={!model || waiting} style={[styles.primary, (!model || waiting) && styles.off]} onPress={openCreate}><Text style={styles.primaryText}>{t('features.continuetofinalreview')}</Text></Pressable><Text style={styles.note}>{t('features.youwillseetheexactpricebefore')}</Text></View>
+        </>}
     </KeyboardFormScrollView></KeyboardScreen>;
 }
 

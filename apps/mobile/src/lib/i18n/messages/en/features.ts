@@ -39,6 +39,8 @@ export default {
     "features.maketheexactthingyouneed": "Make the exact thing you need",
     "features.chooseaworkflowVeyrnoxsetstheright": "Choose a workflow. Veyrnox.ai sets the right model, prompt shape and required uploads, then opens the final review in Create.",
     "features.tools": "{value1} tools",
+    'features.toolUnavailable': "This tool is not available right now. You can use another one.",
+    'features.openTool': "Open {tool}",
     'features.modelCredits.one': "{name} · {count} credit",
     'features.modelCredits.other': "{name} · {count} credits",
 } as const;

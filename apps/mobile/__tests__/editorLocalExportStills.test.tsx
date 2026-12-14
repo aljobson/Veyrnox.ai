@@ -96,3 +96,11 @@ test('while an export runs X waits like Close does, and Cancel is there', async 
     await act(async () => fixed[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(onClose).not.toHaveBeenCalled(); expect(labelled(t('editorScenes.cancel'))).not.toHaveLength(0);
 });
+
+test('an empty project says what to add and offers no export', async () => {
+    await render({ ...(withMedia('video') as object), video: [], text: [] } as never);
+    expect(hasText(t('editor.previewEmpty'))).toBe(true);
+    expect(hasText(t('editorParity.readyToExport'))).toBe(false);
+    expect(labelled(t('editorLocalExport.start'))).toHaveLength(0);
+    expect(labelled(t('editorLocalExport.cloud'))).toHaveLength(0);
+});

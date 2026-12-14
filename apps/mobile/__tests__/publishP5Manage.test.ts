@@ -26,7 +26,7 @@ describe('activity', () => {
         const a = parseActivity({ events: [{ id: 'e1', source: 'publish', action: 'invite_member', actor_email: null, detail: { role: 'editor' }, created_at: '2026-10-19T10:00:00Z' }, { id: '', action: 'x' }], next_cursor: { created_at: '2026-10-19T10:00:00Z', id: 'e1', source: 'publish' } });
         expect(a.events).toHaveLength(1);
         expect(a.events[0].actor).toBe('System');
-        expect(a.events[0].detail).toBe('{"role":"editor"}');
+        expect(a.events[0].detail).toBe('Editor');
         expect(a.next).toEqual({ created_at: '2026-10-19T10:00:00Z', id: 'e1', source: 'publish' });
         expect(parseActivity({ events: [], history_limited: true }).limited).toBe(true);
     });

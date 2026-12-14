@@ -84,6 +84,8 @@ export default function AppLayout() {
                     <Stack.Screen name="chat/[id]" options={{ title: t('chat.lLMChat') }} />
                     <Stack.Screen name="chat/persona/[id]" options={{ title: t('chat.editpersona') }} />
                     <Stack.Screen name="cinema/[id]" options={{ title: t('menu.cinema') }} />
+                    <Stack.Screen name="cinema/creator/index" options={{ title: t('cinemaUpload.titles') }} />
+                    <Stack.Screen name="cinema/creator/draft" options={{ title: t('cinemaUpload.titles') }} />
                     <Stack.Screen name="cinema/creator/[id]" options={{ title: t('menu.cinema') }} />
                     <Stack.Screen name="cinema/series/[slug]" options={{ title: t('menu.cinema') }} />
                     <Stack.Screen name="cinema/watch/[id]" options={{ title: t('cinema.nowplaying') }} />

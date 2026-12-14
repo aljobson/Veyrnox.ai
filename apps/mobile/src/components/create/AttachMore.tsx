@@ -7,6 +7,8 @@ import { MAX_UNUSED_UPLOADS } from '../../lib/uploads';
 import { AttachFromDevice } from '../AttachFromDevice';
 import { Button, Text } from '../ui';
 
+const MAX_REFERENCES = 12;
+
 type Props = ComponentProps<typeof AttachFromDevice> & { readonly hasSlots: boolean };
 
 // Models with their own file slots keep the multi-file picker one tap away; models without slots show it straight away.
@@ -24,7 +26,7 @@ export function AttachMore({ hasSlots, ...attach }: Props) {
 
 // States the limits up front: files per creation, and what an account can hold unused.
 export function UploadLimitNote({ model }: { readonly model: CatalogModel }) {
-    // The server takes at most 3 references of one kind (lib/generationSources.js), whatever the model's slots declare.
-    const count = Object.values(attachCapacity(model)).reduce((sum, n) => sum + Math.min(n, 3), 0);
+    // The same numbers as the picker, and never more than one creation can take (web lib/multiReference.mjs).
+    const count = Math.min(MAX_REFERENCES, Object.values(attachCapacity(model)).reduce((sum, n) => sum + n, 0));
     return <Text variant="caption" tone="tertiary">{plural('create.workspace.referencesLimit', count)}. {t('uploads.holdLimit', { max: MAX_UNUSED_UPLOADS })}</Text>;
 }

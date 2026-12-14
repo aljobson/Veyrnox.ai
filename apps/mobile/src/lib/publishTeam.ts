@@ -1,7 +1,8 @@
-import { t } from './i18n';
+import { plural, t } from './i18n';
 import { ApiError, type ApiClient } from './api';
 import { isLinkOnOrigin } from './bearerLink';
-import { brandStore } from './publishBrand';
+import { networkName } from './networkLogos';
+import { brandStore, roleLabel } from './publishBrand';
 
 // ADR-0163: team members and the activity log, read-only. Both routes answer 404 `teams_not_open` while the server flag
 // is off, and 403 unless the person is an owner or manager of the brand. Invitation links are never read or shown.
@@ -72,13 +73,22 @@ export interface ActivityCursor {
 
 const DETAIL_MAX = 160;
 
+// The server's own details are small records. Only the parts a person can read are shown: the network, how many
+// accounts, the role. Ids and anything unknown stay out.
+function recordText(v: unknown): string | null {
+    if (!isObject(v)) return null;
+    const parts = [str(v.network) && networkName(String(v.network)), typeof v.targets === 'number' && plural('activity.accounts', v.targets), str(v.role) && roleLabel(String(v.role))];
+    return parts.filter(Boolean).join(' · ') || null;
+}
+
 // Detail is provider and person text, so it is shown as plain bounded text and never as markup.
 export function detailText(v: unknown): string | null {
-    if (v === null || v === undefined) return null;
-    const raw = typeof v === 'string' ? v : JSON.stringify(v);
+    if (typeof v !== 'string') return recordText(v);
+    const raw = v.trim();
+    if (/^[{[]/.test(raw)) { try { return recordText(JSON.parse(raw)); } catch { return null; } }
     // eslint-disable-next-line no-control-regex
-    const clean = (raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-    if (!clean || clean === '{}' || clean === 'null') return null;
+    const clean = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    if (!clean || clean === 'null') return null;
     return clean.length > DETAIL_MAX ? `${clean.slice(0, DETAIL_MAX)}…` : clean;
 }
 

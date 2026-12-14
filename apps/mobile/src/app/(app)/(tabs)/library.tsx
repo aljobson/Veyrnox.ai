@@ -25,7 +25,7 @@ import { StaleNote } from '../../../components/StaleNote';
 import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { POLICIES, type CacheMeta } from '../../../lib/cache';
 import { observe } from '../../../lib/network';
-import { jobKind } from '../../../lib/jobKind';
+import { jobKind, jobModelName } from '../../../lib/jobKind';
 import { KIND_FILTERS, STATE_FILTERS, expiryOf, canReuse, canSchedule, filterJobs, kindMap, readFavourites, toggled, writeFavourites, type KindFilter, type StateFilter, type View as LayoutView } from '../../../lib/libraryView';
 import { fetchLibrarySync, pushFavourite, reconcileFavourites } from '../../../lib/librarySync';
 import { fetchAllCatalog, fetchCatalogCached, mediaApi, type CatalogModel, type Job, type JobPage } from '../../../lib/media';
@@ -388,7 +388,7 @@ export default function Library() {
                     renderItem={({ item }) => {
                         const video = item.music_video;
                         const kind = jobKind(item, kinds);
-                        const name = video ? video.song_title || t('app.music.video.title') : item.label || names.get(item.model_id) || item.model_name || item.model_id;
+                        const name = video ? video.song_title || t('app.music.video.title') : item.label || jobModelName(item, models) || item.model_id;
                         // As on the creation's own screen (ADR-0119): only a finished creation that has a file.
                         // A music video's card stands for several jobs, so it is deleted on its own screen.
                         const onDelete = !video && item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;

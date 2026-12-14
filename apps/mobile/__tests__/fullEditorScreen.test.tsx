@@ -566,7 +566,7 @@ test('keeps the Library item selected while a new project opens in the full nati
 });
 
 test('B1: flag off Export opens the private on-device MP4 flow without a server render (QA F09)', async () => {
-    await render(); await press('Export');
+    await render('33333333-3333-3333-3333-333333333333'); await press('Export');
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(visible('Export on this device')).toBe(true);
     expect(visible('Makes a private MP4 on this device for supported projects up to 30 seconds. Saving or exporting an imported edit uses a one-time 5-credit manual-edit fee.')).toBe(true);
