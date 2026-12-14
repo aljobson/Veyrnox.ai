@@ -1,6 +1,7 @@
 import { emptyFilm } from './filmStudio.js';
 import { filmCanvas, starterFilmCanvas, starterMusicVideoCanvas, validFilmCanvas } from './filmCanvas.js';
 import { withFilmStackDefaults } from './authenticatedMedia.js';
+import { canStartFromPrompt } from './starterModels.js';
 
 export const CANVAS_STARTERS = ['blank', 'film', 'music-video'];
 const STARTERS = new Set(CANVAS_STARTERS);
@@ -37,8 +38,13 @@ export function canvasStorageKey(account) {
   return `veyrnox:canvas:v1:${account || 'guest'}`;
 }
 
+/**
+ * Give each image and video card without a model the default one; a model that is already there stays. A card starts from
+ * its written direction, so a model that works from words alone comes before one that also needs a picture.
+ */
 export function withCanvasModelDefaults(workspace, models) {
-  const next = withFilmStackDefaults(workspace, models);
+  const ready = models.filter(canStartFromPrompt);
+  const next = withFilmStackDefaults(workspace, [...ready, ...models.filter(model => !ready.includes(model))]);
   let changed = next !== workspace;
   const nodes = next.canvas.nodes.map(node => {
     const model = node.type === 'image' ? next.stack.image : node.type === 'video' ? next.stack.video : '';
