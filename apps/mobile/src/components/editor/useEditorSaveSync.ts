@@ -580,8 +580,10 @@ export function useEditorSaveSync(options: Options) {
                 try { await cancelPaid(); }
                 catch (error) { failureCode = paidCode(error) || null; return { committed: false, revision: null, credits: null }; }
             }
-            paidEnded = false;
+            // Until this one is reserved, nothing is open to settle.
+            paidEnded = true;
             const { committed, revision, credits: charged } = await runSave(credits);
+            if (committed) paidEnded = false;
             return { committed, revision, credits: charged };
         }
         return {

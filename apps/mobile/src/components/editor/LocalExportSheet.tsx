@@ -114,12 +114,12 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const exportIdentity = `${projectId}:${revision}`;
     const contentIdentity = useMemo(() => JSON.stringify([timeline, canvas]), [timeline, canvas]);
     const controller = useRef<AbortController | null>(null), starting = useRef(false), mounted = useRef(true), latestArtifact = useRef(artifact), lastIdentity = useRef(exportIdentity),
-        lastContentIdentity = useRef(contentIdentity), saveToken = useRef(0), fee = useRef<Fee>('none'), wanted = useRef<'save' | 'share'>('save'); latestArtifact.current = artifact;
+        lastContentIdentity = useRef(contentIdentity), saveToken = useRef(0), fee = useRef<Fee>('none'), wanted = useRef<'save' | 'share'>('save'), content = useRef({ timeline, canvas }); latestArtifact.current = artifact; content.current = { timeline, canvas };
     const releaseArtifact = (value: ExportArtifact) => value.kind === 'wav' ? Promise.resolve(releaseWavArtifact(value))
         : editorMediaArtifacts.release(projectId, value.artifactId).then(() => undefined);
     const returnable = () => fee.current === 'reserved' || fee.current === 'asking';
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); if (returnable()) { fee.current = 'none'; void onCancel().catch(() => false); } const value = latestArtifact.current;
-        latestArtifact.current = null; if (value) void (value.kind === 'wav' ? Promise.resolve(releaseWavArtifact(value)) : editorMediaArtifacts.release(projectId, value.artifactId)); }; }, [projectId]);
+        latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined); }; }, [projectId]);
     useEffect(() => {
         const identityChanged = lastIdentity.current !== exportIdentity, contentChanged = lastContentIdentity.current !== contentIdentity;
         if (!identityChanged && !contentChanged) return;
@@ -131,7 +131,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         controller.current?.abort(); controller.current = null;
         if (returnable()) void onCancel().catch(() => false);
         fee.current = 'none'; saveToken.current += 1;
-        const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value);
+        const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined);
         setArtifact(null); setError(null); setFailureCode(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setPhase('idle');
     }, [contentIdentity, exportIdentity, pendingCredits, projectId, visible]);
     // A dark screen stops the export, so the screen stays on from the first frame until the file is saved or the export ends.
@@ -149,9 +149,12 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         setArtifact(null); setError(null); setPhase('idle'); void cancelReservation();
     };
     const closeDisabled = phase === 'exporting' || phase === 'verifying' || saving || confirming;
-    const close = () => { if (!closeDisabled) { dropUnsettled(); onClose(); } };
+    // The buttons lock with the next drawing of the sheet. These say it in the same moment.
+    const locked = () => starting.current || controller.current !== null || fee.current === 'asking';
+    const close = () => { if (!closeDisabled && !locked()) { dropUnsettled(); onClose(); } };
     // Says yes when nothing is left to pay. It comes before every save and share, and on no other answer does the file leave the app.
     const settle = async (target: ExportArtifact, sessionCurrent: () => boolean): Promise<boolean> => {
+        if (latestArtifact.current?.artifactId !== target.artifactId) return false;
         if (fee.current === 'none' || fee.current === 'settled') return true;
         if (fee.current === 'asking') return false;
         setConfirming(true); setError(null); setPhase('verifying');
@@ -167,7 +170,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         if (mounted.current) setConfirming(false);
         if (!holdsFile()) return false;
         if (!sessionCurrent()) {
-            await releaseArtifact(target); latestArtifact.current = null; setArtifact(null); setPendingCredits(null);
+            await releaseArtifact(target).catch(() => undefined); latestArtifact.current = null; setArtifact(null); setPendingCredits(null);
             setError('stale'); setPhase('error'); return false;
         }
         if (!yes) { setError('credit-failed'); setPhase('error'); return false; }
@@ -210,17 +213,21 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         setConfirming(true); setFailureCode(null);
         const expectedCredits = await onPrepare().catch(() => null);
         if (!mounted.current) return null;
-        setConfirming(false);
+        if (expectedCredits === 'failed' || expectedCredits === null) setConfirming(false);
         if (expectedCredits === 'failed') { setError('credit-check-failed'); setPhase('error'); return null; }
         if (expectedCredits === null) return null;
+        // The export is made from the content that is reserved here, also when the project changes meanwhile.
+        const frozen = JSON.parse(JSON.stringify(content.current)) as typeof content.current;
+        // The sheet stays until the reservation answers: each request behind it has its own time limit, so this ends too.
         const reservedRevision = await onCommit(expectedCredits).catch(() => null);
         if (!mounted.current) return null;
+        setConfirming(false);
         if (reservedRevision === null) { setError('credit-failed'); setPhase('error'); return null; }
         const requiresSettlement = expectedCredits > 0;
         fee.current = requiresSettlement ? 'reserved' : 'none'; setPendingCredits(requiresSettlement ? expectedCredits : null);
-        const frozen = JSON.parse(JSON.stringify(timeline)) as Timeline, abort = new AbortController(), task = beginSessionTask(); controller.current = abort;
+        const abort = new AbortController(), task = beginSessionTask(); controller.current = abort;
         setArtifact(null); setError(null); setProgress(null); setSaved(false); setSaving(false); setPhase('exporting');
-        return { frozen, abort, task };
+        return { ...frozen, abort, task };
     };
     const start = async () => {
         if (controller.current || starting.current || confirming) return;
@@ -232,7 +239,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         starting.current = true;
         const run = await reserve().finally(() => { starting.current = false; });
         if (!run) return;
-        const { frozen, abort, task } = run, current = () => controller.current === abort;
+        const { timeline: frozen, canvas: frozenCanvas, abort, task } = run, current = () => controller.current === abort;
         if (artifact) await releaseArtifact(artifact).catch(() => undefined);
         const preset = LOCAL_EXPORT_QUALITY[quality];
         let prepared: EditorExportSourceResult<EditorLocalExportResult | EditorAudioExportResult>;
@@ -243,7 +250,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
                     if (mounted.current && controller.current === abort && task.current()) setProgress({ stage: next < .8 ? 'preparing' : 'finishing', value: next,
                         frame: Math.round(framesIn(frozen) * next), frames: framesIn(frozen) });
                 } }, createNativeEditorAudioExportDependencies(account, projectId, frozen, sources))
-                : exportEditorMp4({ timeline: frozen, fps: frameRate, ...selectedLocalExportDimensions(canvas, resolution), videoBitRate: preset.videoBitRate, audioBitRate: preset.audioBitRate,
+                : exportEditorMp4({ timeline: frozen, fps: frameRate, ...selectedLocalExportDimensions(frozenCanvas, resolution), videoBitRate: preset.videoBitRate, audioBitRate: preset.audioBitRate,
                     codec, signal: abort.signal, onProgress: value => { if (mounted.current && controller.current === abort && task.current()) setProgress(value); } },
                 createNativeEditorLocalExportDependencies(account, projectId, frozen, sources));
         });
@@ -302,7 +309,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const retry = async () => { const kept = latestArtifact.current; if (kept && !confirming) await deliver(kept, wanted.current); };
     const save = async () => { if (!artifact || artifact.kind !== 'mp4' || saving) return; setError(null); await deliver(artifact, 'save'); };
     const share = async () => { if (!artifact || saving) return; if (fee.current !== 'none') setError(null); await deliver(artifact, 'share'); };
-    const openCloud = () => { dropUnsettled(); onCloud(); };
+    const openCloud = () => { if (locked()) return; dropUnsettled(); onCloud(); };
     const cloudIsPrimary = output === 'video' && resolution !== '720p', onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;
     const value = Math.round((progress?.value ?? 0) * 100), messageKey = error ? `editorLocalExport.${error}` as Parameters<typeof t>[0] : null;
     const announcedValue = Math.floor(value / 10) * 10, totalFrames = progress?.frames ?? editorLocalExportFrameCount(timeline, frameRate);

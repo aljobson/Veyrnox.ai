@@ -438,6 +438,76 @@ test.each([
     } finally { process.off('unhandledRejection', lost); }
 });
 
+test.each([
+    ['leaving the screen', async () => { await act(async () => root.unmount()); root = createRoot(); }],
+    ['a project change', async (props: ReturnType<typeof paid>) => open(props, { timeline: { ...(timeline as object), background: '#ffffff' } as never, revision: 8 })],
+] as const)('%s ends quietly when the file cannot be removed', async (_name, leave) => {
+    const lost = jest.fn(), props = paid(); mockRelease.mockRejectedValueOnce(new Error('busy'));
+    process.on('unhandledRejection', lost);
+    try {
+        await open(props); await autoSaveOff(); await startLocalExport();
+        await leave(props); await new Promise(resolve => setTimeout(resolve, 20));
+        expect(mockRelease).toHaveBeenCalledTimes(1); expect(props.onCancel).toHaveBeenCalledTimes(1); expect(lost).not.toHaveBeenCalled();
+    } finally { process.off('unhandledRejection', lost); }
+});
+
+describe('the sheet stays open while an export starts', () => {
+    const off = (label: string) => labelled(label)[0].props.accessibilityState?.disabled === true;
+    const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
+    const together = async (...labels: string[]) => act(async () => { const buttons = labels.map(label => labelled(label)[0].props); buttons.forEach(button => button.onClick(event)); });
+
+    test.each([
+        ['is refused', (run: ReturnType<typeof deferred<number | null>>) => run.resolve(null)],
+        ['breaks', (run: ReturnType<typeof deferred<number | null>>) => run.resolve(Promise.reject(new Error('network')) as never)],
+    ])('Close, Export and cloud export wait for the reservation, and work again when it %s', async (_name, end) => {
+        const props = paid(), run = deferred<number | null>(); props.onCommit.mockReturnValue(run.promise);
+        await open(props); await startLocalExport();
+        expect(props.onCommit).toHaveBeenCalledTimes(1);
+        expect([off('Close'), off('Export on this device'), off('Use cloud export instead')]).toEqual([true, true, true]);
+        await press('Close'); expect(props.onClose).not.toHaveBeenCalled();
+        await act(async () => end(run));
+        expect([off('Close'), off('Export on this device'), off('Use cloud export instead')]).toEqual([false, false, false]);
+        await press('Close'); expect(props.onClose).toHaveBeenCalledTimes(1); expect(mockExportMp4).not.toHaveBeenCalled();
+    });
+    test('Close works again after a reserved export ended', async () => {
+        const props = paid(); await open(props); await startLocalExport();
+        expect(mockCreateAsset).toHaveBeenCalledTimes(1); expect(off('Close')).toBe(false);
+    });
+    test.each(['Close', 'Use cloud export instead'])('Export and %s in the same moment: the sheet stays with its export', async other => {
+        const props = paid(); await open(props); await press('720P');
+        await together('Export on this device', other);
+        expect(props.onClose).not.toHaveBeenCalled(); expect(props.onCloud).not.toHaveBeenCalled();
+        expect(props.onFinalize).toHaveBeenCalledTimes(1); expect(mockCreateAsset).toHaveBeenCalledTimes(1);
+    });
+    test('Close and then Share in the same moment: the fee goes back and no file leaves', async () => {
+        const props = paid(); await open(props); await autoSaveOff(); await startLocalExport();
+        await together('Close', 'Share export');
+        expect(props.onCancel).toHaveBeenCalledTimes(1); expect(props.onBeginDelivery).not.toHaveBeenCalled();
+        expect(mockNativeShare).not.toHaveBeenCalled(); expect(mockExpoShare).not.toHaveBeenCalled();
+    });
+    test('Share and then Close in the same moment: the paid file is shared', async () => {
+        const props = paid(); await open(props); await autoSaveOff(); await startLocalExport();
+        await together('Share export', 'Close');
+        expect(props.onCancel).not.toHaveBeenCalled(); expect(props.onFinalize).toHaveBeenCalledTimes(1); expect(mockNativeShare).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('the export is made from the content that was reserved', () => {
+    const changed = { timeline: { ...(timeline as object), background: '#ffffff' } as never, canvas: { aspect_ratio: '9:16', frame_rate: 30 } as never, revision: 8 };
+    const made = () => mockExportMp4.mock.calls[0][0];
+
+    test('a change during the fee question is in the export', async () => {
+        const props = paid(), question = deferred<number>(); props.onPrepare.mockReturnValue(question.promise);
+        await open(props); await startLocalExport(); await open(props, changed); await act(async () => question.resolve(5));
+        expect(made()).toMatchObject({ timeline: { background: '#ffffff' }, width: 720, height: 1280 });
+    });
+    test('a change after the reservation was sent is not', async () => {
+        const props = paid(), run = deferred<number>(); props.onCommit.mockReturnValue(run.promise);
+        await open(props); await startLocalExport(); await open(props, changed); await act(async () => run.resolve(7));
+        expect(made()).toMatchObject({ timeline: { background: '#000000' }, width: 1280, height: 720 });
+    });
+});
+
 describe('the screen stays on only while the export works', () => {
     const states = () => mockKeepAwake.mock.calls.map(([on]) => on);
     const begin = async () => {

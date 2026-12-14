@@ -491,6 +491,19 @@ describe('a paid export the server has already settled', () => {
         await act(async () => { await expect(session.sync.beginPaidDelivery()).rejects.toThrow(); });
         await act(async () => { expect(await session.sync.beginPaidDelivery()).toBeNull(); expect(await session.sync.finalizePaid()).toBeNull(); });
     });
+    test.each([
+        ['was refused', () => refuse(409, 'PRICE_CHANGED')()], ['met a newer version', () => refuse(409, 'VERSION_CONFLICT')()],
+        ['has no connection', () => refuse(0, 'network')()], ['has no answer yet', () => new Promise(() => undefined)],
+    ])('an earlier export is not settled when the next reservation %s', async (_name, reply) => {
+        answers({ DELETE: done, PATCH: done, POST: done });
+        await reserve(); await edit('later edit');
+        const base = mockRequest.getMockImplementation()!;
+        mockRequest.mockImplementation(async (path: string, init?: RequestInit) =>
+            init?.method === 'PUT' && JSON.parse(init.body as string).manual_commit ? reply() : base(path, init));
+        await act(async () => { void session.sync.savePaid(5); });
+        await act(async () => { expect(await session.sync.beginPaidDelivery()).toBeNull(); expect(await session.sync.finalizePaid()).toBeNull(); });
+        expect(count('PATCH')).toBe(0);
+    });
     test('a cancelled reservation cannot be settled afterwards', async () => {
         answers({ DELETE: done, PATCH: done });
         await reserve();
