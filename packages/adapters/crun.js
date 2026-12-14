@@ -273,22 +273,28 @@ function buildSunoSoundsRequest(inputs) {
 
 const safeCode = (value, fallback = 0) => Number.isInteger(value) && value >= 0 && value <= 999 ? value : fallback;
 
+/** True when a CreateTask reply carries a task id in any known place: such a reply may describe running work. */
+function namesTask(body) {
+    const entries = [body, ...(Array.isArray(body?.data) ? body.data : [body?.data])];
+    return body?.data?.id != null || entries.some((entry) => entry?.task_id != null || entry?.taskId != null);
+}
+
 /** CreateTask classification contains only allowlisted codes and numeric statuses. */
 export function classifyCreateTaskResponse(httpStatus, body) {
     const status = safeCode(httpStatus);
     const bodyCode = safeCode(body?.code, status);
     const base = { httpStatus: status, bodyCode };
-    // 505 is Crun's documented "Feature Disabled". A proxy can send the same status, so it is
-    // a refusal only when Crun's own reply repeats the code and carries no task id.
-    if (status === 505 && body?.code === 505 && body?.data?.task_id == null) {
-        return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
+    // 455 is Crun's documented maintenance answer and 505 its "Feature Disabled". A reply that also names a task
+    // contradicts itself, and a proxy can send HTTP 505 too, so that status counts only when the reply repeats it.
+    if ([455, 505].includes(status === 200 ? bodyCode : status)) {
+        if (namesTask(body)) return { ...base, class: 'unknown', errorCode: 'provider_bad_response' };
+        if (status !== 505 || body?.code === 505) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
     }
     // A known non-200 HTTP status is authoritative. A contradictory success
     // code in the body must never turn 401/429 into acceptance or a refund.
     if (status === 408 || status >= 500) return { ...base, class: 'unknown', errorCode: status === 408 ? 'provider_timeout' : 'provider_unreachable' };
     if ([401, 402, 403].includes(status)) return { ...base, class: 'account', errorCode: status === 402 ? 'provider_payment_required' : 'provider_auth_failed' };
     if (status === 429) return { ...base, class: 'deferred', errorCode: 'provider_rate_limited' };
-    if (status === 455) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
     if (status === 422) return { ...base, class: 'rejected', errorCode: 'provider_input_rejected' };
     if (status === 451) return { ...base, class: 'rejected', errorCode: 'provider_moderation' };
     if (status === 200 && bodyCode === 200) {
@@ -304,7 +310,6 @@ export function classifyCreateTaskResponse(httpStatus, body) {
     if (code === 451) return { ...base, class: 'rejected', errorCode: 'provider_moderation' };
     if ([401, 402, 403].includes(code)) return { ...base, class: 'account', errorCode: code === 402 ? 'provider_payment_required' : 'provider_auth_failed' };
     if (code === 429) return { ...base, class: 'deferred', errorCode: 'provider_rate_limited' };
-    if ([455, 505].includes(code)) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
     if (status === 408 || status >= 500 || code >= 500) return { ...base, class: 'unknown', errorCode: status === 408 ? 'provider_timeout' : 'provider_unreachable' };
     return { ...base, class: 'rejected', errorCode: 'provider_refused' };
 }

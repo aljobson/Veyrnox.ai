@@ -303,6 +303,48 @@ test('when Crun refuses and fal takes over, the staged cut is deleted; when Crun
   assert.equal(deleted.length, 1);
 });
 
+// The real adapter answers here: only the network is replaced, so the class it gives a reply is part of the test.
+async function realCrunRun(t, status, body) {
+  const deleted = [];
+  let crunCalls = 0, falCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.match(String(url), /\/api\/v1\/client\/job\/CreateTask$/);
+    crunCalls += 1;
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+  });
+  const h = crunHarness({ submitCrun: undefined, deleteStaged: async key => { deleted.push(key); },
+    submit: async () => { falCalls += 1; return { ok: true, providerJobId: 'fal-request' }; } });
+  const result = await h.run();
+  return { result, records: h.log.records, deleted: deleted.length, crunCalls, falCalls };
+}
+
+test('a Crun 505 refunds the finishing line once and never moves to fal', async (t) => {
+  for (const status of [505, 200]) {
+    const out = await realCrunRun(t, status, { code: 505, message: 'vendor text' });
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 1], String(status));
+    assert.deepEqual(out.records, [{ p_job_id: job, p_attempt_token: token, p_outcome: 'REJECTED',
+      p_provider_job_id: null, p_failure_code: 'provider_route_unavailable', p_supplier: 'crun' }]);
+    assert.deepEqual(out.result, { settled: { ok: true }, started: 1, failed: 1 });
+  }
+});
+
+test('an unclear 505 or a 455 that names a task is held: no refund, no fal', async (t) => {
+  for (const [status, body] of [[505, '<html>505</html>'], [505, { code: 200 }], [505, { code: 505, data: { task_id: 'task-a' } }],
+    [200, { code: 505, data: { taskId: 'task-a' } }], [455, { code: 455, task_id: 'task-a' }]]) {
+    const out = await realCrunRun(t, status, body);
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 0], JSON.stringify([status, body]));
+    assert.deepEqual(out.records.map(r => r.p_outcome), ['UNKNOWN']);
+  }
+});
+
+test('a Crun 455 (maintenance) or 422 (input) still falls back to fal', async (t) => {
+  for (const code of [455, 422]) {
+    const out = await realCrunRun(t, code, { code, message: 'vendor text' });
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 1, 1], String(code));
+    assert.deepEqual(out.records.map(r => [r.p_outcome, r.p_provider_job_id]), [['ACCEPTED', 'fal-request']]);
+  }
+});
+
 const NOW = Date.UTC(2026, 11, 5, 12, 2);
 const HOUR = 3600 * 1000;
 const staged = (id, ageMs, ext = 'mp3') => ({ key: `music-video/lip-sync-audio/${id}.${ext}`, lastModified: new Date(NOW - ageMs), size: 150000 });
