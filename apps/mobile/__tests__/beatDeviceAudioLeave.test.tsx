@@ -5,7 +5,7 @@ import BeatEditor from '../src/app/(app)/beats/[id]';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 import { addAudioRegion as addSound } from '../src/lib/beatNative/labs';
 import { beatStore, dropBeat, getBeat, newBeat, putBeat, resetBeats } from '../src/lib/beatNative/store';
-import { setTempo, type Edit } from '../src/lib/beatNative/doc';
+import { MAX_TRACKS, setTempo, tryOp, type Edit } from '../src/lib/beatNative/doc';
 import { addAudioTrack, takeAsset } from '../src/lib/beatNative/takeShared';
 import { beforeReplace } from '../src/lib/beatNative/recordingFinalizers';
 import * as recordingHook from '../src/lib/beatNative/useTakeRecording';
@@ -185,4 +185,59 @@ test('a sound beside another part says nothing about it', async () => {
     await startImport(); await end();
     expect(sounds()).toHaveLength(2);
     expect(visible()).not.toContain('took the place');
+});
+
+const threeParts: Edit = doc => [0, 7680, 15360].reduce((now, start) => addSound(now, newerPart, now.tracks[0].id, start), doc);
+const longSound = { asset: { ...asset, durationSec: 600 } };
+
+test.each([['stays away', false], ['opens the song again', true]])('the person leaves and %s: a part under the sound stays', async (_name, back) => {
+    await onAudioTrack(doc => addSound(doc, newerPart, doc.tracks[0].id, 0));
+    const before = song().tracks[0].regions;
+    await startImport(); await leave(); if (back) await render(); await end();
+    expect(song().tracks).toHaveLength(2);
+    expect(song().tracks[0].regions).toEqual(before);
+    expect(song().tracks[1].regions).toHaveLength(1);
+    expect(alert).not.toHaveBeenCalled();
+});
+
+test('the person leaves: a 10 minute sound keeps all three parts', async () => {
+    await onAudioTrack(threeParts);
+    const before = song().tracks[0].regions;
+    expect(before).toHaveLength(3);
+    await startImport(); await leave(); await end(longSound);
+    expect(song().tracks[0].regions).toEqual(before);
+    expect(song().tracks[1].regions).toHaveLength(1);
+});
+
+test('the person leaves and the place is free: the chosen track is used', async () => {
+    await onAudioTrack(doc => addSound(doc, newerPart, doc.tracks[0].id, 7680));
+    await startImport(); await leave(); await end();
+    expect(song().tracks).toHaveLength(1);
+    expect(sounds()).toHaveLength(2);
+});
+
+test('the person stays: a long sound replaces the parts, says so, and Undo brings them back', async () => {
+    await onAudioTrack(threeParts);
+    const before = song().tracks[0].regions;
+    await startImport(); await end(longSound);
+    expect(song().tracks).toHaveLength(1);
+    expect(sounds()).toHaveLength(1);
+    expect(visible()).toContain(t('beat.track.deviceReplaced', { name: 'My song' }));
+    if (!node('beat-editor-undo')) await press(node('beat-editor-save-controls'));
+    await press(node('beat-editor-undo'));
+    expect(song().tracks[0].regions).toEqual(before);
+});
+
+test('the person leaves and the song has all its tracks by then: nothing changes and the reason is given', async () => {
+    await onAudioTrack(doc => addSound(doc, newerPart, doc.tracks[0].id, 0));
+    await startImport(); await leave();
+    await edit(doc => { let full = doc; while (full.tracks.length < MAX_TRACKS) full = addAudioTrack(full); return full; });
+    const before = song(); await end();
+    expect(before.tracks).toHaveLength(MAX_TRACKS);
+    expect(song()).toBe(before);
+    expect(mockRemove).toHaveBeenCalledWith(asset.ref);
+    expect(alert).toHaveBeenCalledTimes(1);
+    const reason = tryOp(before, doc => addSound(doc, asset)).refused!;
+    expect(reason).toBeTruthy();
+    expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason }));
 });

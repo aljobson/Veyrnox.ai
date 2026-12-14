@@ -298,10 +298,10 @@ export default function BeatEditor() {
         } catch { setNotice(t('beat.audioError')); return null; }
     }, []);
     // Third argument: N5's history key (a slider drag is one undo step) or N6's options; both forms are accepted.
-    const apply = useCallback((operation: Edit, announce?: string, third?: string | (ApplyOptions & { recordingCommit?: boolean; liveMix?: boolean; key?: string; silentAnnouncement?: boolean; onRefused?: (message: string) => void })) => {
+    const apply = useCallback((operation: Edit, announce?: string, third?: string | (ApplyOptions & { recordingCommit?: boolean; liveMix?: boolean; key?: string; silentAnnouncement?: boolean; onRefused?: (reason: string) => void })) => {
         const options = typeof third === 'string' ? { key: third } : third ?? {};
         const key = options.key;
-        const refuse = (message: string) => { if (!options.silentRefusal) setNotice(message); options.onRefused?.(message); return false; };
+        const refuse = (message: string, reason = message) => { if (!options.silentRefusal) setNotice(message); options.onRefused?.(reason); return false; };
         // A result can arrive after this page closed, so every edit starts from the song as it is saved now.
         const current = getBeat(String(id));
         if (!current) { options.onRefused?.(t('beat.missing')); return false; }
@@ -311,8 +311,8 @@ export default function BeatEditor() {
         const lockedElsewhere = options.recordingCommit || options.liveMix ? null : recordingLock(current.id);
         if (lockedElsewhere) return refuse(t(lockedElsewhere));
         let result;
-        try { result = tryOp(current, operation); } catch { return refuse(t('beat.refused', { reason: '' })); }
-        if (result.refused) return refuse(t('beat.refused', { reason: result.refused }));
+        try { result = tryOp(current, operation); } catch { return refuse(t('beat.refused', { reason: '' }), ''); }
+        if (result.refused) return refuse(t('beat.refused', { reason: result.refused }), result.refused);
         if (result.doc !== current) {
             if (!putBeat(result.doc)) return refuse(t('beat.local.busy'));
             docRef.current = getBeat(current.id)!;
@@ -746,13 +746,26 @@ export default function BeatEditor() {
         start: snapTick(arrangementLocator, arrangementSnap),
         trackId: doc.tracks.find(track => track.id === resolvedEditTrackId && track.kind === 'audio')?.id ?? null,
     });
-    const commitImportedAudio = (asset: AudioAsset, intent: BeatSongPlacement, message = t('beat.library.added', { name: asset.name, position: position(intent.start) }), onRefused?: (message: string) => void): boolean => {
+    const commitImportedAudio = (asset: AudioAsset, intent: BeatSongPlacement, message = t('beat.library.added', { name: asset.name, position: position(intent.start) }), onRefused?: (reason: string) => void): boolean => {
         let affectedTrackId: string | null = null;
         const committed = apply(current => {
             assertBeatWritable(current);
             const before = new Set(current.tracks.map(track => track.id));
-            const next = addAudioAssetRegion(current, asset, intent.trackId ?? undefined, intent.start);
-            affectedTrackId = intent.trackId ?? next.tracks.find(track => track.kind === 'audio' && !before.has(track.id))?.id ?? null;
+            const partsOf = (song: BeatDoc) => {
+                const track = song.tracks.find(item => item.id === intent.trackId);
+                return [...(track?.regions ?? []), ...(track?.takeGroups ?? [])].map(part => JSON.stringify(part));
+            };
+            let chosenTrackId = intent.trackId;
+            let next = addAudioAssetRegion(current, asset, chosenTrackId ?? undefined, intent.start);
+            // After this page closed nobody sees a message or can undo, so the sound never takes the place of a part: it gets its own track.
+            if (chosenTrackId && !pageOpen.current) {
+                const kept = partsOf(next);
+                if (partsOf(current).some(part => !kept.includes(part))) {
+                    chosenTrackId = null;
+                    next = addAudioAssetRegion(current, asset, undefined, intent.start);
+                }
+            }
+            affectedTrackId = chosenTrackId ?? next.tracks.find(track => track.kind === 'audio' && !before.has(track.id))?.id ?? null;
             return next;
         }, message, { silentRefusal: true, onRefused });
         if (committed && affectedTrackId) setEditTrackId(affectedTrackId);
