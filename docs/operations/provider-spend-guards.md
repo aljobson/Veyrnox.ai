@@ -279,7 +279,7 @@ Do the steps in this order. A proof that is missing stops the work.
    minutes. 30 old jobs take about 12 minutes. There is no exception for a
    single job: if one must not be refunded, leave the switch off.
 8. **Fal (P10).** Before fal admission is opened, no refunded fal job may hold a
-   place without a decision. See the section on fal below.
+   place without a decision. See [the fal guide](fal-ended-places.md).
 9. **Tell the staff what they will see.** While the old orders are worked
    through, the status says **`critical` with `overdue`**. That is expected and
    is not an incident. It ends when the list has no old `refund` row left.
@@ -295,9 +295,9 @@ Do the steps in this order. A proof that is missing stops the work.
     may the batch be raised.
 
 Switch off at once and find the cause when a `result` says `stop and check`, a
-job was refunded that the list did not show as `refund`, the status says
-`settle_stalled` or `settle_failed`, or `overdue` stays although the list has no
-old `refund` row.
+job was refunded that the list did not show as `refund` (unless its reply was
+lost after the list was made), the status says `settle_stalled` or
+`settle_failed`, or `overdue` stays although the list has no old `refund` row.
 
 ### Switch it off
 
@@ -367,60 +367,9 @@ SELECT w.job_id, w.user_id, r.provider, j.model_id, j.created_at, w.start_at AS 
 
 ### Refunded fal jobs that still hold a place
 
-We do not know whether fal ran these jobs, so each keeps its capacity place. A
-refund or the age of the job never frees it. When all places are held, new fal
-orders are refused. Count them:
-
-<!-- sql:fal-places -->
-```sql
-SELECT count(*) AS places
-  FROM public.fal_capacity_reservations c
-  JOIN public.jobs j ON j.id = c.job_id
- WHERE c.released_at IS NULL AND j.state = 'REFUNDED' AND j.error_code = 'provider_outcome_expired';
-```
-
-Free a place only with proof from fal that the job never ran there:
-
-1. List the jobs:
-
-   <!-- sql:fal-place-list -->
-   ```sql
-   SELECT d.job_id, d.endpoint, d.started_at AS sent_at, d.resolved_at AS unknown_since, d.provider_job_id,
-          CASE WHEN d.state = 'UNKNOWN' THEN 'look it up at fal' ELSE 'fal ran it: keep the place' END AS next_step
-     FROM public.fal_dispatch d
-     JOIN public.jobs j ON j.id = d.job_id
-     LEFT JOIN public.fal_capacity_reservations c ON c.job_id = d.job_id
-    WHERE d.state IN ('UNKNOWN', 'ACCEPTED') AND c.released_at IS NULL
-      AND j.state = 'REFUNDED' AND j.error_code = 'provider_outcome_expired'
-    ORDER BY d.created_at;
-   ```
-
-2. Open the request history of our fal account and look at the model in
-   `endpoint` around `sent_at`.
-3. **The history covers that time and holds no request that fits:** the job
-   never ran. Record that. The statement refuses any job that is not refunded:
-
-   <!-- sql:fal-place-free -->
-   ```sql
-   SELECT d.job_id, public.record_fal_dispatch(d.job_id, d.attempt_token, 'REJECTED', NULL) AS answer
-     FROM public.fal_dispatch d
-     JOIN public.jobs j ON j.id = d.job_id
-    WHERE d.job_id = '<job uuid>' AND d.state = 'UNKNOWN'
-      AND j.state = 'REFUNDED' AND j.error_code = 'provider_outcome_expired';
-   ```
-
-   One row with `"ok": true` is right. Then free the place. It answers with the
-   number of places freed. The customer gets no second refund:
-
-   ```sql
-   SELECT public.release_fal_capacity();
-   ```
-
-4. **A request fits, is still running, or you are not sure:** keep the place and
-   escalate. There is no staff step yet for a refunded job that fal did run. Do
-   not record it as rejected, and never change the place by hand.
-5. Run the list again. Write the job, the date, what fal showed and your work
-   name in the incident note, because this step has no log of its own.
+A refund or the age of a fal job never frees its capacity place. When all places
+are held, new fal orders are refused. The lists, the staff step and its undo are
+in [Refunded fal jobs that still hold a place](fal-ended-places.md).
 
 ### Change a setting
 

@@ -1,4 +1,5 @@
-// Shared fixtures for the three test-unknown-submit-*.mjs scripts (0688, ADR-0401).
+// Shared fixtures for the three test-unknown-submit-*.mjs scripts (0688, ADR-0401) and
+// test-fal-ended-place.mjs (0693, ADR-0402).
 // They write committed rows and change shared settings, so they refuse anything but a
 // disposable local database.
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostna
     throw new Error('a disposable local DATABASE_URL is required');
 }
 export const MIGRATION = new URL('../../packages/db/schema/supabase/0688_unknown_submit_settle.sql', import.meta.url);
-export const GUIDE = new URL('../../docs/operations/provider-spend-guards.md', import.meta.url);
+export const GUIDES = ['provider-spend-guards', 'fal-ended-places'].map((n) => new URL(`../../docs/operations/${n}.md`, import.meta.url));
 export const UNKNOWN = 'provider_outcome_unknown';
 export const EXPIRED = 'provider_outcome_expired';
 export const FAL = { model: 'uat-sfx-fal', endpoint: 'fal-ai/flux-2-pro' };
@@ -40,9 +41,9 @@ export async function finish() {
     if (failed) process.exitCode = 1;
 }
 
-/** SQL block `name` of the operator guide: the tests run what staff will run. */
+/** SQL block `name` of the operator guides: the tests run what staff will run. */
 export async function guideSql(name) {
-    const text = await readFile(GUIDE, 'utf8');
+    const text = (await Promise.all(GUIDES.map((g) => readFile(g, 'utf8').catch(() => '')))).join('\n');
     const found = text.match(new RegExp(`<!-- sql:${name} -->\\s*\`\`\`sql\\n([\\s\\S]*?)\`\`\``));
     assert.ok(found, `guide block ${name} is missing`);
     return found[1];

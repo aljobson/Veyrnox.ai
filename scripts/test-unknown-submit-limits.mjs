@@ -309,27 +309,4 @@ try {
         assert.deepEqual(wrong.filter((r) => r.result !== 'ok').map((r) => r.job_id), [paid]);
         await q('UPDATE public.credit_balances SET balance=balance-1 WHERE user_id=$1', [u.id]);
     });
-    await check('staff free the place of a refunded fal job that never ran, once, and no other place', async () => {
-        const list = async () => new Map((await q(await guideSql('fal-place-list'))).map((r) => [r.job_id, r]));
-        const free = async (id) => (await q((await guideSql('fal-place-free')).replace('<job uuid>', id)));
-        const held2 = (id) => val('SELECT released_at IS NULL FROM public.fal_capacity_reservations WHERE job_id=$1', [id]);
-        const u = await user(), gone = (await fal(u)).id, ran = await fal(u), open = (await fal(u, { marked: 2 })).id;
-        await settle(); await refunded(gone); await refunded(ran.id); await held(open);
-        assert.equal((await val("SELECT public.record_fal_dispatch($1,$2,'ACCEPTED',$3)", [ran.id, ran.token, `fal-${ran.id}`])).ok, true);
-        let rows = await list();
-        assert.equal(rows.get(gone).next_step, 'look it up at fal'); assert.equal(rows.get(ran.id).next_step, 'fal ran it: keep the place');
-        assert.equal(rows.has(open), false);
-        const was = await picture(gone).then(JSON.parse), others = await Promise.all([ran.id, open].map(picture));
-        for (const id of [ran.id, open]) assert.deepEqual(await free(id), []); // refuses both
-        assert.equal((await free(gone)).length, 1); assert.deepEqual(await free(gone), []);
-        await val('SELECT public.release_fal_capacity()');
-        assert.deepEqual([await held2(gone), await held2(ran.id), await held2(open)], [false, true, true]);
-        assert.equal(await val('SELECT release_reason FROM public.fal_capacity_reservations WHERE job_id=$1', [gone]), 'REJECTED');
-        rows = await list(); assert.equal(rows.has(gone), false); assert.equal(rows.has(ran.id), true);
-        await q('SELECT public.recover_fal_dispatch(25)'); await settle(); // a second refund would come from here
-        assert.equal((await refunds(gone)).length, 1); await refunded(gone);
-        const now = await picture(gone).then(JSON.parse);
-        assert.deepEqual([now.job, now.ledger, now.balance], [was.job, was.ledger, was.balance]);
-        assert.deepEqual(await Promise.all([picture(open)]), [others[1]]);
-    });
 } finally { await finish(); }

@@ -78,8 +78,10 @@ on:
       - "scripts/test-unknown-submit-settle.mjs"
       - "scripts/test-unknown-submit-limits.mjs"
       - "scripts/test-unknown-submit-safety.mjs"
+      - "scripts/test-fal-ended-place.mjs"
       - "scripts/lib/unknown-submit-fixtures.mjs"
       - "docs/operations/provider-spend-guards.md"
+      - "docs/operations/fal-ended-places.md"
       - "scripts/test-push-tokens.mjs"
       - "scripts/test-creator-profile.mjs"
       - "scripts/test-first-goal.mjs"
@@ -224,6 +226,7 @@ jobs:
               await c.query('DROP DATABASE IF EXISTS music_video_check');
               await c.query('DROP DATABASE IF EXISTS subscription_refund_disposable');
               await c.query('DROP DATABASE IF EXISTS unknown_submit_check');
+              await c.query('DROP DATABASE IF EXISTS fal_place_check');
               await c.query('CREATE DATABASE rebuild_check');
               await c.end();
             })();
@@ -242,6 +245,7 @@ jobs:
               await c.query('CREATE DATABASE music_video_check TEMPLATE rebuild_check');
               await c.query('CREATE DATABASE subscription_refund_disposable TEMPLATE rebuild_check');
               await c.query('CREATE DATABASE unknown_submit_check TEMPLATE rebuild_check');
+              await c.query('CREATE DATABASE fal_place_check TEMPLATE rebuild_check');
               await c.end();
             })();
           "
@@ -258,6 +262,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/unknown_submit_check" node scripts/test-unknown-submit-settle.mjs
           DATABASE_URL="${DATABASE_URL%/*}/unknown_submit_check" node scripts/test-unknown-submit-limits.mjs
           DATABASE_URL="${DATABASE_URL%/*}/unknown_submit_check" node scripts/test-unknown-submit-safety.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/fal_place_check" node scripts/test-fal-ended-place.mjs
           # Music pair depends on the current catalog route and subscription-credit columns,
           # so exercise it against the fully replayed schema rather than the legacy fixture below.
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" npx tsx --test --test-concurrency=1 packages/db/music-pair.acceptance.test.ts packages/db/music-long-song.acceptance.test.ts packages/db/music-blocks.acceptance.test.ts packages/db/music-publication-takedown.acceptance.test.ts packages/db/music-content-removal.acceptance.test.ts packages/db/music-freeze-visibility.acceptance.test.ts
