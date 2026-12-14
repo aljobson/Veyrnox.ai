@@ -65,6 +65,7 @@ test('aspect compatibility reuses declared model facts without inventing constra
 test('Film handoff explains unsupported aspects and retains prompt, duration, catalog and model guards', () => {
   const { FilmPromptOutput } = load('app/veyrnox/_components/film/FilmPromptOutput.js', {
     'next/navigation': { useRouter: () => ({ push() {} }) }, '../../_lib/landingDraft': { writeStudioDraft() { throw new Error('No writes allowed'); } },
+    '../../_lib/starterModels': { canStartFromPrompt: () => true },
   });
   const props = { title: 'Shot', prompt: 'A lighthouse', access: 'Studio', modelId: model.id, models: [model], live: true, aspect: '9:16', duration: 10 };
   const render = patch => renderToStaticMarkup(React.createElement(FilmPromptOutput, { ...props, ...patch }));

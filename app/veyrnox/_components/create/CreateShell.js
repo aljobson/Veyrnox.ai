@@ -10,7 +10,7 @@ export function CreateShell({ title, subtitle, switcher, progress, balance, loca
       <BalanceChip balance={balance} locale={locale} label={balanceLabel} />
     </header>
     {progress}
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,560px)_minmax(18rem,1fr)]">
       <div className="min-w-0">{form}</div>
       <div className="min-w-0">{results}</div>
     </div>

@@ -2,14 +2,14 @@ import type { BeatDoc } from './doc';
 import { beatTakes, configureNativeTakeStorage, hydrateBeatTakes, loadBeatTake, type TakeRow } from './takeShared';
 import { loadNativeOfflineContext, withWindowOfflineContext, type AdapterReport, type NativeOfflineCtor, type NativeOfflineContext } from './nativeContext';
 import { AUDIO_RATE, assembleExport, checkDecoded, createWavWriter, encodeWav, exportFilename, exportSeed, MB, planExport, renderBeat,
-    decodeReserve, pcmBytes, renderSong, renderStarterSound, seededRandom, soundDuration, usedAssets, validAsset,
+    decodeReserve, keptNoteBytes, pcmBytes, renderSong, renderStarterSound, reversedAssets, seededRandom, soundDuration, usedAssets, validAsset,
     type ExportOptions, type ExportPlan, type OfflineContextFactory, type PCMBuffer, type SongBuffers } from './exportShared';
 import type { NativeExportAssetSession, NativeExportSelection } from './nativeExportAssets';
 import { NATIVE_INFLATE_PEAK_BYTES, STEM_ZIP_LIMIT } from './stemArchive';
 
 import { ExportFailure } from './exportFailure';
 export { ExportFailure } from './exportFailure';
-const reverseUsed = (doc: BeatDoc, id: string) => doc.tracks.some(t => t.regions.some(r => r.assetId === id && r.reverse));
+const reverseUsed = (doc: BeatDoc, id: string) => reversedAssets(doc).has(id);
 function nativeAsset(doc: BeatDoc, id: string) {
     const asset = doc.assets?.[id];
     if (!asset) throw new ExportFailure('beatExport.source');
@@ -58,7 +58,7 @@ export function nativeExportBytes(doc: BeatDoc, plan: Pick<ExportPlan, 'frames' 
             }
             return asset.source === 'song' || asset.source === 'target' ? decodeReserve(asset) : 0;
         }));
-        return prepared + Math.max(activeRemote, activeSound * 2 + (activeSound ? AUDIO_RATE * 4 : 0));
+        return prepared + keptNoteBytes(part) + Math.max(activeRemote, activeSound * 2 + (activeSound ? AUDIO_RATE * 4 : 0));
     }));
     return bytes + nativePeak + plan.frames * 2 * 4 + 44 + plan.frames * 2 * plan.bitDepth / 8;
 }

@@ -104,6 +104,22 @@ for (const kind of ['users', 'violations']) {
     assert.ok(page.requests.some(row => row.path === `/admin/users/lookup?job_id=${JOB}`));
     assert.equal(page.requests.every(row => row.method === 'GET'), true);
   });
+  test(`${kind} a press held from before the page was ready runs one lookup without an event`, async () => {
+    const page = harness(kind, `user=${USER}`);
+    const lookups = () => page.requests.filter(row => row.path.startsWith('/admin/users/lookup'));
+    assert.equal(typeof page.find().props.action, 'function', 'React only holds an early submit for a form with a function action');
+    assert.equal(typeof page.find().props.onSubmit, 'function', 'a press on the ready page keeps its handler');
+    assert.equal(page.find().props.action(new FormData()), undefined, 'the action must not keep the form pending until the lookup ends');
+    assert.equal(lookups().length, 1);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.lookup()?.id, USER);
+    assert.equal(page.input().props.value, USER);
+    assert.equal(lookups().length, 1);
+    assert.equal(page.requests.every(row => row.method === 'GET'), true);
+    page.clear();
+    page.find().props.action(new FormData());
+    assert.equal(lookups().length, 1, 'an empty box still looks nothing up');
+  });
   test(`${kind} clear invalidates a late lookup without exposing old account actions`, async () => {
     const gate = deferred();
     const page = harness(kind, `user=${USER}`, path => path.startsWith('/admin/users/lookup') ? gate.promise : undefined);

@@ -5,6 +5,7 @@ import { runMusicVideoDispatch } from '../lib/musicVideoDispatch.js';
 import { buildRequest, submitTask, parseEndpoint } from '../packages/adapters/crun.js';
 import { SupabaseError } from '../packages/db/supabase-client.js';
 import { sweepCrun } from '../lib/crunSweep.js';
+import { unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', CRUN_ENABLED: 'true', CRUN_API_KEY: 'test' };
 const claim = {
@@ -39,7 +40,8 @@ for (const [answer, outcome] of [
     [{ ok: true, providerJobId: 'accepted-task' }, 'ACCEPTED'],
     [{ outcome: 'not_sent' }, 'DEFERRED'],
     [{ scope: 'deferred', outcome: 'rejected' }, 'DEFERRED'],
-    ...['account', 'route', 'model', 'circuit'].map(scope => [{ scope, outcome: 'rejected' }, 'READY']),
+    ...['account', 'model', 'circuit'].map(scope => [{ scope, outcome: 'rejected' }, 'READY']),
+    [{ scope: 'route', outcome: 'rejected', errorCode: 'provider_route_unavailable' }, 'REJECTED'],
     [{ outcome: 'rejected', errorCode: 'provider_moderation' }, 'REJECTED'],
     [{ outcome: 'unknown' }, 'UNKNOWN'], [undefined, 'UNKNOWN'], [new Error('lost response'), 'UNKNOWN'],
 ]) test(`boundary ${JSON.stringify(answer)} maps to ${outcome}, one call only`, async () => {
@@ -49,6 +51,33 @@ for (const [answer, outcome] of [
     assert.equal(out.evidence[0].p_attempt_token, claim.attempt_token);
     if (answer?.errorCode) assert.equal(out.evidence[0].p_failure_code, answer.errorCode);
     if (outcome === 'READY') assert.equal(out.calls.filter(([n]) => n === 'claim_music_video_dispatch').length, 1);
+});
+
+for (const [label, answer, options, outcome, evidence] of [
+    ['a server error', { outcome: 'unknown', error: 'PRIVATE', errorCode: 'provider_unreachable', httpStatus: 503, bodyCode: 500 }, {}, 'UNKNOWN', ['provider_unreachable', 503, 500, 900]],
+    ['our own time limit', { outcome: 'unknown', errorCode: 'provider_timeout' }, {}, 'UNKNOWN', ['provider_timeout', null, null, 900]],
+    ['an unknown cause', new Error('PRIVATE'), {}, 'UNKNOWN', ['provider_unspecified', null, null, 900]],
+    ['an unrecorded answer', { ok: true, providerJobId: 'task' }, { recordOk: false }, 'ACCEPTED', ['submission_not_recorded', null, null, 900]],
+    ['a claim that was never sent', null, { recordOk: false, claim: { ...claim, payload: {} } }, 'REJECTED', ['submission_not_recorded', null, null, null]],
+]) test(`the shot alert logs only the safe reason for ${label}`, async (t) => {
+    const alerts = []; let clock = 1_000_000, sent = 0, claimed = false;
+    t.mock.method(Date, 'now', () => clock);
+    t.mock.method(console, 'error', (line) => alerts.push(JSON.parse(line)));
+    await runMusicVideoDispatch(env, {
+        now: () => 0, submit: async () => assert.fail('supplier calls are forbidden'),
+        rpc: async (name) => {
+            if (name === 'claim_music_video_dispatch') { if (claimed) return null; claimed = true; return options.claim || structuredClone(claim); }
+            if (name === 'record_music_video_dispatch') { clock += 5_000; return { ok: options.recordOk !== false }; }
+            return { ok: true };
+        },
+        boundary: async () => { sent += 1; clock += 900; if (answer instanceof Error) throw answer; return answer; },
+    });
+    assert.equal(sent, options.claim ? 0 : 1);
+    const [reason_code, http_status, body_code, elapsed_ms] = evidence;
+    assert.deepEqual(alerts.filter((entry) => entry.event === 'music_video.dispatch_evidence_alert'), [{
+        event: 'music_video.dispatch_evidence_alert', job_id: claim.job_id, attempt_token: claim.attempt_token, outcome,
+        reason_code, http_status, body_code, elapsed_ms, ...(outcome === 'ACCEPTED' ? { provider_job_id: 'task' } : {}),
+    }]);
 });
 
 test('boundary receives the frozen contract and mv reservation; actual adapter POST body equals payload', async () => {
@@ -247,4 +276,31 @@ test('minute Worker invokes dispatch outside the supplier condition with its own
     const start = source.indexOf('runMusicVideoDispatch(env).catch(');
     assert.ok(start > source.indexOf("event.cron === '* * * * *'"));
     assert.ok(start < source.indexOf("...(env.CRUN_ENABLED === 'true' ? [sweepCrun("));
+});
+
+test('an HTTP 505 refusal sends the shot once and ends the run, even when more shots wait', async (t) => {
+    let sent = 0, claims = 0; const records = [];
+    t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json({ code: 505, message: 'PRIVATE' }, { status: 505 }); });
+    const result = await runMusicVideoDispatch(env, { now: () => 0, rpc: async (name, args) => {
+        if (name === 'claim_music_video_dispatch') { claims += 1; return structuredClone(claim); }
+        if (name === 'record_music_video_dispatch') records.push(args);
+        return { ok: true };
+    } });
+    assert.deepEqual([sent, claims, records.length], [1, 1, 1]);
+    assert.deepEqual([records[0].p_outcome, records[0].p_failure_code, records[0].p_provider_job_id],
+        ['REJECTED', 'provider_route_unavailable', null]);
+    assert.deepEqual(result, { ok: true, submitted: 1, failed: 0 });
+});
+
+test('a 455 or 505 that could describe work holds the shot: one send, no refund', async (t) => {
+    for (const body of [...unclearReplies(455), ...unclearReplies(505)]) {
+        let sent = 0, claims = 0; const records = [];
+        t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json(body, { status: body.code }); });
+        await runMusicVideoDispatch(env, { now: () => 0, rpc: async (name, args) => {
+            if (name === 'claim_music_video_dispatch') { claims += 1; return claims === 1 ? structuredClone(claim) : { ok: false, code: 'EMPTY' }; }
+            if (name === 'record_music_video_dispatch') records.push(args.p_outcome);
+            return { ok: true };
+        } });
+        assert.deepEqual([sent, records], [1, ['UNKNOWN']], JSON.stringify(body));
+    }
 });

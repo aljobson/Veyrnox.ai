@@ -44,8 +44,10 @@ export const { planExport, assembleExport, exportFilename } = planner as {
     exportFilename(title: string, suffix?: string): string;
 };
 export const { createWavWriter } = wav as { createWavWriter(options: { channels: number; frames: number; sampleRate: number; bitDepth: 16 | 24 }): WavWriter };
-export const { usedAssets, estimateExport, pcmBytes, decodeReserve, MB, AUDIO_RATE, validAsset, checkDecoded } = audio as {
+export const { usedAssets, reversedAssets, keptNoteBytes, estimateExport, pcmBytes, decodeReserve, MB, AUDIO_RATE, validAsset, checkDecoded } = audio as {
     usedAssets(doc: BeatDoc): string[];
+    reversedAssets(doc: BeatDoc): Set<string>;
+    keptNoteBytes(doc: BeatDoc): number;
     estimateExport(doc: BeatDoc, frames: number): number;
     pcmBytes(asset: BeatAsset): number;
     decodeReserve(asset: BeatAsset): number;

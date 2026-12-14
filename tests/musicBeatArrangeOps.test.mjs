@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { make, freeze } from './musicBeatFixtures.mjs';
+import { audioDoc } from './musicBeatAudioFixtures.mjs';
 import * as ops from '../app/veyrnox/_lib/music/beat/beatOps.mjs';
 import { validateBeat } from '../app/veyrnox/_lib/music/beat/beatDocument.mjs';
 import { eventsAtStep } from '../app/veyrnox/_lib/music/beat/beatEvents.mjs';
@@ -166,4 +167,66 @@ test('backwards trim and every placement path preserve the phase of surviving ne
       }
     }
   }
+});
+
+// Duplicate puts the copy in the first free space after the original that is long enough; nothing else on the track changes.
+const spans = (doc, track = 0) => doc.tracks[track].regions.map((r) => [r.start, r.length]);
+const parts = (...list) => {
+  const doc = make();
+  doc.tracks[0].regions = list.map(([start, length], i) => ({ id: `r${i + 1}`, start, length, offset: 0, pattern: i % 2 ? 'B' : 'A' }));
+  return freeze(doc);
+};
+const others = (before, after) => after.tracks[0].regions.filter((r) => before.tracks[0].regions.some((old) => old.id === r.id));
+
+test('duplicate after a split keeps both halves and undo removes only the copy', () => {
+  const split = freeze(ops.splitRegion(make(), 'r1', 7680, 10));
+  const next = ops.duplicateRegion(split, 'r1', 20);
+  assert.deepEqual(spans(next), [[0, 7680], [7680, 7680], [15360, 7680]]);
+  assert.deepEqual(others(split, next), split.tracks[0].regions);
+  const recorded = history.record(history.createHistory(split), next, { label: 'duplicate region', now: 20 });
+  assert.deepEqual(history.undo(recorded).present, { ...split, updatedAt: 20 });
+});
+test('duplicate uses an exact gap, skips a gap that is too small and passes several parts in a row', () => {
+  const cases = [
+    ['free space directly after', [[0, 3840], [7680, 3840]], 3840],
+    ['a gap longer than the part', [[0, 3840], [11520, 3840]], 3840],
+    ['one step too small', [[0, 3840], [7440, 3840]], 11280],
+    ['small gap, then an exact gap', [[0, 3840], [5760, 1920], [11520, 3840]], 7680],
+    ['several parts in a row', [[0, 3840], [3840, 3840], [7680, 3840], [11520, 3840]], 15360],
+    ['parts before the original do not matter', [[3840, 3840], [0, 1920], [7680, 1920]], 9600],
+  ];
+  for (const [name, list, start] of cases) {
+    const doc = parts(...list), next = ops.duplicateRegion(doc, 'r1', 10);
+    const copy = next.tracks[0].regions.find((r) => !doc.tracks[0].regions.some((old) => old.id === r.id));
+    assert.deepEqual([copy.start, copy.length, copy.pattern], [start, 3840, 'A'], name);
+    assert.deepEqual(others(doc, next), [...doc.tracks[0].regions].sort((a, b) => a.start - b.start), name);
+    assert.equal(validateBeat(next).ok, true, name);
+  }
+});
+test('duplicating again and again adds one more part each time', () => {
+  let doc = parts([0, 3840], [3840, 3840]);
+  for (let i = 0; i < 3; i++) doc = freeze(ops.duplicateRegion(doc, 'r1', 10 + i));
+  assert.deepEqual(spans(doc), [[0, 3840], [3840, 3840], [7680, 3840], [11520, 3840], [15360, 3840]]);
+});
+test('duplicate looks only at its own track', () => {
+  const doc = freeze(ops.addRegion(ops.addTrack(make(), '808'), 't2', 4 * 3840, 'B'));
+  const next = ops.duplicateRegion(doc, 'r1', 10);
+  assert.deepEqual(spans(next), [[0, 15360], [15360, 15360]]);
+  assert.deepEqual(next.tracks[1], doc.tracks[1]);
+});
+test('duplicate keeps the next audio part, with its sound and settings', () => {
+  let audio = ops.setAudioRegion(audioDoc(), 'r2', { gainDb: -3, reverse: true });
+  audio = ops.splitRegion(audio, 'r2', 960);
+  const doc = freeze(audio), [first, second] = doc.tracks[1].regions;
+  const next = ops.duplicateRegion(doc, first.id, 10);
+  assert.deepEqual(next.tracks[1].regions.slice(0, 2), [first, second]);
+  const copy = next.tracks[1].regions[2];
+  assert.deepEqual(copy, { ...first, id: copy.id, start: second.start + second.length });
+  assert.equal(next.tracks[1].regions.length, 3);
+});
+test('duplicate past the song limit is refused and changes nothing', () => {
+  const doc = freeze(ops.setTempo(parts([0, 3840], [3840, 511 * 3840]), 240, 0));
+  const result = ops.tryOp(doc, (d) => ops.duplicateRegion(d, 'r1', 10));
+  assert.ok(result.refused);
+  assert.equal(result.doc, doc);
 });

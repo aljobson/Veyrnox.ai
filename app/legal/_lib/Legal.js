@@ -20,7 +20,8 @@ export function LegalPage({ title, updated, children, locale = 'en', document, c
                         <Logo size={26} wordmark />
                     </Link>
                 </header>
-                <Main className="max-w-[68ch] mt-16 sm:mt-20">
+                {/* A translated heading can be one long word ("Datenschutzerklärung"), wider than a phone: hyphenate or break it. */}
+                <Main className={`max-w-[68ch] mt-16 sm:mt-20${locale === 'en' ? '' : ' wrap-break-word [&_h1]:hyphens-auto [&_h2]:hyphens-auto'}`}>
                     <h1 className="vx-display vx-title-detail">{title}</h1>
                     <p className="mt-5 text-[14px] text-vx-fg-muted leading-[1.6]">
                         {rich(c('company'), locale === 'en' ? { ...ENTITY, updated } : { ...ENTITY, companyNo: <bdi dir="ltr">{ENTITY.companyNo}</bdi>, updated: <bdi dir="ltr">{updated}</bdi> })}

@@ -1,6 +1,8 @@
 export const FILM_CANVAS_NODE_TYPES = ['prompt', 'reference', 'image', 'video', 'audio'];
 export const FILM_CANVAS_GENERATION_TYPES = ['image', 'video', 'audio'];
 export const FILM_CANVAS_WORLD = { width: 6000, height: 4000 };
+/** The saved zoom stays between these. A wider look (Fit on a phone) is for this visit only, so a saved canvas opens everywhere. */
+export const FILM_CANVAS_ZOOM = { min: 0.4, max: 1.8, widest: 0.04 };
 
 const NODE_WIDTH = 280;
 const NODE_HEIGHT = 176;
@@ -34,7 +36,7 @@ export function emptyFilmCanvas() {
 }
 
 export function validFilmCanvas(canvas) {
-  if (!object(canvas) || canvas.version !== 1 || !Number.isFinite(canvas.zoom) || canvas.zoom < 0.4 || canvas.zoom > 1.8
+  if (!object(canvas) || canvas.version !== 1 || !Number.isFinite(canvas.zoom) || canvas.zoom < FILM_CANVAS_ZOOM.min || canvas.zoom > FILM_CANVAS_ZOOM.max
     || !Array.isArray(canvas.nodes) || canvas.nodes.length > 80 || !Array.isArray(canvas.edges) || canvas.edges.length > 320) return false;
   const ids = new Set();
   for (const node of canvas.nodes) {
@@ -158,7 +160,19 @@ export function duplicateFilmCanvasBranch(value, id, suffix = '') {
 
 export function setFilmCanvasZoom(value, zoom) {
   const canvas = filmCanvas(value);
-  return { ...canvas, zoom: Math.max(0.4, Math.min(1.8, Math.round(Number(zoom) * 10) / 10)) };
+  return { ...canvas, zoom: Math.max(FILM_CANVAS_ZOOM.min, Math.min(FILM_CANVAS_ZOOM.max, Math.round(Number(zoom) * 10) / 10)) };
+}
+
+/** The zoom that shows every card in a view of this size, rounded down so the last card is not cut, and where the cards start. */
+export function fitFilmCanvas(value, width, height) {
+  const { nodes } = filmCanvas(value);
+  if (!nodes.length) return null;
+  const left = Math.min(...nodes.map(node => node.x)), top = Math.min(...nodes.map(node => node.y));
+  const right = Math.max(...nodes.map(node => node.x + NODE_WIDTH)), bottom = Math.max(...nodes.map(node => node.y + NODE_HEIGHT));
+  const margin = width < 640 ? 16 : 40;
+  const exact = Math.min(1.4, (width - margin * 2) / (right - left), (height - margin * 2) / (bottom - top));
+  const steps = exact < FILM_CANVAS_ZOOM.min ? 100 : 10;
+  return { zoom: Math.max(FILM_CANVAS_ZOOM.widest, Math.floor(exact * steps + 1e-9) / steps), left, top, margin };
 }
 
 export function filmCanvasGenerationPrompt(value, nodeId) {
