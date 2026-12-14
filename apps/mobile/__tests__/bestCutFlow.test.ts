@@ -161,3 +161,10 @@ test('the AI-sharing consent is asked through the prompt the sheet supplies', as
     await createBestCutFlow(api(router()), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {}, 'auto', ask);
     expect(aiConsent.ensure).toHaveBeenCalledWith(SPEECH_PATH, 'POST', ask);
 });
+
+test.each(['x', 'different'])('a known job mismatch only vetoes the optional comparison (%s)', async jobId => {
+    const out = await createBestCutFlow(api(router()), 'acct', key).run(
+        [clip(1, {source:{type:'job', jobId}})], quote, new AbortController().signal, () => {});
+    expect(out.inputs[0].analysis.assetId).toBe('x');
+    expect(!!out.inputs[0].comparisonBlocked).toBe(jobId !== 'x');
+});

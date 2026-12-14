@@ -1,3 +1,4 @@
+import { sameRetainedCaptions } from '../../lib/bestCutCaptions';
 import { OpeningComparison } from './OpeningComparison';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -41,14 +42,14 @@ import { PlaybackPreview } from './EditorPlayback';
 import { createFrameStore } from './editorFrameStore';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 type Result = { timeline: Timeline; before: Timeline; plan: BestCutPlan | null; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number };
-type Props = { api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
+type Props = { canvasAspect?: Timeline['aspect']; api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
 type LocalVideo = { uri: string; size?: number | null; durationSeconds?: number | null; mimeType?: string | null; name?: string | null; width?: number | null; height?: number | null };
 const messageParameters = (parameters: Readonly<Record<string, unknown>>): Record<string, string | number> => {
     const values: Record<string, string | number> = {};
     for (const [key, value] of Object.entries(parameters)) if (typeof value === 'string' || typeof value === 'number') values[key] = value;
     return values;
 };
-export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
+export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
     const insets = useOptionalSafeAreaInsets();
     const links = useAssetLinks(api);
     const [account] = useState(() => getCacheUser() || '');
@@ -59,6 +60,7 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const [script, setScript] = useState(''), [notes, setNotes] = useState(initialNotes), [preset, setPreset] = useState<BestCutPreset>('balanced');
     const [shape, setShape] = useState<Timeline['aspect']>(timeline?.aspect || '9:16');
     const [musicVideo, setMusicVideo] = useState(false), [multipleReels, setMultipleReels] = useState(false), [outputCount, setOutputCount] = useState(2);
+    const notificationRequested = useRef(false);
     const [notifyWhenReady, setNotifyWhenReady] = useState(false), [notificationMessage, setNotificationMessage] = useState('');
     const [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
     const [settings, setSettings] = useState<Settings>({ captions: true, language: 'auto' });
@@ -179,12 +181,13 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
         try {
             const permission = await Notifications.requestPermissionsAsync();
             if (!live()) return;
+            notificationRequested.current = permission.granted;
             setNotifyWhenReady(permission.granted);
             setNotificationMessage(t(permission.granted ? 'editorParity.notificationReadyEnabled' : 'editorParity.notificationsOff'));
         } catch { if (live()) setNotificationMessage(t('editorParity.notificationsUnavailable')); }
     };
     const notifyReady = async () => {
-        if (!notifyWhenReady) return;
+        if (!notificationRequested.current || !live()) return;
         await Notifications.scheduleNotificationAsync({ content: { title: t('editorParity.aiEditReady'), body: t('editorParity.aiEditReadyBody'), data: { path: `/editor/${projectId}` } }, trigger: null }).catch(() => undefined);
     };
     const saveAdditionalReels = async (timelines: readonly Timeline[]) => {
@@ -246,11 +249,13 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
             const value = { before: original, timeline: { ...primary.value.timeline, aspect: shape }, plan: primary.plan, uris: uris(), captionsOmitted: primary.value.captionsOmitted, refunded: output.refunded };
             if (!live() || abort.current.signal.aborted) return;
             if (compare && currentSelection.current !== selection) { setMessage(t('bestCut.stale')); setApplyBlocked(true); return; }
+            void notifyReady();
             if (compare && 'opening' in planned && planned.opening && !primary.value.captionsOmitted) {
                 const { first, second, plan: shorterPlan } = planned.opening;
                 shorterPlan.droppedClips = output.silent.length;
                 const cut = applyBestCut(original, shorterPlan, inputs, settings.captions);
-                if (cut && !cut.captionsOmitted) {
+                if (cut && !cut.captionsOmitted && sameRetainedCaptions(
+                    value.timeline.text, cut.timeline.text, value.plan.ranges[1].start)) {
                     const shorter = { ...value, plan: shorterPlan, timeline: { ...cut.timeline, aspect: shape } };
                     const snapshot = () => JSON.stringify([inputs, value, shorter]);
                     const captured = snapshot();
@@ -258,7 +263,6 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
                     return;
                 }
             }
-            void notifyReady();
             if (primary.value.captionsOmitted) setMessage(t('bestCut.captionsOmitted'));
             if (primary.plan.warnings.includes('output_limit_reached')) setResult(value);
             else apply(value);
@@ -287,7 +291,7 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const contentInsets = { paddingTop: 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 };
     const seconds = Math.round(clips.reduce((n, c) => n + c.duration, 0));
     const closeSheet = () => { abort.current.abort(); onClose(); };
-    if (choice) return <OpeningComparison api={api} both={choice.both.timeline} shorter={choice.shorter.timeline}
+    if (choice) return <OpeningComparison key={selection} canvasAspect={canvasAspect} refunded={choice.both.refunded} api={api} both={choice.both.timeline} shorter={choice.shorter.timeline}
         first={choice.first} second={choice.second} uris={{ ...localMediaUris, ...choice.both.uris }} onClose={closeSheet}
         onApply={shorter => {
             if (!live() || abort.current.signal.aborted || committed.current) return;

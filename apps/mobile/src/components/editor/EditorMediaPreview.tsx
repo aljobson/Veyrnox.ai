@@ -19,10 +19,11 @@ interface Props {
     readonly fps: number;
     readonly playing: boolean;
     readonly localUri?: string;
+    readonly onPreviewReady?: (ready: boolean) => void;
     readonly onPreviewError?: () => void;
 }
 
-export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, localUri, onPreviewError }: Props) {
+export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, localUri, onPreviewError, onPreviewReady }: Props) {
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -72,14 +73,15 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
                 style={StyleSheet.absoluteFill} /></EditorTransformLayer>;
     }
     return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
-        <EditorVideo key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
+        <EditorVideo onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>
         {videoFailure === key ? <View accessibilityLabel={t('editor.mediapreviewunavailable')} style={styles.center}>
             <Text style={styles.problem}>{t('editor.previewunavailable')}</Text></View> : null}</>;
 }
 
-function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure }: {
+function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady }: {
+    onPreviewReady?: (ready: boolean) => void;
     source: EditorMediaSource; clip: Clip; frameStore: FrameStore; fps: number; playing: boolean; label: string;
     contentFit: 'contain' | 'cover'; onDimensions(size?: { width: number; height: number }): void; onFailure(failed: boolean): void;
 }) {
@@ -106,18 +108,23 @@ function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit
         if (player.status === 'readyToPlay') void decodeDimensions();
         return () => { active = false; loaded.remove(); ready.remove(); };
     }, [player, onDimensions]);
+    const [displayed, setDisplayed] = useState(false);
     useEffect(() => {
-        onFailure(player.status === 'error');
-        const subscription = player.addListener('statusChange', ({ status }) => onFailure(status === 'error'));
-        return () => subscription.remove();
-    }, [player, onFailure]);
+        const update = (status: string) => {
+            onFailure(status === 'error');
+            onPreviewReady?.(displayed && status === 'readyToPlay');
+        };
+        update(player.status);
+        const subscription = player.addListener('statusChange', ({ status }) => update(status));
+        return () => { subscription.remove(); onPreviewReady?.(false); };
+    }, [player, onFailure, displayed, onPreviewReady]);
 
     useEffect(() => {
         const wanted = editorSourceTimeSeconds(clip, frame, fps);
         syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
     }, [clip, fps, frame, player, playing]);
 
-    return <VideoView accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
+    return <VideoView onFirstFrameRender={onPreviewReady ? () => setDisplayed(true) : undefined} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;
 }
 

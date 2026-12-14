@@ -8,7 +8,7 @@ export function checkOpeningResponse(raw: SpeechAnalysis, parsed: SpeechAnalysis
 
 export function canCompareOpening(source: SpeechAnalysis) {
     const words = source.chunks;
-    if (disqualified.has(source) || (source.timingQuality !== undefined && source.timingQuality !== 'word') || words.length < 14 ||
+    if (source.provider !== 'fal-scribe-v2' || disqualified.has(source) || (source.timingQuality !== undefined && source.timingQuality !== 'word') || words.length < 14 ||
         source.transcript.trim().replace(/\s+/g, ' ') !== words.map(word => word.text).join(' ') ||
         words.some((word, i) => typeof word.text !== 'string' || !/^\S+$/.test(word.text)
             || word.end <= word.start || word.end > source.duration || (i > 0 && word.start < words[i-1].end))) return false;

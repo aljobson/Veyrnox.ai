@@ -11,8 +11,9 @@ import { PlaybackPreview, PlaybackTransport } from './EditorPlayback';
 import { studioColors as colors } from '../../theme';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { modalSafePadding } from '../../lib/modalLayout';
-import { useAnnouncement } from '../../lib/useAnnouncement';
-export function BestCutResult({ onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
+import { StatusBar } from 'expo-status-bar';
+import { BestCutCanvas, PreviewPosition } from './BestCutCanvas';
+export function BestCutResult({ problem, onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { problem?: string | null; onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
     const insets = useOptionalSafeAreaInsets();
     const [open, setOpen] = useState(false), [view, setView] = useState<'before' | 'after'>('after');
     const [playing, setPlaying] = useState(false), [store] = useState(createFrameStore);
@@ -20,10 +21,10 @@ export function BestCutResult({ onUndo, onBack, before, after, plan, api, uris, 
     const { fontScale, width, height } = useWindowDimensions();
     const compact = fontScale > 1.35 || height < 400 || width < 350;
     const refund = refunded && refunded > 0 ? refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: refunded }) : '';
-    useAnnouncement([t('editorParity.aiEditApplied'), refund].filter(Boolean).join('. '), { onMount: true, everywhere: true });
     useEffect(() => { if (!playing) return; const timer = setInterval(() => { const next = store.get() + 1; if (next >= total) { setPlaying(false); store.set(0); } else store.set(next); }, 1000 / timeline.fps); return () => clearInterval(timer); }, [playing, open, total, timeline.fps, store]);
     const show = (next: 'before' | 'after' = 'after') => { onOpen(); setPlaying(false); setView(next); store.set(0); setOpen(true); };
     const details = <>
+        {problem ? <Text accessibilityRole="alert" tone="danger">{problem}</Text> : null}
         {refund ? <Text variant="bodyStrong">{refund}</Text> : null}
         {plan?.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
         {plan && nothingWasCut(plan, after) ? <Text>{t('bestCut.alreadyClean')}</Text> : null}
@@ -31,8 +32,9 @@ export function BestCutResult({ onUndo, onBack, before, after, plan, api, uris, 
     </>;
     const closeReview = () => { setPlaying(false); setView('after'); store.set(0); setOpen(false); };
     return <View style={[styles.screen, { flex: 1, gap: 8 }, modalSafePadding(insets, 12)]}>
+        <StatusBar style="light" />
         <View style={{ flex: 2, overflow: 'hidden' }}>
-            {!open && <PlaybackPreview frameStore={store} timeline={after} api={api} playing={playing} localMediaUris={uris} />}
+            {!open && <BestCutCanvas aspect={after.aspect}><PlaybackPreview frameStore={store} timeline={after} api={api} playing={playing} localMediaUris={uris} /></BestCutCanvas>}
         </View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={playing ? t('editor.pause') : t('editor.play')}
@@ -47,6 +49,8 @@ export function BestCutResult({ onUndo, onBack, before, after, plan, api, uris, 
         </View>
         <ScrollView style={{ flex: 1, minHeight: 60 }} contentContainerStyle={{ gap: 8 }}>
             {details}
+            <PreviewPosition store={store} fps={after.fps} total={framesIn(after)} />
+            <Button variant="tertiary" label={t('bestCut.replay')} onPress={() => { store.set(0); setPlaying(true); }} />
             <Text variant="bodyStrong">{t('editorParity.aiEditApplied')}</Text>
             <Button variant="secondary" label={t('editorParity.reviewAiEdit')} onPress={() => show()} />
             <Button variant="tertiary" label={t('bestCut.backEditor')} onPress={onBack} />
@@ -57,9 +61,9 @@ export function BestCutResult({ onUndo, onBack, before, after, plan, api, uris, 
             {details}
             <Button variant="secondary" label={t('editorParity.createAnotherAiEdit')} onPress={() => { setPlaying(false); onCreateAnother(); }} />
             <View style={styles.tabs}>{(['before', 'after'] as const).map(v => <Chip key={v} label={t(v === 'before' ? 'bestCut.before' : 'bestCut.afterView')} selected={v === view} onPress={() => { setView(v); setPlaying(false); store.set(0); }} />)}</View>
-            <View style={styles.preview}><PlaybackPreview frameStore={store} timeline={timeline} api={api} playing={playing} localMediaUris={uris} /></View>
+            <View style={styles.preview}><BestCutCanvas aspect={timeline.aspect}><PlaybackPreview frameStore={store} timeline={timeline} api={api} playing={playing} localMediaUris={uris} /></BestCutCanvas></View>
             <PlaybackTransport frameStore={store} total={total} fps={timeline.fps} playing={playing} onSeek={store.set} onPlaying={setPlaying} />
-            {plan ? <View style={styles.summary}><Text variant="bodyStrong">{t('bestCut.changed')}</Text><Text tone="secondary">{t('bestCut.summary', { pauses: plan.removedPauses, retakes: plan.removedRetakes, matched: plan.matchedLines })}</Text><Text variant="caption" tone="secondary">{t('bestCut.dropped', { n: plan.droppedClips })}</Text></View> : null}
+            {plan ? <View style={styles.summary}><Text variant="bodyStrong">{t('bestCut.changed')}</Text><Text tone="secondary">{t('bestCut.summary', { pauses: plan.removedPauses, retakes: plan.removedRetakes, matched: plan.matchedLines })}</Text><Text variant="caption" tone="secondary">{plan.droppedClips === 1 ? t('bestCut.droppedOne') : t('bestCut.dropped', { n: plan.droppedClips })}</Text></View> : null}
             {plan?.ranges.map((range, index) => <Pressable key={`${range.mediaId}-${range.start}`} accessibilityRole="button" accessibilityLabel={t('editorParity.reviewSection', { n: index + 1 })} onPress={() => { setView('after'); setPlaying(false); store.set(range.start); }} style={styles.section}>
                 <View style={styles.sectionNumber}><Text variant="caption" tone="accent">{index + 1}</Text></View><View style={styles.sectionCopy}><Text variant="bodyStrong">{t('editorParity.section', { n: index + 1 })}</Text><Text numberOfLines={3} tone="secondary">{range.label}</Text><Text variant="caption" tone="secondary">{(range.from / plan.fps).toFixed(2)}–{(range.to / plan.fps).toFixed(2)}</Text></View><Icon name="play" size={20} tint={colors.accent} />
             </Pressable>)}

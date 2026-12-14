@@ -1,3 +1,4 @@
+import { fittedCanvas } from '../src/components/editor/BestCutCanvas';
 import { OpeningComparison } from '../src/components/editor/OpeningComparison';
 import { act, type ReactElement } from 'react';
 import { readdirSync, readFileSync } from 'fs';
@@ -134,4 +135,10 @@ test('no editor sheet is left out of the reading test', () => {
     const inTheEditor = ['BestCutSheet.tsx', 'EditorAiEditSheet.tsx', 'EditorCanvasSheet.tsx', 'EditorClipAudioSheet.tsx', 'EditorFiltersSheet.tsx', 'EditorPolishSheet.tsx', 'EditorSpeechCutSheet.tsx', 'FullEditorScreen.tsx', 'LocalExportSheet.tsx'];
     const files = (path: string): string[] => readdirSync(path, { withFileTypes: true }).flatMap(entry => { const file = join(path, entry.name); return entry.isDirectory() ? files(file) : entry.name.endsWith('.tsx') && /<Modal\b/.test(readFileSync(file, 'utf8')) ? [entry.name] : []; });
     expect(files(join(__dirname, '../src/components/editor')).sort()).toEqual([...new Set([...inTheEditor, ...Object.values(places).map(place => place.file)])].sort());
+});
+
+test('letterboxes the whole composition inside both dimensions', () => {
+    expect(fittedCanvas(320, 180, '9:16')).toEqual({ width:101.25, height:180 });
+    expect(fittedCanvas(320, 180, '16:9')).toEqual({ width:320, height:180 });
+    expect(fittedCanvas(180, 320, '16:9')).toEqual({ width:180, height:101.25 });
 });

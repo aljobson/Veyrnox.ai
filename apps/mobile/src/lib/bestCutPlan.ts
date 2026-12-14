@@ -4,7 +4,7 @@ export const BEST_CUT_LANGUAGES = ['en', 'es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru
 /** Maximum admitted source duration. The generated edit remains capped at 60 seconds below. */
 export const BEST_CUT_SOURCE_MAX_SECONDS = 600;
 export type BestCutPreset = 'balanced' | 'vlog' | 'educational' | 'punchy' | 'steps';
-export type BestCutInput = { mediaId: string; analysis: SpeechAnalysis };
+export type BestCutInput = { comparisonBlocked?: boolean; mediaId: string; analysis: SpeechAnalysis };
 export type BestCutRange = { mediaId: string; from: number; to: number; start: number; label: string };
 export type BestCutWarningCode = 'output_limit_reached' | 'sections' | 'language';
 export type BestCutWarning = { code: BestCutWarningCode; parameters: Readonly<Record<string, unknown>> };
@@ -136,7 +136,7 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             if (!prev || u.quality > prev.quality || (u.quality === prev.quality && (preset === 'punchy' && u.end - u.start !== prev.end - prev.start ? u.end - u.start < prev.end - prev.start : u.index > prev.index))) winners.set(r, u);
         }
         chosen = [...winners.values()].sort((a, b) => a.index - b.index);
-        offer = !!compare && preset === 'balanced' && !script.trim() && chosen.length >= 2
+        offer = !!compare && !inputs.some(input => input.comparisonBlocked) && preset === 'balanced' && !script.trim() && chosen.length >= 2
             && chosen[0] === all[0] && chosen[1] === all[1] && root(1) === 1
             && !all.slice(2).some(u => root(u.index) < 2) && canCompareOpening(inputs[0].analysis);
         plan.removedRetakes = all.length - chosen.length;

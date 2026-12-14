@@ -785,7 +785,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </ScrollView> : null}
         <View testID="editor-workspace" style={[styles.editorWorkspace, advanced && budget.wideShort && styles.editorWorkspaceWide]}>
         <View style={[styles.previewArea, !advanced && styles.simplePreviewArea, !advanced && !panelOpen && styles.simpleFill, advanced && budget.wideShort && styles.previewAreaWide]}>
-            {bestCut.result ? <Action label={t('editorParity.reviewAiEdit')} onPress={bestCut.review} /> : null}
+            {bestCut.result ? <Action label={t('bestCut.result')} onPress={bestCut.review} /> : null}
             {bestCut.refund && bestCut.refund > 0 ? <Text style={styles.optionLabel}>{bestCut.refund === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: bestCut.refund })}</Text> : null}
             {advanced && budget.showPreviewHeading ? <View style={styles.previewHeading}>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>

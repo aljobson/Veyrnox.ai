@@ -194,7 +194,7 @@ describe('a refused source names its real reason', () => {
 });
 
 test.each(['fresh','cached','by-key'])('opening eligibility survives %s parsing without authorizing any trim', async path => {
-    for (const mode of ['clean','overlap','order','array','late','phrase']) {
+    for (const mode of ['clean','overlap','order','array','late','phrase','provider']) {
         const transcript = 'Welcome to my garden uh today. Welcome to my garden today we plant beans.';
         const chunks = transcript.split(' ').map((text, i) => {
             const start = i * .25 + (i < 6 ? .5 : 2);
@@ -206,6 +206,7 @@ test.each(['fresh','cached','by-key'])('opening eligibility survives %s parsing 
         if (mode === 'late') chunks[13].end = 10.001;
         const analysis = { version: 1, assetId: args().jobId, duration: 12, provider: 'fal-scribe-v2', transcript,
             timingQuality: mode === 'phrase' ? 'phrase' : 'word', language: 'en', chunks };
+        if (mode === 'provider') analysis.provider = ['fal-scribe-v2'] as never;
         const client = api(jest.fn().mockResolvedValue({ status: 'completed', analysis }));
         const outcome = path === 'by-key' ? await recoverSpeech(client, args().key, mockOwner)
             : await startSpeech(client, { ...args(), bestCut: true, cacheOnly: path === 'cached' });

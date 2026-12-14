@@ -21,6 +21,7 @@ type Options = {
     api: ApiClient; projectId: string; name: string;
     documentRef: Ref<ProjectDocument | null>; revisionRef: Ref<number>; dirtyRef: Ref<boolean>;
     baseline(head: DocumentHead): void; saved(doc: ProjectDocument): void; markDocument(doc: ProjectDocument, record?: boolean): DocumentCommitResult;
+    reconcileBackup?(base: ProjectDocument): DocumentCommitResult;
     mergeBackups(doc: ProjectDocument): ProjectDocument; problem: string | null; setProblem(message: string | null): void;
     onOwnerChange(): void; onCopy(id: string): void; clearDocument(): void; entryImport(): Promise<void>;
 };
@@ -116,7 +117,7 @@ export function useEditorSaveSync(options: Options) {
             if (!live() || sheet || replacing || restoreOp || gate !== 'open' || !current) return false;
             const merged = o().mergeBackups(current);
             if (documentIdentity(merged) === documentIdentity(current) || documentProblem(merged)) return false;
-            return o().markDocument(merged, false).status === 'accepted';
+            return (o().reconcileBackup?.(current) ?? o().markDocument(merged, false)).status === 'accepted';
         }
         async function fetchConflict(op: Operation) {
             if (!holds(op)) return;
@@ -138,7 +139,7 @@ export function useEditorSaveSync(options: Options) {
             if (current) {
                 const merged = o().mergeBackups(current);
                 if (documentIdentity(merged) !== identity()) {
-                    if (!documentProblem(merged)) { o().markDocument(merged, false); await flushDraft(); }
+                    if (!documentProblem(merged)) { (o().reconcileBackup?.(current) ?? o().markDocument(merged, false)); await flushDraft(); }
                 }
                 else if (o().dirtyRef.current) changed();
             }
@@ -622,6 +623,7 @@ export function useEditorSaveSync(options: Options) {
             get saveStatus() {
                 return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : !knownSaved() ? '' : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
+            get saveError() { return failure === null ? null : t(editorErrorKey(failure)); },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {
                 mounted = true; stopped = false;

@@ -39,9 +39,9 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     return <EditorTimeline {...props} frame={frame} />;
 }
 export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true,
-    nativeIdentity, onPreviewError }: Playback & {
+    nativeIdentity, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    onPreviewReady?: (ready: boolean) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
 }) {
     const frame = useEditorFrame(frameStore);
     const plan = editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES);
@@ -65,7 +65,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             importantForAccessibility={exactDisplay ? 'no-hide-descendants' : 'auto'}
             style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
-            {active.map(({ clip, media }) => <EditorMediaPreview onPreviewError={onPreviewError} key={clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
+            {active.map(({ clip, media }) => <EditorMediaPreview onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} key={clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
                 fps={timeline.fps} playing={playing} localUri={localMediaUris[media.id]} />)}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}

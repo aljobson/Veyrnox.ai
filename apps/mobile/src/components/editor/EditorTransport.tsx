@@ -1,5 +1,5 @@
 import { rawText } from '../../lib/i18n/translate';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, I18nManager, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { HEADER_MAX_FONT_SCALE, touchTarget } from '../../lib/a11y';
 import { formatTimecode, parseTimecode } from '../../lib/editorTimeline';
@@ -10,14 +10,14 @@ import { Text as StatusText } from '../ui/Text';
 import { styles } from './fullEditorStyles';
 
 type Props = {
-    focusPlay?: number; frame: number; total: number; fps: number; playing: boolean; simple?: boolean;
+    focusPlay?: () => boolean; frame: number; total: number; fps: number; playing: boolean; simple?: boolean;
     canUndo?: boolean; canRedo?: boolean;
     onSeek(frame: number): void; onPlaying(playing: boolean): void; onUndo?(): void; onRedo?(): void;
 };
 export function EditorTransport({ focusPlay, frame, total, fps, playing, simple = false, canUndo = false, canRedo = false, onSeek, onPlaying, onUndo, onRedo }: Props) {
-    const play = useRef<View>(null);
+    const play = useRef<ComponentRef<typeof Pressable>>(null);
     useEffect(() => {
-        if (!focusPlay) return;
+        if (!focusPlay?.()) return;
         const node = findNodeHandle(play.current);
         if (node) AccessibilityInfo.setAccessibilityFocus(node);
     }, [focusPlay]);

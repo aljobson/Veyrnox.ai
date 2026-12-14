@@ -112,6 +112,17 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         setProblem(null);
         return { status: 'accepted' };
     }, [mergeBackups]);
+    // Only the save coordinator may carry a still-current handle over its own metadata merge.
+    const reconcileBackup = useCallback((base: ProjectDocument) => {
+        if (documentRef.current !== base) return { status: 'not-live' } as const;
+        const entry = lastEntry.current;
+        const current = entry && entry.revision === editRevisionRef.current && entry.base === pastRef.current.at(-1);
+        const result = commitDocument(mergeBackups(base), false);
+        if (result.status === 'accepted' && current && entry.revision + 1 === editRevisionRef.current) {
+            entry.revision = editRevisionRef.current;
+        }
+        return result;
+    }, [commitDocument, mergeBackups]);
     const markDocument = useCallback((next: ProjectDocument, record = true, historyBase?: ProjectDocument) =>
         commitDocument(next, record, historyBase), [commitDocument]);
 
@@ -194,7 +205,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         } catch (error) { if (isAccountChanged(error)) syncRef.current?.accountChanged(); else if (token.valid()) setProblem(t('editorCore.lengthUnknown')); }
         finally { token.end(); }
     }, [api, jobId, cuts, markDocument]);
-    const sync = useEditorSaveSync({ api, projectId, name, documentRef, revisionRef, dirtyRef, baseline, saved, markDocument, mergeBackups, problem, setProblem, onOwnerChange, onCopy, entryImport,
+    const sync = useEditorSaveSync({ api, projectId, name, documentRef, revisionRef, dirtyRef, baseline, saved, markDocument, reconcileBackup, mergeBackups, problem, setProblem, onOwnerChange, onCopy, entryImport,
         clearDocument: () => { editRevisionRef.current++; documentRef.current = null; setDocument(null); setPlaying(false); },
     });
     syncRef.current = sync;

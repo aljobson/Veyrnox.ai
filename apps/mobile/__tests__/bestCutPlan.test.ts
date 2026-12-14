@@ -1,5 +1,5 @@
 import { buildBestCutPlanResult, buildBestCutPlan, bestCutTokens, validateBestCutPlan, BEST_CUT_LANGUAGES, type BestCutInput } from '../src/lib/bestCutPlan';
-import { bestCutCaptions } from '../src/lib/bestCutCaptions';
+import { bestCutCaptions, sameRetainedCaptions } from '../src/lib/bestCutCaptions';
 import { applyBestCut, bestCutBefore } from '../src/lib/applyBestCut';
 import { bestCutPrice } from '../src/lib/bestCutFlow';
 import { parseSmartCutAnalysis, type SpeechAnalysis } from '../src/lib/speechCut';
@@ -267,4 +267,17 @@ describe('Balanced opening retake', () => {
         a.analysis.chunks=a.analysis.chunks.slice(0,6); b.analysis.chunks=b.analysis.chunks.slice(6);
         expect(buildBestCutPlan([a,b])!.removedRetakes).toBe(0);
     });
+});
+
+test('the caption grouping boundary cannot silently change the rest of an edit', () => {
+    const inputs = [input('a', [['one two three four five six.',0], [Array(145).fill('word').join(' '), 4]], 58)];
+    const plan = buildBestCutPlan([input('a', [['hello there.',0]], 58)])!;
+    const second = { mediaId:'a', from:120, to:1740, start:90, label:'second' };
+    const both = { ...plan, ranges:[{mediaId:'a', from:0, to:90, start:0, label:'first'}, second] };
+    const short = { ...plan, ranges:[{...second, start:0}] };
+    const cues = bestCutCaptions(both, inputs,'t',0).items;
+    const alt = bestCutCaptions(short, inputs,'t',0).items;
+    expect(alt).toHaveLength(145);
+    expect(sameRetainedCaptions(cues, alt, 90)).toBe(false);
+    expect(sameRetainedCaptions(cues, cues.slice(3).map(c => ({ ...c, start:c.start-90 })),90)).toBe(true);
 });

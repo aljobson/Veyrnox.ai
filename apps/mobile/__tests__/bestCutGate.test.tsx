@@ -9,6 +9,11 @@ import { probeDuration } from '../src/lib/editorMediaDuration';
 import { t } from '../src/lib/i18n';
 void [ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View];
 const mockRun = jest.fn(), mockApply = jest.fn(), mockClose = jest.fn(), mockBuildPlanResult = jest.fn(), mockCopy = jest.fn();
+const mockNotify = jest.fn().mockResolvedValue('scheduled');
+jest.mock('expo-notifications', () => ({
+    requestPermissionsAsync: async () => ({ granted: true }),
+    scheduleNotificationAsync: (...args: unknown[]) => mockNotify(...args),
+}));
 const mockOpenBatch = jest.fn();
 const mockCreateProject = jest.fn(), mockGetDocument = jest.fn(), mockPutDocument = jest.fn(), mockFetchProject = jest.fn();
 let mockPick: (value: any) => void, mockTail = false;
@@ -42,6 +47,17 @@ jest.mock('../src/components/editor/BestCutSettings', () => ({
         accessibilityLabel: 'Use Spanish',
         onClick: () => onChange({ captions: true, language: 'es' }),
     }),
+}));
+let mockReady: (value: boolean) => void, mockFailure: () => void;
+jest.mock('../src/components/editor/BestCutCanvas', () => ({
+    BestCutCanvas: ({children}: any) => children, PreviewPosition: () => null,
+}));
+jest.mock('../src/components/editor/EditorPlayback', () => ({
+    PlaybackPreview: (props: any) => {
+        mockReady = props.onPreviewReady;
+        mockFailure = props.onPreviewError;
+        return null;
+    },
 }));
 let root: Root;
 const nodes = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onClick === 'function');
@@ -190,8 +206,9 @@ test('Best Cut sends the selected language to paid analysis without relabelling 
     expect(mockRun).toHaveBeenCalledTimes(1);
 });
 
-test.each(['both','shorter','close'])('opening preview waits for an explicit decision (%s)', async which => {
-    const plan = { fps:30, ranges:[], warnings:[], warningDetails:[], removedRetakes:0 };
+test.each(['both','shorter','close','error'])('opening preview waits for an explicit decision (%s)', async which => {
+    const plan = { fps:30, ranges:[{start:0},{start:60}], warnings:[], warningDetails:[], removedRetakes:0 };
+    mockRun.mockResolvedValueOnce({ inputs:[{mediaId:mockMedia.id,analysis:{language:'en'}}], silent:[], refunded:1 });
     mockBuildPlanResult.mockReturnValueOnce({ ok:true, plan, opening:{
         first:'First opening.', second:'Second opening.', plan:{ ...plan, removedRetakes:1 },
     } });
@@ -199,8 +216,28 @@ test.each(['both','shorter','close'])('opening preview waits for an explicit dec
     await run(false);
     expect(mockApply).not.toHaveBeenCalled();
     expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
+    expect(visible(t('bestCut.oneRefund'))).toBe(true);
+    expect(nodes(t('bestCut.second'))[0].props.accessibilityState.disabled).toBe(true);
+    const old = mockReady;
+    await act(async () => old(true));
     await press(t('bestCut.second'));
+    await act(async () => old(true));
+    expect(nodes(t('bestCut.applySecond'))[0].props.accessibilityState.disabled).toBe(true);
+    expect(visible(t('editor.loadingmediapreview'))).toBe(true);
+    expect(mockApply).not.toHaveBeenCalled();
+    if (which === 'error') {
+        const late = mockReady;
+        await act(async () => mockFailure());
+        await act(async () => late(true));
+        expect(visible(t('bestCut.secondUnavailable'))).toBe(true);
+        expect(visible(t('editor.loadingmediapreview'))).toBe(false);
+        expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
+        expect(mockApply).not.toHaveBeenCalled();
+        return;
+    }
     expect(visible(t('bestCut.skipped'))).toBe(true);
+    await act(async () => mockReady(true));
+    expect(visible(t('editor.loadingmediapreview'))).toBe(false);
     await press(t('editor.play'));
     await press(t('bestCut.both'));
     expect(nodes(t('editor.play'))).toHaveLength(1);
@@ -209,11 +246,29 @@ test.each(['both','shorter','close'])('opening preview waits for an explicit dec
         await press(t('bestCut.close'));
         expect(mockApply).not.toHaveBeenCalled();
     } else {
-        if (which === 'shorter') await press(t('bestCut.second'));
+        if (which === 'shorter') {
+            await act(async () => mockReady(true));
+            await press(t('bestCut.second'));
+            await act(async () => mockReady(true));
+        }
         await press(which === 'shorter' ? t('bestCut.applySecond') : t('bestCut.applyBoth'));
         expect(mockApply).toHaveBeenCalledTimes(1);
         expect(mockApply.mock.calls[0][0].plan.removedRetakes).toBe(which === 'shorter' ? 1 : 0);
     }
     expect(mockRun).toHaveBeenCalledTimes(1);
     expect(mockClose).toHaveBeenCalledTimes(1);
+});
+
+test('a ready request made during analysis notifies once at comparison without applying', async () => {
+    let resolve!: (result: unknown) => void;
+    const pending = new Promise(done => { resolve = done; });
+    mockRun.mockReturnValueOnce(pending);
+    const plan = { fps:30, ranges:[{start:0},{start:60}], warnings:[], warningDetails:[], removedRetakes:0 };
+    mockBuildPlanResult.mockReturnValueOnce({ok:true, plan, opening:{first:'First.',second:'Second.',plan}});
+    await run(false);
+    await press(t('editorParity.knowWhenReady'));
+    await act(async () => resolve({inputs:[{mediaId:mockMedia.id,analysis:{language:'en'}}],silent:[],refunded:0}));
+    expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+    expect(mockApply).not.toHaveBeenCalled();
 });

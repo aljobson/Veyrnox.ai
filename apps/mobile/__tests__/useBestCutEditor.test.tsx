@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from 'react-native';
 import { nearLimit } from './fixtures/editorNearLimit';
 import { documentProblem } from '../src/lib/editorDocumentGate';
 import { t } from '../src/lib/i18n';
@@ -140,9 +141,12 @@ test.each(['invalid', 'tooLarge'] as const)('Best Cut refuses a %s history base 
     } finally { await act(async () => root.unmount()); jest.useRealTimers(); }
 });
 
-test.each(['fresh','populated','later'])('dedicated Undo consumes only its own history entry (%s)', async mode => {
+test.each(['fresh','populated','later','backup'])('dedicated Undo consumes only its own history entry (%s)', async mode => {
     jest.useFakeTimers();
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    spoken.mockClear();
     const original = webSequenceV3();
+    const expected = webSequenceV3();
     const doc = envelope(mode === 'fresh' ? emptyTimeline() : original);
     mockRequest.mockImplementation(async (path: string) => path.endsWith('/document') ? { document: doc, revision: 1 } : { project: { name: 'Test' } });
     let session: ReturnType<typeof useFullEditorSession>, cut: ReturnType<typeof useBestCutEditor>;
@@ -161,6 +165,20 @@ test.each(['fresh','populated','later'])('dedicated Undo consumes only its own h
             expect(submit(value)).toEqual({ status: 'stale' });
         });
         const undo = cut!.result!.props.onUndo;
+        await act(async () => cut.result!.props.onBack());
+        await act(async () => cut.review());
+        expect(spoken.mock.calls.filter(([line]) => line.includes(t('editorParity.aiEditApplied')))).toEqual([
+            [t('editorParity.aiEditApplied') + '. ' + t('bestCut.refunded', { n: 5 })],
+        ]);
+        if (mode === 'backup') {
+            const token = session!.undoToken();
+            const source = { projectId: doc.project_id, assetId:'22222222-2222-4222-8222-222222222222' };
+            await act(async () => { session.applyBackup('m',source); });
+            expect(session!.undoToken()).toBe(token);
+            expect(cut!.result).not.toBeNull();
+            expect((session!.currentDocument()!.timeline as typeof original).media.m.assetSource).toEqual(source);
+            expected.media.m = { ...expected.media.m, assetSource:source };
+        }
         if (mode === 'later') {
             await act(async () => { session.markDocument({ ...session.currentDocument()!, brief: 'Later' }); });
             expect(cut!.result).toBeNull();
@@ -173,8 +191,10 @@ test.each(['fresh','populated','later'])('dedicated Undo consumes only its own h
             expect(session!.history.canUndo).toBe(true);
         } else {
             expect(session!.getEditRevision()).toBe(revision + 1);
-            expect(session!.currentDocument()).toEqual(envelope(original));
+            expect(session!.currentDocument()).toEqual(envelope(expected));
+            expect(cut!.focusPlay()).toBe(true);
+            expect(cut!.focusPlay()).toBe(false);
             expect(cut!.refund).toBe(5);
         }
-    } finally { await act(async () => root.unmount()); jest.useRealTimers(); }
+    } finally { spoken.mockRestore(); await act(async () => root.unmount()); jest.useRealTimers(); }
 });
