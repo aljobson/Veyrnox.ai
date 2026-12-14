@@ -7,28 +7,42 @@ import { sliderValue, stepValue } from './sliderMath';
 export type SliderProps = {
     label: string; value: number; min: number; max: number; step: number; snaps?: number[];
     format(value: number): string; disabled?: boolean; onChange(value: number): void;
+    /**
+     * Set this inside a pop-up sheet (`Modal`). The sheet itself takes every touch when the finger goes down, and React
+     * Native then never asks a view inside it again, so there the slider must take the touch at the start.
+     */
+    inModal?: boolean;
 };
+/** In a sheet, the sideways distance in points before a touch counts as a drag. A tap or an up and down move changes nothing. */
+const DRAG_START = 2;
 export function Slider(props: SliderProps) {
     const { label, value, min, max, step, format, onChange } = props;
     const disabled = !!props.disabled || min >= max;
     const [live, setLive] = useState(value);
     const current = useRef(props); current.current = { ...props, disabled };
-    const width = useRef(0), dragged = useRef(value), origin = useRef(0), active = useRef(false), lastDx = useRef(0);
+    const width = useRef(0), dragged = useRef(value), origin = useRef(0), active = useRef(false), lastDx = useRef(0), touchX = useRef(0);
     useEffect(() => { if (!active.current) { setLive(value); dragged.current = value; } }, [value]);
+    const startDrag = (locationX: number, dx: number) => {
+        const p = current.current;
+        active.current = true; lastDx.current = dx; origin.current = locationX - dx;
+        dragged.current = sliderValue(locationX, width.current, p.min, p.max, p.step, p.snaps, p.step / 2, { value: p.value, delta: dx });
+        setLive(dragged.current);
+    };
     const [responder] = useState(() => PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponder: () => !!current.current.inModal && !current.current.disabled,
         onMoveShouldSetPanResponder: (_, gesture) => !current.current.disabled && Math.abs(gesture.dx) > Math.abs(gesture.dy),
         onPanResponderGrant: (event, gesture) => {
-            const p = current.current;
-            if (p.disabled) return;
-            active.current = true; lastDx.current = gesture.dx; origin.current = event.nativeEvent.locationX - gesture.dx;
-            dragged.current = sliderValue(event.nativeEvent.locationX, width.current, p.min, p.max, p.step, p.snaps, p.step / 2,
-                { value: p.value, delta: gesture.dx });
-            setLive(dragged.current);
+            if (current.current.disabled) return;
+            if (current.current.inModal) { active.current = false; touchX.current = event.nativeEvent.locationX; }
+            else startDrag(event.nativeEvent.locationX, gesture.dx);
         },
         onPanResponderMove: (_, gesture) => {
             const p = current.current;
-            if (!active.current || p.disabled) return;
+            if (p.disabled) return;
+            if (!active.current) {
+                if (p.inModal && Math.abs(gesture.dx) >= DRAG_START && Math.abs(gesture.dx) > Math.abs(gesture.dy)) startDrag(touchX.current + gesture.dx, gesture.dx);
+                return;
+            }
             dragged.current = sliderValue(origin.current + gesture.dx, width.current, p.min, p.max, p.step, p.snaps, p.step / 2,
                 { value: dragged.current, delta: gesture.dx - lastDx.current });
             lastDx.current = gesture.dx; setLive(dragged.current);
