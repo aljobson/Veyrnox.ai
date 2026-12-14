@@ -76,20 +76,29 @@ export function BeatArrangement({ doc, apply, selectCurrentPattern, editTrackId,
         pendingRevealTrackId.current = null;
         onRevealLane(null);
     }, [onRevealLane]);
+    // The selected part, its track and its pattern change together, so the next edit lands on the part that is shown.
+    const activate = ({ region, track, pattern }: { region: BeatRegionDoc; track: BeatTrackDoc; pattern: PatternSlot }) => {
+        setSelectedId(region.id); onEditTrackChange(track.id);
+        if (!disabled && region.pattern && region.pattern !== pattern) selectCurrentPattern(region.pattern);
+    };
     const choose = (region: BeatRegionDoc, track: BeatTrackDoc) => {
         if (navigationDisabled) return;
-        setSelectedId(region.id); onEditTrackChange(track.id);
-        if (!disabled && region.pattern && region.pattern !== doc.currentPattern) selectCurrentPattern(region.pattern);
+        activate({ region, track, pattern: doc.currentPattern });
         announce(regionLabel(doc, track, region));
     };
     const runAction = (action: RegionAction) => {
-        let copyId: string | null = null;
+        const copied: { region: BeatRegionDoc; track: BeatTrackDoc; pattern: PatternSlot }[] = [];
         const changed = apply(d => {
             const next = action.operation(d);
-            if (action.name === 'duplicate') copyId = addedRegionId(d, next);
+            const copyId = action.name === 'duplicate' ? addedRegionId(d, next) : null;
+            for (const track of next.tracks) for (const region of track.regions) {
+                if (region.id === copyId) copied.push({ region, track, pattern: next.currentPattern });
+            }
             return next;
         }, action.label);
-        if (changed && copyId) setSelectedId(copyId);
+        if (!changed || !copied[0]) return;
+        activate(copied[0]);
+        announce(action.label); // Choosing another pattern clears the message of the action.
     };
     const setPosition = (value: number) => { if (!navigationDisabled) onLocatorChange(clampLocator(value, end)); };
     const chooseSearchResult = useCallback((result: ClipSearchResult) => {
