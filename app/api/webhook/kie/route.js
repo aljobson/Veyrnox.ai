@@ -7,6 +7,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { errorReason } from '../../../../lib/logReasons.js';
 import { verifyCallback, callbackTaskId, fetchTask } from '../../../../packages/adapters/kie.js';
 import { envConfig } from '../../../../packages/db/supabase-client.js';
 import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../../../packages/adapters/r2.js';
@@ -66,7 +67,7 @@ async function handler(req) {
         const result = await completeJob({ source: SOURCE, job, providerJobId: taskId, outcome, ext, cfg });
         return NextResponse.json(result.body, { status: result.status });
     } catch (err) {
-        console.error('[kie-webhook] completion failed:', err);
+        console.error('[kie-webhook] completion failed:', taskId, errorReason(err));
         return NextResponse.json({ error: 'internal' }, { status: 500 });
     }
 }

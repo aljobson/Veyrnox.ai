@@ -7,6 +7,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { errorReason } from '../../../../lib/logReasons.js';
 import { verifyWebhook, fetchVideo, contentUrl } from '../../../../packages/adapters/openrouter.js';
 import { envConfig } from '../../../../packages/db/supabase-client.js';
 import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../../../packages/adapters/r2.js';
@@ -56,7 +57,7 @@ async function handler(req) {
         });
         return NextResponse.json(result.body, { status: result.status });
     } catch (err) {
-        console.error('[openrouter-webhook] completion failed:', err);
+        console.error('[openrouter-webhook] completion failed:', videoId, errorReason(err));
         return NextResponse.json({ error: 'internal' }, { status: 500 });
     }
 }
