@@ -29,7 +29,7 @@ import { SkillsPanel } from './SkillsPanel';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { StudioDraftCards } from './StudioDraftCards';
 import { useCatalog } from '../../_lib/useCatalog';
-import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, parseStudioDrafts, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
+import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, hasBlockWithoutCard, parseStudioDrafts, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
 import { canFinishOddlingLaunch, oddlingCanonInstructions, oddlingHandoffName, oddlingThreadPromptMatches, readOddlingChatHandoff, readOddlingThreadContext, removeOddlingChatHandoff, removeOddlingThreadContext, writeOddlingThreadContext } from '../../_lib/oddlingChatHandoff';
 import { ChatText } from './ChatText';
 import { SettingsPanel } from './SettingsPanel';
@@ -99,12 +99,15 @@ function Footer({ m, models, starred, onStar, onMusicReturn }) {
 }
 
 // The reply's words without its Studio block: the card under it stands for that. While only the block is arriving, the reply is still being
-// written. A finished reply with no words and no card says so in one line.
-function ReplyBody({ m, models, thinking }) {
+// written. A finished reply with no words and no card says so in one line, unless the cards' own line already points to Create.
+function ReplyBody({ m, models, thinking, hasNoCardLine }) {
   const { t } = useI18n();
   const shown = replyText(m.content, models, !isLive(m));
   if (shown.trim()) return <ChatText text={shown} />;
-  if (m.content && !isLive(m) && !parseStudioDrafts(m.content, models).length) return <p className="text-vx-fg-muted">{t('app.chat.workspace.noText')}</p>;
+  if (m.content && !isLive(m) && !parseStudioDrafts(m.content, models).length) {
+    if (hasNoCardLine && hasBlockWithoutCard(m.content, models)) return null;
+    return <p className="text-vx-fg-muted">{t('app.chat.workspace.noText')}</p>;
+  }
   return !m.content || m.status === 'streaming' ? thinking : null;
 }
 
@@ -627,9 +630,9 @@ export function ChatWorkspace() {
                       )}
                     </>
                   )
-                    : <div><ReplyBody m={m} models={oddlingCanonBlocked ? [] : studioModels} thinking={<p role="status" className="text-vx-fg-muted"><span aria-hidden="true" className="me-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent align-middle" />{m.status === 'saving' ? t("app.chat.workspace.stopping") : m.status === 'lost' ? t("app.chat.workspace.connectionChecking") : helperCopy(t, locale, researchProgressLabel(progress)) || t("app.chat.settings.thinking")}</p>} /></div>}
+                    : <div><ReplyBody m={m} models={oddlingCanonBlocked ? [] : studioModels} hasNoCardLine={!oddlingCanonBlocked} thinking={<p role="status" className="text-vx-fg-muted"><span aria-hidden="true" className="me-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent align-middle" />{m.status === 'saving' ? t("app.chat.workspace.stopping") : m.status === 'lost' ? t("app.chat.workspace.connectionChecking") : helperCopy(t, locale, researchProgressLabel(progress)) || t("app.chat.settings.thinking")}</p>} /></div>}
                   {(m.status === 'saving' || m.status === 'lost') && m.content && <p role="status" className="mt-2 font-vx-mono text-xs text-vx-fg-muted">{m.status === 'saving' ? t("app.chat.workspace.savingStopped") : t("app.chat.workspace.connectionLost")}</p>}
-                  {m.role === 'assistant' && !isLive(m) && !oddlingCanonBlocked && <StudioDraftCards text={m.content} models={studioModels} oddlingHandoff={oddlingContext} />}
+                  {m.role === 'assistant' && !isLive(m) && !oddlingCanonBlocked && <StudioDraftCards text={m.content} models={studioModels} loading={studioLoading} oddlingHandoff={oddlingContext} />}
                   {m.role === 'assistant' && !isLive(m) && <Footer m={m} models={oddlingCanonBlocked ? [] : studioModels} starred={stars.includes(m.id)} onStar={() => star(m.id)} onMusicReturn={musicHandoff && (musicHandoff.mode === 'selection' ? parseMusicLyricReplacementReply(m.content) : parseMusicLyricAssistantReply(m.content)) ? () => returnLyricsToMusic(m.content) : null} />}
                 </div>
               </article>

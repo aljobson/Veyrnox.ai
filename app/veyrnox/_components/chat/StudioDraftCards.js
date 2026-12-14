@@ -3,9 +3,10 @@ import { tOr, pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../../components/I18nProvider';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { parseStudioDrafts } from '../../_lib/studioSkills';
+import { hasBlockWithoutCard, parseStudioDrafts } from '../../_lib/studioSkills';
 import { stageChatStudioDraft } from '../../_lib/chatStudioDraft';
 import { CopyButton } from '../CopyButton';
 
@@ -15,14 +16,21 @@ import { CopyButton } from '../CopyButton';
  * An Open in Studio card for each Studio draft in an assistant reply (ADR-0073). A draft is checked against the live catalog
  * first, so only a model the Studio sells can be offered, and its price is the catalog's. Opening it fills the Studio's prompt
  * through the same sessionStorage hand-off the landing page uses; nothing is charged until the person presses Generate there.
+ * A draft that gets no card leaves one line with the way to Create. It waits for the list of models, which can still bring the card.
  */
-export function StudioDraftCards({ text, models, oddlingHandoff = null }) {
+export function StudioDraftCards({ text, models, loading = false, oddlingHandoff = null }) {
   const { t, locale } = useI18n();
   const credits = count => t(pluralKey(t, locale, 'app.chat.price', count), { count: locale === 'en' ? count : count.toLocaleString(localeTag(locale)) });
   const router = useRouter();
   const [failedDraft, setFailedDraft] = useState(-1);
   const drafts = parseStudioDrafts(text, models);
-  if (drafts.length === 0) return null;
+  const noCard = !loading && hasBlockWithoutCard(text, models) && (
+    <p className="mt-3 text-sm text-vx-fg-muted">
+      {t('app.chat.drafts.noCard')}{' '}
+      <Link href="/app/create" className="inline-block font-semibold text-vx-fg underline">{t('public.vey.action.open_create')}</Link>
+    </p>
+  );
+  if (drafts.length === 0) return noCard || null;
   const open = (d, index) => {
     const destination = stageChatStudioDraft(window.sessionStorage, d, oddlingHandoff);
     if (!destination) { setFailedDraft(index); return; }
@@ -30,6 +38,7 @@ export function StudioDraftCards({ text, models, oddlingHandoff = null }) {
     router.push(destination);
   };
   return (
+    <>
     <ul className="mt-3 grid grid-cols-1 gap-2" aria-label={t("app.chat.drafts.label")}>
       {drafts.map((d, i) => (
         <li key={`${d.model}-${i}`} className="flex flex-col gap-2 rounded-xl border border-vx-border bg-vx-panel p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -50,5 +59,7 @@ export function StudioDraftCards({ text, models, oddlingHandoff = null }) {
         </li>
       ))}
     </ul>
+    {noCard}
+    </>
   );
 }

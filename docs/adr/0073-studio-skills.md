@@ -68,6 +68,7 @@ Seven Film assistants now follow setup, studio-init, film-breakdown, reference-b
 - **A cut or broken block**: it gets no card, so a finished reply shows the words that are left in it, or one plain line when there are none.
   Only the place of a removed block is tidied; other text and code blocks stay as written.
 - **A block with no card**: when its model is not for sale or is not known, the finished reply shows the block's prompt as plain text, also when the
-  reply has other words.
+  reply has other words. Under it, one fixed line says that no card could be made and links to Create. It shows for every block that gets no
+  card, broken ones included, but not while the reply arrives, while the list of models loads, or when an Oddling chat is blocked.
 - **On screen**: the website shows the card without the raw block, also while the reply is arriving. Decision points 2 and 3 are unchanged: the app
   checks the block again, the price is the catalog's, and nothing starts or is charged before the person confirms in Create.

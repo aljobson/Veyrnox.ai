@@ -397,3 +397,12 @@ function promptWithoutCard([block, body], models) {
 export function replyText(text, models, finished) {
   return withoutStudioBlocks(text, finished, models);
 }
+
+/**
+ * A reply that tried to give a card and could not: a Studio block whose model is unknown or closed, that is cut or broken, or that is one
+ * too many. Asked only of a finished reply, where the screen then points to Create. An opening line cut before "```stu" may be any code.
+ */
+export function hasBlockWithoutCard(text, models) {
+  if (typeof text !== 'string' || !text.includes('```stu')) return false;
+  return [...text.matchAll(BLOCK)].length > parseStudioDrafts(text, models).length || /(?:^|\n)```stu(?:di?)?$/.test(text);
+}
