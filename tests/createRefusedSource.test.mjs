@@ -52,6 +52,14 @@ test('the refusal belongs to the exact files, model and frame that were sent', (
   for (const change of [{ sources: { image: { assetId: 'one' } } }, { modelId: 'b' }, { frame: '1:1' }]) assert.equal(readiness.refusedSources(error, { ...sent, ...change }), false);
   assert.equal(readiness.refusedSources({ code: 'source_aspect_out_of_range' }, sent), false, 'an error from before the request');
   assert.equal(readiness.refusedSources(null, sent), false);
+  const state = readFileSync(new URL('../app/veyrnox/app/create/useCreateState.js', import.meta.url), 'utf8');
+  const stamp = new Function('setError', 'sources', 'modelId', 'frame', `return ${state.match(/const setSubmitError = (.+);/)[1]}`);
+  const shown = [];
+  const keep = stamp((next) => shown.push(next), sources, 'a', '');
+  keep({ code: 'source_aspect_out_of_range' }); keep(null);
+  assert.equal(readiness.refusedSources(shown[0], sent), true, 'a refused press records what it sent');
+  assert.equal(shown[1], null, 'a new press still clears the last refusal');
+  assert.match(state, /useCreateSubmit\(\{[^}]*setError: setSubmitError/);
 });
 
 test('a refused file keeps the journey on Inputs, and an empty slot is asked for first', () => {

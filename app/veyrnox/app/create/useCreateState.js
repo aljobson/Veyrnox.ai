@@ -275,7 +275,7 @@ export function useCreateState() {
   if (exposed !== proofExposure) setProofExposure(exposed);
   const strictOwnerProofSources = hasOwnerProofExposure(exposed, modelId, accountEpoch);
   const unsupportedSource = strictOwnerProofSources && !model?.media?.image;
-  const sourceRefused = refusedSources(error, { sources, modelId, frame });
+  const sourceRefused = !unsupportedSource && refusedSources(error, { sources, modelId, frame });
   const sourceFit = useSourceFit(media, sources);
   // A private template (ADR-0351 amendment 23) has a placeholder where its prompt was; Edit prompt reads the whole template for the signed-in caller.
   const hydrateTemplate = useCallback((full) => {
@@ -400,10 +400,12 @@ export function useCreateState() {
     return text;
   }
 
+  // A refusal keeps what this press sent, so the form knows when the same files are still in it.
+  const setSubmitError = (next) => setError(next && { ...next, sent: { sources, modelId, frame } });
   const { onSubmit, cancel, continueWithGeneratedSound } = useCreateSubmit({
     setBalance, prompt, fidelity, photoContract, templateImageCount, sources, setAttachNotice, t, cinemaOn, characterOn,
-    modelId, frame, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
-    unsupportedSource, setError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
+    modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
+    unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
     duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
