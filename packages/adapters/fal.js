@@ -57,7 +57,7 @@ export function buildPayload(job, { faceIdentity = false } = {}) {
  * @param {string} cfg.falKey            FAL_KEY (Backend secret)
  * @param {string} cfg.webhookBaseUrl    Our host + /api/webhook/fal (public)
  * @param {number} [cfg.timeoutMs=15000] submit timeout
- * @param {boolean} [cfg.sanitisedSubmission=false] suppress upstream bodies and exception messages
+ * @param {boolean} [cfg.sanitisedSubmission=false] keep upstream bodies and exception messages out of the returned `error`
  * @param {typeof fetch} [fetchImpl=fetch] Internal transport injection for isolated exercises.
  * @returns {Promise<{ok: boolean, outcome: 'accepted'|'rejected'|'unknown', providerJobId?: string, statusUrl?: string, error?: string}>}
  */
@@ -111,14 +111,15 @@ export async function submitJob(job, cfg, fetchImpl = fetch) {
             });
         } catch (err) {
             const msg = err && err.message;
-            console.error('fal submit transport error:', cfg.sanitisedSubmission ? 'transport_failed' : msg);
+            // Log lines name our own job and a fixed reason only: never the exception or fal's reply.
+            console.error('fal submit transport error:', job.job_id, endpoint, err?.name === 'AbortError' ? 'provider_timeout' : 'provider_unreachable');
             return { ok: false, outcome: 'unknown', error: cfg.sanitisedSubmission ? 'transport_failed' : `transport: ${msg}` };
         }
 
         if (!res.ok) {
             const bytes = await readBoundedBody(res.body, 128 * 1024, controller.signal).catch(() => null);
             const text = bytes ? new TextDecoder().decode(bytes) : '';
-            console.error('fal submit non-ok:', res.status, cfg.sanitisedSubmission ? 'upstream_error' : text.slice(0, 200));
+            console.error('fal submit non-ok:', job.job_id, endpoint, res.status, 'upstream_error');
             // A timeout or server error can follow acceptance of the request.
             const outcome = res.status >= 400 && res.status < 500 && res.status !== 408 ? 'rejected' : 'unknown';
             return { ok: false, outcome, error: cfg.sanitisedSubmission ? 'upstream_error' : `fal ${res.status}: ${text.slice(0, 200)}` };
@@ -129,12 +130,12 @@ export async function submitJob(job, cfg, fetchImpl = fetch) {
             const bytes = await readBoundedBody(res.body, 128 * 1024, controller.signal);
             data = JSON.parse(new TextDecoder().decode(bytes));
         } catch {
-            console.error('fal submit returned non-JSON');
+            console.error('fal submit returned non-JSON:', job.job_id, endpoint);
             return { ok: false, outcome: 'unknown', error: 'fal returned non-JSON' };
         }
         const providerJobId = data?.request_id || data?.id;
         if (typeof providerJobId !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(providerJobId)) {
-            console.error('fal submit missing request_id');
+            console.error('fal submit missing request_id:', job.job_id, endpoint);
             return { ok: false, outcome: 'unknown', error: 'fal did not return request_id' };
         }
         return { ok: true, outcome: 'accepted', providerJobId, statusUrl: data.status_url };

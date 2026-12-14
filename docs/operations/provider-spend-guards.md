@@ -62,6 +62,18 @@ The dispatch alerts `crun.dispatch_evidence_alert` (songs) and
 next to their `outcome`. There, `submission_not_recorded` means that the answer
 in `outcome` was clear and only our own record of it failed.
 
+### Refused submits and failed tasks
+
+The other supplier log lines follow the same rule: our job id, a status and a
+fixed reason, never the supplier's text.
+
+| Log line | What it holds |
+| --- | --- |
+| `[generations] provider submit failed:` | Supplier, job id, then `reason_code`, `http_status` and `body_code`. `provider_refused` means a refusal with a status and no typed reason. `inputs_invalid:<field>` and similar codes are our own checks: nothing was sent |
+| `fal submit non-ok:` and `fal submit transport error:` | Job id, fal endpoint, then the HTTP status or `provider_timeout` / `provider_unreachable` |
+| `[<supplier>-webhook] provider failure` | Job id, supplier task id and the supplier's failure code. For the message itself, open that task in the supplier's dashboard |
+| `[<supplier>-webhook] ... re-read failed` | Job id, supplier task id, then the same three values as the first line |
+
 ### Settle rule
 
 Check the supplier dashboard first. For Crun, use the Logs page in its
