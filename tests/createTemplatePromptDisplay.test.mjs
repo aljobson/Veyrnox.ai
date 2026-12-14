@@ -73,7 +73,7 @@ test('video templates are hidden on every web surface; image and audio templates
     ['app/veyrnox/_components/chat/ChatWorkspace.js', /templateTextHidden \? <TemplatePromptReady/],
     ['app/veyrnox/_lib/useTemplateGenerate.js', /jobHistoryLabels\(preset, prompt\)/],
     ['apps/mobile/src/app/(app)/templates/[id].tsx', /promptHidden \? <TemplatePromptReady/],
-    ['apps/mobile/src/app/(app)/create/[modelId].tsx', /templatePromptHidden \? <TemplatePromptReady/],
+    ['apps/mobile/src/components/create/CreateForm.tsx', /templatePromptHidden \? <TemplatePromptReady/],
     ['apps/mobile/src/components/JobProvenance.tsx', /isUneditedVideoTemplateRun/],
   ]) assert.match(readFileSync(file, 'utf8'), pattern, file);
 });

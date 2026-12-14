@@ -34,7 +34,7 @@ function sourceMessage(error: unknown): string {
     return t('musicSources.error');
 }
 
-export function MusicOwnedSourcesCard({ api }: { readonly api: ApiClient }) {
+export function MusicOwnedSourcesCard({ api, title = t('musicSources.title') }: { readonly api: ApiClient; readonly title?: string }) {
     const s = useThemedStyles(sheets);
     const mounted = useRef(true), controller = useRef<AbortController | null>(null);
     const fileRef = useRef<MusicOwnedSourceFile | null>(null);
@@ -122,13 +122,13 @@ export function MusicOwnedSourcesCard({ api }: { readonly api: ApiClient }) {
     }
 
     if (!open) return <View style={s.card}>
-        <Text variant="title3" accessibilityRole="header">{t('musicSources.title')}</Text>
+        <Text variant="title3" accessibilityRole="header">{title}</Text>
         <Text>{t('musicSources.body')}</Text>
         <Button variant="secondary" label={t('musicSources.open')} onPress={() => { setOpen(true); void load(); }} />
     </View>;
 
     return <View style={s.card}>
-        <Text variant="title3" accessibilityRole="header">{t('musicSources.title')}</Text>
+        <Text variant="title3" accessibilityRole="header">{title}</Text>
         <Text>{t('musicSources.limits')}</Text>
         <Button variant="secondary" label={t('musicSources.close')} onPress={() => setOpen(false)} disabled={Boolean(busy)} />
         <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: rights }}

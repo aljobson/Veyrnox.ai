@@ -7,6 +7,7 @@ import { t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { submittedHref, submittedRequests } from '../src/lib/submittedRequests';
+import { isCreateButton } from './fixtures/createButton';
 jest.setTimeout(20000);
 const mockRun = jest.fn();
 let mockParams: Record<string, string>;
@@ -27,7 +28,7 @@ void [RN.View, RN.Text, RN.TextInput, RN.Pressable, RN.Switch];
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 let root: Root;
 const render = async () => act(async () => root.render(<Create />));
-const generate = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+const generate = () => root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
 beforeEach(async () => {
     resetCacheUser(); const storage = createMemoryStorage(); await bindCacheUser('m3c-owner', createCache(storage), storage, createMemoryStorage());
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();

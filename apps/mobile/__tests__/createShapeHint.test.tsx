@@ -12,13 +12,14 @@ const api = { request } as unknown as ApiClient;
 const old = { job_id: 'old', state: 'succeeded', has_asset: true, video_width: 1080, video_height: 1920, shape_ambiguous: false };
 const latest = { ...old, job_id: 'new', video_width: 1920, video_height: 1080 };
 const button = () => root.container.queryAll(node => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === rawText(t('videoShape.match', { shape: `${t('videoShape.portrait')} 9:16` })));
+const onChange = jest.fn();
 async function render(finished = false, video = true) {
     await act(async () => root.render(<SmartCutShapeSession key={mockOwner}>
-        <SmartCutShapeHint api={api} video={video} options={['16:9', '9:16']} value="16:9" onChange={() => {}} />
+        <SmartCutShapeHint api={api} video={video} options={['16:9', '9:16']} value="16:9" onChange={onChange} />
         {finished ? <FinishedShapeWarning api={api} id="new" requested={null} /> : null}
     </SmartCutShapeSession>));
 }
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; mockOwner = 'owner'; request.mockReset(); root = createRoot(); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; mockOwner = 'owner'; request.mockReset(); onChange.mockReset(); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); });
 test('completion refresh waits for measurement, bypasses the mounted cache once, and updates the hint', async () => {
     let finish!: () => void, measured = false;
@@ -32,6 +33,12 @@ test('completion refresh waits for measurement, bypasses the mounted cache once,
     await act(async () => finish());
     expect(button()).toHaveLength(0); expect(request).toHaveBeenCalledTimes(3);
     await render(true); expect(request).toHaveBeenCalledTimes(3);
+});
+test('one tap on the button takes the shape of the videos before it', async () => {
+    request.mockResolvedValue({ jobs: [old] });
+    await render(); expect(onChange).not.toHaveBeenCalled();
+    await act(async () => button()[0].props.onClick({ nativeEvent: {} }));
+    expect(onChange.mock.calls).toEqual([['9:16']]);
 });
 test('an unreadable completion keeps the old hint and does not retry', async () => {
     request.mockImplementation(async (path: string) => path.endsWith('/shapes') ? { shapes: [] } : { jobs: [old] });

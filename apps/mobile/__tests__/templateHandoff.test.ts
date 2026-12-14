@@ -94,7 +94,7 @@ describe('a template tap from the feed', () => {
 });
 
 describe('where it shows on Create', () => {
-    const screen = read('app', '(app)', 'create', '[modelId].tsx');
+    const screen = read('components', 'create', 'CreateForm.tsx');
 
     test('Create reads the template, opens in its nearest shape and shows the banner and the photo hint', () => {
         expect(screen).toContain('activeTemplate(');

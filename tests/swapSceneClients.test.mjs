@@ -72,7 +72,7 @@ test('mobile wire request carries swap and omits a duration for the scene handof
   assert.equal(wire.swap, scenes[0].id); assert.equal(wire.inputs.duration_seconds, undefined);
 });
 test('Create wiring binds route changes, readiness and pending request identity to the scene', () => {
-  const web = readCreateSource(), phone = read('apps/mobile/src/app/(app)/create/[modelId].tsx');
+  const web = readCreateSource(), phone = read('apps/mobile/src/components/create/CreateForm.tsx');
   assert.match(web, /const formIdentity = useMemo\([^\n]+\[swapId,/);
   assert.match(web, /swap: run.swap/); assert.match(web, /templateImageCount !== swap.scene.people/);
   assert.match(web, /duration_seconds: !model.swap/); assert.match(web, /<SwapSceneEntry onChange=\{setSwap\} accountEpoch=\{accountEpoch\}/);

@@ -3762,12 +3762,6 @@
     "ratio": 1.62
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Свой вариант",
-    "ratio": 2
-  },
-  {
     "id": "music.draft.saved",
     "english": "Saved",
     "translation": "Сохранено",
@@ -5608,5 +5602,29 @@
     "english": "Image motion",
     "translation": "Анимация изображения",
     "ratio": 1.67
+  },
+  {
+    "id": "app.create.fixedOutput",
+    "english": "FIXED OUTPUT",
+    "translation": "ФИКСИРОВАННЫЙ РЕЗУЛЬТАТ",
+    "ratio": 1.92
+  },
+  {
+    "id": "public.library.image",
+    "english": "image",
+    "translation": "изображение",
+    "ratio": 2.2
+  },
+  {
+    "id": "app.create.action.transform",
+    "english": "Transform image",
+    "translation": "Преобразовать изображение",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.suno.describeVocalControls",
+    "english": "For a title or exact duration with vocals, use Lyrics.",
+    "translation": "Чтобы задать название или точную длительность песни с вокалом, используйте вкладку «Текст».",
+    "ratio": 1.69
   }
 ]

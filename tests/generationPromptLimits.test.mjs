@@ -122,7 +122,7 @@ test('web, API, MCP and mobile boundaries all reference the shared 30,000 contra
   const validation = readFileSync('lib/generationInputValidation.js', 'utf8');
   const mcp = readFileSync('lib/veyrnoxMcp.js', 'utf8');
   const mobile = readFileSync('apps/mobile/src/lib/promptLimits.ts', 'utf8');
-  const mobileCreate = readFileSync('apps/mobile/src/app/(app)/create/[modelId].tsx', 'utf8');
+  const mobileCreate = readFileSync('apps/mobile/src/components/create/CreateForm.tsx', 'utf8');
   const mobileTemplate = readFileSync('apps/mobile/src/app/(app)/templates/[id].tsx', 'utf8');
   const mobileMake = readFileSync('apps/mobile/src/components/chat/MakePanel.tsx', 'utf8');
   const mobileChat = readFileSync('apps/mobile/src/app/(app)/chat/[id].tsx', 'utf8');

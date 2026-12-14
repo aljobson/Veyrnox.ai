@@ -12,7 +12,7 @@ import { capabilityFor, publicCapabilities } from '../lib/modelCapabilities.js';
 const contract = PRESETS.map(p => templateContract(p.id)).find(c => c?.class === 'bound' && c.slotCount === 3);
 const dormant = contract ? false : 'no multi-photo bound contract: none has a people-safe model (ADR-0309 amendment 2)';
 const preset = contract && PRESETS.find(p => p.id === contract.id);
-const paths = ['app/veyrnox/_components/UseTemplate.js', 'app/veyrnox/app/create/page.js', 'apps/mobile/src/app/(app)/templates/[id].tsx', 'apps/mobile/src/app/(app)/create/[modelId].tsx'];
+const paths = ['app/veyrnox/_components/UseTemplate.js', 'app/veyrnox/app/create/page.js', 'apps/mobile/src/app/(app)/templates/[id].tsx', 'apps/mobile/src/components/create/CreateForm.tsx'];
 function expression(path, name) {
   const source = ts.createSourceFile(path, (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(path, 'utf8')), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let found;

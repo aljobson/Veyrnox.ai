@@ -3588,12 +3588,6 @@
     "ratio": 1.79
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Personalizado",
-    "ratio": 2.17
-  },
-  {
     "id": "music.create.songTitle",
     "english": "Song title",
     "translation": "Título de la canción",
@@ -5578,5 +5572,29 @@
     "english": "Image motion",
     "translation": "Movimiento de imagen",
     "ratio": 1.67
+  },
+  {
+    "id": "app.create.journey.inputsHelp",
+    "english": "Add required media",
+    "translation": "Añade los archivos necesarios",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.create.journey.createHelp",
+    "english": "Start and track",
+    "translation": "Inicia y sigue el proceso",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.suno.structure",
+    "english": "Song structure",
+    "translation": "Estructura de la canción",
+    "ratio": 1.71
+  },
+  {
+    "id": "app.create.modelPicker.clear",
+    "english": "Clear model search",
+    "translation": "Borrar la búsqueda de modelos",
+    "ratio": 1.61
   }
 ]

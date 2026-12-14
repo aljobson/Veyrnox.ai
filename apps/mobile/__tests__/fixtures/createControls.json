@@ -1,0 +1,28 @@
+{
+  "about": "The controls of the four Create options, in the website's order, with the website's icon and the app's icon. Read by tests/createControlParity.test.mjs (website half) and apps/mobile/__tests__/createControlParity.test.tsx (app half). When the website gains, loses or moves a control, change this list first, then the app, or write a reason and a slice here. A row marked pending is a known gap.",
+  "boxRadius": 24,
+  "form": {
+    "chips": [
+      { "id": "model", "web": "cube", "app": "cube" },
+      { "id": "duration", "web": "timer", "app": "timer" },
+      { "id": "aspect", "web": "frameCorners", "app": "expand" },
+      { "id": "count", "web": "gridFour", "app": "gridFour" },
+      { "id": "more", "web": "sliders", "app": "sliders" }
+    ],
+    "shapeHintAfter": "duration",
+    "steps": ["brief", "model", "inputs", "price", "create", "result", "reuse"]
+  },
+  "song": {
+    "title": "Make a Song",
+    "modeSwitch": [
+      { "value": "simple", "label": "Describe", "web": "article", "app": "article" },
+      { "value": "custom", "label": "Lyrics", "web": "textLines", "app": "textLines" }
+    ],
+    "lyricsChips": [
+      { "label": "Vocals", "web": "microphone", "app": "microphone" },
+      { "label": "Length", "web": "timer", "app": "timer" },
+      { "label": "Model version", "web": "sparkle", "app": "sparkle" },
+      { "label": "Style", "web": "sliders", "app": "sliders" }
+    ]
+  }
+}

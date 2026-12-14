@@ -13,6 +13,19 @@ export const MUSIC_STYLE_DETAILS = Object.freeze([
     'short room ambience with one memorable instrumental motif',
 ]);
 
+export const MUSIC_PROMPT_SUGGESTIONS = Object.freeze([
+    'A patient instrumental sunrise with felt piano, soft tape hiss and restrained drums',
+    'A restless night-train rhythm with muted bass, brushed percussion and distant brass',
+    'A bright coastal pulse with hand percussion, clean guitar and weightless synth layers',
+    'A slow cinematic build from sparse strings into warm drums and a hopeful final lift',
+]);
+
+/** "Surprise me": the idea after the one in the box, or the first. A fixed local list: no network, no credits. */
+export function nextMusicPrompt(current = ''): string {
+    const index = MUSIC_PROMPT_SUGGESTIONS.indexOf(String(current).trim());
+    return MUSIC_PROMPT_SUGGESTIONS[(index + 1) % MUSIC_PROMPT_SUGGESTIONS.length];
+}
+
 const RHYME_FAMILIES: readonly (readonly string[])[] = Object.freeze([
     Object.freeze(['light', 'night', 'sight', 'height', 'bright']),
     Object.freeze(['sea', 'free', 'key', 'me', 'memory']),

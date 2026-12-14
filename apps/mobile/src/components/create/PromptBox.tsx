@@ -1,35 +1,71 @@
 import { ds } from '../../theme';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Text, TextField, themedStyles, useThemedStyles } from '../ui';
+import { Platform, useWindowDimensions, View } from 'react-native';
+import { Icon, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 import type { TextFieldProps } from '../ui/TextField';
+import type { MenuIcon } from '../../lib/menuIcons';
 import { ComposerIconButton } from './OptionChip';
-import { t } from '../../lib/i18n';
+import { CREATE_LOOK, promptTextMax } from './createLook';
+import { rawText, t } from '../../lib/i18n';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 
-/** A bounded editor; longer scripts scroll inside the card, never displacing the footer. */
-export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, children, style, ...props }: TextFieldProps & {
-    counter?: string; onAttach?: () => void; onEnhance?: () => void; enhanceLabel?: string; children?: ReactNode;
+/**
+ * The one prompt box of every Create screen. A screen passes only the tools it has; their order is fixed here
+ * (attach, improve, dictate, templates, saved, counter), so callers cannot pass a footer of their own.
+ * Short text grows the box and longer text scrolls inside it. An editor passed as children grows with the form instead.
+ */
+export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, enhanceIcon = 'sparkle', dictate, onTemplates, saved, title, helper, children, style, onFocus, onBlur, ...props }: Omit<TextFieldProps, 'footer' | 'label' | 'shellStyle' | 'trailing'> & {
+    counter?: string; onAttach?: () => void; onEnhance?: () => void;
+    /** Names another action than improving the typed text, such as a list of ideas. That action also works on an empty box. */
+    enhanceLabel?: string; enhanceIcon?: MenuIcon;
+    dictate?: ReactNode; onTemplates?: () => void;
+    /** Spoken text of the saved tick. */
+    saved?: string;
+    title?: string; helper?: string; children?: ReactNode;
 }) {
     const s = useThemedStyles(sheets);
-    const [height, setHeight] = useState(96);
-    const footer = <View style={s.footer}>
+    const [height, setHeight] = useState<number>(CREATE_LOOK.textMin);
+    const [focused, setFocused] = useState(false);
+    const max = promptTextMax(useWindowDimensions().height);
+    useAnnouncement(saved ? rawText(saved) : null, { everywhere: true });
+    const nothingToImprove = !enhanceLabel && !props.value?.trim();
+    const tools = onAttach || onEnhance || dictate || onTemplates || saved || counter ? <View style={s.footer}>
         <View style={s.actions}>
             {onAttach && <ComposerIconButton icon="paperclip" label={t('create.workspace.references')} onPress={onAttach} />}
-            {onEnhance && <ComposerIconButton icon="magicWand" label={enhanceLabel ?? t('create.workspace.promptWriter')} onPress={onEnhance} />}
+            {onEnhance && <ComposerIconButton icon={enhanceIcon} label={enhanceLabel ?? t('create.workspace.promptWriter')} disabled={nothingToImprove} onPress={onEnhance} />}
+            {dictate}
+            {onTemplates && <ComposerIconButton icon="layout" label={t('label.Templates')} onPress={onTemplates} />}
+            {saved ? <View accessible accessibilityLabel={rawText(saved)} style={s.saved}><Icon name="check" size={16} /></View> : null}
         </View>
-        {counter ? <Text variant="caption" tone="tertiary">{counter}</Text> : null}
+        {counter ? <Text variant="caption" tone="tertiary" style={s.counter}>{counter}</Text> : null}
+    </View> : undefined;
+    const box = children
+        ? <View style={s.card}><View style={s.editor}>{children}</View>{tools ? <View style={s.divider}>{tools}</View> : null}</View>
+        : <TextField {...props} multiline footer={tools} shellStyle={[s.card, focused && s.focused, !!props.error && s.error]}
+            style={[style, s.input, { height: Math.min(max, height) }]} scrollEnabled={height >= max}
+            onFocus={event => { setFocused(true); onFocus?.(event); }} onBlur={event => { setFocused(false); onBlur?.(event); }}
+            onContentSizeChange={event => {
+                setHeight(Math.max(CREATE_LOOK.textMin, event.nativeEvent.contentSize.height));
+                props.onContentSizeChange?.(event);
+            }} />;
+    if (!title && !helper) return box;
+    return <View style={s.group}>
+        {title ? <Text variant="footnote" tone="secondary">{title}</Text> : null}
+        {box}
+        {helper ? <Text variant="caption" tone="secondary">{helper}</Text> : null}
     </View>;
-    if (children) return <View style={s.card}><ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={s.editor}>{children}</ScrollView>{footer}</View>;
-    return <TextField {...props} multiline shellStyle={s.card} style={[style, s.input, { height }]}
-        scrollEnabled={height >= 160} onContentSizeChange={event => {
-            setHeight(Math.min(160, Math.max(96, event.nativeEvent.contentSize.height)));
-            props.onContentSizeChange?.(event);
-        }} footer={footer} />;
 }
 const sheets = themedStyles(p => ({
-    card: { backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.lg },
-    input: { textAlignVertical: 'top', minHeight: 96, maxHeight: 160 },
-    editor: { maxHeight: 160, paddingHorizontal: ds.space.md },
-    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: ds.space.sm },
-    actions: { flexDirection: 'row', alignItems: 'center' },
+    group: { gap: ds.space.sm },
+    // No side padding on the card: the line above the tools runs from edge to edge, as on the website.
+    card: { backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: CREATE_LOOK.boxRadius, paddingHorizontal: 0 },
+    focused: { borderColor: p.accent },
+    error: { borderColor: p.danger },
+    input: { textAlignVertical: 'top', minHeight: CREATE_LOOK.textMin, paddingHorizontal: ds.space.lg },
+    editor: { paddingHorizontal: ds.space.lg, paddingVertical: ds.space.md },
+    divider: { borderTopWidth: 1, borderTopColor: p.borderSubtle },
+    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: ds.space.sm, paddingHorizontal: ds.space.sm },
+    actions: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+    saved: { minHeight: 44, justifyContent: 'center', paddingHorizontal: ds.space.xs },
+    counter: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', paddingEnd: ds.space.sm },
 }));

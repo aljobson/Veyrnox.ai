@@ -127,4 +127,6 @@ export default {
     'create.workspace.stageNeeds': "Still needed: {items}",
     'create.goal.musicVideo': 'Make an AI Music Video',
     'create.goal.song': 'Make a Song',
+    'create.oneScreen.getPrice': 'Get price',
+    'create.oneScreen.chooseSong': 'Choose a song',
 } as const;

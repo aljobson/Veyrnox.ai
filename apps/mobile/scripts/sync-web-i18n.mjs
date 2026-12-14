@@ -22,7 +22,8 @@ function readImports(source, path) {
     const bindings = {};
     // A locale catalog may also spread another catalog file it imports whole (Smart Cut: `import en from
     // '../en/smart-cut.mjs';` then `...en,`). That file is read the same way, as text.
-    const own = source.replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match, name, spec) => {
+    // Some catalogs end `}; export default messages;` on one line.
+    const own = source.replace(/\};[ \t]+(export default \w+;\s*)$/, '};\n$1').replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match, name, spec) => {
         bindings[name] = readCatalog(resolve(dirname(path), spec));
         return '';
     });
@@ -97,6 +98,9 @@ export function syncWebI18n(check = false) {
 
     for (const code of CODES) {
         const web = { ...readCatalog(join(WEB, `${code}.mjs`)),
+            ...readCatalog(join(WEB, 'app', code, 'create-studio.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'create-one-screen.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'create-character.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'seedance25.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-composer.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'create-sources.mjs')),
@@ -108,6 +112,7 @@ export function syncWebI18n(check = false) {
             ...readCatalog(join(WEB, 'app', code, 'editor-sheet.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'account-mfa.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'music-video.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'music-suno.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'account.mjs')) };
         const lines = [];
         const missing = [];

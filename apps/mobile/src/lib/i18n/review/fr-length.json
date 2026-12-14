@@ -5730,12 +5730,6 @@
     "ratio": 1.79
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Personnalisé",
-    "ratio": 2
-  },
-  {
     "id": "music.create.draftRestored",
     "english": "Restored your saved lyrics draft.",
     "translation": "Votre brouillon de paroles enregistré a été restauré.",
@@ -8464,5 +8458,29 @@
     "english": "Remove an overlay from work you own or may alter.",
     "translation": "Retirez une surimpression d’une œuvre qui vous appartient ou que vous pouvez modifier.",
     "ratio": 1.76
+  },
+  {
+    "id": "app.music.suno.structure",
+    "english": "Song structure",
+    "translation": "Structure de la chanson",
+    "ratio": 1.64
+  },
+  {
+    "id": "create.oneScreen.getPrice",
+    "english": "Get price",
+    "translation": "Obtenir le prix",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.create.modelPicker.search",
+    "english": "Search models",
+    "translation": "Rechercher des modèles",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.create.modelPicker.clear",
+    "english": "Clear model search",
+    "translation": "Effacer la recherche de modèles",
+    "ratio": 1.72
   }
 ]
