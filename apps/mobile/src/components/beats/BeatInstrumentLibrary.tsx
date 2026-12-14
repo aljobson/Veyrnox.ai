@@ -19,9 +19,7 @@ export function BeatInstrumentLibrary({ apply, onClose, onDismiss, refusal }: { 
     const [failed, setFailed] = useState(false);
     const s = useThemedStyles(pianoStyles);
     const groups = filterInstruments(query);
-    return <BeatModal title={t('beatPiano.library.title')} onClose={onClose} onDismiss={onDismiss}>
-        <Button label={t('beatPiano.library.close')} accessibilityLabel={t('beatPiano.library.close')}
-            icon="close" iconOnly size="md" variant="tertiary" onPress={onClose} containerStyle={{ alignSelf: 'flex-end', marginTop: -56 }} />
+    return <BeatModal title={t('beatPiano.library.title')} closeLabel={t('beatPiano.library.close')} onClose={onClose} onDismiss={onDismiss}>
         <TextInput style={s.field} value={query} onChangeText={setQuery} accessibilityLabel={t('beatPiano.library.search')} placeholder={t('beatPiano.library.search')} />
         {failed && <Text accessibilityLiveRegion="none">{refusal || t('beat.refused', { reason: '' })}</Text>}
         {groups.map(group => <View key={group.id} style={s.section}>
