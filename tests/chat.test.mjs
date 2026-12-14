@@ -230,3 +230,11 @@ test('selectChatModels retries without the engine column only when the database 
     assert.equal(n, 2);
     assert.deepEqual(await selectChatModels(async () => [{ id: 'ok' }], q, {}), [{ id: 'ok' }], 'the normal case is one call');
 });
+
+test('the Studio offer sits after the platform line and before the person\'s own instructions, and only when given', () => {
+    const one = buildMessages({ systemPrompt: 'Be brief.', history: [], text: 'q', locale: 'de', studioOffer: 'OFFER' })[0].content.split('\n\n');
+    assert.equal(one[0], PLATFORM_INSTRUCTION);
+    assert.match(one[1], /German/);
+    assert.deepEqual(one.slice(2), ['OFFER', 'Be brief.']);
+    assert.equal(buildMessages({ systemPrompt: '', history: [], text: 'q', studioOffer: '' })[0].content, PLATFORM_INSTRUCTION);
+});

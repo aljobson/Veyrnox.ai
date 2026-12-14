@@ -29,7 +29,7 @@ import { SkillsPanel } from './SkillsPanel';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { StudioDraftCards } from './StudioDraftCards';
 import { useCatalog } from '../../_lib/useCatalog';
-import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
+import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
 import { canFinishOddlingLaunch, oddlingCanonInstructions, oddlingHandoffName, oddlingThreadPromptMatches, readOddlingChatHandoff, readOddlingThreadContext, removeOddlingChatHandoff, removeOddlingThreadContext, writeOddlingThreadContext } from '../../_lib/oddlingChatHandoff';
 import { ChatText } from './ChatText';
 import { SettingsPanel } from './SettingsPanel';
@@ -87,7 +87,7 @@ function Footer({ m, starred, onStar, onMusicReturn }) {
   const [copied, setCopied] = useState(false);
   const price = m.credits === 0 ? t('publish.plan.colFree') : credits(t, locale, m.credits); // a reply that used a free allowance (ADR-0069)
   const label = m.status === 'error' ? t("app.chat.workspace.cutOff") : m.status === 'canceled' ? t('app.chat.workspace.stoppedPrice', { price }) : price;
-  const copy = async () => { try { await navigator.clipboard.writeText(m.content); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
+  const copy = async () => { try { await navigator.clipboard.writeText(replyText(m.content, [], true)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
   return (
     <p className="mt-2 flex flex-wrap items-center gap-3 font-vx-mono text-xs text-vx-fg-muted vx-num">
       <span>{label}</span>
@@ -96,6 +96,13 @@ function Footer({ m, starred, onStar, onMusicReturn }) {
       {onMusicReturn ? <button type="button" onClick={onMusicReturn} className="inline-flex min-h-10 items-center rounded-full border border-vx-accent px-3 font-sans font-bold text-vx-fg hover:bg-vx-panel">{t('app.chat.workspace.reviewInMusic')}</button> : null}
     </p>
   );
+}
+
+// The reply's words without its Studio block: the card under it stands for that. While only the block is arriving, the reply is still being written.
+function ReplyBody({ m, models, thinking }) {
+  const shown = replyText(m.content, models, !isLive(m));
+  if (shown) return <ChatText text={shown} />;
+  return !m.content || m.status === 'streaming' ? thinking : null;
 }
 
 export function ChatWorkspace() {
@@ -617,7 +624,7 @@ export function ChatWorkspace() {
                       )}
                     </>
                   )
-                    : <div>{m.content ? <ChatText text={m.content} /> : <p role="status" className="text-vx-fg-muted"><span aria-hidden="true" className="me-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent align-middle" />{m.status === 'saving' ? t("app.chat.workspace.stopping") : m.status === 'lost' ? t("app.chat.workspace.connectionChecking") : helperCopy(t, locale, researchProgressLabel(progress)) || t("app.chat.settings.thinking")}</p>}</div>}
+                    : <div><ReplyBody m={m} models={oddlingCanonBlocked ? [] : studioModels} thinking={<p role="status" className="text-vx-fg-muted"><span aria-hidden="true" className="me-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent align-middle" />{m.status === 'saving' ? t("app.chat.workspace.stopping") : m.status === 'lost' ? t("app.chat.workspace.connectionChecking") : helperCopy(t, locale, researchProgressLabel(progress)) || t("app.chat.settings.thinking")}</p>} /></div>}
                   {(m.status === 'saving' || m.status === 'lost') && m.content && <p role="status" className="mt-2 font-vx-mono text-xs text-vx-fg-muted">{m.status === 'saving' ? t("app.chat.workspace.savingStopped") : t("app.chat.workspace.connectionLost")}</p>}
                   {m.role === 'assistant' && !isLive(m) && !oddlingCanonBlocked && <StudioDraftCards text={m.content} models={studioModels} oddlingHandoff={oddlingContext} />}
                   {m.role === 'assistant' && !isLive(m) && <Footer m={m} starred={stars.includes(m.id)} onStar={() => star(m.id)} onMusicReturn={musicHandoff && (musicHandoff.mode === 'selection' ? parseMusicLyricReplacementReply(m.content) : parseMusicLyricAssistantReply(m.content)) ? () => returnLyricsToMusic(m.content) : null} />}

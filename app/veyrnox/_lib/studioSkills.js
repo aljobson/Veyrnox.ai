@@ -319,3 +319,32 @@ export function parseStudioDrafts(text, models) {
   }
   return drafts;
 }
+
+// A block that is finished, or still arriving and open to the end. A lone beginning of the opening line ("```stu") is hidden too,
+// so nothing raw flashes past while a reply is written. A code block in any other language stays.
+const SHOWN_BLOCK = /```studio(?![\w-])[\s\S]*?(?:```|$)/g;
+const OPENING = /(^|\n)```s(?:t(?:u(?:di?)?)?)?$/;
+
+/** The words of a reply without its Studio blocks: the card under the reply stands for them (the phone's `withoutDrafts`). */
+export function withoutStudioBlocks(text) {
+  if (typeof text !== 'string') return '';
+  if (!text.includes('```s')) return text;
+  return text.replace(SHOWN_BLOCK, '').replace(OPENING, '$1').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function firstPrompt(text) {
+  for (const match of text.matchAll(FENCE)) {
+    try {
+      const { prompt } = JSON.parse(match[1]);
+      if (typeof prompt === 'string' && prompt.trim()) return prompt.trim();
+    } catch { /* not a draft */ }
+  }
+  return '';
+}
+
+/** What the reply shows as text. A finished reply that is only a block with no card (its model closed since) shows its prompt. */
+export function replyText(text, models, finished) {
+  const shown = withoutStudioBlocks(text);
+  if (shown || !finished || typeof text !== 'string' || parseStudioDrafts(text, models).length) return shown;
+  return firstPrompt(text);
+}

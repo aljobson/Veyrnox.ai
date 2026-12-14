@@ -49,3 +49,19 @@ a model-triggered spend is the dangerous part. Everything else an assistant does
 ## Film Studio extension — 2026-10-10
 
 Seven Film assistants now follow setup, studio-init, film-breakdown, reference-board, asset-passport, stress-test and shot-prompt. Their instructions remain ordinary priced Chat replies. A native `/app/film-studio` workspace owns structured cards, references, approval and lock decisions, versioned prompts and generation results. Chat cannot set those decisions. The workspace uses account-scoped browser storage and exports instead of the preview tenant Projects API. It opens the existing Studio draft handoff and never calls a generation API itself. See [Film Studio](../product/film-studio.md) for the gates, persistence, limits and verification.
+
+## Amendment 1 — 2026-12-14: a chat without a skill offers a Studio card too
+
+- **Status**: **Proposed 2026-12-14.** The owner accepts it by merging.
+- **Why**: without a chosen skill the model was told nothing about the app, so it answered that it cannot make a picture, video, speech or song.
+- **What the model is told**: every ordinary chat reply now carries a short platform text (`studioOfferInstruction` in `lib/chat.js`): never say it
+  cannot be done here; when asked, write one line and one `studio` block. A song gets no block: the text points to Music Studio.
+- **What it may name**: at most one model each for a picture, a video and speech: the cheapest that is open for sale at that moment and needs only a
+  prompt (`lib/chatStudioOffer.js`). The list is read fresh for each reply, never from the public catalog's saved copy. A closed supplier route, an
+  unclear answer or a supplier that is not set up counts as closed. A model id that ends in a supplier's name is left out.
+- **It never hurts a paid reply**: the read has half a second, never throws, and without it the text names no model and points to Create.
+- **Cost**: no price change. The text shares the 1,000 tokens already priced for the chat's instructions. When they leave no room, one short line is
+  used instead, and `scripts/test-chat-prices-margin.mjs` proves that the 50% floor holds with all the platform's own text on top.
+- **Where it is left out**: a chat with a chosen skill, Deep research, and the two lyric hand-offs from Music Studio, which have their own formats.
+- **On screen**: the website shows the card without the raw block, also while the reply is arriving. Decision points 2 and 3 are unchanged: the app
+  checks the block again, the price is the catalog's, and nothing starts or is charged before the person confirms in Create.
