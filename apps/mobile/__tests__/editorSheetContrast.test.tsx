@@ -1,5 +1,5 @@
 import { act, type ReactElement } from 'react';
-import { readdirSync, readFileSync, statSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { createRoot, type Root } from 'test-renderer';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
@@ -126,6 +126,6 @@ describe.each(['light', 'dark'] as const)('with the phone in %s appearance', sch
 test('no editor sheet is left out of the reading test', () => {
     // Opened from the whole editor in editorDarkAppearance.test.tsx.
     const inTheEditor = ['BestCutSheet.tsx', 'EditorAiEditSheet.tsx', 'EditorCanvasSheet.tsx', 'EditorClipAudioSheet.tsx', 'EditorFiltersSheet.tsx', 'EditorPolishSheet.tsx', 'EditorSpeechCutSheet.tsx', 'FullEditorScreen.tsx', 'LocalExportSheet.tsx'];
-    const files = (path: string): string[] => readdirSync(path).flatMap(name => { const file = join(path, name); return statSync(file).isDirectory() ? files(file) : name.endsWith('.tsx') && /<Modal\b/.test(readFileSync(file, 'utf8')) ? [name] : []; });
+    const files = (path: string): string[] => readdirSync(path, { withFileTypes: true }).flatMap(entry => { const file = join(path, entry.name); return entry.isDirectory() ? files(file) : entry.name.endsWith('.tsx') && /<Modal\b/.test(readFileSync(file, 'utf8')) ? [entry.name] : []; });
     expect(files(join(__dirname, '../src/components/editor')).sort()).toEqual([...new Set([...inTheEditor, ...Object.values(places).map(place => place.file)])].sort());
 });
