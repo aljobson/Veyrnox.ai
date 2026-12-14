@@ -1,8 +1,8 @@
 import { CHAT_USER_TEXT_MAX } from '../../../lib/chatLimits.js';
 // Chat conveniences kept in this browser only, like the library favourites:
 // an unsent draft per chat, the notice that goes with it (and, for a warning
-// that stands for several messages, the list of them), and the replies a
-// user starred. Nothing is sent to the server, so none of it follows the user
+// that stands for several messages, the list of them), the replies a
+// user starred, and the replies known to be made without a chosen skill. Nothing is sent to the server, so none of it follows the user
 // to another device. Every key carries
 // the signed-in user's id, and authClient's setSession calls clearChatLocal
 // when the session ends or a different user signs in, so one person's unsent
@@ -13,11 +13,13 @@ const DRAFT_PREFIX = 'veyrnox_chat_draft_v2:';
 const STAR_PREFIX = 'veyrnox_chat_stars_v2:';
 const NOTICE_PREFIX = 'veyrnox_chat_notice_v1:';
 const TURNS_PREFIX = 'veyrnox_chat_turns_v1:'; // beside a chat's notice: the turns of a warning that stands for several messages
+const NO_SKILL_PREFIX = 'veyrnox_chat_no_skill_v1:';
 // The v1 draft and star keys had no user id in them. They are never read, only removed.
-const ALL_PREFIXES = [DRAFT_PREFIX, STAR_PREFIX, NOTICE_PREFIX, TURNS_PREFIX, 'veyrnox_oddling_chat_thread_v2:', 'veyrnox_chat_draft_v1:', 'veyrnox_chat_stars_v1:'];
+const ALL_PREFIXES = [DRAFT_PREFIX, STAR_PREFIX, NOTICE_PREFIX, TURNS_PREFIX, NO_SKILL_PREFIX, 'veyrnox_oddling_chat_thread_v2:', 'veyrnox_chat_draft_v1:', 'veyrnox_chat_stars_v1:'];
 export const NEW_CHAT = 'new';
 export const MAX_DRAFT = CHAT_USER_TEXT_MAX;
 export const MAX_STARS = 200;
+export const MAX_NO_SKILL = 200; // replies of one chat, the newest
 export const MAX_NOTICE = 120; // characters of one stored notice: a code, the number its words may need, and for a warning its one turn (95 at most)
 export const MAX_TURNS = 4;    // turns one warning can list. One more and it lists none: it is then never asked about (turnsFor below)
 export const MAX_TURNS_RECORD = 320; // characters of one stored list of turns (313 at most)
@@ -254,16 +256,38 @@ export function clearNotice(storage, userId, chatId) {
   try { storage.removeItem(key); storage.removeItem(keyFor(TURNS_PREFIX, userId, chatId)); } catch { /* storage may be unavailable */ }
 }
 
-/** @returns {string[]} message ids the user starred in this chat, newest first */
-export function readStars(storage, userId, threadId) {
-  const key = keyFor(STAR_PREFIX, userId, threadId);
+// A stored list of message ids, as far as it can be trusted.
+function readIds(storage, key, max) {
   if (!key) return [];
   try {
     const arr = JSON.parse(storage.getItem(key) || '[]');
-    return Array.isArray(arr) ? arr.filter(ok).slice(0, MAX_STARS) : [];
+    return Array.isArray(arr) ? arr.filter(ok).slice(0, max) : [];
   } catch {
     return [];
   }
+}
+
+/** @returns {string[]} message ids the user starred in this chat, newest first */
+export function readStars(storage, userId, threadId) {
+  return readIds(storage, keyFor(STAR_PREFIX, userId, threadId), MAX_STARS);
+}
+
+/**
+ * The replies of this chat that this browser saw being made without a chosen skill, newest first (ADR-0073 amendment 1). The server does not
+ * store that per reply, and a chat's instructions can change later, so a reply that is not listed is "not known", never "made with a skill".
+ * @returns {string[]}
+ */
+export function readNoSkill(storage, userId, threadId) {
+  return readIds(storage, keyFor(NO_SKILL_PREFIX, userId, threadId), MAX_NO_SKILL);
+}
+
+/** Keeps that one reply was made without a chosen skill. */
+export function keepNoSkill(storage, userId, threadId, messageId) {
+  const key = keyFor(NO_SKILL_PREFIX, userId, threadId);
+  if (!key || !ok(messageId)) return;
+  const kept = readNoSkill(storage, userId, threadId);
+  if (kept.includes(messageId)) return;
+  try { storage.setItem(key, JSON.stringify([messageId, ...kept].slice(0, MAX_NO_SKILL))); } catch { /* blocked or full: known only until a reload */ }
 }
 
 /** Star or unstar a reply. Returns the new list; unchanged when it cannot be saved. */
@@ -280,7 +304,7 @@ export function toggleStar(storage, userId, threadId, messageId) {
   }
 }
 
-/** Forget every draft, notice and star held in this browser, whoever typed them. */
+/** Forget every draft, notice, star and other note held in this browser, whoever typed them. */
 export function clearChatLocal(storage) {
   try {
     for (let i = storage.length - 1; i >= 0; i -= 1) {

@@ -63,12 +63,26 @@ Seven Film assistants now follow setup, studio-init, film-breakdown, reference-b
 - **Cost**: no price change. The text shares the 1,000 tokens already priced for the chat's instructions. When they leave no room, one short line is
   used instead, and `scripts/test-chat-prices-margin.mjs` proves that the 50% floor holds with all the platform's own text on top.
 - **Where it is left out**: a chat with a chosen skill, Deep research, and the two lyric hand-offs from Music Studio, which have their own formats.
-- **Words only**: the text also says that the listed models work from words only. A request to change or use the person's own photo, video or
-  sound gets no block and points to Create, so no card ignores the photo.
-- **A cut or broken block**: it gets no card, so a finished reply shows the words that are left in it, or one plain line when there are none.
-  Only the place of a removed block is tidied; other text and code blocks stay as written.
-- **A block with no card**: when its model is not for sale or is not known, the finished reply shows the block's prompt as plain text, also when the
-  reply has other words. Under it, one fixed line says that no card could be made and links to Create. It shows for every block that gets no
-  card, broken ones included, but not while the reply arrives, while the list of models loads, or when an Oddling chat is blocked.
+- **Only what is listed**: the text tells the model to use only the listed ids, names each kind that has no open model, and for those asks for no block and
+  a sentence that sends the person to Create. It names "1:1" for a square picture.
+- **Words only**: the listed models work from words only. When this message or an earlier one in the chat has a photo, video or sound of the person's
+  own, the server's text names no model and asks for no block: it points to Create, where the file can be added. This holds in every client and app
+  version. Earlier files are found in the chat's own jobs, one small read beside the model read and under the same half second; when that is not known,
+  no model is named either.
+- **Strict reading, only without a skill**: the website has a second line, for a reply that is known to be made without a chosen skill. Its rules are the
+  next points on the person's own file, a block without its backticks and text after a block. A chat with a skill keeps what it had: a photo can become
+  a video or an inspiration, the captions between and after several cards show, and a cut or broken block shows all the words that are left in it.
+- **How "without a skill" is known**: the server keeps no skill per reply, and a chat's instructions can change later. So the browser looks at the
+  instructions saved with the chat at the moment of sending, with the same test as the server, and keeps the id of that reply in its own storage, per
+  account and chat, the newest 200. The note is still there after a reload. A reply with no note (older, made in another browser or app, or after
+  sign-out, which clears the notes) is not certain, and is read as in a chat with a skill.
+- **A file of the person's own**: no picture or video card in that reply or a later one. Speech keeps its card.
+- **A block without its backticks**: the word `studio` at the start of a line and exactly one JSON object is read as a block, with the same checks. Other
+  JSON, and the word in an ordinary sentence or code block, stays as written.
+- **Text after a block is never shown**, finished or arriving, also between two blocks. All text before the first block stays as written.
+- **A block with no card**: when its model is not for sale or not known, or the block is cut or broken, the finished reply shows the prompt that is in it
+  as plain text and nothing else of it. With a file of the person's own in the chat the prompt is not shown. Under it, one fixed line says that no card
+  could be made and links to Create. The line waits while the reply arrives and while the list of models loads, and does not show when an
+  Oddling chat is blocked.
 - **On screen**: the website shows the card without the raw block, also while the reply is arriving. Decision points 2 and 3 are unchanged: the app
   checks the block again, the price is the catalog's, and nothing starts or is charged before the person confirms in Create.

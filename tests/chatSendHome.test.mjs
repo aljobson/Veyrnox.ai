@@ -224,14 +224,14 @@ test('a kept warning about Credits is forgotten by an ending that accounts for C
 // ---- the screen: which chat is asked for and which is shown ----
 
 test('opening a chat notes the press first, and a read that lands after another press is dropped', () => {
-    const open = /\n {2}const open = async \(id\) => \{\n([\s\S]*?)\n {2}\};\n/.exec(screen);
+    const open = /\n {2}const open = async \(id, onRead\) => \{\n([\s\S]*?)\n {2}\};\n/.exec(screen);
     assert.ok(open, 'the screen has open()');
     assert.match(open[1], /^ {4}ask\(chatView\.current, id\);/, 'the press is noted before anything is read');
     // The send's own reload goes through open() too, so this is also what stops a reload from pulling the person back.
     // A dropped read of the chat that is still shown (the send's own reload, overtaken by a press) still refreshes its
     // messages in place: if the pressed chat then fails to load, the person is not left looking at a reply that says
     // it is still arriving.
-    assert.match(open[1], /const r = await chatApi\.get\(id\);\n(?: {6}\/\/[^\n]*\n)? {6}if \(chatView\.current\.asked !== id\) \{ if \(chatView\.current\.shown === id\) setMessages\(r\.messages\); return false; \}/);
+    assert.match(open[1], /const r = await chatApi\.get\(id\);\n {6}onRead\?\.\(r\.messages\);[^\n]*\n(?: {6}\/\/[^\n]*\n)? {6}if \(chatView\.current\.asked !== id\) \{ if \(chatView\.current\.shown === id\) setMessages\(r\.messages\); return false; \}/);
     assert.match(open[1], / land\(chatView\.current, id\); setError\(waiting\(id\)\);/, 'the chat arrives with the notice that is stored for it, or none');
     // The chat could not be read: the person is back on the chat that was shown, and the notice stored for it is
     // shown after the failure's own words, never dropped. That covers one raised while they were on their way out,
@@ -277,7 +277,7 @@ test('the view is made once, and the send hook is given it and a way to store a 
     const call = /useChatSend\(\{\n([\s\S]*?)\n {2}\}\);/.exec(screen);
     assert.ok(call, 'the screen calls the send hook');
     // `heldWarning` since a refusal asks whether a warning about Credits is kept for the chat (tests/chatLocal.test.mjs pins its line).
-    assert.match(call[1], /\bchatView, saveDraft, addDraft, keepNotice, dropNotice, heldWarning,/);
+    assert.match(call[1], /\bchatView, saveDraft, addDraft, keepNotice, dropNotice, heldWarning, onNoSkill: noteNoSkill,/);
 });
 
 // ---- send(): every ending goes through the same four doors ----
@@ -344,7 +344,7 @@ test('the chat is read again only while it is on screen', () => {
     // Or while the person is on their way back to it: see "on the way back to the chat" above.
     // And never for a chat that is gone: its ending belongs to New chat, and there is nothing to read.
     // It first forgets the notice kept for the message before (pinned above): the chat is read again for this one.
-    assert.match(send, /\n {4}const reload = async \(\) => \{ forgetEarlier\(\); const \{ home, here, coming \} = at\(\); return home === thread\.id && \(here \|\| coming\) && open\(thread\.id\); \};/);
+    assert.match(send, /\n {4}const reload = async \(\) => \{ forgetEarlier\(\); const \{ home, here, coming \} = at\(\); return home === thread\.id && \(here \|\| coming\) && open\(thread\.id, noteSaved\); \};/);
     // CHANGED (ADR-0067 amendment 14): a replay read the chat again itself (`if (r.replay) { await reload(); return; }`), said
     // nothing, and so forgot a warning kept for the message before with nothing asked. It is looked for by the job the
     // server names and ends as a stream that broke after `start` does (tests/chatSendReplay.test.mjs): the chat is read

@@ -1,7 +1,7 @@
 // Chat's offer of a Studio card without a chosen skill (ADR-0073 amendment 1): which models may be named, and what is said.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { offerableModels, readStudioOffer, studioOfferFor, OFFER_DEADLINE_MS } from '../lib/chatStudioOffer.js';
+import { offerableModels, readEarlierMedia, readStudioOffer, studioOfferFor, OFFER_DEADLINE_MS } from '../lib/chatStudioOffer.js';
 import { STUDIO_OFFER_SHORT, estimateTokens, studioOfferInstruction } from '../lib/chat.js';
 import { parseStudioDrafts } from '../app/veyrnox/_lib/studioSkills.js';
 import { toPublicModels } from '../lib/publicCatalog.js';
@@ -84,10 +84,28 @@ test('the text: short enough for its place, no price, songs go to Music Studio, 
     for (const text of [full, studioOfferInstruction(three, { confirm: true })]) {
         assert.ok(estimateTokens(text) <= 250, `${estimateTokens(text)} tokens`);
         assert.match(text, /work from words only/, 'a photo the person wants changed must not get a card that ignores it');
-        assert.match(text, /own photo, video or sound[^.]*give no block and point to Create/);
+        assert.match(text, /own photo, video or sound[^.]*give no block/);
     }
     assert.ok(!studioOfferInstruction([]).includes('```'), 'with no open model there is no block to write');
     assert.ok(estimateTokens(STUDIO_OFFER_SHORT) <= 50);
+});
+
+test('the text names only listed ids, each kind that has no open model, the square shape, and a whole sentence for the person', () => {
+    const all = [{ id: 'a-long-model-name-4.5-fast', kind: 'image' }, { id: 'a-long-model-name-4.5-video', kind: 'video' }, { id: 'a-long-model-name-4.5-speech', kind: 'speech' }];
+    for (const confirm of [false, true]) for (let pick = 1; pick < 8; pick += 1) {
+        const models = all.filter((_, i) => pick & (1 << i));
+        const closed = all.filter((m) => !models.includes(m)).map((m) => m.kind);
+        const text = studioOfferInstruction(models, { confirm });
+        assert.ok(estimateTokens(text) <= 250, `${models.length} models, confirm ${confirm}: ${estimateTokens(text)} tokens`);
+        assert.match(text, /only the ids below/i);
+        assert.match(text, /"1:1" for square \(carré\)/);
+        assert.match(text, /"Open Create and add your photo there\." in their language/);
+        assert.doesNotMatch(text, /point to Create/i, 'the person could be shown these words as they are');
+        const said = /No model is open for ([a-z, ]+)\./.exec(text)?.[1].split(', ') ?? [];
+        assert.deepEqual(said, closed);
+        if (closed.length) assert.match(text, /No model is open for [^.]+\. If asked, give no block; tell them to make it in Create\./);
+        for (const m of models) assert.ok(text.includes(`\n${m.id}|${m.kind}`));
+    }
 });
 
 const turn = (over = {}) => ({ text: 'make a picture of a fox', options: {}, ...over });
@@ -118,6 +136,39 @@ test('the full text shares the 1,000 tokens of the instructions; long instructio
         const text = await studioOfferFor({ turn: turn(), systemPrompt: own, history: [], read: reading() });
         assert.ok(text === STUDIO_OFFER_SHORT || estimateTokens(own) + estimateTokens(text) <= 1000, `${n}`);
     }
+});
+
+test('with a file of the person\'s own, now or earlier, no model is named and no block is asked for', async () => {
+    const offer = (over) => studioOfferFor({ turn: turn(), systemPrompt: 'Be brief.', history: [], read: reading(), ...over });
+    const models = reading(); const earlier = reading(true);
+    const cases = {
+        'in this message': await offer({ attached: true, read: models, earlierMedia: earlier }), 'in an earlier message': await offer({ earlierMedia: async () => true }),
+        'and Confirm mode': await offer({ attached: true, turn: turn({ options: { agent_mode: 'confirm' } }) }),
+    };
+    assert.deepEqual([models.n, earlier.n], [0, 0], 'a file in this message needs no read');
+    for (const [why, text] of Object.entries(cases)) {
+        assert.equal(text, studioOfferInstruction([], { ownMedia: true }), why);
+        assert.doesNotMatch(text, /```|nano-banana|\|image|block/, why);
+        assert.match(text, /they can make it in Create\./); assert.match(text, /"Open Create and add your photo there\." in their language/);
+        assert.ok(estimateTokens(text) <= 250, why);
+    }
+    assert.match(await offer({ earlierMedia: async () => false }), /nano-banana\|image/);
+    assert.equal(await offer({ earlierMedia: async () => null }), studioOfferInstruction([]), 'not known: no model is offered');
+    assert.equal(await offer({ systemPrompt: 'x ```studio y', attached: true }), '', 'a chosen skill keeps its own text');
+});
+
+test('an earlier file is found with one small read of this chat only, and a read that fails is "not known"', async () => {
+    const seen = [];
+    const ask = (select, over = {}) => readEarlierMedia({ cfg: {}, userId: 'u1', threadId: 't1', select, ...over });
+    assert.equal(await ask(async (...args) => { seen.push(args); return [{ id: 'j1' }]; }), true);
+    const [[table, query, cfg]] = seen;
+    assert.deepEqual([seen.length, table, query.columns, cfg.timeoutMs], [1, 'jobs', 'id', OFFER_DEADLINE_MS]);
+    assert.deepEqual(query.filter.split('&'), ['user_id=eq.u1', 'inputs->>thread_id=eq.t1', 'inputs->>attachments=not.is.null', 'limit=1']);
+    assert.equal(await ask(async () => []), false);
+    for (const bad of [async () => { throw new Error('down'); }, async () => null]) assert.equal(await ask(bad), null);
+    const started = Date.now();
+    assert.equal(await ask(() => new Promise(() => {}), { deadlineMs: 20 }), null);
+    assert.ok(Date.now() - started < 400);
 });
 
 test('Confirm mode waits for the approval before it gives the block', async () => {

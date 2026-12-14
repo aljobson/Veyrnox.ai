@@ -17,14 +17,15 @@ import { CopyButton } from '../CopyButton';
  * first, so only a model the Studio sells can be offered, and its price is the catalog's. Opening it fills the Studio's prompt
  * through the same sessionStorage hand-off the landing page uses; nothing is charged until the person presses Generate there.
  * A draft that gets no card leaves one line with the way to Create. It waits for the list of models, which can still bring the card.
+ * `rules`: how this reply is read (replyRules in studioSkills.js). A reply made with a chosen skill is read with none.
  */
-export function StudioDraftCards({ text, models, loading = false, oddlingHandoff = null }) {
+export function StudioDraftCards({ text, models, loading = false, rules = {}, oddlingHandoff = null }) {
   const { t, locale } = useI18n();
   const credits = count => t(pluralKey(t, locale, 'app.chat.price', count), { count: locale === 'en' ? count : count.toLocaleString(localeTag(locale)) });
   const router = useRouter();
   const [failedDraft, setFailedDraft] = useState(-1);
-  const drafts = parseStudioDrafts(text, models);
-  const noCard = !loading && hasBlockWithoutCard(text, models) && (
+  const drafts = parseStudioDrafts(text, models, rules);
+  const noCard = !loading && hasBlockWithoutCard(text, models, rules) && (
     <p className="mt-3 text-sm text-vx-fg-muted">
       {t('app.chat.drafts.noCard')}{' '}
       <Link href="/app/create" className="inline-block font-semibold text-vx-fg underline">{t('public.vey.action.open_create')}</Link>

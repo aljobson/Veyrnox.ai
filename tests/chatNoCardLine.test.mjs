@@ -61,7 +61,7 @@ test('while the list of models is loading the line waits, so a card that is comi
 test('the screen asks for the line only in a finished reply of the assistant, and then does not also say "no text"', () => {
   const screen = readFileSync(new URL('../app/veyrnox/_components/chat/ChatWorkspace.js', import.meta.url), 'utf8');
   assert.match(screen, /m\.role === 'assistant' && !isLive\(m\) && !oddlingCanonBlocked && <StudioDraftCards text=\{m\.content\} models=\{studioModels\} loading=\{studioLoading\}/);
-  assert.match(screen, /if \(hasNoCardLine && hasBlockWithoutCard\(m\.content, models\)\) return null;\s*return <p[^>]*>\{t\('app\.chat\.workspace\.noText'\)\}/);
+  assert.match(screen, /if \(hasNoCardLine && hasBlockWithoutCard\(m\.content, models, rules\)\) return null;\s*return <p[^>]*>\{t\('app\.chat\.workspace\.noText'\)\}/);
   assert.match(screen, /<ReplyBody m=\{m\} [^\n]*hasNoCardLine=\{!oddlingCanonBlocked\}/);
   assert.equal(replyText(block('gone'), [model], false), '', 'nothing raw shows while the reply arrives');
 });

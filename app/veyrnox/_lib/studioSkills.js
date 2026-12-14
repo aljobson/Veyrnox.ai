@@ -289,49 +289,26 @@ export function skillInstructions(skill, models) {
   return skillsInstructions(skill ? [skill] : [], models);
 }
 
-const FENCE = /```studio[ \t]*\r?\n([\s\S]*?)```/g;
-
-/**
- * The Studio drafts in an assistant reply, checked against the live catalog: a known open model, a non-empty prompt, and an
- * aspect only if that model takes it. Anything else in the block is ignored, and a draft that fails is skipped, so a
- * confused or hostile reply can offer nothing the Studio would not accept. Prices are read from the catalog, never the text.
- *
- * @returns {{model:string, name:string, kind:string, credits:number, prompt:string, aspect:string|null, needs:string[]}[]}
- */
-export function parseStudioDrafts(text, models) {
-  if (typeof text !== 'string' || !text.includes('```studio')) return [];
-  const byId = new Map(draftable(models).map((m) => [m.id, m]));
-  const drafts = [];
-  for (const match of text.matchAll(FENCE)) {
-    if (drafts.length >= MAX_DRAFTS) break;
-    let raw;
-    try { raw = JSON.parse(match[1]); } catch { continue; }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-    const m = typeof raw.model === 'string' ? byId.get(raw.model) : null;
-    const prompt = typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
-    if (prompt.length > MAX_DRAFT_PROMPT) continue;
-    if (!m || !prompt) continue;
-    const aspect = typeof raw.aspect === 'string' && modelAspectRatios(m).includes(raw.aspect) ? raw.aspect : null;
-    drafts.push({
-      model: m.id, name: m.name, kind: m.kind, credits: m.credits, prompt, aspect,
-      needs: Object.entries(m.media || {}).filter(([, spec]) => spec && spec.required).map(([slot]) => slot),
-    });
-  }
-  return drafts;
-}
-
 // A block that is finished, or still arriving and open to the end. Another code block on its own line also ends it, so that block stays
 // whole. A lone beginning of the opening line ("```stu") is hidden too, so nothing raw flashes past while a reply is written.
 const BLOCK = /```studio(?![\w-])([\s\S]*?)(?:(?=\n```[\w+#-]+[ \t]*\r?\n)|```|$)/g;
+const FENCE = /```studio[ \t]*\r?\n([\s\S]*?)```/g;
 const OPENING = /(?:^|\n)```s(?:t(?:u(?:di?)?)?)?$/;
 // One to three backticks alone on the last line: while a reply arrives nobody can tell yet whether they open a Studio block.
 const LONE_MARKS = /(?:^|\n)[ \t]*`{1,3}$/;
 const CODE_FENCE = /^\s*```\s*[A-Za-z0-9_+.-]{0,20}\s*$/gm; // the same line that starts or ends a code block in lib/chatMarkdown.js
+// The same block without its backticks: the word alone at the start of a line, then one JSON object. Its beginning may still be arriving.
+const BARE = /^ {0,3}studio\s*(?=\{)/gm;
+const BARE_OPENING = /(?:^|\n) {0,3}(?:st?|stud?|studi|studio\s*)$/;
+const DRAFT_FIELDS = ['model', 'prompt', 'aspect'];
+
+/** A code block has begun before `at` and not ended. */
+const insideCode = (text, at) => (text.slice(0, at).match(CODE_FENCE)?.length ?? 0) % 2 === 1;
 
 /** The place where an arriving reply ends in the beginning of a block, or null. Marks that end a code block stay. */
 function arrivingMarks(rest) {
   const lone = LONE_MARKS.exec(rest);
-  return lone && (rest.slice(0, lone.index).match(CODE_FENCE)?.length ?? 0) % 2 === 0 ? lone : null;
+  return lone && !insideCode(rest, lone.index) ? lone : null;
 }
 
 function draftIn(body) {
@@ -339,6 +316,36 @@ function draftIn(body) {
     const raw = JSON.parse(body);
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
   } catch { return null; }
+}
+
+/** The draft in the text of a block, checked against the live catalog, or null. The one place where a card is made. */
+function draftOf(body, byId) {
+  const raw = draftIn(body);
+  const m = raw && typeof raw.model === 'string' ? byId.get(raw.model) : null;
+  const prompt = raw && typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
+  if (!m || !prompt || prompt.length > MAX_DRAFT_PROMPT) return null;
+  return {
+    model: m.id, name: m.name, kind: m.kind, credits: m.credits, prompt,
+    aspect: typeof raw.aspect === 'string' && modelAspectRatios(m).includes(raw.aspect) ? raw.aspect : null,
+    needs: Object.entries(m.media || {}).filter(([, spec]) => spec && spec.required).map(([slot]) => slot),
+  };
+}
+
+const catalogOf = (models) => new Map(draftable(models).map((m) => [m.id, m]));
+
+/**
+ * The Studio drafts in an assistant reply, checked against the live catalog: a known open model, a non-empty prompt, and an
+ * aspect only if that model takes it. Anything else in the block is ignored, and a draft that fails is skipped, so a
+ * confused or hostile reply can offer nothing the Studio would not accept. Prices are read from the catalog, never the text.
+ * `rules` (see `replyRules`) are the stricter ones of a reply that was made without a chosen skill.
+ *
+ * @returns {{model:string, name:string, kind:string, credits:number, prompt:string, aspect:string|null, needs:string[]}[]}
+ */
+export function parseStudioDrafts(text, models, rules = {}) {
+  if (typeof text !== 'string' || !text.includes('studio')) return [];
+  if (rules.strict) return offerBlocks(text, models, rules).flatMap(({ draft }) => (draft ? [draft] : []));
+  const byId = catalogOf(models);
+  return [...text.matchAll(FENCE)].map(([, body]) => draftOf(body, byId)).filter(Boolean).slice(0, MAX_DRAFTS);
 }
 
 const ESCAPES = { n: '\n', t: '\t', r: '' };
@@ -350,7 +357,7 @@ function wordsIn(body) {
   const text = body.trim();
   if (!text.startsWith('{')) return text;
   return text
-    .replace(CUT_FIELD, (all, before, name) => (['model', 'prompt', 'aspect'].some((field) => field.startsWith(name)) ? before : all))
+    .replace(CUT_FIELD, (all, before, name) => (DRAFT_FIELDS.some((field) => field.startsWith(name)) ? before : all))
     .replace(FIELD, (_, name, value) => (name === 'prompt' && value ? value.replace(/\\([\s\S])/g, (__, c) => ESCAPES[c] ?? c) : ''))
     .replace(/^[\s{]+/, '').replace(/(?<![\s,])[\s,]+$/, '');
 }
@@ -393,16 +400,137 @@ function promptWithoutCard([block, body], models) {
   return typeof prompt === 'string' && !parseStudioDrafts(`${block}\n\`\`\``, models).length ? prompt.trim() : '';
 }
 
+/**
+ * How a reply is read. A reply made without a chosen skill gets the strict rules of the platform's own offer (ADR-0073 amendment 1): its
+ * first block ends what is shown, a block without its backticks counts, and after a file of the person's own there is no picture or video card.
+ * A skill's reply, and one that is not known to be without a skill, is read as before: every word around its blocks shows, and a skill can
+ * use the person's photo.
+ */
+export function replyRules(messages, m, withoutSkill = false) {
+  return withoutSkill === true ? { strict: true, ownMedia: hasOwnMedia(messages, m.id) } : {};
+}
+
+/** The saved instructions of a chat hold no skill: each skill asks for a Studio block, as the server also tells them apart. Unknown is not "no". */
+export const hasNoSkill = (instructions) => typeof instructions === 'string' && !instructions.includes('```studio');
+
 /** What the reply shows as text. In a finished reply a block with no card, such as one whose model is closed, shows its prompt. */
-export function replyText(text, models, finished) {
-  return withoutStudioBlocks(text, finished, models);
+export function replyText(text, models, finished, rules = {}) {
+  return rules.strict ? offerText(text, models, finished, rules) : withoutStudioBlocks(text, finished, models);
 }
 
 /**
  * A reply that tried to give a card and could not: a Studio block whose model is unknown or closed, that is cut or broken, or that is one
  * too many. Asked only of a finished reply, where the screen then points to Create. An opening line cut before "```stu" may be any code.
  */
-export function hasBlockWithoutCard(text, models) {
-  if (typeof text !== 'string' || !text.includes('```stu')) return false;
-  return [...text.matchAll(BLOCK)].length > parseStudioDrafts(text, models).length || /(?:^|\n)```stu(?:di?)?$/.test(text);
+export function hasBlockWithoutCard(text, models, rules = {}) {
+  if (typeof text !== 'string' || !text.includes('stu')) return false;
+  const missing = rules.strict ? offerBlocks(text, models, rules).some(({ draft }) => !draft) : [...text.matchAll(BLOCK)].length > parseStudioDrafts(text, models).length;
+  return missing || /(?:^|\n)```stu(?:di?)?$/.test(text);
+}
+
+// ---- The strict rules, for a reply made without a chosen skill ----
+
+/** Where the object that starts at `from` ends, or -1 when it is cut. Braces inside its texts do not count. */
+function objectEnd(text, from) {
+  let depth = 0;
+  let quoted = false;
+  for (let i = from; i < text.length; i += 1) {
+    const c = text[i];
+    if (quoted) { if (c === '\\') i += 1; else if (c === '"') quoted = false; } else if (c === '"') quoted = true;
+    else if (c === '{') depth += 1;
+    else if (c === '}') { depth -= 1; if (!depth) return i + 1; }
+  }
+  return -1;
+}
+
+/** An object that can only be meant as a draft; any other JSON after the word "studio" belongs to the reply. */
+function meantAsDraft(body) {
+  const raw = draftIn(body);
+  if (!raw) return new RegExp(`^\\{\\s*"(?:${DRAFT_FIELDS.join('|')})"`).test(body);
+  const names = Object.keys(raw);
+  return ('model' in raw && 'prompt' in raw) || (names.length > 0 && names.every((name) => DRAFT_FIELDS.includes(name)));
+}
+
+/**
+ * The first draft written without its backticks, or null. Nothing after it is shown, so one is enough. `whole` is false when it is cut or
+ * when another object follows it.
+ */
+function bareBlock(text, finished) {
+  const fences = [];
+  for (const match of text.matchAll(BARE)) {
+    if (!fences.length) fences.push(...[...text.matchAll(CODE_FENCE)].map((m) => m.index), Infinity);
+    if (fences.findIndex((at) => at >= match.index) % 2 === 1) continue;
+    const start = match.index + match[0].length;
+    const end = objectEnd(text, start);
+    const body = text.slice(start, end < 0 ? text.length : end);
+    // While it arrives nobody can tell yet what an open object will be, so it waits.
+    if (end < 0 && !finished) return { index: match.index, end: text.length, body, whole: false };
+    if (meantAsDraft(body)) {
+      const rest = end < 0 ? '' : text.slice(end);
+      return { index: match.index, end: text.length, body, whole: end > 0 && !/^\s*\{/.test(rest) && !rest.match(BARE) };
+    }
+    if (end < 0) return null;
+  }
+  return null;
+}
+
+/** Every Studio block of a reply, in order. `whole` means that it is complete, so its draft may become a card. */
+function studioBlocks(text, finished = true) {
+  const blocks = [...text.matchAll(BLOCK)].map((match) => {
+    const end = match.index + match[0].length;
+    return {
+      index: match.index, body: match[1],
+      whole: /^[ \t]*\r?\n/.test(match[1]) && (end < text.length || match[0].slice('```studio'.length).endsWith('```')),
+    };
+  });
+  const bare = bareBlock(blocks.length ? text.slice(0, blocks[0].index) : text, finished);
+  return bare ? [{ ...bare, whole: bare.whole && !blocks.length }, ...blocks] : blocks;
+}
+
+/**
+ * The blocks with their draft. One that is too many has none, and so has a picture or video after a file of the person's own: a draft
+ * carries words only, so its card would leave that file out.
+ */
+function offerBlocks(text, models, { ownMedia = false }) {
+  const byId = catalogOf(models);
+  let cards = 0;
+  return studioBlocks(text).map(({ body, whole }) => {
+    const found = whole && cards < MAX_DRAFTS ? draftOf(body, byId) : null;
+    const draft = found && (!ownMedia || found.kind === 'audio') ? found : null;
+    if (draft) cards += 1;
+    return { body, draft };
+  });
+}
+
+/** The prompt in a block, also when the block is cut or broken. Nothing else that is written in a block is shown. */
+function promptIn(body) {
+  const raw = draftIn(body);
+  if (raw) return typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
+  const cut = /"prompt"\s*:\s*"((?:[^"\\\n]|\\[^\n])*)/.exec(body);
+  return cut ? cut[1].replace(/\\([\s\S])/g, (_, c) => ESCAPES[c] ?? c).trim() : '';
+}
+
+/** The words before the first block, as written. Nothing after it is shown, because a model may put notes to itself there. */
+function wordsBefore(text, finished) {
+  const [first] = studioBlocks(text, finished);
+  if (first) return text.slice(0, first.index).trimEnd();
+  const opening = OPENING.exec(text);
+  if (opening) return text.slice(0, opening.index).trimEnd();
+  const arriving = finished ? null : LONE_MARKS.exec(text) || BARE_OPENING.exec(text);
+  return arriving && !insideCode(text, arriving.index) ? text.slice(0, arriving.index).trimEnd() : text;
+}
+
+/** The words, then the prompt of each block with no card. Not after a file of the person's own: the prompt leaves that file out. */
+function offerText(text, models, finished, rules) {
+  if (typeof text !== 'string') return '';
+  const words = wordsBefore(text, finished);
+  if (!finished || rules.ownMedia) return words;
+  const prompts = offerBlocks(text, models, rules).filter(({ draft }) => !draft).map(({ body }) => promptIn(body)).filter(Boolean);
+  return prompts.length ? [words, ...prompts].filter((part) => part.trim()).join('\n\n') : words;
+}
+
+/** The person added a file of their own before this reply, in the same message or an earlier one. */
+export function hasOwnMedia(messages, replyId) {
+  const at = messages.findIndex((m) => m.id === replyId);
+  return (at < 0 ? messages : messages.slice(0, at)).some((m) => m.role === 'user' && m.attachments?.length > 0);
 }

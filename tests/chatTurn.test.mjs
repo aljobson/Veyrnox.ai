@@ -599,6 +599,19 @@ const imageOk = (over = {}) => ({ ok: true, field: 'image_url', url: 'https://r2
 const withImages = (f, resolve) => { const seen = []; return { seen, over: (extra = {}) => ({ deps: { ...f.deps, resolveImage: async (a, k) => { seen.push([a, k]); return resolve(k); } }, ...extra }) }; };
 const attach = (...keys) => body({ attachments: keys.map((source_key) => ({ source_key })) });
 
+test('Studio offer: after a photo, in this message or an earlier one, the model is given no id and no block', async () => {
+    for (const [why, stored, sent] of [['this message', async () => [], attach(K1)], ['an earlier message', async () => [{ id: JOB }], body()], ['not known', async () => { throw new Error('down'); }, body()]]) {
+        const f = fakes({ model: IMG_MODEL }); const asked = [];
+        const select = (table, q, cfg) => (table === 'jobs' && String(q.filter).includes('attachments') ? (asked.push(q.filter), stored()) : f.deps.select(table, q, cfg));
+        const evs = await events(await run(f, { body: sent, deps: { ...f.deps, select, studioModels: async () => OFFERED, resolveImage: async () => imageOk() } }));
+        assert.equal(evs.at(-1).data.status, 'complete', why);
+        assert.doesNotMatch(systemOf(f), /```|nano-banana/, why);
+        assert.ok(systemOf(f).includes(studioOfferInstruction([], { ownMedia: why !== 'not known' })), why);
+        assert.deepEqual(asked.map((filter) => filter.includes(`inputs->>thread_id=eq.${THREAD}&`) && filter.startsWith('user_id=eq.user-1&')), why === 'this message' ? [] : [true], why);
+        assert.equal(called(f, 'ledger_refund').length, 0, why);
+    }
+});
+
 test('images: price includes the extra, the job records the keys and sizes, the model gets image parts', async () => {
     const f = fakes({ model: IMG_MODEL });
     const w = withImages(f, (k) => imageOk({ url: `https://r2.example/${k.slice(-12)}` }));
