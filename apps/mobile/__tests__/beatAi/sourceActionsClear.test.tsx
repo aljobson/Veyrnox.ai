@@ -42,15 +42,15 @@ const shows = (value: string) => root.container.queryAll(n => n.children.include
 const off = (node: { props: Record<string, any> }) => node.props.accessibilityState?.disabled === true || node.props['aria-disabled'] === true;
 const chosen = (node: { props: Record<string, any> }) => node.props.accessibilityState?.selected === true || node.props['aria-selected'] === true;
 
-async function open(op: Op, value = songs(), options: { record?: Pending; price?: () => Promise<Quote> } = {}) {
+async function open(op: Op, value = songs(), options: { record?: Pending; price?: () => Promise<Quote>; state?: string; finish?: () => Promise<{ noticeKey: string; messages?: string[] }> } = {}) {
     const c = client(), storage = pendingStore(files().port);
     c.request.mockImplementation(async (path: string) => {
         if (path.endsWith(aiPaths(op, id(5)).quote)) return options.price ? options.price() : quote;
         if (path.endsWith(aiPaths(op, id(5)).submit)) return { request_id: id(9), state: 'queued' };
         if (path.endsWith(`/music/songs/${id(5)}`)) return { version_id: id(6), current_version: { id: id(6) }, actions: ['stems', 'target_stem', 'extend', 'replace_section'] };
-        return { state: 'running' };
+        return { state: options.state ?? 'running' };
     });
-    const request = new ReceiptRequest<Pending>({ owner, beatId, client: c.client, storage, current: () => true, off: jest.fn(), finish: async () => ({ noticeKey: '' }) });
+    const request = new ReceiptRequest<Pending>({ owner, beatId, client: c.client, storage, current: () => true, off: jest.fn(), finish: options.finish ?? (async () => ({ noticeKey: '' })) });
     request.open();
     if (options.record) { await storage.put(options.record); await request.resume(options.record); }
     const show = async (next: AiDoc) => { await act(async () => root.render(<BeatAiSheet request={request} client={c.client} doc={next} op={op} onClose={request.close} embedded />)); await flush(); };
@@ -109,6 +109,32 @@ describe('spoken messages', () => {
         expect(shows(t('beatAi.pricing'))).toBe(1); expect(spoken).toContain(t('beatAi.pricing'));
         await act(async () => { wait.resolve(quote); }); await flush();
         expect(shows(t('beatAi.pricing'))).toBe(0); expect(button(t('beatAi.send'))).toBeDefined();
+    });
+});
+
+describe('after an order that failed', () => {
+    const failed = t('beatAi.failed'), spokenFailed = () => spoken.filter(text => text.includes(failed)).length;
+    async function failedOrder(wait?: () => Promise<Quote>) {
+        let prices = 0;
+        const opened = await open('stems', songs(), { price: async () => (prices += 1) > 1 && wait ? wait() : quote, finish: async () => ({ noticeKey: '', messages: ['beatAi.failed'] }), state: 'failed' });
+        await toPrice(); await tap(button(t('beatAi.send'))); await act(async () => { await opened.request.check(); }); await flush();
+        expect(shows(failed)).toBe(1); expect(spokenFailed()).toBe(1); spoken.length = 0;
+        return opened;
+    }
+    const gone = () => { expect(shows(failed)).toBe(0); expect(spokenFailed()).toBe(0); };
+
+    test('its message is gone from the next price until the next order runs', async () => {
+        const wait = deferred<Quote>(), { orders, request } = await failedOrder(() => wait.promise);
+        await tap(button(t('beatAi.price'))); expect(shows(t('beatAi.pricing'))).toBe(1); gone();
+        await act(async () => { wait.resolve(quote); }); await flush(); expect(button(t('beatAi.send'))).toBeDefined(); gone();
+        await tap(button(t('beatAi.send'))); expect(orders()).toHaveLength(2); expect(shows(t('beatAi.waiting'))).toBe(1); gone();
+        await act(async () => { await request.check(); }); await flush();
+        expect(shows(failed)).toBe(1); expect(spokenFailed()).toBe(1);
+    });
+
+    test('its message is gone after a reset', async () => {
+        const { request } = await failedOrder();
+        await act(async () => request.reset()); expect(shows(failed)).toBe(0); expect(request.snapshot().messages).toEqual([]);
     });
 });
 

@@ -46,7 +46,7 @@ export class ReceiptRequest<R extends Receipt> {
     initialize = () => this.run(() => this.refreshRows());
     open = () => { if (!this.view.busy) { this.fresh = null; this.set({ open: true, record: null, quote: null, error: '', noticeKey: '', terminal: false, status: undefined, messages: [], pollRefused: false, retryAt: 0 }); } };
     close = () => { if (!this.view.busy) this.set({ open: false }); };
-    reset = () => { if (!this.view.busy && !this.view.record) { this.fresh = null; this.set({ quote: null, error: '', noticeKey: '' }); } };
+    reset = () => { if (!this.view.busy && !this.view.record) { this.fresh = null; this.set({ quote: null, error: '', noticeKey: '', messages: [] }); } };
     resume = (row: R) => this.run(async () => {
         if (row.owner !== this.options.owner || row.beatId !== this.options.beatId) return;
         const rows = await this.options.storage.read(row.owner, row.beatId);
@@ -61,7 +61,8 @@ export class ReceiptRequest<R extends Receipt> {
     });
     price = (getQuote: () => Promise<Quote>, make: (quote: Quote, uuid: string) => R) => this.run(async () => {
         if (this.view.record || isOffline()) return;
-        this.set({ pricing: true });
+        // The words about the order before this one must not stand beside a new price or a new order.
+        this.set({ pricing: true, noticeKey: '', messages: [] });
         let quote: Quote;
         try { quote = await getQuote(); } finally { this.set({ pricing: false }); }
         if (!this.current()) return;
