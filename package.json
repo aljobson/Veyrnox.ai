@@ -57,7 +57,7 @@
     "d3-array": "^3.2.5",
     "d3-shape": "^3.2.1",
     "mediabunny": "1.60.0",
-    "motion": "^14.14.0",
+    "motion": "^15.0.2",
     "next": "^16.4.6",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
