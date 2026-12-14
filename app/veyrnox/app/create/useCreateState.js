@@ -43,6 +43,7 @@ import { imageCount, allocationSnapshot } from '../../_lib/imageBatch';
 import { freeLeftFor } from '../../_lib/freeAllowance';
 import { generateHintKey, HINT_CODES } from '../../_lib/generateHint';
 import { ERROR_COPY } from '../../_lib/createErrors';
+import { refusedSources } from '../../_lib/createReadiness';
 import { useCreateJourney } from '../../_lib/useCreateJourney';
 import { useCreateSources } from './useCreateSources';
 import { frameUploader } from '../../_lib/reframeImage';
@@ -274,6 +275,7 @@ export function useCreateState() {
   if (exposed !== proofExposure) setProofExposure(exposed);
   const strictOwnerProofSources = hasOwnerProofExposure(exposed, modelId, accountEpoch);
   const unsupportedSource = strictOwnerProofSources && !model?.media?.image;
+  const sourceRefused = refusedSources(error, { sources, modelId, frame });
   const sourceFit = useSourceFit(media, sources);
   // A private template (ADR-0351 amendment 23) has a placeholder where its prompt was; Edit prompt reads the whole template for the signed-in caller.
   const hydrateTemplate = useCallback((full) => {
@@ -400,7 +402,7 @@ export function useCreateState() {
 
   const { onSubmit, cancel, continueWithGeneratedSound } = useCreateSubmit({
     setBalance, prompt, fidelity, photoContract, templateImageCount, sources, setAttachNotice, t, cinemaOn, characterOn,
-    modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
+    modelId, frame, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
     unsupportedSource, setError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
     duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
@@ -487,7 +489,7 @@ export function useCreateState() {
     attachFiles, templatesOpen, goal, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,
-    promptTooLong, missingVoice, balance, payable, missingSource, missingConsent, activeBatch, unsupportedSource, n, cost,
+    promptTooLong, missingVoice, balance, payable, missingSource, missingConsent, activeBatch, unsupportedSource, sourceRefused, n, cost,
     creditLabel, generationCostLabel, freeLeft, online, promptLimitKey, error, swapPromptKept, imagePhotoUnavailable,
     imagePhotoRequired, hintText, swap, setSwap, catalogLoading, openingTemplate
   };

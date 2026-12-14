@@ -18,7 +18,7 @@ import { writeVideoSoundContinuation } from '../../_lib/resultContinuation';
 
 export function useCreateSubmit({
     setBalance, prompt, fidelity, photoContract, templateImageCount, sources, setAttachNotice, t, cinemaOn, characterOn,
-    modelId, draftRecovery, attachConverting, sourcesConverting, inFlight: inFlightRef, sending, generating, model, balance, payable,
+    modelId, frame, draftRecovery, attachConverting, sourcesConverting, inFlight: inFlightRef, sending, generating, model, balance, payable,
     unsupportedSource, setError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
     duration, isShort, aspectOptions, aspect, continuation: continuationRef, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
@@ -189,12 +189,12 @@ export function useCreateSubmit({
           run.quote = allocationSnapshot(run, run.unit, freeLeftFor(fresh, modelId));
           run.confirm = true;
         } else run.quote = null;
-        setError({ ...err, code, note: batchNote(started, n, code) });
+        setError({ ...err, code, note: batchNote(started, n, code), sent: { sources, modelId, frame } });
       } else continuation.current = null;
     } catch (e) {
       const err = errorFor(e);
       failureCode = submitErrorCode(err.code);
-      setError(err);
+      setError({ ...err, sent: { sources, modelId, frame } });
     } finally {
       // A definitive failure with no accepted or uncertain items needs a new batch key.
       if (failureCode && !run.accepted.some(Boolean) && !run.confirm && !run.unknown.size && failureCode !== 'outcome_unknown') continuation.current = null;
