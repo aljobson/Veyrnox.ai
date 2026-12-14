@@ -359,6 +359,7 @@ export async function listObjects(prefix, cfg, { maxKeys = 200, continuationToke
     }
     if (!res.ok) {
         console.error('R2 LIST non-ok:', res.status);
+        await res.body?.cancel().catch(() => undefined);
         return { ok: false, error: `R2 LIST ${res.status}` };
     }
 
