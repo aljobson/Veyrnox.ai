@@ -1,0 +1,199 @@
+import CoreImage
+import Foundation
+import UIKit
+
+/// The background, the reveals and masks, and the effects painted over a layer.
+extension EditorCompositor {
+  static func drawBackground(clip: [String: Any], visual: [String: Any], source: CGImage,
+                                     sources: [String: String], identity: EditorMediaIdentity,
+                                     context: CGContext, width: Int, height: Int, alpha: CGFloat) throws {
+    guard let background = clip["background"] as? [String: Any], let type = background["type"] as? String, type != "none" else { return }
+    context.saveGState(); defer { context.restoreGState() }
+    context.setAlpha(alpha); context.setBlendMode(.normal)
+    if let transition = visual["transition"] as? [String: Any], let wipe = transition["wipe"] as? [String: Any] {
+      clipWipe(wipe, rect: CGRect(x: 0, y: 0, width: width, height: height), context: context)
+    }
+    if let transition = visual["transition"] as? [String: Any], let shape = transition["shape"] as? [String: Any] {
+      clipTransitionShape(shape, rect: CGRect(x: 0, y: 0, width: width, height: height), context: context)
+    }
+    let backgroundRect = CGRect(x: 0, y: 0, width: width, height: height)
+    if type == "gradient" {
+      let first = color(background["color"] as? String ?? "#000000").cgColor
+      let second = color(background["secondaryColor"] as? String ?? "#4B2BFF").cgColor
+      if let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [first, second] as CFArray, locations: [0, 1]) {
+        let radians = CGFloat(number(background["angle"]) ?? 135) * .pi / 180
+        let center = CGPoint(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+        let radius = hypot(CGFloat(width), CGFloat(height)) / 2
+        let vector = CGPoint(x: cos(radians) * radius, y: sin(radians) * radius)
+        context.drawLinearGradient(gradient, start: CGPoint(x: center.x - vector.x, y: center.y - vector.y),
+          end: CGPoint(x: center.x + vector.x, y: center.y + vector.y), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+      }
+    } else {
+      context.setFillColor(color(background["color"] as? String ?? "#000000").cgColor)
+      context.fill(backgroundRect)
+    }
+    var picture: CGImage?
+    if type == "blur" { picture = source }
+    else if type == "image", let media = visual["backgroundMedia"] as? [String: Any], media["kind"] as? String == "graphic",
+            let graphic = media["graphic"] as? [String: Any] { picture = try graphicImage(graphic) }
+    else if type == "image", let mediaId = background["mediaId"] as? String, let uri = sources[mediaId],
+            let url = try? EditorMediaPaths.shared.inputURL(uri, identity: identity) { picture = try? sourceImage(url, at: 0) }
+    else if type == "video", let mediaId = background["mediaId"] as? String, let uri = sources[mediaId],
+            let url = try? EditorMediaPaths.shared.inputURL(uri, identity: identity) {
+      picture = try? sourceImage(url, at: number(visual["sourceTimeSeconds"]) ?? 0)
+    }
+    guard let picture else { return }
+    let crop: CGRect
+    if type == "blur", let value = visual["crop"] as? [String: Any] {
+      crop = CGRect(x: CGFloat(number(value["x"]) ?? 0) * CGFloat(picture.width), y: CGFloat(number(value["y"]) ?? 0) * CGFloat(picture.height),
+        width: CGFloat(number(value["width"]) ?? 1) * CGFloat(picture.width), height: CGFloat(number(value["height"]) ?? 1) * CGFloat(picture.height)).integral
+    } else { crop = CGRect(x: 0, y: 0, width: picture.width, height: picture.height) }
+    guard let cropped = picture.cropping(to: crop) else { throw EditorMediaFailure.result(.corruptMedia, "background-crop-failed") }
+    let pad = type == "blur" ? CGFloat(number(background["blur"]) ?? 18) * CGFloat(height) / 720 * 3 : 0
+    let factor = max((CGFloat(width) + pad * 2) / CGFloat(cropped.width), (CGFloat(height) + pad * 2) / CGFloat(cropped.height))
+    let scaledWidth = max(1, Int((CGFloat(cropped.width) * factor).rounded())), scaledHeight = max(1, Int((CGFloat(cropped.height) * factor).rounded()))
+    guard let scaled = resized(cropped, width: scaledWidth, height: scaledHeight) else { throw EditorMediaFailure.result(.corruptMedia, "background-scale-failed") }
+    var ciImage = CIImage(cgImage: scaled)
+    if type == "blur" {
+      let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(ciImage, forKey: kCIInputImageKey)
+      filter.setValue(min(60, number(background["blur"]) ?? 18) * Double(height) / 720, forKey: kCIInputRadiusKey)
+      ciImage = filter.outputImage ?? ciImage
+    }
+    guard let rendered = ci.createCGImage(ciImage, from: ciImage.extent) else { return }
+    let renderedWidth = CGFloat(rendered.width), renderedHeight = CGFloat(rendered.height)
+    context.draw(rendered, in: CGRect(x: (CGFloat(width) - renderedWidth) / 2,
+      y: (CGFloat(height) - renderedHeight) / 2, width: renderedWidth, height: renderedHeight))
+  }
+
+  static func clipReveal(_ reveal: [String: Any], rect: CGRect, context: CGContext) {
+    guard let x = number(reveal["x"]), let y = number(reveal["y"]), let w = number(reveal["width"]), let h = number(reveal["height"]),
+          x != 0 || y != 0 || w != 1 || h != 1 else { return }
+    context.clip(to: CGRect(x: rect.minX + CGFloat(x) * rect.width, y: rect.minY + CGFloat(y) * rect.height,
+      width: CGFloat(w) * rect.width, height: CGFloat(h) * rect.height))
+  }
+
+  static func clipWipe(_ wipe: [String: Any], rect: CGRect, context: CGContext) {
+    let p = CGFloat(min(1, max(0, number(wipe["progress"]) ?? 0))), direction = wipe["direction"] as? String ?? "left"
+    let area: CGRect
+    switch direction {
+    case "right": area = CGRect(x: rect.maxX - rect.width * p, y: rect.minY, width: rect.width * p, height: rect.height)
+    case "up": area = CGRect(x: rect.minX, y: rect.maxY - rect.height * p, width: rect.width, height: rect.height * p)
+    case "down": area = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height * p)
+    default: area = CGRect(x: rect.minX, y: rect.minY, width: rect.width * p, height: rect.height)
+    }
+    context.clip(to: area)
+  }
+
+  static func clipTransitionShape(_ shape: [String: Any], rect: CGRect, context: CGContext) {
+    let p = CGFloat(min(1, max(0, number(shape["progress"]) ?? 0))), kind = shape["kind"] as? String ?? ""
+    context.beginPath()
+    switch kind {
+    case "iris-open": let radius = hypot(rect.width, rect.height) / 2 * p; context.addEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
+    case "iris-close": let radius = hypot(rect.width, rect.height) / 2 * (1 - p); context.addRect(rect); context.addEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2)); context.clip(using: .evenOdd); return
+    case "barn": context.addRect(CGRect(x: rect.midX - rect.width * p / 2, y: rect.minY, width: rect.width * p, height: rect.height))
+    case "blinds": for row in 0..<8 { context.addRect(CGRect(x: rect.minX, y: rect.minY + rect.height * CGFloat(row) / 8, width: rect.width, height: rect.height * p / 8)) }
+    case "clock": context.move(to: CGPoint(x: rect.midX, y: rect.midY)); context.addLine(to: CGPoint(x: rect.midX, y: rect.minY)); context.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: hypot(rect.width, rect.height) / 2, startAngle: -.pi / 2, endAngle: -.pi / 2 + .pi * 2 * p, clockwise: false); context.closePath()
+    case "pixels": for row in 0..<9 { for column in 0..<16 where deterministicHash(column, row) < Double(p) { context.addRect(CGRect(x: rect.minX + rect.width * CGFloat(column) / 16, y: rect.minY + rect.height * CGFloat(row) / 9, width: rect.width / 16, height: rect.height / 9)) } }
+    default: context.addRect(rect)
+    }
+    context.clip()
+  }
+
+  private static func deterministicHash(_ x: Int, _ y: Int) -> Double {
+    var h = UInt32(truncatingIfNeeded: (x + 1) &* 374_761_393 &+ (y + 1) &* 668_265_263 &+ 2_147_483_629)
+    h = (h ^ (h >> 13)) &* 1_274_126_177; h ^= h >> 16
+    return Double(h) / 4_294_967_296
+  }
+
+  static func drawLightLeak(_ amount: CGFloat, context: CGContext, width: Int, height: Int) {
+    let colors = [UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1).cgColor,
+      UIColor(red: 1, green: 0.47, blue: 0.16, alpha: 0.6).cgColor,
+      UIColor(red: 1, green: 0.24, blue: 0, alpha: 0).cgColor] as CFArray
+    guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 0.5, 1]) else { return }
+    context.saveGState(); context.setBlendMode(.screen); context.setAlpha(min(1, amount * 0.85))
+    context.drawRadialGradient(gradient, startCenter: CGPoint(x: CGFloat(width) * 0.75, y: CGFloat(height) * 0.25), startRadius: 0,
+      endCenter: CGPoint(x: CGFloat(width) * 0.75, y: CGFloat(height) * 0.25), endRadius: CGFloat(max(width, height)), options: [])
+    context.restoreGState()
+  }
+
+  static func drawEffectOverlay(_ effect: [String: Any], offset: Double, rect: CGRect, source: CGImage, context: CGContext) {
+    guard let type = effect["type"] as? String, let intensity = number(effect["intensity"]), intensity > 0 else { return }
+    context.saveGState(); defer { context.restoreGState() }; context.clip(to: rect, mask: source)
+    switch type {
+    case "negative": context.setBlendMode(.difference); context.setAlpha(CGFloat(intensity)); context.setFillColor(UIColor.white.cgColor); context.fill(rect)
+    case "scanlines": context.setFillColor(UIColor(white: 0, alpha: CGFloat(0.08 + 0.22 * intensity)).cgColor); let step = max(3, Int((8 - intensity * 5).rounded())); for y in stride(from: Int(offset) % step, to: Int(rect.height), by: step) { context.fill(CGRect(x: rect.minX, y: rect.minY + CGFloat(y), width: rect.width, height: 1)) }
+    case "old-film":
+      context.setFillColor(UIColor(white: 0, alpha: CGFloat(0.08 + 0.22 * intensity)).cgColor)
+      let step = max(3, Int((8 - intensity * 5).rounded()))
+      for y in stride(from: Int(offset) % step, to: Int(rect.height), by: step) {
+        context.fill(CGRect(x: rect.minX, y: rect.minY + CGFloat(y), width: rect.width, height: 1))
+      }
+      context.setFillColor(UIColor(red: 1, green: 246 / 255, blue: 214 / 255, alpha: CGFloat(0.12 * intensity)).cgColor); context.fill(rect)
+      context.setFillColor(UIColor(white: 1, alpha: CGFloat(0.35 * intensity)).cgColor)
+      for n in 0..<5 { let x = Double((n * 211)) + offset * 17
+        let position = x.truncatingRemainder(dividingBy: 997) / 997
+        context.fill(CGRect(x: rect.minX + CGFloat(position) * rect.width, y: rect.minY,
+          width: max(1, CGFloat(intensity * 2)), height: rect.height))
+      }
+    case "grain": context.setFillColor(UIColor(white: 1, alpha: CGFloat(intensity * 0.5)).cgColor); for n in 0..<150 { let seed = (n * 137 + Int(offset) * 23) % 997; context.fill(CGRect(x: rect.minX + CGFloat(seed) / 997 * rect.width, y: rect.minY + CGFloat((seed * 53) % 991) / 991 * rect.height, width: 2, height: 2)) }
+    case "strobe": if sin(offset * 0.7) > 0 { context.setBlendMode(.screen); context.setFillColor(UIColor(white: 1, alpha: CGFloat(intensity * 0.8)).cgColor); context.fill(rect) }
+    case "vignette": let colors = [UIColor.clear.cgColor, UIColor(white: 0, alpha: CGFloat(intensity)).cgColor] as CFArray; if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) { context.drawRadialGradient(gradient, startCenter: CGPoint(x: rect.midX, y: rect.midY), startRadius: min(rect.width, rect.height) * 0.2, endCenter: CGPoint(x: rect.midX, y: rect.midY), endRadius: max(rect.width, rect.height) * 0.6, options: []) }
+    case "duotone": context.setBlendMode(.multiply); context.setFillColor(UIColor(red: 0.26, green: 0.12, blue: 0.47, alpha: CGFloat(intensity)).cgColor); context.fill(rect); context.setBlendMode(.screen); context.setFillColor(UIColor(red: 0.2, green: 0.84, blue: 0.77, alpha: CGFloat(intensity * 0.7)).cgColor); context.fill(rect)
+    case "light-leak":
+      let x = rect.minX + CGFloat((offset * 7).truncatingRemainder(dividingBy: Double(rect.width * 2))) - rect.width / 2
+      let colors = [UIColor(red: 1, green: 0.96, blue: 0.71, alpha: CGFloat(0.75 * intensity)).cgColor,
+        UIColor(red: 1, green: 0.36, blue: 0.25, alpha: CGFloat(0.35 * intensity)).cgColor,
+        UIColor(red: 1, green: 0.16, blue: 0.08, alpha: 0).cgColor] as CFArray
+      if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.45, 1]) {
+        context.setBlendMode(.screen); context.drawRadialGradient(gradient, startCenter: CGPoint(x: x, y: rect.midY), startRadius: 0,
+          endCenter: CGPoint(x: x, y: rect.midY), endRadius: max(rect.width, rect.height) * 0.7, options: [])
+      }
+    default: break
+    }
+  }
+
+  static func clip(mask: [String: Any], size: CGSize, context: CGContext) throws {
+    guard let x = number(mask["x"]), let y = number(mask["y"]), let w = number(mask["width"]),
+          let h = number(mask["height"]), let rotation = number(mask["rotation"]), let feather = number(mask["feather"]),
+          let shape = mask["shape"] as? String else {
+      throw EditorMediaFailure.result(.invalidInput, "invalid-mask")
+    }
+    let inverted = mask["inverted"] as? Bool == true
+    let full = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+    if feather > 0 {
+      let pixelWidth = max(1, Int(size.width.rounded())), pixelHeight = max(1, Int(size.height.rounded()))
+      var data = Data(count: pixelWidth * pixelHeight)
+      let maskImage = data.withUnsafeMutableBytes { raw -> CGImage? in
+        guard let base = raw.baseAddress, let alpha = CGContext(data: base, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
+          bytesPerRow: pixelWidth, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        alpha.setFillColor(gray: 1, alpha: 1); alpha.translateBy(x: CGFloat(x) * CGFloat(pixelWidth), y: CGFloat(y) * CGFloat(pixelHeight))
+        alpha.rotate(by: CGFloat(rotation * .pi / 180))
+        let rect = CGRect(x: -CGFloat(w) * CGFloat(pixelWidth) / 2, y: -CGFloat(h) * CGFloat(pixelHeight) / 2,
+          width: CGFloat(w) * CGFloat(pixelWidth), height: CGFloat(h) * CGFloat(pixelHeight))
+        if shape == "circle" { alpha.fillEllipse(in: rect) }
+        else if shape == "rounded" { alpha.addPath(CGPath(roundedRect: rect, cornerWidth: min(rect.width, rect.height) * 0.15,
+          cornerHeight: min(rect.width, rect.height) * 0.15, transform: nil)); alpha.fillPath() }
+        else { alpha.fill(rect) }
+        guard let hard = alpha.makeImage() else { return nil }
+        var value = CIImage(cgImage: hard)
+        let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(value, forKey: kCIInputImageKey)
+        blur.setValue(feather * Double(min(pixelWidth, pixelHeight)), forKey: kCIInputRadiusKey); value = (blur.outputImage ?? value).cropped(to: value.extent)
+        if inverted { let invert = CIFilter(name: "CIColorInvert")!; invert.setValue(value, forKey: kCIInputImageKey); value = invert.outputImage ?? value }
+        return ci.createCGImage(value, from: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+      }
+      guard let maskImage else { throw EditorMediaFailure.result(.invalidInput, "invalid-mask") }
+      context.clip(to: full, mask: maskImage); return
+    }
+    var transform = CGAffineTransform(translationX: full.minX + CGFloat(x) * size.width, y: full.minY + CGFloat(y) * size.height)
+      .rotated(by: CGFloat(rotation * .pi / 180))
+    let rect = CGRect(x: -CGFloat(w) * size.width / 2, y: -CGFloat(h) * size.height / 2,
+      width: CGFloat(w) * size.width, height: CGFloat(h) * size.height)
+    let path = CGMutablePath()
+    if inverted { path.addRect(CGRect(x: -size.width * 2, y: -size.height * 2, width: size.width * 4, height: size.height * 4)) }
+    if shape == "circle" { path.addEllipse(in: rect, transform: transform) }
+    else if shape == "rounded" { path.addPath(CGPath(roundedRect: rect, cornerWidth: min(rect.width, rect.height) * 0.15,
+      cornerHeight: min(rect.width, rect.height) * 0.15, transform: &transform)) }
+    else { path.addRect(rect, transform: transform) }
+    context.addPath(path); context.clip(using: inverted ? .evenOdd : .winding)
+  }
+}

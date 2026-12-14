@@ -4,6 +4,10 @@ import { EditorFrameError, editorExportCode, editorExportFailureDetail } from '.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+/** The drawing code, which is kept in one Swift file for each subject. */
+const drawing = ['', 'Layers', 'Images', 'Pixels', 'Text'].map(part =>
+    readFileSync(resolve(__dirname, `../modules/editor-media/ios/EditorCompositor${part}.swift`), 'utf8')).join('\n');
+
 const frame = { index: 0, timestampUs: 0, width: 640, height: 360, plan: { frame: 0, referenceSize: { width: 1280, height: 720 },
     background: '#000000', visuals: [], texts: [], capabilities: { exact: true, requirements: [], unsupported: [] } } } as EditorCompositorFrame;
 const native = () => ({ capabilities: jest.fn(async () => ({ ok: true, platform: 'ios', protocolVersion: 2, features: CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES })),
@@ -57,9 +61,8 @@ test('the phone asks for every value of the frame request and keeps its checks',
     const record = protocol.match(/struct RenderFrameRequest: Record \{\n([\s\S]*?)\n\}/)?.[1].trim().split('\n').map(line => line.trim());
     expect(record).toEqual(['@Field(.required) var width: Int = 0', '@Field(.required) var height: Int = 0',
         '@Field(.required) var index: Int = 0', '@Field(.required) var timestampUs: Int64 = 0']);
-    const compositor = readFileSync(resolve(__dirname, '../modules/editor-media/ios/VeyrnoxEditorMediaModule.swift'), 'utf8');
     for (const check of ['(1...1280).contains(width), (1...1280).contains(height), width * height <= 1280 * 720',
-        '(0..<1800).contains(index), (0...30_000_000).contains(timestampUs)']) expect(compositor).toContain(check);
+        '(0..<1800).contains(index), (0...30_000_000).contains(timestampUs)']) expect(drawing).toContain(check);
 });
 
 test('discards a frame which completes after the caller aborts', async () => {
@@ -74,29 +77,27 @@ test('discards a frame which completes after the caller aborts', async () => {
 });
 
 test('native semantic masks are converted to a Core Graphics grayscale clip mask', () => {
-    const compositor = readFileSync(resolve(__dirname, '../modules/editor-media/ios/VeyrnoxEditorMediaModule.swift'), 'utf8');
     const contract = readFileSync(resolve(__dirname, '../modules/editor-media/ios/EditorSemanticMaskContract.swift'), 'utf8');
     const fixture = JSON.parse(readFileSync(resolve(__dirname, '../../../tests/fixtures/editorSemanticMaskPixels.json'), 'utf8')) as { cases: unknown[] };
     expect(fixture.cases).toHaveLength(5);
-    expect(compositor).toContain('let maskImage = grayMask(decodedMask)');
-    expect(compositor).toContain('bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width');
-    expect(compositor).toContain('space: CGColorSpaceCreateDeviceGray()');
-    expect(compositor).toContain('CGImageAlphaInfo.none.rawValue');
-    expect(compositor).toContain('EditorSemanticMaskContract.confidence');
+    expect(drawing).toContain('let maskImage = grayMask(decodedMask)');
+    expect(drawing).toContain('bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width');
+    expect(drawing).toContain('space: CGColorSpaceCreateDeviceGray()');
+    expect(drawing).toContain('CGImageAlphaInfo.none.rawValue');
+    expect(drawing).toContain('EditorSemanticMaskContract.confidence');
     expect(contract).toContain('if hasAlpha { return alpha }');
     expect(contract).toContain('Double(red) * 0.2126 + Double(green) * 0.7152');
-    expect(compositor).not.toContain('private static func alphaMask');
+    expect(drawing).not.toContain('private static func alphaMask');
 });
 
 test('native compositor paints opted-in overlays between the subject base and person matte', () => {
-    const compositor = readFileSync(resolve(__dirname, '../modules/editor-media/ios/VeyrnoxEditorMediaModule.swift'), 'utf8');
-    expect(compositor).toContain('private static func subjectCompositeOrder');
-    expect(compositor).toContain('result.append(.visual(index, .base))');
-    expect(compositor).toContain('result.append(contentsOf: behindVisuals.map { .visual($0, .normal) })');
-    expect(compositor).toContain('result.append(contentsOf: behindTexts.map { .text($0) })');
-    expect(compositor).toContain('result.append(.visual(index, .foreground))');
-    expect(compositor).toContain('if semantic != .base, let semanticMask = clip["semanticMask"]');
-    expect(compositor).toContain('if semantic != .foreground {');
+    expect(drawing).toContain('private static func subjectCompositeOrder');
+    expect(drawing).toContain('result.append(.visual(index, .base))');
+    expect(drawing).toContain('result.append(contentsOf: behindVisuals.map { .visual($0, .normal) })');
+    expect(drawing).toContain('result.append(contentsOf: behindTexts.map { .text($0) })');
+    expect(drawing).toContain('result.append(.visual(index, .foreground))');
+    expect(drawing).toContain('if semantic != .base, let semanticMask = clip["semanticMask"]');
+    expect(drawing).toContain('if semantic != .foreground {');
 });
 
 test('motion worker is visible to the editor-media lifecycle worker and legacy compositor audio is gone', () => {
@@ -104,8 +105,8 @@ test('motion worker is visible to the editor-media lifecycle worker and legacy c
     const advanced = readFileSync(resolve(__dirname, '../modules/editor-media/ios/EditorAdvancedAudioMix.swift'), 'utf8');
     expect(compositor).toContain('\nfinal class EditorMotionWorker {');
     expect(compositor).not.toContain('\nprivate final class EditorMotionWorker {');
-    expect(compositor).not.toContain('static func mixAudio(');
-    expect(compositor).not.toContain('private static func mixClip(');
+    expect(compositor + drawing).not.toContain('static func mixAudio(');
+    expect(compositor + drawing).not.toContain('private static func mixClip(');
     expect(advanced).toContain('EditorAudioOutputContract.peakNormalize(&mixed)');
 });
 

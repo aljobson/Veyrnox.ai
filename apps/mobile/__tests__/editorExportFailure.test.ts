@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EDITOR_EXPORT_REASONS, editorExportCode, editorExportFailureDetail } from '../src/lib/editorExportFailure';
 
-const native = (name: string) => readFileSync(resolve(__dirname, '../modules/editor-media/ios', name), 'utf8');
+const folder = resolve(__dirname, '../modules/editor-media/ios');
+const native = (name: string) => readFileSync(resolve(folder, name), 'utf8');
 
 test('a known reason is kept with its step and frame', () => {
     expect(editorExportFailureDetail('picture', { code: 'corrupt-media', reason: 'compositor-filter-failed' }, 0))
@@ -35,9 +36,7 @@ test.each([1.5, Number.NaN, Infinity, 2 ** 40, '-11800'])('only a whole 32-bit e
 });
 
 test('every reason the phone can give while exporting is on the list', () => {
-    const module = native('VeyrnoxEditorMediaModule.swift');
-    const compositor = module.slice(module.indexOf('enum EditorCompositor {'), module.indexOf('private struct MotionSample'));
-    const sources = [compositor, ...['EditorAdvancedAudioMix.swift', 'EditorMp4Encoder.swift', 'EditorPcmDecoder.swift', 'EditorMediaPaths.swift'].map(native)].join('\n');
+    const sources = [...readdirSync(folder).filter(name => name.startsWith('EditorCompositor')), 'EditorAdvancedAudioMix.swift', 'EditorMp4Encoder.swift', 'EditorPcmDecoder.swift', 'EditorMediaPaths.swift'].map(native).join('\n');
     const reasons = [...sources.matchAll(/EditorMediaFailure\.result\(\s*\.\w+,\s*"([^"]+)"/g)].map(match => match[1])
         .flatMap(reason => reason.includes('\\(stage)') ? ['video', 'audio'].map(stage => reason.replace('\\(stage)', stage)) : [reason]);
     expect(reasons.length).toBeGreaterThan(40);
@@ -45,7 +44,7 @@ test('every reason the phone can give while exporting is on the list', () => {
 });
 
 test('the picture step passes its own reason on instead of one shared answer', () => {
-    const module = native('VeyrnoxEditorMediaModule.swift');
+    const module = native('EditorCompositor.swift');
     const draw = module.slice(module.indexOf('private static func draw(plan:'), module.indexOf('private static func subjectCompositeOrder'));
     expect(draw).not.toContain('catch { return false }');
     expect(draw).not.toContain('compositor-source-unavailable');

@@ -1,0 +1,105 @@
+import CoreText
+import Foundation
+import UIKit
+
+/// Titles and captions.
+extension EditorCompositor {
+  static func drawText(_ layer: [String: Any], sources: [String: String], identity: EditorMediaIdentity,
+                               in context: CGContext, width: Int, height: Int) throws {
+    guard let item = layer["item"] as? [String: Any], let presentation = layer["presentation"] as? [String: Any],
+          let text = presentation["text"] as? String, !text.isEmpty, text.utf8.count <= 4_000,
+          let transform = layer["transform"] as? [String: Any], let x = number(transform["x"]),
+          let y = number(transform["y"]), let scale = number(transform["scale"]),
+          let rotation = number(transform["rotation"]), let opacity = number(transform["opacity"]) else { return }
+    let style = item["style"] as? [String: Any] ?? [:], size = max(8, CGFloat(height) * CGFloat(number(item["size"]) ?? 6) / 100)
+    let family = style["font"] as? String ?? "sans-serif", weight = style["weight"] as? String == "normal" ? UIFont.Weight.regular : .bold
+    let base: UIFont
+    if family == "sans-serif" { base = UIFont.systemFont(ofSize: size, weight: weight) }
+    else if family == "serif" { base = UIFont(descriptor: UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body).withDesign(.serif)!, size: size) }
+    else if family == "monospace" { base = UIFont.monospacedSystemFont(ofSize: size, weight: weight) }
+    else if family.hasPrefix("VXFont_") {
+      guard let metadata = layer["customFont"] as? [String: Any], metadata["family"] as? String == family,
+            let sha = metadata["sha256"] as? String, sha.count == 64,
+            family == "VXFont_\(sha)", let format = metadata["format"] as? String,
+            ["ttf", "otf", "woff", "woff2"].contains(format), let expected = metadata["bytes"] as? Int,
+            expected >= 12, expected <= 2 * 1024 * 1024, let uri = sources[family], let url = URL(string: uri), url.isFileURL,
+            let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+        throw EditorMediaFailure.result(.invalidInput, "custom-font-unavailable")
+      }
+      let expectedFolder = documents.appendingPathComponent("veyrnox-editor-fonts", isDirectory: true)
+        .appendingPathComponent(identity.account, isDirectory: true).appendingPathComponent(identity.project, isDirectory: true)
+        .resolvingSymlinksInPath().standardizedFileURL
+      let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+      guard resolved.deletingLastPathComponent() == expectedFolder,
+            resolved.lastPathComponent == "\(sha).\(format)",
+            (try? resolved.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]))?.isRegularFile == true,
+            (try? resolved.resourceValues(forKeys: [.fileSizeKey]).fileSize) == expected else {
+        throw EditorMediaFailure.result(.invalidInput, "custom-font-unavailable")
+      }
+      if let chosen = UIFont(name: family, size: size) { base = chosen }
+      else {
+        CTFontManagerRegisterFontsForURL(resolved as CFURL, .process, nil)
+        guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(resolved as CFURL) as? [CTFontDescriptor],
+              let descriptor = descriptors.first else { throw EditorMediaFailure.result(.unsupportedCodec, "custom-font-unavailable") }
+        let registered = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+        guard let chosen = UIFont(name: CTFontCopyPostScriptName(registered) as String, size: size) else {
+          throw EditorMediaFailure.result(.unsupportedCodec, "custom-font-unavailable")
+        }
+        base = chosen
+      }
+    }
+    else if let chosen = UIFont(name: family, size: size) { base = chosen }
+    else { throw EditorMediaFailure.result(.invalidInput, "custom-font-unavailable") }
+    var traits = base.fontDescriptor.symbolicTraits
+    if style["italic"] as? Bool == true { traits.insert(.traitItalic) }
+    if style["weight"] as? String != "normal" { traits.insert(.traitBold) }
+    let font = base.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: size) } ?? base
+    let foreground = color(style["color"] as? String ?? "#ffffff")
+    let paragraph = NSMutableParagraphStyle(); paragraph.alignment = style["align"] as? String == "left" ? .left : style["align"] as? String == "right" ? .right : .center
+    paragraph.lineHeightMultiple = CGFloat(number(style["lineHeight"]) ?? 1.2)
+    let shadow = NSShadow(); shadow.shadowColor = color(style["shadowColor"] as? String ?? "#000000").withAlphaComponent(CGFloat(number(style["shadowOpacity"]) ?? 0)); shadow.shadowBlurRadius = CGFloat(number(style["shadowBlur"]) ?? 4) * CGFloat(height) / 720; shadow.shadowOffset = CGSize(width: CGFloat(number(style["shadowX"]) ?? 2) * CGFloat(height) / 720, height: CGFloat(number(style["shadowY"]) ?? 2) * CGFloat(height) / 720)
+    let strokeWidth = number(style["strokeWidth"]) ?? 0
+    let attributed = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: foreground,
+      .paragraphStyle: paragraph, .kern: CGFloat(number(style["letterSpacing"]) ?? 0) * CGFloat(height) / 720,
+      .shadow: shadow, .strokeColor: color(style["stroke"] as? String ?? "#000000"), .strokeWidth: -CGFloat(strokeWidth),
+      .underlineStyle: style["underline"] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0])
+    if let ranges = presentation["ranges"] as? [[String: Any]] {
+      let highlight = color((item["wordStyle"] as? [String: Any])?["color"] as? String ?? "#00e5ff")
+      for range in ranges { if let from = range["from"] as? Int, let to = range["to"] as? Int, from >= 0, to > from, to <= attributed.length { attributed.addAttribute(.foregroundColor, value: highlight, range: NSRange(location: from, length: to - from)) } }
+    }
+    context.saveGState(); defer { context.restoreGState() }
+    let itemX = number(item["x"]) ?? 0.5, itemY = number(item["y"]) ?? 0.85
+    context.translateBy(x: CGFloat(itemX + x - 0.5) * CGFloat(width), y: CGFloat(itemY + y - 0.5) * CGFloat(height)); context.rotate(by: CGFloat(rotation * .pi / 180)); context.scaleBy(x: CGFloat(scale), y: CGFloat(scale)); context.setAlpha(CGFloat(opacity))
+    let lineHeight = size * CGFloat(number(style["lineHeight"]) ?? 1.2), maxWidth = CGFloat(width) * 0.92
+    let rawLines = text.components(separatedBy: "\n")
+    var offset = 0, lines: [(NSMutableAttributedString, CGFloat, CGFloat)] = []
+    for rawLine in rawLines {
+      let length = (rawLine as NSString).length
+      let line = NSMutableAttributedString(attributedString: attributed.attributedSubstring(from: NSRange(location: offset, length: length)))
+      let natural = max(1, ceil(line.boundingRect(with: CGSize(width: .greatestFiniteMagnitude, height: lineHeight * 2),
+        options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).width))
+      lines.append((line, min(natural, maxWidth), min(1, maxWidth / natural))); offset += length + 1
+    }
+    let y0 = -CGFloat(max(0, lines.count - 1)) * lineHeight / 2
+    let widest = lines.map(\.1).max() ?? 0
+    let shadowPad = CGFloat(number(style["shadowOpacity"]) ?? 0) > 0
+      ? CGFloat(number(style["shadowBlur"]) ?? 0) * CGFloat(height) / 240 : 0
+    let revealBounds = CGRect(x: -widest / 2 - shadowPad, y: y0 - lineHeight / 2 - shadowPad,
+      width: widest + shadowPad * 2, height: CGFloat(lines.count) * lineHeight + shadowPad * 2)
+    if let reveal = layer["reveal"] as? [String: Any] { clipReveal(reveal, rect: revealBounds, context: context) }
+    UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
+    let alignment = style["align"] as? String ?? "center", backgroundOpacity = CGFloat(number(style["backgroundOpacity"]) ?? 0)
+    for (index, entry) in lines.enumerated() {
+      let (line, drawnWidth, squeeze) = entry, lineY = y0 + CGFloat(index) * lineHeight
+      let left = alignment == "left" ? 0 : alignment == "right" ? -drawnWidth : -drawnWidth / 2
+      if backgroundOpacity > 0 {
+        context.setFillColor(color(style["background"] as? String ?? "#000000").withAlphaComponent(backgroundOpacity).cgColor)
+        context.fill(CGRect(x: left - 8, y: lineY - lineHeight / 2, width: drawnWidth + 16, height: lineHeight))
+      }
+      context.saveGState(); context.translateBy(x: left, y: lineY - lineHeight / 2); context.scaleBy(x: squeeze, y: 1)
+      line.draw(with: CGRect(x: 0, y: 0, width: drawnWidth / squeeze, height: lineHeight),
+        options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+      context.restoreGState()
+    }
+  }
+}
