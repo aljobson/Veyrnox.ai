@@ -370,7 +370,7 @@ try {
         await assert.rejects(q(await guideSql('fal-place-request')), (e) => e.code === '22P02');
         const step = await sounds(u); await plant('UPDATE public.jobs SET provider_job_id=$2 WHERE id=$1', [step, `${id}-c`]); // a job of another supplier
         assert.deepEqual(await ask(mine.id, `${id}-c`), ['stop', [step]]);
-        const twice = async () => (await q(await guideSql('fal-place-duplicates'))).map((r) => [r.request_id, Number(r.jobs), r.job_ids.sort()]);
+        const twice = async () => (await q(await guideSql('fal-place-duplicates'))).filter((r) => r.request_id === id).map((r) => [r.request_id, Number(r.jobs), r.job_ids.sort()]);
         assert.equal((await free(mine.id, id)).ok, true); assert.deepEqual(await twice(), []);
         await plant("UPDATE public.fal_dispatch SET state='ACCEPTED',provider_job_id=$2 WHERE job_id=$1", [late.id, id]);
         assert.deepEqual(await twice(), [[id, 2, [mine.id, late.id].sort()]]);

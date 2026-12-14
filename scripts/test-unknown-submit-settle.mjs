@@ -175,9 +175,10 @@ try {
         assert.equal(await val('SELECT state FROM public.fal_dispatch WHERE job_id=$1', [done.id]), 'UNKNOWN');
     });
     await check('20 staff can count the places that refunded fal jobs still hold', async () => {
-        const sql = await guideSql('fal-places'), count = async () => Number((await one(sql)).places);
+        const sql = await guideSql('fal-places'), count = async () => Number((await one(sql)).refunded_jobs);
         const before = await count(), u = await user(), f = await fal(u), young = await fal(u, { marked: 2 });
         await settle(); await refunded(f.id); await held(young.id);
+        assert.ok(Number.isInteger(before)); // a missing column gives NaN, which equals NaN + 1
         assert.equal(await count(), before + 1);
     });
     await check('23a a save that arrives late is kept and clears the old code (C19)', async () => {
