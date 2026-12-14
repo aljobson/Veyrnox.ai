@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { EditorFrameError } from './editorExportFailure';
 import type { FrameDescriptor } from './editorMedia/protocol';
 import { CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorCompositorFrame } from './editorLocalExport';
 import { advancedAudioMixClips } from '../../../../app/veyrnox/_lib/editorAdvancedAudioContract.mjs';
@@ -30,17 +31,17 @@ export function createNativeEditorCompositor(account: string, project: string, s
     native: NativeCompositor | null = loadNative()) {
     const owner = id('compositor');
     const render = async (frame: EditorCompositorFrame, signal: AbortSignal): Promise<FrameDescriptor> => {
-        if (!native) throw Error('module-missing');
+        if (!native) throw new EditorFrameError('module-missing');
         if (signal.aborted) throw Object.assign(Error('cancelled'), { name: 'AbortError' });
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(account) || !/^[A-Za-z0-9_-]{1,100}$/.test(project)
-            || Object.keys(sources).length > 48 || Object.entries(sources).some(([mediaId, uri]) => !mediaId || mediaId.length > 100 || !safeSource(uri))) throw Error('invalid-input');
+            || Object.keys(sources).length > 48 || Object.entries(sources).some(([mediaId, uri]) => !mediaId || mediaId.length > 100 || !safeSource(uri))) throw new EditorFrameError('invalid-input');
         const capability = await native.capabilities();
         const features = Array.isArray(capability.features) ? capability.features : null;
         if (capability.ok !== true || capability.platform !== 'ios' || capability.protocolVersion !== 2
             || !features || features.length !== CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.length
-            || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw Error('module-missing');
+            || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw new EditorFrameError('module-missing');
         const planJSON = JSON.stringify(frame.plan);
-        if (new TextEncoder().encode(planJSON).length > 256 * 1024) throw Error('invalid-input');
+        if (new TextEncoder().encode(planJSON).length > 256 * 1024) throw new EditorFrameError('invalid-input');
         const token = id('frame'), raw = await native.renderFrame(account, project, owner, token, planJSON, sources,
             frame.width, frame.height, frame.index, frame.timestampUs);
         if (signal.aborted) {
@@ -49,7 +50,7 @@ export function createNativeEditorCompositor(account: string, project: string, s
             }
             throw Object.assign(Error('cancelled'), { name: 'AbortError' });
         }
-        if (raw.ok !== true) throw Error(raw.code === 'invalid-input' ? 'unsupported-frame' : 'write-failed');
+        if (raw.ok !== true) throw new EditorFrameError(raw.code, raw.reason, raw.errorNumber);
         const descriptor = { version: raw.version, uri: raw.uri, index: raw.index, timestampUs: raw.timestampUs,
             byteLength: raw.byteLength, width: raw.width, height: raw.height, stride: raw.stride,
             pixelFormat: raw.pixelFormat, colorSpace: raw.colorSpace } as FrameDescriptor;
@@ -57,7 +58,7 @@ export function createNativeEditorCompositor(account: string, project: string, s
         if (descriptor.version !== 1 || descriptor.index !== frame.index || descriptor.timestampUs !== frame.timestampUs
             || descriptor.width !== frame.width || descriptor.height !== frame.height || descriptor.stride !== frame.width * 4
             || descriptor.byteLength !== frame.width * frame.height * 4 || descriptor.pixelFormat !== 'rgba8' || descriptor.colorSpace !== 'srgb'
-            || !safeSource(descriptor.uri) || !Number.isSafeInteger(descriptor.byteLength)) throw Error('write-failed');
+            || !safeSource(descriptor.uri) || !Number.isSafeInteger(descriptor.byteLength)) throw new EditorFrameError('write-failed', 'invalid-frame-descriptor');
         return descriptor;
     };
     render.discard = (frames: readonly FrameDescriptor[]) => {

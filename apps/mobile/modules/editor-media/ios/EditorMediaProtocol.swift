@@ -8,11 +8,14 @@ enum EditorMediaCode: String {
 }
 
 enum EditorMediaFailure: Error {
-  case result(EditorMediaCode, String? = nil)
+  /// The last value is the number of an Apple error. Its text can name a file, so it is never passed on.
+  case result(EditorMediaCode, String? = nil, Int? = nil)
   var dictionary: [String: Any] {
-    switch self { case .result(let code, let reason):
+    switch self { case .result(let code, let reason, let errorNumber):
       var value: [String: Any] = ["ok": false, "code": code.rawValue]
-      if let reason { value["reason"] = reason }; return value
+      if let reason { value["reason"] = reason }
+      if let errorNumber { value["errorNumber"] = errorNumber }
+      return value
     }
   }
 }

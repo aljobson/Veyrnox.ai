@@ -8634,6 +8634,7 @@ export default {
   "editorLocalExport.invalid-timeline": "이 프로젝트는 30초를 초과하거나 지원되는 로컬 내보내기 크기를 벗어납니다.",
   "editorLocalExport.unsupported-frame": "이 프로젝트에는 로컬 내보내기로 아직 재현할 수 없는 편집이 있습니다. 정확한 결과를 원하면 클라우드 내보내기를 사용하세요.",
   "editorLocalExport.native-media": "이 기기에서 프로젝트 미디어를 준비하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요.",
+  "editorLocalExport.code": "코드: {code}",
   "editorLocalExport.write-failed": "MP4를 완성하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요.",
   "editorLocalExport.save-permission": "Veyrnox.ai가 사진 보관함에 동영상을 추가할 수 있도록 허용한 후 다시 시도하세요.",
   "editorLocalExport.save-failed": "MP4가 준비되었지만 사진 보관함에 저장하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요.",

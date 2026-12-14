@@ -8869,6 +8869,7 @@ export default {
   "editorLocalExport.invalid-timeline": "Este projeto tem mais de 30 segundos ou está fora do tamanho compatível com a exportação local.",
   "editorLocalExport.unsupported-frame": "Este projeto usa uma edição que a exportação local ainda não reproduz. Use a exportação na nuvem para o resultado exato.",
   "editorLocalExport.native-media": "Este dispositivo não conseguiu preparar a mídia do projeto. Verifique o espaço livre e tente novamente.",
+  "editorLocalExport.code": "Código: {code}",
   "editorLocalExport.write-failed": "Não foi possível finalizar o MP4. Verifique o espaço livre e tente novamente.",
   "editorLocalExport.save-permission": "Permita que o Veyrnox.ai adicione vídeos à galeria e tente novamente.",
   "editorLocalExport.save-failed": "O MP4 está pronto, mas não foi possível salvá-lo na galeria. Verifique o espaço livre e tente novamente.",

@@ -37,6 +37,7 @@ export default {
     'editorLocalExport.invalid-timeline': 'This project is longer than 30 seconds or outside the supported local export size.',
     'editorLocalExport.unsupported-frame': 'This project uses an edit that local export cannot reproduce yet. Use cloud export for the exact result.',
     'editorLocalExport.native-media': 'This device could not prepare the project media. Check free storage and try again.',
+    'editorLocalExport.code': 'Code: {code}',
     'editorLocalExport.write-failed': 'The MP4 could not be finished. Check free storage and try again.',
     'editorLocalExport.save-permission': 'Allow Veyrnox.ai to add videos to your photo library, then try again.',
     'editorLocalExport.save-failed': 'The MP4 is ready, but it could not be saved to your photo library. Check free storage and try again.',

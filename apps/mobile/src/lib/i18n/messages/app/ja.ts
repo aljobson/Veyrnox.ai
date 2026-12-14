@@ -8634,6 +8634,7 @@ export default {
   "editorLocalExport.invalid-timeline": "このプロジェクトは30秒を超えているか、ローカル書き出しで対応するサイズの範囲外です。",
   "editorLocalExport.unsupported-frame": "このプロジェクトには、ローカル書き出しではまだ再現できない編集が含まれています。正確な結果を得るにはクラウド書き出しを使用してください。",
   "editorLocalExport.native-media": "この端末でプロジェクト素材を準備できませんでした。ストレージの空き容量を確認して、もう一度お試しください。",
+  "editorLocalExport.code": "コード: {code}",
   "editorLocalExport.write-failed": "MP4を完成できませんでした。ストレージの空き容量を確認して、もう一度お試しください。",
   "editorLocalExport.save-permission": "Veyrnox.aiにフォトライブラリへの動画の追加を許可してから、もう一度お試しください。",
   "editorLocalExport.save-failed": "MP4は完成しましたが、フォトライブラリに保存できませんでした。ストレージの空き容量を確認して、もう一度お試しください。",

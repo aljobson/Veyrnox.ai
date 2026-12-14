@@ -8753,6 +8753,7 @@ export default {
   "editorLocalExport.invalid-timeline": "Dieses Projekt ist länger als 30 Sekunden oder überschreitet die für den lokalen Export unterstützte Größe.",
   "editorLocalExport.unsupported-frame": "Dieses Projekt enthält eine Bearbeitung, die der lokale Export noch nicht wiedergeben kann. Verwende für ein exaktes Ergebnis den Cloud-Export.",
   "editorLocalExport.native-media": "Dieses Gerät konnte die Projektmedien nicht vorbereiten. Prüfe den freien Speicherplatz und versuche es erneut.",
+  "editorLocalExport.code": "Fehlercode: {code}",
   "editorLocalExport.write-failed": "Die MP4 konnte nicht fertiggestellt werden. Prüfe den freien Speicherplatz und versuche es erneut.",
   "editorLocalExport.save-permission": "Erlaube Veyrnox.ai, Videos zur Fotomediathek hinzuzufügen, und versuche es erneut.",
   "editorLocalExport.save-failed": "Die MP4 ist bereit, konnte aber nicht in der Fotomediathek gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut.",

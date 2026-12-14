@@ -246,7 +246,7 @@ enum EditorAdvancedAudioMix {
     }
     let reader: AVAssetReader
     do { reader = try AVAssetReader(asset: asset) }
-    catch { throw EditorMediaFailure.result(.corruptMedia) }
+    catch { throw EditorMediaFailure.result(.corruptMedia, "audio-reader-unavailable", (error as NSError).code) }
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
       AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMIsFloatKey: true,
       AVLinearPCMIsBigEndianKey: false, AVLinearPCMBitDepthKey: 32,
@@ -254,11 +254,13 @@ enum EditorAdvancedAudioMix {
       AVNumberOfChannelsKey: 2,
     ])
     output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else { throw EditorMediaFailure.result(.unsupportedCodec) }
+    guard reader.canAdd(output) else { throw EditorMediaFailure.result(.unsupportedCodec, "audio-reader-output-refused") }
     reader.add(output)
     reader.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 600_000),
       duration: CMTime(seconds: to - from, preferredTimescale: 600_000))
-    guard reader.startReading() else { throw EditorMediaFailure.result(.corruptMedia) }
+    guard reader.startReading() else {
+      throw EditorMediaFailure.result(.corruptMedia, "audio-reader-start-failed", (reader.error as NSError?)?.code)
+    }
     let decodedFrames = Int(ceil((to - from) * Double(sampleRate)))
     var left = [Float](repeating: 0, count: decodedFrames)
     var right = [Float](repeating: 0, count: decodedFrames)
@@ -282,9 +284,13 @@ enum EditorAdvancedAudioMix {
       let status = values.withUnsafeMutableBytes {
         CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: $0.baseAddress!)
       }
-      guard status == noErr else { reader.cancelReading(); throw EditorMediaFailure.result(.corruptMedia) }
+      guard status == noErr else {
+        reader.cancelReading(); throw EditorMediaFailure.result(.corruptMedia, "audio-buffer-copy-failed", Int(status))
+      }
       let timestamp = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))
-      guard timestamp.isFinite else { reader.cancelReading(); throw EditorMediaFailure.result(.corruptMedia) }
+      guard timestamp.isFinite else {
+        reader.cancelReading(); throw EditorMediaFailure.result(.corruptMedia, "invalid-pcm-timestamp")
+      }
       let destination = Int(((timestamp - from) * Double(sampleRate)).rounded())
       for frame in 0..<(values.count / 2) {
         let index = destination + frame
@@ -294,7 +300,9 @@ enum EditorAdvancedAudioMix {
       }
     }
     try checkCancellation(cancelled, reader: reader)
-    guard reader.status == .completed else { throw EditorMediaFailure.result(.corruptMedia) }
+    guard reader.status == .completed else {
+      throw EditorMediaFailure.result(.corruptMedia, "audio-reader-ended-early", (reader.error as NSError?)?.code)
+    }
     return Decoded(start: from, left: left, right: right)
   }
 

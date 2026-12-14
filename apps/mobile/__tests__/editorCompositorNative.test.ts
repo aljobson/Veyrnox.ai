@@ -22,7 +22,19 @@ test('fails closed for missing modules, remote sources and malformed native outp
     await expect(createNativeEditorCompositor('account', 'project', { media: 'https://example.test/source.mp4' }, native())(frame, new AbortController().signal)).rejects.toThrow('invalid-input');
     const bad = native(); bad.renderFrame.mockResolvedValueOnce({ ok: true, version: 1, uri: 'file:///cache/vx-frame-1.rgba', index: 1, timestampUs: 0,
         byteLength: 1, width: 640, height: 360, stride: 2560, pixelFormat: 'rgba8', colorSpace: 'srgb' });
-    await expect(createNativeEditorCompositor('account', 'project', {}, bad)(frame, new AbortController().signal)).rejects.toThrow('write-failed');
+    await expect(createNativeEditorCompositor('account', 'project', {}, bad)(frame, new AbortController().signal)).rejects.toMatchObject({ code: 'write-failed', reason: 'invalid-frame-descriptor' });
+});
+
+test.each([
+    ['corrupt-media', 'compositor-filter-failed', 'compositor-filter-failed'],
+    ['invalid-input', 'compositor-source-unavailable', 'compositor-source-unavailable'],
+    ['corrupt-media', '/var/mobile/holiday.mov', 'unknown'],
+    ['corrupt-media', 'holiday', 'unknown'],
+])('a refused frame keeps a listed reason and hides anything else: %s %s', async (code, reason, expected) => {
+    const module = native(); module.renderFrame.mockResolvedValueOnce({ ok: false, code, reason } as never);
+    const failure = await createNativeEditorCompositor('account', 'project', {}, module)(frame, new AbortController().signal).catch(error => error);
+    expect(failure).toMatchObject({ code, reason: expected });
+    expect(String(failure.message)).not.toContain('holiday');
 });
 
 test('discards a frame which completes after the caller aborts', async () => {

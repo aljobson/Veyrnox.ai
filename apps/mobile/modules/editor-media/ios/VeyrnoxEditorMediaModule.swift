@@ -248,30 +248,28 @@ enum EditorCompositor {
                            sources: [String: String], identity: EditorMediaIdentity,
                            width: Int, height: Int) throws -> Data {
     var output = Data(count: width * height * 4)
-    let ok = output.withUnsafeMutableBytes { raw -> Bool in
+    try output.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) -> Void in
       guard let base = raw.baseAddress,
             let context = CGContext(data: base, width: width, height: height, bitsPerComponent: 8,
               bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
+        throw EditorMediaFailure.result(.writeFailed, "compositor-context-failed")
+      }
       context.translateBy(x: 0, y: CGFloat(height)); context.scaleBy(x: 1, y: -1)
       if plan["transparentBackground"] as? Bool != true {
         context.setFillColor(color(plan["background"] as? String ?? "#000000").cgColor)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
       }
-      do {
-        for layer in subjectCompositeOrder(visuals: visuals, texts: texts) {
-          switch layer {
-          case let .visual(index, semantic):
-            try drawVisual(visuals[index], semantic: semantic, sources: sources, identity: identity,
-              in: context, width: width, height: height)
-          case let .text(index):
-            try drawText(texts[index], sources: sources, identity: identity, in: context, width: width, height: height)
-          }
+      for layer in subjectCompositeOrder(visuals: visuals, texts: texts) {
+        switch layer {
+        case let .visual(index, semantic):
+          try drawVisual(visuals[index], semantic: semantic, sources: sources, identity: identity,
+            in: context, width: width, height: height)
+        case let .text(index):
+          try drawText(texts[index], sources: sources, identity: identity, in: context, width: width, height: height)
         }
-      } catch { return false }
-      return true
+      }
     }
-    guard ok else { throw EditorMediaFailure.result(.unsupportedCodec, "compositor-source-unavailable") }
     return output
   }
 
@@ -330,21 +328,25 @@ enum EditorCompositor {
     if let media = visual["media"] as? [String: Any], media["kind"] as? String == "graphic",
        let graphic = media["graphic"] as? [String: Any] { image = try graphicImage(graphic) }
     else {
-      guard let source = sources[mediaId], let sourceURL = try? EditorMediaPaths.shared.inputURL(source, identity: identity) else {
+      guard let source = sources[mediaId] else {
         throw EditorMediaFailure.result(.invalidInput, "compositor-source-unavailable")
       }
+      let sourceURL = try EditorMediaPaths.shared.inputURL(source, identity: identity)
       image = try sourceImage(sourceURL, at: sourceTime)
     }
     let pixels = CGRect(x: CGFloat(cropX) * CGFloat(image.width), y: CGFloat(cropY) * CGFloat(image.height),
       width: CGFloat(cropW) * CGFloat(image.width), height: CGFloat(cropH) * CGFloat(image.height)).integral
     guard let cropped = image.cropping(to: pixels) else {
-      throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
+      throw EditorMediaFailure.result(.corruptMedia, "compositor-crop-failed")
     }
     let fit = visual["fit"] as? String ?? "contain"
     let ratio = fit == "cover" ? max(CGFloat(width) / CGFloat(cropped.width), CGFloat(height) / CGFloat(cropped.height))
       : min(CGFloat(width) / CGFloat(cropped.width), CGFloat(height) / CGFloat(cropped.height))
     let targetWidth = max(1, Int((CGFloat(cropped.width) * ratio).rounded())), targetHeight = max(1, Int((CGFloat(cropped.height) * ratio).rounded()))
-    guard let scaled = resized(cropped, width: targetWidth, height: targetHeight), let filtered = filtered(scaled, visual: visual) else {
+    guard let scaled = resized(cropped, width: targetWidth, height: targetHeight) else {
+      throw EditorMediaFailure.result(.corruptMedia, "compositor-resize-failed")
+    }
+    guard let filtered = filtered(scaled, visual: visual) else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
     }
     let size = CGSize(width: targetWidth, height: targetHeight)
@@ -571,7 +573,7 @@ enum EditorCompositor {
     let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url)); generator.appliesPreferredTrackTransform = true
     generator.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 600); generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 600)
     do { return try generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600_000), actualTime: nil) }
-    catch { throw EditorMediaFailure.result(.corruptMedia, "compositor-decode-failed") }
+    catch { throw EditorMediaFailure.result(.corruptMedia, "compositor-decode-failed", (error as NSError).code) }
   }
 
   private static func graphicImage(_ graphic: [String: Any]) throws -> CGImage {

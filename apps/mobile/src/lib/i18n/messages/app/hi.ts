@@ -8752,6 +8752,7 @@ export default {
   "editorLocalExport.invalid-timeline": "यह प्रोजेक्ट 30 सेकंड से लंबा है या समर्थित लोकल एक्सपोर्ट आकार से बाहर है।",
   "editorLocalExport.unsupported-frame": "इस प्रोजेक्ट में ऐसा एडिट है जिसे लोकल एक्सपोर्ट अभी दोहरा नहीं सकता। सटीक नतीजे के लिए क्लाउड एक्सपोर्ट का इस्तेमाल करें।",
   "editorLocalExport.native-media": "यह डिवाइस प्रोजेक्ट मीडिया तैयार नहीं कर सका। खाली स्टोरेज जाँचें और फिर कोशिश करें।",
+  "editorLocalExport.code": "कोड: {code}",
   "editorLocalExport.write-failed": "MP4 पूरा नहीं हो सका। खाली स्टोरेज जाँचें और फिर कोशिश करें।",
   "editorLocalExport.save-permission": "Veyrnox.ai को फ़ोटो लाइब्रेरी में वीडियो जोड़ने की अनुमति दें, फिर कोशिश करें।",
   "editorLocalExport.save-failed": "MP4 तैयार है, लेकिन फ़ोटो लाइब्रेरी में सेव नहीं हो सका। खाली स्टोरेज जाँचें और फिर कोशिश करें।",

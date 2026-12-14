@@ -73,11 +73,12 @@ final class EditorMp4Encoder {
       kCVPixelBufferWidthKey as String: request.width, kCVPixelBufferHeightKey as String: request.height,
       kCVPixelBufferIOSurfacePropertiesKey as String: [:]])
     guard writer.canAdd(video), audio.map(writer.canAdd) ?? true else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.unsupportedCodec)
+      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.unsupportedCodec, "writer-input-refused")
     }
     writer.add(video); if let audio { writer.add(audio) }
     guard writer.startWriting() else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed)
+      try? FileManager.default.removeItem(at: folder)
+      throw EditorMediaFailure.result(.writeFailed, "writer-start-failed", (writer.error as NSError?)?.code)
     }
     writer.startSession(atSourceTime: .zero)
   }
@@ -153,9 +154,12 @@ final class EditorMp4Encoder {
     let deadline = Date().addingTimeInterval(90)
     while done.wait(timeout: .now() + 0.1) != .success {
       if cancelledExternally() { cancel(); throw EditorMediaFailure.result(.cancelled) }
-      if Date() >= deadline { cancel(); throw EditorMediaFailure.result(.writeFailed) }
+      if Date() >= deadline { cancel(); throw EditorMediaFailure.result(.writeFailed, "writer-finish-timeout") }
     }
-    guard writer.status == .completed else { cancel(); throw EditorMediaFailure.result(.writeFailed) }
+    guard writer.status == .completed else {
+      let errorNumber = (writer.error as NSError?)?.code
+      cancel(); throw EditorMediaFailure.result(.writeFailed, "writer-finish-failed", errorNumber)
+    }
     guard validBeforePublish(), !cancelledExternally() else {
       cancel(); throw EditorMediaFailure.result(.cancelled)
     }

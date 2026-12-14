@@ -4,6 +4,7 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { createNativeEditorAudioExportDependencies, createNativeEditorLocalExportDependencies } from '../../lib/editorCompositorNative';
 import { editorLocalExportFrameCount, editorLocalExportSourceFrame, exportEditorMp4, type EditorLocalExportProgress, type EditorLocalExportResult } from '../../lib/editorLocalExport';
+import { editorExportCode, editorExportFailureDetail, type EditorExportFailureDetail } from '../../lib/editorExportFailure';
 import { exportEditorWav, releaseWavArtifact, type EditorAudioExportResult } from '../../lib/editorAudioExport';
 import { editorMediaArtifacts } from '../../lib/editorMedia/artifacts';
 import { canvasPixelSize, canvasResolutionSize, framesIn, type Canvas, type Timeline } from '../../lib/nativeEditorModel';
@@ -87,6 +88,10 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const insets = useOptionalSafeAreaInsets();
     const beginSessionTask = useSessionTask();
     const [phase, setPhase] = useState<Phase>('idle'), [error, setError] = useState<ExportError | null>(null);
+    const [failureCode, setFailureCode] = useState<string | null>(null);
+    // The same line for the person, for support and for this phone's own log. It is not sent anywhere.
+    const showFailure = (detail: EditorExportFailureDetail | undefined) => { if (!detail) return;
+        const code = editorExportCode(detail); setFailureCode(code); console.warn(`[editor-export] ${code}`); };
     const [progress, setProgress] = useState<EditorLocalExportProgress | null>(null);
     const [artifact, setArtifact] = useState<ExportArtifact | null>(null), [output, setOutput] = useState<Output>('video');
     const [quality, setQuality] = useState<LocalExportQuality>('standard'), [codec, setCodec] = useState<LocalExportCodec>('h264');
@@ -115,7 +120,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         if (reserved.current) { reserved.current = false; void onCancel(); }
         saveToken.current += 1;
         const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value);
-        setArtifact(null); setError(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setCommitAttempted(false); setPhase('idle');
+        setArtifact(null); setError(null); setFailureCode(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setCommitAttempted(false); setPhase('idle');
     }, [contentIdentity, exportIdentity, pendingCredits, projectId]);
     const cancelReservation = async () => {
         if (!reserved.current) return;
@@ -174,7 +179,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         // larger selections to the server encoder instead of silently writing
         // a 720p file while the sheet still says 1080p or 4K.
         if (output === 'video' && resolution !== '720p') { onCloud(); return; }
-        setConfirming(true);
+        setConfirming(true); setFailureCode(null);
         const expectedCredits = await onPrepare().catch(() => null);
         if (!mounted.current) return;
         setConfirming(false);
@@ -220,7 +225,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         controller.current = null;
         if (!prepared.ok) {
             if (prepared.code === 'cancelled') { setError(null); setProgress(null); setPhase('idle'); }
-            else { setError(prepared.code); setPhase('error'); }
+            else { setError(prepared.code); setPhase('error'); if (prepared.code !== 'stale') showFailure(editorExportFailureDetail('sources', prepared)); }
             await cancelReservation();
             return;
         }
@@ -237,7 +242,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         }
         else if (result.code === 'cancelled') { setPhase('idle'); setProgress(null); await cancelReservation(); }
         else { setError(result.code === 'invalid-timeline' ? 'invalid-timeline' : result.code === 'unsupported-frame' ? 'unsupported-frame'
-            : result.code === 'native-media' ? 'native-media' : 'write-failed'); setPhase('error'); await cancelReservation(); }
+            : result.code === 'native-media' ? 'native-media' : 'write-failed'); setPhase('error'); if (result.code !== 'invalid-timeline') showFailure(result.detail); await cancelReservation(); }
     };
     const retryCommit = async () => {
         const retained = latestArtifact.current;
@@ -293,6 +298,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             <Button icon="close" label={t('editorScenes.cancel')} onPress={() => controller.current?.abort()} /></> : null}
         {phase === 'verifying' ? <Text style={styles.text}>{t('editorLocalExport.verifying')}</Text> : null}
         {messageKey ? <Text style={styles.error}>{t(messageKey)}</Text> : null}
+        {phase === 'error' && failureCode ? <Text selectable style={styles.help}>{t('editorLocalExport.code', { code: failureCode })}</Text> : null}
         {phase === 'error' && artifact && pendingCredits !== null && commitAttempted ? <Button icon="swap" label={t('musicExport.retry')} disabled={confirming} onPress={() => void retryCommit()} /> : null}
         {phase === 'idle' || phase === 'error' && pendingCredits === null ? <><View style={styles.readyCard}><View style={styles.readyIcon}><Icon name={output === 'audio' ? 'audio' : 'video'} size={24} tint={colors.accent} /></View><View style={{ flex: 1 }}><Text style={styles.readyTitle}>{t('editorParity.readyToExport')}</Text><Text style={styles.readyMeta}>{output === 'audio' ? t('editorParity.audioExportMeta', { size: formatNumber(estimatedLocalAudioBytes(timeline) / 1_000_000, 1) }) : t('editorParity.videoExportMeta', { width: selectedLocalExportDimensions(canvas, resolution).width, height: selectedLocalExportDimensions(canvas, resolution).height, fps: frameRate, size: formatNumber(estimatedLocalExportBytes(timeline, quality) / 1_000_000, 1) })}</Text></View></View>
             <Label icon="film" text={t('editorParity.output')} /><View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.output')} style={styles.outputSegment}>{(['video', 'audio'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')} accessibilityState={{ checked: output === value }} onPress={() => setOutput(value)} style={[styles.outputChoice, output === value && styles.outputSelected]}><Text style={output === value ? styles.outputSelectedText : styles.outputChoiceText}>{t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')}</Text></Pressable>)}</View>

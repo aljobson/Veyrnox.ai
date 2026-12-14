@@ -9219,6 +9219,7 @@ export default {
   "editorLocalExport.invalid-timeline": "مدة هذا المشروع تتجاوز 30 ثانية أو أبعاده خارج نطاق التصدير المحلي المدعوم.",
   "editorLocalExport.unsupported-frame": "يستخدم هذا المشروع تعديلًا لا يستطيع التصدير المحلي إعادة إنتاجه بعد. استخدم التصدير السحابي للحصول على نتيجة مطابقة.",
   "editorLocalExport.native-media": "تعذّر على هذا الجهاز تحضير وسائط المشروع. تحقق من المساحة المتاحة وحاول مجددًا.",
+  "editorLocalExport.code": "الرمز: {code}",
   "editorLocalExport.write-failed": "تعذّر إنهاء ملف MP4. تحقق من المساحة المتاحة وحاول مجددًا.",
   "editorLocalExport.save-permission": "اسمح لـ Veyrnox.ai بإضافة الفيديوهات إلى مكتبة الصور، ثم حاول مجددًا.",
   "editorLocalExport.save-failed": "ملف MP4 جاهز، لكن تعذّر حفظه في مكتبة الصور. تحقق من المساحة المتاحة وحاول مجددًا.",

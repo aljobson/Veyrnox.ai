@@ -19,7 +19,7 @@ const safeError = (value: unknown): EditorMediaError => {
     if (value && typeof value === 'object') {
         const candidate = value as Record<string, unknown>;
         if (typeof candidate.code === 'string' && (EDITOR_MEDIA_ERROR_CODES as readonly string[]).includes(candidate.code))
-            return parseError({ ok: false, code: candidate.code, reason: candidate.reason }) ?? { ok: false, code: 'write-failed' };
+            return parseError({ ok: false, code: candidate.code, reason: candidate.reason, errorNumber: candidate.errorNumber }) ?? { ok: false, code: 'write-failed' };
     }
     return { ok: false, code: 'write-failed' };
 };

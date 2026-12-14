@@ -8634,6 +8634,7 @@ export default {
   "editorLocalExport.invalid-timeline": "此项目超过 30 秒，或超出本地导出支持的尺寸。",
   "editorLocalExport.unsupported-frame": "此项目使用了本地导出暂时无法还原的编辑。如需精确效果，请使用云端导出。",
   "editorLocalExport.native-media": "此设备无法准备项目媒体。请检查可用存储空间后重试。",
+  "editorLocalExport.code": "代码：{code}",
   "editorLocalExport.write-failed": "无法完成 MP4。请检查可用存储空间后重试。",
   "editorLocalExport.save-permission": "请允许 Veyrnox.ai 将视频添加到照片库，然后重试。",
   "editorLocalExport.save-failed": "MP4 已准备就绪，但无法保存到照片库。请检查可用存储空间后重试。",
