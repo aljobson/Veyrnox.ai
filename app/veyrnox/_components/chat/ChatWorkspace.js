@@ -29,7 +29,7 @@ import { SkillsPanel } from './SkillsPanel';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { StudioDraftCards } from './StudioDraftCards';
 import { useCatalog } from '../../_lib/useCatalog';
-import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
+import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, parseStudioDrafts, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
 import { canFinishOddlingLaunch, oddlingCanonInstructions, oddlingHandoffName, oddlingThreadPromptMatches, readOddlingChatHandoff, readOddlingThreadContext, removeOddlingChatHandoff, removeOddlingThreadContext, writeOddlingThreadContext } from '../../_lib/oddlingChatHandoff';
 import { ChatText } from './ChatText';
 import { SettingsPanel } from './SettingsPanel';
@@ -87,7 +87,7 @@ function Footer({ m, starred, onStar, onMusicReturn }) {
   const [copied, setCopied] = useState(false);
   const price = m.credits === 0 ? t('publish.plan.colFree') : credits(t, locale, m.credits); // a reply that used a free allowance (ADR-0069)
   const label = m.status === 'error' ? t("app.chat.workspace.cutOff") : m.status === 'canceled' ? t('app.chat.workspace.stoppedPrice', { price }) : price;
-  const copy = async () => { try { await navigator.clipboard.writeText(replyText(m.content, [], true)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
+  const copy = async () => { const words = replyText(m.content, [], true); try { await navigator.clipboard.writeText(words.trim() ? words : t('app.chat.workspace.noText')); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
   return (
     <p className="mt-2 flex flex-wrap items-center gap-3 font-vx-mono text-xs text-vx-fg-muted vx-num">
       <span>{label}</span>
@@ -98,10 +98,13 @@ function Footer({ m, starred, onStar, onMusicReturn }) {
   );
 }
 
-// The reply's words without its Studio block: the card under it stands for that. While only the block is arriving, the reply is still being written.
+// The reply's words without its Studio block: the card under it stands for that. While only the block is arriving, the reply is still being
+// written. A finished reply with no words and no card says so in one line.
 function ReplyBody({ m, models, thinking }) {
+  const { t } = useI18n();
   const shown = replyText(m.content, models, !isLive(m));
-  if (shown) return <ChatText text={shown} />;
+  if (shown.trim()) return <ChatText text={shown} />;
+  if (m.content && !isLive(m) && !parseStudioDrafts(m.content, models).length) return <p className="text-vx-fg-muted">{t('app.chat.workspace.noText')}</p>;
   return !m.content || m.status === 'streaming' ? thinking : null;
 }
 

@@ -275,5 +275,51 @@ test('a finished reply that is only a block with no card shows its prompt, never
   assert.equal(replyText(only('gone'), models, true), 'a fox');
   assert.equal(replyText(only('gone'), models, false), '', 'still arriving');
   assert.equal(replyText(`Hi\n${only('gone')}`, models, true), 'Hi');
-  assert.equal(replyText('```studio\nnot json\n```', models, true), '');
+  assert.equal(replyText('```studio\nnot json\n```', models, true), 'not json');
+  assert.equal(replyText('```studio {"model":"m","prompt":"a fox"}```', models, true), 'a fox', 'on one line there is no card, so its prompt shows');
+  assert.equal(replyText('```studio\n{"model":"m"}\n```', models, true), '', 'no words at all: the screen says so in one line');
+});
+
+test('a reply keeps every space and blank line outside a removed Studio block', () => {
+  const codes = ['```sql\n\n\nselect 1;\n\n\n\nselect 2;\n```', '```swift\n\tlet a = 1\n\n\n\tlet b = 2\n```', '```sh\n\n\nls\n\n\n```', '```scss\na {\n\n\n}\n```'];
+  const block = '```studio\n{"model":"m","prompt":"a fox"}\n```';
+  for (const code of codes) {
+    const edged = `  \n${code}\n\n\n  `;
+    for (const finished of [true, false]) {
+      assert.equal(withoutStudioBlocks(edged, finished), edged, code);
+      assert.equal(replyText(edged, [], finished), edged, code);
+      assert.equal(withoutStudioBlocks(`  ${code}\n\n\n\nMore.\n\n${block}`, finished), `  ${code}\n\n\n\nMore.`);
+      assert.equal(withoutStudioBlocks(`${block}\n\n    four spaces\n\n\n\n${code}\n`, finished), `    four spaces\n\n\n\n${code}\n`);
+    }
+  }
+});
+
+test('a finished reply with a cut or broken Studio block shows every word that is left', () => {
+  const cases = [
+    ['Hi.\n\n```studio\n{"model":"m","prompt":"a fox"}\n\nHope you like it.', 'Hi.\n\na fox\n\nHope you like it.'],
+    ['```studio\n{"model":"m","prompt":"a fox in the sn', 'a fox in the sn'],
+    ['```studio\n{"model":"m","prompt":"a \\"red\\" fox\\nat night"', 'a "red" fox\nat night'],
+    ['```studio\n{"prompt":"a fox","aspect":"16:9","model":"m",}\n```\nBye.', 'a fox\n\nBye.'],
+    ['```studio\n{"model":"m","prompt":"a fox","asp', 'a fox'],
+    ['```studio\nI can make a fox, "red"', 'I can make a fox, "red"'],
+    ['Hi.\n```studio\n{"model":"m","prompt":"a fox"}\n```sql\n\n\nselect 1;\n```', 'Hi.\n\n```sql\n\n\nselect 1;\n```'],
+    ['Hi.\n```studio\n{"model":"m","prompt":"a fox"}\n```Enjoy it.', 'Hi.\n\nEnjoy it.'],
+    ['Hi.\n\n```stud', 'Hi.'],
+  ];
+  for (const [text, want] of cases) assert.equal(replyText(text, [], true), want, text);
+  for (const text of ['```studio', '```studio\n', '```studio\n{', '```studio\n{"mod', '```studio\n{"model"', '```studio\n{"model":"m', '```studio\n{"model":"m","prompt":"', '```s']) {
+    assert.equal(replyText(text, [], true), '', `${text}: nothing is left, and nothing raw shows`);
+  }
+});
+
+test('a very long broken Studio block is read quickly', () => {
+  const started = performance.now();
+  for (const body of [', '.repeat(30000), ',"a":'.repeat(15000), ' '.repeat(60000), '\n'.repeat(60000)]) replyText(`\`\`\`studio\n{${body}x`, [], true);
+  assert.ok(performance.now() - started < 3000);
+});
+
+test('while a reply arrives, an open or broken Studio block stays hidden', () => {
+  for (const tail of ['{"model":"m","prompt":"a fox', 'not json', 'not json\n```']) {
+    assert.equal(replyText(`Hi.\n\n\`\`\`studio\n${tail}`, [], false), 'Hi.', tail);
+  }
 });

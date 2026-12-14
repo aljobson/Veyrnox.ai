@@ -81,6 +81,11 @@ test('the text: short enough for its place, no price, songs go to Music Studio, 
         assert.match(text, /Music Studio/); assert.match(text, /Create/); assert.doesNotMatch(text, /\d+ credits/i);
         assert.match(text, /never say/i);
     }
+    for (const text of [full, studioOfferInstruction(three, { confirm: true })]) {
+        assert.ok(estimateTokens(text) <= 250, `${estimateTokens(text)} tokens`);
+        assert.match(text, /work from words only/, 'a photo the person wants changed must not get a card that ignores it');
+        assert.match(text, /own photo, video or sound[^.]*give no block and point to Create/);
+    }
     assert.ok(!studioOfferInstruction([]).includes('```'), 'with no open model there is no block to write');
     assert.ok(estimateTokens(STUDIO_OFFER_SHORT) <= 50);
 });

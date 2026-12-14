@@ -320,31 +320,73 @@ export function parseStudioDrafts(text, models) {
   return drafts;
 }
 
-// A block that is finished, or still arriving and open to the end. A lone beginning of the opening line ("```stu") is hidden too,
-// so nothing raw flashes past while a reply is written. A code block in any other language stays.
-const SHOWN_BLOCK = /```studio(?![\w-])[\s\S]*?(?:```|$)/g;
-const OPENING = /(^|\n)```s(?:t(?:u(?:di?)?)?)?$/;
+// A block that is finished, or still arriving and open to the end. Another code block on its own line also ends it, so that block stays
+// whole. A lone beginning of the opening line ("```stu") is hidden too, so nothing raw flashes past while a reply is written.
+const BLOCK = /```studio(?![\w-])([\s\S]*?)(?:(?=\n```[\w+#-]+[ \t]*\r?\n)|```|$)/g;
+const OPENING = /(?:^|\n)```s(?:t(?:u(?:di?)?)?)?$/;
 
-/** The words of a reply without its Studio blocks: the card under the reply stands for them (the phone's `withoutDrafts`). */
-export function withoutStudioBlocks(text) {
+function draftIn(body) {
+  try {
+    const raw = JSON.parse(body);
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  } catch { return null; }
+}
+
+const ESCAPES = { n: '\n', t: '\t', r: '' };
+const FIELD = /"([\w-]+)"\s*:\s*(?:"((?:[^"\\]|\\[\s\S])*)"?|[^\s,}"]*)[ \t]*,?(?:\s*\})?/g;
+const CUT_FIELD = /([{,]\s*)"([a-z]*)"?\s*:?$/;
+
+/** The words in a Studio block that is cut or broken: its prompt and anything written around it, without the block's own marks. */
+function wordsIn(body) {
+  const text = body.trim();
+  if (!text.startsWith('{')) return text;
+  return text
+    .replace(CUT_FIELD, (all, before, name) => (['model', 'prompt', 'aspect'].some((field) => field.startsWith(name)) ? before : all))
+    .replace(FIELD, (_, name, value) => (name === 'prompt' && value ? value.replace(/\\([\s\S])/g, (__, c) => ESCAPES[c] ?? c) : ''))
+    .replace(/^[\s{]+/, '').replace(/(?<![\s,])[\s,]+$/, '');
+}
+
+/**
+ * The words of a reply without its Studio blocks: the card under the reply stands for them (the phone's `withoutDrafts`). Only the
+ * place of a removed block is tidied; all other text, code blocks included, stays exactly as written. A block that is cut or broken
+ * can have no card, so once the reply is finished its words are shown in its place.
+ */
+export function withoutStudioBlocks(text, finished = false) {
   if (typeof text !== 'string') return '';
   if (!text.includes('```s')) return text;
-  return text.replace(SHOWN_BLOCK, '').replace(OPENING, '$1').replace(/\n{3,}/g, '\n\n').trim();
+  let out = '';
+  let from = 0;
+  const add = (part) => { if (part.trim()) out = out ? `${out.trimEnd()}\n\n${part}` : part; };
+  const literal = (part) => { if (from) add(part.replace(/^[ \t]*(?=\S)|^(?:[ \t]*\r?\n)+/, '')); else out = part; };
+  const remove = (start, end, words) => {
+    literal(text.slice(from, start));
+    out = out.trimEnd();
+    add(words);
+    from = end;
+  };
+  for (const match of text.matchAll(BLOCK)) {
+    const end = match.index + match[0].length;
+    const cut = end === text.length && !match[0].slice('```studio'.length).endsWith('```');
+    remove(match.index, end, finished && (cut || !draftIn(match[1])) ? wordsIn(match[1]) : '');
+  }
+  const opening = OPENING.exec(text.slice(from));
+  if (opening) remove(from + opening.index, text.length, '');
+  if (!from) return text;
+  literal(text.slice(from));
+  return out;
 }
 
 function firstPrompt(text) {
-  for (const match of text.matchAll(FENCE)) {
-    try {
-      const { prompt } = JSON.parse(match[1]);
-      if (typeof prompt === 'string' && prompt.trim()) return prompt.trim();
-    } catch { /* not a draft */ }
+  for (const match of text.matchAll(BLOCK)) {
+    const prompt = draftIn(match[1])?.prompt;
+    if (typeof prompt === 'string' && prompt.trim()) return prompt.trim();
   }
   return '';
 }
 
 /** What the reply shows as text. A finished reply that is only a block with no card (its model closed since) shows its prompt. */
 export function replyText(text, models, finished) {
-  const shown = withoutStudioBlocks(text);
+  const shown = withoutStudioBlocks(text, finished);
   if (shown || !finished || typeof text !== 'string' || parseStudioDrafts(text, models).length) return shown;
   return firstPrompt(text);
 }

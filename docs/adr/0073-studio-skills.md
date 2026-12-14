@@ -63,5 +63,9 @@ Seven Film assistants now follow setup, studio-init, film-breakdown, reference-b
 - **Cost**: no price change. The text shares the 1,000 tokens already priced for the chat's instructions. When they leave no room, one short line is
   used instead, and `scripts/test-chat-prices-margin.mjs` proves that the 50% floor holds with all the platform's own text on top.
 - **Where it is left out**: a chat with a chosen skill, Deep research, and the two lyric hand-offs from Music Studio, which have their own formats.
+- **Words only**: the text also says that the listed models work from words only. A request to change or use the person's own photo, video or
+  sound gets no block and points to Create, so no card ignores the photo.
+- **A cut or broken block**: it gets no card, so a finished reply shows the words that are left in it, or one plain line when there are none.
+  Only the place of a removed block is tidied; other text and code blocks stay as written.
 - **On screen**: the website shows the card without the raw block, also while the reply is arriving. Decision points 2 and 3 are unchanged: the app
   checks the block again, the price is the catalog's, and nothing starts or is charged before the person confirms in Create.
