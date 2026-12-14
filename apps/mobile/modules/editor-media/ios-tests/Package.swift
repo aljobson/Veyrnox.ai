@@ -7,7 +7,7 @@ import PackageDescription
 let package = Package(
   name: "EditorMediaTests",
   platforms: [.iOS("16.4"), .macCatalyst("16.4")],
-  products: [.library(name: "EditorMediaTests", targets: ["EditorMedia"])],
+  products: [.library(name: "EditorMedia", targets: ["EditorMedia"])],
   targets: [
     .target(name: "ExpoModulesCore", path: "ExpoModulesCore"),
     .target(name: "EditorMedia", dependencies: ["ExpoModulesCore"], path: "sources", sources: [
