@@ -230,6 +230,7 @@ export function useEditorSaveSync(options: Options) {
                     }
                     finally {
                         if (saving === op) saving = null;
+                        if (manualInFlight) { manualAttempt++; manualInFlight = false; }
                         saveRun = null; watchGen++;
                         if (live()) notify();
                     }
@@ -564,11 +565,13 @@ export function useEditorSaveSync(options: Options) {
             ], { cancelable: true, onDismiss: () => resolve(false) }));
         }
         return {
-            live, changed, loaded, beginImport, flushDraft, get manualAttempt() { return manualAttempt; },
+            live, changed, loaded, beginImport, flushDraft, get manualAttempt() { return manualAttempt; }, get savingManually() { return manualInFlight; },
             save: () => {
-                const idle = !saving;
                 const run = runSave();
-                if (idle && saving) manualInFlight = true;
+                if (saving && !manualInFlight) {
+                    manualInFlight = true;
+                    notify();
+                }
                 return run.then(result => result.clean);
             },
             savePaid: (credits: number): Promise<PaidSaveResult> => runSave(credits).then(({ committed, revision, credits: charged }) => ({ committed, revision, credits: charged })),
@@ -650,7 +653,7 @@ export function useEditorSaveSync(options: Options) {
     });
     useEffect(() => sync.attach(), [sync]);
     // Keep the error announcement in the session so opening Review cannot repeat it.
-    useAnnouncement(sync.saveError ?? sync.saveStatus, {
+    useAnnouncement(sync.savingManually ? t('editor.saving') : sync.saveError ?? sync.saveStatus, {
         everywhere: !!sync.saveError, eventKey: sync.saveError ? sync.manualAttempt : undefined,
     });
     return sync;

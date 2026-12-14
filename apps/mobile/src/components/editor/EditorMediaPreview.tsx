@@ -18,12 +18,13 @@ interface Props {
     readonly frameStore: FrameStore;
     readonly fps: number;
     readonly playing: boolean;
+    readonly standby?: boolean;
     readonly localUri?: string;
     readonly onPreviewReady?: (ready: boolean) => void;
     readonly onPreviewError?: () => void;
 }
 
-export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, localUri, onPreviewError, onPreviewReady }: Props) {
+export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, localUri, onPreviewError, onPreviewReady }: Props) {
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -59,8 +60,8 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
     }, [api, key, localKind, localUri, remoteMedia]);
 
     useEffect(() => {
-        if (failed) onPreviewError?.();
-    }, [failed, key, onPreviewError]);
+        if (failed && !standby) onPreviewError?.();
+    }, [failed, standby, key, onPreviewError]);
 
     if (!source && !failed) {
         return <View style={styles.center}><VeyLoader label={t('editor.loadingmediapreview')} /></View>;
@@ -77,14 +78,15 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
                 style={StyleSheet.absoluteFill} /></EditorTransformLayer>;
     }
     return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
-        <EditorVideo onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
+        <EditorVideo standby={standby} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>
         {videoFailure === key ? <View accessibilityLabel={t('editor.mediapreviewunavailable')} style={styles.center}>
             <Text style={styles.problem}>{t('editor.previewunavailable')}</Text></View> : null}</>;
 }
 
-function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
+function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
+    standby?: boolean;
     onPreviewError?: () => void;
     onPreviewReady?: (ready: boolean) => void;
     source: EditorMediaSource; clip: Clip; frameStore: FrameStore; fps: number; playing: boolean; label: string;
@@ -97,7 +99,7 @@ function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit
         next.timeUpdateEventInterval = 0.1;
     });
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         let active = true, requested = false;
         const decodeDimensions = async () => {
             if (requested) return;
@@ -113,83 +115,128 @@ function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit
         if (player.status === 'readyToPlay') void decodeDimensions();
         return () => { active = false; loaded.remove(); ready.remove(); };
     }, [player, onDimensions]);
-    const rejected = useRef(false);
     const previousClip = useRef(clip.id);
-    const landing = useRef<ReturnType<typeof setInterval> | null>(null);
-    const [displayed, setDisplayed] = useState(false);
-    useEffect(() => {
-        let active = true;
-        const update = (status: string) => {
-            if (!active || rejected.current) return;
-            // A second native event may arrive before React commits the error.
-            if (status === 'error' && onPreviewError) {
-                rejected.current = true;
-                onPreviewReady?.(false);
-                onFailure(true);
-                onPreviewError();
-                return;
-            }
-            onFailure(status === 'error');
-            onPreviewReady?.(displayed && !landing.current && status === 'readyToPlay');
-        };
-        update(player.status);
-        const subscription = player.addListener('statusChange', ({ status }) => update(status));
-        return () => { active = false; subscription.remove(); onPreviewReady?.(false); };
-    }, [player, onFailure, displayed, onPreviewReady, onPreviewError]);
-
-    // Same player, new take. A ready status can describe the previous frame.
-    // Keep the clock stopped until two distinct in-range samples show progress.
+    const displayed = useRef(false);
+    const refresh = useRef(() => {});
+    const latest = useRef({ playing, standby, onPreviewReady, onPreviewError });
+    const comparison = !!onPreviewReady;
     useLayoutEffect(() => {
-        if (!onPreviewReady || rejected.current || previousClip.current === clip.id) return;
+        if (latest.current.standby && !standby) onPreviewReady?.(false);
+        latest.current = { playing, standby, onPreviewReady, onPreviewError };
+    });
+    useLayoutEffect(() => {
+        let active = true, failed = false, reported = false;
+        let status: string = player.status;
+        const join = comparison && (previousClip.current !== clip.id || standby || clip.start > 0 && standby === false);
         previousClip.current = clip.id;
         const target = editorSourceTimeSeconds(clip, clip.start, fps);
         const rate = editorPlaybackRate(clip, clip.start);
-        const limit = Math.min(.1, clip.len / fps) * rate;
-        let last: number | undefined;
-        const deadline = Date.now() + 3000;
-        const stop = () => {
+        let resume = false, landed = false, started = false, complete = false;
+        let deadline = 0, timer: ReturnType<typeof setInterval> | undefined;
+        const pause = () => {
+            try { player.pause(); }
+            catch { try { player.muted = true; } catch { /* already released */ } }
+        };
+        const reject = () => {
+            if (!active || reported) return;
+            failed = true;
             clearInterval(timer);
-            if (landing.current === timer) landing.current = null;
+            pause();
+            const callbacks = latest.current;
+            if (callbacks.standby) return;
+            reported = true;
+            callbacks.onPreviewReady?.(false);
+            onFailure(true);
+            callbacks.onPreviewError?.();
         };
-        const fail = () => {
-            stop();
-            rejected.current = true;
-            onPreviewError?.();
-        };
-        const timer = setInterval(() => {
-            if (landing.current !== timer || rejected.current || frameStore.get() !== clip.start) { stop(); return; }
-            if (Date.now() >= deadline) { fail(); return; }
+        const tick = () => {
+            if (!active) return;
+            if (!comparison) { onFailure(status === 'error'); return; }
+            if (failed || status === 'error') { reject(); return; }
+            const { playing: run, standby: hidden, onPreviewReady: ready } = latest.current;
             try {
-                const sample = player.currentTime;
-                if (player.status !== 'readyToPlay' || !Number.isFinite(sample) || sample < target || sample >= target + limit) {
-                    last = undefined;
+                if (hidden) return;
+                if (join && !complete && !run) {
+                    if (started) resume = true;
+                    if (deadline || started) pause();
+                    clearInterval(timer);
+                    timer = undefined;
+                    deadline = 0;
+                    started = false;
+                    landed = false;
                     return;
                 }
-                if (last !== undefined && sample > last) {
-                    stop();
-                    onPreviewReady(true);
-                } else last = sample;
-            } catch { fail(); }
-        }, 16);
-        landing.current = timer;
-        onPreviewReady(false);
-        try {
-            player.playbackRate = rate;
-            player.preservesPitch = clip.preservePitch === true;
-            player.volume = editorClipGain(clip, clip.start);
-            player.currentTime = target;
-            player.play();
-        } catch { fail(); }
-        return stop;
-    }, [clip, fps, player, frameStore, onPreviewReady, onPreviewError]);
-
+                if (clip.len <= 3) { reject(); return; }
+                const loaded = displayed.current && status === 'readyToPlay';
+                if (!complete) {
+                    if (!timer) timer = setInterval(tick, 16);
+                    if (!deadline) deadline = Date.now() + 3000;
+                    if (Date.now() >= deadline) { reject(); return; }
+                    if (!loaded) return;
+                    const sample = player.currentTime;
+                    if (!Number.isFinite(sample)) { reject(); return; }
+                    if (resume) {
+                        resume = false;
+                        started = true;
+                        player.play();
+                        return;
+                    }
+                    if (!started) {
+                        // Observe the paused target, never a moving clock passing the cut.
+                        const exact = Math.abs(sample - target) <= .004;
+                        const settled = exact && landed;
+                        landed = exact;
+                        if (!exact || (join && !settled)) return;
+                        if (join && run) {
+                            started = true;
+                            player.play();
+                            return;
+                        }
+                    } else {
+                        if (!run) return;
+                        if (sample <= target + .004) return;
+                        if (sample >= target + clip.len * rate / fps) { reject(); return; }
+                        if (standby !== undefined) {
+                            const offset = Math.floor((sample - target) * fps / rate);
+                            if (offset && frameStore.get() === clip.start) frameStore.set(clip.start + offset);
+                        }
+                    }
+                    complete = true;
+                    clearInterval(timer);
+                }
+                if (loaded && run) { if (!started) player.play(); } else pause();
+                started = false;
+                ready?.(loaded);
+            } catch { reject(); }
+        };
+        refresh.current = tick;
+        if (comparison) {
+            if (!standby) latest.current.onPreviewReady?.(false);
+            try {
+                player.pause();
+                player.playbackRate = rate;
+                player.preservesPitch = clip.preservePitch === true;
+                player.volume = editorClipGain(clip, clip.start);
+                if (join || Math.abs(player.currentTime-target) > .004) player.currentTime = target;
+            } catch { reject(); }
+        }
+        const subscription = player.addListener('statusChange', event => { status = event.status; tick(); });
+        tick();
+        return () => {
+            active = false;
+            clearInterval(timer);
+            subscription.remove();
+            if (comparison) pause();
+        };
+    }, [player, clip.id, fps, frameStore, comparison, onFailure]);
+    useLayoutEffect(() => { if (comparison) refresh.current(); }, [playing, standby, comparison]);
     useEffect(() => {
-        if (landing.current || rejected.current) return;
+        if (comparison) return;
         const wanted = editorSourceTimeSeconds(clip, frame, fps);
-        syncPlayer(player, clip, wanted, playing && !rejected.current, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
-    }, [clip, fps, frame, player, playing, onPreviewReady]);
+        syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
+    }, [clip, fps, frame, player, playing, comparison]);
 
-    return <VideoView onFirstFrameRender={onPreviewReady ? () => setDisplayed(true) : undefined} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
+    return <VideoView onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : undefined} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;
 }
 

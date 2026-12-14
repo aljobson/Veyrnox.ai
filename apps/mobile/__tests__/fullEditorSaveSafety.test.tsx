@@ -536,3 +536,20 @@ test('result and Review have one save announcement owner, manual retry reports a
     await act(async () => session.save());
     expect(errors()).toBe(2);
 });
+
+test('a deliberate Save joining the background retry announces saving and its outcome once',async()=>{
+    const spoken=jest.spyOn(AccessibilityInfo,'announceForAccessibility').mockImplementation(()=>{});
+    await act(async()=>root.render(<Harness result/>));
+    await edit();
+    mockRequest.mockImplementationOnce(async()=>{throw new ApiError(0,'network');});
+    await act(async()=>session.save());
+    const retry=deferred<{revision:number}>();
+    mockRequest.mockImplementationOnce(()=>retry.promise);
+    await tick(5000);
+    expect(session.sync.saving).toBe(true);
+    spoken.mockClear();
+    await act(async()=>{void session.save();});
+    expect(spoken).toHaveBeenCalledWith(t('editor.saving'));
+    await act(async()=>retry.reject(new ApiError(0,'network')));
+    expect(spoken.mock.calls.filter(([text])=>text===session.sync.saveError)).toHaveLength(1);
+});
