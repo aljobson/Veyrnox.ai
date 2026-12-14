@@ -16,6 +16,7 @@ import { BEAT_KEYS, BEAT_SHORTCUTS } from '../app/veyrnox/_lib/music/beat/beatSh
 import { BEAT_ACTIONS } from '../app/veyrnox/_lib/music/beat/beatActionLabels.mjs';
 import { beatText } from '../app/veyrnox/_lib/music/beat/beatDisplay.mjs';
 import { createHistory, record, undo, redo } from '../app/veyrnox/_lib/music/beat/beatHistory.mjs';
+import { make } from './musicBeatFixtures.mjs';
 import { rippleFixture, takeRippleFixture } from './musicBeatRippleFixtures.mjs';
 const base = '../../../_lib/music/beat/';
 const childNames = ['BeatAutomationLane', 'BeatRuler', 'BeatTrackHeader', 'BeatRegion', 'BeatRegionInspector', 'BeatLibrary', 'BeatRegionActions', 'BeatClipSearch', 'BeatClipMenu', 'BeatClipMute'];
@@ -184,4 +185,41 @@ test('search UI matches valid audio and MIDI names while drums match only their 
     assert.equal(rows.length, 1); rows[0].props.children.props.onClick(); assert.equal(chosen.trackId, trackId);
   }
   assert.deepEqual(search.searchClips(rippleFixture(), 'A'), [], 'a drum pattern slot is not a region name');
+});
+test('Duplicate selects the copy, by button and by keyboard; a refusal keeps the selection', () => {
+  for (const keyboard of [false, true]) {
+    const a = arrangement(ops.splitRegion(make(), 'r1', 7680, 0));
+    a.select('r1');
+    if (keyboard) a.region('r1').props.onDuplicate(); else button(a.h.tree, 'Duplicate').props.onClick();
+    a.render();
+    const regions = a.history.present.tracks[0].regions, copy = regions.at(-1);
+    assert.deepEqual(regions.map(r => r.start), [0, 7680, 15360]);
+    assert.equal(a.selection, copy.id);
+    assert.equal(a.region(copy.id).props.selected, true);
+    assert.equal(a.region('r1').props.selected, false);
+    assert.equal(a.edits.at(-1).label, 'duplicate region'); assert.equal(a.edits.at(-1).regionId, 'r1');
+  }
+  const full = ops.resizeRegion(ops.setTempo(make(), 240, 0), 'r1', 512 * 3840, 0), b = arrangement(full);
+  b.select('r1'); button(b.h.tree, 'Duplicate').props.onClick(); b.render();
+  assert.equal(b.history.present, full); assert.equal(b.region('r1').props.selected, true);
+});
+test('Ctrl+D and Cmd+D on a part duplicate it and move the keyboard to the copy', (context) => {
+  const originalDocument = globalThis.document, originalRaf = globalThis.requestAnimationFrame;
+  context.after(() => { globalThis.document = originalDocument; globalThis.requestAnimationFrame = originalRaf; });
+  globalThis.requestAnimationFrame = fn => fn();
+  for (const command of [{ ctrlKey: true }, { metaKey: true }]) {
+    const a = arrangement(ops.splitRegion(make(), 'r1', 7680, 0)), focused = [];
+    globalThis.document = { querySelector: () => null,
+      querySelectorAll: () => a.history.present.tracks[0].regions.map(r => ({ dataset: { regionId: r.id }, focus: () => focused.push(r.id) })) };
+    const h = harness();
+    const Region = h.load('BeatRegion', { [base + 'beatAssets.js']: { subscribeAssets() {}, assetState: () => ({}) },
+      [base + 'beatTime.mjs']: time, [base + 'beatPlaybackAudio.mjs']: playbackAudio, [base + 'beatOps.mjs']: ops, [base + 'beatTrackColours.mjs']: trackColours,
+      './BeatMidiPreview': {}, './BeatAudioRegion': {},
+    }).default;
+    const node = h.render(() => Region(a.region('r1').props));
+    find(node, n => n.props['data-region-id'] === 'r1').props.onKeyDown({ key: 'd', preventDefault() {}, ...command });
+    const regions = a.history.present.tracks[0].regions;
+    assert.deepEqual(regions.map(r => r.start), [0, 7680, 15360]);
+    assert.deepEqual(focused, [regions[2].id]); assert.equal(a.selection, regions[2].id);
+  }
 });

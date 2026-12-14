@@ -3,12 +3,12 @@ import { translator } from '../../../../../lib/i18n/translate.mjs';
 import timeMessages from '../../../../../lib/i18n/messages/app/en/music-beat-time.mjs';
 const english = translator('en', { ...timeMessages, ...messages });
 import { formatPosition } from './beatTime.mjs';
+import { addedRegionId } from './beatOps.mjs';
 const regions = (doc) => doc.tracks.flatMap((track) => track.regions.map((region) => ({ track, region })));
 const bars = (region, t) => t('app.music.beat.message.range', { start: formatPosition(region.start, t), end: formatPosition(region.start + region.length, t) });
 
 // Read committed results, including overlap resolution, for every input method.
 export function arrangementMessage(before, after, { label, regionId, trackId, start }, t = english) {
-  const previous = regions(before).find(({ region }) => region.id === regionId);
   const current = regions(after).find(({ region }) => region.id === regionId);
   const track = after.tracks.find((item) => item.id === trackId);
   switch (label) {
@@ -18,13 +18,14 @@ export function arrangementMessage(before, after, { label, regionId, trackId, st
     }
     case 'move region':
       return t('app.music.beat.message.moved', { position: formatPosition(current.region.start, t), name: current.track.name });
+    case 'duplicate region': {
+      const placed = regions(after).find(({ region }) => region.id === addedRegionId(before, after));
+      return t('app.music.beat.message.duplicated', { range: bars(placed.region, t) });
+    }
     case 'copy region':
-    case 'duplicate region':
     case 'add region': {
-      const destination = label === 'duplicate region' ? previous.track.id : trackId;
-      const at = label === 'duplicate region' ? previous.region.start + previous.region.length : start;
-      const placed = after.tracks.find((item) => item.id === destination).regions.find((region) => region.start === at);
-      const key = label === 'copy region' ? 'app.music.beat.message.copied' : label === 'duplicate region' ? 'app.music.beat.message.duplicated' : 'app.music.beat.message.placed';
+      const placed = after.tracks.find((item) => item.id === trackId).regions.find((region) => region.start === start);
+      const key = label === 'copy region' ? 'app.music.beat.message.copied' : 'app.music.beat.message.placed';
       return t(key, { range: bars(placed, t) });
     }
     case 'resize region':

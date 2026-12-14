@@ -102,6 +102,14 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
     return ripple ? rippleEdit({ type: 'delete', trackId: track.id, regionId: region.id }, { label: BEAT_ACTIONS.a59, regionId: region.id })
       : edit(d => ops.deleteRegion(d, region.id), { label: BEAT_ACTIONS.a7, regionId: region.id });
   }
+  function duplicateRegion(region) {
+    let copyId = null;
+    const changed = edit((d) => { const next = ops.duplicateRegion(d, region.id); copyId = ops.addedRegionId(d, next); return next; },
+      { label: BEAT_ACTIONS.a6, regionId: region.id });
+    if (!changed || !copyId) return region.id;
+    setSelectedId(copyId); onSelectRegion(copyId);
+    return copyId;
+  }
   function searchChoose(result) {
     const track = doc.tracks.find(t => t.id === result.trackId);
     const region = track?.regions.find(r => r.id === result.regionId);
@@ -188,7 +196,7 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
               className="pointer-events-none absolute inset-y-0 border-l border-vx-border/40" style={{ left: i * zoom }} />)}
             {track.regions.map((region) => <BeatRegion key={region.id} colour={colours[track.id]} region={region} track={track} doc={doc}
               zoom={zoom} snap={snap} locator={locator} selected={region.id === selectedId}
-              select={() => choose(region, track)} edit={edit} drag={drag} onDelete={() => deleteRegion(region, track)} />)}
+              select={() => choose(region, track)} edit={edit} drag={drag} onDelete={() => deleteRegion(region, track)} onDuplicate={() => duplicateRegion(region)} />)}
             {track.takeGroups?.map(g => <button data-beat-read key={g.id} className={`${button} absolute bottom-2`} style={{ left: g.start / 3840 * zoom }} aria-expanded={g.id === openGroup} onClick={() => setOpenGroup(g.id === openGroup ? null : g.id)}>{t('app.music.beat.ui.takes')}{g.lanes.length})</button>)}
             {drag.preview?.trackId === track.id && <div aria-hidden="true"
               className="pointer-events-none absolute top-4 z-20 h-16 rounded-lg border-2 border-vx-accent bg-vx-hue-iris/60"
@@ -221,8 +229,7 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
       }}>{['A', 'B', 'C', 'D'].map((slot) => <option key={slot}>{slot}</option>)}</select></label>}
       <button className={button} onClick={() => edit((d) => ops.splitRegion(d, selectedRegion.id, locator),
         { label: BEAT_ACTIONS.a5, regionId: selectedRegion.id })}>{t('app.music.beat.shortcut.regionSplit')}</button>
-      <button className={button} onClick={() => edit((d) => ops.duplicateRegion(d, selectedRegion.id),
-        { label: BEAT_ACTIONS.a6, regionId: selectedRegion.id })}>{t('app.music.beat.shortcut.regionDuplicate')}</button>
+      <button className={button} onClick={() => duplicateRegion(selectedRegion)}>{t('app.music.beat.shortcut.regionDuplicate')}</button>
       <button className={button} onClick={() => deleteRegion(selectedRegion, selectedTrack)}>{t('app.music.beat.shortcut.regionDelete')}</button>
     </div>}
     {selectedRegion && <BeatClipMute region={selectedRegion} edit={edit} />}
