@@ -12,6 +12,7 @@ import { createBeatAiClient } from '../../../lib/beatAi/client';
 import { pendingStore } from '../../../lib/beatAi/pending';
 import { createPartRequest } from '../../../lib/beatAi/useBeatAiRequest';
 import { nativeMetadata } from '../../../lib/beatAi/nativeMetadata';
+import { recordName } from '../../../lib/beatAi/sourceLabels';
 import type { AiDoc, Op } from '../../../lib/beatAi/types';
 import type { ApiClient } from '../../../lib/api';
 import { BeatAiSheet } from './BeatAiSheet';
@@ -135,16 +136,16 @@ function OwnerSession({ api, owner, doc, apply, current, disabled, compact, comp
             ? <Text testID="music-ai-error-context" accessibilityRole="alert" numberOfLines={1}>{t(view.error, view.errorParams)}</Text>
             : null}
         {view.rows.map(row => <Button key={row.key} testID={`music-ai-resume-context-${row.key}`} size="sm" variant="tertiary"
-            label={t('beatAi.resume', { name: row.prompt || t(`beatAi.${row.op}`) })} disabled={disabled || view.busy}
+            label={t('beatAi.resume', { name: recordName(row) })} disabled={disabled || view.busy}
             onPress={() => { setOp(row.op); void request.resume(row); }} style={s.compactContextAction}>
-            <Text variant="footnote" numberOfLines={1}>{t('beatAi.resume', { name: row.prompt || t(`beatAi.${row.op}`) })}</Text>
+            <Text variant="footnote" numberOfLines={1}>{t('beatAi.resume', { name: recordName(row) })}</Text>
         </Button>)}
         {MAGIC_BAR_ON_PHONE ? <Button testID="music-ai-magic-toggle" size="sm" variant={compactMagicOpen ? 'secondary' : 'tertiary'}
             icon="magicWand" iconOnly label={t('beatAi.magic')} accessibilityState={{ expanded: compactMagicOpen }}
             onPress={() => setCompactMagicOpen(value => !value)} /> : null}
     </ScrollView>;
     const context = compact ? compactContext : <>
-        {view.rows.map(row => <Button key={row.key} label={t('beatAi.resume', { name: row.prompt || t(`beatAi.${row.op}`) })} disabled={disabled || view.busy} onPress={() => { setOp(row.op); void request.resume(row); }} />)}
+        {view.rows.map(row => <Button key={row.key} label={t('beatAi.resume', { name: recordName(row) })} disabled={disabled || view.busy} onPress={() => { setOp(row.op); void request.resume(row); }} />)}
         {view.error && !view.open ? <Text accessibilityRole="alert">{t(view.error, view.errorParams)}</Text> : null}
     </>;
     const composer = view.open ? <BeatAiSheet key={`${op}.${view.record?.key ?? 'new'}`} request={request} client={client} doc={doc} op={op} onClose={request.close} embedded disabled={disabled} /> : null;

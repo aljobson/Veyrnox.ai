@@ -5,7 +5,7 @@ import { AI_TERMINAL, singleFlight } from './shared';
 import type { BeatAiClient } from './client';
 import type { MagicPending, Pending, Quote, Status } from './types';
 export type Receipt = Pending | MagicPending;
-export type View<R extends Receipt> = { rows: R[]; record: R | null; quote: Quote | null; open: boolean; busy: boolean; noticeKey: string; error: string; terminal: boolean; status?: Status; messages: string[]; errorParams?: Record<string, number>; pollRefused: boolean; retryAt: number };
+export type View<R extends Receipt> = { rows: R[]; record: R | null; quote: Quote | null; open: boolean; busy: boolean; pricing: boolean; noticeKey: string; error: string; terminal: boolean; status?: Status; messages: string[]; errorParams?: Record<string, number>; pollRefused: boolean; retryAt: number };
 export interface ReceiptStorage<R extends Receipt> {
     read(owner: string, beatId: string): Promise<R[]>;
     put(row: R, current?: () => boolean): Promise<void>;
@@ -18,7 +18,7 @@ export interface RequestOptions<R extends Receipt> {
 }
 /** One instance belongs to exactly one owner, editor mount and auth generation. */
 export class ReceiptRequest<R extends Receipt> {
-    private view: View<R> = { rows: [], record: null, quote: null, open: false, busy: false, noticeKey: '', error: '', terminal: false, messages: [], pollRefused: false, retryAt: 0 };
+    private view: View<R> = { rows: [], record: null, quote: null, open: false, busy: false, pricing: false, noticeKey: '', error: '', terminal: false, messages: [], pollRefused: false, retryAt: 0 };
     private listeners = new Set<() => void>();
     private gate = singleFlight();
     private fresh: R | null = null;
@@ -61,7 +61,9 @@ export class ReceiptRequest<R extends Receipt> {
     });
     price = (getQuote: () => Promise<Quote>, make: (quote: Quote, uuid: string) => R) => this.run(async () => {
         if (this.view.record || isOffline()) return;
-        const quote = await getQuote();
+        this.set({ pricing: true });
+        let quote: Quote;
+        try { quote = await getQuote(); } finally { this.set({ pricing: false }); }
         if (!this.current()) return;
         const row = make(quote, randomUUID());
         if (row.owner !== this.options.owner || row.beatId !== this.options.beatId) throw new Error('owner_mismatch');

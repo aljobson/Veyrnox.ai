@@ -120,6 +120,6 @@ describe('the song list', () => {
     test('an order that is picked up again names its song', async () => {
         await open('stems', songDoc(), { ...row(), op: 'stems', prompt: '', submitPath: aiPaths('stems', id(5)).submit,
             source: { songId: id(5), versionId: id(6), assetId: 'a0', asset: { ...asset, name: 'Harbour lights' } } });
-        expect(shows('Harbour lights')).toBe(true);
+        expect(shows(`${t('beatAi.stems')} · Harbour lights`)).toBe(true);
     });
 });

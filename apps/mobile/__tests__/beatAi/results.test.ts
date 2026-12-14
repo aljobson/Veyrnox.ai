@@ -50,7 +50,7 @@ test('held alternate is omitted; other errors keep the caller receipt; failed/re
     expect(result.messages).toEqual(['beatAi.heldA']); expect(result.results.map(r => r.ordinal)).toEqual([1]);
     load.mockRejectedValue(new ApiError(502, 'bad')); await expect(loadResults(record, { state: 'succeeded', candidates }, doc(), { load })).rejects.toThrow();
     load.mockClear();
-    for (const state of ['failed', 'refunded']) expect((await loadResults(record, { state }, doc(), { load })).messages).toEqual(['beatAi.failed']);
+    for (const state of ['failed', 'refunded']) expect((await loadResults(record, { state }, doc(), { load })).messages).toEqual([`beatAi.${state}`]);
     expect(load).not.toHaveBeenCalled();
 });
 test.each([{ candidates: undefined }, { candidates: [] }])('terminal success with no candidates returns the library note', async ({ candidates }) => {
