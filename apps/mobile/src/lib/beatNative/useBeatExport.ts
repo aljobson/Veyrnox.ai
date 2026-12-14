@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { useAnnouncement } from '../useAnnouncement';
 import type { BeatDoc } from './doc';
 import { loadNativeOfflineContext, OfflineUnavailable, withWindowOfflineContext } from './nativeContext';
-import { ExportFailure, renderNativeExport } from './exportRender';
+import { ExportFailure, renderNativeExport, type ExportFile } from './exportRender';
 import { shareBeatExport, sweepBeatExports } from './exportFiles';
 import { checkMixdownOwner, checkMixdownTask, createMixdownSaver, mixdownCode, mixdownErrorKey, ownedByOther, preflightMixdownSave, probeMixdownSave, recordOwner, type MixdownProbe, type MixdownTask, type SavedMixdown } from './mixdownSave';
 import type { ExportOptions } from './exportShared';
@@ -14,7 +14,7 @@ import type { NativeHeldAssets } from './nativeHeldAssets';
 import { replacementUnderway } from './recordingFinalizers';
 import { beatStore } from './store';
 
-export type ExportState = 'opening' | 'ready' | 'unavailable' | 'rendering' | 'sharing' | 'shared' | 'saving' | 'saved' | 'error';
+export type ExportState = 'opening' | 'ready' | 'unavailable' | 'rendering' | 'sharing' | 'paused' | 'shared' | 'saving' | 'saved' | 'error';
 const savePhaseKeys = { reserve: 'beatExport.reserve', upload: 'beatExport.upload', commit: 'beatExport.commit' } as const;
 export function exportError(error: unknown): string {
     if (error instanceof Error && error.message === 'recording_not_preserved') return t('beatExport.takeNotPreserved');
@@ -33,13 +33,14 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
     const [saved, setSaved] = useState<SavedMixdown | null>(null);
     const [failedAction, setFailedAction] = useState<'share' | 'save' | null>(null);
     const [percent, setPercent] = useState(0);
-    const alive = useRef(false), running = useRef(false);
+    const [stopping, setStopping] = useState<boolean | null>(null); // null: this run cannot be stopped.
+    const alive = useRef(false), running = useRef(false), stopped = useRef(false), resume = useRef<(() => void) | null>(null);
     const savedSelection = useRef<string | null>(null);
     const seenGeneration = useRef(generation);
     const request = useRef<AbortController | null>(null), probing = useRef<AbortController | null>(null);
     const saver = useMemo(() => createMixdownSaver(api), [api]);
     useAnnouncement(message, { everywhere: true });
-    const busy = ['rendering', 'sharing', 'saving'].includes(state);
+    const busy = ['rendering', 'sharing', 'paused', 'saving'].includes(state);
     const beatOwner = () => recordOwner(beatStore.getRecord(doc.id));
     const viewer = beginSessionTask().user;
     const foreign = !!viewer && ownedByOther(beatOwner(), viewer); // Signed out shows the sign-in message instead.
@@ -80,6 +81,12 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
         setSaved(null); setMessage(''); setFailedAction(null);
         setState(value => value === 'opening' || value === 'unavailable' ? value : 'ready');
     }
+    /** Ends a share run after the part that is rendering; files already shared stay shared. */
+    function stop() {
+        if (!running.current || stopping !== false) return;
+        stopped.current = true; setStopping(true); request.current?.abort();
+    }
+    const next = () => resume.current?.();
     async function run(options: ExportOptions, save?: { title: string; rights: boolean }) {
         const selection = save ? JSON.stringify([options.range, save.title.normalize('NFKC').trim()]) : null;
         if (running.current || recording || replacing || state === 'opening' || state === 'unavailable' || (save && (offline || probe !== 'on' || savedSelection.current === selection))) return;
@@ -93,10 +100,13 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
         let assetSession: NativeExportAssetSession | null = null;
         saver.releaseStale(doc, options.range);
         setMessage(''); setPercent(0); setFailedAction(null); setState('rendering');
-        const progress = (seconds: number, total: number) => {
+        stopped.current = false; setStopping(save ? null : false);
+        let done: ExportFile | null = null;
+        const progress = (seconds: number, total: number, file?: ExportFile) => {
             if (!current()) return;
             setState('rendering'); setPercent(total ? Math.round(seconds / total * 100) : 0);
-            setMessage(t('beatExport.progress', { seconds: seconds.toFixed(1), total: total.toFixed(1) }));
+            const time = { seconds: seconds.toFixed(1), total: total.toFixed(1) };
+            setMessage(file ? t('beatExport.progressFile', { ...time, index: file.index, count: file.count }) : t('beatExport.progress', time));
         };
         const render = async (consume: Parameters<typeof renderNativeExport>[2], settings = options) => {
             await renderNativeExport(doc, settings, consume,
@@ -133,12 +143,23 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
                     await assetSession!.confirm(result.selection);
                     setState('sharing'); setMessage(t('beatExport.sharing'));
                     await shareBeatExport(result.bytes, result.filename, current);
+                    if (!result.file) return;
+                    done = result.file;
+                    if (!done.next || !current()) return;
+                    // The share sheet does not report a cancel, so the person decides here whether to go on.
+                    const { index, count, next: name } = done;
+                    setState('paused'); setMessage(t('beatExport.fileDone', { index, count, name }));
+                    await new Promise<void>(resolve => { resume.current = resolve; controller.signal.addEventListener('abort', () => resolve()); });
+                    resume.current = null;
                 });
                 if (!current()) throw new ExportFailure('beatExport.signIn');
                 setState('shared'); setMessage(t('beatExport.shared'));
             }
         } catch (error) {
-            if (alive.current) {
+            if (alive.current && stopped.current && session.current()) {
+                setState('ready');
+                setMessage(done ? t('beatExport.stoppedFiles', { index: (done as ExportFile).index, count: (done as ExportFile).count }) : t('beatExport.stopped'));
+            } else if (alive.current) {
                 if (save && mixdownCode(error) === 'beat_library_save_unavailable') setProbe('off');
                 setFailedAction(save ? 'save' : 'share');
                 setState(error instanceof OfflineUnavailable ? 'unavailable' : 'error');
@@ -147,9 +168,10 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
             }
         } finally {
             await assetSession?.close().catch(() => undefined);
-            running.current = false;
+            running.current = false; resume.current = null;
+            if (alive.current) setStopping(null);
             if (request.current === controller) request.current = null;
         }
     }
-    return { state, probe, foreign, message, saved, failedAction, busy, percent, offline, retryProbe, resetSaved, run };
+    return { state, probe, foreign, message, saved, failedAction, busy, percent, offline, stopping, stop, next, retryProbe, resetSaved, run };
 }

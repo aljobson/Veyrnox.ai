@@ -37,7 +37,7 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
         const region = r as AudioRegion; return { track, region, asset: doc.assets[region.assetId] };
     })).filter((item): item is Selection => item.asset?.source === 'song');
     useEffect(() => {
-        let live = true; setSong(null); setSongError(false);
+        let live = true; setSong(null); setSongError(false); setRights(false); // each part asks for permission again, as on the website
         if (selected) void client.song(selected.asset.ref.songId).then(value => { if (live && request.current()) setSong(value); }, () => { if (live && request.current()) setSongError(true); });
         return () => { live = false; };
     }, [selected, client, request]);
