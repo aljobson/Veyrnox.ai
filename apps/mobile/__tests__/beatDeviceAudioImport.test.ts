@@ -5,7 +5,7 @@ const owner = '11111111-1111-4111-8111-111111111111';
 const song = '22222222-2222-4222-8222-222222222222';
 const folder = `file:///cache/veyrnox-editor-media/${owner}/${song}`;
 const pickedUri = 'file:///cache/DocumentPicker/AB12.bin';
-const IMPORT_FILE = /^beat-import-[\da-f-]{36}\.(mp3|wav|m4a|mp4|aac|ogg)$/;
+const IMPORT_FILE = /^beat-import-[\da-f-]{36}\.(mp3|wav|m4a|mp4|aac)$/;
 
 const mockDisk = new Map<string, Uint8Array>();
 const mockRows: { label: string; length: number; beatId: string; samples: Float32Array }[] = [];
@@ -20,7 +20,8 @@ const mockUriOf = (parts: unknown[]) => parts.map((part, index) => {
 }).join('/');
 
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner }));
-jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => mockPicked }));
+const mockTypes: string[][] = [];
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: async (options: { type: string[] }) => { mockTypes.push(options.type); return mockPicked; } }));
 jest.mock('../src/lib/editorMedia', () => ({ createEditorMediaClient: () => mockMedia }));
 jest.mock('../src/lib/beatNative/takeShared', () => ({
     putBeatTake: async (row: never, check: () => void) => { check(); if (mockSaveFails) throw new Error('take_storage_full'); mockRows.push(row); return row; },
@@ -109,7 +110,7 @@ test.each([
     ['../x.mp3', 'audio/mpeg', 'mp3', '../x'],
     ['🎸 riff%2F..%2F.wav', 'audio/wav', 'wav', '🎸 riff%2F..%2F'],
     ['no extension', 'audio/x-m4a', 'm4a', 'no extension'],
-    ['song.mp3/../../y.sh', 'audio/ogg', 'ogg', 'song.mp3/../../y'],
+    ['song.mp3/../../y.sh', 'audio/aac', 'aac', 'song.mp3/../../y'],
     ['nothing known', undefined, 'mp3', 'nothing known'],
 ])('the name %s never reaches the path', async (name, type, extension, title) => {
     pick(name, type);
@@ -123,11 +124,11 @@ test.each([
 test('a 65 second file is joined from three pieces in order', async () => {
     mockMedia = reader(65);
     const result = await pickDeviceAudio(song);
-    expect(ranges).toEqual([[0, 30], [30, 60], [60, 65]]);
+    expect(ranges).toEqual([[0, 29], [28, 57], [56, 65]]);
     expect(result?.asset.durationSec).toBe(65);
     const samples = mockRows[0].samples;
     expect(samples).toHaveLength(65 * RATE);
-    for (const [second, value] of [[0, .1], [29.9, .1], [30, .2], [59.9, .2], [60, .3], [64.9, .3]]) {
+    for (const [second, value] of [[0, .1], [28.4, .1], [28.6, .2], [56.4, .2], [56.6, .3], [64.9, .3]]) {
         expect(samples[Math.round(second * RATE)]).toBeCloseTo(value, 5);
     }
     expect(files()).toEqual([]);
@@ -216,6 +217,12 @@ test('two imports at once do not remove each other', async () => {
     await pickDeviceAudio(song);
     expect(mockRows.map(row => row.label)).toEqual(['Second', 'Morning tone']);
     expect(files()).toEqual([]);
+});
+
+test('the picker and the message name the same file types, without OGG', async () => {
+    await pickDeviceAudio(song);
+    expect(mockTypes.at(-1)).not.toContain('audio/ogg');
+    expect(mockTypes.at(-1)).toEqual(expect.arrayContaining(['audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/aac']));
 });
 
 test('closing the file picker creates nothing', async () => {

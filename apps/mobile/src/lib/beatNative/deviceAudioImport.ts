@@ -2,22 +2,26 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { getCacheUser } from '../appCache';
 import { createEditorMediaClient } from '../editorMedia';
+import { createAudioJoin, hasSound } from './audioJoin';
 import { putBeatTake, takeAsset, type AudioTake, type TakeAsset } from './takeShared';
 
 const SAMPLE_RATE = 48_000;
-const CHUNK_SECONDS = 30;
+/** The reader gives at most 30 seconds at a time, and can add up to a packet to what was asked for. */
+const PIECE_SECONDS = 29;
+/** Neighbouring pieces share this much, so that a join never lies at the edge of a piece. */
+const OVERLAP_SECONDS = 1;
 const MAX_SECONDS = 600;
 const AUDIO_TYPES = [
     'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/wave',
-    'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg',
+    'audio/mp4', 'audio/x-m4a', 'audio/aac',
 ];
 
 // The media reader only opens files in the account's own folder for this song, so the picked copy moves there first.
 const IMPORT_PREFIX = 'beat-import-';
-const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'mp4', 'aac', 'ogg']);
+const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'mp4', 'aac']);
 const EXTENSION_BY_TYPE = new Map([
     ['audio/mpeg', 'mp3'], ['audio/wav', 'wav'], ['audio/x-wav', 'wav'], ['audio/wave', 'wav'],
-    ['audio/mp4', 'm4a'], ['audio/x-m4a', 'm4a'], ['audio/aac', 'aac'], ['audio/ogg', 'ogg'],
+    ['audio/mp4', 'm4a'], ['audio/x-m4a', 'm4a'], ['audio/aac', 'aac'],
 ]);
 const importsInProgress = new Set<string>();
 
@@ -27,7 +31,7 @@ export type DeviceAudioImport = { asset: TakeAsset; takeId: string; cut: boolean
 /** No room and a failed save are not the file's fault, so they get their own message. */
 const storageError = (cause?: unknown) => new Error('device_audio_storage', { cause });
 const readerError = (code: string) => code === 'cancelled' ? new Error('account_changed')
-    : code === 'disk-full' || code === 'write-failed' ? storageError(code) : new Error('device_audio_invalid');
+    : ['disk-full', 'write-failed', 'work-limit'].includes(code) ? storageError(code) : new Error('device_audio_invalid');
 
 const titleOf = (name: string) => name.replace(/\.[^.]+$/, '').trim().slice(0, 80) || 'Imported audio';
 
@@ -51,15 +55,12 @@ function removeLeftovers(directory: Directory) {
     } catch { /* Leftovers must not stop a new import. */ }
 }
 
+/** The reader writes little-endian floats, the same order as every supported phone, so the bytes are used as they are. */
 function readFloat32(bytes: Uint8Array, expectedFrames: number) {
     if (bytes.byteLength !== expectedFrames * 4) throw new Error('device_audio_invalid');
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const result = new Float32Array(expectedFrames);
-    for (let index = 0; index < result.length; index++) {
-        const value = view.getFloat32(index * 4, true);
-        if (!Number.isFinite(value)) throw new Error('device_audio_invalid');
-        result[index] = value;
-    }
+    const aligned = bytes.byteOffset % 4 ? bytes.slice() : bytes;
+    const result = new Float32Array(aligned.buffer, aligned.byteOffset, expectedFrames);
+    for (let index = 0; index < result.length; index++) if (!Number.isFinite(result[index])) throw new Error('device_audio_invalid');
     return result;
 }
 
@@ -94,11 +95,10 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
         const durationSec = Math.min(MAX_SECONDS, sourceSec);
         if (!(durationSec > 0)) throw new Error('device_audio_invalid');
 
-        const chunks: Float32Array[] = [];
-        let totalFrames = 0;
-        for (let from = 0; from < durationSec; from += CHUNK_SECONDS) {
+        const join = createAudioJoin(Math.max(1, Math.round(durationSec * SAMPLE_RATE)));
+        for (let from = 0, to = 0; to < durationSec; from = to - OVERLAP_SECONDS) {
             if (owner !== getCacheUser()) throw new Error('account_changed');
-            const to = Math.min(durationSec, from + CHUNK_SECONDS);
+            to = Math.min(durationSec, from + PIECE_SECONDS);
             const decoded = await media.decodePcm(beatId, {
                 uri: inputUri, fromSeconds: from, toSeconds: to,
                 sampleRate: SAMPLE_RATE, channels: 1, mixMode: 'web-average',
@@ -106,16 +106,14 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
             if (!decoded.ok) throw readerError(decoded.code);
             try {
                 const bytes = await new File(decoded.value.uri).bytes();
-                const chunk = readFloat32(bytes, decoded.value.frames);
-                chunks.push(chunk); totalFrames += chunk.length;
+                const startUs = decoded.value.segments?.[0]?.timestampUs ?? from * 1_000_000;
+                join.add({ samples: readFloat32(bytes, decoded.value.frames), startFrame: Math.round(startUs * SAMPLE_RATE / 1_000_000) });
             } finally {
                 await media.release(beatId, decoded.value.artifactId);
             }
         }
-        if (!totalFrames) throw new Error('device_audio_invalid');
-        const samples = new Float32Array(totalFrames);
-        let offset = 0;
-        for (const chunk of chunks) { samples.set(chunk, offset); offset += chunk.length; }
+        const samples = join.finish();
+        if (!hasSound(samples)) throw new Error('device_audio_invalid');
         const id = crypto.randomUUID();
         const row: AudioTake = {
             id, beatId, label: titleOf(selected.name), sampleRate: SAMPLE_RATE, samples,

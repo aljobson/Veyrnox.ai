@@ -24,9 +24,9 @@ let mockFinish: (value: unknown) => void, mockFail: (error: Error) => void;
 jest.mock('../src/lib/beatNative/deviceAudioImport', () => ({
     pickDeviceAudio: () => new Promise((resolve, reject) => { mockFinish = resolve; mockFail = reject; }),
 }));
-const mockDiscard = jest.fn(async (_ids: string[]) => undefined);
+const mockRemove = jest.fn(async (_id: string) => undefined);
 jest.mock('../src/lib/beatNative/takeShared', () => ({
-    ...jest.requireActual('../src/lib/beatNative/takeShared'), discardBeatTakes: (ids: string[]) => mockDiscard(ids),
+    ...jest.requireActual('../src/lib/beatNative/takeShared'), removeUnusedTake: (id: string) => mockRemove(id),
 }));
 
 let root: Root, alert: jest.SpyInstance;
@@ -54,7 +54,7 @@ const faster: Edit = doc => setTempo(doc, 99);
 beforeAll(() => beatStore.setOwner('test-owner'));
 beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    jest.useFakeTimers(); mockDiscard.mockClear(); setLocaleFromDevice(['en']); resetBeats(); root = createRoot();
+    jest.useFakeTimers(); mockRemove.mockClear(); setLocaleFromDevice(['en']); resetBeats(); root = createRoot();
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); resetBeats(); jest.useRealTimers(); });
@@ -62,7 +62,7 @@ afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMo
 test('leave, open again and edit: the edit and the sound are both there', async () => {
     await open(); await startImport(); await leave(); await render(); await edit(faster);
     await end();
-    expect(song().tempo.bpm).toBe(99); expect(sounds()).toHaveLength(1); expect(mockDiscard).not.toHaveBeenCalled();
+    expect(song().tempo.bpm).toBe(99); expect(sounds()).toHaveLength(1); expect(mockRemove).not.toHaveBeenCalled();
 
     // The open page works on with the same song: its next edit keeps the sound, and Undo does not go behind the newer edit.
     await press(node('beat-editor-save-controls'));
@@ -107,13 +107,13 @@ test('a part placed on the chosen track meanwhile is not cut away', async () => 
 });
 
 const refusedWith = (reason: string) => {
-    expect(sounds()).toHaveLength(0); expect(mockDiscard).toHaveBeenCalledWith([asset.ref]);
+    expect(sounds()).toHaveLength(0); expect(mockRemove).toHaveBeenCalledWith(asset.ref);
     expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason }));
 };
 
 test('a song deleted meanwhile does not come back', async () => {
     await open(); await startImport(); await leave(); dropBeat(mockId); await end();
-    expect(getBeat(mockId)).toBeUndefined(); expect(mockDiscard).toHaveBeenCalledWith([asset.ref]);
+    expect(getBeat(mockId)).toBeUndefined(); expect(mockRemove).toHaveBeenCalledWith(asset.ref);
     expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason: t('beat.missing') }));
 });
 
@@ -151,4 +151,38 @@ test('a failure after leaving is shown where the person is', async () => {
 test('a cut file says so', async () => {
     await open(); await startImport(); await end({ cut: true });
     expect(sounds()).toHaveLength(1); expect(visible()).toContain('Only the first 10 minutes were added.');
+});
+
+test('a failed clean-up does not replace the reason', async () => {
+    mockRemove.mockRejectedValueOnce(new Error('no access'));
+    await open(); await startImport(); await leave(); dropBeat(mockId); await end();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason: t('beat.missing') }));
+});
+
+const onAudioTrack = async (parts: Edit = d => d) => open(doc => {
+    const added = addAudioTrack(doc);
+    return parts({ ...added, tracks: added.tracks.slice(-1) });
+});
+
+test('a sound that takes the place of another part says so and names Undo', async () => {
+    await onAudioTrack(doc => addSound(doc, newerPart, doc.tracks[0].id, 0));
+    await startImport(); await end();
+    expect(sounds()).toHaveLength(1);
+    expect(visible()).toContain(t('beat.track.deviceReplaced', { name: 'My song' }));
+    expect(t('beat.track.deviceReplaced', { name: 'x' })).toContain(t('beat.undo'));
+});
+
+test('a cut sound that takes the place of another part says both', async () => {
+    await onAudioTrack(doc => addSound(doc, newerPart, doc.tracks[0].id, 0));
+    await startImport(); await end({ cut: true });
+    expect(visible()).toContain('Only the first 10 minutes were added.');
+    expect(visible()).toContain(t('beat.track.deviceReplaced', { name: 'My song' }));
+});
+
+test('a sound beside another part says nothing about it', async () => {
+    await onAudioTrack(doc => addSound(doc, newerPart, doc.tracks[0].id, 7680));
+    await startImport(); await end();
+    expect(sounds()).toHaveLength(2);
+    expect(visible()).not.toContain('took the place');
 });

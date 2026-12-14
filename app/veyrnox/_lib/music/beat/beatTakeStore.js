@@ -108,3 +108,14 @@ export async function discardBeatTakes(ids) {
   await hydrateBeatTakes();
   for (const id of ids) if (meta.get(id)?.state === 'pending') await setState(id, 'discarded');
 }
+/** Delete one take's sound and records for good. Only storage that can remove files does this; callers check that no song uses it. */
+export function removeBeatTake(id) {
+  return write(async () => {
+    const from = storage;
+    await hydrateBeatTakes();
+    if (!from.remove || from !== storage || !meta.has(id)) return;
+    await from.remove(id);
+    if (from !== storage) return;
+    meta.delete(id); audio.delete(id); partials.delete(id); emit();
+  });
+}

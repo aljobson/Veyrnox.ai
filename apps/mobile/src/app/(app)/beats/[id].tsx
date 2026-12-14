@@ -1,7 +1,7 @@
 import { BeatExportSheet } from '../../../components/beats/BeatExportSheet';
 import { BeatRecordPanel } from '../../../components/beats/BeatRecordPanel';
 import { useTakeRecording } from '../../../lib/beatNative/useTakeRecording';
-import { addAudioTrack, assertBeatWritable, beatReadOnly, discardBeatTakes } from '../../../lib/beatNative/takeShared';
+import { addAudioTrack, assertBeatWritable, beatReadOnly, removeUnusedTake } from '../../../lib/beatNative/takeShared';
 import { recordingLock, registerRecordingFinalizer, registerRecordingLock, replacementUnderway, subscribeReplacements } from '../../../lib/beatNative/recordingFinalizers';
 import type { RecordingEdit } from '../../../lib/beatNative/takeShared';
 import type { TakeRecording } from '../../../lib/beatNative/takeRecording';
@@ -767,7 +767,8 @@ export default function BeatEditor() {
         if (deviceImportBusy || patternLocked) return;
         setDeviceImportBusy(true); setNotice(null);
         const chosen = songPlacement();
-        const partsOf = (song?: BeatDoc) => JSON.stringify(song?.tracks.find(track => track.id === chosen.trackId)?.regions);
+        const partList = (song?: BeatDoc) => (song?.tracks.find(track => track.id === chosen.trackId)?.regions ?? []).map(part => JSON.stringify(part));
+        const partsOf = (song?: BeatDoc) => partList(song).join();
         const partsAtStart = partsOf(getBeat(doc.id));
         try {
             const prepared = await pickDeviceAudio(doc.id);
@@ -779,8 +780,13 @@ export default function BeatEditor() {
             const committed = now && beatReadOnly(now) ? (refused(t('beatTakes.readOnly')), false)
                 : commitImportedAudio(prepared.asset, intent,
                     t('beat.track.deviceAdded', { name: prepared.asset.name, position: position(intent.start) }), refused);
-            if (!committed) await discardBeatTakes([prepared.takeId]);
-            else if (prepared.cut) tellImportResult(t('beat.track.deviceCut', { name: prepared.asset.name }));
+            // The person already knows why the song refused the sound. A failed clean-up must not replace that reason.
+            if (!committed) { await removeUnusedTake(prepared.takeId, doc.id, getBeat(doc.id)).catch(() => undefined); return; }
+            const partsNow = partList(getBeat(doc.id));
+            const tookPlace = pageOpen.current && partList(now).some(part => !partsNow.includes(part));
+            const messages = [prepared.cut && t('beat.track.deviceCut', { name: prepared.asset.name }),
+                tookPlace && t('beat.track.deviceReplaced', { name: prepared.asset.name })].filter(Boolean);
+            if (messages.length) tellImportResult(messages.join(' '));
         } catch (error) {
             const code = (error as Error)?.message;
             tellImportResult(t(code === 'device_audio_unavailable' ? 'beat.track.deviceUnavailable'

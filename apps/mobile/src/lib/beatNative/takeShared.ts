@@ -38,7 +38,7 @@ export type RecordingState = { status: 'idle' | 'opening' | 'armed' | 'recording
 export type RecordingEdit = (edit: Edit, options?: { recordingCommit?: boolean; label?: string; message?: string }) => boolean;
 export type Session = { readonly error: string; readonly finishing: boolean; window(w: SongWindow): void; finish(): Promise<BeatDoc>; retry(): Promise<BeatDoc>; discard(): Promise<BeatDoc> };
 export type SyncStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
-export type BeatTakeStorage = { listState(): Promise<TakeRow[]>; putState(row: TakeRow, check?: () => void): Promise<boolean>; get(id: string): Promise<AudioTake | null>; put(row: AudioTake, check?: () => void): Promise<boolean>; listChunksFor(id: string): Promise<TakeChunk[]>; putChunk(row: TakeChunk, check?: () => void): Promise<boolean> };
+export type BeatTakeStorage = { listState(): Promise<TakeRow[]>; putState(row: TakeRow, check?: () => void): Promise<boolean>; get(id: string): Promise<AudioTake | null>; put(row: AudioTake, check?: () => void): Promise<boolean>; remove?(id: string): Promise<void>; listChunksFor(id: string): Promise<TakeChunk[]>; putChunk(row: TakeChunk, check?: () => void): Promise<boolean> };
 export const { createAudioRecording, audioRecordingRange, takeAsset, recordingDurationLimit } = session as {
     createAudioRecording(options: { doc: BeatDoc; trackId: string; range: RecordingRange; capture: Capture; rtt: number; contextStart: number; countIn: boolean; current(): BeatDoc; edit: RecordingEdit; announce(message: string): void; onState(state: Partial<RecordingState>): void; stop(): unknown; onSettled?(): void; drain(c: Capture, end: number, rtt: number): Promise<boolean>; t(key: string, params?: Record<string, string | number>): string }): Session;
     audioRecordingRange(doc: BeatDoc, locator: number): RecordingRange;
@@ -65,12 +65,13 @@ export const { calibrationFrames, detectClickOnsets, matchCalibration, readLaten
     readLatency(device: string, storage: SyncStorage, now?: number): { ms: number; measuredAt: number } | null;
     writeLatency(device: string, ms: number, storage: SyncStorage, now?: number): boolean;
 };
-const { loadBeatTake: loadShared, putBeatTake: putShared, appendBeatTake: appendShared, reconcileBeatTakes: reconcileShared, discardBeatTakes: discardShared } = storage as unknown as {
+const { loadBeatTake: loadShared, putBeatTake: putShared, appendBeatTake: appendShared, reconcileBeatTakes: reconcileShared, discardBeatTakes: discardShared, removeBeatTake: removeShared } = storage as unknown as {
     loadBeatTake(id: string): Promise<AudioTake | null>;
     putBeatTake(row: AudioTake, check?: () => void): Promise<AudioTake>;
     appendBeatTake(row: AudioTake, offset: number, check?: () => void): Promise<AudioTake>;
     reconcileBeatTakes(doc: BeatDoc): Promise<void>;
     discardBeatTakes(ids: string[]): Promise<void>;
+    removeBeatTake(id: string): Promise<void>;
 };
 export const { beatTakes, configureBeatTakeStorage, hydrateBeatTakes, pendingBeatTakes, documentHasTake, beatTakeBytes, BEAT_TAKE_BYTES, subscribeBeatTakes } = storage as unknown as {
     configureBeatTakeStorage(adapter: BeatTakeStorage): void;
@@ -125,6 +126,11 @@ export const putBeatTake = (row: AudioTake, check?: () => void) => tracked(putSh
 export const appendBeatTake = (row: AudioTake, offset: number, check?: () => void) => tracked(appendShared(row, offset, fenced(check)));
 export const reconcileBeatTakes = (doc: BeatDoc) => tracked(reconcileShared(doc));
 export const discardBeatTakes = (ids: string[]) => tracked(discardShared(ids));
+/** Deletes a new sound that its song refused. A sound in the song stays. */
+export const removeUnusedTake = async (id: string, beatId: string, song: BeatDoc | undefined) => {
+    if (song && documentHasTake(song, { id, beatId } as TakeRow)) return;
+    await tracked(removeShared(id));
+};
 export async function loadBeatTake(id: string): Promise<AudioTake | null> {
     const owner = takeOwner, row = await tracked(loadShared(id));
     return owner === takeOwner ? row : null;

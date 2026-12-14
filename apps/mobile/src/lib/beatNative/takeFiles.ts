@@ -96,8 +96,8 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
     }
     async function writeAudio(row: AudioTake | TakeChunk, stem: string, check: () => void) {
         if (!(row.samples instanceof Float32Array) || !row.samples.length || row.samples.byteLength > 1_000_000_000) throw new Error('invalid_take_audio');
-        const bytes = new Uint8Array(row.samples.length * 4), view = new DataView(bytes.buffer);
-        row.samples.forEach((v, i) => view.setFloat32(i * 4, v, true));
+        // Phones keep floats in the order of the file (little-endian), so a long sound is written without a second copy.
+        const bytes = new Uint8Array(row.samples.buffer, row.samples.byteOffset, row.samples.byteLength);
         const { samples, ...meta } = row;
         const previousBytes = await io.read(stem + '.json');
         const previous = previousBytes ? parseBytes(previousBytes).audioVersion : null;
@@ -145,6 +145,14 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
         putState: (row, check = () => {}) => serial(async () => { await promote(); await publish(`${validId(row.id)}.state.json`, jsonBytes(stamped(row)), check); return true; }),
         get: id => serial(async () => { await promote(); return readAudio(`${validId(id)}.whole`); }),
         put: (row, check = () => {}) => serial(async () => { await promote(); return writeAudio(row, `${validId(row.id)}.whole`, check); }),
+        remove: id => serial(async () => {
+            await promote();
+            if (!io.remove) return;
+            const stem = `${validId(id)}.whole`, names = await io.list();
+            // Records first. Sound without a record is cleared at the next start, a record without sound would be a broken take.
+            for (const name of [`${id}.state.json`, `${stem}.json`]) if (names.includes(name)) await io.remove(name);
+            for (const name of names) if (name.startsWith(`${stem}.`) && name.endsWith('.f32')) await io.remove(name);
+        }),
         listChunksFor: id => serial(async () => {
             validId(id); await promote(); const rows: TakeChunk[] = [];
             for (const name of await io.list()) if (name.startsWith(`${id}.chunk.`) && /^\d+\.json$/.test(name.slice(`${id}.chunk.`.length))) {

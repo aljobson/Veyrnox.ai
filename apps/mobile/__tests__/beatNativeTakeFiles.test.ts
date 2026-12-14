@@ -1,5 +1,6 @@
 import { createTakeFiles } from '../src/lib/beatNative/takeFiles';
-import { configureBeatTakeStorage, putBeatTake, appendBeatTake, loadBeatTake, hydrateBeatTakes, pendingBeatTakes, discardBeatTakes } from '../src/lib/beatNative/takeShared';
+import { configureBeatTakeStorage, putBeatTake, appendBeatTake, loadBeatTake, hydrateBeatTakes, pendingBeatTakes, discardBeatTakes, beatTakeBytes, removeUnusedTake } from '../src/lib/beatNative/takeShared';
+import type { BeatDoc } from '../src/lib/beatNative/doc';
 import { takeIO, takeRow } from './beatNativeTakeFixtures';
 test('whole takes, little-endian samples, checkpoints and lifecycle rows round trip', async () => {
     const io = takeIO(), adapter = createTakeFiles(io), row = takeRow(); configureBeatTakeStorage(adapter);
@@ -51,4 +52,24 @@ test('startup skips malformed manifests, cleans temporary files once, and checkp
     await adapter.putState({ ...row, length: 2000 });
     expect(list).not.toHaveBeenCalled(); expect(read.mock.calls.some(([name]) => name.startsWith('damaged'))).toBe(false);
     expect(await adapter.listChunksFor(row.id)).toHaveLength(1);
+});
+
+test('a sound that its song refused leaves the phone, the others stay', async () => {
+    const io = takeIO(); const remove = async (name: string) => { io.data.delete(name); };
+    configureBeatTakeStorage(createTakeFiles({ ...io, remove }));
+    const keep = { ...takeRow('keep'), state: 'committed' as const }, refused = { ...takeRow('refused'), state: 'committed' as const };
+    await putBeatTake(keep); await putBeatTake(refused); const both = beatTakeBytes();
+    const song = { id: keep.beatId, assets: { a: { source: 'take', ref: 'keep' } } } as unknown as BeatDoc;
+    await removeUnusedTake('keep', keep.beatId, song);
+    await removeUnusedTake('refused', refused.beatId, song);
+    expect([...io.data.keys()].some(name => name.startsWith('refused.'))).toBe(false);
+    expect(beatTakeBytes()).toBe(both / 2); expect(await loadBeatTake('refused')).toBeNull();
+    configureBeatTakeStorage(createTakeFiles({ ...io, remove })); await hydrateBeatTakes();
+    expect((await loadBeatTake('keep'))?.samples).toEqual(keep.samples); expect(await loadBeatTake('refused')).toBeNull();
+});
+
+test('part of a larger array is written as exactly that part', async () => {
+    const io = takeIO(), adapter = createTakeFiles(io), all = Float32Array.from([9, 1, 2, 3, 9]);
+    await adapter.put({ ...takeRow('part'), samples: all.subarray(1, 4), length: 3 });
+    expect([...(await adapter.get('part'))!.samples]).toEqual([1, 2, 3]);
 });
