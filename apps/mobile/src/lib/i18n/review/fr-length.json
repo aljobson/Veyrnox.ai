@@ -6990,6 +6990,18 @@
     "ratio": 1.8
   },
   {
+    "id": "beatExport.shareAgain",
+    "english": "Share last file again",
+    "translation": "Partager à nouveau le dernier fichier",
+    "ratio": 1.76
+  },
+  {
+    "id": "beatExport.stopping",
+    "english": "Stopping…",
+    "translation": "Arrêt en cours…",
+    "ratio": 1.67
+  },
+  {
     "id": "beatExport.saveOpening",
     "english": "Checking Music saving…",
     "translation": "Vérification de l’enregistrement dans Music…",

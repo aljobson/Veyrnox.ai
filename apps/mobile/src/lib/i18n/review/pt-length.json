@@ -4458,6 +4458,12 @@
     "ratio": 1.87
   },
   {
+    "id": "beatExport.shareAgain",
+    "english": "Share last file again",
+    "translation": "Compartilhar o último arquivo novamente",
+    "ratio": 1.86
+  },
+  {
     "id": "beatExport.retryShare",
     "english": "Retry render and share",
     "translation": "Tentar renderizar e compartilhar novamente",

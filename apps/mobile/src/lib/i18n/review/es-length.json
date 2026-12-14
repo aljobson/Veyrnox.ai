@@ -4470,6 +4470,12 @@
     "ratio": 2
   },
   {
+    "id": "beatExport.shareAgain",
+    "english": "Share last file again",
+    "translation": "Compartir de nuevo el último archivo",
+    "ratio": 1.71
+  },
+  {
     "id": "beatExport.stop",
     "english": "Stop export",
     "translation": "Detener exportación",

@@ -15,6 +15,8 @@ import { replacementUnderway } from './recordingFinalizers';
 import { beatStore } from './store';
 
 export type ExportState = 'opening' | 'ready' | 'unavailable' | 'rendering' | 'sharing' | 'paused' | 'shared' | 'saving' | 'saved' | 'error';
+/** A file of a run that can be made again, as long as the song and the choices are the same. */
+type ResumePoint = { doc: BeatDoc; choices: string; index: number; done: ExportFile | null };
 const savePhaseKeys = { reserve: 'beatExport.reserve', upload: 'beatExport.upload', commit: 'beatExport.commit' } as const;
 export function exportError(error: unknown): string {
     if (error instanceof Error && error.message === 'recording_not_preserved') return t('beatExport.takeNotPreserved');
@@ -34,7 +36,8 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
     const [failedAction, setFailedAction] = useState<'share' | 'save' | null>(null);
     const [percent, setPercent] = useState(0);
     const [stopping, setStopping] = useState<boolean | null>(null); // null: this run cannot be stopped.
-    const alive = useRef(false), running = useRef(false), stopped = useRef(false), resume = useRef<(() => void) | null>(null);
+    const alive = useRef(false), running = useRef(false), stopped = useRef(false), resume = useRef<((again: boolean) => void) | null>(null);
+    const [point, setPoint] = useState<ResumePoint | null>(null);
     const savedSelection = useRef<string | null>(null);
     const seenGeneration = useRef(generation);
     const request = useRef<AbortController | null>(null), probing = useRef<AbortController | null>(null);
@@ -66,7 +69,7 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
         request.current?.abort(); saver.drop();
         if (seenGeneration.current !== generation) {
             seenGeneration.current = generation;
-            savedSelection.current = null;
+            savedSelection.current = null; setPoint(null);
             setMessage(t('beatExport.signIn')); setSaved(null);
             if (!running.current) setState(value => value === 'unavailable' ? value : 'error');
         }
@@ -84,14 +87,19 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
     /** Ends a share run after the part that is rendering; files already shared stay shared. */
     function stop() {
         if (!running.current || stopping !== false) return;
-        stopped.current = true; setStopping(true); request.current?.abort();
+        stopped.current = true; setStopping(true); setMessage(t('beatExport.stopping')); request.current?.abort();
     }
-    const next = () => resume.current?.();
-    async function run(options: ExportOptions, save?: { title: string; rights: boolean }) {
+    const next = () => resume.current?.(false);
+    const pointFor = (options: ExportOptions) => point && point.doc === doc && point.choices === JSON.stringify(options) ? point : null;
+    /** The file that was shared last: while waiting it is still there, after the last one it is made again. */
+    const canShareAgain = (options: ExportOptions) => state === 'paused' || (state === 'shared' && !!pointFor(options));
+    const shareAgain = (options: ExportOptions) => { if (resume.current) resume.current(true); else if (canShareAgain(options)) void run(options, undefined, true); };
+    async function run(options: ExportOptions, save?: { title: string; rights: boolean }, again = false) {
         const selection = save ? JSON.stringify([options.range, save.title.normalize('NFKC').trim()]) : null;
         if (running.current || recording || replacing || state === 'opening' || state === 'unavailable' || (save && (offline || probe !== 'on' || savedSelection.current === selection))) return;
         const action = save ? 'save' : 'share';
-        if (state === 'error' && failedAction === action) heldAssets.retry();
+        const retry = state === 'error' && failedAction === action, from = !save && (retry || again) ? pointFor(options) : null;
+        if (retry) heldAssets.retry();
         running.current = true;
         const controller = new AbortController(); request.current = controller;
         const session = beginSessionTask();
@@ -101,16 +109,17 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
         saver.releaseStale(doc, options.range);
         setMessage(''); setPercent(0); setFailedAction(null); setState('rendering');
         stopped.current = false; setStopping(save ? null : false);
-        let done: ExportFile | null = null;
+        let done: ExportFile | null = from?.done ?? null, making: ExportFile | undefined;
+        setPoint(null);
         const progress = (seconds: number, total: number, file?: ExportFile) => {
             if (!current()) return;
-            setState('rendering'); setPercent(total ? Math.round(seconds / total * 100) : 0);
+            making = file; setState('rendering'); setPercent(total ? Math.round(seconds / total * 100) : 0);
             const time = { seconds: seconds.toFixed(1), total: total.toFixed(1) };
             setMessage(file ? t('beatExport.progressFile', { ...time, index: file.index, count: file.count }) : t('beatExport.progress', time));
         };
         const render = async (consume: Parameters<typeof renderNativeExport>[2], settings = options) => {
             await renderNativeExport(doc, settings, consume,
-                { current, progress, retainedBytes: saver.retainedBytes, assets: assetSession ?? undefined });
+                { current, progress, from: from?.index, retainedBytes: saver.retainedBytes, assets: assetSession ?? undefined });
         };
         try {
             if (save) checkMixdownTask(task);
@@ -139,20 +148,22 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
                 setSaved(result); setState('saved'); setMessage(t('beatExport.saved', { title }));
             } else {
                 await render(async result => {
-                    if (!current()) return;
-                    await assetSession!.confirm(result.selection);
-                    setState('sharing'); setMessage(t('beatExport.sharing'));
-                    await shareBeatExport(result.bytes, result.filename, current);
-                    if (!result.file) return;
-                    done = result.file;
-                    if (!done.next || !current()) return;
-                    // The share sheet does not report a cancel, so the person decides here whether to go on.
-                    const { index, count, next: name } = done;
-                    setState('paused'); setMessage(t('beatExport.fileDone', { index, count, name }));
-                    await new Promise<void>(resolve => { resume.current = resolve; controller.signal.addEventListener('abort', () => resolve()); });
-                    resume.current = null;
+                    for (let sharing = true; sharing && current();) {
+                        await assetSession!.confirm(result.selection);
+                        setState('sharing'); setMessage(t('beatExport.sharing'));
+                        await shareBeatExport(result.bytes, result.filename, current);
+                        if (!result.file) return;
+                        done = result.file;
+                        if (!done.next || !current()) return;
+                        // The share sheet does not report a cancel, so the person decides here whether to go on.
+                        const { index, count, next: name } = done;
+                        setState('paused'); setMessage(t('beatExport.fileDone', { index, count, name }));
+                        sharing = await new Promise<boolean>(resolve => { resume.current = resolve; controller.signal.addEventListener('abort', () => resolve(false)); });
+                        resume.current = null;
+                    }
                 });
                 if (!current()) throw new ExportFailure('beatExport.signIn');
+                if (done) setPoint({ doc, choices: JSON.stringify(options), index: (done as ExportFile).index, done });
                 setState('shared'); setMessage(t('beatExport.shared'));
             }
         } catch (error) {
@@ -160,6 +171,7 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
                 setState('ready');
                 setMessage(done ? t('beatExport.stoppedFiles', { index: (done as ExportFile).index, count: (done as ExportFile).count }) : t('beatExport.stopped'));
             } else if (alive.current) {
+                if (!save && making && current()) setPoint({ doc, choices: JSON.stringify(options), index: making.index, done });
                 if (save && mixdownCode(error) === 'beat_library_save_unavailable') setProbe('off');
                 setFailedAction(save ? 'save' : 'share');
                 setState(error instanceof OfflineUnavailable ? 'unavailable' : 'error');
@@ -173,5 +185,5 @@ export function useBeatExport(doc: BeatDoc, prepare: () => Promise<void>, record
             if (request.current === controller) request.current = null;
         }
     }
-    return { state, probe, foreign, message, saved, failedAction, busy, percent, offline, stopping, stop, next, retryProbe, resetSaved, run };
+    return { state, probe, foreign, message, saved, failedAction, busy, percent, offline, stopping, stop, next, canShareAgain, shareAgain, retryProbe, resetSaved, run };
 }

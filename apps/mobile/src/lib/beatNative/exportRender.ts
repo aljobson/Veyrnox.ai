@@ -121,7 +121,7 @@ export async function prepareExportBuffers(doc: BeatDoc, context: NativeOfflineC
 /** Place in a run of several files; `next` is the track that follows. */
 export type ExportFile = { index: number; count: number; next?: string };
 export type RenderedExport = { file?: ExportFile; bytes: ArrayBuffer; filename: string; report: AdapterReport; selection: NativeExportSelection };
-export type RenderDeps = { Context?: NativeOfflineCtor | null; progress?(seconds: number, total: number, file?: ExportFile): void; current?(): boolean; retainedBytes?(): number; assets?: NativeExportAssetSession };
+export type RenderDeps = { Context?: NativeOfflineCtor | null; /** First file to make, from 1: a run can go on where it ended. */ from?: number; progress?(seconds: number, total: number, file?: ExportFile): void; current?(): boolean; retainedBytes?(): number; assets?: NativeExportAssetSession };
 /** Render/consume one stem at a time. No native buffer or output is retained in UI state. */
 export async function renderNativeExport(doc: BeatDoc, options: ExportOptions, consume: (result: RenderedExport) => Promise<void>, deps: RenderDeps = {}) {
     const report: AdapterReport = { gaps: [], latencyHint: 'offline' };
@@ -146,6 +146,7 @@ export async function renderNativeExport(doc: BeatDoc, options: ExportOptions, c
         // Verify the whole document before constructing the first native context or sharing a stem.
         await checkExportSources(doc); check();
         for (const [index, track] of tracks.entries()) {
+            if (index + 1 < (deps.from ?? 1)) continue;
             const file = tracks.length > 1 ? { index: index + 1, count: tracks.length, next: tracks[index + 1]?.name } : undefined;
             check(); deps.progress?.(0, plan.frames / plan.sampleRate, file);
             const selection: NativeExportSelection = { range: options.range, soloTrackId: track.id };

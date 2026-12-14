@@ -2568,6 +2568,12 @@
     "ratio": 1.71
   },
   {
+    "id": "beatExport.stopping",
+    "english": "Stopping…",
+    "translation": "रोका जा रहा है…",
+    "ratio": 1.67
+  },
+  {
     "id": "beatExport.saveOpening",
     "english": "Checking Music saving…",
     "translation": "Music में सेव करने की जाँच हो रही है…",

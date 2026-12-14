@@ -45,9 +45,9 @@ export function BeatExportSheet({ doc, recording, replacing = false, prepare, he
     try { hasTakes = mixdownSources(doc, { range: options.range }).hasTakes; } catch { sourcesValid = false; }
     const tail = song ? mixTailSeconds(doc) : patternTailSeconds(doc, doc.tracks.find(track => track.id === options.editTrackId));
     const silent = !song && !patternSounds(doc, options.pattern!), paused = x.state === 'paused';
-    const held = x.busy && !paused; // Closing between two files ends the export.
+    const held = x.busy && !paused; // Closing between two files ends the export, so a tap beside the sheet does not.
     const close = () => { if (!held) onClose(); };
-    return <BeatModal title={t('beatExport.title')} onClose={close} closeLabel={t('common.close')} closeDisabled={held}>
+    return <BeatModal title={t('beatExport.title')} onClose={close} closeLabel={t('common.close')} closeDisabled={held} outsideCloses={!paused}>
         <Choices label={t('beatExport.kind')} hideLabel value={options.kind} disabled={x.busy}
             options={[{ value: 'song', label: t('beatExport.song'), icon: 'playlist' }, { value: 'pattern', label: t('beatExport.pattern'), icon: 'drum' }]} onChange={kind => patch({ kind })} />
         {song ? <>
@@ -72,10 +72,12 @@ export function BeatExportSheet({ doc, recording, replacing = false, prepare, he
         {x.state === 'opening' && <Text>{t('beatExport.opening')}</Text>}
         {x.state === 'ready' && !x.message && !silent && !(song && empty) && <Text variant="footnote" tone="secondary">{t('beatExport.ready')}</Text>}
         {x.state === 'unavailable' && <Text accessibilityRole="alert">{t('beatExport.unavailable')}</Text>}
-        {x.message && <Text accessibilityLiveRegion="polite" accessibilityRole={x.state === 'error' ? 'alert' : undefined}>{x.message}</Text>}
+        {/* The hook speaks this, so the text itself is not live. */}
+        {x.message && <Text accessibilityRole={x.state === 'error' ? 'alert' : undefined}>{x.message}</Text>}
         {held && <View accessible accessibilityRole="progressbar" accessibilityLabel={x.message || t('beatExport.opening')}
             accessibilityValue={{ min: 0, max: 100, now: x.percent }} />}
         {paused && <Button icon="arrowUp" label={t('beatExport.nextFile')} disabled={!!x.stopping} onPress={x.next} />}
+        {x.canShareAgain(options) && <Button variant="secondary" label={t('beatExport.shareAgain')} disabled={!!x.stopping} onPress={() => x.shareAgain(options)} />}
         {(paused || x.state === 'rendering') && x.stopping !== null && x.stopping !== undefined && <Button variant="secondary" label={t('beatExport.stop')} disabled={x.stopping} onPress={x.stop} />}
         {!paused && <Button icon="arrowUp" label={t(x.state === 'error' && x.failedAction === 'share' ? 'beatExport.retryShare' : 'beatExport.render')} disabled={blocked || (song && empty) || (!song && (silent || !options.editTrackId))} onPress={() => void x.run(options)} />}
         {x.offline && <Text>{t('beatExport.offline')}</Text>}

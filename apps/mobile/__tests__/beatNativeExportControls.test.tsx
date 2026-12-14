@@ -114,3 +114,45 @@ test('a render can be stopped before anything is shared', async () => {
     await act(async () => { gate.resolve(undefined as never); await settle(); });
     expect(mockShare).not.toHaveBeenCalled(); expect(has(t('beatExport.stopped'))).toBe(true); expect(off(t('beatExport.render'))).toBe(false);
 });
+
+const gated = () => {
+    const gate = deferred<void>(), real = shared.renderSong;
+    jest.spyOn(shared, 'renderSong').mockImplementationOnce(async (...args) => { const result = await real(...args); await gate.promise; return result; });
+    return () => act(async () => { gate.resolve(undefined as never); await settle(); });
+};
+const sharedFiles = () => mockShare.mock.calls.map(call => call[1]);
+const tapOutside = () => act(async () => { for (const n of root.container.queryAll(node => node.props.accessibilityLabel === '')) (n.props.onClick ?? n.props.onPress)?.({ nativeEvent: {} }); await settle(); });
+
+test('stop answers at once, on screen and spoken, before the render ends', async () => {
+    const spoken = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const finish = gated(); await startStems();
+    await press(t('beatExport.stop'));
+    expect(has(t('beatExport.stopping'))).toBe(true); expect(spoken.mock.calls.filter(([text]) => text === t('beatExport.stopping'))).toHaveLength(1);
+    expect(root.container.queryAll(n => !!n.props.accessibilityLiveRegion && n.children.includes(t('beatExport.stopping')))).toHaveLength(0);
+    await finish(); expect(has(t('beatExport.stopping'))).toBe(false); expect(has(t('beatExport.stopped'))).toBe(true);
+});
+test('a tap beside the sheet does not end an export that waits, and closes it otherwise', async () => {
+    await startStems(); await tapOutside();
+    expect(close).not.toHaveBeenCalled(); expect(control(t('beatExport.nextFile'))).toBeDefined();
+    await press(t('beatExport.stop')); await tapOutside(); expect(close).toHaveBeenCalledTimes(1);
+});
+test('retry goes on at the file that failed', async () => {
+    await startStems(); await press(t('beatExport.nextFile'));
+    mockShare.mockRejectedValueOnce(new Error('share')); await press(t('beatExport.nextFile'));
+    mockShare.mockClear(); await press(t('beatExport.retryShare'));
+    expect(sharedFiles()).toEqual(['Test beat - 3 Lead.wav']); expect(has(t('beatExport.shared'))).toBe(true);
+});
+test('retry with other choices or a changed song starts at the first file', async () => {
+    await startStems(); mockShare.mockRejectedValueOnce(new Error('share')); await press(t('beatExport.nextFile'));
+    await press(`${t('beatExport.depth')}: ${t('beatExport.bits', { depth: 24 })}`); mockShare.mockClear(); await press(t('beatExport.retryShare'));
+    expect(sharedFiles()).toEqual(['Test beat - 1 Drums.wav']);
+    mockShare.mockRejectedValueOnce(new Error('share')); await press(t('beatExport.nextFile'));
+    await mount(threeTracks()); mockShare.mockClear(); await press(t('beatExport.retryShare'));
+    expect(sharedFiles()).toEqual(['Test beat - 1 Drums.wav']);
+});
+test('the last shared file can be shared again, between files and after the end', async () => {
+    await startStems(); await press(t('beatExport.shareAgain')); await press(t('beatExport.nextFile')); await press(t('beatExport.nextFile'));
+    expect(has(t('beatExport.shared'))).toBe(true); await press(t('beatExport.shareAgain'));
+    expect(sharedFiles()).toEqual(['1 Drums', '1 Drums', '2 Bass', '3 Lead', '3 Lead'].map(name => `Test beat - ${name}.wav`));
+    await press(t('beatExport.render')); expect(sharedFiles().at(-1)).toBe('Test beat - 1 Drums.wav');
+});
