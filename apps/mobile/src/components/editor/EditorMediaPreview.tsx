@@ -31,8 +31,12 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
     const key = `${media.id}:${media.kind || ''}:${sourceProjectId || ''}:${sourceAssetId || ''}:${localUri || ''}`;
     const [dimensions, setDimensions] = useState({ key: '', width: 0, height: 0 });
     const onDimensions = useCallback((size?: { width: number; height: number }) => {
-        if (size && size.width > 0 && size.height > 0) setDimensions(current => current.key === key && current.width === size.width && current.height === size.height
-            ? current : { key, width: size.width, height: size.height });
+        if (!size) return;
+        // The native thumbnail is released before React may replay the updater.
+        const { width, height } = size;
+        if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
+        setDimensions(current => current.key === key && current.width === width && current.height === height
+            ? current : { key, width, height });
     }, [key]);
     // Video catalog/track sizes may be unrotated. Only a decoded thumbnail establishes display dimensions.
     const fittedMedia = dimensions.key === key ? { ...media, width: dimensions.width, height: dimensions.height }
