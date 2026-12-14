@@ -43,7 +43,7 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     jest.clearAllMocks();
-    mockExportMp4.mockResolvedValue({ ok: true, artifact });
+    mockExportMp4.mockReset().mockResolvedValue({ ok: true, artifact });
     mockNativeShare.mockResolvedValue({ ok: true, completed: true });
     root = createRoot();
 });
@@ -353,6 +353,89 @@ describe('a saved export is always settled first', () => {
         await open(props, { visible: false }); await open(props);
         expect(labelled('Save to photo library')).toHaveLength(0); expect(labelled('Share export')).toHaveLength(0);
     });
+});
+
+describe('an export returns only its own fee', () => {
+    const second = { ...artifact, artifactId: 'vx-mp4-second', uri: 'file:///second.mp4' };
+    // One fee is open at a time, as on the server: a new one closes the old one, and only an open one can be settled or returned.
+    const server = () => {
+        const props = paid(), fees: ('open' | 'returned' | 'settled')[] = [];
+        const move = (to: 'returned' | 'settled') => { const at = fees.lastIndexOf('open'); if (at < 0) return false; fees[at] = to; return true; };
+        props.onCommit.mockImplementation(async () => { move('returned'); fees.push('open'); return 7; });
+        props.onCancel.mockImplementation(async () => { move('returned'); return true; });
+        props.onBeginDelivery.mockImplementation(async () => move('settled') ? 7 : null);
+        return { props, fees, settled: () => fees.filter(fee => fee === 'settled').length };
+    };
+    const renders = () => { const runs = [deferred<unknown>(), deferred<unknown>()]; runs.forEach(run => mockExportMp4.mockReturnValueOnce(run.promise)); return runs; };
+    const changed = { timeline: { ...(timeline as object), background: '#ffffff' } as never, revision: 8 };
+
+    test.each([['automatic save', true], ['Share', false]] as const)('two presses with the second fee question answered late: one export, and %s only after its fee is settled', async (_name, auto) => {
+        const { props, fees, settled } = server(), [first, late] = renders(), reserve = deferred<void>(), question = deferred<number>();
+        const commit = props.onCommit.getMockImplementation()!;
+        props.onCommit.mockImplementationOnce(async (...args: unknown[]) => { await reserve.promise; return commit(...args); });
+        props.onPrepare.mockResolvedValueOnce(5).mockReturnValueOnce(question.promise);
+        await open(props); if (!auto) await autoSaveOff();
+        await startLocalExport(); await press('Export on this device');
+        await act(async () => reserve.resolve()); await act(async () => question.resolve(5));
+        await act(async () => first.resolve({ ok: true, artifact })); await act(async () => late.resolve({ ok: true, artifact: second }));
+        if (!auto) await press('Share export');
+        const handed = (auto ? mockCreateAsset : mockNativeShare).mock.calls.length + mockExpoShare.mock.calls.length;
+        expect(handed).toBe(1); expect(settled()).toBe(1);
+        expect(props.onPrepare).toHaveBeenCalledTimes(1); expect(fees).toEqual(['settled']);
+    });
+
+    test('a quick double press asks for one fee', async () => {
+        const { props, fees } = server(); await open(props); await press('720P');
+        await act(async () => { const button = labelled('Export on this device')[0].props, event = { nativeEvent: {}, currentTarget: 1, target: 1 }; button.onClick(event); button.onClick(event); });
+        expect(props.onPrepare).toHaveBeenCalledTimes(1); expect(fees).toEqual(['settled']); expect(mockCreateAsset).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['ends with a file', (run: ReturnType<typeof renders>[0]) => run.resolve({ ok: true, artifact })],
+        ['fails', (run: ReturnType<typeof renders>[0]) => run.resolve(Promise.reject(new Error('encoder')))],
+    ])('a project change, and the first export %s late: the second file leaves only after its own fee is settled', async (_name, end) => {
+        const { props, fees, settled } = server(), [first, next] = renders();
+        await open(props); await startLocalExport(); await open(props, changed); expect(fees).toEqual(['returned']);
+        await press('Export on this device'); expect(fees).toEqual(['returned', 'open']);
+        await act(async () => end(first)); expect(fees).toEqual(['returned', 'open']);
+        expect(mockCreateAsset).not.toHaveBeenCalled();
+        await act(async () => next.resolve({ ok: true, artifact: second }));
+        expect(mockCreateAsset.mock.calls).toEqual([[second.uri]]); expect(settled()).toBe(1); expect(props.onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('a new export that starts while a cancelled file is still being removed keeps its fee', async () => {
+        const { props, fees, settled } = server(), [first, next] = renders(), removed = deferred<undefined>(); mockRelease.mockReturnValueOnce(removed.promise);
+        await open(props); await startLocalExport(); await press('Cancel'); await act(async () => first.resolve({ ok: true, artifact }));
+        await press('Export on this device'); await act(async () => removed.resolve(undefined));
+        expect(fees).toEqual(['returned', 'open']);
+        await act(async () => next.resolve({ ok: true, artifact: second }));
+        expect(mockCreateAsset.mock.calls).toEqual([[second.uri]]); expect(settled()).toBe(1);
+    });
+
+    test.each([
+        ['the fee question was closed', (props: ReturnType<typeof paid>) => props.onPrepare.mockResolvedValueOnce(null)],
+        ['the fee could not be read', (props: ReturnType<typeof paid>) => props.onPrepare.mockResolvedValueOnce('failed')],
+        ['the fee question broke', (props: ReturnType<typeof paid>) => props.onPrepare.mockRejectedValueOnce(new Error('network'))],
+        ['the fee was refused', (props: ReturnType<typeof paid>) => props.onCommit.mockResolvedValueOnce(null)],
+        ['the reservation broke', (props: ReturnType<typeof paid>) => props.onCommit.mockRejectedValueOnce(new Error('network'))],
+    ])('Export works again after %s', async (_name, stop) => {
+        const { props, settled } = server(); stop(props);
+        await open(props); await startLocalExport(); expect(mockExportMp4).not.toHaveBeenCalled();
+        await press('Export on this device'); expect(mockCreateAsset).toHaveBeenCalledTimes(1); expect(settled()).toBe(1);
+    });
+});
+
+test.each([
+    ['leaving the screen', async () => { await act(async () => root.unmount()); root = createRoot(); }],
+    ['a project change', async (props: ReturnType<typeof paid>) => open(props, { timeline: { ...(timeline as object), background: '#ffffff' } as never, revision: 8 })],
+] as const)('%s without a connection ends quietly', async (_name, leave) => {
+    const lost = jest.fn(), props = paid(); props.onCancel.mockImplementation(() => Promise.reject(new Error('network')));
+    process.on('unhandledRejection', lost);
+    try {
+        await open(props); await autoSaveOff(); await startLocalExport();
+        await leave(props); await new Promise(resolve => setTimeout(resolve, 20));
+        expect(props.onCancel).toHaveBeenCalledTimes(1); expect(lost).not.toHaveBeenCalled();
+    } finally { process.off('unhandledRejection', lost); }
 });
 
 describe('the screen stays on only while the export works', () => {
