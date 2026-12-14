@@ -165,28 +165,8 @@ extension EditorCompositor {
     let inverted = mask["inverted"] as? Bool == true
     let full = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
     if feather > 0 {
-      let pixelWidth = max(1, Int(size.width.rounded())), pixelHeight = max(1, Int(size.height.rounded()))
-      var data = Data(count: pixelWidth * pixelHeight)
-      // This mask is made in the same direction as the video, so it needs no turn.
-      let maskImage = try data.withUnsafeMutableBytes { raw -> CGImage? in
-        guard let base = raw.baseAddress, let alpha = CGContext(data: base, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
-          bytesPerRow: pixelWidth, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        alpha.setFillColor(gray: 1, alpha: 1); alpha.translateBy(x: CGFloat(x) * CGFloat(pixelWidth), y: CGFloat(y) * CGFloat(pixelHeight))
-        alpha.rotate(by: CGFloat(rotation * .pi / 180))
-        let rect = CGRect(x: -CGFloat(w) * CGFloat(pixelWidth) / 2, y: -CGFloat(h) * CGFloat(pixelHeight) / 2,
-          width: CGFloat(w) * CGFloat(pixelWidth), height: CGFloat(h) * CGFloat(pixelHeight))
-        if shape == "circle" { alpha.fillEllipse(in: rect) }
-        else if shape == "rounded" { alpha.addPath(CGPath(roundedRect: rect, cornerWidth: min(rect.width, rect.height) * 0.15,
-          cornerHeight: min(rect.width, rect.height) * 0.15, transform: nil)); alpha.fillPath() }
-        else { alpha.fill(rect) }
-        guard let hard = alpha.makeImage() else { return nil }
-        var value = CIImage(cgImage: hard)
-        let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(value, forKey: kCIInputImageKey)
-        blur.setValue(feather * Double(min(pixelWidth, pixelHeight)), forKey: kCIInputRadiusKey); value = (blur.outputImage ?? value).cropped(to: value.extent)
-        if inverted { let invert = CIFilter(name: "CIColorInvert")!; invert.setValue(value, forKey: kCIInputImageKey); value = invert.outputImage ?? value }
-        return try coreImage(value, from: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
-      }
-      guard let maskImage else { throw EditorMediaFailure.result(.invalidInput, "invalid-mask") }
+      guard let maskImage = try softMask(shape: shape, x: x, y: y, w: w, h: h, rotation: rotation, feather: feather,
+        inverted: inverted, size: size) else { throw EditorMediaFailure.result(.invalidInput, "invalid-mask") }
       context.clip(to: full, mask: maskImage); return
     }
     var transform = CGAffineTransform(translationX: full.minX + CGFloat(x) * size.width, y: full.minY + CGFloat(y) * size.height)
@@ -200,5 +180,43 @@ extension EditorCompositor {
       cornerHeight: min(rect.width, rect.height) * 0.15, transform: &transform)) }
     else { path.addRect(rect, transform: transform) }
     context.addPath(path); context.clip(using: inverted ? .evenOdd : .winding)
+  }
+
+  /// A mask with a soft edge, made in the same direction as the video, so it needs no turn. The room around the
+  /// picture keeps a shape that goes past the side from fading there, as on the website.
+  private static func softMask(shape: String, x: Double, y: Double, w: Double, h: Double, rotation: Double,
+                               feather: Double, inverted: Bool, size: CGSize) throws -> CGImage? {
+    let width = max(1, Int(size.width.rounded())), height = max(1, Int(size.height.rounded()))
+    let radius = feather * Double(min(width, height)), room = Int((radius * 3).rounded(.up))
+    guard let alpha = CGContext(data: nil, width: width + room * 2, height: height + room * 2, bitsPerComponent: 8,
+      bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+    alpha.setFillColor(gray: 1, alpha: 1)
+    alpha.translateBy(x: CGFloat(room) + CGFloat(x) * CGFloat(width), y: CGFloat(room) + CGFloat(y) * CGFloat(height))
+    alpha.rotate(by: CGFloat(rotation * .pi / 180))
+    let rect = CGRect(x: -CGFloat(w) * CGFloat(width) / 2, y: -CGFloat(h) * CGFloat(height) / 2,
+      width: CGFloat(w) * CGFloat(width), height: CGFloat(h) * CGFloat(height))
+    let corner = min(rect.width, rect.height) * 0.15
+    if shape == "circle" { alpha.fillEllipse(in: rect) }
+    else if shape == "rounded" {
+      alpha.addPath(CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)); alpha.fillPath()
+    } else { alpha.fill(rect) }
+    guard let hard = alpha.makeImage(), let blur = CIFilter(name: "CIGaussianBlur") else { return nil }
+    var value = CIImage(cgImage: hard)
+    blur.setValue(value, forKey: kCIInputImageKey); blur.setValue(radius, forKey: kCIInputRadiusKey)
+    value = (blur.outputImage ?? value).cropped(to: value.extent)
+    if inverted, let invert = CIFilter(name: "CIColorInvert") {
+      invert.setValue(value, forKey: kCIInputImageKey); value = invert.outputImage ?? value
+    }
+    let soft = try coreImage(value, from: CGRect(x: room, y: room, width: width, height: height))
+    // Core Image gives a colour picture, and a clip ignores that. Read it back as plain amounts: 0 hides, 255 shows.
+    var amounts = Data(count: width * height)
+    guard let linear = CGColorSpace(name: CGColorSpace.linearGray), amounts.withUnsafeMutableBytes({ raw -> Bool in
+      guard let gray = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+        space: linear, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+      gray.draw(soft, in: CGRect(x: 0, y: 0, width: width, height: height)); return true
+    }), let provider = CGDataProvider(data: amounts as CFData) else { return nil }
+    return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+      provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
 }

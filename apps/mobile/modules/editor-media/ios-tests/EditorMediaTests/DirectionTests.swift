@@ -82,6 +82,22 @@ final class DirectionTests: EditorMediaTestCase {
     }
   }
 
+  func testSoftMaskFadesLikeTheWebsite() throws {
+    let sources = ["picture": try still("white.png", makeImage(80, 80) { _, _ in (255, 255, 255, 255) })]
+    for inverted in [false, true] {
+      // A band from 0.3 to 0.7 that goes past the left and the right side of the picture.
+      let mask: [String: Any] = ["shape": "rectangle", "x": 0.5, "y": 0.5, "width": 2, "height": 0.4,
+        "rotation": 0, "feather": 0.05, "inverted": inverted]
+      let picture = try render([visual("picture", ["mask": mask])], sources: sources)
+      let inside = inverted ? "black" : "white", outside = inverted ? "white" : "black"
+      XCTAssertEqual([picture.name(0.02, 0.5), picture.name(0.5, 0.5), picture.name(0.98, 0.5)], [inside, inside, inside])
+      XCTAssertEqual([picture.name(0.5, 0.05), picture.name(0.5, 0.95)], [outside, outside])
+      // Half of the picture shows on the edge itself.
+      let edge = (Int(picture.pixel(0.5, 0.296).red) + Int(picture.pixel(0.5, 0.304).red)) / 2
+      XCTAssertEqual(Double(edge), 127, accuracy: 20)
+    }
+  }
+
   func testEffectStaysInsideThePicture() throws {
     let half = makeImage(80, 80) { _, y in y < 0.5 ? (255, 0, 0, 255) : (0, 0, 0, 0) }
     let negative: [String: Any] = ["clip": ["effect": ["type": "negative", "intensity": 1]]]
