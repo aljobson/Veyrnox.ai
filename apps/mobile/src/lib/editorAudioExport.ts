@@ -1,4 +1,4 @@
-import { editorExportFailureDetail, type EditorExportFailureDetail, type EditorExportStage } from './editorExportFailure';
+import { editorExportFailureDetail, editorExportUnasked, type EditorExportFailureDetail, type EditorExportStage } from './editorExportFailure';
 import { Directory, File, Paths } from 'expo-file-system';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import type { PcmArtifact } from './editorMedia/protocol';
@@ -66,8 +66,11 @@ export async function exportEditorWav(request: EditorAudioExportRequest, depende
         request.onProgress?.(0);
         const prepared = await dependencies.prepareAudio(request.timeline, controller.signal,
             value => request.onProgress?.(Math.max(0, Math.min(.7, value * .7))));
-        if (!prepared.ok) return prepared.code === 'cancelled' ? { ok: false, code: 'cancelled' }
-            : { ok: false, code: 'native-media', nativeCode: prepared.code, detail: editorExportFailureDetail('sound', prepared) };
+        if (!prepared.ok) {
+            if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
+            const shown = editorExportUnasked(prepared);
+            return { ok: false, code: 'native-media', nativeCode: shown.code, detail: editorExportFailureDetail('sound', shown) };
+        }
         artifact = prepared.value;
         if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
         const pcm = await dependencies.read(artifact.uri);

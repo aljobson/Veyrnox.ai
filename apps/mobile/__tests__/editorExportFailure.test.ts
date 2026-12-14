@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { EDITOR_EXPORT_REASONS, editorExportCode, editorExportFailureDetail } from '../src/lib/editorExportFailure';
+import { EDITOR_EXPORT_REASONS, EditorFrameError, editorExportCode, editorExportFailureDetail, editorExportMessage, editorExportUnasked } from '../src/lib/editorExportFailure';
 
 const folder = resolve(__dirname, '../modules/editor-media/ios');
 const native = (name: string) => readFileSync(resolve(folder, name), 'utf8');
@@ -37,7 +37,7 @@ test.each([1.5, Number.NaN, Infinity, 2 ** 40, '-11800'])('only a whole 32-bit e
 
 test('every reason the phone can give while exporting is on the list', () => {
     const sources = [...readdirSync(folder).filter(name => name.startsWith('EditorCompositor')), 'EditorAdvancedAudioMix.swift', 'EditorMp4Encoder.swift', 'EditorPcmDecoder.swift', 'EditorMediaPaths.swift'].map(native).join('\n');
-    const reasons = [...sources.matchAll(/EditorMediaFailure\.result\(\s*\.\w+,\s*"([^"]+)"/g)].map(match => match[1])
+    const reasons = [...sources.matchAll(/EditorMediaFailure\.(?:result\(\s*\.\w+|writing\([^,)\n]+),\s*"([^"]+)"/g)].map(match => match[1])
         .flatMap(reason => reason.includes('\\(stage)') ? ['video', 'audio'].map(stage => reason.replace('\\(stage)', stage)) : [reason]);
     expect(reasons.length).toBeGreaterThan(40);
     expect([...new Set(reasons)].filter(reason => !EDITOR_EXPORT_REASONS.has(reason))).toEqual([]);
@@ -54,4 +54,18 @@ test('the picture step passes its own reason on instead of one shared answer', (
     expect(decode).toMatch(/startReading\(\)[^\n]*\n?[^\n]*"audio-reader-start-failed"/);
     expect(decode).toContain('"audio-reader-ended-early"');
     expect(decode).not.toMatch(/result\(\.corruptMedia\)/);
+});
+
+test('only a full phone speaks of its storage, and the app’s own limit and a stop have their own words', () => {
+    const message = (stage: 'picture' | 'sound', code: string, soundOnly = false) => editorExportMessage(editorExportFailureDetail(stage, { code }), soundOnly);
+    expect(message('picture', 'disk-full')).toBe('disk-full'); expect(message('sound', 'disk-full')).toBe('disk-full');
+    expect(message('picture', 'work-limit')).toBe('work-limit'); expect(message('sound', 'interrupted')).toBe('interrupted');
+    expect(message('picture', 'write-failed')).toBe('picture-failed'); expect(message('sound', 'write-failed')).toBe('sound-failed');
+    expect(message('picture', 'write-failed', true)).toBe('sound-failed');
+});
+
+test('a stop that the person did not ask for is called interrupted', () => {
+    expect(editorExportUnasked({ ok: false, code: 'cancelled' })).toEqual({ ok: false, code: 'interrupted' });
+    expect(editorExportUnasked({ ok: false, code: 'write-failed' })).toEqual({ ok: false, code: 'write-failed' });
+    expect(new EditorFrameError('cancelled').code).toBe('interrupted');
 });

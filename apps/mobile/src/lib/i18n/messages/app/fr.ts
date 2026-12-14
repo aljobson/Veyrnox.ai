@@ -8873,6 +8873,8 @@ export default {
   "editorLocalExport.picture-failed": "Nous n’avons pas pu créer cette vidéo sur votre téléphone. Votre montage est intact. Réessayez ou contactez l’assistance avec le code ci-dessous.",
   "editorLocalExport.sound-failed": "Nous n’avons pas pu préparer le son de cette vidéo. Votre montage est intact. Réessayez ou contactez l’assistance avec le code ci-dessous.",
   "editorLocalExport.disk-full": "Il n’y a pas assez d’espace libre sur votre téléphone. Libérez de l’espace et réessayez.",
+  "editorLocalExport.work-limit": "Les fichiers de travail de l’éditeur ont atteint leur limite. Votre montage est intact. Fermez l’application, rouvrez-la et réessayez.",
+  "editorLocalExport.interrupted": "L’exportation a été interrompue avant que le fichier soit prêt. Votre montage est intact. Réessayez et gardez l’application ouverte.",
   "editorLocalExport.code": "Code : {code}",
   "editorLocalExport.share-failed": "Le partage n’a pas fonctionné. Votre fichier est toujours ici.",
   "editorLocalExport.share-removed": "Le partage n’a pas fonctionné, cette copie a donc été supprimée. Votre montage est intact. Exportez-le de nouveau.",

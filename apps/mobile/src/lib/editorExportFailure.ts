@@ -7,7 +7,9 @@ export type EditorExportStage = 'sources' | 'sound' | 'start' | 'picture' | 'wri
 
 const CODES: ReadonlySet<string> = new Set([
     // The phone's general codes.
-    'unsupported-platform', 'module-missing', 'invalid-input', 'unsupported-codec', 'corrupt-media', 'busy', 'disk-full', 'write-failed',
+    'unsupported-platform', 'module-missing', 'invalid-input', 'unsupported-codec', 'corrupt-media', 'busy', 'disk-full', 'work-limit', 'write-failed',
+    // It stopped, and the person did not ask for that: a time limit, or a call or a locked phone in between.
+    'interrupted',
     // The phone refused the call before our own drawing code ran.
     'native-call-refused',
     // An edit the phone cannot draw.
@@ -62,9 +64,13 @@ export function editorExportCode({ stage, code, reason, frame, errorNumber }: Ed
     return [stage, ...cause, ...(errorNumber !== undefined ? [`error ${errorNumber}`] : []), ...(frame !== undefined ? [`frame ${frame}`] : [])].join(', ');
 }
 
-/** Which message goes with the code. Only a full phone may speak of storage. */
-export const editorExportMessage = ({ stage, code }: EditorExportFailureDetail, soundOnly = false): 'disk-full' | 'sound-failed' | 'picture-failed' =>
-    code === 'disk-full' ? 'disk-full' : soundOnly || stage === 'sound' ? 'sound-failed' : 'picture-failed';
+/** Which message goes with the code. Only a full phone may speak of the phone's storage. */
+export const editorExportMessage = ({ stage, code }: EditorExportFailureDetail, soundOnly = false): 'disk-full' | 'work-limit' | 'interrupted' | 'sound-failed' | 'picture-failed' =>
+    code === 'disk-full' || code === 'work-limit' || code === 'interrupted' ? code : soundOnly || stage === 'sound' ? 'sound-failed' : 'picture-failed';
+
+/** The phone says `cancelled` for every stop, also for one that nobody asked for. Only the person's own Cancel may keep that name. */
+export const editorExportUnasked = <T extends { readonly code: string }>(failure: T): T =>
+    failure.code === 'cancelled' ? { ...failure, code: 'interrupted' } : failure;
 
 /** A frame the phone refused. Its text holds no more than the two listed values. */
 export class EditorFrameError extends Error {
@@ -72,7 +78,7 @@ export class EditorFrameError extends Error {
     readonly reason?: string;
     readonly errorNumber?: number;
     constructor(code: unknown, reason?: unknown, errorNumber?: unknown) {
-        const safe = listed(CODES, code); super(safe); this.name = 'EditorFrameError';
+        const safe = listed(CODES, code === 'cancelled' ? 'interrupted' : code); super(safe); this.name = 'EditorFrameError';
         this.code = safe; this.reason = editorExportReason(reason); this.errorNumber = editorExportErrorNumber(errorNumber);
     }
 }

@@ -81,6 +81,10 @@ export async function shareLocalExportWithCompletion(uri: string, mimeType: stri
         return result.completed === true ? 'completed' : 'canceled';
     } catch { return 'failed'; }
 }
+/** A phone that cannot do this still exports, so a failure here is not shown. */
+export function keepScreenAwake(on: boolean, module = optionalEditorMediaModule()): void {
+    try { void module?.keepAwake?.(on)?.catch(() => undefined); } catch { /* The export goes on. */ }
+}
 export const localExportInterruptedState = (taskCurrent: boolean, aborted: boolean): { phase: Phase; error: ExportError | null } =>
     !taskCurrent ? { phase: 'error', error: 'stale' } : aborted ? { phase: 'idle', error: null } : { phase: 'error', error: 'picture-failed' };
 export function LocalExportSheet({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPrepare, onCommit,
@@ -93,6 +97,8 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const showFailure = (detail: EditorExportFailureDetail | undefined) => { if (!detail) return;
         const code = editorExportCode(detail); setFailureCode(code); console.warn(`[editor-export] ${code}`); };
     const [progress, setProgress] = useState<EditorLocalExportProgress | null>(null);
+    const showInterrupted = (stage: EditorExportFailureDetail['stage']) => {
+        setError('interrupted'); setProgress(null); setPhase('error'); showFailure(editorExportFailureDetail(stage, { code: 'interrupted' })); };
     const [artifact, setArtifact] = useState<ExportArtifact | null>(null), [output, setOutput] = useState<Output>('video');
     const [quality, setQuality] = useState<LocalExportQuality>('standard'), [codec, setCodec] = useState<LocalExportCodec>('h264');
     const [chosenResolution, setResolution] = useState<LocalExportResolution>('1080p');
@@ -122,6 +128,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value);
         setArtifact(null); setError(null); setFailureCode(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setCommitAttempted(false); setPhase('idle');
     }, [contentIdentity, exportIdentity, pendingCredits, projectId]);
+    // A dark screen stops the export, so the screen stays on from the first frame until the file is saved or the export ends.
+    const working = visible && (phase === 'exporting' || phase === 'verifying' || saving);
+    useEffect(() => { if (!working) return; keepScreenAwake(true); return () => keepScreenAwake(false); }, [working]);
     const cancelReservation = async () => {
         if (!reserved.current) return;
         reserved.current = false;
@@ -227,12 +236,20 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         }
         controller.current = null;
         if (!prepared.ok) {
-            if (prepared.code === 'cancelled') { setError(null); setProgress(null); setPhase('idle'); }
+            // Only the person's own Cancel ends without a word.
+            if (abort.signal.aborted) { setError(null); setProgress(null); setPhase('idle'); }
+            else if (prepared.code === 'cancelled') showInterrupted('sources');
             else { setError(prepared.code); setPhase('error'); if (prepared.code !== 'stale') showFailure(editorExportFailureDetail('sources', prepared)); }
             await cancelReservation();
             return;
         }
         const result = prepared.value;
+        if (abort.signal.aborted) {
+            // A Cancel just before the file was handed over: nothing is saved to Photos and no fee is kept.
+            setError(null); setProgress(null); setPhase('idle');
+            if (result.ok) await releaseArtifact(result.artifact).catch(() => undefined);
+            await cancelReservation(); return;
+        }
         if (result.ok) {
             // Paid credits are reserved before rendering. Only paid delivery
             // needs the completion handshake; covered and rollout-disabled
@@ -243,7 +260,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             if (autoSave && result.artifact.kind === 'mp4')
                 await saveAndCommit(result.artifact, requiresSettlement ? expectedCredits : null, task.current);
         }
-        else if (result.code === 'cancelled') { setPhase('idle'); setProgress(null); await cancelReservation(); }
+        else if (result.code === 'cancelled') { showInterrupted('start'); await cancelReservation(); }
         else { const detail = result.detail ?? editorExportFailureDetail('start', result);
             setError(result.code === 'invalid-timeline' ? 'invalid-timeline' : result.code === 'unsupported-frame' ? 'unsupported-frame'
             : editorExportMessage(detail, output === 'audio')); setPhase('error'); if (result.code !== 'invalid-timeline') showFailure(detail); await cancelReservation(); }

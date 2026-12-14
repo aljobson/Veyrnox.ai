@@ -8636,6 +8636,8 @@ export default {
   "editorLocalExport.picture-failed": "无法在您的手机上制作此视频。您的编辑内容完好无损。请重试，或联系支持团队并提供下方代码。",
   "editorLocalExport.sound-failed": "无法准备此视频的声音。您的编辑内容完好无损。请重试，或联系支持团队并提供下方代码。",
   "editorLocalExport.disk-full": "手机可用空间不足。请释放一些空间后重试。",
+  "editorLocalExport.work-limit": "编辑器的工作文件已达到上限。您的编辑内容完好无损。请关闭应用，重新打开后再试一次。",
+  "editorLocalExport.interrupted": "文件完成之前导出已中断。您的编辑内容完好无损。请重试，并保持应用打开。",
   "editorLocalExport.code": "代码：{code}",
   "editorLocalExport.share-failed": "分享失败。您的文件仍在这里。",
   "editorLocalExport.share-removed": "分享失败，因此已删除此副本。您的编辑内容完好无损。请重新导出。",

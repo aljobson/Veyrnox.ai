@@ -8871,6 +8871,8 @@ export default {
   "editorLocalExport.picture-failed": "Não foi possível criar este vídeo no seu celular. Sua edição está segura. Tente novamente ou fale com o suporte e informe o código abaixo.",
   "editorLocalExport.sound-failed": "Não foi possível preparar o som deste vídeo. Sua edição está segura. Tente novamente ou fale com o suporte e informe o código abaixo.",
   "editorLocalExport.disk-full": "Não há espaço livre suficiente no seu celular. Libere espaço e tente novamente.",
+  "editorLocalExport.work-limit": "Os arquivos de trabalho do editor atingiram o limite. Sua edição está segura. Feche o app, abra de novo e tente mais uma vez.",
+  "editorLocalExport.interrupted": "A exportação foi interrompida antes de o arquivo ficar pronto. Sua edição está segura. Tente novamente e mantenha o app aberto.",
   "editorLocalExport.code": "Código: {code}",
   "editorLocalExport.share-failed": "Não foi possível compartilhar. Seu arquivo ainda está aqui.",
   "editorLocalExport.share-removed": "Não foi possível compartilhar, então esta cópia foi removida. Sua edição está segura. Exporte novamente.",

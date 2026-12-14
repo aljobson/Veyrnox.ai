@@ -55,13 +55,13 @@ enum EditorAdvancedAudioMix {
     let bytes = mixed.withUnsafeBytes { Data($0) }
     guard bytes.count == expected else { throw EditorMediaFailure.result(.writeFailed, "invalid-pcm-size") }
     do { try bytes.write(to: rawURL, options: .atomic) }
-    catch { throw EditorMediaFailure.result(.writeFailed) }
+    catch { throw EditorMediaFailure.writing(error) }
     let manifest: [String: Any] = ["version": 1, "format": "f32le-interleaved",
       "sampleRate": sampleRate, "channels": 2, "frames": outputFrames, "bytes": expected]
     do {
       try JSONSerialization.data(withJSONObject: manifest)
         .write(to: folder.appendingPathComponent("pcm.json"), options: .atomic)
-    } catch { throw EditorMediaFailure.result(.writeFailed) }
+    } catch { throw EditorMediaFailure.writing(error) }
     try checkCancellation(cancelled)
     try paths.markComplete(folder, bytes: expected, limit: EditorMediaPaths.pcmLimit,
       kind: "pcm", projectGeneration: projectGeneration)

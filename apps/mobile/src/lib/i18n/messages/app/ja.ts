@@ -8636,6 +8636,8 @@ export default {
   "editorLocalExport.picture-failed": "お使いのスマートフォンでこの動画を作成できませんでした。編集内容は保存されています。もう一度お試しいただくか、下のコードを添えてサポートにお問い合わせください。",
   "editorLocalExport.sound-failed": "この動画の音声を準備できませんでした。編集内容は保存されています。もう一度お試しいただくか、下のコードを添えてサポートにお問い合わせください。",
   "editorLocalExport.disk-full": "スマートフォンの空き容量が足りません。空き容量を増やして、もう一度お試しください。",
+  "editorLocalExport.work-limit": "エディターの作業用ファイルが上限に達しました。編集内容は保存されています。アプリを閉じて開き直し、もう一度お試しください。",
+  "editorLocalExport.interrupted": "ファイルが完成する前に書き出しが中断されました。編集内容は保存されています。アプリを開いたまま、もう一度お試しください。",
   "editorLocalExport.code": "コード: {code}",
   "editorLocalExport.share-failed": "共有できませんでした。ファイルはここに残っています。",
   "editorLocalExport.share-removed": "共有できなかったため、このコピーは削除されました。編集内容は保存されています。もう一度書き出してください。",

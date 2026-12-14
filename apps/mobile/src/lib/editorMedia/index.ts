@@ -11,8 +11,8 @@ type Entry = { account: string; project: string; token: string; generation: numb
     audioArtifactId?: string; idleTimer?: ReturnType<typeof setTimeout> };
 const stageIndex: Record<string, number> = { preparing: 0, decoding: 1, encoding: 2, finishing: 3 };
 const invalid: EditorMediaError = { ok: false, code: 'invalid-input' }, missing: EditorMediaError = { ok: false, code: 'module-missing' };
-const terminalAppendCodes = new Set<EditorMediaError['code']>(['cancelled', 'disk-full', 'write-failed']);
-const ENCODE_IDLE_TIMEOUT_MS = 30_000;
+const terminalAppendCodes = new Set<EditorMediaError['code']>(['cancelled', 'interrupted', 'disk-full', 'work-limit', 'write-failed']);
+const ENCODE_IDLE_TIMEOUT_MS = 30_000, REMEMBERED_TIMEOUTS = 32;
 let clientSequence = 0;
 const safeError = (value: unknown): EditorMediaError => {
     const parsed = parseError(value); if (parsed) return parsed;
@@ -33,12 +33,18 @@ export function createEditorMediaClient(provided: NativeEditorMediaModule | null
     let account: string | null = null, epoch = 0, closed = false, tokenSequence = 0, adopted = false;
     let ownerFence: { target: string | null; promise: Promise<void> } | null = null;
     const projects = new Map<string, number>(), active = new Map<string, Entry>();
+    /** Encodes that ran out of time. Nobody cancelled those, so they answer `interrupted`. */
+    const timedOut = new Set<string>();
     const clearIdleTimer = (entry: Entry) => {
         if (entry.idleTimer !== undefined) { clearTimeout(entry.idleTimer); entry.idleTimer = undefined; }
     };
     const removeEntry = (entry: Entry) => { clearIdleTimer(entry); if (active.get(entry.token) === entry) active.delete(entry.token); };
     const armIdleTimer = (entry: Entry) => {
-        clearIdleTimer(entry); entry.idleTimer = setTimeout(() => { entry.idleTimer = undefined; if (active.get(entry.token) === entry) active.delete(entry.token); }, ENCODE_IDLE_TIMEOUT_MS);
+        clearIdleTimer(entry); entry.idleTimer = setTimeout(() => {
+            entry.idleTimer = undefined; if (active.get(entry.token) !== entry) return;
+            active.delete(entry.token); timedOut.add(entry.token);
+            if (timedOut.size > REMEMBERED_TIMEOUTS) timedOut.delete([...timedOut][0]);
+        }, ENCODE_IDLE_TIMEOUT_MS);
     };
     const subscription = native?.addListener?.('progress', event => {
         const item = active.get(event.token), progress = parseProgress(event);
@@ -51,6 +57,7 @@ export function createEditorMediaClient(provided: NativeEditorMediaModule | null
         const generation = projects.get(project) ?? 0, token = `${Date.now()}-${++tokenSequence}`; if (!projects.has(project)) projects.set(project, generation);
         const entry: Entry = { account, project, token, generation, listener, lastStage: -1, lastValue: -1 }; active.set(token, entry); return entry;
     };
+    const gone = (session: EncodeSession): EditorMediaError => ({ ok: false, code: timedOut.has(session.token) ? 'interrupted' : 'cancelled' });
     const live = (entry: Entry) => !closed && account === entry.account && projects.get(entry.project) === entry.generation && active.has(entry.token);
     const releaseLateArtifact = async (entry: Entry, raw: unknown) => {
         if (!native || !raw || typeof raw !== 'object' || !validIdentifier((raw as Record<string, unknown>).artifactId)) return;
@@ -134,7 +141,7 @@ export function createEditorMediaClient(provided: NativeEditorMediaModule | null
             } catch (error) { const wasLive = live(entry); removeEntry(entry); return wasLive ? safeError(error) : { ok: false, code: 'cancelled' }; }
         },
         async appendFrameBatch(session: EncodeSession, frames: FrameDescriptor[]): Promise<EditorMediaResult<EncodeSession>> {
-            if (!native) return missing; const item = active.get(session.token); if (!item || !live(item)) return { ok: false, code: 'cancelled' };
+            if (!native) return missing; const item = active.get(session.token); if (!item || !live(item)) return gone(session);
             if (!validateFrameBatch(frames, session)) return invalid;
             clearIdleTimer(item);
             try { const raw = await native.appendFrameBatch(item.account, session.project, owner, session.token, session.sessionId, frames); if (!live(item)) return { ok: false, code: 'cancelled' };
@@ -146,7 +153,7 @@ export function createEditorMediaClient(provided: NativeEditorMediaModule | null
                 if (terminalAppendCodes.has(result.code)) removeEntry(item); else armIdleTimer(item); return result; }
         },
         async finishEncode(session: EncodeSession): Promise<EditorMediaResult<Mp4Artifact>> {
-            if (!native) return missing; const item = active.get(session.token); if (!item || !live(item)) return { ok: false, code: 'cancelled' };
+            if (!native) return missing; const item = active.get(session.token); if (!item || !live(item)) return gone(session);
             clearIdleTimer(item);
             try { const raw = await native.finishEncode(item.account, session.project, owner, session.token, session.sessionId, null);
                 if (!live(item)) { await releaseLateArtifact(item, raw); return { ok: false, code: 'cancelled' }; } const error = parseError(raw); if (error) return error;

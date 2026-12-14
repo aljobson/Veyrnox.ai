@@ -8636,6 +8636,8 @@ export default {
   "editorLocalExport.picture-failed": "휴대폰에서 이 동영상을 만들지 못했습니다. 편집 내용은 안전합니다. 다시 시도하거나 아래 코드와 함께 고객 지원에 문의하세요.",
   "editorLocalExport.sound-failed": "이 동영상의 소리를 준비하지 못했습니다. 편집 내용은 안전합니다. 다시 시도하거나 아래 코드와 함께 고객 지원에 문의하세요.",
   "editorLocalExport.disk-full": "휴대폰에 여유 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.",
+  "editorLocalExport.work-limit": "편집기의 작업 파일이 한도에 도달했습니다. 편집 내용은 안전합니다. 앱을 닫았다가 다시 열고 한 번 더 시도하세요.",
+  "editorLocalExport.interrupted": "파일이 준비되기 전에 내보내기가 중단되었습니다. 편집 내용은 안전합니다. 앱을 열어 둔 채로 다시 시도하세요.",
   "editorLocalExport.code": "코드: {code}",
   "editorLocalExport.share-failed": "공유하지 못했습니다. 파일은 아직 여기에 있습니다.",
   "editorLocalExport.share-removed": "공유하지 못해 이 사본이 삭제되었습니다. 편집 내용은 안전합니다. 다시 내보내세요.",

@@ -1,4 +1,5 @@
 import { exportEditorMp4, CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorLocalExportDependencies } from '../src/lib/editorLocalExport';
+import { EditorFrameError } from '../src/lib/editorExportFailure';
 import { frameTimestampUs, type EncodeSession, type FrameDescriptor, type Mp4Artifact } from '../src/lib/editorMedia/protocol';
 import { webSequenceV3 } from './fixtures/webSequenceV3';
 
@@ -149,5 +150,43 @@ describe('a failed export says which step stopped and why', () => {
         stopped.begin = jest.fn(async () => { controller.abort(); throw Error('holiday'); });
         await expect(exportEditorMp4({ ...request(), signal: controller.signal }, stopped)).resolves.toEqual({ ok: false, code: 'cancelled' });
         expect(stopped.released).toEqual(['audio']);
+    });
+});
+
+describe('a Cancel counts until the file is handed over', () => {
+    const request = (signal: AbortSignal, frames = 17) => ({ timeline: exactTimeline(frames), width: 640, height: 360, videoBitRate: 6_000_000, signal });
+
+    test('after the last picture', async () => {
+        const run = harness(), render = run.renderFrame, controller = new AbortController();
+        run.renderFrame = jest.fn(async (value, signal) => { const frame = await render(value, signal); if (value.index === 16) controller.abort(); return frame; });
+        await expect(exportEditorMp4(request(controller.signal), run)).resolves.toEqual({ ok: false, code: 'cancelled' });
+        expect(run.finish).not.toHaveBeenCalled(); expect(run.discardFrames).toHaveBeenCalledTimes(1);
+        expect(run.cancelled).toEqual(['session']); expect(run.released).toEqual(['audio']);
+    });
+    test('during the last write', async () => {
+        const run = harness(), append = run.append, controller = new AbortController();
+        run.append = jest.fn(async (session, frames) => { const result = await append(session, frames); if (run.batches.length === 3) controller.abort(); return result; });
+        await expect(exportEditorMp4(request(controller.signal), run)).resolves.toEqual({ ok: false, code: 'cancelled' });
+        expect(run.finish).not.toHaveBeenCalled(); expect(run.cancelled).toEqual(['session']);
+    });
+    test('while the file is being finished: the finished file is removed', async () => {
+        const run = harness(), finish = run.finish, controller = new AbortController();
+        run.finish = jest.fn(async (session, audio) => { const result = await finish(session, audio); controller.abort(); return result; });
+        await expect(exportEditorMp4(request(controller.signal), run)).resolves.toEqual({ ok: false, code: 'cancelled' });
+        expect(run.released).toEqual(['mp4', 'audio']);
+    });
+});
+
+describe('a stop that nobody asked for is not called a Cancel', () => {
+    const request = () => ({ timeline: exactTimeline(10), width: 640, height: 360, videoBitRate: 6_000_000 });
+    const stop = jest.fn(async () => ({ ok: false as const, code: 'cancelled' }));
+    test.each(['prepareAudio', 'begin', 'append', 'finish'] as const)('%s', async step => {
+        const run = harness(); run[step] = stop;
+        const stage = { prepareAudio: 'sound', begin: 'start', append: 'write', finish: 'finish' }[step];
+        await expect(exportEditorMp4(request(), run)).resolves.toMatchObject({ ok: false, code: 'native-media', nativeCode: 'interrupted', detail: { stage, code: 'interrupted' } });
+    });
+    test('a picture', async () => {
+        const run = harness(); run.renderFrame = jest.fn(async () => { throw new EditorFrameError('cancelled'); });
+        await expect(exportEditorMp4(request(), run)).resolves.toMatchObject({ ok: false, detail: { stage: 'picture', code: 'interrupted', frame: 0 } });
     });
 });

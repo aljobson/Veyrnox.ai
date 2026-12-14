@@ -57,10 +57,10 @@ enum EditorCompositor {
           identity: identity, width: width, height: height)
         let folder = EditorMediaPaths.shared.projectCache(identity)
         do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        catch { throw EditorMediaFailure.result(.writeFailed) }
+        catch { throw EditorMediaFailure.writing(error) }
         let file = folder.appendingPathComponent("vx-frame-\(UUID().uuidString.lowercased()).rgba")
         do { try frame.write(to: file, options: .atomic) }
-        catch { try? FileManager.default.removeItem(at: file); throw EditorMediaFailure.result(.writeFailed) }
+        catch { try? FileManager.default.removeItem(at: file); throw EditorMediaFailure.writing(error) }
         return ["ok": true, "version": 1, "uri": file.absoluteString, "index": index,
           "timestampUs": timestampUs, "byteLength": frame.count, "width": width, "height": height,
           "stride": width * 4, "pixelFormat": "rgba8", "colorSpace": "srgb"]
@@ -158,9 +158,9 @@ enum EditorCompositor {
           cropX >= 0, cropY >= 0, cropW > 0, cropH > 0, cropX + cropW <= 1.000001, cropY + cropH <= 1.000001 else {
       throw EditorMediaFailure.result(.invalidInput, "invalid-compositor-layer")
     }
-    let image: CGImage
+    let image: StoredPicture
     if let media = visual["media"] as? [String: Any], media["kind"] as? String == "graphic",
-       let graphic = media["graphic"] as? [String: Any] { image = try graphicImage(graphic) }
+       let graphic = media["graphic"] as? [String: Any] { image = StoredPicture(try graphicImage(graphic)) }
     else {
       guard let source = sources[mediaId] else {
         throw EditorMediaFailure.result(.invalidInput, "compositor-source-unavailable")
@@ -170,18 +170,19 @@ enum EditorCompositor {
     }
     let pixels = CGRect(x: CGFloat(cropX) * CGFloat(image.width), y: CGFloat(cropY) * CGFloat(image.height),
       width: CGFloat(cropW) * CGFloat(image.width), height: CGFloat(cropH) * CGFloat(image.height)).integral
-    guard let cropped = image.cropping(to: pixels) else {
+      .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    guard pixels.width >= 1, pixels.height >= 1 else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-crop-failed")
     }
     let fit = visual["fit"] as? String ?? "contain"
-    let ratio = fit == "cover" ? max(CGFloat(width) / CGFloat(cropped.width), CGFloat(height) / CGFloat(cropped.height))
-      : min(CGFloat(width) / CGFloat(cropped.width), CGFloat(height) / CGFloat(cropped.height))
-    let targetWidth = max(1, Int((CGFloat(cropped.width) * ratio).rounded())), targetHeight = max(1, Int((CGFloat(cropped.height) * ratio).rounded()))
-    guard let scaled = resized(cropped, width: targetWidth, height: targetHeight) else {
+    let ratio = fit == "cover" ? max(CGFloat(width) / pixels.width, CGFloat(height) / pixels.height)
+      : min(CGFloat(width) / pixels.width, CGFloat(height) / pixels.height)
+    let size = CGSize(width: max(1, (pixels.width * ratio).rounded()), height: max(1, (pixels.height * ratio).rounded()))
+    let prepared = bounded(size.width, size.height)
+    guard let scaled = resized(image, part: pixels, width: prepared.width, height: prepared.height) else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-resize-failed")
     }
     let filtered = try filtered(scaled, visual: visual)
-    let size = CGSize(width: targetWidth, height: targetHeight)
     var alpha = CGFloat(opacity), tx = CGFloat(x) * CGFloat(width), ty = CGFloat(y) * CGFloat(height)
     var zoom: CGFloat = 1, spin: CGFloat = 0
     if let transition = visual["transition"] as? [String: Any] {
@@ -230,13 +231,12 @@ enum EditorCompositor {
               guard let maskFps = number($0["fps"]), maskFps > 0 else { return nil }
               return (number(visual["offset"]) ?? 0) / maskFps
             } ?? 0),
-            let maskImage = grayMask(decodedMask),
-            let croppedMask = maskImage.cropping(to: CGRect(x: CGFloat(cropX) * CGFloat(maskImage.width),
-              y: CGFloat(cropY) * CGFloat(maskImage.height), width: CGFloat(cropW) * CGFloat(maskImage.width),
-              height: CGFloat(cropH) * CGFloat(maskImage.height)).integral) else {
+            let mask = personMask(decodedMask, part: CGRect(x: CGFloat(cropX) * CGFloat(decodedMask.width),
+              y: CGFloat(cropY) * CGFloat(decodedMask.height), width: CGFloat(cropW) * CGFloat(decodedMask.width),
+              height: CGFloat(cropH) * CGFloat(decodedMask.height)).integral) else {
         throw EditorMediaFailure.result(.invalidInput, "semantic-mask-unavailable")
       }
-      clipUpright(to: destination, mask: croppedMask, context)
+      clipUpright(to: destination, mask: mask, context)
     }
     drawUpright(filtered, in: destination, context)
     if let effect = clip["effect"] as? [String: Any] {

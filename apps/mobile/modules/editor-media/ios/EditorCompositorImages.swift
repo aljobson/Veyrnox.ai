@@ -5,20 +5,64 @@ import UIKit
 
 /// Reads a picture from a file, draws a shape, or changes the size of a picture.
 extension EditorCompositor {
-  static func sourceImage(_ url: URL, at seconds: Double) throws -> CGImage {
+  /// A picture as it is stored, with the note that says how to turn it, as phones write it. The turn is made
+  /// while the picture is drawn at its final size, so no turned copy at full size is needed.
+  struct StoredPicture {
+    let image: CGImage, turn: Int
+    init(_ image: CGImage, turn: Int = 1) { self.image = image; self.turn = (1...8).contains(turn) ? turn : 1 }
+    private var onItsSide: Bool { turn > 4 }
+    var width: Int { onItsSide ? image.height : image.width }
+    var height: Int { onItsSide ? image.width : image.height }
+    var hasAlpha: Bool { EditorCompositor.hasAlpha(image) }
+
+    /// The same part in the stored picture. Both count from the top left.
+    func stored(_ part: CGRect) -> CGRect {
+      let right = CGFloat(width) - part.maxX, bottom = CGFloat(height) - part.maxY
+      switch turn {
+      case 2: return CGRect(x: right, y: part.minY, width: part.width, height: part.height)
+      case 3: return CGRect(x: right, y: bottom, width: part.width, height: part.height)
+      case 4: return CGRect(x: part.minX, y: bottom, width: part.width, height: part.height)
+      case 5: return CGRect(x: part.minY, y: part.minX, width: part.height, height: part.width)
+      case 6: return CGRect(x: part.minY, y: right, width: part.height, height: part.width)
+      case 7: return CGRect(x: bottom, y: right, width: part.height, height: part.width)
+      case 8: return CGRect(x: bottom, y: part.minX, width: part.height, height: part.width)
+      default: return part
+      }
+    }
+
+    /// Puts the stored picture, drawn in a square of one by one, the right way up in that square.
+    var upright: CGAffineTransform {
+      switch turn {
+      case 2: return CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 1, ty: 0)
+      case 3: return CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 1, ty: 1)
+      case 4: return CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 1)
+      case 5: return CGAffineTransform(a: 0, b: -1, c: -1, d: 0, tx: 1, ty: 1)
+      case 6: return CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1)
+      case 7: return CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0)
+      case 8: return CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1, ty: 0)
+      default: return .identity
+      }
+    }
+  }
+
+  /// The greatest size of one prepared picture. A normal picture stays below it; a very long and thin one is
+  /// prepared smaller and then stretched to its place.
+  static let maximumPixels = 8 * 1024 * 1024
+  static func bounded(_ width: CGFloat, _ height: CGFloat, maximum: Int = maximumPixels) -> (width: Int, height: Int) {
+    let scale = min(1, (CGFloat(maximum) / (width * height)).squareRoot(), 16_384 / max(width, height))
+    return (max(1, Int((width * scale).rounded(.down))), max(1, Int((height * scale).rounded(.down))))
+  }
+
+  static func sourceImage(_ url: URL, at seconds: Double) throws -> StoredPicture {
     let ext = url.pathExtension.lowercased()
     if ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].contains(ext),
        let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
-      // A photo can be stored on its side with a note that says how to turn it, as phones do.
       let notes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-      guard (number(notes?[kCGImagePropertyOrientation]) ?? 1) > 1 else { return image }
-      let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: max(image.width, image.height)]
-      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? image
+      return StoredPicture(image, turn: Int(number(notes?[kCGImagePropertyOrientation]) ?? 1))
     }
     let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url)); generator.appliesPreferredTrackTransform = true
     generator.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 600); generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 600)
-    do { return try generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600_000), actualTime: nil) }
+    do { return StoredPicture(try generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600_000), actualTime: nil)) }
     catch { throw EditorMediaFailure.result(.corruptMedia, "compositor-decode-failed", (error as NSError).code) }
   }
 
@@ -79,24 +123,40 @@ extension EditorCompositor {
     }
   }
 
-  static func resized(_ image: CGImage, width: Int, height: Int) -> CGImage? {
+  /// One part of a picture, counted from its top left, the right way up and at the size asked for.
+  static func resized(_ picture: StoredPicture, part: CGRect, width: Int, height: Int) -> CGImage? {
+    guard let image = picture.image.cropping(to: picture.stored(part)) else { return nil }
     var bytes = Data(count: width * height * 4)
     return bytes.withUnsafeMutableBytes { raw -> CGImage? in
       guard let base = raw.baseAddress, let context = CGContext(data: base, width: width, height: height, bitsPerComponent: 8,
         bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
       context.interpolationQuality = .high
-      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+      if picture.turn == 1 { context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height)) }
+      else {
+        context.scaleBy(x: CGFloat(width), y: CGFloat(height)); context.concatenate(picture.upright)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+      }
       return context.makeImage()
     }
   }
 
+  static func hasAlpha(_ image: CGImage) -> Bool {
+    [.alphaOnly, .first, .last, .premultipliedFirst, .premultipliedLast].contains(image.alphaInfo)
+  }
+
+  /// The chosen part of a person mask, at its own size up to the limit.
+  static func personMask(_ picture: StoredPicture, part: CGRect) -> CGImage? {
+    let inside = part.intersection(CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+    guard inside.width >= 1, inside.height >= 1 else { return nil }
+    let size = bounded(inside.width, inside.height, maximum: maximumPixels / 2)
+    return resized(picture, part: inside, width: size.width, height: size.height)
+      .flatMap { grayMask($0, hasAlpha: picture.hasAlpha) }
+  }
+
   /** Core Graphics clip masks are one-channel grayscale images: 0 hides, 255 reveals. */
-  static func grayMask(_ image: CGImage) -> CGImage? {
-    let width = image.width, height = image.height
-    let alphaInfo = image.alphaInfo
-    let hasAlpha = alphaInfo == .alphaOnly || alphaInfo == .first || alphaInfo == .last
-      || alphaInfo == .premultipliedFirst || alphaInfo == .premultipliedLast
+  static func grayMask(_ image: CGImage, hasAlpha given: Bool? = nil) -> CGImage? {
+    let width = image.width, height = image.height, hasAlpha = given ?? Self.hasAlpha(image)
     var source = Data(count: width * height * 4), output = Data(count: width * height)
     guard source.withUnsafeMutableBytes({ raw -> Bool in
       guard let context = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,

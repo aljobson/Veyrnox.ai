@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import Foundation
 
@@ -5,6 +6,8 @@ enum EditorMediaCode: String {
   case unsupportedPlatform = "unsupported-platform", moduleMissing = "module-missing"
   case invalidInput = "invalid-input", unsupportedCodec = "unsupported-codec", corruptMedia = "corrupt-media"
   case cancelled, busy, diskFull = "disk-full", writeFailed = "write-failed"
+  /// Ended without a Cancel of the person, for example after a long wait. And: the limit of our own work files.
+  case interrupted, workLimit = "work-limit"
 }
 
 enum EditorMediaFailure: Error {
@@ -16,6 +19,21 @@ enum EditorMediaFailure: Error {
       if let reason { value["reason"] = reason }
       if let errorNumber { value["errorNumber"] = errorNumber }
       return value
+    }
+  }
+
+  /// A write that failed. Only a really full phone gets the storage code.
+  static func writing(_ error: Error?, _ reason: String? = nil) -> EditorMediaFailure {
+    if let known = error as? EditorMediaFailure { return known }
+    let number = reason == nil ? nil : (error as NSError?)?.code
+    return .result(isFull(error as NSError?) ? .diskFull : .writeFailed, reason, number)
+  }
+  private static func isFull(_ error: NSError?, depth: Int = 0) -> Bool {
+    guard let error, depth < 4 else { return false }
+    switch (error.domain, error.code) {
+    case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError), (NSPOSIXErrorDomain, Int(ENOSPC)), (NSPOSIXErrorDomain, Int(EDQUOT)),
+         (AVFoundationErrorDomain, AVError.Code.diskFull.rawValue): return true
+    default: return isFull(error.userInfo[NSUnderlyingErrorKey] as? NSError, depth: depth + 1)
     }
   }
 }
@@ -142,5 +160,5 @@ struct EditorFrameDescriptor {
 func mediaResult(_ work: () throws -> [String: Any]) -> [String: Any] {
   do { return try work() }
   catch let error as EditorMediaFailure { return error.dictionary }
-  catch { return EditorMediaFailure.result(.writeFailed).dictionary }
+  catch { return EditorMediaFailure.writing(error).dictionary }
 }

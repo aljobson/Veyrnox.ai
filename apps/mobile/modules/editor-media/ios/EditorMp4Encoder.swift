@@ -53,7 +53,7 @@ final class EditorMp4Encoder {
     partial = folder.appendingPathComponent(alpha ? "render.mov.partial" : "render.mp4.partial")
     output = folder.appendingPathComponent(alpha ? "render.mov" : "render.mp4")
     do { writer = try AVAssetWriter(outputURL: partial, fileType: alpha ? .mov : .mp4) }
-    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     var compression: [String: Any] = [AVVideoAverageBitRateKey: request.videoBitRate,
       AVVideoExpectedSourceFrameRateKey: request.fps, AVVideoMaxKeyFrameIntervalKey: request.fps * 2]
     if !alpha && codec == "h264" { compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }
@@ -78,7 +78,7 @@ final class EditorMp4Encoder {
     writer.add(video); if let audio { writer.add(audio) }
     guard writer.startWriting() else {
       try? FileManager.default.removeItem(at: folder)
-      throw EditorMediaFailure.result(.writeFailed, "writer-start-failed", (writer.error as NSError?)?.code)
+      throw EditorMediaFailure.writing(writer.error, "writer-start-failed")
     }
     writer.startSession(atSourceTime: .zero)
   }
@@ -113,7 +113,7 @@ final class EditorMp4Encoder {
       try fill(buffer, rgba: data)
       let time = CMTime(value: frame.timestampUs, timescale: 1_000_000)
       guard adaptor.append(buffer, withPresentationTime: time) else {
-        throw EditorMediaFailure.result(.writeFailed, "video-append-failed")
+        throw EditorMediaFailure.writing(writer.error, "video-append-failed")
       }
       framesWritten += 1; lastTimestamp = frame.timestampUs; lastActivity = Date()
       // AVAssetWriter needs bounded look-ahead on the other track before it drains its video
@@ -157,14 +157,14 @@ final class EditorMp4Encoder {
       if Date() >= deadline { cancel(); throw EditorMediaFailure.result(.writeFailed, "writer-finish-timeout") }
     }
     guard writer.status == .completed else {
-      let errorNumber = (writer.error as NSError?)?.code
-      cancel(); throw EditorMediaFailure.result(.writeFailed, "writer-finish-failed", errorNumber)
+      let failure = EditorMediaFailure.writing(writer.error, "writer-finish-failed")
+      cancel(); throw failure
     }
     guard validBeforePublish(), !cancelledExternally() else {
       cancel(); throw EditorMediaFailure.result(.cancelled)
     }
     do { try FileManager.default.moveItem(at: partial, to: output) }
-    catch { cancel(); throw EditorMediaFailure.result(.writeFailed) }
+    catch { cancel(); throw EditorMediaFailure.writing(error) }
     let actualCodec: String
     do { actualCodec = try inspectVideoCodec() }
     catch { cancel(); throw error }
@@ -244,7 +244,7 @@ final class EditorMp4Encoder {
     while !input.isReadyForMoreMediaData {
       if cancelled || cancelledExternally() { throw EditorMediaFailure.result(.cancelled) }
       if writer.status == .failed || writer.status == .cancelled {
-        throw EditorMediaFailure.result(.writeFailed, "writer-failed-\(stage)")
+        throw EditorMediaFailure.writing(writer.error, "writer-failed-\(stage)")
       }
       if Date() >= deadline {
         throw EditorMediaFailure.result(.writeFailed, "\(stage)-backpressure-timeout")
@@ -319,9 +319,8 @@ final class EditorMp4Encoder {
       guard CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: block,
         formatDescription: format, sampleCount: sampleCount, sampleTimingEntryCount: 1,
         sampleTimingArray: &timing, sampleSizeEntryCount: 1, sampleSizeArray: &sampleSize,
-        sampleBufferOut: &sample) == noErr, let sample, audio.append(sample) else {
-        throw EditorMediaFailure.result(.writeFailed)
-      }
+        sampleBufferOut: &sample) == noErr, let sample else { throw EditorMediaFailure.result(.writeFailed) }
+      guard audio.append(sample) else { throw EditorMediaFailure.writing(writer.error, "audio-append-failed") }
       audioOffset += length; audioFramesWritten += Int64(sampleCount)
     }
     if audioFramesWritten == totalFrames {

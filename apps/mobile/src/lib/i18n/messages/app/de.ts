@@ -8755,6 +8755,8 @@ export default {
   "editorLocalExport.picture-failed": "Dieses Video konnte auf deinem Handy nicht erstellt werden. Deine Bearbeitung ist sicher. Versuche es erneut oder kontaktiere den Support mit dem Code unten.",
   "editorLocalExport.sound-failed": "Der Ton für dieses Video konnte nicht vorbereitet werden. Deine Bearbeitung ist sicher. Versuche es erneut oder kontaktiere den Support mit dem Code unten.",
   "editorLocalExport.disk-full": "Auf deinem Handy ist nicht genug Speicherplatz frei. Gib etwas Speicherplatz frei und versuche es erneut.",
+  "editorLocalExport.work-limit": "Die Arbeitsdateien des Editors haben ihre Obergrenze erreicht. Deine Bearbeitung ist sicher. Schließe die App, öffne sie wieder und versuche es noch einmal.",
+  "editorLocalExport.interrupted": "Der Export wurde unterbrochen, bevor die Datei fertig war. Deine Bearbeitung ist sicher. Versuche es erneut und lass die App geöffnet.",
   "editorLocalExport.code": "Fehlercode: {code}",
   "editorLocalExport.share-failed": "Das Teilen hat nicht geklappt. Deine Datei ist noch hier.",
   "editorLocalExport.share-removed": "Das Teilen hat nicht geklappt, daher wurde diese Kopie entfernt. Deine Bearbeitung ist sicher. Exportiere sie erneut.",

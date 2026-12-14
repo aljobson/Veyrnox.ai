@@ -5,7 +5,7 @@ export const EDITOR_MEDIA_LIMITS = Object.freeze({
     pcmArtifactBytes: 16 * 1024 * 1024, mp4ArtifactBytes: 25 * 1024 * 1024, cacheBytes: 512 * 1024 * 1024,
 });
 export const EDITOR_MEDIA_ERROR_CODES = ['unsupported-platform', 'module-missing', 'invalid-input', 'unsupported-codec', 'corrupt-media',
-    'cancelled', 'busy', 'disk-full', 'write-failed'] as const;
+    'cancelled', 'interrupted', 'busy', 'disk-full', 'work-limit', 'write-failed'] as const;
 export type EditorMediaErrorCode = (typeof EDITOR_MEDIA_ERROR_CODES)[number];
 export type EditorMediaProgressStage = 'preparing' | 'decoding' | 'encoding' | 'finishing';
 export type EditorMediaError = { ok: false; code: EditorMediaErrorCode; reason?: string; errorNumber?: number };

@@ -15,5 +15,9 @@ status=0
 xcodebuild test -scheme "$scheme" -destination "platform=iOS Simulator,id=$device" \
   -derivedDataPath "$build" >"$build/test.txt" 2>&1 || status=$?
 grep -E "error:|^Test Case.*(passed|failed)|frames of|Executed" "$build/test.txt" || true
-[ "$status" = 0 ] || tail -40 "$build/test.txt"
-exit "$status"
+[ "$status" = 0 ] || { tail -40 "$build/test.txt"; exit "$status"; }
+# Xcode also ends well when it found no test at all. Every test in the folder has to be among the passed ones.
+expected="$(cat EditorMediaTests/*.swift | grep -cE '^ *func test[A-Za-z0-9_]*\(' || true)"
+passed="$(grep -oE "Test Case '[^']+' passed" "$build/test.txt" | sort -u | wc -l | tr -d ' ')"
+echo "$passed of $expected native tests passed."
+[ "$expected" -gt 0 ] && [ "$passed" -ge "$expected" ] || { echo "Not every native test ran." >&2; exit 1; }

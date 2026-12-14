@@ -62,10 +62,9 @@ enum EditorPcmDecoder {
     var published = false
     defer { if !published { try? FileManager.default.removeItem(at: folder) } }
     let rawURL = folder.appendingPathComponent("audio.f32le")
-    FileManager.default.createFile(atPath: rawURL.path, contents: nil)
-    guard let handle = try? FileHandle(forWritingTo: rawURL) else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed)
-    }
+    let handle: FileHandle
+    do { try Data().write(to: rawURL); handle = try FileHandle(forWritingTo: rawURL) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     var bytes = 0, frames: Int64 = 0, segments: [[String: Any]] = []
     var previousTimestampUs: Int64?
     defer { try? handle.close() }
@@ -130,7 +129,7 @@ enum EditorPcmDecoder {
         previousTimestampUs = timestampUs
       }
       do { try handle.write(contentsOf: outputData) }
-      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
       bytes += outputLength; frames += Int64(sampleFrames)
       if timestamp.isFinite { progress(min(1, max(0, (timestamp - request.fromSeconds) / span))) }
     }
@@ -153,7 +152,7 @@ enum EditorPcmDecoder {
         try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia, "audio-range-empty")
       }
       do { try handle.write(contentsOf: Data(count: outputLength)) }
-      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
       let timestampUs = Int64((request.fromSeconds * 1_000_000).rounded())
       frames = silentFrames; bytes = outputLength
       segments = [["offsetFrames": Int64(0), "timestampUs": timestampUs, "frames": silentFrames]]
@@ -163,7 +162,7 @@ enum EditorPcmDecoder {
     if webAverage { manifest["mixMode"] = "web-average"; manifest["segments"] = segments }
     let manifestURL = folder.appendingPathComponent("pcm.json")
     do { let encoded = try JSONSerialization.data(withJSONObject: manifest); try encoded.write(to: manifestURL, options: .atomic) }
-    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     try paths.markComplete(folder, bytes: bytes, limit: EditorMediaPaths.pcmLimit,
       kind: "pcm", projectGeneration: projectGeneration)
     published = true

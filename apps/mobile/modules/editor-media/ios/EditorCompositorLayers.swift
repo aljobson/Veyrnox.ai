@@ -4,7 +4,7 @@ import UIKit
 
 /// The background, the reveals and masks, and the effects painted over a layer.
 extension EditorCompositor {
-  static func drawBackground(clip: [String: Any], visual: [String: Any], source: CGImage,
+  static func drawBackground(clip: [String: Any], visual: [String: Any], source: StoredPicture,
                                      sources: [String: String], identity: EditorMediaIdentity,
                                      context: CGContext, width: Int, height: Int, alpha: CGFloat) throws {
     guard let background = clip["background"] as? [String: Any], let type = background["type"] as? String, type != "none" else { return }
@@ -32,10 +32,10 @@ extension EditorCompositor {
       context.setFillColor(color(background["color"] as? String ?? "#000000").cgColor)
       context.fill(backgroundRect)
     }
-    var picture: CGImage?
+    var picture: StoredPicture?
     if type == "blur" { picture = source }
     else if type == "image", let media = visual["backgroundMedia"] as? [String: Any], media["kind"] as? String == "graphic",
-            let graphic = media["graphic"] as? [String: Any] { picture = try graphicImage(graphic) }
+            let graphic = media["graphic"] as? [String: Any] { picture = StoredPicture(try graphicImage(graphic)) }
     else if type == "image", let mediaId = background["mediaId"] as? String, let uri = sources[mediaId],
             let url = try? EditorMediaPaths.shared.inputURL(uri, identity: identity) { picture = try? sourceImage(url, at: 0) }
     else if type == "video", let mediaId = background["mediaId"] as? String, let uri = sources[mediaId],
@@ -47,21 +47,24 @@ extension EditorCompositor {
     if type == "blur", let value = visual["crop"] as? [String: Any] {
       crop = CGRect(x: CGFloat(number(value["x"]) ?? 0) * CGFloat(picture.width), y: CGFloat(number(value["y"]) ?? 0) * CGFloat(picture.height),
         width: CGFloat(number(value["width"]) ?? 1) * CGFloat(picture.width), height: CGFloat(number(value["height"]) ?? 1) * CGFloat(picture.height)).integral
+        .intersection(CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
     } else { crop = CGRect(x: 0, y: 0, width: picture.width, height: picture.height) }
-    guard let cropped = picture.cropping(to: crop) else { throw EditorMediaFailure.result(.corruptMedia, "background-crop-failed") }
+    guard crop.width >= 1, crop.height >= 1 else { throw EditorMediaFailure.result(.corruptMedia, "background-crop-failed") }
     let pad = type == "blur" ? CGFloat(number(background["blur"]) ?? 18) * CGFloat(height) / 720 * 3 : 0
-    let factor = max((CGFloat(width) + pad * 2) / CGFloat(cropped.width), (CGFloat(height) + pad * 2) / CGFloat(cropped.height))
-    let scaledWidth = max(1, Int((CGFloat(cropped.width) * factor).rounded())), scaledHeight = max(1, Int((CGFloat(cropped.height) * factor).rounded()))
-    guard let scaled = resized(cropped, width: scaledWidth, height: scaledHeight) else { throw EditorMediaFailure.result(.corruptMedia, "background-scale-failed") }
+    let factor = max((CGFloat(width) + pad * 2) / crop.width, (CGFloat(height) + pad * 2) / crop.height)
+    let whole = CGSize(width: max(1, (crop.width * factor).rounded()), height: max(1, (crop.height * factor).rounded()))
+    let prepared = bounded(whole.width, whole.height)
+    let stretchX = whole.width / CGFloat(prepared.width), stretchY = whole.height / CGFloat(prepared.height)
+    guard let scaled = resized(picture, part: crop, width: prepared.width, height: prepared.height) else { throw EditorMediaFailure.result(.corruptMedia, "background-scale-failed") }
     var rendered = scaled
     if type == "blur" {
       let ciImage = CIImage(cgImage: scaled)
       let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(ciImage, forKey: kCIInputImageKey)
-      filter.setValue(min(60, number(background["blur"]) ?? 18) * Double(height) / 720, forKey: kCIInputRadiusKey)
+      filter.setValue(min(60, number(background["blur"]) ?? 18) * Double(height) / 720 / Double(max(stretchX, stretchY)), forKey: kCIInputRadiusKey)
       let blurred = filter.outputImage ?? ciImage
       rendered = try coreImage(blurred, from: blurred.extent)
     }
-    let renderedWidth = CGFloat(rendered.width), renderedHeight = CGFloat(rendered.height)
+    let renderedWidth = CGFloat(rendered.width) * stretchX, renderedHeight = CGFloat(rendered.height) * stretchY
     drawUpright(rendered, in: CGRect(x: (CGFloat(width) - renderedWidth) / 2,
       y: (CGFloat(height) - renderedHeight) / 2, width: renderedWidth, height: renderedHeight), context)
   }
@@ -186,7 +189,10 @@ extension EditorCompositor {
   /// picture keeps a shape that goes past the side from fading there, as on the website.
   private static func softMask(shape: String, x: Double, y: Double, w: Double, h: Double, rotation: Double,
                                feather: Double, inverted: Bool, size: CGSize) throws -> CGImage? {
-    let width = max(1, Int(size.width.rounded())), height = max(1, Int(size.height.rounded()))
+    // With its room the mask can be much larger than the picture, so it has a limit of its own. The clip stretches it.
+    let wanted = max(1, size.width.rounded()), tall = max(1, size.height.rounded()), around = CGFloat(feather) * min(wanted, tall) * 6
+    let scale = CGFloat(bounded(wanted + around, tall + around, maximum: maximumPixels / 2).width) / (wanted + around).rounded(.down)
+    let width = max(1, Int((wanted * min(1, scale)).rounded())), height = max(1, Int((tall * min(1, scale)).rounded()))
     let radius = feather * Double(min(width, height)), room = Int((radius * 3).rounded(.up))
     guard let alpha = CGContext(data: nil, width: width + room * 2, height: height + room * 2, bitsPerComponent: 8,
       bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }

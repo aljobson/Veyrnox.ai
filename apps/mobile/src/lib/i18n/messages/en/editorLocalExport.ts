@@ -39,6 +39,8 @@ export default {
     'editorLocalExport.picture-failed': 'We could not make this video on your phone. Your edit is safe. Try again, or contact support with the code below.',
     'editorLocalExport.sound-failed': 'We could not prepare the sound for this video. Your edit is safe. Try again, or contact support with the code below.',
     'editorLocalExport.disk-full': 'There is not enough free space on your phone. Free some space and try again.',
+    'editorLocalExport.work-limit': 'The editor’s own working files reached their limit. Your edit is safe. Close the app, open it again and try once more.',
+    'editorLocalExport.interrupted': 'The export was interrupted before the file was ready. Your edit is safe. Please try again and keep the app open.',
     'editorLocalExport.code': 'Code: {code}',
     'editorLocalExport.share-failed': 'Sharing did not work. Your file is still here.',
     'editorLocalExport.share-removed': 'Sharing did not work, so this copy was removed. Your edit is safe. Export it again.',

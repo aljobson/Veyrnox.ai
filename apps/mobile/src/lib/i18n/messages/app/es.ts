@@ -8873,6 +8873,8 @@ export default {
   "editorLocalExport.picture-failed": "No pudimos crear este video en tu teléfono. Tu edición está a salvo. Inténtalo de nuevo o contacta con soporte e indica el código de abajo.",
   "editorLocalExport.sound-failed": "No pudimos preparar el sonido de este video. Tu edición está a salvo. Inténtalo de nuevo o contacta con soporte e indica el código de abajo.",
   "editorLocalExport.disk-full": "No hay suficiente espacio libre en tu teléfono. Libera espacio e inténtalo de nuevo.",
+  "editorLocalExport.work-limit": "Los archivos de trabajo del editor han llegado a su límite. Tu edición está a salvo. Cierra la app, ábrela de nuevo e inténtalo otra vez.",
+  "editorLocalExport.interrupted": "La exportación se interrumpió antes de que el archivo estuviera listo. Tu edición está a salvo. Inténtalo de nuevo y mantén la app abierta.",
   "editorLocalExport.code": "Código: {code}",
   "editorLocalExport.share-failed": "No se pudo compartir. Tu archivo sigue aquí.",
   "editorLocalExport.share-removed": "No se pudo compartir, así que se eliminó esta copia. Tu edición está a salvo. Expórtala de nuevo.",

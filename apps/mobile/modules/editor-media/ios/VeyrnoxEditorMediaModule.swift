@@ -77,6 +77,11 @@ public final class VeyrnoxEditorMediaModule: Module {
         self.presentColorPicker(initialHex, promise: promise)
       }
     }
+    // Keeps the screen on while a video is made, because the app stops when the phone locks.
+    AsyncFunction("keepAwake") { (on: Bool, promise: Promise) in
+      DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on; promise.resolve(nil) }
+    }
+    OnDestroy { DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false } }
     AsyncFunction("share") { (uri: String, mimeType: String, promise: Promise) in
       DispatchQueue.main.async { [weak self] in
         guard let self, let presenter = self.appContext?.utilities?.currentViewController(),

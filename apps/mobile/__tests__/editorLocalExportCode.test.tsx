@@ -77,22 +77,25 @@ test('a source which is not ready shows its code too', async () => {
     expect(all()).toContain('Code: sources, expired');
 });
 
-test('the code goes away with the next try, and a stopped export shows none', async () => {
+test('the code goes away with the next try, and the person’s own Cancel shows none', async () => {
     mockExportMp4.mockResolvedValueOnce({ ok: false, code: 'native-media', nativeCode: 'corrupt-media', detail: { stage: 'sound', code: 'corrupt-media', reason: 'audio-reader-ended-early' } })
-        .mockResolvedValueOnce({ ok: false, code: 'cancelled' });
+        .mockImplementationOnce((request: { signal: AbortSignal }) => new Promise(resolve => request.signal.addEventListener('abort', () => resolve({ ok: false, code: 'cancelled' }))));
     const prepare = jest.fn().mockResolvedValue(0);
     await show(prepare); await startLocalExport();
     expect(all()).toContain('Code: sound, audio-reader-ended-early');
     prepare.mockResolvedValueOnce('failed'); await press('Export on this device');
     expect(all()).not.toContain('Code:');
-    await press('Export on this device');
-    expect(all()).not.toContain('Code:'); expect(warn).toHaveBeenCalledTimes(1);
+    await press('Export on this device'); await press('Cancel');
+    expect(all()).not.toContain('Code:'); expect(all()).not.toContain(INTERRUPTED); expect(warn).toHaveBeenCalledTimes(1);
+    expect(labelled('Export on this device')).toHaveLength(1);
 });
 
 const failedWith = (stage: string, code: string, reason?: string) => ({ ok: false, code: 'native-media', nativeCode: code, detail: { stage, code, ...(reason ? { reason } : {}) } });
 const PICTURE = 'We could not make this video on your phone. Your edit is safe. Try again, or contact support with the code below.';
 const SOUND = 'We could not prepare the sound for this video. Your edit is safe. Try again, or contact support with the code below.';
 const FULL = 'There is not enough free space on your phone. Free some space and try again.';
+const INTERRUPTED = 'The export was interrupted before the file was ready. Your edit is safe. Please try again and keep the app open.';
+const LIMIT = 'The editor’s own working files reached their limit. Your edit is safe. Close the app, open it again and try once more.';
 const withoutPhotos = async () => act(async () => labelled('Save to your photo library automatically')[0].props.onChange({ nativeEvent: { value: false } }));
 
 test.each([
@@ -100,6 +103,9 @@ test.each([
     ['the sound', failedWith('sound', 'corrupt-media', 'audio-reader-ended-early'), SOUND, 'Code: sound, audio-reader-ended-early'],
     ['the end of the file', failedWith('finish', 'write-failed'), PICTURE, 'Code: finish, write-failed'],
     ['a full phone', failedWith('write', 'disk-full'), FULL, 'Code: write, disk-full'],
+    ['the limit of the app itself', failedWith('picture', 'work-limit'), LIMIT, 'Code: picture, work-limit'],
+    ['a time limit', failedWith('write', 'interrupted'), INTERRUPTED, 'Code: write, interrupted'],
+    ['a stop that nobody asked for', { ok: false, code: 'cancelled' }, INTERRUPTED, 'Code: start, interrupted'],
 ])('a stop at %s gets its own message', async (_name, result, message, code) => {
     mockExportMp4.mockResolvedValue(result);
     await show(); await startLocalExport();
@@ -127,4 +133,10 @@ test('a share that did not work does not promise a file which was removed', asyn
     await withoutPhotos(); await startLocalExport(); await press('Share export');
     expect(all()).not.toContain('Your file is still here'); expect(mockRelease).toHaveBeenCalled();
     expect(all()).toContain('Sharing did not work, so this copy was removed. Your edit is safe. Export it again.');
+});
+
+test('a source step that stopped without a Cancel says so', async () => {
+    mockSourceFailure = { ok: false, code: 'cancelled' };
+    await show(); await startLocalExport();
+    expect(all()).toContain(INTERRUPTED); expect(all()).toContain('Code: sources, interrupted');
 });

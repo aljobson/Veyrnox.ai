@@ -26,6 +26,8 @@ final class EditorMediaWorker {
   private var reserved: Lease?
   private var cancelled = Set<JobKey>()
   private var cancelledOrder: [JobKey] = []
+  /// The exports that ended because nothing came for a while. They must not look like a Cancel of the person.
+  private var timedOut = Set<JobKey>()
   private var encoder: EditorMp4Encoder?
   private var cleaned = false
 
@@ -173,9 +175,9 @@ final class EditorMediaWorker {
     }
     let key = JobKey(identity)
     guard let lease = lease(for: key) else {
-      let wasCancelled = isCancelled(key)
-      if wasCancelled { executor.async { EditorFrameDescriptor.discard(frames, paths: self.paths, identity: identity) } }
-      promise.resolve(EditorMediaFailure.result(wasCancelled ? .cancelled : admissionCode(for: key)).dictionary); return
+      let stopped = stopCode(key)
+      if stopped != nil { executor.async { EditorFrameDescriptor.discard(frames, paths: self.paths, identity: identity) } }
+      promise.resolve(EditorMediaFailure.result(stopped ?? admissionCode(for: key)).dictionary); return
     }
     executor.async {
       let startingFrames = self.encoder?.framesWritten
@@ -209,7 +211,7 @@ final class EditorMediaWorker {
     }
     let key = JobKey(identity)
     guard let lease = lease(for: key) else {
-      promise.resolve(EditorMediaFailure.result(isCancelled(key) ? .cancelled : admissionCode(for: key)).dictionary); return
+      promise.resolve(EditorMediaFailure.result(stopCode(key) ?? admissionCode(for: key)).dictionary); return
     }
     executor.async {
       var result = mediaResult {
@@ -319,7 +321,7 @@ final class EditorMediaWorker {
     guard reserved == nil, account == key.account, adoptedClientOwner == key.owner else { return nil }
     let generation = generations[generationKey(key.account, key.project)] ?? 0
     let lease = Lease(key: key, projectGeneration: generation, ownerEpoch: ownerEpoch)
-    reserved = lease; cancelled.remove(key); cancelledOrder.removeAll { $0 == key }; return lease
+    reserved = lease; cancelled.remove(key); timedOut.remove(key); cancelledOrder.removeAll { $0 == key }; return lease
   }
   private func lease(for key: JobKey) -> Lease? {
     gate.lock(); defer { gate.unlock() }; return reserved?.key == key ? reserved : nil
@@ -352,11 +354,12 @@ final class EditorMediaWorker {
     if cancelled.insert(key).inserted { cancelledOrder.append(key) }
     if cancelledOrder.count > 256,
        let index = cancelledOrder.firstIndex(where: { $0 != reserved?.key }) {
-      cancelled.remove(cancelledOrder.remove(at: index))
+      let oldest = cancelledOrder.remove(at: index); cancelled.remove(oldest); timedOut.remove(oldest)
     }
   }
-  private func isCancelled(_ key: JobKey) -> Bool {
-    gate.lock(); defer { gate.unlock() }; return cancelled.contains(key)
+  private func stopCode(_ key: JobKey) -> EditorMediaCode? {
+    gate.lock(); defer { gate.unlock() }
+    return timedOut.contains(key) ? .interrupted : cancelled.contains(key) ? .cancelled : nil
   }
   private func abort(_ lease: Lease) {
     if let encoder, encoder.identity.account == lease.key.account,
@@ -385,7 +388,7 @@ final class EditorMediaWorker {
     executor.asyncAfter(deadline: .now() + 30) {
       guard let encoder = self.encoder, encoder.sessionId == sessionId,
             encoder.lastActivity == activity, encoder.isIdle() else { return }
-      self.gate.lock(); self.rememberCancelled(lease.key); self.gate.unlock(); self.abort(lease)
+      self.gate.lock(); self.rememberCancelled(lease.key); self.timedOut.insert(lease.key); self.gate.unlock(); self.abort(lease)
     }
   }
   private func ownerMatches(_ value: String?, epoch: Int) -> Bool {

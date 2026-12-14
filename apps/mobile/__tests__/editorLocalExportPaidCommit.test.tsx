@@ -2,6 +2,7 @@ var mockExportMp4 = jest.fn();
 var mockRelease = jest.fn().mockResolvedValue(undefined);
 var mockCreateAsset = jest.fn().mockResolvedValue({});
 var mockNativeShare = jest.fn().mockResolvedValue({ ok: true, completed: true });
+var mockKeepAwake = jest.fn().mockResolvedValue(undefined);
 var mockExpoShare = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('../src/lib/editorLocalExport', () => {
@@ -15,7 +16,7 @@ jest.mock('../src/lib/editorCompositorNative', () => ({
     createNativeEditorLocalExportDependencies: () => ({}), createNativeEditorAudioExportDependencies: () => ({}),
 }));
 jest.mock('../src/lib/editorMedia/artifacts', () => ({ editorMediaArtifacts: { release: (...args: unknown[]) => mockRelease(...args) } }));
-jest.mock('../src/lib/editorMedia/native', () => ({ optionalEditorMediaModule: () => ({ share: (...args: unknown[]) => mockNativeShare(...args) }) }));
+jest.mock('../src/lib/editorMedia/native', () => ({ optionalEditorMediaModule: () => ({ share: (...args: unknown[]) => mockNativeShare(...args), keepAwake: (...args: unknown[]) => mockKeepAwake(...args) }) }));
 jest.mock('../src/lib/editorFontFiles', () => ({ editorFontStore: { exportSources: () => ({}) } }));
 jest.mock('../src/auth/sessionTask', () => ({ useSessionTask: () => () => ({ current: () => true }) }));
 jest.mock('../src/components/editor/ExportFootagePreview', () => ({ ExportFootagePreview: () => null }));
@@ -201,4 +202,62 @@ test('an unresolved finalization shows a non-cancellable verifying state and ret
     expect(mockRelease).not.toHaveBeenCalled();
     await act(async () => finalize.resolve(7));
     expect(labelled('Share export')).toHaveLength(1); expect(mockRelease).not.toHaveBeenCalled();
+});
+
+const paid = () => ({ visible: true, api: { request: jest.fn() } as never, account: 'owner', projectId, revision: 7, timeline, canvas, localMediaUris: {},
+    onClose: jest.fn(), onCloud: jest.fn(), onPrepare: jest.fn().mockResolvedValue(5), onCommit: jest.fn().mockResolvedValue(7),
+    onBeginDelivery: jest.fn().mockResolvedValue(7), onFinalize: jest.fn().mockResolvedValue(7), onCancel: jest.fn().mockResolvedValue(true) });
+
+test('a Cancel while the file is being finished saves nothing and returns the reserved fee', async () => {
+    const props = paid(), finish = deferred<unknown>();
+    mockExportMp4.mockReturnValue(finish.promise);
+    await act(async () => root.render(<LocalExportSheet {...props} />));
+    await startLocalExport(); await press('Cancel');
+    await act(async () => finish.resolve({ ok: true, artifact }));
+    expect(mockRelease).toHaveBeenCalledWith(projectId, artifact.artifactId);
+    expect(mockCreateAsset).not.toHaveBeenCalled();
+    expect(props.onBeginDelivery).not.toHaveBeenCalled(); expect(props.onFinalize).not.toHaveBeenCalled();
+    expect(props.onCancel).toHaveBeenCalledTimes(1);
+    expect(labelled('Export on this device')).toHaveLength(1); expect(labelled('Share export')).toHaveLength(0);
+});
+
+test('Cancel is gone once saving to Photos has started, and the fee follows the save', async () => {
+    const props = paid(), photo = deferred<unknown>();
+    mockCreateAsset.mockReturnValueOnce(photo.promise);
+    await act(async () => root.render(<LocalExportSheet {...props} />));
+    await startLocalExport();
+    expect(mockCreateAsset).toHaveBeenCalledTimes(1);
+    expect(labelled('Cancel')).toHaveLength(0); expect(props.onFinalize).not.toHaveBeenCalled();
+    await act(async () => photo.resolve({}));
+    expect(props.onFinalize).toHaveBeenCalledTimes(1); expect(props.onCancel).not.toHaveBeenCalled();
+});
+
+describe('the screen stays on only while the export works', () => {
+    const states = () => mockKeepAwake.mock.calls.map(([on]) => on);
+    const begin = async () => {
+        const run = deferred<unknown>(), props = paid(); mockExportMp4.mockReturnValue(run.promise);
+        await act(async () => root.render(<LocalExportSheet {...props} />));
+        expect(states()).toEqual([]);
+        await startLocalExport(); expect(states()).toEqual([true]);
+        return { run, props };
+    };
+    test.each([
+        ['a finished file', { ok: true, artifact }], ['a failure', { ok: false, code: 'native-media', nativeCode: 'interrupted', detail: { stage: 'write', code: 'interrupted' } }],
+    ])('%s', async (_name, result) => {
+        const { run } = await begin(); await act(async () => run.resolve(result));
+        expect(states().at(-1)).toBe(false);
+        expect(states().filter(Boolean)).toHaveLength(states().filter(on => !on).length);
+    });
+    test('a Cancel', async () => {
+        const { run } = await begin(); await press('Cancel'); await act(async () => run.resolve({ ok: false, code: 'cancelled' }));
+        expect(states()).toEqual([true, false]);
+    });
+    test('a sheet that closes', async () => {
+        const { props } = await begin(); await act(async () => root.render(<LocalExportSheet {...props} visible={false} />));
+        expect(states()).toEqual([true, false]);
+    });
+    test('a screen that goes away', async () => {
+        await begin(); await act(async () => root.unmount()); root = createRoot();
+        expect(states()).toEqual([true, false]);
+    });
 });
