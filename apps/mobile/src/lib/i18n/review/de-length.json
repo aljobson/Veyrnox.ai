@@ -4572,12 +4572,6 @@
     "ratio": 2
   },
   {
-    "id": "beatAi.failed",
-    "english": "A result failed or was refunded.",
-    "translation": "Ein Ergebnis ist fehlgeschlagen oder wurde erstattet.",
-    "ratio": 1.66
-  },
-  {
     "id": "beatAi.mute",
     "english": "Mute {name}",
     "translation": "{name} stummschalten",

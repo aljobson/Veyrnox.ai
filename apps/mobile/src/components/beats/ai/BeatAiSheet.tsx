@@ -10,8 +10,10 @@ import { useBeatAiRequest } from '../../../lib/beatAi/useBeatAiRequest';
 import type { ReceiptRequest } from '../../../lib/beatAi/request';
 import type { BeatAiClient } from '../../../lib/beatAi/client';
 import type { AiDoc, AudioRegion, Op, Pending, Selection, Song } from '../../../lib/beatAi/types';
+import { partMark, recordName, requestName, sourceLabels } from '../../../lib/beatAi/sourceLabels';
 import { promptDrafts } from '../../../lib/beatAi/drafts';
 import { RequestControls } from './RequestControls';
+import { ChoiceButton } from './ChoiceButton';
 import { aiConsent } from '../../../lib/aiConsentStore';
 import { useConsentOnEntry } from '../../../lib/consentOnEntry';
 import { consentFirst } from '../../../lib/generationSubmit';
@@ -30,23 +32,31 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
         return () => { live = false; };
     }, [drafts, request, doc.id, op, view.record]);
     const [key, setKey] = useState(''), [instrument, setInstrument] = useState(view.record?.instrument ?? AI_INSTRUMENTS[0]);
-    const [rights, setRights] = useState(false), [selected, setSelected] = useState<Selection | null>(null);
+    const [rights, setRights] = useState(false), [selectedId, setSelectedId] = useState('');
+    const [partChanged, setPartChanged] = useState(false), priced = useRef('');
     const [song, setSong] = useState<Song | null>(null), [songError, setSongError] = useState(false);
     const locked = disabled || !draftReady || !!view.quote || !!view.record || view.busy;
     const regions: Selection[] = doc.tracks.filter(track => track.kind === 'audio').flatMap(track => track.regions.map(r => {
         const region = r as AudioRegion; return { track, region, asset: doc.assets[region.assetId] };
     })).filter((item): item is Selection => item.asset?.source === 'song');
+    // Always the part as it is in the song now, never a copy from when it was chosen.
+    const selected = regions.find(item => item.region.id === selectedId) ?? null, songId = selected?.asset.ref.songId;
+    const separates = op === 'stems' || op === 'targetStems', mark = selected ? partMark(op, doc, selected) : '';
+    const outdated = op !== 'generate' && !!view.quote && !view.record && priced.current !== mark;
+    useEffect(() => { if (outdated && !view.busy) { request.reset(); setPartChanged(true); } }, [outdated, view.busy, request]);
     useEffect(() => {
-        let live = true; setSong(null); setSongError(false); setRights(false); // each part asks for permission again, as on the website
-        if (selected) void client.song(selected.asset.ref.songId).then(value => { if (live && request.current()) setSong(value); }, () => { if (live && request.current()) setSongError(true); });
+        let live = true; setSong(null); setSongError(false); setRights(false);
+        if (songId) void client.song(songId).then(value => { if (live && request.current()) setSong(value); }, () => { if (live && request.current()) setSongError(true); });
         return () => { live = false; };
-    }, [selected, client, request]);
+    }, [selectedId, songId, client, request]);
+    const labels = sourceLabels(regions), promptNeeded = ['generate', 'extend', 'replace'].includes(op);
     let reason = '';
     if (!view.record) {
-        if (op !== 'generate' && !selected) reason = t('beatAi.chooseSource');
+        if (op !== 'generate' && !regions.length) reason = t('beatAi.needsSong');
+        else if (op !== 'generate' && !selected) reason = t(separates ? 'beatAi.chooseSong' : 'beatAi.chooseSource');
         else if (op === 'generate') reason = trackCapacity(doc, phoneTranslator);
         else if (selected) reason = songError ? t('beatAi.error') : actionEligibility(op, doc, selected.region, selected.asset, song, {}, phoneTranslator);
-        if (!reason && ['generate', 'extend', 'replace'].includes(op) && (!prompt.trim() || prompt.trim().length > 400)) reason = t('beatAi.promptError');
+        if (!reason && promptNeeded && (!prompt.trim() || prompt.trim().length > 400)) reason = t('beatAi.promptError');
         if (!reason && op !== 'generate' && !rights) reason = t('beatAi.rights');
     }
     let built: ReturnType<typeof buildDraft> | undefined;
@@ -56,37 +66,43 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
     }
     const keyLabel = (value: string) => value ? t(value.endsWith('Major') ? 'beatAi.major' : 'beatAi.minor', { note: value.split(' ')[0] }) : t('beatAi.auto');
     const price = () => {
-        const captured = built;
+        const captured = built, capturedMark = mark;
         if (!captured) return;
+        setPartChanged(false);
         void consentFirst(aiConsent, asking, setConsentError).then(agreed => {
             if (!agreed || !request.current()) return;
-            setConsentError('');
+            setConsentError(''); priced.current = capturedMark;
             return request.price(() => client.quote(op, captured.draft.source?.songId, captured.body), (quote, id) => {
             const key = `beat-ai.${id}`;
             return { ...captured.draft, owner: request.options.owner, beatId: doc.id, key, quoteId: quote.quote_id, quote, state: 'pending', createdAt: Date.now(), placementIds: placementIds(key) };
             });
         });
     };
+    const sourceHeading = t(separates ? 'beatAi.chooseSong' : 'beatAi.chooseSource'), rightsText = t(separates ? 'beatAi.rightsSeparate' : 'beatAi.rights');
     const content = <>
         {!view.record ? <>
-            {['generate', 'extend', 'replace'].includes(op) ? <TextField label={embedded ? undefined : t('beatAi.prompt')}
+            {promptNeeded ? <TextField label={embedded ? undefined : t('beatAi.prompt')}
                 accessibilityLabel={t('beatAi.prompt')} placeholder={embedded ? t('beatAi.prompt') : undefined}
                 value={prompt} editable={!locked} maxLength={400} multiline={!embedded} returnKeyType={embedded ? 'send' : undefined}
                 onSubmitEditing={embedded ? price : undefined}
                 trailing={embedded && !view.quote ? <Button testID="music-ai-submit" size="sm" variant="tertiary" tone="accent"
-                    icon="arrowRight" iconOnly label={t('beatAi.price')} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
+                    icon="arrowRight" iconOnly label={t('beatAi.price')} loading={view.pricing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
                 onChangeText={value => { setPrompt(value); request.reset(); void drafts.write(request.options.owner, doc.id, op, value, request.current).catch(() => { if (request.current()) setDraftError(true); }); }} /> : null}
             {op === 'generate' ? <><Text variant="footnote" tone="secondary">{t('beatAi.key')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.options}>{['', ...BEAT_AI_KEYS].map(value => <Button key={value || 'auto'} size="sm" variant={key === value ? 'secondary' : 'tertiary'} disabled={locked} label={keyLabel(value)} accessibilityLabel={t('beatAi.keyValue', { key: keyLabel(value) })} onPress={() => setKey(value)} />)}</ScrollView></> : null}
-            {op !== 'generate' ? <><Text>{t('beatAi.chooseSource')}</Text>{regions.map(item => <Button key={item.region.id} disabled={locked} label={t('beatAi.source', { name: item.track.name, region: item.region.id })} variant={selected?.region.id === item.region.id ? 'primary' : 'secondary'} onPress={() => setSelected(item)} />)}
-                <Checkbox checked={rights} disabled={locked} accessibilityLabel={t('beatAi.rights')} onChange={setRights}><Text>{t('beatAi.rights')}</Text></Checkbox></> : null}
-            {op === 'targetStems' ? <><Text>{t('beatAi.instrument')}</Text>{AI_INSTRUMENTS.map(value => <Button key={value} disabled={locked} variant={instrument === value ? 'primary' : 'secondary'} label={t(`musicTargetStems.instrument.${value}`)} onPress={() => setInstrument(value)} />)}</> : null}
-            <Text variant="footnote" tone="secondary">{t('beatAi.cycle', { bars: (doc.cycle.end - doc.cycle.start) / 3840, seconds: ((doc.cycle.end - doc.cycle.start) * 60 / doc.tempo.bpm / 960).toFixed(1) })}</Text>
-            {reason ? <Text accessibilityLiveRegion="polite">{reason}</Text> : null}
-            {!embedded && !view.quote ? <Button label={t('beatAi.price')} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
-        </> : <Text>{view.record.prompt}</Text>}
+            {op !== 'generate' && regions.length ? <><Text>{sourceHeading}</Text>{regions.map((item, index) => <ChoiceButton key={item.region.id} disabled={locked} label={labels[index]} selected={selectedId === item.region.id} onPress={() => { setSelectedId(item.region.id); setPartChanged(false); }} />)}
+                <Checkbox checked={rights} disabled={locked} accessibilityLabel={rightsText} onChange={setRights}><Text>{rightsText}</Text></Checkbox></> : null}
+            {op === 'targetStems' && regions.length ? <><Text>{t('beatAi.instrument')}</Text><View style={s.instruments}>{AI_INSTRUMENTS.map(value => <ChoiceButton key={value} compact disabled={locked} selected={instrument === value} label={t(`musicTargetStems.instrument.${value}`)} onPress={() => setInstrument(value)} />)}</View></> : null}
+            {/* These two always work on the whole recording, so a cycle length here would be wrong. */}
+            {separates ? null : <Text variant="footnote" tone="secondary">{t('beatAi.cycle', { bars: (doc.cycle.end - doc.cycle.start) / 3840, seconds: ((doc.cycle.end - doc.cycle.start) * 60 / doc.tempo.bpm / 960).toFixed(1) })}</Text>}
+            {partChanged ? <Text accessibilityRole="alert">{t('beatAi.partChanged')}</Text> : null}
+            {reason && reason !== sourceHeading ? <Text accessibilityLiveRegion="polite">{reason}</Text> : null}
+            {/* Inline, the price button sits in the text field. Actions without a text field need their own. */}
+            {(!embedded || !promptNeeded) && !view.quote ? <Button testID="music-ai-price" label={t('beatAi.price')} loading={view.pricing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
+        </> : <Text>{recordName(view.record)}</Text>}
         {draftError ? <Text>{t('beatAi.error')}</Text> : null}
         {consentError ? <Text accessibilityRole="alert">{consentError}</Text> : null}
-        <RequestControls request={request} view={view} elapsed={view.elapsed} offline={view.offline} disabled={disabled} />
+        <RequestControls request={request} view={view} elapsed={view.elapsed} offline={view.offline} disabled={disabled || outdated}
+            subject={selected && !view.record ? requestName(op, labels[regions.indexOf(selected)], instrument) : undefined} />
         {!embedded ? <Button label={t('beatAi.close')} disabled={view.busy} onPress={onClose} /> : null}
     </>;
     return embedded ? <View testID={`music-ai-${op}-composer`} style={s.composer}>{content}</View>
@@ -95,5 +111,6 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
 const styles = themedStyles(p => ({
     composer: { gap: ds.space.xs, borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle,
         backgroundColor: p.bgElevated1, padding: ds.space.sm },
+    instruments: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.xs },
     options: { flexDirection: 'row', gap: ds.space.xs, paddingRight: ds.space.sm },
 }));
