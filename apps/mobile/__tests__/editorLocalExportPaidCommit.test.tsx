@@ -25,6 +25,7 @@ jest.mock('expo-media-library', () => ({ Asset: { create: (...args: unknown[]) =
 
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
+import { requestPermissionsAsync } from 'expo-media-library';
 import { LocalExportSheet } from '../src/components/editor/LocalExportSheet';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
@@ -70,7 +71,7 @@ test('a successful paid local export keeps its artifact and exposes Save and Sha
     expect(onCommit).toHaveBeenCalledWith(5);
     expect(onFinalize).toHaveBeenCalledTimes(1); expect(onCancel).not.toHaveBeenCalled();
     expect(onCommit.mock.invocationCallOrder[0]).toBeLessThan(mockCreateAsset.mock.invocationCallOrder[0]);
-    expect(mockCreateAsset.mock.invocationCallOrder[0]).toBeLessThan(onBeginDelivery.mock.invocationCallOrder[0]);
+    expect(onFinalize.mock.invocationCallOrder[0]).toBeLessThan(mockCreateAsset.mock.invocationCallOrder[0]);
     expect(root.container.queryAll(node => node.children.includes('Saved to your photo library.'))).not.toHaveLength(0);
     expect(labelled('Share export')).toHaveLength(1);
     expect(labelled('Export on this device')).toHaveLength(0);
@@ -94,7 +95,7 @@ test('same-content revision changes retain the render and retry completes automa
         onClose: jest.fn(), onCloud: jest.fn(), onPrepare: jest.fn().mockResolvedValue(5), onCommit, onFinalize, onCancel: jest.fn().mockResolvedValue(true) };
     await act(async () => root.render(<LocalExportSheet {...props} revision={7} />));
     await startLocalExport();
-    expect(mockCreateAsset).toHaveBeenCalledWith(artifact.uri);
+    expect(mockCreateAsset).not.toHaveBeenCalled();
     await act(async () => root.render(<LocalExportSheet {...props} revision={8} />));
     expect(labelled('Try again')).toHaveLength(1);
     expect(mockRelease).not.toHaveBeenCalled();
@@ -135,24 +136,8 @@ test('with automatic Photos delivery off, reserve happens first and Share finali
     expect(labelled('Share export')).toHaveLength(1);
     await press('Share export');
     expect(onBeginDelivery).toHaveBeenCalledTimes(1); expect(onFinalize).toHaveBeenCalledTimes(1);
-    expect(mockNativeShare.mock.invocationCallOrder[0]).toBeLessThan(onBeginDelivery.mock.invocationCallOrder[0]);
     expect(onBeginDelivery.mock.invocationCallOrder[0]).toBeLessThan(onFinalize.mock.invocationCallOrder[0]);
-});
-
-test('canceling the native share sheet refunds instead of finalizing the reserved charge', async () => {
-    mockNativeShare.mockResolvedValue({ ok: true, completed: false });
-    const onBeginDelivery = jest.fn().mockResolvedValue(7), onFinalize = jest.fn().mockResolvedValue(7), onCancel = jest.fn().mockResolvedValue(true);
-    await act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner" projectId={projectId} revision={7}
-        timeline={timeline} canvas={canvas} localMediaUris={{}} onClose={jest.fn()} onCloud={jest.fn()} onPrepare={jest.fn().mockResolvedValue(5)}
-        onCommit={jest.fn().mockResolvedValue(7)} onBeginDelivery={onBeginDelivery} onFinalize={onFinalize} onCancel={onCancel} />));
-    await act(async () => labelled('Save to your photo library automatically')[0].props.onChange({ nativeEvent: { value: false } }));
-    await startLocalExport();
-    await press('Share export');
-    expect(mockNativeShare).toHaveBeenCalledWith(artifact.uri, 'video/mp4');
-    expect(onBeginDelivery).not.toHaveBeenCalled(); expect(onFinalize).not.toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(mockRelease).toHaveBeenCalledTimes(1);
-    expect(labelled('Export on this device')).toHaveLength(1);
+    expect(onFinalize.mock.invocationCallOrder[0]).toBeLessThan(mockNativeShare.mock.invocationCallOrder[0]);
 });
 
 test('a zero-credit export keeps the existing Expo share fallback', async () => {
@@ -221,15 +206,153 @@ test('a Cancel while the file is being finished saves nothing and returns the re
     expect(labelled('Export on this device')).toHaveLength(1); expect(labelled('Share export')).toHaveLength(0);
 });
 
-test('Cancel is gone once saving to Photos has started, and the fee follows the save', async () => {
-    const props = paid(), photo = deferred<unknown>();
-    mockCreateAsset.mockReturnValueOnce(photo.promise);
+test('Cancel is gone once the export is being settled, and Photos gets the file only after that', async () => {
+    const props = paid(), settle = deferred<number | null>(), photo = deferred<unknown>();
+    props.onBeginDelivery.mockReturnValueOnce(settle.promise); mockCreateAsset.mockReturnValueOnce(photo.promise);
     await act(async () => root.render(<LocalExportSheet {...props} />));
     await startLocalExport();
-    expect(mockCreateAsset).toHaveBeenCalledTimes(1);
-    expect(labelled('Cancel')).toHaveLength(0); expect(props.onFinalize).not.toHaveBeenCalled();
+    expect(labelled('Cancel')).toHaveLength(0); expect(mockCreateAsset).not.toHaveBeenCalled();
+    await act(async () => settle.resolve(7));
+    expect(props.onFinalize).toHaveBeenCalledTimes(1); expect(mockCreateAsset).toHaveBeenCalledTimes(1);
     await act(async () => photo.resolve({}));
-    expect(props.onFinalize).toHaveBeenCalledTimes(1); expect(props.onCancel).not.toHaveBeenCalled();
+    expect(shows('Saved to your photo library.')).toBe(true); expect(props.onCancel).not.toHaveBeenCalled();
+});
+
+const shows = (text: string) => root.container.queryAll(node => node.children.includes(text)).length > 0;
+const creditFailed = 'The edit was rendered, but it could not be saved because the manual-edit credit check did not complete. Nothing was exported.';
+const open = async (props: ReturnType<typeof paid>, more: object = {}) => act(async () => root.render(<LocalExportSheet {...props} {...more} />));
+const autoSaveOff = async () => act(async () => labelled('Save to your photo library automatically')[0].props.onChange({ nativeEvent: { value: false } }));
+
+describe('a saved export is always settled first', () => {
+    // The two ways a file leaves the app: Photos (by itself or with the button) and the share sheet.
+    const ways = [
+        ['the automatic save', true, null, mockCreateAsset], ['the Save button', false, 'Save to photo library', mockCreateAsset],
+        ['Share', false, 'Share export', mockNativeShare],
+    ] as const;
+    const deliver = async (props: ReturnType<typeof paid>, auto: boolean, button: string | null) => {
+        await open(props); if (!auto) await autoSaveOff();
+        await startLocalExport(); if (button) await press(button);
+    };
+
+    test.each(ways)('%s: no answer from the server hands nothing over, and Close cancels once', async (_name, auto, button, hand) => {
+        const props = paid(); props.onBeginDelivery.mockRejectedValue(new Error('network'));
+        await deliver(props, auto, button);
+        expect(hand).not.toHaveBeenCalled(); expect(props.onFinalize).not.toHaveBeenCalled();
+        expect(shows(creditFailed)).toBe(true); expect(labelled('Try again')).toHaveLength(1);
+        expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
+        await press('Close');
+        expect(props.onCancel).toHaveBeenCalledTimes(1); expect(props.onClose).toHaveBeenCalledTimes(1);
+        // The sheet stays in the tree. Opened again, it must not still offer the returned export.
+        await open(props, { visible: false }); await open(props);
+        expect(labelled('Save to photo library')).toHaveLength(0); expect(labelled('Share export')).toHaveLength(0);
+        expect(labelled('Try again')).toHaveLength(0); expect(labelled('Export on this device')).toHaveLength(1);
+        expect(mockRelease).toHaveBeenCalledTimes(1);
+        await act(async () => root.unmount()); root = createRoot();
+        expect(props.onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(ways)('%s: Try again settles and then goes on with the same file', async (_name, auto, button, hand) => {
+        const props = paid(); props.onBeginDelivery.mockResolvedValueOnce(null);
+        await deliver(props, auto, button); expect(hand).not.toHaveBeenCalled();
+        await press('Try again');
+        expect(props.onBeginDelivery).toHaveBeenCalledTimes(2); expect(props.onFinalize).toHaveBeenCalledTimes(1);
+        expect(hand).toHaveBeenCalledTimes(1); expect(hand.mock.calls[0][0]).toBe(artifact.uri);
+        expect(mockExportMp4).toHaveBeenCalledTimes(1); expect(shows(creditFailed)).toBe(false);
+    });
+
+    test.each(ways.slice(0, 2))('%s: a save that fails keeps the file, and the next save needs no new settlement', async (_name, auto, button) => {
+        const props = paid(); mockCreateAsset.mockRejectedValueOnce(new Error('full'));
+        await deliver(props, auto, button);
+        expect(shows('The MP4 is ready, but it could not be saved to your photo library. Try again.')).toBe(true);
+        expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
+        await press('Save to photo library');
+        expect(shows('Saved to your photo library.')).toBe(true); expect(mockCreateAsset).toHaveBeenCalledTimes(2);
+        expect(props.onBeginDelivery).toHaveBeenCalledTimes(1); expect(props.onFinalize).toHaveBeenCalledTimes(1);
+        expect(props.onCommit).toHaveBeenCalledTimes(1);
+        await press('Close'); expect(props.onCancel).not.toHaveBeenCalled();
+    });
+
+    test('a refused Photos permission keeps the file until it is allowed', async () => {
+        const props = paid(); jest.mocked(requestPermissionsAsync).mockResolvedValueOnce({ granted: false } as never);
+        await deliver(props, true, null);
+        expect(shows('Allow Veyrnox.ai to add videos to your photo library, then try again.')).toBe(true);
+        expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
+        await press('Save to photo library');
+        expect(mockCreateAsset).toHaveBeenCalledTimes(1); expect(shows('Saved to your photo library.')).toBe(true);
+        expect(props.onBeginDelivery).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['cancelled', { ok: true, completed: false }, 'Sharing did not work. Your file is still here.'],
+        ['failed', { ok: false, code: 'share-failed' }, 'Sharing did not work. Your file is still here.'],
+        ['unavailable', { ok: false, code: 'share-unavailable' }, 'Sharing is not available on this device.'],
+    ])('a %s share keeps the file, and the next share needs no new settlement', async (_name, answer, text) => {
+        const props = paid(); mockNativeShare.mockResolvedValueOnce(answer);
+        await deliver(props, false, 'Share export');
+        expect(shows(text)).toBe(true); expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
+        await press('Share export');
+        expect(mockNativeShare).toHaveBeenCalledTimes(2); expect(shows(text)).toBe(false);
+        expect(props.onBeginDelivery).toHaveBeenCalledTimes(1); expect(props.onFinalize).toHaveBeenCalledTimes(1);
+        await press('Close'); expect(props.onCancel).not.toHaveBeenCalled();
+    });
+
+    test('once delivery has begun, only the missing last step is asked again, and Close does not cancel', async () => {
+        const props = paid(); props.onFinalize.mockRejectedValueOnce(new Error('network'));
+        await deliver(props, true, null);
+        expect(mockCreateAsset).not.toHaveBeenCalled(); expect(shows(creditFailed)).toBe(true);
+        await press('Close'); expect(props.onCancel).not.toHaveBeenCalled();
+        await press('Try again');
+        expect(props.onBeginDelivery).toHaveBeenCalledTimes(1); expect(props.onFinalize).toHaveBeenCalledTimes(2);
+        expect(mockCreateAsset).toHaveBeenCalledTimes(1);
+    });
+
+    test('a server revision that differs from the edit count does not remove the file before Photos has it', async () => {
+        const props = { ...paid(), revision: 2 }; mockCreateAsset.mockRejectedValueOnce(new Error('full'));
+        await deliver(props, true, null);
+        expect(mockRelease).not.toHaveBeenCalled(); expect(labelled('Save to photo library')).toHaveLength(1);
+    });
+
+    const changed = { timeline: { ...(timeline as object), background: '#ffffff' } as never, revision: 8 };
+    test('a project change after the export was settled keeps the file until the sheet closes, with no cancel', async () => {
+        const props = paid(); mockCreateAsset.mockRejectedValueOnce(new Error('full'));
+        await deliver(props, true, null);
+        await open(props, changed);
+        expect(mockRelease).not.toHaveBeenCalled(); expect(labelled('Save to photo library')).toHaveLength(1);
+        await open(props, { ...changed, visible: false });
+        expect(mockRelease).toHaveBeenCalledTimes(1); expect(props.onCancel).not.toHaveBeenCalled();
+        await open(props, changed); expect(labelled('Export on this device')).toHaveLength(1);
+    });
+    test('a project change while the server is asked keeps the file, and the answer decides', async () => {
+        const props = paid(), settle = deferred<number | null>(); props.onBeginDelivery.mockReturnValueOnce(settle.promise);
+        await deliver(props, true, null); await open(props, changed);
+        expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
+        await act(async () => settle.resolve(7));
+        expect(mockCreateAsset).toHaveBeenCalledTimes(1); expect(props.onCancel).not.toHaveBeenCalled();
+    });
+    test('a project change before anything was handed over still cancels once and drops the file', async () => {
+        const props = paid(); await deliver(props, false, null); await open(props, changed);
+        expect(props.onCancel).toHaveBeenCalledTimes(1); expect(mockRelease).toHaveBeenCalledTimes(1);
+        expect(labelled('Export on this device')).toHaveLength(1);
+    });
+
+    test('leaving the screen while the server is asked hands nothing over; after the answer nothing is cancelled', async () => {
+        const props = paid(), settle = deferred<number | null>(); props.onBeginDelivery.mockReturnValueOnce(settle.promise);
+        await deliver(props, true, null);
+        await act(async () => root.unmount()); root = createRoot();
+        await act(async () => settle.resolve(7));
+        expect(mockCreateAsset).not.toHaveBeenCalled(); expect(props.onCancel).toHaveBeenCalledTimes(1);
+        const later = paid(); await deliver(later, true, null);
+        await act(async () => root.unmount()); root = createRoot();
+        expect(later.onCancel).not.toHaveBeenCalled();
+    });
+
+    test('a finished file that was not handed over is dropped with its fee on Close', async () => {
+        const props = paid(); await deliver(props, false, null);
+        expect(labelled('Save to photo library')).toHaveLength(1);
+        await press('Close'); expect(props.onCancel).toHaveBeenCalledTimes(1);
+        await open(props, { visible: false }); await open(props);
+        expect(labelled('Save to photo library')).toHaveLength(0); expect(labelled('Share export')).toHaveLength(0);
+    });
 });
 
 describe('the screen stays on only while the export works', () => {

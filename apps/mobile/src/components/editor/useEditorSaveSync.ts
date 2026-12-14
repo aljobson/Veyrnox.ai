@@ -45,7 +45,8 @@ export function useEditorSaveSync(options: Options) {
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
         let draftState = { identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' };
-        let saveRun: Promise<SaveOutcome> | null = null;
+        // paidEnded: the last reservation is gone, so nothing can be settled until the next paid action.
+        let saveRun: Promise<SaveOutcome> | null = null, paidCancel: Promise<boolean> | null = null, paidEnded = false;
         const timers: Partial<Record<'auto' | 'retry' | 'draft' | 'watch', ReturnType<typeof setTimeout>>> = {};
         const o = () => latest.current;
         const live = () => mounted && !stopped && owner === getCacheUser() && session.current();
@@ -178,11 +179,6 @@ export function useEditorSaveSync(options: Options) {
                 return saveRun.then(() => pending || imports > 0
                     ? { committed: false, clean: false, revision: null, credits: null }
                     : runSave(expectedCredits));
-            }
-            if (expectedCredits !== undefined && paidDelivery) {
-                return Promise.resolve(paidDelivery.expectedCredits === expectedCredits
-                    ? { committed: true, clean: !o().dirtyRef.current, revision: o().revisionRef.current, credits: expectedCredits }
-                    : { committed: false, clean: false, revision: null, credits: null });
             }
             if (expectedCredits !== undefined && paidReconcile) {
                 const op = paidReconcile;
@@ -505,41 +501,58 @@ export function useEditorSaveSync(options: Options) {
                 { text: t('editor.leave'), style: 'destructive', onPress: () => resolve(live()) },
             ], { cancelable: true, onDismiss: () => resolve(false) }));
         }
+        const paidCode = (error: unknown) => error instanceof ApiError ? error.code.toLowerCase() : '';
+        function endPaid(op: Save) { if (paidDelivery === op) { paidDelivery = null; paidEnded = true; } }
+        // True when the reservation is gone. False when the server had already settled it: that is a finished export, not a refund.
+        async function cancelReservation(op: Save) {
+            try { await cancelManualEditorCommit(o().api, o().projectId, op.key); endPaid(op); return true; }
+            catch (error) {
+                if (!['already_committed', 'delivery_already_acknowledged'].includes(paidCode(error))) throw error;
+                endPaid(op); return false;
+            }
+        }
+        function cancelPaid(): Promise<boolean> {
+            if (!live()) return Promise.resolve(false);
+            if (paidCancel) return paidCancel;
+            if (!paidDelivery) return Promise.resolve(true);
+            const run = cancelReservation(paidDelivery).finally(() => { if (paidCancel === run) paidCancel = null; });
+            paidCancel = run; return run;
+        }
+        async function savePaid(credits: number): Promise<PaidSaveResult> {
+            // An earlier one can still be open, when its cancel is on its way or never got an answer. Close it first,
+            // so that each paid action has its own reservation and its own price.
+            if (paidDelivery || paidCancel) {
+                try { await cancelPaid(); }
+                catch (error) { failureCode = paidCode(error) || null; return { committed: false, revision: null, credits: null }; }
+            }
+            paidEnded = false;
+            const { committed, revision, credits: charged } = await runSave(credits);
+            return { committed, revision, credits: charged };
+        }
         return {
-            live, changed, loaded, beginImport, flushDraft, save: () => runSave().then(result => result.clean),
-            savePaid: (credits: number): Promise<PaidSaveResult> => runSave(credits).then(({ committed, revision, credits: charged }) => ({ committed, revision, credits: charged })),
+            live, changed, loaded, beginImport, flushDraft, save: () => runSave().then(result => result.clean), savePaid, cancelPaid,
             beginPaidDelivery: async (): Promise<number | null> => {
                 const op = paidDelivery;
                 if (!live()) return null;
-                if (!op) return o().revisionRef.current;
+                if (!op) return paidEnded ? null : o().revisionRef.current;
                 try { return await beginManualEditorDelivery(o().api, o().projectId, op.key); }
                 catch (error) {
-                    if (error instanceof ApiError && ['commit_canceled', 'commit_not_found'].includes(error.code.toLowerCase()) && paidDelivery === op)
-                        paidDelivery = null;
+                    if (['commit_canceled', 'commit_not_found'].includes(paidCode(error))) endPaid(op);
                     throw error;
                 }
             },
             finalizePaid: async (): Promise<number | null> => {
                 const op = paidDelivery;
                 if (!live()) return null;
-                if (!op) return o().revisionRef.current;
+                if (!op) return paidEnded ? null : o().revisionRef.current;
                 try {
                     const revision = await finalizeManualEditorCommit(o().api, o().projectId, op.key);
                     if (paidDelivery === op) paidDelivery = null;
                     return revision;
                 } catch (error) {
-                    if (error instanceof ApiError && ['commit_canceled', 'commit_not_found'].includes(error.code.toLowerCase()) && paidDelivery === op)
-                        paidDelivery = null;
+                    if (['commit_canceled', 'commit_not_found'].includes(paidCode(error))) endPaid(op);
                     throw error;
                 }
-            },
-            cancelPaid: async (): Promise<boolean> => {
-                const op = paidDelivery;
-                if (!live()) return false;
-                if (!op) return true;
-                await cancelManualEditorCommit(o().api, o().projectId, op.key);
-                if (paidDelivery === op) paidDelivery = null;
-                return true;
             },
             quotePaid: () => {
                 const document = o().documentRef.current;

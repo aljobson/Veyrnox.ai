@@ -441,3 +441,59 @@ test.each([false, true])('Keep a copy removes the draft after copying without an
     expect(removeDraft).toHaveBeenCalledTimes(1); expect(stored).toBeNull();
     expect(mockCopy).toHaveBeenCalledWith(copyId);
 });
+
+describe('a paid export the server has already settled', () => {
+    const answers = (reply: Partial<Record<'PATCH' | 'POST' | 'DELETE', () => unknown>>) => {
+        const base = mockRequest.getMockImplementation()!;
+        mockRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+            const own = reply[init?.method as 'PATCH' | 'POST' | 'DELETE'];
+            return own ? own() : base(path, init);
+        });
+    };
+    const refuse = (status: number, code: string) => () => { throw new ApiError(status, code); };
+    const done = () => ({ ok: true, revision: 5 });
+    const reserve = async () => { await open(); await edit('paid edit'); await act(async () => { expect((await session.sync.savePaid(5)).committed).toBe(true); }); };
+    const count = (method: string) => mockRequest.mock.calls.filter(([, init]) => init?.method === method).length;
+
+    test.each(['ALREADY_COMMITTED', 'DELIVERY_ALREADY_ACKNOWLEDGED'])('a cancel answered with %s is settled, not a refund, and the next export is free to start', async code => {
+        answers({ PATCH: refuse(0, 'network'), DELETE: refuse(409, code) });
+        await reserve();
+        await act(async () => { await expect(session.sync.beginPaidDelivery()).rejects.toThrow(); });
+        await act(async () => { expect(await session.sync.cancelPaid()).toBe(false); });
+        await act(async () => { expect(await session.sync.savePaid(0)).toMatchObject({ committed: true, credits: 0 }); });
+        expect(count('DELETE')).toBe(1);
+    });
+    test('an export left open by a lost cancel is closed before the next one, at the new price', async () => {
+        let offline = true;
+        answers({ DELETE: () => offline ? refuse(0, 'network')() : refuse(409, 'ALREADY_COMMITTED')() });
+        await reserve();
+        await act(async () => { await expect(session.sync.cancelPaid()).rejects.toThrow(); });
+        await act(async () => { expect((await session.sync.savePaid(0)).committed).toBe(false); });
+        expect(session.sync.failureCode).toBe('network');
+        offline = false;
+        await act(async () => { expect(await session.sync.savePaid(0)).toMatchObject({ committed: true, credits: 0 }); });
+    });
+    test('an export started while the last cancel is on its way gets a reservation of its own', async () => {
+        const gone = deferred<unknown>(); answers({ DELETE: () => gone.promise, PATCH: done });
+        await reserve();
+        let canceled!: Promise<boolean>, next!: ReturnType<typeof session.sync.savePaid>;
+        await act(async () => { canceled = session.sync.cancelPaid(); next = session.sync.savePaid(5); });
+        await act(async () => { gone.resolve(done()); await canceled; });
+        await act(async () => { expect((await next).committed).toBe(true); });
+        const keys = puts().filter(([, init]) => JSON.parse(init.body).manual_commit).map(([, init]) => init.headers['Idempotency-Key']);
+        expect(new Set(keys).size).toBe(2);
+    });
+    test.each(['COMMIT_CANCELED', 'COMMIT_NOT_FOUND'])('after %s the same export is not treated as settled on a retry', async code => {
+        answers({ PATCH: refuse(409, code), POST: refuse(409, code) });
+        await reserve();
+        await act(async () => { await expect(session.sync.beginPaidDelivery()).rejects.toThrow(); });
+        await act(async () => { expect(await session.sync.beginPaidDelivery()).toBeNull(); expect(await session.sync.finalizePaid()).toBeNull(); });
+    });
+    test('a cancelled reservation cannot be settled afterwards', async () => {
+        answers({ DELETE: done, PATCH: done });
+        await reserve();
+        await act(async () => { expect(await session.sync.cancelPaid()).toBe(true); });
+        await act(async () => { expect(await session.sync.beginPaidDelivery()).toBeNull(); });
+        expect(count('PATCH')).toBe(0);
+    });
+});

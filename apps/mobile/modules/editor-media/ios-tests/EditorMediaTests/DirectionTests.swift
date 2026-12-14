@@ -75,9 +75,14 @@ final class DirectionTests: EditorMediaTestCase {
           "rotation": rotation, "feather": feather, "inverted": false]
         let picture = try render([visual("picture", ["mask": mask])], sources: sources)
         XCTAssertEqual([picture.name(0.3, 0.2), picture.name(0.3, 0.8), picture.name(0.7, 0.2)], ["white", "black", "black"])
-        // A turned mask has its right end lower, as on the website.
-        XCTAssertEqual(picture.name(0.43, 0.275), rotation == 0 && feather == 0 ? "white" : rotation == 0 ? picture.name(0.43, 0.275) : "white")
-        XCTAssertEqual(picture.name(0.43, 0.11), rotation == 0 ? picture.name(0.43, 0.11) : "black")
+        if rotation == 0 && feather > 0 {
+          // Both points are just inside the soft edge: 2.5 and 1.5 pixels from it, with a blur of 2.4 pixels.
+          XCTAssertEqual(Double(picture.pixel(0.43, 0.275).red), 217, accuracy: 20)
+          XCTAssertEqual(Double(picture.pixel(0.43, 0.11).red), 187, accuracy: 20)
+        } else {
+          // A turned mask has its right end lower, as on the website.
+          XCTAssertEqual([picture.name(0.43, 0.275), picture.name(0.43, 0.11)], ["white", rotation == 0 ? "white" : "black"])
+        }
       }
     }
   }
