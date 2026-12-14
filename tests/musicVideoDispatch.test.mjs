@@ -5,6 +5,7 @@ import { runMusicVideoDispatch } from '../lib/musicVideoDispatch.js';
 import { buildRequest, submitTask, parseEndpoint } from '../packages/adapters/crun.js';
 import { SupabaseError } from '../packages/db/supabase-client.js';
 import { sweepCrun } from '../lib/crunSweep.js';
+import { unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', CRUN_ENABLED: 'true', CRUN_API_KEY: 'test' };
 const claim = {
@@ -289,4 +290,17 @@ test('an HTTP 505 refusal sends the shot once and ends the run, even when more s
     assert.deepEqual([records[0].p_outcome, records[0].p_failure_code, records[0].p_provider_job_id],
         ['REJECTED', 'provider_route_unavailable', null]);
     assert.deepEqual(result, { ok: true, submitted: 1, failed: 0 });
+});
+
+test('a 455 or 505 that could describe work holds the shot: one send, no refund', async (t) => {
+    for (const body of [...unclearReplies(455), ...unclearReplies(505)]) {
+        let sent = 0, claims = 0; const records = [];
+        t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json(body, { status: body.code }); });
+        await runMusicVideoDispatch(env, { now: () => 0, rpc: async (name, args) => {
+            if (name === 'claim_music_video_dispatch') { claims += 1; return claims === 1 ? structuredClone(claim) : { ok: false, code: 'EMPTY' }; }
+            if (name === 'record_music_video_dispatch') records.push(args.p_outcome);
+            return { ok: true };
+        } });
+        assert.deepEqual([sent, records], [1, ['UNKNOWN']], JSON.stringify(body));
+    }
 });

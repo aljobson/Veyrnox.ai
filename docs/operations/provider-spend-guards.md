@@ -33,9 +33,10 @@ such a job when it has a spend reservation, whichever supplier holds it
 from being recorded for the same uncertain request.
 
 One 5xx is a refusal, not an uncertain request: Crun HTTP 505 ("Feature
-Disabled") whose reply repeats code 505 and names no task. The job is refunded
-once, is not sent again and does not move to another supplier. Any other HTTP
-505 stays uncertain, and so does a 455 or 505 reply that names a task.
+Disabled") whose reply repeats code 505 and holds nothing else but a text
+(`data` absent or empty). The job is refunded once, is not sent again and does
+not move to another supplier. Any other HTTP 505 stays uncertain, and so does a
+455 or 505 reply that cannot be read or holds any other field or any data.
 
 Each one on the generic submit path writes one Worker log line with
 `"event":"generation.submit_unknown"`:

@@ -273,10 +273,23 @@ function buildSunoSoundsRequest(inputs) {
 
 const safeCode = (value, fallback = 0) => Number.isInteger(value) && value >= 0 && value <= 999 ? value : fallback;
 
-/** True when a CreateTask reply carries a task id in any known place: such a reply may describe running work. */
-function namesTask(body) {
-    const entries = [body, ...(Array.isArray(body?.data) ? body.data : [body?.data])];
-    return body?.data?.id != null || entries.some((entry) => entry?.task_id != null || entry?.taskId != null);
+const ROUTE_REFUSAL_CODES = [455, 505];
+const isEmptyData = (value) => value === undefined || value === null || value === ''
+    || (typeof value === 'object' && Object.keys(value).length === 0);
+const REPLY_FIELDS = {
+    code: () => true,
+    message: (value) => value === null || typeof value === 'string',
+    msg: (value) => value === null || typeof value === 'string',
+    data: isEmptyData,
+};
+
+/**
+ * True when a readable reply holds only a code, a text and no data: the shape Crun documents for an error.
+ * Any other field or any data could describe work that has started, so this names what is safe, not where a task id may be.
+ */
+function describesNoWork(body) {
+    return Boolean(body) && typeof body === 'object' && !Array.isArray(body)
+        && Object.entries(body).every(([field, value]) => Object.hasOwn(REPLY_FIELDS, field) && REPLY_FIELDS[field](value));
 }
 
 /** CreateTask classification contains only allowlisted codes and numeric statuses. */
@@ -284,12 +297,18 @@ export function classifyCreateTaskResponse(httpStatus, body) {
     const status = safeCode(httpStatus);
     const bodyCode = safeCode(body?.code, status);
     const base = { httpStatus: status, bodyCode };
-    // 455 is Crun's documented maintenance answer and 505 its "Feature Disabled". A reply that also names a task
-    // contradicts itself, and a proxy can send HTTP 505 too, so that status counts only when the reply repeats it.
-    if ([455, 505].includes(status === 200 ? bodyCode : status)) {
-        if (namesTask(body)) return { ...base, class: 'unknown', errorCode: 'provider_bad_response' };
-        if (status !== 505 || body?.code === 505) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
+    // 455 is Crun's documented maintenance answer and 505 its "Feature Disabled". Either is a refusal only when the
+    // reply describes no work. A proxy can send HTTP 505 too, so that status counts only when the reply repeats it.
+    const code = status === 200 ? bodyCode : status;
+    const noWork = describesNoWork(body);
+    if (ROUTE_REFUSAL_CODES.includes(code)) {
+        if (noWork && (body.code === code || (code === 455 && body.code === undefined))) {
+            return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
+        }
+        if (status !== 505 || body?.code === 505) return { ...base, class: 'unknown', errorCode: 'provider_bad_response' };
     }
+    // The same codes under another refusal status: that status decides, unless the reply could describe work.
+    if (status < 500 && ROUTE_REFUSAL_CODES.includes(bodyCode) && !noWork) return { ...base, class: 'unknown', errorCode: 'provider_bad_response' };
     // A known non-200 HTTP status is authoritative. A contradictory success
     // code in the body must never turn 401/429 into acceptance or a refund.
     if (status === 408 || status >= 500) return { ...base, class: 'unknown', errorCode: status === 408 ? 'provider_timeout' : 'provider_unreachable' };
@@ -305,7 +324,6 @@ export function classifyCreateTaskResponse(httpStatus, body) {
     }
     // HTTP 200 may carry the documented refusal code. For other compatible
     // responses, a matching body code corroborates the HTTP classification.
-    const code = status === 200 ? bodyCode : status;
     if (code === 422) return { ...base, class: 'rejected', errorCode: 'provider_input_rejected' };
     if (code === 451) return { ...base, class: 'rejected', errorCode: 'provider_moderation' };
     if ([401, 402, 403].includes(code)) return { ...base, class: 'account', errorCode: code === 402 ? 'provider_payment_required' : 'provider_auth_failed' };

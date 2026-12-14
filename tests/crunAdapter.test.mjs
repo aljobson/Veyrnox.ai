@@ -5,6 +5,7 @@ import { parseEndpoint, endpointKind, buildRequest, submitTask, interpretTask,
   classifyCreateTaskResponse, classifyTaskInfoResponse, sanitizeCrunFailure } from '../packages/adapters/crun.js';
 import { SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/sourcePromptRecords.js';
 import { validateInputs } from '../lib/generationInputValidation.js';
+import { cleanReplies, unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const job = (over = {}) => ({ job_id: 'job_1', provider_endpoint: 'crun:google/veo3-1-lite-t2v', inputs: { prompt: 'a city at dusk' }, ...over });
 const reply = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -440,27 +441,51 @@ test('Suno absent or malformed optional metadata never changes success decisions
   assert.deepEqual(interpretTask({ data: { status: 'pending', suno_data: [] } }, 'audio'), { ok: true, state: 'pending' });
 });
 
-test('a 455 or 505 reply that names a task in any form is unknown, never a refusal', async (t) => {
-  const named = [{ data: { task_id: 'task-a' } }, { data: { task_id: 7 } }, { data: { taskId: 'task-a' } }, { data: { id: 'task-a' } },
-    { data: [{ task_id: 'task-a' }] }, { data: [{}, { taskId: 'task-a' }] }, { task_id: 'task-a' }, { taskId: 'task-a' }];
+test('a 455 or 505 is a refusal only when the reply holds nothing that could describe work', async (t) => {
   for (const code of [455, 505]) {
     for (const status of [code, 200]) {
-      for (const extra of named) {
-        assert.deepEqual(classifyCreateTaskResponse(status, { code, ...extra }),
-          { httpStatus: status, bodyCode: code, class: 'unknown', errorCode: 'provider_bad_response' }, JSON.stringify([status, code, extra]));
+      const base = { httpStatus: status, bodyCode: code };
+      for (const body of cleanReplies(code)) {
+        assert.deepEqual(classifyCreateTaskResponse(status, body), { ...base, class: 'route', errorCode: 'provider_route_unavailable' }, JSON.stringify([status, body]));
       }
-      // Empty containers name nothing, so the refusal stands.
-      for (const extra of [{}, { data: null }, { data: {} }, { data: [] }, { data: { task_id: null } }, { data: 'vendor text' }]) {
-        assert.equal(classifyCreateTaskResponse(status, { code, ...extra }).class, 'route', JSON.stringify([status, code, extra]));
+      for (const body of unclearReplies(code)) {
+        assert.deepEqual(classifyCreateTaskResponse(status, body), { ...base, class: 'unknown', errorCode: 'provider_bad_response' }, JSON.stringify([status, body]));
       }
     }
   }
   for (const [status, code] of [[505, 505], [455, 455], [200, 505], [200, 455]]) {
-    t.mock.method(globalThis, 'fetch', reply(status, { code, message: 'vendor text', data: { taskId: 'task-a' } }));
-    const answer = await submitTask(job(), { apiKey: 'key' });
-    assert.deepEqual([answer.ok, answer.outcome], [false, 'unknown'], `${status}/${code}`);
-    assert.doesNotMatch(JSON.stringify(answer), /vendor text|task-a/);
+    for (const extra of [{ data: [{ id: 'task-a' }] }, { data: 'task-a' }, { id: 'task-a' }]) {
+      t.mock.method(globalThis, 'fetch', reply(status, { code, message: 'vendor text', ...extra }));
+      const answer = await submitTask(job(), { apiKey: 'key' });
+      assert.deepEqual([answer.ok, answer.outcome], [false, 'unknown'], `${status}/${code}`);
+      assert.doesNotMatch(JSON.stringify(answer), /vendor text|task-a/);
+    }
   }
+});
+
+test('HTTP 455 with an unreadable or contradicting reply is unknown', async (t) => {
+  // A reply without a code says nothing different, so the status decides, as before.
+  assert.equal(classifyCreateTaskResponse(455, { message: 'vendor text' }).class, 'route');
+  for (const body of [null, [], 'text', 7, { code: 200 }, { code: 505 }, { code: '455' }, { code: null }]) {
+    assert.equal(classifyCreateTaskResponse(455, body).class, 'unknown', JSON.stringify(body));
+  }
+  // Cut off in the middle of a task, or a page from something in between.
+  for (const raw of ['{"code":455,"data":{"task_id":"task-a"', '<html>455</html>', '']) {
+    t.mock.method(globalThis, 'fetch', async () => new Response(raw, { status: 455 }));
+    assert.equal((await submitTask(job(), { apiKey: 'key' })).outcome, 'unknown', raw);
+  }
+});
+
+test('code 455 or 505 under another refusal status is unknown when the reply could describe work', () => {
+  for (const status of [400, 401, 404, 422, 429, 451]) {
+    for (const code of [455, 505]) {
+      for (const body of unclearReplies(code)) assert.equal(classifyCreateTaskResponse(status, body).class, 'unknown', JSON.stringify([status, body]));
+    }
+  }
+  // Nothing in the reply: the HTTP status decides, as before.
+  assert.equal(classifyCreateTaskResponse(422, { code: 505 }).class, 'rejected');
+  assert.equal(classifyCreateTaskResponse(401, { code: 505 }).class, 'account');
+  assert.equal(classifyCreateTaskResponse(429, { code: 455, data: null }).class, 'deferred');
 });
 
 test('sound effects and pictures follow the same 505 rule, with one request for each order', async (t) => {
@@ -470,6 +495,7 @@ test('sound effects and pictures follow the same 505 rule, with one request for 
     for (const [next, outcome] of [
       [reply(505, { code: 505, message: 'vendor text' }), 'rejected'],
       [reply(505, { code: 505, data: { task_id: 'task-a' } }), 'unknown'],
+      [reply(505, { code: 505, data: [{ id: 'task-a' }] }), 'unknown'],
       [async () => new Response('<html>505</html>', { status: 505 }), 'unknown'],
     ]) {
       answer = next; sent = 0;
@@ -480,7 +506,7 @@ test('sound effects and pictures follow the same 505 rule, with one request for 
   }
 });
 
-test('HTTP 505 is a route refusal only when the reply itself says 505 and names no task', async (t) => {
+test('HTTP 505 is a route refusal only when the reply itself says 505', async (t) => {
   const refusal = { httpStatus: 505, bodyCode: 505, class: 'route', errorCode: 'provider_route_unavailable' };
   assert.deepEqual(classifyCreateTaskResponse(505, { code: 505, message: 'vendor text' }), refusal);
   assert.deepEqual(classifyCreateTaskResponse(505, { code: 505, data: null }), refusal);

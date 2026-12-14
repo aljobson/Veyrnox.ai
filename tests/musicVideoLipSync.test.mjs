@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runMusicVideoLipSync, reapStagedLipSyncAudio } from '../lib/musicVideoLipSync.js';
+import { cleanReplies, unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const env = {
   SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', FAL_KEY: 'key',
@@ -319,18 +320,19 @@ async function realCrunRun(t, status, body) {
 }
 
 test('a Crun 505 refunds the finishing line once and never moves to fal', async (t) => {
-  for (const status of [505, 200]) {
-    const out = await realCrunRun(t, status, { code: 505, message: 'vendor text' });
-    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 1], String(status));
+  for (const [status, body] of [505, 200].flatMap(status => cleanReplies(505).map(body => [status, body]))) {
+    const out = await realCrunRun(t, status, body);
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 1], JSON.stringify([status, body]));
     assert.deepEqual(out.records, [{ p_job_id: job, p_attempt_token: token, p_outcome: 'REJECTED',
       p_provider_job_id: null, p_failure_code: 'provider_route_unavailable', p_supplier: 'crun' }]);
     assert.deepEqual(out.result, { settled: { ok: true }, started: 1, failed: 1 });
   }
 });
 
-test('an unclear 505 or a 455 that names a task is held: no refund, no fal', async (t) => {
-  for (const [status, body] of [[505, '<html>505</html>'], [505, { code: 200 }], [505, { code: 505, data: { task_id: 'task-a' } }],
-    [200, { code: 505, data: { taskId: 'task-a' } }], [455, { code: 455, task_id: 'task-a' }]]) {
+test('an unclear 455 or 505 is held: one Crun call, no refund, no fal', async (t) => {
+  const unclear = [455, 505].flatMap(code => [code, 200].flatMap(status => unclearReplies(code).map(body => [status, body])));
+  for (const [status, body] of [...unclear, [505, '<html>505</html>'], [505, { code: 200 }], [455, '<html>455</html>'], [455, { code: 200 }],
+    [422, { code: 505, data: [{ id: 'task-a' }] }]]) {
     const out = await realCrunRun(t, status, body);
     assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 0, 0], JSON.stringify([status, body]));
     assert.deepEqual(out.records.map(r => r.p_outcome), ['UNKNOWN']);
@@ -338,9 +340,9 @@ test('an unclear 505 or a 455 that names a task is held: no refund, no fal', asy
 });
 
 test('a Crun 455 (maintenance) or 422 (input) still falls back to fal', async (t) => {
-  for (const code of [455, 422]) {
-    const out = await realCrunRun(t, code, { code, message: 'vendor text' });
-    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 1, 1], String(code));
+  for (const [status, body] of [[422, { code: 422, message: 'vendor text' }], ...cleanReplies(455).flatMap(body => [[455, body], [200, body]])]) {
+    const out = await realCrunRun(t, status, body);
+    assert.deepEqual([out.crunCalls, out.falCalls, out.deleted], [1, 1, 1], JSON.stringify([status, body]));
     assert.deepEqual(out.records.map(r => [r.p_outcome, r.p_provider_job_id]), [['ACCEPTED', 'fal-request']]);
   }
 });

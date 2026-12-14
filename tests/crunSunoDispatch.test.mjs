@@ -6,6 +6,7 @@ import { crunDeferredRetrySeconds, runCrunDispatchAttempt, runCrunDispatch, vali
 import { sweepCrunSunoMusic, SUNO_PENDING_ALERT_MINUTES } from '../lib/crunSunoSweep.js';
 import { paceCrunTaskInfo, resetCrunPollPacer } from '../lib/crunPollPacer.js';
 import { providerFor } from '../packages/provider-sdk/registry.js';
+import { unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const cfg = { supabaseUrl: 'https://db.test', serviceRoleKey: 'service' };
@@ -489,4 +490,22 @@ test('an HTTP 505 refusal sends the song once and ends the run, even when its br
   });
   assert.deepEqual([sent, claims, records.length], [1, 1, 1]);
   assert.deepEqual([records[0].p_outcome, records[0].p_failure_code], ['REJECTED', 'provider_route_unavailable']);
+});
+
+test('a 455 or 505 that could describe work holds the song: one send, no refund, no closed route', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const body of [...unclearReplies(455), ...unclearReplies(505)]) {
+    let sent = 0, claims = 0; const records = [], names = [];
+    t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json(body, { status: body.code }); });
+    await runCrunDispatch({ CRUN_ENABLED: 'true', CRUN_API_KEY: 'key', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service' }, {
+      now: () => 0, rpc: async (name, args) => {
+        names.push(name);
+        if (name === 'claim_crun_dispatch') { claims += 1; return claims === 1 ? claim() : { ok: false, code: 'EMPTY' }; }
+        if (name === 'record_crun_dispatch') records.push(args.p_outcome);
+        return { ok: true };
+      },
+    });
+    assert.deepEqual([sent, records], [1, ['UNKNOWN']], JSON.stringify(body));
+    assert.equal(names.includes('trip_crun_endpoint_routes'), false);
+  }
 });
