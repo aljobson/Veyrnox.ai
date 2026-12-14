@@ -166,7 +166,7 @@ const pick = (tl, which) => (which === 'last' ? lastOf(tl, 'video') : firstOf(tl
 export function stubModel(request, tl) {
     const text = request.instruction.toLowerCase();
     let m;
-    if ((m = text.match(/^split (?:the )?(first|last) (?:video )?clip at (\d+(?:\.\d+)?) ?(?:s|sec|seconds)$/))) {
+    if ((m = text.match(/^split (?:the )?(first|last) (?:video )?clip at (\d+(?:\.\d+)?) ?(?:s|secs?|seconds?)$/))) {
         const clip = pick(tl, m[1]);
         return { commands: clip ? [{ op: 'split', kind: 'video', id: clip.id, frame: Math.round(Number(m[2]) * FPS) + clip.start }] : [] };
     }

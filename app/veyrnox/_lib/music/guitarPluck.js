@@ -4,7 +4,9 @@ import { midiToFrequency } from '../../../../lib/musicInstruments.js';
 // cannot do this: each trip round such a loop waits at least one block of 128 samples, so notes came out too low, and its
 // tone filter added a little level on each trip, so notes grew instead of fading.
 export const GUITAR_SECONDS = 2.6;
-const FADE_SECONDS = 0.4, LEVEL = 0.5, KEPT = 64, SILENT = 0.0001;
+/** How many finished notes one player keeps. The export's memory estimate counts them. */
+export const KEPT_NOTES = 64;
+const FADE_SECONDS = 0.4, LEVEL = 0.4, DRIVEN = 0.6, SILENT = 0.0001;
 
 /** The loop for one string: whole samples of delay, then a blend of two neighbours (tone loss), then an all-pass that tunes the rest. */
 function stringLoop(frequency, preset, sampleRate) {
@@ -81,7 +83,7 @@ function guitarBuffer(context, preset, note) {
     const samples = guitarSamples(preset, note, context.sampleRate);
     buffer = context.createBuffer(1, samples.length, context.sampleRate);
     buffer.getChannelData(0).set(samples);
-    if (kept.size >= KEPT) kept.delete(kept.keys().next().value);
+    if (kept.size >= KEPT_NOTES) kept.delete(kept.keys().next().value);
   }
   kept.set(key, buffer);
   return buffer;
@@ -91,8 +93,9 @@ function guitarBuffer(context, preset, note) {
 export function guitarVoice(nodes, out, preset, note, at, vel, context = nodes) {
   const source = nodes.createBufferSource(), gain = nodes.createGain();
   source.buffer = guitarBuffer(context, preset, note);
-  // A driven string stays near its top level for longer, so it starts lower to sound as loud as the others.
-  gain.gain.value = LEVEL * (1 - preset.drive / 2) * vel;
+  // At full strength six strummed strings stay below full level behind the output limiter. A driven string stays near its
+  // top level for longer, so it starts lower to sound as loud as the others.
+  gain.gain.value = LEVEL * (preset.drive > 0 ? DRIVEN : 1) * vel;
   source.connect(gain).connect(out);
   source.start(at);
 }

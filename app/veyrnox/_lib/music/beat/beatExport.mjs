@@ -1,6 +1,6 @@
 import { hasMixer, mixTailSeconds } from './beatMixRules.mjs';
 import { exportSize } from './beatSequence.mjs';
-import { AUDIO_RATE, estimateExport, pcmBytes, usedAssets, MB } from './beatAudioRules.mjs';
+import { AUDIO_RATE, estimateExport, pcmBytes, reversedAssets, usedAssets, MB } from './beatAudioRules.mjs';
 import { trackContributes, eventsAtStep } from './beatEvents.mjs';
 import { midiNoteOnsInWindow } from './beatMidiWindow.mjs';
 import { voiceTiming } from './beatVoiceTiming.mjs';
@@ -61,8 +61,9 @@ export function planExport(doc, { range = 'song', output = 'mix', bitDepth = 16,
   catch (error) { throw phone ? Object.assign(new Error(PHONE_EXPORT_MESSAGE), { displayCode: 'recovery-r51' }) : error; }
   // Seeded procedural renders coexist with any warm live-cache sound buffers.
   // Reserve both directions conservatively, even when that cache is cold.
+  const reversedIds = reversedAssets(doc);
   retainedAndDecode += usedAssets(doc).reduce((bytes, id) => bytes + (doc.assets[id].source === 'sound' ? pcmBytes(doc.assets[id])
-    * (doc.tracks.some(t => t.regions.some(r => r.assetId === id && r.reverse)) ? 2 : 1) : 0), 0);
+    * (reversedIds.has(id) ? 2 : 1) : 0), 0);
   for (const chunk of chunks) if (retainedAndDecode + outputBytes + chunk.contextFrames * 8 > (phone ? 300 : 600) * MB) {
     throw Object.assign(new Error(phone ? PHONE_EXPORT_MESSAGE : 'This song uses too much audio to export. Shorten it or remove some sounds.'), { displayCode: phone ? 'recovery-r51' : 'too-much-audio' });
   }
