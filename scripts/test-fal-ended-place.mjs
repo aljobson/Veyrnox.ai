@@ -27,6 +27,11 @@ const log = () => q("SELECT kind,actor,job_id,old_values,new_values,reason FROM 
 const daily = () => one('SELECT count(*)::int AS jobs,sum(cost_microusd)::int AS cost FROM public.fal_capacity_reservations WHERE admission_day=(now() AT TIME ZONE \'UTC\')::date');
 const recover = () => q("UPDATE public.fal_dispatch SET recovery_checked_at=NULL").then(() => val('SELECT public.recover_fal_dispatch(25)'));
 const request = () => `fal-${randomUUID()}`;
+/** A guide block with its placeholders filled in, as staff do; NULL replaces the quotes too. */
+const filled = async (name, values) => Object.entries(values).reduce((sql, [k, v]) => {
+    assert.ok(sql.includes(`'<${k}>'`), `${name} has no placeholder ${k}`);
+    return sql.replaceAll(`'<${k}>'`, v === null ? 'NULL' : `'${v}'`);
+}, await guideSql(name));
 async function apply(sql) { const c = await connect(); try { await c.query(sql); } finally { await c.end(); } }
 async function plant(sql, args) {
     const c = await connect();
@@ -322,9 +327,54 @@ try {
         const bare = done; await q('DELETE FROM public.fal_capacity_reservations WHERE job_id=$1', [bare.id]);
         assert.deepEqual(await counts(), [6, 4, base[2] + 1, base[3] + 1]);
         assert.equal((await list()).has(bare.id), false); await refuse('NO_HELD_PLACE', bare.id, request());
-        assert.equal((await one((await guideSql('fal-place-free')).replace('<job uuid>', unknown.id).replace('<fal request id>', request()).replace('<work name>', 'Alex'))).answer.ok, true);
+        assert.equal((await one(await filled('fal-place-free', { 'job uuid': unknown.id, 'fal request id': request(), outcome: 'completed', 'work name': 'Alex' }))).answer.ok, true);
         assert.equal(await normal(), 1); assert.deepEqual([...(await list()).keys()].sort(), [plain.id, fresh.id].sort());
         await q("DELETE FROM public.fal_capacity_reservations WHERE job_id IS NULL"); await q('DELETE FROM public.fal_dispatch WHERE job_id=$1', [bare.id]);
+    });
+    await check('guide: a placeholder left in changes nothing, and the saved record shows what staff wrote', async () => {
+        const u = await user(), f = await lost(u), g = await lost(u), mistake = await lost(u), id = request();
+        const good = { 'job uuid': f.id, 'fal request id': id, outcome: 'failed', 'work name': 'Alex' };
+        const saved = async (job) => (await q(await filled('fal-place-record', { 'job uuid': job })))
+            .map((r) => [r.work_name, r.outcome, r.request_id, r.send_state, r.release_reason, r.place_is_free]);
+        await unchanged(f.id, async () => {
+            await assert.rejects(q(await guideSql('fal-place-free')), (e) => e.code === '22P02');
+            for (const [k, code] of Object.entries({ 'job uuid': null, 'fal request id': 'INVALID_REQUEST_ID', outcome: 'INVALID_OUTCOME', 'work name': 'INVALID_STAFF' })) {
+                const { [k]: _, ...rest } = good, sql = await filled('fal-place-free', rest);
+                if (code) assert.deepEqual((await one(sql)).answer, { ok: false, code }); else await assert.rejects(q(sql), (e) => e.code === '22P02');
+            }
+            for (const wrong of [{ 'fal request id': null }, { 'fal request id': 'NULL', outcome: 'never_ran' }]) {
+                assert.equal((await one(await filled('fal-place-free', { ...good, ...wrong }))).answer.code, 'INVALID_REQUEST_ID');
+            }
+            assert.deepEqual(await saved(f.id), []);
+        });
+        assert.equal((await one(await filled('fal-place-free', good))).answer.ok, true);
+        assert.deepEqual(await saved(f.id), [['Alex', 'failed', id, 'ACCEPTED', 'STAFF_CONFIRMED_ENDED', true]]);
+        assert.equal((await one(await filled('fal-place-free', { ...good, 'job uuid': g.id, 'fal request id': null, outcome: 'never_ran' }))).answer.ok, true);
+        assert.deepEqual(await saved(g.id), [['Alex', 'never_ran', '(none)', 'REJECTED', 'REJECTED', true]]);
+        await free(mistake.id, 'NULL'); // the mistake that the guide warns about can be seen in the record
+        assert.deepEqual(await saved(mistake.id), [['Alex', 'completed', 'NULL', 'ACCEPTED', 'STAFF_CONFIRMED_ENDED', true]]);
+    });
+    await check('guide: the send time is in UTC, and a request id of another job is seen before and after', async () => {
+        const u = await user(), mine = await lost(u), other = await running(u), late = await lost(u), id = request();
+        await q("UPDATE public.fal_dispatch SET started_at='2026-07-01 12:34:56+00' WHERE job_id=$1", [mine.id]);
+        const c = await connect();
+        try {
+            await c.query("SET TIME ZONE 'Asia/Tokyo'");
+            const row = (await c.query(await guideSql('fal-place-list'))).rows.find((r) => r.job_id === mine.id);
+            assert.equal(row.sent_at, '2026-07-01 12:34:56 UTC');
+        } finally { await c.end(); }
+        const ask = async (job, req) => { const r = await one(await filled('fal-place-request', { 'job uuid': job, 'fal request id': req })); return [r.answer.split(':')[0], r.other_jobs]; };
+        assert.deepEqual(await ask(mine.id, id), ['ok', null]); assert.deepEqual(await ask(other.id, other.request), ['ok', null]);
+        assert.deepEqual(await ask(mine.id, other.request), ['stop', [other.id]]);
+        for (const no of ['NULL', 'none', mine.id, mine.id.toUpperCase(), `${id} `, '<fal request id>']) assert.equal((await one(await filled('fal-place-request', { 'job uuid': mine.id, 'fal request id': no }))).answer, 'stop: this is not a fal request id', no);
+        await assert.rejects(q(await guideSql('fal-place-request')), (e) => e.code === '22P02');
+        const step = await sounds(u); await plant('UPDATE public.jobs SET provider_job_id=$2 WHERE id=$1', [step, `${id}-c`]); // a job of another supplier
+        assert.deepEqual(await ask(mine.id, `${id}-c`), ['stop', [step]]);
+        const twice = async () => (await q(await guideSql('fal-place-duplicates'))).map((r) => [r.request_id, Number(r.jobs), r.job_ids.sort()]);
+        assert.equal((await free(mine.id, id)).ok, true); assert.deepEqual(await twice(), []);
+        await plant("UPDATE public.fal_dispatch SET state='ACCEPTED',provider_job_id=$2 WHERE job_id=$1", [late.id, id]);
+        assert.deepEqual(await twice(), [[id, 2, [mine.id, late.id].sort()]]);
+        await plant("UPDATE public.fal_dispatch SET state='UNKNOWN',provider_job_id=NULL WHERE job_id=$1", [late.id]);
     });
     await check('8 the undo after use keeps the freed places, the reasons and the log; then it installs again', async () => {
         const u = await user(), used = await lost(u), auto = await failed(u); await free(used.id, request()); await callback(auto.request); await normal();
