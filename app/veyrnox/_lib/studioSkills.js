@@ -324,6 +324,15 @@ export function parseStudioDrafts(text, models) {
 // whole. A lone beginning of the opening line ("```stu") is hidden too, so nothing raw flashes past while a reply is written.
 const BLOCK = /```studio(?![\w-])([\s\S]*?)(?:(?=\n```[\w+#-]+[ \t]*\r?\n)|```|$)/g;
 const OPENING = /(?:^|\n)```s(?:t(?:u(?:di?)?)?)?$/;
+// One to three backticks alone on the last line: while a reply arrives nobody can tell yet whether they open a Studio block.
+const LONE_MARKS = /(?:^|\n)[ \t]*`{1,3}$/;
+const CODE_FENCE = /^\s*```\s*[A-Za-z0-9_+.-]{0,20}\s*$/gm; // the same line that starts or ends a code block in lib/chatMarkdown.js
+
+/** The place where an arriving reply ends in the beginning of a block, or null. Marks that end a code block stay. */
+function arrivingMarks(rest) {
+  const lone = LONE_MARKS.exec(rest);
+  return lone && (rest.slice(0, lone.index).match(CODE_FENCE)?.length ?? 0) % 2 === 0 ? lone : null;
+}
 
 function draftIn(body) {
   try {
@@ -349,11 +358,12 @@ function wordsIn(body) {
 /**
  * The words of a reply without its Studio blocks: the card under the reply stands for them (the phone's `withoutDrafts`). Only the
  * place of a removed block is tidied; all other text, code blocks included, stays exactly as written. A block that is cut or broken
- * can have no card, so once the reply is finished its words are shown in its place.
+ * can have no card, so once the reply is finished its words are shown in its place. With `models`, the same goes for the prompt of a
+ * whole block that gets no card, for example because its model is not for sale.
  */
-export function withoutStudioBlocks(text, finished = false) {
+export function withoutStudioBlocks(text, finished = false, models = null) {
   if (typeof text !== 'string') return '';
-  if (!text.includes('```s')) return text;
+  if (!text.includes('```s') && (finished || !LONE_MARKS.test(text))) return text;
   let out = '';
   let from = 0;
   const add = (part) => { if (part.trim()) out = out ? `${out.trimEnd()}\n\n${part}` : part; };
@@ -367,26 +377,23 @@ export function withoutStudioBlocks(text, finished = false) {
   for (const match of text.matchAll(BLOCK)) {
     const end = match.index + match[0].length;
     const cut = end === text.length && !match[0].slice('```studio'.length).endsWith('```');
-    remove(match.index, end, finished && (cut || !draftIn(match[1])) ? wordsIn(match[1]) : '');
+    remove(match.index, end, !finished ? '' : cut || !draftIn(match[1]) ? wordsIn(match[1]) : models ? promptWithoutCard(match, models) : '');
   }
-  const opening = OPENING.exec(text.slice(from));
+  const rest = text.slice(from);
+  const opening = OPENING.exec(rest) || (finished ? null : arrivingMarks(rest));
   if (opening) remove(from + opening.index, text.length, '');
   if (!from) return text;
   literal(text.slice(from));
   return out;
 }
 
-function firstPrompt(text) {
-  for (const match of text.matchAll(BLOCK)) {
-    const prompt = draftIn(match[1])?.prompt;
-    if (typeof prompt === 'string' && prompt.trim()) return prompt.trim();
-  }
-  return '';
+/** The prompt of one whole block when it gets no card, else nothing. The added line ends a block that another code block ended. */
+function promptWithoutCard([block, body], models) {
+  const prompt = draftIn(body)?.prompt;
+  return typeof prompt === 'string' && !parseStudioDrafts(`${block}\n\`\`\``, models).length ? prompt.trim() : '';
 }
 
-/** What the reply shows as text. A finished reply that is only a block with no card (its model closed since) shows its prompt. */
+/** What the reply shows as text. In a finished reply a block with no card, such as one whose model is closed, shows its prompt. */
 export function replyText(text, models, finished) {
-  const shown = withoutStudioBlocks(text, finished);
-  if (shown || !finished || typeof text !== 'string' || parseStudioDrafts(text, models).length) return shown;
-  return firstPrompt(text);
+  return withoutStudioBlocks(text, finished, models);
 }

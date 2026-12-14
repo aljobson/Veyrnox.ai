@@ -82,12 +82,12 @@ const wordsFor = (tokens) => Math.round(((tokens || 1024) * 0.75) / 10) * 10;
 // A reply still arriving, or stopped or cut off and not yet read back from the server: it has no price and nothing to star.
 const isLive = (m) => m.status === 'streaming' || m.status === 'saving' || m.status === 'lost';
 
-function Footer({ m, starred, onStar, onMusicReturn }) {
+function Footer({ m, models, starred, onStar, onMusicReturn }) {
   const { t, locale } = useI18n();
   const [copied, setCopied] = useState(false);
   const price = m.credits === 0 ? t('publish.plan.colFree') : credits(t, locale, m.credits); // a reply that used a free allowance (ADR-0069)
   const label = m.status === 'error' ? t("app.chat.workspace.cutOff") : m.status === 'canceled' ? t('app.chat.workspace.stoppedPrice', { price }) : price;
-  const copy = async () => { const words = replyText(m.content, [], true); try { await navigator.clipboard.writeText(words.trim() ? words : t('app.chat.workspace.noText')); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
+  const copy = async () => { const words = [models, []].map((list) => replyText(m.content, list, true)).find((part) => part.trim()); try { await navigator.clipboard.writeText(words || t('app.chat.workspace.noText')); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
   return (
     <p className="mt-2 flex flex-wrap items-center gap-3 font-vx-mono text-xs text-vx-fg-muted vx-num">
       <span>{label}</span>
@@ -630,7 +630,7 @@ export function ChatWorkspace() {
                     : <div><ReplyBody m={m} models={oddlingCanonBlocked ? [] : studioModels} thinking={<p role="status" className="text-vx-fg-muted"><span aria-hidden="true" className="me-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent align-middle" />{m.status === 'saving' ? t("app.chat.workspace.stopping") : m.status === 'lost' ? t("app.chat.workspace.connectionChecking") : helperCopy(t, locale, researchProgressLabel(progress)) || t("app.chat.settings.thinking")}</p>} /></div>}
                   {(m.status === 'saving' || m.status === 'lost') && m.content && <p role="status" className="mt-2 font-vx-mono text-xs text-vx-fg-muted">{m.status === 'saving' ? t("app.chat.workspace.savingStopped") : t("app.chat.workspace.connectionLost")}</p>}
                   {m.role === 'assistant' && !isLive(m) && !oddlingCanonBlocked && <StudioDraftCards text={m.content} models={studioModels} oddlingHandoff={oddlingContext} />}
-                  {m.role === 'assistant' && !isLive(m) && <Footer m={m} starred={stars.includes(m.id)} onStar={() => star(m.id)} onMusicReturn={musicHandoff && (musicHandoff.mode === 'selection' ? parseMusicLyricReplacementReply(m.content) : parseMusicLyricAssistantReply(m.content)) ? () => returnLyricsToMusic(m.content) : null} />}
+                  {m.role === 'assistant' && !isLive(m) && <Footer m={m} models={oddlingCanonBlocked ? [] : studioModels} starred={stars.includes(m.id)} onStar={() => star(m.id)} onMusicReturn={musicHandoff && (musicHandoff.mode === 'selection' ? parseMusicLyricReplacementReply(m.content) : parseMusicLyricAssistantReply(m.content)) ? () => returnLyricsToMusic(m.content) : null} />}
                 </div>
               </article>
             ))}

@@ -16,5 +16,5 @@ test('the screen shows the line only when there are no words and no card, and Co
   const body = screen.slice(screen.indexOf('function ReplyBody('), screen.indexOf('export function ChatWorkspace('));
   assert.match(body, /isLive\(m\)[\s\S]*parseStudioDrafts\(m\.content, models\)\.length[\s\S]*app\.chat\.workspace\.noText/);
   const copy = screen.slice(screen.indexOf('const copy = async'), screen.indexOf('/* blocked */'));
-  assert.match(copy, /words = replyText\(m\.content, \[\], true\)[\s\S]*words\.trim\(\) \? words : t\('app\.chat\.workspace\.noText'\)/);
+  assert.match(copy, /words = \[models, \[\]\]\.map\(\(list\) => replyText\(m\.content, list, true\)\)\.find\(\(part\) => part\.trim\(\)\)[\s\S]*words \|\| t\('app\.chat\.workspace\.noText'\)/);
 });

@@ -30,7 +30,7 @@ export function StudioDraftCards({ text, models, oddlingHandoff = null }) {
     router.push(destination);
   };
   return (
-    <ul className="mt-3 grid gap-2" aria-label={t("app.chat.drafts.label")}>
+    <ul className="mt-3 grid grid-cols-1 gap-2" aria-label={t("app.chat.drafts.label")}>
       {drafts.map((d, i) => (
         <li key={`${d.model}-${i}`} className="flex flex-col gap-2 rounded-xl border border-vx-border bg-vx-panel p-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="min-w-0 text-sm">
