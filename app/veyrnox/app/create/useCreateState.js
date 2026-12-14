@@ -159,7 +159,6 @@ export function useCreateState() {
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
   const onUnreachable = useCallback(() => setError(LOCAL_ERRORS.poll_unreachable), [setError]);
-  // A refused file is about the files, model and frame of that press: once one of them changes, the message would blame the new file.
   useEffect(() => { setError((shown) => (isFileRefusal(shown) ? null : shown)); }, [sources, modelId, frame]);
   const { jobs, generating, startJobs, addJob, clearJobs } = useStudioJobs({ onUnreachable });
   const job = jobs.length === 1 ? jobs[0] : null;
