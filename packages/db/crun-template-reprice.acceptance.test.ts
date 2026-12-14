@@ -101,8 +101,8 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
         const transactional = sql.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
         const client = await pool.connect();
         // 0641 counts the base Music offer and the Sana image offer among its 61 active rows;
-        // 0656 unlists ACE-Step and 0675 retires Sana. It also predates 0673's proved CRUN
-        // reprice of the FLUX 1K alias and 0674's CRUN switch for both Nano Pro rows.
+        // 0656 unlists ACE-Step, 0675 retires Sana and 0684 pauses Music Pro and Sound Effects.
+        // It also predates 0673's proved CRUN reprice of the FLUX 1K alias and 0674's CRUN switch for both Nano Pro rows.
         // Restore those historical inputs (including the SANA and ACE-Step rows later
         // migrations removed) for the replay.
         // Keep the old migration inside a rollback so it cannot overwrite newer catalog
@@ -113,6 +113,7 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
                 try {
                     await client.query("UPDATE public.model_catalog SET active=true WHERE id='ace-step'");
                     await client.query("UPDATE public.model_catalog SET active=true WHERE id='sana-1.5-4.8b'");
+                    await client.query("UPDATE public.model_catalog SET active=true WHERE id IN ('ace-step-1.5','suno-sounds')");
                     await client.query("UPDATE public.model_catalog SET provider_cost_per_unit=0.0250 WHERE id='flux-2-pro-1k-kie'");
                     await client.query(`UPDATE public.model_catalog SET provider_cost_per_unit=0.0271,credits_5s=9
                         WHERE id IN ('nano-banana-pro-grsai','nano-banana-pro-edit-grsai')`);

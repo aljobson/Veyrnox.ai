@@ -46,6 +46,8 @@ try {
     const draft = async ({ id }) => (await c.query(`INSERT INTO public.music_lyric_drafts(user_id,provider_contract,model_id,lyrics,styles,title)
         VALUES($1,'crun-suno-v1','ace-step-1.5','[Verse] harbour','indie','T') RETURNING id,revision`, [id])).rows[0];
     const quote = async (u) => { const d = await draft(u); return one(`SELECT public.music_create_custom_quote($1,'crun-suno-v1',$2,$3,false,true,180,'v6','auto',50,0.5,25,NULL) r`, [u.auth, d.id, d.revision]); };
+    // 0684 pauses Music Pro; the cases below quote it, so sell it inside this transaction.
+    await c.query("UPDATE public.model_catalog SET active = true WHERE id = 'ace-step-1.5'");
     await c.query('SAVEPOINT song');
     assert.equal((await one("SELECT public.ledger_grant($1,100,'grant:test_music_plan_pass',$2) r", [a.id, randomUUID()])).ok, true);
     assert.equal((await quote(b)).code, 'PLAN_UNAVAILABLE');
