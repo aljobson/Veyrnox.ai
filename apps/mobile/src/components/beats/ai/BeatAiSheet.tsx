@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button, Checkbox, Text, TextField, themedStyles, useThemedStyles } from '../../ui';
 import { BeatModal } from '../BeatModal';
@@ -35,7 +35,9 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
     const [rights, setRights] = useState(false), [selectedId, setSelectedId] = useState('');
     const [partChanged, setPartChanged] = useState(false), priced = useRef('');
     const [song, setSong] = useState<Song | null>(null), [songError, setSongError] = useState(false);
-    const locked = disabled || !draftReady || !!view.quote || !!view.record || view.busy;
+    // From the tap on Price until the price itself is being fetched: the consent is read first, and that can take a while.
+    const [preparing, setPreparing] = useState(false), preparingNow = useRef(false);
+    const locked = disabled || !draftReady || !!view.quote || !!view.record || view.busy || preparing;
     const regions: Selection[] = doc.tracks.filter(track => track.kind === 'audio').flatMap(track => track.regions.map(r => {
         const region = r as AudioRegion; return { track, region, asset: doc.assets[region.assetId] };
     })).filter((item): item is Selection => item.asset?.source === 'song');
@@ -65,18 +67,25 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
         catch (error) { reason = aiError(error, op, phoneTranslator); }
     }
     const keyLabel = (value: string) => value ? t(value.endsWith('Major') ? 'beatAi.major' : 'beatAi.minor', { note: value.split(' ')[0] }) : t('beatAi.auto');
+    // What the form and the song ask for now. The song can change outside this form, and a closed form asks for nothing.
+    const asked = built ? JSON.stringify(built) : '', latest = useRef({ asked: '', mark: '' });
+    useLayoutEffect(() => { latest.current = { asked, mark }; return () => { latest.current = { asked: '', mark: '' }; }; }, [asked, mark]);
     const price = () => {
-        const captured = built, capturedMark = mark;
-        if (!captured) return;
+        const captured = built, capturedAsked = asked, capturedMark = mark;
+        if (!captured || preparingNow.current) return;
+        preparingNow.current = true; setPreparing(true);
         setPartChanged(false);
         void consentFirst(aiConsent, asking, setConsentError).then(agreed => {
             if (!agreed || !request.current()) return;
-            setConsentError(''); priced.current = capturedMark;
+            setConsentError('');
+            // A price is only good for what is shown. After a change the person asks for a new one.
+            if (latest.current.asked !== capturedAsked) { if (op !== 'generate' && latest.current.mark !== capturedMark) setPartChanged(true); return; }
+            priced.current = capturedMark;
             return request.price(() => client.quote(op, captured.draft.source?.songId, captured.body), (quote, id) => {
             const key = `beat-ai.${id}`;
             return { ...captured.draft, owner: request.options.owner, beatId: doc.id, key, quoteId: quote.quote_id, quote, state: 'pending', createdAt: Date.now(), placementIds: placementIds(key) };
             });
-        });
+        }).finally(() => { preparingNow.current = false; setPreparing(false); });
     };
     const sourceHeading = t(separates ? 'beatAi.chooseSong' : 'beatAi.chooseSource'), rightsText = t(separates ? 'beatAi.rightsSeparate' : 'beatAi.rights');
     const content = <>
@@ -86,7 +95,7 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
                 value={prompt} editable={!locked} maxLength={400} multiline={!embedded} returnKeyType={embedded ? 'send' : undefined}
                 onSubmitEditing={embedded ? price : undefined}
                 trailing={embedded && !view.quote ? <Button testID="music-ai-submit" size="sm" variant="tertiary" tone="accent"
-                    icon="arrowRight" iconOnly label={t('beatAi.price')} loading={view.pricing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
+                    icon="arrowRight" iconOnly label={t('beatAi.price')} loading={view.pricing || preparing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
                 onChangeText={value => { setPrompt(value); request.reset(); void drafts.write(request.options.owner, doc.id, op, value, request.current).catch(() => { if (request.current()) setDraftError(true); }); }} /> : null}
             {op === 'generate' ? <><Text variant="footnote" tone="secondary">{t('beatAi.key')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.options}>{['', ...BEAT_AI_KEYS].map(value => <Button key={value || 'auto'} size="sm" variant={key === value ? 'secondary' : 'tertiary'} disabled={locked} label={keyLabel(value)} accessibilityLabel={t('beatAi.keyValue', { key: keyLabel(value) })} onPress={() => setKey(value)} />)}</ScrollView></> : null}
             {op !== 'generate' && regions.length ? <><Text>{sourceHeading}</Text>{regions.map((item, index) => <ChoiceButton key={item.region.id} disabled={locked} label={labels[index]} selected={selectedId === item.region.id} onPress={() => { setSelectedId(item.region.id); setPartChanged(false); }} />)}
@@ -97,7 +106,7 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
             {partChanged ? <Text accessibilityRole="alert">{t('beatAi.partChanged')}</Text> : null}
             {reason && reason !== sourceHeading ? <Text accessibilityLiveRegion="polite">{reason}</Text> : null}
             {/* Inline, the price button sits in the text field. Actions without a text field need their own. */}
-            {(!embedded || !promptNeeded) && !view.quote ? <Button testID="music-ai-price" label={t('beatAi.price')} loading={view.pricing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
+            {(!embedded || !promptNeeded) && !view.quote ? <Button testID="music-ai-price" label={t('beatAi.price')} loading={view.pricing || preparing} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
         </> : <Text>{recordName(view.record)}</Text>}
         {draftError ? <Text>{t('beatAi.error')}</Text> : null}
         {consentError ? <Text accessibilityRole="alert">{consentError}</Text> : null}
