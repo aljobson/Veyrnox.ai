@@ -107,7 +107,9 @@ function Account({ initialQuery }) {
       </p>
       <MfaPanel />
 
-      <form onSubmit={find} className="mt-6 flex flex-wrap items-end gap-3" aria-label="Find a user">
+      {/* `action` covers a press before this page's code is ready: React holds that submit and runs it once the
+          form is live, instead of letting the browser reload the page. After that, `onSubmit` takes every press. */}
+      <form onSubmit={find} action={() => { find(); }} className="mt-6 flex flex-wrap items-end gap-3" aria-label="Find a user">
         <label className="grow min-w-[260px]">
           <span className="block font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">EMAIL, USER ID OR JOB ID</span>
           <input value={query} onChange={(e) => reset(e.target.value)} autoComplete="off" spellCheck={false}
