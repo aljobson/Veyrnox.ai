@@ -49,8 +49,11 @@ CREATE TABLE IF NOT EXISTS private.unknown_submit_change_log (
     job_id     UUID,
     old_values JSONB,
     new_values JSONB,
-    reason     TEXT
+    reason     TEXT,
+    idempotency_key UUID -- of a release: the same command sent again finds its first answer here
 );
+CREATE UNIQUE INDEX IF NOT EXISTS unknown_submit_change_log_key_idx
+    ON private.unknown_submit_change_log(kind, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 ALTER TABLE public.unknown_submit_policy ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.unknown_submit_policy FORCE ROW LEVEL SECURITY;
@@ -287,15 +290,27 @@ END $$;
 
 -- ── staff release, cleanup and status ───────────────────────────────────
 -- Refunds nothing itself: the next run does, through every check except the limit.
-CREATE OR REPLACE FUNCTION public.release_unknown_submit(p_job_id UUID, p_staff TEXT, p_reason TEXT)
+-- The same key and values again: the first answer, and no change, even when the job is held again by then.
+CREATE OR REPLACE FUNCTION public.release_unknown_submit(p_job_id UUID, p_staff TEXT, p_reason TEXT, p_idempotency_key UUID)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE v_old public.unknown_submit_settlements%ROWTYPE; v_new public.unknown_submit_settlements%ROWTYPE;
+DECLARE
+    v_old  public.unknown_submit_settlements%ROWTYPE; v_new public.unknown_submit_settlements%ROWTYPE;
+    v_done private.unknown_submit_change_log%ROWTYPE;
 BEGIN
     IF p_staff IS NULL OR p_staff !~ '^[A-Za-z][A-Za-z0-9 ._-]{0,39}$' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_STAFF');
     END IF;
     IF p_reason IS NULL OR p_reason NOT IN ('not_found_at_supplier', 'supplier_confirmed_not_run', 'approved_exception') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_REASON');
+    END IF;
+    IF p_idempotency_key IS NULL THEN RETURN jsonb_build_object('ok', false, 'code', 'INVALID_IDEMPOTENCY_KEY'); END IF;
+    PERFORM pg_catalog.pg_advisory_xact_lock(688, 2); -- one release at a time, so a repeat sees the first one
+    SELECT * INTO v_done FROM private.unknown_submit_change_log WHERE kind = 'release' AND idempotency_key = p_idempotency_key;
+    IF FOUND THEN
+        IF (v_done.job_id, v_done.actor, v_done.reason) IS DISTINCT FROM (p_job_id, p_staff, p_reason) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'IDEMPOTENCY_CONFLICT');
+        END IF;
+        RETURN jsonb_build_object('ok', true, 'job_id', v_done.job_id);
     END IF;
     PERFORM 1 FROM public.jobs WHERE id = p_job_id FOR UPDATE;
     IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'code', 'JOB_NOT_FOUND'); END IF;
@@ -307,8 +322,8 @@ BEGIN
     UPDATE public.unknown_submit_settlements SET staff_hold_at = NULL, failures = 0, next_try_at = now(),
         released_at = now(), released_by = p_staff, release_reason = p_reason, updated_at = now()
      WHERE job_id = p_job_id RETURNING * INTO v_new;
-    INSERT INTO private.unknown_submit_change_log(kind, actor, job_id, old_values, new_values, reason)
-    VALUES ('release', p_staff, p_job_id, to_jsonb(v_old), to_jsonb(v_new), p_reason);
+    INSERT INTO private.unknown_submit_change_log(kind, actor, job_id, old_values, new_values, reason, idempotency_key)
+    VALUES ('release', p_staff, p_job_id, to_jsonb(v_old), to_jsonb(v_new), p_reason, p_idempotency_key);
     RETURN jsonb_build_object('ok', true, 'job_id', p_job_id);
 END $$;
 
@@ -366,7 +381,7 @@ END $$;
 REVOKE ALL ON FUNCTION private.unknown_submit_due(TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, INTEGER),
     private.unknown_submit_late(TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, INTEGER),
     private.settle_one_unknown_submit(UUID, INTEGER, INTEGER), public.settle_unknown_submits(),
-    public.release_unknown_submit(UUID, TEXT, TEXT), public.prune_unknown_submit_settlements(),
+    public.release_unknown_submit(UUID, TEXT, TEXT, UUID), public.prune_unknown_submit_settlements(),
     public.unknown_jobs_status() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.unknown_jobs_status() TO anon, service_role;
 
