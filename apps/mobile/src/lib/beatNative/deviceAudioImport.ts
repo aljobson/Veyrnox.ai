@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { getCacheUser } from '../appCache';
 import { createEditorMediaClient } from '../editorMedia';
 import { putBeatTake, takeAsset, type AudioTake, type TakeAsset } from './takeShared';
@@ -12,9 +12,38 @@ const AUDIO_TYPES = [
     'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg',
 ];
 
+// The media reader only opens files in the account's own folder for this song, so the picked copy moves there first.
+const IMPORT_PREFIX = 'beat-import-';
+const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'mp4', 'aac', 'ogg']);
+const EXTENSION_BY_TYPE: Record<string, string> = {
+    'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav',
+    'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg',
+};
+const importsInProgress = new Set<string>();
+
 export type DeviceAudioImport = { asset: TakeAsset; takeId: string };
 
 const titleOf = (name: string) => name.replace(/\.[^.]+$/, '').trim().slice(0, 80) || 'Imported audio';
+
+const fileNameOf = (uri: string) => uri.split('/').pop() ?? '';
+
+/** The person's file name never reaches the path. Only a known extension is kept, because the reader needs it. */
+function importFileName(name: string, mimeType?: string) {
+    const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '';
+    return `${IMPORT_PREFIX}${crypto.randomUUID()}.${EXTENSIONS.has(extension) ? extension : EXTENSION_BY_TYPE[mimeType ?? ''] ?? 'mp3'}`;
+}
+
+const remove = (file: File) => { try { if (file.exists) file.delete(); } catch { /* The next import tries again. */ } };
+
+/** An import that the phone stopped halfway can leave its file behind. Only our own names are removed. */
+function removeLeftovers(directory: Directory) {
+    try {
+        for (const entry of directory.list()) {
+            const name = fileNameOf(entry.uri);
+            if (entry instanceof File && name.startsWith(IMPORT_PREFIX) && !importsInProgress.has(name)) remove(entry);
+        }
+    } catch { /* Leftovers must not stop a new import. */ }
+}
 
 function readFloat32(bytes: Uint8Array, expectedFrames: number) {
     if (bytes.byteLength !== expectedFrames * 4) throw new Error('device_audio_invalid');
@@ -33,15 +62,26 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
     const picked = await DocumentPicker.getDocumentAsync({ type: AUDIO_TYPES, copyToCacheDirectory: true, multiple: false });
     if (picked.canceled || !picked.assets?.[0]) return null;
     const selected = picked.assets[0];
+    const source = new File(selected.uri);
     const owner = getCacheUser();
-    if (!owner) throw new Error('account_required');
+    if (!owner) { remove(source); throw new Error('account_required'); }
 
     const media = createEditorMediaClient();
+    const fileName = importFileName(selected.name, selected.mimeType);
+    let input: File | null = null;
+    importsInProgress.add(fileName);
     try {
         await media.setOwner(owner);
         const capability = await media.capabilities();
         if (!capability.available || !capability.operations.inspect || !capability.operations.decodePcm) throw new Error('device_audio_unavailable');
-        const inspected = await media.inspect(beatId, selected.uri);
+        if (owner !== getCacheUser()) throw new Error('account_changed');
+        const directory = new Directory(Paths.cache, 'veyrnox-editor-media', owner, beatId);
+        directory.create({ intermediates: true, idempotent: true });
+        removeLeftovers(directory);
+        input = new File(directory, fileName);
+        const inputUri = input.uri;
+        await source.move(input);
+        const inspected = await media.inspect(beatId, inputUri);
         if (!inspected.ok || !inspected.value.hasAudio) throw new Error('device_audio_invalid');
         const durationSec = Math.min(MAX_SECONDS, (inspected.value.audioDurationUs ?? inspected.value.durationUs) / 1_000_000);
         if (!(durationSec > 0)) throw new Error('device_audio_invalid');
@@ -52,7 +92,7 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
             if (owner !== getCacheUser()) throw new Error('account_changed');
             const to = Math.min(durationSec, from + CHUNK_SECONDS);
             const decoded = await media.decodePcm(beatId, {
-                uri: selected.uri, fromSeconds: from, toSeconds: to,
+                uri: inputUri, fromSeconds: from, toSeconds: to,
                 sampleRate: SAMPLE_RATE, channels: 1, mixMode: 'web-average',
             });
             if (!decoded.ok) throw new Error(decoded.code === 'cancelled' ? 'account_changed' : 'device_audio_invalid');
@@ -78,5 +118,9 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
         return { asset: takeAsset(row), takeId: id };
     } finally {
         media.close();
+        // `source` follows the move, so this covers a file that was never moved as well.
+        remove(source);
+        if (input) remove(input);
+        importsInProgress.delete(fileName);
     }
 }
