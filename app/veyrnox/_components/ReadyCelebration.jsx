@@ -121,28 +121,28 @@ async function arbitrateFirst(detail, owner) {
 
 function ReadyCard({ item, balance, motion, locale, pathname, t, onDismiss, onAction }) {
   const replay = readGenerationReplay(item.job_id);
-  const title = item.count > 1 ? t('public.jobs.resultsReady', { count: item.count }) : t('app.create.readyTitle');
+  const title = item.count > 1 ? t('public.jobs.resultsReady', { count: item.count }) : t('public.jobs.readyCard.title');
   const charged = Number.isFinite(item.credits)
-    ? t(Number.isFinite(balance) ? 'app.create.readyReceiptBalance' : 'app.create.readyReceipt', {
+    ? t(Number.isFinite(balance) ? 'public.jobs.readyCard.receiptBalance' : 'public.jobs.readyCard.receipt', {
         credits: Number(item.credits).toLocaleString(locale),
         balance: Number(balance).toLocaleString(locale),
       }) : null;
   const receipt = item.credits === 0 && charged
-    ? charged.replace(t('app.create.readyReceipt', { credits: Number(0).toLocaleString(locale) }), t('app.library.free'))
+    ? charged.replace(t('public.jobs.readyCard.receipt', { credits: Number(0).toLocaleString(locale) }), t('public.jobs.readyCard.free'))
     : charged;
   const again = replay ? `/app/create?model=${encodeURIComponent(replay.model_id)}&again=${encodeURIComponent(item.job_id)}` : null;
   const hasPrimary = !item.non_job || Boolean(item.target);
   return <section className="vx-celebrate-card" data-ready-card onKeyDown={event => { if (event.key === 'Escape' && event.currentTarget.contains(document.activeElement)) onDismiss(); }}>
-    <button type="button" onClick={onDismiss} aria-label={t('wins.close')} className="vx-ready-close">×</button>
+    <button type="button" onClick={onDismiss} aria-label={t('public.jobs.readyCard.close')} className="vx-ready-close">×</button>
     <JobThumb jobId={item.job_id} label={item.label || ''} size={64} />
     <span aria-hidden="true" className="vx-celebrate-mascot"><VeyCharacter pose={motion ? 'clap' : 'cheer'} mood="happy" reducedMotion={!motion} /></span>
-    <div className="vx-ready-copy"><h2 id="ready-celebration-title">{title}</h2>{receipt ? <p className="font-vx-mono text-vx-money">{receipt}</p> : null}{item.more > 0 ? <p>{t('app.create.moreReady', { count: item.more })}</p> : null}</div>
+    <div className="vx-ready-copy"><h2 id="ready-celebration-title">{title}</h2>{receipt ? <p className="font-vx-mono text-vx-money">{receipt}</p> : null}{item.more > 0 ? <p>{t('public.jobs.readyCard.more', { count: item.more })}</p> : null}</div>
     <div className="vx-ready-actions">
-      {hasPrimary ? <Link href={item.target || '/app/library'} onClick={onAction} className="vx-ready-primary">{t('app.chat.workflows.open')}</Link> : null}
+      {hasPrimary ? <Link href={item.target || '/app/library'} onClick={onAction} className="vx-ready-primary">{t('public.jobs.readyCard.open')}</Link> : null}
       {again ? <Link href={again} onClick={() => {
         if (pathname === '/app/create') window.dispatchEvent(new CustomEvent(READY_AGAIN_EVENT, { detail: { search: again.slice(again.indexOf('?')) } }));
         onAction();
-      }} className="vx-ready-secondary">{t('app.create.newGeneration')}</Link> : null}
+      }} className="vx-ready-secondary">{t('public.jobs.readyCard.another')}</Link> : null}
     </div>
   </section>;
 }

@@ -405,7 +405,7 @@ test('the root Ready arbiter survives navigation without reserving a layout row'
   assert.doesNotMatch(layout, /<GenerationCelebration \/>/);
   assert.match(source, /GENERATION_SUCCEEDED_EVENT/);
   assert.match(source, /previousPath\.current !== pathname/);
-  assert.match(source, /readyReceiptBalance/);
+  assert.match(source, /public\.jobs\.readyCard\.receiptBalance/);
   assert.match(css, /\.vx-generation-notice \{ pointer-events: none; position: fixed/);
   assert.match(css, /\.vx-celebrate-card \{ pointer-events: auto;[^}]*display: grid/);
   assert.doesNotMatch(css, /--vx-generation-notice-height|\.vx-generation-notice:has/);
