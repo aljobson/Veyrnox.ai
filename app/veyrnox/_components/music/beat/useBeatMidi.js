@@ -4,6 +4,7 @@ import { beatErrorMessage } from '../../../_lib/music/beat/beatErrors.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { rememberTake, readPendingTake, forgetTake } from '../../../_lib/music/beat/beatPendingTake.mjs';
 import { createRecording, contextTimeToSongTick, takeAsNewBeat } from '../../../_lib/music/beat/beatRecording.mjs';
+import { recordedNotesLabel } from '../../../_lib/music/beat/beatActionLabels.mjs';
 import { inputContextTime } from '../../../_lib/music/beat/beatWebMidi.mjs';
 import { effectiveGain, editTrack } from '../../../_lib/music/beat/beatEvents.mjs';
 export function useBeatMidi(current, edit, announce, engine, active, optionsRef, audio, terminate) {

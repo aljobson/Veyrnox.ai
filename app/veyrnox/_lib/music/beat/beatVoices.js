@@ -7,7 +7,7 @@ export { voiceEnvelopePlan } from './beatVoiceTiming.mjs';
 export function startVoice(context, out, noise, instrument, pitch, velocity, at) {
   const timing = voiceTiming(instrument, instrument.preset), { id, preset, gated } = timing;
   const nodes = [], sources = [];
-  // A creation facade collects all copied voice nodes, including guitar feedback.
+  // A creation facade collects all copied voice nodes.
   const owned = Object.create(null);
   for (const method of ['createGain', 'createOscillator', 'createBiquadFilter', 'createBufferSource', 'createDelay', 'createWaveShaper']) owned[method] = (...args) => {
     const node = context[method](...args); nodes.push(node);
@@ -21,7 +21,7 @@ export function startVoice(context, out, noise, instrument, pitch, velocity, at)
   peak.gain.value = gated ? (id === 'wavetable' ? 0.09 : id === 'piano' ? 0.32 : 0.4) * vel : 1;
   const frequency = midiToFrequency(pitch);
   if (!gated) {
-    if (id !== 'drums' || GM_NOTES[pitch]) naturalVoice(owned, peak, noise, id, preset, id === 'drums' ? GM_NOTES[pitch] : pitch, at, vel);
+    if (id !== 'drums' || GM_NOTES[pitch]) naturalVoice(owned, peak, noise, id, preset, id === 'drums' ? GM_NOTES[pitch] : pitch, at, vel, context);
   } else if (id === 'wavetable') wavetableNodes(owned, peak, preset, frequency, at);
   else if (id === 'piano') {
     const filter = owned.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 1800 + 7000 * preset.bright; filter.connect(peak);
@@ -37,7 +37,7 @@ export function startVoice(context, out, noise, instrument, pitch, velocity, at)
   }
   let endTime = gated ? Infinity : at + timing.natural, done = false, released = Infinity, resolve;
   const ended = new Promise((r) => { resolve = r; });
-  // A silent source gives feedback-only voices a sample-clock cleanup deadline.
+  // A silent source gives every voice a sample-clock cleanup deadline.
   const sentinel = context.createOscillator(), silence = context.createGain(); silence.gain.value = 0;
   sentinel.connect(silence).connect(out); sentinel.start(at);
   sentinel.onended = () => { done = true; for (const n of nodes) n.disconnect(); sentinel.disconnect(); silence.disconnect(); resolve(); };
