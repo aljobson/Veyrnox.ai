@@ -28,7 +28,7 @@ type Ripple = 'none' | 'lane' | 'all';
 const EDITOR_LOAD_TIMEOUT_MS = 15000;
 
 export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = () => {}, onCopy = () => {} }: { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; onOwnerChange?: () => void; onCopy?: (id: string) => void }) {
-    const { api, beginSessionTask } = useAuth();
+    const { api, beginSessionTask, generation } = useAuth();
     const router = useRouter();
     const mounted = useRef(true);
     const documentRef = useRef<ProjectDocument | null>(null);
@@ -59,6 +59,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const setFrame = frameStore.set;
     const [playing, setPlaying] = useState(false);
     const [projectAssets, setProjectAssets] = useState<Media[]>([]);
+    const [replacements, setReplacements] = useState<Record<string, number>>({});
     const [localMediaUris, setLocalMediaUris] = useState<Record<string, string>>({});
     const [libraryKind, setLibraryKind] = useState<SlotKind | null>(null);
     const initialImport = useRef(false);
@@ -266,6 +267,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
                 : await editorDeviceMedia.copy(projectId, mediaId, asset.uri, asset.mimeType || '', seconds);
             if (!token.valid()) { if (file) await editorDeviceMedia.remove(projectId, mediaId); return null; }
             if (options.requireCopy && !file) return null;
+            setReplacements(old => ({ ...old, [mediaId]: (old[mediaId] ?? 0) + 1 }));
             setLocalMediaUris(current => ({ ...current, [mediaId]: file?.file || asset.uri }));
             if (file && options.backup !== false) void editorDeviceMedia.backup(api, projectId, mediaId, file).then(source => {
                 if (source && sync.live() && task.current()) applyBackup(mediaId, source);
@@ -279,5 +281,5 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         return documentRef.current;
     };
 
-    return { getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
+    return { generation, replacements, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
 }

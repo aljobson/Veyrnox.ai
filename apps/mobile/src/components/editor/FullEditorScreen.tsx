@@ -212,7 +212,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         trackCount: document ? timelineOf(document.timeline).tracks.length : 1 });
     const previewHeight = advanced ? budget.previewHeight : Math.max(72, Math.min(178, Math.round(windowHeight * (panelOpen ? 0.1 : 0.14))));
     const timeline = timelineOf(document?.timeline);
-    const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris);
+    const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
             : markDocument({ ...current, schema_version: 3, timeline: next }); } });
@@ -520,7 +520,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const confirmManualCredits = (credits: number, action: 'save' | 'export') => credits === 0 ? Promise.resolve(true) : new Promise<boolean>(resolve => Alert.alert(
         t(action === 'save' ? 'editorManualCommit.saveTitle' : 'editorManualCommit.exportTitle'),
         t('editorManualCommit.body', { credits }), [
-            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('editorScenes.cancel'), style: 'cancel', onPress: () => resolve(false) },
             { text: t('editorManualCommit.continue', { credits }), onPress: () => resolve(true) },
         ], { cancelable: true, onDismiss: () => resolve(false) }));
     const prepareManualEdit = async (action: 'save' | 'export'): Promise<number | null | 'failed'> => {

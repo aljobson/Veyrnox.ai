@@ -1,9 +1,9 @@
-var mockExportMp4 = jest.fn();
-var mockRelease = jest.fn().mockResolvedValue(undefined);
-var mockCreateAsset = jest.fn().mockResolvedValue({});
-var mockNativeShare = jest.fn().mockResolvedValue({ ok: true, completed: true });
-var mockKeepAwake = jest.fn().mockResolvedValue(undefined);
-var mockExpoShare = jest.fn().mockResolvedValue(undefined);
+const mockExportMp4 = jest.fn();
+const mockRelease = jest.fn().mockResolvedValue(undefined);
+const mockCreateAsset = jest.fn().mockResolvedValue({});
+const mockNativeShare = jest.fn().mockResolvedValue({ ok: true, completed: true });
+const mockKeepAwake = jest.fn().mockResolvedValue(undefined);
+const mockExpoShare = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('../src/lib/editorLocalExport', () => {
     const actual = jest.requireActual('../src/lib/editorLocalExport');
@@ -289,7 +289,7 @@ describe('a saved export is always settled first', () => {
     ])('a %s share keeps the file, and the next share needs no new settlement', async (_name, answer, text) => {
         const props = paid(); mockNativeShare.mockResolvedValueOnce(answer);
         await deliver(props, false, 'Share export');
-        expect(shows(text)).toBe(true); expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
+        expect(shows(text)).toBe(_name !== 'cancelled'); expect(mockRelease).not.toHaveBeenCalled(); expect(props.onCancel).not.toHaveBeenCalled();
         await press('Share export');
         expect(mockNativeShare).toHaveBeenCalledTimes(2); expect(shows(text)).toBe(false);
         expect(props.onBeginDelivery).toHaveBeenCalledTimes(1); expect(props.onFinalize).toHaveBeenCalledTimes(1);

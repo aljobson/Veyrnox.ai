@@ -97,6 +97,8 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const insets = useOptionalSafeAreaInsets();
     const beginSessionTask = useSessionTask();
     const [phase, setPhase] = useState<Phase>('idle'), [error, setError] = useState<ExportError | null>(null);
+    const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+    useEffect(() => { if (error) scroll.current?.scrollTo?.({ y: 0, animated: false }); }, [error, phase]);
     const [failureCode, setFailureCode] = useState<string | null>(null);
     // The same line for the person, for support and for this phone's own log. It is not sent anywhere.
     const showFailure = (detail: EditorExportFailureDetail | undefined) => { if (!detail) return;
@@ -197,7 +199,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             const outcome = await shareLocalExportWithCompletion(target.uri, mimeType);
             if (!mounted.current || saveToken.current !== token) return;
             setSaving(false);
-            if (outcome !== 'completed') setError(outcome === 'unavailable' ? 'share-unavailable' : 'share-failed');
+            if (outcome !== 'completed' && outcome !== 'canceled') setError(outcome === 'unavailable' ? 'share-unavailable' : 'share-failed');
             return;
         }
         try {
@@ -329,7 +331,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     useAnnouncement(visible ? announcement : null);
     return <Modal visible={visible} transparent animationType="none" onRequestClose={close}><View style={styles.backdrop} onAccessibilityEscape={close}>
         <View style={styles.sheet}><EditorSheetHeader title={t('editorLocalExport.title')} closeLabel={t('editorServerExport.close')} closeDisabled={closeDisabled} onClose={close} />
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: Math.max(24, insets.bottom + 12), paddingLeft: Math.max(24, insets.left + 16),
+        <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: Math.max(24, insets.bottom + 12), paddingLeft: Math.max(24, insets.left + 16),
             paddingRight: Math.max(24, insets.right + 16) }]}>
         <Text style={styles.text}>{t('editorLocalExport.help')}</Text>
         {phase === 'exporting' && output === 'video' ? <ExportFootagePreview timeline={timeline} frame={editorLocalExportSourceFrame(timeline, progress?.frame ?? 0, frameRate)} api={api} localMediaUris={localMediaUris} /> : null}
@@ -358,7 +360,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             <View style={styles.switchRow}><Text style={styles.text}>{t('editorLocalExport.autoSave')}</Text><Switch accessibilityLabel={rawText(t('editorLocalExport.autoSave'))}
                 value={autoSave} onValueChange={setAutoSave} /></View></> : <Text style={styles.help}>{t('editorParity.audioExportHelp')}</Text>}
             <Button variant="primary" icon={cloudIsPrimary ? 'globe' : output === 'audio' ? 'waveform' : 'film'} label={cloudIsPrimary ? t('editorLocalExport.cloud') : output === 'audio' ? t('editorParity.exportAudio') : t('editorLocalExport.start')} disabled={confirming} onPress={() => void start()} /></> : null}
-        {artifact && (phase === 'done' || phase === 'error' && pendingCredits !== null) ? <><Text style={styles.text}>{t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })}</Text>
+        {artifact && phase === 'done' ? <><Text style={styles.text}>{t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })}</Text>
             {artifact.kind === 'mp4' ? saving ? <Text style={styles.text}>{t('editorLocalExport.saving')}</Text> : saved ? <Text style={styles.text}>{t('editorLocalExport.saved')}</Text>
                 : <Button variant="primary" icon="arrowDown" label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
             <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} /></> : null}

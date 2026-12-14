@@ -50,6 +50,12 @@ export async function whenEditorWorkerIsFree<T>(ask: () => Promise<EditorMediaRe
     const cancelled: EditorMediaError = { ok: false, code: 'cancelled' };
     for (let waited = 0; ; waited += ASK_AGAIN_MS) {
         if (signal?.aborted) return cancelled;
+        // An abort requests native cancellation. The original promise and its artifact cleanup still own the worker.
+        if (reading && holds) {
+            if (waited >= limitMs) return { ok: false, code: 'busy' };
+            await pause(ASK_AGAIN_MS, signal);
+            continue;
+        }
         const answer = await ask();
         if (answer.ok || answer.code !== 'busy' || waited >= limitMs) return answer;
         await pause(ASK_AGAIN_MS, signal);

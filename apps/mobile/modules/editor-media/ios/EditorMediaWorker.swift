@@ -151,7 +151,7 @@ final class EditorMediaWorker {
       var result = mediaResult {
         try self.validate(lease); self.emit(progress, lease, "preparing", 0)
         let encoder = try EditorMp4Encoder(identity: identity, projectGeneration: lease.projectGeneration,
-          request: request, paths: self.paths)
+          request: request, paths: self.paths, timelineSRGB: true)
         guard self.isValid(lease) else { encoder.cancel(); throw EditorMediaFailure.result(.cancelled) }
         self.encoder = encoder; self.emit(progress, lease, "preparing", 0.05)
         self.scheduleTimeout(encoder.sessionId, activity: encoder.lastActivity, lease: lease)

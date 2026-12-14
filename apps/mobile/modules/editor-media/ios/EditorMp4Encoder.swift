@@ -4,6 +4,7 @@ import Foundation
 
 final class EditorMp4Encoder {
   let identity: EditorMediaIdentity, sessionId: String, artifactId: String, folder: URL
+  private let convertTimelineRGB: Bool
   private let paths: EditorMediaPaths, writer: AVAssetWriter, video: AVAssetWriterInput
   private let audio: AVAssetWriterInput?, audioData: Data?, audioFormat: CMAudioFormatDescription?
   private let audioArtifactId: String?, audioFolder: URL?
@@ -18,7 +19,8 @@ final class EditorMp4Encoder {
   private var audioFramesWritten: Int64 = 0, audioMarkedFinished = false
 
   init(identity: EditorMediaIdentity, projectGeneration: Int,
-       request: BeginEncodeRequest, paths: EditorMediaPaths) throws {
+       request: BeginEncodeRequest, paths: EditorMediaPaths, timelineSRGB: Bool = false) throws {
+    convertTimelineRGB = timelineSRGB && request.alpha != true
     let hasAudio = request.audioArtifactId != nil
     let audioBitRate = hasAudio ? request.audioBitRate ?? 192_000 : 0
     guard (100_000...50_000_000).contains(request.videoBitRate),
@@ -218,6 +220,16 @@ final class EditorMp4Encoder {
     throw EditorMediaFailure.result(.unsupportedCodec, "unexpected-video-codec")
   }
 
+  // The compositor supplies sRGB bytes. The writer consumes Rec.709 nonlinear
+  // RGB before the YCbCr matrix. Both use the same primaries and white point.
+  private static let transfer: [UInt8] = (0...255).map { code in
+    let v = Double(code) / 255
+    let light = v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+    let video = light < 0.018 ? 4.5 * light : 1.099 * pow(light, 0.45) - 0.099
+    return UInt8(clamping: Int((video * 255).rounded()))
+  }
+  private static let identityTable = (0...255).map { UInt8($0) }
+
   private func fill(_ pixel: CVPixelBuffer, rgba: Data) throws {
     CVPixelBufferLockBaseAddress(pixel, [])
     defer { CVPixelBufferUnlockBaseAddress(pixel, []) }
@@ -230,9 +242,17 @@ final class EditorMp4Encoder {
       var destinationBuffer = vImage_Buffer(data: base, height: vImagePixelCount(height),
         width: vImagePixelCount(width), rowBytes: destinationStride)
       let map: [UInt8] = [2, 1, 0, 3]
-      return map.withUnsafeBufferPointer {
+      let result = map.withUnsafeBufferPointer {
         vImagePermuteChannels_ARGB8888(&sourceBuffer, &destinationBuffer, $0.baseAddress!,
           vImage_Flags(kvImageNoFlags))
+      }
+      guard result == kvImageNoError, convertTimelineRGB else { return result }
+      var bgra = destinationBuffer
+      return Self.transfer.withUnsafeBufferPointer { table in
+        Self.identityTable.withUnsafeBufferPointer { alpha in
+          vImageTableLookUp_ARGB8888(&bgra, &destinationBuffer, table.baseAddress!, table.baseAddress!,
+            table.baseAddress!, alpha.baseAddress!, vImage_Flags(kvImageNoFlags))
+        }
       }
     }
     guard error == kvImageNoError else { throw EditorMediaFailure.result(.writeFailed) }
