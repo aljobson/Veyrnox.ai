@@ -169,7 +169,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     const context = {
         draftRecovery: {}, attachConverting: false, sourcesConverting: false, inFlight: { current: false },
         sending: false, generating: false, model: { id: modelId, name: 'Image', kind: 'image' }, modelId,
-        balance: 100, cost: 0, payable: 0, catalogStatus: 'live', sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
+        balance: 100, cost: 0, payable: 0, catalogStatus: 'live', videoBlocked: false, sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
         missingSource: false, missingConsent: false, missingPrompt: false, promptTooLong: false, missingVoice: false,
         invalidAudioDuration: false, setError: value => { error = value; }, setSending: () => {},
         getJourney: () => ({}), duration: '5s', isShort: false, aspectOptions: [], aspect: '1:1',
@@ -208,6 +208,10 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     context.React = await import('react');
     const renderCode = ts.transpileModule(`const control = (${confirmControl});`, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ESNext } }).outputText;
     const renderConfirm = () => new Function('context', `with (context) { ${renderCode}; return control; }`)(context);
+    const disabledFor = new Function('context', `with (context) { return (${generateDisabled}); }`);
+    const idle = { ...context, activeBatch:null, templateBlocked:false, hasJobs:false, sending:false, videoBlocked:false, payable:0, sourceFit:{blocked:false} };
+    assert.equal(disabledFor({...idle,videoBlocked:true}),true);
+    assert.equal(disabledFor(idle),false);
     const button = renderConfirm();
     assert.equal(new Function('context', `with (context) { return (${generateDisabled}); }`)(context), true, 'ordinary submit is blocked pending confirmation');
     assert.equal(button.type, 'button');
@@ -241,7 +245,7 @@ async function retryHandlerHarness(count, replies) {
     const context = {
         ...helpers, draftRecovery: {}, attachConverting: false, sourcesConverting: false, inFlight: { current: false },
         sending: false, generating: false, model: { id: 'image', name: 'Image', kind: 'image' }, modelId: 'image',
-        balance: 100, catalogStatus: 'live', sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
+        balance: 100, catalogStatus: 'live', videoBlocked: false, sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
         missingSource: false, missingConsent: false, missingPrompt: false, promptTooLong: false, missingVoice: false,
         invalidAudioDuration: false, setError: value => { context.error = value; }, setSending: () => {},
         getJourney: () => ({}), duration: '5s', isShort: false, aspectOptions: [], aspect: '1:1',

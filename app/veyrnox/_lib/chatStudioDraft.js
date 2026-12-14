@@ -1,9 +1,13 @@
+import { keepVideo } from './videoTransfer.js';
 import { writeStudioDraft } from './landingDraft.js';
 
 /** Stage one checked Chat draft for Create. Null means storage failed, so navigation must not happen. */
-export function stageChatStudioDraft(storage, draft, oddlingHandoff = null, now = Date.now()) {
+export function stageChatStudioDraft(storage, draft, oddlingHandoff = null, now = Date.now(), session = null) {
   const key = draft.videoFit ? crypto.randomUUID() : null;
-  const written = writeStudioDraft(storage, {
+  const target = key ? { setItem(_, value) {
+    if (!keepVideo(session, key, value)) throw new Error('account_changed');
+  } } : storage;
+  const written = writeStudioDraft(target, {
     prompt: draft.prompt,
     model: draft.model,
     aspect: draft.aspect,

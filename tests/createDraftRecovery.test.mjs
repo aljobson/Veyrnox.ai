@@ -59,7 +59,7 @@ test('restoration guards submission and catalog normalization and never calls on
   const page = readCreateSource();
   const hook = readFileSync(new URL('../app/veyrnox/_lib/useCreateDraftRecovery.js', import.meta.url), 'utf8');
   assert.match(page, /if \(draftRecovery.restoring \|\| draftRecovery.blocked \|\| attachConverting \|\| sourcesConverting\) return;/);
-  assert.match(page, /disabled=\{draftRecovery.restoring \|\| draftRecovery.blocked/);
+  assert.match(page, /disabled=\{videoBlocked \|\| draftRecovery.restoring \|\| draftRecovery.blocked/);
   assert.match(page, /setSources\(restoredSources\); setConsent\(true\)/);
   assert.match(page, /draftRecovery.restoring \|\| catalogLoading/);
   assert.match(page, /inert=\{draftRecovery.restoring\}/);

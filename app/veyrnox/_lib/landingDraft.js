@@ -1,3 +1,4 @@
+import { claimVideo } from './videoTransfer.js';
 import { generationSlotKind, generationMimeTypes, sourceList, setSlotSources } from '../../../lib/generationSourceSlots.mjs';
 import { isUploadKey } from '../../../lib/uploadSource.js';
 import { GENERATION_PROMPT_MAX, NEGATIVE_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
@@ -42,14 +43,23 @@ function safeDraftSources(value) {
 // `aspect` is a request: Create snaps it to the selected model’s options.
 // Initial template arrivals may read by template identity before validating the
 // chosen model. All other studio drafts retain the strict model binding.
+export function takeVideoDraft(key, model, now = Date.now()) {
+  const handoff = claimVideo(key);
+  if (!handoff) return null;
+  const draft = takeStudioDraft({ getItem: () => handoff.value, removeItem() {} }, model, now, null, true);
+  if (!draft || draft.videoFit?.key !== key || draft.videoFit.id !== model || !handoff.current()) return null;
+  return { ...draft, current: handoff.current };
+}
+
 export { matchesVideo } from './videoDraftFit.js';
-export function takeStudioDraft(storage, modelId, now = Date.now(), templateId = null) {
+export function takeStudioDraft(storage, modelId, now = Date.now(), templateId = null, privateVideo = false) {
   try {
     const raw = storage.getItem(LANDING_DRAFT_KEY);
     if (!raw) return null;
     storage.removeItem(LANDING_DRAFT_KEY);
     const draft = JSON.parse(raw);
     if (!draft || typeof draft.prompt !== 'string' || !draft.prompt || draft.prompt.length > GENERATION_PROMPT_MAX) return null;
+    if (draft.videoFit && (!privateVideo || draft.at > now)) return null;
     if (!Number.isFinite(draft.at) || now - draft.at > MAX_AGE_MS) return null;
     if (templateId ? draft.templateId !== templateId : (!modelId || draft.model !== modelId)) return null;
     const sources = safeDraftSources(draft.sources);

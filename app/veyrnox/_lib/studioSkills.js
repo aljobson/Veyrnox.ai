@@ -658,7 +658,7 @@ export function turnContexts(messages) {
   for (const message of messages) {
     if (message.role === 'user') {
       const text = String(message.content || '');
-      previous = /^(?:make it|same (?:shot|video)|keep that|try again|continue\b)/i.test(text.trim())
+      previous = /^(?:now )?(?:make it|same (?:shot|video)|keep that|try again|continue\b)/i.test(text.trim())
         ? (previous + '\n' + text).slice(0,12001) : text;
     } else if (message.role === 'assistant') contexts.set(message, previous);
   }
@@ -671,5 +671,6 @@ export function videoPlan(text, models, rules, request, live) {
   if (!first) return { cards };
   const blocks = studioBlocks(text);
   const raw = blocks.map(b => b.whole ? draftIn(b.body) : null);
-  return fitVideo(request || '', raw, cards, live && models.find(m => m.id === first.model));
+  const prose = rules.strict ? text.slice(0, blocks[0]?.index) : text.replace(BLOCK, ' ');
+  return fitVideo(request || '', raw, cards, live && models.find(m => m.id === first.model), prose);
 }

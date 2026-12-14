@@ -197,6 +197,7 @@ export function ChatWorkspace() {
     const nextOwner = session?.user?.id || '';
     if (nextOwner === oddlingOwnerRef.current) return;
     oddlingOwnerRef.current = nextOwner;
+    setMessages([]); setStars([]); setActive(null);
     removeOddlingChatHandoff(window.sessionStorage);
     oddlingLaunchRef.current = ''; oddlingGenerationRef.current += 1;
     setOddlingContext(null); setOddlingCanonBlocked(false); setOddlingLaunchId(''); setOddlingLaunchResolved(true);

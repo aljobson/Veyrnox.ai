@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { hasBlockWithoutCard, videoPlan } from '../../_lib/studioSkills';
+import { videoSession } from '../../_lib/videoTransfer';
 import { fromApi } from '../../_lib/useCatalog';
 import { stageChatStudioDraft } from '../../_lib/chatStudioDraft';
 import { CopyButton } from '../CopyButton';
@@ -27,13 +28,20 @@ export function StudioDraftCards({ text, models, request, live, loading = false,
   const router = useRouter();
   const [failedDraft, setFailedDraft] = useState(-1);
   const checking = useRef(false);
-  const plan = videoPlan(text, models, rules, request, live && !loading);
+  const [review, setReview] = useState(null);
+  const [origin] = useState(videoSession);
+  const update = review?.text === text && review.models === models ? review : null;
+  const plan = videoPlan(text, update?.fresh || models, rules, request, live && !loading && !update?.unavailable);
   const drafts = plan.cards;
   if (plan.issue) return loading ? null : (
-    <p role="status" className="mt-3 text-sm wrap-anywhere">
-      {t('app.chat.drafts.videoMismatch')} <bdi>{plan.requested}</bdi>
+    <div className="mt-3 text-sm wrap-anywhere">
+      {plan.prompts.map((prompt, i) => <p key={i} dir="auto" className="whitespace-pre-wrap">{prompt}</p>)}
+      <p role="status">
+      {t('app.chat.drafts.' + plan.issue)} <bdi>{plan.requested}</bdi>
       {plan.choices && <> · {t('app.chat.drafts.available')} <bdi>{plan.choices}</bdi></>}
-    </p>
+      </p>
+      <Link href="/app/create" className="inline-block py-2 underline">{t('public.vey.action.open_create')}</Link>
+    </div>
   );
   const noCard = !loading && hasBlockWithoutCard(text, models, rules) && (
     <p className="mt-3 text-sm text-vx-fg-muted">
@@ -44,18 +52,22 @@ export function StudioDraftCards({ text, models, request, live, loading = false,
   if (drafts.length === 0) return noCard || null;
   const open = async (d, index, button) => {
     if (d.videoFit) {
-      if (checking.current) return;
+      if (checking.current || !origin || origin !== videoSession()) { setFailedDraft(index); return; }
       checking.current = true;
       try {
         const res = await fetch('/api/catalog', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         const fresh = res.ok ? fromApi((await res.json()).models) : [];
         const checked = videoPlan(text, fresh, rules, request, live && !loading).cards[index];
-        if (!button.isConnected) return;
-        if (!checked || JSON.stringify(checked) !== JSON.stringify(d)) { setFailedDraft(index); return; }
-      } catch { setFailedDraft(index); return; }
+        if (!button.isConnected || origin !== videoSession()) return;
+        if (!checked) { setReview({ text, models, unavailable: true }); return; }
+        if (JSON.stringify(checked) !== JSON.stringify(d)) {
+          setReview({ text, models, fresh });
+          return;
+        }
+      } catch { setReview({ text, models, unavailable: true }); return; }
       finally { checking.current = false; }
     }
-    const destination = stageChatStudioDraft(window.sessionStorage, d, oddlingHandoff);
+    const destination = stageChatStudioDraft(d.videoFit ? null : window.sessionStorage, d, oddlingHandoff, Date.now(), origin);
     if (!destination) { setFailedDraft(index); return; }
     setFailedDraft(-1);
     router.push(destination);
@@ -63,6 +75,7 @@ export function StudioDraftCards({ text, models, request, live, loading = false,
   return (
     <>
     {noCard}
+    {update?.fresh && <p role="alert">{t('app.chat.drafts.requote')}</p>}
     <ul className="mt-3 grid grid-cols-1 gap-2" aria-label={t("app.chat.drafts.label")}>
       {drafts.map((d, i) => (
         <li key={`${d.model}-${i}`} className="flex flex-col gap-2 rounded-xl border border-vx-border bg-vx-panel p-3 sm:flex-row sm:items-start sm:justify-between">

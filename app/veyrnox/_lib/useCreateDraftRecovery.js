@@ -311,7 +311,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     return () => { cancelled = true; cancelVisibilityWait(); cancelChoice(); };
   }, [actor, retry, incoming, firstRun]);
   useEffect(() => {
-    if (!actor || loaded !== actor) return;
+    if (!actor || loaded !== actor || actorSnapshot() !== actor) return;
+    // A one-use video transfer must not displace a saved draft, including on a session change.
+    if (typeof incoming.current === 'function') return;
     if (keptHold.current && !keptHold.current.waitsForAccount && draft.prompt !== keptHold.current.prompt) {
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
