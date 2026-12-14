@@ -2,7 +2,7 @@ import { buildBestCutPlan, bestCutTokens, validateBestCutPlan, BEST_CUT_LANGUAGE
 import { bestCutCaptions } from '../src/lib/bestCutCaptions';
 import { applyBestCut, bestCutBefore } from '../src/lib/applyBestCut';
 import { bestCutPrice } from '../src/lib/bestCutFlow';
-import type { SpeechAnalysis } from '../src/lib/speechCut';
+import { parseSmartCutAnalysis, type SpeechAnalysis } from '../src/lib/speechCut';
 
 // Each utterance: [text, startSeconds]; words last 0.3 s with 0.05 s gaps, so one utterance is one planner utterance.
 function analysis(id: string, utterances: [string, number][], duration: number, language = 'en'): SpeechAnalysis {
@@ -175,4 +175,74 @@ test('camera-roll media must carry bounded width and height or the editor valida
     const { width, height, ...bare } = media('l-1', 5);
     expect(validateAgentTimeline(bestCutBefore([media('l-1', 5)]))).toBeNull();
     expect(validateAgentTimeline(bestCutBefore([bare as never]))).not.toBeNull();
+});
+
+describe('Balanced opening retake', () => {
+    const spans: [string,number,number][] = [
+        ['Welcome to my channel um today.',.608,2.394],
+        ['Welcome to my channel today we cook pasta.',4.208,6.558],
+        ['Add the salt and stir the pot.',8.406,10.001],
+    ];
+    function speaking(first = spans[0][0], second = spans[1][0], gap = 1.814) {
+        const result = input('landscape', [], 12);
+        result.analysis.chunks = spans.flatMap(([line,a,b],j) => {
+            const start = j === 1 ? 2.394 + gap : a;
+            return [first,second,line][j].split(' ').map((text,i,w) => ({
+                text, start: +(start+(b-a)*i/w.length).toFixed(3), end: +(start+(b-a)*(i+1)/w.length).toFixed(3),
+            }));
+        });
+        result.analysis.transcript = result.analysis.chunks.map(w=>w.text).join(' ');
+        return result;
+    }
+    test('only the speaking source contributes after silent input, with the full original available for undo', () => {
+        const parsed = parseSmartCutAnalysis(speaking().analysis);
+        if (!parsed.ok) throw Error(parsed.error);
+        const inputs = [{mediaId:'landscape',analysis:parsed.analysis}], before = bestCutBefore([media('silent',12),media('landscape',12)]);
+        const original = JSON.stringify({inputs,before});
+        const plan = buildBestCutPlan(inputs)!;
+        const captions = bestCutCaptions(plan, inputs, 'text-0', 0).items;
+        expect([plan.ranges.map(r=>[r.from,r.to,r.start]),captions.length]).toEqual([[[123,200,0],[249,303,77]],15]);
+        expect(plan).toMatchObject({removedRetakes:1, matchedLines:0, missingLines:[]});
+        expect(captions.map(c=>c.text).join(' ')).toBe(spans.slice(1).map(s=>s[0]).join(' '));
+        expect([captions[0].start,captions[8].start,captions[14].start+captions[14].len]).toEqual([3,80,128]);
+        const saved = applyBestCut(before,plan,inputs)!.timeline;
+        expect(JSON.parse(JSON.stringify(saved)).video.map((c:{mediaId:string;in:number})=>[c.mediaId,c.in])).toEqual([['landscape',123],['landscape',249]]);
+        expect(JSON.stringify({inputs,before})).toBe(original);
+        expect(bestCutCaptions(plan,inputs,'text-0',0,3).omitted).toBe(true);
+        expect(bestCutCaptions(plan,inputs,'text-0',0,8).items.map(c=>c.text).join(' ')).toBe(captions.map(c=>c.text).join(' '));
+        const script = buildBestCutPlan(inputs,spans.slice(1).map(s=>s[0]).join('\n'))!;
+        expect(script.matchedLines).toBe(2);
+        expect(script.ranges).toEqual(plan.ranges);
+        for(const mode of ['punchy','educational','steps'] as const) {
+            const other=buildBestCutPlan(inputs,'',mode)!;
+            expect(other.ranges.map(r=>[r.from,r.to])).toEqual([[15,75],[123,200],[249,303]]);
+            expect(bestCutCaptions(other,inputs,'text-0',0).items).toHaveLength(21);
+        }
+        expect(buildBestCutPlan(inputs,'','vlog')!.ranges.map(r=>[r.from,r.to])).toEqual([[249,308]]);
+    });
+    test.each([24,25,30,60])('whole words and contiguous frames at %i fps',fps=>{
+        for (const gap of [.45,2]) {
+            const inputs=[speaking('Welcome to my garden uh today.', 'Welcome to my garden today we plant beans.',gap)];
+            const plan=buildBestCutPlan(inputs,'  ','balanced',fps)!;
+            expect(plan.removedRetakes).toBe(1);
+            expect(validateBestCutPlan(plan,inputs)).toBe(true);
+            expect(bestCutCaptions(plan,inputs,'text-0',0).items).toHaveLength(15);
+        }
+    });
+    test('uncertain timing, changes and emphasis retain the opening',()=>{
+        const keep = (item:BestCutInput) => expect(buildBestCutPlan([item])!.removedRetakes).toBe(0);
+        for(const gap of [.449,2.001]) keep(speaking(undefined,undefined,gap));
+        for(const line of ['Um.', 'Uh.', 'Welcome to my channel "um" today.', 'Welcome to my channel um today?', 'Welcome to my kitchen um today.']) keep(speaking(line));
+        for(const ending of ['we do not cook pasta.', 'we cook 2 meals.', 'we cook two meals.', 'we cook pasta!', 'actually we cook.', "we don't cook.", 'but we cook.', 'we cook we cook.', 'we cook pasta instead.']) keep(speaking(undefined,'Welcome to my channel today '+ending));
+        keep(speaking(undefined,'Welcome to my channel tomorrow we cook pasta.'));
+        keep(speaking('Go team um now.', 'Go team now we run together.'));
+        const alone=speaking(); alone.analysis.chunks=alone.analysis.chunks.slice(0,6); keep(alone);
+        const between=speaking(); between.analysis.chunks.splice(6,0,{text:'Pause.', start:3,end:3.2}); keep(between);
+        const phrase=speaking(); phrase.analysis.provider='fal-wizper'; keep(phrase);
+        const unknown=speaking(); unknown.analysis.language='und'; keep(unknown);
+        const overlap=speaking(); overlap.analysis.chunks[1].start-=.01; keep(overlap);
+        const a=speaking(), b=speaking(); b.mediaId='other';
+        a.analysis.chunks=a.analysis.chunks.slice(0,6); b.analysis.chunks=b.analysis.chunks.slice(6);
+        expect(buildBestCutPlan([a,b])!.removedRetakes).toBe(0);
+    });
 });

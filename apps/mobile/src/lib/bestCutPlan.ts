@@ -55,6 +55,33 @@ function utterances(inputs: BestCutInput[]): Utterance[] {
     }
     return out;
 }
+// Only consider the first two independent takes. Never join speech across sources.
+function openingRestart(first: Utterance, next: Utterance, source: SpeechAnalysis, original: SpeechAnalysis): boolean {
+    const pauseMs = Math.round((next.start - first.end) * 1000);
+    if (first.clip !== next.clip || first.language !== 'en' || source.timingQuality !== 'word'
+        || pauseMs < 450 || pauseMs > 2000 || next.end > 10 || !next.text.endsWith('.')
+        || first.words.length > 12 || next.words.length > 16) return false;
+    const words = [...first.words, ...next.words];
+    const raw = original.chunks;
+    const rawPause = raw[first.words.length].start - raw[first.words.length-1].end;
+    if (rawPause < .45 - 1e-9 || rawPause > 2 + 1e-9 || raw[words.length-1].end > 10
+        || raw.some((w,i) => i > 0 && w.start < raw[i-1].end)) return false;
+    if (words.some((w,i) => w.end <= w.start || (i > 0 && w.start < words[i-1].end))) return false;
+
+    // Reject uncertain wording instead of normalizing away punctuation or a changed fact.
+    const uncertain = /^(?:no|not|never|none|neither|nor|nothing|without|except|instead|but|actually|rather|however|only|or|sorry|correction|wait|mean|wrong|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|plus|minus|negative|positive|percent|kg|lb|lbs|grams?|kilograms?|pounds?|miles?|meters?|metres?|liters?|litres?|degrees?|dollars?|er|erm|hmm|ah)$/;
+    function line(u: Utterance) {
+        const tokens = u.words.map((w,i) => (i === u.words.length-1 ? w.text.replace(/\.$/,'') : w.text).toLowerCase());
+        if (tokens.some(t => !/^[a-z]+$/.test(t) || uncertain.test(t)) || new Set(tokens).size !== tokens.length) return null;
+        return tokens;
+    }
+    const a = line(first), b = line(next);
+    if (!a || !b || b.some(t => fillers.has(t))) return false;
+    const at = a.findIndex(t => t === 'um' || t === 'uh');
+    if (at < 4 || at === a.length-1 || a.filter(t => fillers.has(t)).length !== 1) return false;
+    const opening = a.filter((_,i) => i !== at);
+    return b.length >= opening.length + 2 && prefix(opening,b);
+}
 /** Deterministic local planner. Script and notes are never model inputs. All ranges use integer frames. */
 function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30): BestCutPlan | null {
     if (!inputs.length || inputs.length > 10 || script.length > 20000 || ![24, 25, 30, 60].includes(fps)
@@ -120,6 +147,10 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             if (!prev || u.quality > prev.quality || (u.quality === prev.quality && (preset === 'punchy' && u.end - u.start !== prev.end - prev.start ? u.end - u.start < prev.end - prev.start : u.index > prev.index))) winners.set(r, u);
         }
         chosen = [...winners.values()].sort((a, b) => a.index - b.index);
+        if (preset === 'balanced' && !script.trim() && chosen.length >= 2 && chosen[0] === all[0] && chosen[1] === all[1]
+            && root(1) === 1 && !all.slice(2).some(u => root(u.index) < 2)
+            && inputs[all[0].clip].analysis.timingQuality !== 'phrase'
+            && openingRestart(all[0], all[1], parsed[all[0].clip].analysis, inputs[all[0].clip].analysis)) chosen.shift();
         plan.removedRetakes = all.length - chosen.length;
     }
     if (parsed.some(c => c.analysis.language === 'und')) { plan.warnings.push('language'); plan.warningDetails.push({ code: 'language', parameters: {} }); }
