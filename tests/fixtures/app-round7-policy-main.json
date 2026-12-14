@@ -15,7 +15,7 @@
   "app.editor.filters.help": "Strength blends this look with the current colours. Curves, motion, masks and effects stay in place. Apply to several clips makes one edit for Undo. Reset clears colour grading, including curves and animated grading.",
   "app.film.masters.help": "Edited from your generated take. Saving uses no credits.",
   "app.editor.captions.formats": "Timestamped VTT and enhanced LRC retain word timing. ASS retains text and cue timing; its style tags use your editor style.",
-  "app.editor.brandAssets.latest": "Showing the latest 100 inspected assets.",
+  "app.editor.brandAssets.latest": "Showing the latest 100 files.",
   "app.editor.projectFiles.help": "Project files contain your edits and media details. Keep the original media and font files; reopening may require relinking them.",
   "app.editor.voiceover.help": "Records from your microphone on this device and places the take at the playhead. Maximum 10 minutes.",
   "app.editor.typography.spacing": "Letter spacing (pixels at 720p)",

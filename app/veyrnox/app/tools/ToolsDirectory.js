@@ -39,7 +39,8 @@ export function ToolsDirectory({ source }) {
 
       {loading && <p role="status" className="mt-8 text-sm text-vx-fg-muted">{t('chrome.toolsLoading')}</p>}
       {!loading && !live && <button type="button" onClick={reload} className="mt-6 min-h-11 rounded-xl border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('recovery.retry')}</button>}
-      {!loading && groups.length === 0 && <p className="mt-8 text-sm text-vx-fg-body">{t('tools.empty', { studio: t('tools.studio') })}</p>}
+      {!loading && !live && groups.length === 0 && <p className="mt-8 text-sm text-vx-fg-body">{t('tools.empty', { studio: t('tools.studio') })}</p>}
+      {!loading && live && groups.length === 0 && <p className="mt-8 text-sm text-vx-fg-body">{t('tools.none', { studio: t('tools.studio') })}</p>}
 
       <div className="mt-8 grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid={`app-tools-${source}`}>
         {groups.map((group) => <section key={group.key} className="rounded-2xl border border-vx-border bg-vx-panel p-4">
