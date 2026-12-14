@@ -1,6 +1,7 @@
 import { templateFacePrompt } from '../../lib/templateFaceWording.mjs';
 import { fetchWithTimeout } from '../../lib/fetchWithTimeout.js';
 import { readBoundedBody } from '../../lib/boundedBody.js';
+import { errorReason } from '../../lib/logReasons.js';
 
 /**
  * fal.ai provider adapter — Worker-runtime version.
@@ -248,7 +249,7 @@ export async function verifyWebhookSignature(rawBody, headers, cfg) {
         keys = await loadFalPublicKeys();
     } catch (err) {
         // JWKS unavailable — fail closed (unverified) and log for ops.
-        console.error('fal JWKS load failed:', err && err.message);
+        console.error('fal JWKS load failed:', errorReason(err));
         return false;
     }
     for (const key of keys) {
