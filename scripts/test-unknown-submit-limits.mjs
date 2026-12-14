@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+// 0688 / ADR-0401: the limit for each account, staff work, the change log and the status words.
+// Disposable replay DB only. Start with test-unknown-submit-settle.mjs.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import {
+    UNKNOWN, age, alerts, blocked, breakStep, check, connect, fal, finish, freeJob, guideSql, held, job, later, music, one, picture, policy,
+    q, record, refunded, refunds, release, retryNow, settle, setup, sounds, status, user, val,
+} from './lib/unknown-submit-fixtures.mjs';
+
+const LIMIT = 5;
+const waiting = async () => (await q(await guideSql('held-jobs'))).map((r) => r.job_id);
+const several = async (u, n, marked = 40) => { const ids = []; for (let i = 0; i < n; i++) ids.push(await sounds(u, { marked: marked - i })); return ids; };
+const isHeld = async (id) => { await held(id); assert.ok((await record(id)).staff_hold_at); };
+/** An account at its limit, with `n` further jobs that wait for staff. */
+async function atLimit(u, n = 1) {
+    await several(u, LIMIT); assert.equal((await settle()).settled, LIMIT);
+    const ids = await several(u, n, 30); assert.equal((await settle()).held, n);
+    for (const id of ids) await isHeld(id);
+    return ids;
+}
+/** One job that stopped after five failures, for a reason that is then repaired. */
+async function stopped(u, make = () => sounds(u)) {
+    const id = await make(), undo = await breakStep('public.ledger_entries', 'INSERT', 'NEW.delta>0');
+    try { for (let i = 0; i < 5; i++) { assert.equal((await settle()).failed, 1); await retryNow(id); } } finally { await undo(); }
+    assert.equal((await record(id)).failures, 5);
+    return id;
+}
+const logs = (id) => q("SELECT actor,reason,kind FROM private.unknown_submit_change_log WHERE job_id=$1 ORDER BY id", [id]);
+
+await setup();
+try {
+    await check('31 five refunds, then staff: two wait, one alert, another account goes on', async () => {
+        const u = await user(), ids = await several(u, 7), other = await user(), theirs = await sounds(other);
+        const run = await settle(); assert.deepEqual([run.settled, run.held], [6, 2]);
+        for (const id of ids.slice(0, LIMIT)) await refunded(id);
+        for (const id of ids.slice(LIMIT)) await isHeld(id);
+        await refunded(theirs);
+        const list = await alerts(); assert.equal(list.length, 1);
+        assert.deepEqual([list[0].entity, list[0].event_count, list[0].status, list[0].severity], [u.id, 2, 'open', 'high']);
+        assert.match(list[0].dedup_key, new RegExp(`^SEC-009\\|${u.id}\\|\\d{8}$`));
+        assert.deepEqual((await settle()).held, 0);
+        await q("UPDATE public.security_alerts SET status='resolved' WHERE rule_id='SEC-009'");
+        await sounds(u); await settle();
+        const again = await alerts(); assert.equal(again.length, 1); assert.deepEqual([again[0].event_count, again[0].status], [3, 'open']);
+    });
+    await check('32 no limit: all seven refunded, nothing waits', async () => {
+        await policy({ daily_refund_limit: null });
+        const ids = await several(await user(), 7); assert.equal((await settle()).settled, 7);
+        for (const id of ids) await refunded(id);
+        assert.deepEqual(await alerts(), []);
+        await assert.rejects(policy({ daily_refund_limit: 0 }), /daily_refund_limit/);
+    });
+    await check('33 the count rolls over 24 hours', async () => {
+        const u = await user(), ids = await several(u, LIMIT); await settle();
+        const move = (minutes) => q("UPDATE public.unknown_submit_settlements SET settled_at=now()-interval '1 minute'*$2 WHERE job_id=$1", [ids[0], minutes]);
+        await move(24 * 60 - 1); const a = await sounds(u); await settle(); await isHeld(a);
+        await move(24 * 60 + 1); const b = await sounds(u); await settle(); await refunded(b); await isHeld(a);
+    });
+    await check('34 a held job stays held the next day, and after the limit goes up', async () => {
+        const u = await user(), [id] = await atLimit(u);
+        await q("UPDATE public.unknown_submit_settlements SET settled_at=settled_at-interval '25 hours',staff_hold_at=staff_hold_at-interval '25 hours' WHERE user_id=$1 AND (settled_at IS NOT NULL OR job_id=$2)", [u.id, id]);
+        await settle(); await isHeld(id);
+        await policy({ daily_refund_limit: 100 }); await settle(); await isHeld(id);
+        await policy({ daily_refund_limit: null }); await settle(); await isHeld(id);
+    });
+    await check('34 thirty held jobs do not block another account', async () => {
+        const u = await user(); await several(u, LIMIT); await settle();
+        for (let i = 0; i < 30; i++) await sounds(u, { marked: 200 - i });
+        const good = await sounds(await user());
+        assert.equal((await settle()).held, 25);
+        const run = await settle(); assert.deepEqual([run.held, run.settled], [5, 1]); await refunded(good);
+        assert.equal((await alerts())[0].event_count, 30);
+    });
+    await check('35 deleting jobs does not reset the count; free uses and music count', async () => {
+        const u = await user(), ids = [await freeJob(u, { marked: 50 }), (await music(u, { marked: 49 })).jobs[0], (await fal(u, { marked: 48 })).id, ...await several(u, 2)];
+        assert.equal((await settle()).settled, LIMIT);
+        assert.deepEqual((await Promise.all(ids.map(record))).map((r) => r.kind), ['generic', 'music', 'fal', 'generic', 'generic']);
+        for (const id of [ids[0], ids[2], ids[3], ids[4]]) assert.equal((await val('SELECT public.delete_user_job($1,$2)', [u.auth, id])).ok, true);
+        const next = await sounds(u); await settle(); await isHeld(next);
+    });
+    await check('36 a released job is refunded once, as staff, and does not use the limit', async () => {
+        const u = await user(), [id, second] = await atLimit(u, 2);
+        assert.deepEqual(await release(id, 'Alex', 'supplier_confirmed_not_run'), { ok: true, job_id: id });
+        await held(id); // release itself refunds nothing
+        await settle(); await settle(); await refunded(id, { by: 'staff', credits: 4 }); await isHeld(second);
+        const r = await record(id); assert.deepEqual([r.released_by, r.release_reason], ['Alex', 'supplier_confirmed_not_run']); assert.ok(r.released_at);
+        assert.deepEqual(await logs(id), [{ actor: 'Alex', reason: 'supplier_confirmed_not_run', kind: 'release' }]);
+        await q("UPDATE public.unknown_submit_settlements SET settled_at=settled_at-interval '25 hours' WHERE job_id=(SELECT job_id FROM public.unknown_submit_settlements WHERE user_id=$1 AND ended_by='auto' LIMIT 1)", [u.id]);
+        const next = await sounds(u); await settle(); await refunded(next); // four automatic ones left inside 24 hours
+    });
+    await check('37 release refuses everything that does not wait for staff', async () => {
+        const u = await user(), [id] = await atLimit(u);
+        const code = async (...args) => (await release(...args)).code;
+        for (const by of [null, '', ' ', 'alex@example.invalid', 'x'.repeat(41)]) assert.equal(await code(id, by), 'INVALID_STAFF');
+        for (const why of [null, '', 'because I say so']) assert.equal(await code(id, 'Alex', why), 'INVALID_REASON');
+        assert.equal(await code(randomUUID()), 'JOB_NOT_FOUND'); assert.equal(await code(null), 'JOB_NOT_FOUND');
+        const young = await sounds(u, { marked: 1 }), refundedJob = await val("SELECT job_id FROM public.unknown_submit_settlements WHERE user_id=$1 AND ended_by='auto' LIMIT 1", [u.id]);
+        for (const other of [young, refundedJob]) assert.equal(await code(other), 'NOT_WAITING_FOR_STAFF');
+        await q(`UPDATE public.jobs SET inputs='{"kind":"chat"}' WHERE id=$1`, [id]); // excluded
+        assert.equal(await code(id), 'NOT_WAITING_FOR_STAFF');
+        await q("UPDATE public.jobs SET inputs='{}' WHERE id=$1", [id]);
+        assert.deepEqual(await logs(id), []);
+        await policy({ enabled: false }); assert.equal((await release(id)).ok, true);
+        assert.equal((await settle()).state, 'off'); await held(id);
+        await policy({ enabled: true }); await settle(); await refunded(id, { by: 'staff' });
+    });
+    for (const why of ['held', 'failed']) {
+        const word = why === 'held' ? 'warn staff_review' : 'critical settle_failed';
+        const make = (u) => (why === 'held' ? atLimit(u).then((ids) => ids[0]) : stopped(u));
+        for (const [end, sql, state] of [
+            ['task found', "SELECT public.reconcile_provider_submit_unknown($1,'ACCEPTED','found-1')", 'SUBMITTED'],
+            ['refused by supplier', "SELECT public.reconcile_provider_submit_unknown($1,'REJECTED')", 'REFUNDED'],
+            ['late save', "SELECT public.job_submitted($1,'crun','found-2')", 'SUBMITTED']]) {
+            await check(`38 C25 ${why}, then ${end}: nothing waits any more`, async () => {
+                const u = await user(), id = await make(u);
+                assert.equal(await status(), word); assert.deepEqual(await waiting(), [id]);
+                assert.equal((await val(sql, [id])).ok, true); assert.equal((await job(id)).state, state);
+                assert.equal(await status(), 'ok none'); assert.deepEqual(await waiting(), []);
+                assert.equal((await release(id)).code, 'NOT_WAITING_FOR_STAFF');
+                const before = await picture(id); await settle(); assert.equal(await picture(id), before);
+                assert.equal((await refunds(id)).length, state === 'REFUNDED' ? 1 : 0);
+                if (why === 'failed') await several(u, LIMIT);
+                await settle(); const next = await sounds(u); await settle(); await isHeld(next);
+                assert.equal((await alerts())[0].event_count, 1); // the job that ended is not counted
+            });
+        }
+    }
+    await check('40 every settings change is logged with old and new; an empty name is refused', async () => {
+        const last = () => one("SELECT * FROM private.unknown_submit_change_log WHERE kind='setting' ORDER BY id DESC LIMIT 1");
+        await q("UPDATE public.unknown_submit_policy SET hold_minutes=20,updated_by='Alex'");
+        const l = await last();
+        assert.deepEqual([l.actor, l.old_values.hold_minutes, l.new_values.hold_minutes, l.db_role], ['Alex', 15, 20, 'veyrnox']);
+        assert.ok(Date.now() - l.at < 60_000);
+        for (const by of ['', ' ', null, 'a@example.invalid']) await assert.rejects(q('UPDATE public.unknown_submit_policy SET hold_minutes=30,updated_by=$1', [by]), /updated_by/);
+        assert.equal((await last()).id, l.id);
+        await q('DELETE FROM public.unknown_submit_policy'); const gone = await last();
+        assert.deepEqual([gone.new_values, gone.old_values.hold_minutes], [null, 20]);
+        await q("INSERT INTO public.unknown_submit_policy(updated_by) VALUES('Alex')");
+        assert.deepEqual([(await last()).old_values, (await last()).new_values.enabled], [null, false]);
+        for (const sql of ["UPDATE private.unknown_submit_change_log SET actor='x'", 'DELETE FROM private.unknown_submit_change_log',
+            'TRUNCATE private.unknown_submit_change_log', 'TRUNCATE public.unknown_submit_policy']) await assert.rejects(q(sql), /refuses/);
+    });
+    await check('41 two words only, each in its case, the most serious first', async () => {
+        assert.deepEqual(await val('SELECT public.unknown_jobs_status()'), { status: 'ok', reason: 'none' });
+        const young = []; for (let i = 0; i < 3; i++) { const u = await user(); young.push(await sounds(u, { marked: 2 })); }
+        assert.equal(await status(), 'warn supplier_unclear');
+        await policy({ enabled: false }); const old = await sounds(await user(), { marked: 90 });
+        assert.equal(await status(), 'warn settle_off');
+        await policy({ enabled: true, daily_refund_limit: 1 }); await settle(); await refunded(old);
+        const u = { id: await val('SELECT user_id FROM public.jobs WHERE id=$1', [old]) };
+        await sounds(u, { marked: 80 }); await settle(); assert.equal(await status(), 'warn staff_review');
+        await sounds(await user(), { marked: 31, inputs: { kind: 'chat' } }); assert.equal(await status(), 'critical excluded_waiting');
+        const late = await sounds(await user(), { marked: 76 }); assert.equal(await status(), 'critical overdue');
+        await q("INSERT INTO public.unknown_submit_settlements(job_id,user_id,kind,failures) SELECT id,user_id,'generic',5 FROM public.jobs WHERE id=$1", [late]);
+        assert.equal(await status(), 'critical settle_failed');
+        await q("UPDATE public.unknown_submit_heartbeat SET beat_at=now()-interval '11 minutes'");
+        assert.equal(await status(), 'critical settle_stalled');
+        await policy({ enabled: false }); assert.equal(await status(), 'critical settle_failed');
+        await settle(); await policy({ enabled: true }); assert.equal(await status(), 'critical settle_failed');
+        await q('DELETE FROM public.unknown_submit_heartbeat'); assert.equal(await status(), 'critical settle_stalled');
+        await settle();
+    });
+    await check('41 a repeated note does not hide an old job from the alert', async () => {
+        const id = await sounds(await user(), { marked: 4, created: 76 }); assert.equal(await status(), 'critical overdue');
+        await age(id, 2, 76); assert.equal(await status(), 'ok none');
+        await age(id, 74, 74); assert.equal(await status(), 'ok none');
+    });
+    await check('42 switch off with old jobs is never overdue', async () => {
+        await policy({ enabled: false }); await sounds(await user(), { marked: 10_000 });
+        assert.equal(await status(), 'warn settle_off');
+    });
+    await check('43 lip sync has its own later limit', async () => {
+        const id = await sounds(await user(), { marked: 1 });
+        const since = (m) => q(`INSERT INTO public.music_video_lip_sync_dispatch(job_id,state,updated_at) VALUES($1,'UNKNOWN',now()-interval '1 minute'*$2)
+            ON CONFLICT(job_id) DO UPDATE SET updated_at=EXCLUDED.updated_at`, [id, m]);
+        await since(44); assert.equal(await status(), 'ok none'); await since(46); assert.equal(await status(), 'critical excluded_waiting');
+    });
+    await check('44 three jobs of one account are no supplier warning, three accounts are', async () => {
+        const u = await user(); for (let i = 0; i < 3; i++) await sounds(u, { marked: 16 });
+        await sounds(await user(), { marked: 16 }); assert.equal(await status(), 'ok none');
+        await sounds(await user(), { marked: 16 }); assert.equal(await status(), 'warn supplier_unclear');
+        await settle(); assert.equal(await status(), 'warn supplier_unclear'); // refunded ones still count
+    });
+    await check('C24 no hold without its alert', async () => {
+        const u = await user(); await several(u, LIMIT); await settle();
+        const id = await sounds(u), before = await picture(id), undo = await breakStep('public.security_alerts', 'INSERT', 'true');
+        try { const run = await settle(); assert.deepEqual([run.held, run.failed], [0, 1]); } finally { await undo(); }
+        const r = await record(id); assert.deepEqual([r.staff_hold_at, r.failures], [null, 1]);
+        assert.equal(await picture(id), before); assert.deepEqual(await alerts(), []);
+        // The alert rule itself is gone: nothing is written, and that counts as a failure too.
+        const rule = await one("DELETE FROM public.security_rules WHERE rule_id='SEC-009' RETURNING *");
+        try { await retryNow(id); assert.equal((await settle()).failed, 1); assert.equal((await record(id)).staff_hold_at, null); } finally {
+            await q('INSERT INTO public.security_rules SELECT * FROM jsonb_populate_record(NULL::public.security_rules,$1::jsonb)', [JSON.stringify(rule)]);
+        }
+        await retryNow(id); await settle(); await isHeld(id); assert.equal((await alerts()).length, 1);
+    });
+    await check('C26 a job stopped after five failures is released and refunded once; each release is logged', async () => {
+        const id = await stopped(await user()); await settle(); await held(id);
+        assert.equal((await release(id, 'Alex')).ok, true);
+        assert.equal(await status(), 'ok none');
+        const r = await record(id); assert.deepEqual([r.failures, r.staff_hold_at], [0, null]); assert.ok(r.next_try_at <= new Date());
+        const undo = await breakStep('public.ledger_entries', 'INSERT', 'NEW.delta>0');
+        try { for (let i = 0; i < 5; i++) { assert.equal((await settle()).failed, 1); await retryNow(id); } } finally { await undo(); }
+        await settle(); await held(id); assert.equal(await status(), 'critical settle_failed');
+        assert.equal((await release(id, 'Sam', 'approved_exception')).ok, true);
+        await settle(); await settle(); await refunded(id, { by: 'staff' });
+        assert.deepEqual(await logs(id), [{ actor: 'Alex', reason: 'not_found_at_supplier', kind: 'release' }, { actor: 'Sam', reason: 'approved_exception', kind: 'release' }]);
+    });
+    await check('C26 release and task found at the same moment, in both orders: one result', async () => {
+        const accept = "SELECT public.reconcile_provider_submit_unknown($1,'ACCEPTED','found-3') AS r", free = "SELECT public.release_unknown_submit($1,'Alex','not_found_at_supplier') AS r";
+        for (const [first, second, answers] of [[free, accept, [true, true]], [accept, free, [true, false]]]) {
+            const [id] = await atLimit(await user()), a = await connect(), b = await connect();
+            try {
+                await a.query('BEGIN'); const one = (await a.query(first, [id])).rows[0].r;
+                const wait = later(b, second, [id]); await blocked(b.processID);
+                await a.query('COMMIT'); const two = (await wait).rows[0].r;
+                assert.deepEqual([one.ok, two.ok], answers);
+            } finally { await a.end(); await b.end(); }
+            await settle(); assert.deepEqual(await job(id), { state: 'SUBMITTED', error_code: null, provider_job_id: 'found-3' });
+            assert.equal((await refunds(id)).length, 0);
+        }
+    });
+    await check('the staff list shows what is needed and only open work', async () => {
+        const [id] = await atLimit(await user()); await sounds(await user(), { marked: 2 });
+        const rows = await q(await guideSql('held-jobs')); assert.equal(rows.length, 1);
+        assert.deepEqual([rows[0].job_id, rows[0].provider, rows[0].model_id, rows[0].credits, rows[0].kind, rows[0].why], [id, 'crun', 'suno-sounds', 4, 'generic', 'held']);
+        assert.ok(Number(rows[0].cost) > 0); assert.ok(rows[0].unknown_since instanceof Date);
+        assert.equal((await job(id)).error_code, UNKNOWN);
+    });
+    await check('the guide finds a supplier task that another job already uses, wherever it is saved', async () => {
+        const sql = await guideSql('task-links'), u = await user();
+        const uses = async (task) => (await q(sql.replace('<supplier task id>', task))).map((r) => `${r.job_id} ${r.saved_in}`).sort();
+        const taken = await sounds(u), free = `task-${taken}`;
+        assert.deepEqual(await uses(free), []);
+        await val("SELECT public.job_submitted($1,'crun',$2)", [taken, free]);
+        assert.deepEqual(await uses(free), [`${taken} jobs`]);
+        // A song whose send record has the task before the job does.
+        const song = (await music(u)).jobs[0];
+        await q("UPDATE public.crun_dispatch SET state='ACCEPTED',provider_job_id=$2 WHERE job_id=$1", [song, `late-${song}`]);
+        assert.deepEqual(await uses(`late-${song}`), [`${song} crun_dispatch`]);
+        const shot = await sounds(u);
+        await q("INSERT INTO public.music_video_dispatch(job_id,endpoint,payload,state,resolved_at,attempt_token) VALUES($1,'crun:google/veo3-1-lite-t2v','{}','UNKNOWN',now(),gen_random_uuid())", [shot]);
+        const rows = await q((await guideSql('video-shot')).replace('<job uuid>', shot));
+        assert.equal(rows.length, 1); assert.equal(rows[0].state, 'UNKNOWN');
+        const refund = async () => (await val("SELECT public.reconcile_music_video_dispatch_unknown($1,$2,'REJECTED',NULL)", [shot, rows[0].attempt_token])).code;
+        assert.equal(await refund(), 'UNKNOWN_TOO_YOUNG');
+    });
+} finally { await finish(); }

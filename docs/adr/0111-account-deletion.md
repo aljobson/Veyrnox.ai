@@ -34,6 +34,7 @@ Apple (5.1.1(v)) and Google Play both require an app that lets people create an 
 | **Cinema** | Profile, membership, creator application, follows and saved titles deleted. A person with Cinema titles or live uploads is **refused** (`cinema_content_present`) until Cinema has its own withdrawal path in the app (roadmap M9). Cinema is not on sale in production. |
 | **Tenant projects** (organisations, workspaces, projects owned by the person) | A person with a live project is **refused** (`projects_present`) and deletes the project first (the project routes already do that). Membership rows in other people's projects go with the Auth user. |
 | **Referrals** | The person's referral code is deleted so nobody can sign up under it. `referrals` and `referral_rewards` stay: ids only, and the referrer's reward accounting depends on them. |
+| **Automatic refund records** (`unknown_submit_settlements`, ADR-0401) | Kept until their own cleanup; ids and fixed words only. While such a job is still open, deletion is refused like any generation in flight. |
 | **Reports and appeals** | Kept; the reporter or appellant is a tombstone id. |
 | **Rate-limit counters, admin and audit actor columns** | Kept; ids only. |
 | **Supabase Auth user** | Removed by the Worker through the Auth admin API with the service role (hard delete, so sessions, identities and refresh tokens go). |

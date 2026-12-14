@@ -28,6 +28,7 @@ const BROWSER_CALLABLE = new Set([
     'public.catalog_watch()',                   // 0030, anon: fal-catalog-watch; active fal rows only since 0256
     'public.reconcile_status()',                // 0128, anon: reconcile-watch
     'public.spend_watch_status()',              // 0444, anon: spend-watch; verdict only, no figures (ADR-0328)
+    'public.unknown_jobs_status()',             // 0688, anon: staff alert; two fixed words, no figures (ADR-0401)
     'public.recovery_status()',                 // 0131, anon: recovery-health
     // ADR-0245 film studio cloud
     // ADR-0361 required client-version overloads; legacy signatures delegate with 4.
