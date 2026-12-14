@@ -44,7 +44,7 @@ const press = async (role: string, start: string) => { await act(async () => all
 const type = (label: string, value: string) => act(async () => { root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onChangeText === 'function')[0].props.onChangeText(value); });
 const prompt = () => String(root.container.queryAll(n => n.props.accessibilityLabel === t('music.create.prompt') && typeof n.props.onChangeText === 'function')[0].props.value);
 const shows = (value: string) => root.container.queryAll(n => n.children.includes(value)).length > 0;
-const TYPES = [t('public.library.image'), t('public.library.video'), t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
+const TYPES = ['Image', 'Video', t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
 const sent = (end: string) => mockApi.request.mock.calls.filter(([path]) => String(path).endsWith(end));
 
 test('the four Create choices are above the form, with Song selected, and the Music Studio beside them', async () => {
@@ -93,31 +93,32 @@ test('the Lyrics chips are the website chips, in its order', async () => {
     const found = controls.song.lyricsChips.map(({ label }) => labels.findIndex(name => name === expected[label as keyof typeof expected] || (expected[label as keyof typeof expected].endsWith(': ') && name.startsWith(expected[label as keyof typeof expected]))));
     expect(found).not.toContain(-1); expect([...found].sort((a, b) => a - b)).toEqual(found);
 });
-test('Create song first shows the price; only the next tap makes the song', async () => {
+test('Get price asks only for the price, and says so; only the next tap makes the song', async () => {
     await mount(); await type(t('music.create.prompt'), 'Quiet piano');
-    await press('button', t('app.music.suno.createSong'));
-    expect(sent('/generation-quotes')).toHaveLength(1); expect(sent('/generations')).toHaveLength(0);
     expect(names('button')).not.toContain(t('app.music.suno.createSong'));
+    await press('button', t('create.oneScreen.getPrice'));
+    expect(sent('/generation-quotes')).toHaveLength(1); expect(sent('/generations')).toHaveLength(0);
+    expect(names('button')).not.toContain(t('create.oneScreen.getPrice'));
     await press('button', t('music.create.confirm', { credits: quote.total_credits }));
     expect(sent('/generations')).toHaveLength(1);
 });
 test('a change after the price asks for a new price before anything is made', async () => {
-    await mount(); await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('app.music.suno.createSong'));
+    await mount(); await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('create.oneScreen.getPrice'));
     await type(t('music.create.prompt'), 'Loud piano');
     expect(names('button')).not.toContain(t('music.create.confirm', { credits: quote.total_credits }));
-    await press('button', t('app.music.suno.createSong'));
+    await press('button', t('create.oneScreen.getPrice'));
     expect(sent('/generation-quotes')).toHaveLength(2); expect(sent('/generations')).toHaveLength(0);
 });
 test('Attach your audio is on the Describe side, under the website name', async () => {
     await mount(); expect(shows(t('music.create.attachAudio'))).toBe(true);
     await press('tab', t('music.create.lyrics')); expect(shows(t('music.create.attachAudio'))).toBe(false);
 });
-test('Your songs counts this page’s songs, starts closed when there are none and opens by itself for a new one', async () => {
+test('Your songs has the website’s plain name, starts closed when there are none and opens by itself for a new one', async () => {
     await mount();
-    const row = () => all('button').find(n => /^Your songs \(\d+\)$/.test(String(n.props.accessibilityLabel)))!;
-    expect(row().props.accessibilityLabel).toBe(t('app.music.suno.yourSongs', { count: 0 })); expect(row().props.accessibilityState.expanded).toBe(false);
-    await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('app.music.suno.createSong'));
+    const row = () => all('button').find(n => n.props.accessibilityLabel === 'Your songs')!;
+    expect(row().props.accessibilityState.expanded).toBe(false);
+    await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('create.oneScreen.getPrice'));
     await press('button', t('music.create.confirm', { credits: quote.total_credits }));
-    expect(row().props.accessibilityLabel).toBe(t('app.music.suno.yourSongs', { count: 1 })); expect(row().props.accessibilityState.expanded).toBe(true);
+    expect(row().props.accessibilityState.expanded).toBe(true);
     expect(getMusicCreateSession(mockApi as unknown as ApiClient).tracker.activeCount()).toBe(1);
 });

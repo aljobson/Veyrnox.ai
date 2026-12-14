@@ -863,5 +863,12 @@
   "app.music.suno.hint.lyrics_required",
   "app.music.suno.hint.rights_required",
   "create.oneScreen.getPrice",
-  "create.oneScreen.chooseSong"
+  "create.oneScreen.chooseSong",
+  "app.create.modelPicker.find",
+  "app.create.modelPicker.search",
+  "app.create.modelPicker.clear",
+  "app.create.modelPicker.none",
+  "app.create.modelPicker.noneHelp",
+  "app.create.modelPicker.showAll",
+  "app.create.error.inputs_invalid:prompt_missing"
 ]

@@ -857,7 +857,7 @@ const ru = {
     'app.create.readiness.source': 'Добавьте обязательный исходный файл',
     'app.music.suno.createSong': 'Создать песню',
     'app.music.suno.surprise': 'Удиви меня',
-    'app.music.suno.yourSongs': 'Ваши песни ({count})',
+    'app.music.suno.yourSongs': 'Ваши песни',
     'app.music.suno.structure': 'Структура песни',
     'app.music.suno.coWrite': 'Писать вместе в Chat',
     'app.music.suno.rights': 'Я написал этот текст или имею разрешение на его использование.',
@@ -867,6 +867,13 @@ const ru = {
     'app.music.suno.hint.rights_required': 'Подтвердите, что написали текст или имеете разрешение на его использование.',
     'create.oneScreen.getPrice': 'Узнать цену',
     'create.oneScreen.chooseSong': 'Выберите песню',
+    'app.create.modelPicker.find': 'Найти модель',
+    'app.create.modelPicker.search': 'Поиск моделей',
+    'app.create.modelPicker.clear': 'Очистить поиск моделей',
+    'app.create.modelPicker.none': 'Подходящих моделей нет',
+    'app.create.modelPicker.noneHelp': 'Очистите поиск, чтобы увидеть все модели для этого типа контента.',
+    'app.create.modelPicker.showAll': 'Показать все модели',
+    'app.create.error.inputs_invalid:prompt_missing': 'Сначала напишите промпт. Ничего не списано.',
 } as const;
 
 export default ru;

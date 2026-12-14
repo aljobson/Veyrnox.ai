@@ -74,7 +74,7 @@ test('words typed while the saved lyrics still load survive a switch away and ba
 });
 
 test('a tap on the side that is already on changes nothing: same form, same price, no request', async () => {
-    await type('music.create.prompt', 'Quiet piano'); await press(t('app.music.suno.createSong'));
+    await type('music.create.prompt', 'Quiet piano'); await press(t('create.oneScreen.getPrice'));
     const confirm = () => all(p => p.accessibilityRole === 'button' && p.accessibilityLabel === t('music.create.confirm', { credits: 10 }));
     expect(confirm().length).toBeGreaterThan(0);
     const input = flow().snapshot().input, requests = mockApi.request.mock.calls.length;

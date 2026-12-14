@@ -177,3 +177,49 @@ describe('price range chips (m3c)', () => {
         expect(byLabel(t('create.tierLabel'))).toHaveLength(0);
     });
 });
+
+describe('Find a model, as on the website', () => {
+    const photo = image('kling-photo', 'Kling Photo', 23, { modality: 'image-to-video', capabilities: { inputs: { prompt: { max: 800 } }, media: { image: { required: true } } } });
+    const sheet = (visible = true, models: CatalogModel[] = [sana, banana, seedream]) => <ModelPickerSheet visible={visible} models={models} currentId={banana.id} freeLeft={{}} onPick={() => undefined} onClose={() => undefined} />;
+    const box = () => root.container.queryAll(n => n.props.testID === 'model-search' && typeof n.props.onChangeText === 'function')[0];
+    const find = (text: string) => act(async () => { box().props.onChangeText(text); });
+    const press = (label: string) => act(async () => { byLabel(label).find(n => n.props.accessibilityRole === 'button')!.props.onClick(event); });
+    const listed = (models = [sana, banana, seedream]) => models.filter(m => byLabel(`${m.name}, ${plural('create.from', m.credits)}`).length > 0).map(m => m.id);
+    const shows = (words: string) => root.container.queryAll(n => n.children.includes(words)).length > 0;
+    test('the box has its name and lists only what matches, whatever the letters or spaces', async () => {
+        await act(async () => root.render(sheet()));
+        expect(shows(t('app.create.modelPicker.find'))).toBe(true);
+        expect(box().props).toMatchObject({ accessibilityLabel: t('app.create.modelPicker.search'), placeholder: t('app.create.modelPicker.search') });
+        await find('  SEEDream ');
+        expect(listed()).toEqual([seedream.id]);
+    });
+    test('a model that needs a photo is found by what it needs', async () => {
+        await act(async () => root.render(sheet(true, [banana, photo])));
+        await find('image ref');
+        expect(listed([banana, photo])).toEqual([photo.id]);
+    });
+    test('the clear button is there only with words, and brings the list back', async () => {
+        await act(async () => root.render(sheet()));
+        expect(byLabel(t('app.create.modelPicker.clear'))).toHaveLength(0);
+        await find('sana');
+        await press(t('app.create.modelPicker.clear'));
+        expect(box().props.value).toBe(''); expect(listed()).toHaveLength(3);
+        expect(byLabel(t('app.create.modelPicker.clear'))).toHaveLength(0);
+    });
+    test('no match says so and offers every model again, also from a price range', async () => {
+        const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+        await act(async () => root.render(sheet()));
+        await press(t('create.tier.low')); await find('zzz');
+        expect(listed()).toEqual([]);
+        expect(shows(t('app.create.modelPicker.none'))).toBe(true); expect(shows(t('app.create.modelPicker.noneHelp'))).toBe(true);
+        expect(announce).toHaveBeenCalledWith(t('app.create.modelPicker.none'));
+        await press(t('app.create.modelPicker.showAll'));
+        expect(box().props.value).toBe(''); expect(listed()).toHaveLength(3); expect(shows(t('app.create.modelPicker.none'))).toBe(false);
+        announce.mockRestore();
+    });
+    test('opening the list again starts with an empty box', async () => {
+        await act(async () => root.render(sheet())); await find('sana');
+        await act(async () => root.render(sheet(false))); await act(async () => root.render(sheet()));
+        expect(box().props.value).toBe(''); expect(listed()).toHaveLength(3);
+    });
+});

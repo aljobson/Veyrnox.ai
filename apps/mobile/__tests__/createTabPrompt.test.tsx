@@ -8,6 +8,7 @@ import { createCache, createMemoryStorage, POLICIES } from '../src/lib/cache';
 import { readCreateType } from '../src/lib/createType';
 import { fetchCatalog, fetchCatalogCached, type CatalogModel } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
+import { SourcePicker } from '../src/components/SourcePicker';
 import { isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(30000);
@@ -39,6 +40,7 @@ jest.mock('../src/lib/creatorProfileStore', () => ({ ...jest.requireActual('../s
 jest.mock('../src/lib/montage', () => ({ fetchAgentListing: async () => null }));
 jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => 'skipped', writeFirstGoal: async () => undefined, homeStartRecorded: () => true }));
 jest.mock('../src/lib/firstGoalSync', () => ({ fetchRemoteFirstGoal: async () => ({ kind: 'unavailable' }), pushFirstGoal: jest.fn(async () => undefined) }));
+jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: jest.fn(() => null) }));
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/create/CreateResult', () => ({ CreateResult: ({ batch }: any) => require('react').createElement(require('react-native').View, { testID: 'result', accessibilityValue: { text: batch.ids.join(',') } }) }));
@@ -47,6 +49,7 @@ void [RN.View, RN.Text, RN.TextInput, RN.Pressable, useContext, useEffect];
 
 const picture: CatalogModel = { id: 'picture', name: 'Picture', modality: 'text-to-image', credits: 5, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
 const picture2: CatalogModel = { ...picture, id: 'picture-2', name: 'Picture Two' };
+const withPhoto: CatalogModel = { ...picture, capabilities: { inputs: { prompt: { max: 800 } }, media: { image: { required: false, maxFiles: 2 } } } };
 const clip: CatalogModel = { ...picture, id: 'clip', name: 'Clip', modality: 'text-to-video', credits: 7, durations: [5, 10] };
 let root: Root, account = 0;
 const all = () => root.container.queryAll(() => true);
@@ -87,9 +90,18 @@ afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMo
 test('the tab opens on the prompt box, with the type and the model around it', async () => {
     await draw(); await front('tab');
     expect(words()).toBe('');
-    expect(selected()).toEqual([t('public.library.image')]);
+    expect(selected()).toEqual(['Image']);
     expect(model()).toBe(`${t('create.model')}: Picture`);
     expect(priceButton()).toBeDefined();
+});
+
+test.each(['Image', 'Video'])('an empty %s form says to write a prompt first and that nothing was charged', async type => {
+    const line = 'Write a prompt first. Nothing was charged.';
+    const said = () => all().some(n => n.children.includes(line));
+    await draw(); await front('tab'); await press(control(type));
+    expect(said()).toBe(true);
+    await act(async () => { box('tab')!.props.onChangeText('A red kite'); });
+    expect(said()).toBe(false);
 });
 
 test('1: words typed in a page on top win', async () => {
@@ -100,6 +112,47 @@ test('1: words typed in a page on top win', async () => {
     await closePage();
     expect(words()).toBe('A red kite at dawn');
     expect(model()).toBe(`${t('create.model')}: Picture Two`);
+});
+
+describe('with a file in the tab', () => {
+    const file = { slot: 'image' as const, origin: 'upload' as const, key: 'uploads/owner/photo.jpg' };
+    const picker = () => jest.mocked(SourcePicker).mock.calls.at(-1)![0];
+    const stored = async () => (await appCache.read<{ prompt: string; modelId: string }>(POLICIES.createDraft, `owner-${account}`))?.value;
+    beforeEach(() => {
+        const models = [withPhoto, picture2, clip];
+        jest.mocked(SourcePicker).mockClear();
+        jest.mocked(fetchCatalog).mockResolvedValue(models);
+        jest.mocked(fetchCatalogCached).mockImplementation(async (onData?: any) => { const meta = { fromCache: false, stale: false, savedAt: Date.now(), ageMs: 0 }; onData?.(models, meta); return { value: models, meta }; });
+    });
+    const fill = async (text: string) => { await draw(); await front('tab'); await type(text); await act(async () => { picker().onReferences!([file]); }); };
+
+    test('1: newer words from a page on top are taken over and the file stays', async () => {
+        await fill('My first words');
+        await openPage('picture-2'); await type('Newer words from the page', 'page');
+        await closePage();
+        expect(words()).toBe('Newer words from the page');
+        expect(picker().references).toEqual([file]); expect(model()).toBe(`${t('create.model')}: Picture`);
+        // The next letter builds on the newer words, so the saved copy never goes back to the old ones.
+        await type('Newer words from the page!'); await settle(800);
+        expect(await stored()).toMatchObject({ prompt: 'Newer words from the page!', modelId: 'picture' });
+    });
+    test('a page that was only looked at changes neither the words nor the file', async () => {
+        await fill('My first words');
+        await openPage('picture-2'); await closePage();
+        expect(words()).toBe('My first words'); expect(picker().references).toEqual([file]);
+    });
+    test('words typed in the tab while the page is still saving are the newest', async () => {
+        await fill('My first words');
+        await openPage('picture-2'); await type('Words from the page', 'page');
+        const write = appCache.write;
+        let release = () => {};
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        jest.spyOn(appCache, 'write').mockImplementationOnce(async (policy, value, user) => { await gate; return write.call(appCache, policy, value, user); });
+        await closePage();
+        await type('Typed after coming back');
+        await act(async () => release()); await settle(800);
+        expect(words()).toBe('Typed after coming back'); expect((await stored())?.prompt).toBe('Typed after coming back');
+    });
 });
 
 test('1: a page for the same model opens with the words from the tab', async () => {
@@ -138,24 +191,24 @@ test('a page that was only looked at does not take the words away', async () => 
 
 test('2: another account starts empty, on its own type', async () => {
     await draw(); await front('tab');
-    await press(control(t('public.library.video')));
+    await press(control('Video'));
     await type('Private words');
-    expect(selected()).toEqual([t('public.library.video')]);
+    expect(selected()).toEqual(['Video']);
     await act(async () => { resetCacheUser(); await signIn('second-owner'); });
     await settle();
     expect(words()).toBe('');
-    expect(selected()).toEqual([t('public.library.image')]);
+    expect(selected()).toEqual(['Image']);
     expect(all().some(n => n.children.includes('Private words') || n.props.value === 'Private words')).toBe(false);
 });
 
 test('3: Image to Video and back keeps the words and stays in the tab', async () => {
     await draw(); await front('tab');
     await type('A red kite');
-    await press(control(t('public.library.video')));
+    await press(control('Video'));
     expect(model()).toBe(`${t('create.model')}: Clip`);
     expect(words()).toBe('A red kite');
     await expect(readCreateType()).resolves.toBe('video');
-    await press(control(t('public.library.image')));
+    await press(control('Image'));
     expect(model()).toBe(`${t('create.model')}: Picture`);
     expect(words()).toBe('A red kite');
     expect(mockPush).not.toHaveBeenCalled();
@@ -187,7 +240,7 @@ test('5: behind Home nothing is asked; the first visit asks for the AI agreement
     await front('tab');
     expect(mockEnsure).toHaveBeenCalledTimes(1);
     await front('home'); await front('tab');
-    await press(control(t('public.library.video')));
+    await press(control('Video'));
     expect(mockEnsure).toHaveBeenCalledTimes(1);
 });
 

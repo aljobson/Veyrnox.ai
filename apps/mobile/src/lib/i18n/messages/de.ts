@@ -857,7 +857,7 @@ const de = {
     'app.create.readiness.source': 'Füge die erforderliche Quelldatei hinzu',
     'app.music.suno.createSong': 'Song erstellen',
     'app.music.suno.surprise': 'Überrasch mich',
-    'app.music.suno.yourSongs': 'Deine Songs ({count})',
+    'app.music.suno.yourSongs': 'Deine Songs',
     'app.music.suno.structure': 'Songstruktur',
     'app.music.suno.coWrite': 'Gemeinsam im Chat schreiben',
     'app.music.suno.rights': 'Ich habe diesen Text geschrieben oder darf ihn verwenden.',
@@ -867,6 +867,13 @@ const de = {
     'app.music.suno.hint.rights_required': 'Bestätige, dass du den Text geschrieben hast oder ihn verwenden darfst.',
     'create.oneScreen.getPrice': 'Preis abrufen',
     'create.oneScreen.chooseSong': 'Song auswählen',
+    'app.create.modelPicker.find': 'Modell finden',
+    'app.create.modelPicker.search': 'Modelle suchen',
+    'app.create.modelPicker.clear': 'Modellsuche leeren',
+    'app.create.modelPicker.none': 'Kein passendes Modell',
+    'app.create.modelPicker.noneHelp': 'Leere die Suche und zeige alle Modelle für diese Art von Inhalt.',
+    'app.create.modelPicker.showAll': 'Alle Modelle anzeigen',
+    'app.create.error.inputs_invalid:prompt_missing': 'Schreiben Sie zuerst einen Prompt. Es wurde nichts berechnet.',
 } as const;
 
 export default de;

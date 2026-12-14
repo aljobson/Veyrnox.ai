@@ -256,6 +256,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     useCreateTabReturn(openHere, front, {
         turn, resaveDraft, hasFiles: references.length > 0 || !!startFile, hasWords: !!prompt.trim(),
         blocked: () => busy || waiting || asking.current || !!results || !!retry.current,
+        takeWords: words => editDraft(() => setPrompt(words)),
         opens: id => catalog.some(m => m.id === id && !m.gated && isFormType(kindOf(m.modality))),
         refresh: blocked => { fetchCatalog().then(all => { const again = all.find(m => m.id === model?.id); if (!again || blocked()) return; setCatalog(all); setModel(again); setRefreshKey(key => key + 1); }).catch(() => undefined); },
     });
@@ -479,6 +480,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 contract && !boundCount ? { text: t(contract.photoGuidance) } : null,
                 startId && takesStartImage ? { text: startProblem ?? t('oddlings.animate.startNote') } : null,
                 restored ? { text: t('opt.draftRestored'), action: <Button variant="tertiary" label={t('opt.draftClear')} onPress={discardDraft} /> } : null,
+                // The website's line under an empty box. It is last, so it never hides a notice that says something new.
+                needKey === 'create.needs.prompt' ? { text: t('app.create.error.inputs_invalid:prompt_missing') } : null,
                 expectedMinutes ? { text: t('create.expectedVideo', { minutes: String(expectedMinutes) }), testID: 'create-expected' } : null,
             ]} />
             <CreateReadiness blockers={blockers} />

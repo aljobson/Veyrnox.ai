@@ -11,7 +11,7 @@ export function MusicYourSongs(props: ComponentProps<typeof MusicQueue>) {
     const count = props.entries.length;
     const [open, setOpen] = useState(count > 0), [seen, setSeen] = useState(count);
     if (seen !== count) { setSeen(count); if (count > seen) setOpen(true); }
-    const label = t('app.music.suno.yourSongs', { count });
+    const label = t('app.music.suno.yourSongs');
     return <View style={{ gap: ds.space.md }}>
         <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
             style={{ minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm }}>

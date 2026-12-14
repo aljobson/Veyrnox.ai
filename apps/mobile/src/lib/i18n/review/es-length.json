@@ -5572,5 +5572,11 @@
     "english": "Song structure",
     "translation": "Estructura de la canción",
     "ratio": 1.71
+  },
+  {
+    "id": "app.create.modelPicker.clear",
+    "english": "Clear model search",
+    "translation": "Borrar la búsqueda de modelos",
+    "ratio": 1.61
   }
 ]

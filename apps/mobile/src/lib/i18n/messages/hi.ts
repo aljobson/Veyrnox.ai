@@ -857,7 +857,7 @@ const hi = {
     'app.create.readiness.source': 'ज़रूरी सोर्स फ़ाइल जोड़ें',
     'app.music.suno.createSong': 'गीत बनाएँ',
     'app.music.suno.surprise': 'कुछ नया सुझाएँ',
-    'app.music.suno.yourSongs': 'आपके गीत ({count})',
+    'app.music.suno.yourSongs': 'आपके गीत',
     'app.music.suno.structure': 'गीत की संरचना',
     'app.music.suno.coWrite': 'Chat में मिलकर लिखें',
     'app.music.suno.rights': 'मैंने ये गीत लिखे हैं या मुझे इनके उपयोग की अनुमति है।',
@@ -867,6 +867,13 @@ const hi = {
     'app.music.suno.hint.rights_required': 'पुष्टि करें कि आपने गीत लिखे हैं या उन्हें उपयोग करने की अनुमति है।',
     'create.oneScreen.getPrice': 'कीमत देखें',
     'create.oneScreen.chooseSong': 'एक गाना चुनें',
+    'app.create.modelPicker.find': 'मॉडल ढूँढें',
+    'app.create.modelPicker.search': 'मॉडल खोजें',
+    'app.create.modelPicker.clear': 'मॉडल खोज साफ़ करें',
+    'app.create.modelPicker.none': 'कोई मेल खाता मॉडल नहीं',
+    'app.create.modelPicker.noneHelp': 'खोज साफ़ करें और इस तरह की रचना के सभी मॉडल देखें।',
+    'app.create.modelPicker.showAll': 'सभी मॉडल दिखाएँ',
+    'app.create.error.inputs_invalid:prompt_missing': 'पहले एक प्रॉम्प्ट लिखें। कोई शुल्क नहीं लगा।',
 } as const;
 
 export default hi;

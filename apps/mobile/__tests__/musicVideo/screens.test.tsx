@@ -13,6 +13,8 @@ import { buildProductionLook } from '../../src/lib/music/video/shared';
 import { MUSIC_VIDEO_TEMPLATES } from '../../../../app/veyrnox/_lib/music/video/templates.mjs';
 import { buildStoryboard as webStoryboard } from '../../../../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { takeRequestedCreateType } from '../../src/lib/createType';
+import { CREATE_LOOK } from '../../src/components/create/createLook';
+import { paletteForScheme } from '../../src/theme';
 import { t } from '../../src/lib/i18n';
 import { credits, plainT, shotName } from '../../src/lib/music/video/text';
 import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
@@ -421,7 +423,7 @@ describe('making one', () => {
 describe('the page has the website’s choices, names and order', () => {
     const roles = (role: string) => nodes(p => p.accessibilityRole === role && typeof p.onClick === 'function');
     const press = async (role: string, label: string) => { await act(async () => roles(role).find(n => n.props.accessibilityLabel === label)!.props.onClick({ nativeEvent: {} })); await flush(); };
-    const TYPES = [t('public.library.image'), t('public.library.video'), t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
+    const TYPES = ['Image', 'Video', t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
     const tabs = () => roles('tab').map(n => n.props.accessibilityLabel);
     beforeEach(() => { takeRequestedCreateType(); mockPick.mockReset(); mockDiscard.mockClear(); });
 
@@ -470,7 +472,8 @@ describe('the page has the website’s choices, names and order', () => {
     test('no price is asked for until "Get price" is pressed, and the line above it changes with the form', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
         await render(<NewMusicVideo />);
-        expect(text()).toContain(t('app.music.video.receipt.incomplete'));
+        // Both notes of the website: what is missing, and that the price comes first.
+        expect(text()).toContain(t('app.music.video.receipt.incomplete')); expect(text()).toContain(t('app.music.video.receipt.before'));
         expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
         await fill();
         expect(text()).toContain(t('app.music.video.receipt.before'));
@@ -478,6 +481,17 @@ describe('the page has the website’s choices, names and order', () => {
         await click(t('create.oneScreen.getPrice'));
         expect(posts('quote')).toHaveLength(1); expect(posts('submit')).toHaveLength(0);
         expect(button(MAKE)).toBeDefined(); expect(text()).not.toContain(t('app.music.video.receipt.before'));
+    });
+    test('"Get price" and "Choose a song" have the round green button of the other Create forms, also while they wait', async () => {
+        const look = (name: string) => { const s = button(name).props.style; return RN.StyleSheet.flatten(typeof s === 'function' ? s({ pressed: false }) : s) as Record<string, unknown>; };
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
+        expect(look(t('create.oneScreen.getPrice'))).toMatchObject({ borderRadius: CREATE_LOOK.pill, backgroundColor: paletteForScheme('light').accent, opacity: 0.4 });
+        route = path => path.startsWith('/api/v1/music/songs') ? { songs: [] } : undefined;
+        await act(async () => root.unmount()); root = createRoot(); mockParams = {};
+        await render(<NewMusicVideo />);
+        expect(look(t('create.oneScreen.chooseSong'))).toMatchObject({ borderRadius: CREATE_LOOK.pill, backgroundColor: paletteForScheme('light').accent });
     });
     const picture = (uri: string) => ({ images: [{ id: uri, uri, preview: uri, width: 10, height: 10 }], problem: null });
     const pictures = () => nodes(p => p.accessibilityLabel === t('musicVideo.visual.yours')).length;

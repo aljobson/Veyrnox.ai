@@ -857,7 +857,7 @@ const zh = {
     'app.create.readiness.source': '添加所需的源文件',
     'app.music.suno.createSong': '创作歌曲',
     'app.music.suno.surprise': '给我惊喜',
-    'app.music.suno.yourSongs': '你的歌曲（{count}）',
+    'app.music.suno.yourSongs': '你的歌曲',
     'app.music.suno.structure': '歌曲结构',
     'app.music.suno.coWrite': '在 Chat 中共同创作',
     'app.music.suno.rights': '这些歌词由我创作，或我已获准使用。',
@@ -867,6 +867,13 @@ const zh = {
     'app.music.suno.hint.rights_required': '请确认歌词由你创作，或你已获准使用。',
     'create.oneScreen.getPrice': '获取价格',
     'create.oneScreen.chooseSong': '选择歌曲',
+    'app.create.modelPicker.find': '查找模型',
+    'app.create.modelPicker.search': '搜索模型',
+    'app.create.modelPicker.clear': '清除模型搜索',
+    'app.create.modelPicker.none': '没有匹配的模型',
+    'app.create.modelPicker.noneHelp': '清除搜索，显示此创作类型的所有模型。',
+    'app.create.modelPicker.showAll': '显示所有模型',
+    'app.create.error.inputs_invalid:prompt_missing': '请先输入提示词。未扣费。',
 } as const;
 
 export default zh;

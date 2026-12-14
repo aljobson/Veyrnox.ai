@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { Chip, Icon, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Chip, Icon, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 import { rawText } from '../../lib/i18n/translate';
 import { plural, t } from '../../lib/i18n';
 import { TIERS, filterByTier, freeLeftFor, withPremium, type Tier } from '../../lib/createOptions';
@@ -8,6 +8,7 @@ import type { FreeLeft } from '../../lib/freeAllowance';
 import { estimateCredits, type CatalogModel } from '../../lib/media';
 import { fetchPremiumModels } from '../../lib/premiumModels';
 import { MIN_TARGET, selectedState } from '../../lib/a11y';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ds } from '../../theme';
 
 interface ModelPickerSheetProps {
@@ -19,6 +20,14 @@ interface ModelPickerSheetProps {
     readonly onClose: () => void;
 }
 
+/** The website's search (_lib/createModelPicker.js) over what this list shows: the name, or a file the model needs ("image ref"). */
+function findModels(models: readonly CatalogModel[], query: string): readonly CatalogModel[] {
+    const wanted = query.trim().toLowerCase();
+    if (!wanted) return models;
+    const needs = (m: CatalogModel) => Object.entries(m.capabilities?.media ?? {}).filter(([, slot]) => slot.required).flatMap(([kind]) => [`${kind} ref`, `${kind} reference`]);
+    return models.filter((m) => [m.name, ...needs(m)].some((words) => words.toLowerCase().includes(wanted)));
+}
+
 // "Change model" on the Create form: a native page sheet (swipe down to close) listing the models of the same kind,
 // each with its catalog price for the shortest run ("from N credits") and today's free runs where there are some.
 // The form's Generate button still shows the exact cost for the chosen length and settings.
@@ -26,7 +35,8 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
     const styles = useThemedStyles(sheets);
     // Price range chips, like the web picker: thirds of the catalog prices, shown only when there are three prices to split.
     const [tier, setTier] = useState<Tier | null>(null);
-    useEffect(() => { if (visible) setTier(null); }, [visible]);
+    const [query, setQuery] = useState('');
+    useEffect(() => { if (visible) { setTier(null); setQuery(''); } }, [visible]);
     // Premium models are listed like on the website, but cannot be picked until they open.
     const [premium, setPremium] = useState<readonly CatalogModel[]>([]);
     useEffect(() => {
@@ -38,7 +48,10 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
     const models = withPremium(choices, premium, currentId);
     const showTiers = new Set(models.map((m) => m.credits)).size >= 3;
     const inTier = new Set(filterByTier(models, showTiers ? tier : null).map((m) => m.id));
-    const shown = models.filter((m) => inTier.has(m.id) || m.id === currentId);
+    // The current model stays in every price range, but a search lists only what matches, as on the website.
+    const shown = findModels(models.filter((m) => inTier.has(m.id) || m.id === currentId), query);
+    const none = shown.length === 0;
+    useAnnouncement(visible && none ? t('app.create.modelPicker.none') : null, { everywhere: true });
     return (
         <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet}>
@@ -48,6 +61,13 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
                         <Icon name="close" size={20} />
                     </Pressable>
                 </View>
+                <TextField testID="model-search" label={t('app.create.modelPicker.find')} accessibilityLabel={t('app.create.modelPicker.search')} placeholder={t('app.create.modelPicker.search')}
+                    value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" returnKeyType="search" containerStyle={styles.search}
+                    trailing={query ? (
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('app.create.modelPicker.clear')} onPress={() => setQuery('')} style={styles.clear}>
+                            <Icon name="close" size={16} />
+                        </Pressable>
+                    ) : null} />
                 {showTiers ? (
                     <View style={styles.tiers} accessibilityLabel={t('create.tierLabel')}>
                         <Text variant="footnote" tone="secondary">{t('create.tierLabel')}</Text>
@@ -58,7 +78,7 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
                         </View>
                     </View>
                 ) : null}
-                <ScrollView contentContainerStyle={styles.list}>
+                <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                     {shown.map((m) => {
                         const current = m.id === currentId;
                         const free = freeLeftFor(freeLeft, m.id);
@@ -79,6 +99,13 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
                             </Pressable>
                         );
                     })}
+                    {none ? (
+                        <View style={styles.none}>
+                            <Text variant="bodyStrong" tone="primary">{t('app.create.modelPicker.none')}</Text>
+                            <Text variant="footnote" tone="secondary">{t('app.create.modelPicker.noneHelp')}</Text>
+                            <Button variant="secondary" size="md" label={t('app.create.modelPicker.showAll')} onPress={() => { setQuery(''); setTier(null); }} />
+                        </View>
+                    ) : null}
                 </ScrollView>
             </View>
         </Modal>
@@ -93,6 +120,9 @@ const sheets = themedStyles((p) => ({
     close: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TARGET / 2, backgroundColor: p.bgElevated1 },
     tiers: { gap: ds.space.xs, paddingHorizontal: ds.space.lg },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
+    search: { paddingHorizontal: ds.space.lg, paddingBottom: ds.space.md },
+    clear: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center', marginEnd: -ds.space.sm },
+    none: { gap: ds.space.sm, alignItems: 'flex-start', padding: ds.space.md, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle },
     list: { padding: ds.space.lg, paddingTop: ds.space.sm, gap: ds.space.sm },
     row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: ds.space.md, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
     rowCurrent: { borderColor: p.accent },

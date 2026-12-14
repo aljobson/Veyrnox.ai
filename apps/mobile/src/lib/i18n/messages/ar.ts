@@ -857,7 +857,7 @@ const ar = {
     'app.create.readiness.source': 'أضف الملف المصدر المطلوب',
     'app.music.suno.createSong': 'إنشاء أغنية',
     'app.music.suno.surprise': 'فاجئني',
-    'app.music.suno.yourSongs': 'أغانيك ({count})',
+    'app.music.suno.yourSongs': 'أغانيك',
     'app.music.suno.structure': 'بنية الأغنية',
     'app.music.suno.coWrite': 'الكتابة معًا في الدردشة',
     'app.music.suno.rights': 'كتبت هذه الكلمات أو لدي إذن باستخدامها.',
@@ -867,6 +867,13 @@ const ar = {
     'app.music.suno.hint.rights_required': 'أكد أنك كتبت الكلمات أو لديك إذن باستخدامها.',
     'create.oneScreen.getPrice': 'عرض السعر',
     'create.oneScreen.chooseSong': 'اختر أغنية',
+    'app.create.modelPicker.find': 'ابحث عن نموذج',
+    'app.create.modelPicker.search': 'البحث في النماذج',
+    'app.create.modelPicker.clear': 'مسح البحث عن النماذج',
+    'app.create.modelPicker.none': 'لا يوجد نموذج مطابق',
+    'app.create.modelPicker.noneHelp': 'امسح البحث واعرض كل النماذج لهذا النوع من الإبداع.',
+    'app.create.modelPicker.showAll': 'عرض كل النماذج',
+    'app.create.error.inputs_invalid:prompt_missing': 'اكتب نص التوجيه أولًا. لم تُخصم أي تكلفة.',
 } as const;
 
 export default ar;

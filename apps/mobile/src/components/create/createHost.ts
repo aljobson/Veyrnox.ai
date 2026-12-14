@@ -3,7 +3,7 @@ import { subscribeRequestedCreateType, takeRequestedCreateType, type FormType } 
 import type { CreateRoute } from './useModelSwitch';
 import type { CreateEntry } from './createEntry';
 import { getCacheUser } from '../../lib/appCache';
-import { phoneDraftModel } from '../../lib/createDraftStore';
+import { phoneDraft } from '../../lib/createDraftStore';
 import { draftSavesSettled, draftTurn } from '../../lib/createDraftTurn';
 
 /** What the Create tab adds to the form it shows. The pushed page has none. */
@@ -39,11 +39,12 @@ export function useRequestedType(openType: (type: FormType) => unknown, active: 
 const REFRESH_MS = 60_000;
 type Form = {
     turn: { readonly current: object }; blocked: () => boolean; hasFiles: boolean; hasWords: boolean;
-    opens: (modelId: string) => boolean; resaveDraft: () => void; refresh: (blocked: () => boolean) => void;
+    opens: (modelId: string) => boolean; takeWords: (words: string) => void; resaveDraft: () => void; refresh: (blocked: () => boolean) => void;
 };
 /**
  * Coming back to the tab. Words typed in a page that was open on top are newer, so the form takes them over; a page that was
  * only looked at, or whose words were sent, gives way to what is still on screen here. Prices are read again after a while.
+ * With files here the form stays as it is and takes only the words: a draft holds no files, so opening it would lose them.
  * Nothing changes while a request, a retry or a result is on screen.
  */
 export function useCreateTabReturn(open: CreateHost['open'] | undefined, front: boolean, form: Form) {
@@ -60,11 +61,15 @@ export function useCreateTabReturn(open: CreateHost['open'] | undefined, front: 
         const timer = setTimeout(async () => {
             if (!still()) return;
             const turn = draftTurn(latest.current.turn.current);
-            if (turn === 'theirs' && !latest.current.hasFiles) {
+            if (turn === 'theirs') {
                 await draftSavesSettled();
-                const modelId = await phoneDraftModel(owner);
-                if (!still()) return;
-                if (modelId && latest.current.opens(modelId)) { open({ modelId }); return; }
+                const draft = await phoneDraft(owner);
+                // Typed here in the meantime: those words are the newest now.
+                if (!still() || draftTurn(latest.current.turn.current) !== 'theirs') return;
+                if (draft && latest.current.opens(draft.modelId)) {
+                    if (!latest.current.hasFiles) { open({ modelId: draft.modelId }); return; }
+                    if (draft.prompt) latest.current.takeWords(draft.prompt);
+                }
             } else if (turn === 'untouched' && latest.current.hasWords) latest.current.resaveDraft();
             if (Date.now() - read.current < REFRESH_MS) return;
             read.current = Date.now();

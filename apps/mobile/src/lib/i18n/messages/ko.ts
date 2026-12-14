@@ -857,7 +857,7 @@ const ko = {
     'app.create.readiness.source': '필수 원본 파일을 추가하세요',
     'app.music.suno.createSong': '노래 만들기',
     'app.music.suno.surprise': '새로운 제안',
-    'app.music.suno.yourSongs': '내 노래 ({count})',
+    'app.music.suno.yourSongs': '내 노래',
     'app.music.suno.structure': '노래 구조',
     'app.music.suno.coWrite': 'Chat에서 함께 쓰기',
     'app.music.suno.rights': '이 가사를 직접 썼거나 사용할 권한이 있습니다.',
@@ -867,6 +867,13 @@ const ko = {
     'app.music.suno.hint.rights_required': '가사를 직접 썼거나 사용할 권한이 있는지 확인하세요.',
     'create.oneScreen.getPrice': '가격 확인',
     'create.oneScreen.chooseSong': '노래 선택',
+    'app.create.modelPicker.find': '모델 찾기',
+    'app.create.modelPicker.search': '모델 검색',
+    'app.create.modelPicker.clear': '모델 검색 지우기',
+    'app.create.modelPicker.none': '일치하는 모델이 없습니다',
+    'app.create.modelPicker.noneHelp': '검색을 지우고 이 제작 유형의 모든 모델을 표시하세요.',
+    'app.create.modelPicker.showAll': '모든 모델 보기',
+    'app.create.error.inputs_invalid:prompt_missing': '먼저 프롬프트를 입력하세요. 요금이 부과되지 않았습니다.',
 } as const;
 
 export default ko;

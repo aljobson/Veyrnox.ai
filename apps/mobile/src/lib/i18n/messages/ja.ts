@@ -857,7 +857,7 @@ const ja = {
     'app.create.readiness.source': '必要な元ファイルを追加',
     'app.music.suno.createSong': '曲を作成',
     'app.music.suno.surprise': 'おまかせ',
-    'app.music.suno.yourSongs': 'あなたの曲（{count}）',
+    'app.music.suno.yourSongs': 'あなたの曲',
     'app.music.suno.structure': '曲の構成',
     'app.music.suno.coWrite': 'Chatで共同執筆',
     'app.music.suno.rights': 'この歌詞は自作、または使用許可を得ています。',
@@ -867,6 +867,13 @@ const ja = {
     'app.music.suno.hint.rights_required': '歌詞を自作したか、使用許可があることを確認してください。',
     'create.oneScreen.getPrice': '料金を取得',
     'create.oneScreen.chooseSong': '曲を選択',
+    'app.create.modelPicker.find': 'モデルを探す',
+    'app.create.modelPicker.search': 'モデルを検索',
+    'app.create.modelPicker.clear': 'モデルの検索をクリア',
+    'app.create.modelPicker.none': '一致するモデルがありません',
+    'app.create.modelPicker.noneHelp': '検索をクリアすると、この作成タイプのすべてのモデルが表示されます。',
+    'app.create.modelPicker.showAll': 'すべてのモデルを表示',
+    'app.create.error.inputs_invalid:prompt_missing': 'まずプロンプトを入力してください。課金されていません。',
 } as const;
 
 export default ja;

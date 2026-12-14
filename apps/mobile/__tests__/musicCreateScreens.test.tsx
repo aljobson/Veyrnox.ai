@@ -23,7 +23,7 @@ jest.mock('../src/components/music/MusicPlayer', () => ({ MusicPlayer: () => req
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
-const REVIEW = t('app.music.suno.createSong'), RIGHTS = t('app.music.suno.rights'), RIGHTS_HINT = t('app.music.suno.hint.rights_required');
+const REVIEW = t('create.oneScreen.getPrice'), RIGHTS = t('app.music.suno.rights'), RIGHTS_HINT = t('app.music.suno.hint.rights_required');
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const button = (value: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === value)[0];
 const click = async (value: string) => { await act(async () => button(value).props.onClick({ nativeEvent: {} })); };

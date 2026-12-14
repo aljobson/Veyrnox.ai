@@ -211,7 +211,7 @@ export default function MusicCreate() {
             !simple && state.draft && state.saveStatus === 'saving' ? { text: t('music.draft.saving') } : null,
             allowanceText ? { text: allowanceText } : null,
         ]} />
-        {showReview ? <CreateAction refund={false} action={{ label: t('app.music.suno.createSong'),
+        {showReview ? <CreateAction refund={false} action={{ label: t('create.oneScreen.getPrice'),
             disabled: state.busy || ambiguous || !!state.conflict || (!simple && !state.draft) || undescribed || reasons.length > 0,
             // The first tap only asks for the price. The button then shows it, and the next tap makes the song.
             onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
