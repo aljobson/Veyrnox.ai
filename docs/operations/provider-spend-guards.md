@@ -32,6 +32,11 @@ such a job when it has a spend reservation, whichever supplier holds it
 (migration 0414). This prevents both a supplier charge and a customer refund
 from being recorded for the same uncertain request.
 
+One 5xx is a refusal, not an uncertain request: Crun HTTP 505 ("Feature
+Disabled") whose reply repeats code 505 and names no task. The job is refunded
+once, is not sent again and does not move to another supplier. Any other 505
+stays uncertain.
+
 Each one on the generic submit path writes one Worker log line with
 `"event":"generation.submit_unknown"`:
 

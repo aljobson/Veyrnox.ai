@@ -439,3 +439,31 @@ test('Suno absent or malformed optional metadata never changes success decisions
     { ok: false, error: 'crun success without an https output' }, 'existing missing-output decision stays intact');
   assert.deepEqual(interpretTask({ data: { status: 'pending', suno_data: [] } }, 'audio'), { ok: true, state: 'pending' });
 });
+
+test('HTTP 505 is a route refusal only when the reply itself says 505 and names no task', async (t) => {
+  const refusal = { httpStatus: 505, bodyCode: 505, class: 'route', errorCode: 'provider_route_unavailable' };
+  assert.deepEqual(classifyCreateTaskResponse(505, { code: 505, message: 'vendor text' }), refusal);
+  assert.deepEqual(classifyCreateTaskResponse(505, { code: 505, data: null }), refusal);
+  // The same status from a proxy, a contradictory code or any task data proves nothing: keep the job held.
+  for (const body of [null, {}, 'HTTP Version Not Supported', { code: '505' }, { code: 200 }, { code: 500 }, { code: 422 },
+    { code: 200, data: { task_id: 'task-a' } }, { code: 505, data: { task_id: 'task-a' } }, { code: 505, data: { task_id: 7 } }]) {
+    const answer = classifyCreateTaskResponse(505, body);
+    assert.deepEqual([answer.class, answer.errorCode], ['unknown', 'provider_unreachable'], JSON.stringify(body));
+  }
+  for (const status of [500, 502, 503, 504]) {
+    assert.equal(classifyCreateTaskResponse(status, { code: 505 }).class, 'unknown', String(status));
+  }
+
+  let sent = 0, answer;
+  t.mock.method(globalThis, 'fetch', async () => { sent += 1; return answer(); });
+  for (const provider_endpoint of ['crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v']) {
+    answer = reply(505, { code: 505, message: 'vendor text' });
+    const refused = await submitTask(job({ provider_endpoint }), { apiKey: 'key' });
+    assert.deepEqual([refused.ok, refused.outcome, refused.scope, refused.errorCode],
+      [false, 'rejected', 'route', 'provider_route_unavailable']);
+    assert.doesNotMatch(JSON.stringify(refused), /vendor text/);
+    answer = () => new Response('<html>505 HTTP Version Not Supported</html>', { status: 505 });
+    assert.equal((await submitTask(job({ provider_endpoint }), { apiKey: 'key' })).outcome, 'unknown');
+  }
+  assert.equal(sent, 6, 'one request for each order');
+});

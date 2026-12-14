@@ -278,12 +278,17 @@ export function classifyCreateTaskResponse(httpStatus, body) {
     const status = safeCode(httpStatus);
     const bodyCode = safeCode(body?.code, status);
     const base = { httpStatus: status, bodyCode };
+    // 505 is Crun's documented "Feature Disabled". A proxy can send the same status, so it is
+    // a refusal only when Crun's own reply repeats the code and carries no task id.
+    if (status === 505 && body?.code === 505 && body?.data?.task_id == null) {
+        return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
+    }
     // A known non-200 HTTP status is authoritative. A contradictory success
     // code in the body must never turn 401/429 into acceptance or a refund.
     if (status === 408 || status >= 500) return { ...base, class: 'unknown', errorCode: status === 408 ? 'provider_timeout' : 'provider_unreachable' };
     if ([401, 402, 403].includes(status)) return { ...base, class: 'account', errorCode: status === 402 ? 'provider_payment_required' : 'provider_auth_failed' };
     if (status === 429) return { ...base, class: 'deferred', errorCode: 'provider_rate_limited' };
-    if ([455, 505].includes(status)) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
+    if (status === 455) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
     if (status === 422) return { ...base, class: 'rejected', errorCode: 'provider_input_rejected' };
     if (status === 451) return { ...base, class: 'rejected', errorCode: 'provider_moderation' };
     if (status === 200 && bodyCode === 200) {
