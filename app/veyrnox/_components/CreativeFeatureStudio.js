@@ -156,7 +156,7 @@ export default function CreativeFeatureStudio({ feature }) {
   }
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-6">
         <header className={`${card} p-6 sm:p-8`}>
           <div className="flex flex-wrap items-center gap-2 font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">

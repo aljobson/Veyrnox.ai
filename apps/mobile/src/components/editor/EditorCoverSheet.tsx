@@ -11,6 +11,7 @@ import { studioColors as colors, ds, fonts } from '../../theme';
 import { PlaybackPreview } from './EditorPlayback';
 import type { FrameStore } from './editorFrameStore';
 import { ColourField } from './tools/ColourField';
+import { fromStart, sideways } from './tools/Slider';
 
 export type EditorCover = { frame: number; text: string; text_color: string };
 
@@ -45,8 +46,8 @@ function CoverFrameScrubber({ value, max, fps, frameStore, format, onCommit }: {
     const [responder] = useState(() => PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > Math.abs(gesture.dy),
-        onPanResponderGrant: (event, gesture) => { active.current = true; origin.current = event.nativeEvent.locationX - gesture.dx; queue(at(event.nativeEvent.locationX)); },
-        onPanResponderMove: (_, gesture) => { if (active.current) queue(at(origin.current + gesture.dx)); },
+        onPanResponderGrant: (event, gesture) => { const x = fromStart(event.nativeEvent.locationX, width.current); active.current = true; origin.current = x - sideways(gesture.dx); queue(at(x)); },
+        onPanResponderMove: (_, gesture) => { if (active.current) queue(at(origin.current + sideways(gesture.dx))); },
         onPanResponderTerminationRequest: () => false,
         onPanResponderRelease: () => { if (!active.current) return; const next = flushQueued(); active.current = false; current.current.onCommit(next); },
         onPanResponderTerminate: () => { cancelQueued(); active.current = false; apply(current.current.value); },

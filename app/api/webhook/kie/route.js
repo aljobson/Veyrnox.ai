@@ -7,6 +7,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { errorReason } from '../../../../lib/logReasons.js';
 import { verifyCallback, callbackTaskId, fetchTask } from '../../../../packages/adapters/kie.js';
 import { envConfig } from '../../../../packages/db/supabase-client.js';
 import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../../../packages/adapters/r2.js';
@@ -14,6 +15,7 @@ import { findJob, completeJob, extFromUrl } from '../../../../lib/providerComple
 import { findStep, runtimeDeps, runtimeKeys } from '../../../../lib/autoShortRuntime.js';
 import { handleStepCallback } from '../../../../lib/autoShortWebhook.js';
 import { withDeliveryLog } from '../../../../lib/webhookDelivery.js';
+import { taskReadEvidence } from '../../../../lib/unknownSubmitEvidence.js';
 
 const SOURCE = 'kie';
 
@@ -57,7 +59,7 @@ async function handler(req) {
 
         const outcome = await fetchTask(job.provider_endpoint, taskId, { apiKey });
         if (!outcome.ok) {
-            console.error('[kie-webhook] task re-read failed', taskId, outcome.error);
+            console.error('[kie-webhook] task re-read failed', job.id, taskId, JSON.stringify(taskReadEvidence(outcome.error)));
             return NextResponse.json({ error: 'provider_unavailable' }, { status: 502 });
         }
         if (outcome.state === 'pending') return NextResponse.json({ ok: true, pending: true });
@@ -66,7 +68,7 @@ async function handler(req) {
         const result = await completeJob({ source: SOURCE, job, providerJobId: taskId, outcome, ext, cfg });
         return NextResponse.json(result.body, { status: result.status });
     } catch (err) {
-        console.error('[kie-webhook] completion failed:', err);
+        console.error('[kie-webhook] completion failed:', taskId, errorReason(err));
         return NextResponse.json({ error: 'internal' }, { status: 500 });
     }
 }

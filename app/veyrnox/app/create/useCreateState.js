@@ -13,7 +13,7 @@ import { useTemplateOpening } from '../../_components/TemplateOpening';
 import { createPromptModelAvailable } from '../../_lib/templateDraft';
 import { swapSceneModel } from '../../_lib/swapSceneForm';
 import { DEFAULT_CINEMA, buildCinemaPrompt } from '../../_lib/cinema';
-import { LOCAL_ERRORS } from './createErrors';
+import { LOCAL_ERRORS, isFileRefusal } from './createErrors';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
 import { REFERENCE_LIKENESS_ERROR, SEEDANCE_REFERENCE_MODEL_ID, FRAME_MODEL_ID } from '../../_lib/seedanceReference';
 import { useOnlineStatus } from '../../_lib/useOnlineStatus';
@@ -43,6 +43,7 @@ import { imageCount, allocationSnapshot } from '../../_lib/imageBatch';
 import { freeLeftFor } from '../../_lib/freeAllowance';
 import { generateHintKey, HINT_CODES } from '../../_lib/generateHint';
 import { ERROR_COPY } from '../../_lib/createErrors';
+import { refusedSources } from '../../_lib/createReadiness';
 import { useCreateJourney } from '../../_lib/useCreateJourney';
 import { useCreateSources } from './useCreateSources';
 import { frameUploader } from '../../_lib/reframeImage';
@@ -158,6 +159,7 @@ export function useCreateState() {
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
   const onUnreachable = useCallback(() => setError(LOCAL_ERRORS.poll_unreachable), [setError]);
+  useEffect(() => { setError((shown) => (isFileRefusal(shown) ? null : shown)); }, [sources, modelId, frame]);
   const { jobs, generating, startJobs, addJob, clearJobs } = useStudioJobs({ onUnreachable });
   const job = jobs.length === 1 ? jobs[0] : null;
   const likenessRejected = job?.state === 'failed' && job.error_code === REFERENCE_LIKENESS_ERROR && job.model_id === SEEDANCE_REFERENCE_MODEL_ID;
@@ -274,6 +276,7 @@ export function useCreateState() {
   if (exposed !== proofExposure) setProofExposure(exposed);
   const strictOwnerProofSources = hasOwnerProofExposure(exposed, modelId, accountEpoch);
   const unsupportedSource = strictOwnerProofSources && !model?.media?.image;
+  const sourceRefused = !unsupportedSource && refusedSources(error, { sources, modelId, frame });
   const sourceFit = useSourceFit(media, sources);
   // A private template (ADR-0351 amendment 23) has a placeholder where its prompt was; Edit prompt reads the whole template for the signed-in caller.
   const hydrateTemplate = useCallback((full) => {
@@ -398,10 +401,12 @@ export function useCreateState() {
     return text;
   }
 
+  // A refusal keeps what this press sent, so the form knows when the same files are still in it.
+  const setSubmitError = (next) => setError(next && { ...next, sent: { sources, modelId, frame } });
   const { onSubmit, cancel, continueWithGeneratedSound } = useCreateSubmit({
     setBalance, prompt, fidelity, photoContract, templateImageCount, sources, setAttachNotice, t, cinemaOn, characterOn,
     modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
-    unsupportedSource, setError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
+    unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
     duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
@@ -487,7 +492,7 @@ export function useCreateState() {
     attachFiles, templatesOpen, goal, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,
-    promptTooLong, missingVoice, balance, payable, missingSource, missingConsent, activeBatch, unsupportedSource, n, cost,
+    promptTooLong, missingVoice, balance, payable, missingSource, missingConsent, activeBatch, unsupportedSource, sourceRefused, n, cost,
     creditLabel, generationCostLabel, freeLeft, online, promptLimitKey, error, swapPromptKept, imagePhotoUnavailable,
     imagePhotoRequired, hintText, swap, setSwap, catalogLoading, openingTemplate
   };

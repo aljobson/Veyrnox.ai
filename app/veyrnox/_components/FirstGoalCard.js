@@ -115,7 +115,7 @@ function LegacyFirstGoalCard({ hidden, onPick, onExample, neutral = false, fallb
   return (
     <div data-testid="first-goal-card" className={cardClass}>
       <h2 className="text-lg font-extrabold text-vx-fg">{t('app.create.firstGoal.title')}</h2>
-      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t('app.create.firstGoal.title')}>
+      <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,calc(50%-0.25rem))),1fr))] gap-2" role="group" aria-label={t('app.create.firstGoal.title')}>
         {CREATE_FIRST_GOALS.map((option) => (
           <button
             key={option.id}

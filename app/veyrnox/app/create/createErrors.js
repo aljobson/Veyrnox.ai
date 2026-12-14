@@ -5,3 +5,10 @@ export function errorFor(e) {
   return e instanceof GatewayError || ['source_reattach_required', 'source_count_exceeded'].includes(e?.code) ? { code: e.code, retryAfter: e.retryAfter, expectedCredits: e.body?.expected_credits } : { code: 'internal' };
 }
 
+/**
+ * True for a refusal that only says something about the files, model and frame of that press. Once one of them changes it
+ * goes, or it would blame the new file. A note about jobs that did start is never dropped with it.
+ */
+export function isFileRefusal(error) {
+  return /^(?:sources?|references?|upload|lipsync)_/.test(error?.code ?? '') && !error.note;
+}

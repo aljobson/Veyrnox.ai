@@ -22,6 +22,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { LocalExportSheet, cloudExportRefusesStills } from '../src/components/editor/LocalExportSheet';
 import { t } from '../src/lib/i18n';
+import { closeButtons, tapHeight } from './helpers/editorSheets';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const canvas = { aspect_ratio: '16:9', frame_rate: 30 } as const;
@@ -33,10 +34,10 @@ let root: Root;
 const labelled = (label: string) => root.container.queryAll(node => node.props.accessibilityLabel === label);
 const hasText = (needle: string) => root.container.queryAll(node => node.children.some(child => typeof child === 'string' && child.includes(needle))).length > 0;
 const press = async (label: string) => act(async () => labelled(label)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-const render = async (timeline: never, handlers: { onCloud?: jest.Mock; onPrepare?: jest.Mock } = {}) =>
+const render = async (timeline: never, handlers: { onClose?: jest.Mock; onCloud?: jest.Mock; onPrepare?: jest.Mock } = {}) =>
     act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner" projectId={projectId} revision={1}
-        timeline={timeline} canvas={canvas} localMediaUris={{}} onClose={jest.fn()} onCloud={handlers.onCloud ?? jest.fn()}
-        onPrepare={handlers.onPrepare ?? jest.fn().mockResolvedValue(null)} onCommit={jest.fn()} onFinalize={jest.fn()} onCancel={jest.fn()} />));
+        timeline={timeline} canvas={canvas} localMediaUris={{}} onClose={handlers.onClose ?? jest.fn()} onCloud={handlers.onCloud ?? jest.fn()}
+        onPrepare={handlers.onPrepare ?? jest.fn().mockResolvedValue(null)} onCommit={jest.fn().mockResolvedValue(1)} onFinalize={jest.fn()} onCancel={jest.fn()} />));
 
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); root = createRoot(); });
 afterEach(async () => act(async () => root.unmount()));
@@ -71,4 +72,27 @@ test('a video-only project keeps the cloud choices', async () => {
     expect(labelled(t('editorLocalExport.cloud'))).not.toHaveLength(0);
     expect(labelled('1080P')).not.toHaveLength(0);
     expect(hasText(t('editorLocalExport.stillsPhoneOnly'))).toBe(false);
+});
+
+test('the title and an X stay on screen above the scrolling options, and X closes', async () => {
+    const onClose = jest.fn();
+    await render(withMedia('video'), { onClose });
+    const { fixed, scrolling } = closeButtons(root.container);
+    expect(fixed).toHaveLength(1); expect(scrolling).toHaveLength(1);
+    expect(tapHeight(fixed[0]).width).toBeGreaterThanOrEqual(44); expect(tapHeight(fixed[0]).height).toBeGreaterThanOrEqual(44);
+    await act(async () => fixed[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('while an export runs X waits like Close does, and Cancel is there', async () => {
+    mockExportMp4.mockReturnValue(new Promise(() => {}));
+    const onClose = jest.fn();
+    await render(withMedia('video'), { onClose, onPrepare: jest.fn().mockResolvedValue(0) });
+    await press('720P'); await press(t('editorLocalExport.start'));
+    expect(mockExportMp4).toHaveBeenCalledTimes(1);
+    const { fixed, scrolling } = closeButtons(root.container);
+    for (const button of [...fixed, ...scrolling]) expect(button.props.accessibilityState.disabled).toBe(true);
+    expect(fixed).toHaveLength(1);
+    await act(async () => fixed[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(onClose).not.toHaveBeenCalled(); expect(labelled(t('editorScenes.cancel'))).not.toHaveLength(0);
 });
