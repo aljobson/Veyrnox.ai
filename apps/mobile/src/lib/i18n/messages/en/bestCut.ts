@@ -59,7 +59,7 @@ export default {
     "bestCut.missing": "Missing script lines: {lines}",
     "bestCut.apply": "Apply best cut",
     "bestCut.noChange": "No safe plan fits these clips. Your timeline is unchanged.",
-    "bestCut.captionsOmitted": "Some captions were omitted because the language or text-layer limit was unsupported.",
+    "bestCut.captionsOmitted": "Some captions were left out.",
     "bestCut.stale": "This project changed while the cut was prepared. Close and open Best Cut again.",
     "bestCut.cooldown": "The daily no-speech refund limit is reached. Try again tomorrow; no new charge was made.",
     "bestCut.before": "Before",

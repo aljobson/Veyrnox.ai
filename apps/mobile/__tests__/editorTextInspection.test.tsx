@@ -148,3 +148,14 @@ test('playback retains the original unrelated media and empty-state lines', () =
     expect(source.join('\n')).toContain('active.map(({ clip, media }) => <EditorMediaPreview key={clip.id}');
     expect(source.map(line => line.trim())).toContain("{!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}");
 });
+
+test.each([[288,162],[135,240]])('composition text measures and fits a %i × %i canvas', async (width,height)=>{
+    const item={ ...webSequenceV3().text[0], caption:false, style:undefined, text:'Welcome', x:.5,y:.85,size:6 };
+    await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}}/>));
+    const line=()=>root.container.queryAll(n=>n.children.includes(item.text) && typeof n.props.onLayout==='function')[0];
+    await act(async()=>line().props.onLayout({nativeEvent:{layout:{width:360}}}));
+    const style=StyleSheet.flatten(line().props.style);
+    expect(style.fontSize).toBeCloseTo(.06*height);
+    expect(style.transform[0].scaleX).toBeCloseTo(.92*width/360);
+    expect(line().props.allowFontScaling).toBe(false);
+});

@@ -56,11 +56,16 @@ function placeTitles(tl: Timeline, ids: Set<string>, placements: TitlePlacement[
         const index = text.findIndex(item => item.id === id);
         if (index < 0) continue;
         const item = text[index], half = halfBand(item);
-        if (!ratio || hidden.has(item.trackId ?? '') || Array.from(item.text).length * item.size * .013 > .90 * ratio) return item.text;
+        if (!ratio || hidden.has(item.trackId ?? '')) return t('editorAi.noTitleSpace', { title: item.text });
+        // Native fits each explicit line horizontally. Reserve up to threefold
+        // compression before the title would become too narrow to read.
+        if (item.text.split('\n').some(line => Array.from(line).length * item.size / 100 > 3 * .92 * ratio)) {
+            return t('editorAi.titleWidth', { title: item.text });
+        }
         const y = [.85, .20, .50].find(center => center - half >= .05 && center + half <= .95 &&
             occupied.every(other => other.start >= item.start + item.len || item.start >= other.start + other.len ||
                 Math.abs(other.y - center) >= half + halfBand(other) + .02 * Math.min(1, ratio)));
-        if (y === undefined) return item.text;
+        if (y === undefined) return t('editorAi.noTitleSpace', { title: item.text });
         const first = occupied.filter(other => other.start < item.start + item.len && item.start < other.start + other.len &&
             Math.abs(other.y - .85) < half + halfBand(other) + .02 * Math.min(1, ratio))
             .map(other => Math.max(item.start, other.start));
@@ -84,7 +89,10 @@ export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, cur
         const op = object(command) && typeof command.op === 'string' && Object.hasOwn(AGENT_COMMANDS, command.op) ? command.op : null;
         if (!op) { skipped.push({ index, op: '', reason: 'unsupported_operation' }); continue; }
         if (!AGENT_COMMANDS[op](next, command)) return refused();
-        const result = runCommand(next, command as Command);
+        if (op === 'addText' && !next.tracks.some(track => track.kind === 'text' && !track.hidden && !track.locked)) {
+            return refused('editorAi.titleTrack');
+        }
+        const result = runCommand(next, command as Command, op === 'addText');
         if ('error' in result) return refused();
         if (op === 'remove' && count(next) > count(result)) removed++;
         const kind = command.op === 'setText' ? 'text' : command.kind as TrackKind;
@@ -104,7 +112,7 @@ export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, cur
     if (!steps.length || (removed && (removed >= before.clips || removed > Math.floor(before.clips * .5)))) return refused();
     const placements: TitlePlacement[] = [];
     const placed = placeTitles(next, titles, placements);
-    if (typeof placed === 'string') return { ...refused(), error: t('editorAi.noTitleSpace', { title: placed }) };
+    if (typeof placed === 'string') return { ...refused(), error: placed };
     if (titles.size && validateAgentTimeline(placed)) return refused();
     return { ok: true, steps, skipped, next: placed, placements, before, after: { clips: count(next), end: end(next) } };
 }

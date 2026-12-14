@@ -206,3 +206,23 @@ test('unmounting the open speech consent resolves it as declined', async () => {
     expect(outcome()).toBeInstanceOf(ConsentDeclinedError);
     expect(posts()).toHaveLength(0);
 });
+
+test.each([false,true])('AI title diagram or width refusal leaves the original intact, wide = %s',async wide=>{
+    await render();
+    const before=tl();
+    await open('ai');
+    const text=wide?'W'.repeat(150):'Welcome to my channel';
+    mockRequest.mockResolvedValueOnce({...aiResult,plan:{commands:[{op:'addText',text,start:0,len:30}]}});
+    await press(sendLabel('ai'));
+    if (wide) {
+        expect(nodes(t('editorAi.apply'))).toHaveLength(0);
+        expect(visible(t('editorAi.titleWidth',{title:text})+' '+t('editorAi.requestCost',{n:7}))).toBe(true);
+    } else {
+        expect(visible(t('editorAi.titlePosition',{title:text,frame:0,percent:85}))).toBe(true);
+        expect(root.container.queryAll(n=>n.props.accessibilityElementsHidden && n.props.importantForAccessibility==='no-hide-descendants'
+            && typeof n.props.onLayout==='function').length).toBeGreaterThan(0);
+        await press(t('editorAi.discard'));
+    }
+    expect(posts()).toHaveLength(1);
+    expect(tl()).toEqual(before);
+});

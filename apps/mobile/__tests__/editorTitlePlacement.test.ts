@@ -59,3 +59,32 @@ test('new captions keep a gap, group equal starts and hand shared frames to the 
     expect(rounded.omitted).toBe(true);
     expect(rounded.items.map(c => c.text)).toEqual(['B']);
 });
+
+test.each([true,false])('AI titles choose visible unlocked lanes, hidden first = %s', first=>{
+    const doc=emptyTimeline();
+    doc.aspect='9:16';
+    const original=doc.tracks.find(t=>t.kind==='text')!;
+    original.hidden=true;
+    const visible={...original,hidden:false,id:'text-1'};
+    if(first) doc.tracks.push(visible); else doc.tracks.unshift(visible);
+    const before=JSON.stringify(doc);
+    const placed=checkPlan(doc,{commands:[{...title,text:'Welcome to my channel'}]});
+    expect(placed.next?.text[0]).toMatchObject({trackId:visible.id,y:.85});
+    expect(JSON.stringify(doc)).toEqual(before);
+    visible.hidden=true;
+    expect(checkPlan(doc,{commands:[title]}).next).toBeUndefined();
+    visible.hidden=false;
+    visible.locked=true;
+    expect(checkPlan(doc,{commands:[title]}).next).toBeUndefined();
+});
+
+test('width and occupied positions have separate atomic refusals',()=>{
+    const doc=emptyTimeline();
+    doc.aspect='9:16';
+    const width=checkPlan(doc,{commands:[title,{...title,text:'W'.repeat(150)}]});
+    const crowded=checkPlan(doc,{commands:[title,title,title,title]});
+    expect(width.next).toBeUndefined();
+    expect(crowded.next).toBeUndefined();
+    expect(width.error).toMatch(/shorter/i);
+    expect(crowded.error).toMatch(/timing/i);
+});

@@ -57,8 +57,9 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     // and makes a correctly playing clip look frozen.
     const effectiveNative = !playing && nativeDisplay?.frame === frame ? nativeDisplay : null;
     const exactDisplay = effectiveNative ?? effectiveStatic;
+    const [canvas,setCanvas] = useState({width:0,height:0});
     const approximate = exactDisplay ? !exactDisplay.exact : !plan.capabilities.exact;
-    return <View style={StyleSheet.absoluteFill}>
+    return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}
             importantForAccessibility={exactDisplay ? 'no-hide-descendants' : 'auto'}
@@ -73,7 +74,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             {compositionFrame ? <View style={styles.safeFrame} /> : null}
             {!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
             {!effectiveNative && plan.texts.map(({ item }) =>
-                <EditorTextOverlay key={item.id} item={item} frame={frame} fontReady={fontReady} />)}
+                <EditorTextOverlay key={item.id} canvas={canvas} item={item} frame={frame} fontReady={fontReady} />)}
         </View>
         {motionHandle ? <EditorMotionHandle timeline={timeline} {...motionHandle} /> : null}
         {approximate ? <View pointerEvents="none" style={styles.previewApproximateBadge}>

@@ -22,6 +22,7 @@ import { KeyboardScreen } from '../KeyboardScreen';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 
 function TitlePositions({ plan }: { plan: PlanResult }) {
+    const [canvas, setCanvas] = useState({width:0,height:0});
     const tl = plan.next;
     if (!tl || !plan.placements?.length) return null;
     const mediaId = tl.video[0]?.mediaId;
@@ -30,11 +31,13 @@ function TitlePositions({ plan }: { plan: PlanResult }) {
     return <>{plan.placements.map(({ id, frame, percent, title }) =>
         <View key={id}>
             <Text style={styles.text}>{t('editorAi.titlePosition', { title, frame, percent })}</Text>
-            <View pointerEvents="none" style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
+            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                onLayout={({nativeEvent:{layout:{width,height}}}) => setCanvas({width,height})}
+                style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
                 aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
                 {tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
                     tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len)
-                        .map(item => <EditorTextOverlay key={item.id} item={item} frame={frame} />))}
+                        .map(item => <EditorTextOverlay canvas={canvas} key={item.id} item={item} frame={frame} />))}
             </View>
         </View>)}</>;
 }
@@ -74,7 +77,13 @@ export function EditorAiEditSheet({ api, quote: initialQuote, snapshot, apply, o
         const expected = captured.current;
         if (!expected) return;
         const checked = checkPlan(expected.timeline, result.plan, expected.freshness, snapshot().freshness);
-        if (!checked.ok) { setMessage(checked.error!); setState('error'); return; }
+        if (!checked.ok) {
+            const cost = Number.isSafeInteger(result.credits) && result.credits > 0 && !result.refunded
+                ? t('editorAi.requestCost', { n: result.credits }) : '';
+            setMessage([checked.error, cost].filter(Boolean).join(' '));
+            setState('error');
+            return;
+        }
         setPreview(checked); setSkipped(result.skipped?.length ?? 0); setState('preview');
     };
     const failed = (error: unknown) => {
