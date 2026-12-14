@@ -22,6 +22,7 @@ import { EditorSheetHeader } from './EditorSheetHeader';
 import { Button as UiButton, Chip, Icon } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { optionalEditorMediaModule } from '../../lib/editorMedia/native';
+import { holdEditorWorker } from '../../lib/editorMedia/turns';
 
 type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; revision: number; timeline: Timeline; canvas: Canvas;
     localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(): void; onPrepare(): Promise<number | null | 'failed'>;
@@ -237,8 +238,14 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         if (output === 'video' && resolution !== '720p') { onCloud(); return; }
         // One press at a time, from the fee question until the export has its controller.
         starting.current = true;
-        const run = await reserve().finally(() => { starting.current = false; });
-        if (!run) return;
+        // The fee saves the document, and that starts new sound reads. They wait until the export ends.
+        const letGo = holdEditorWorker();
+        try {
+            const run = await reserve().finally(() => { starting.current = false; });
+            if (run) await exportFile(run, letGo);
+        } finally { letGo(); }
+    };
+    const exportFile = async (run: NonNullable<Awaited<ReturnType<typeof reserve>>>, ended: () => void) => {
         const { timeline: frozen, canvas: frozenCanvas, abort, task } = run, current = () => controller.current === abort;
         if (artifact) await releaseArtifact(artifact).catch(() => undefined);
         const preset = LOCAL_EXPORT_QUALITY[quality];
@@ -266,6 +273,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             if (owns) await cancelReservation();
             return;
         }
+        ended();
         if (!mounted.current || !current() || !task.current()) {
             const owns = current();
             if (owns) controller.current = null;

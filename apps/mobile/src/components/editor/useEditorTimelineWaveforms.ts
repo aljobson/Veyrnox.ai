@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { readInBackground } from '../../lib/editorMedia/turns';
 import { decodeTimelineWaveform, waveformClipInputs } from '../../lib/editorTimelineWaveform';
 import type { Timeline } from '../../lib/nativeEditorModel';
 
@@ -9,8 +10,8 @@ export function useEditorTimelineWaveforms(projectId: string, timeline: Timeline
         const controller = new AbortController();
         void (async () => {
             for (const { clip, uri } of stableInputs) {
-                const peaks = await decodeTimelineWaveform(projectId, uri, clip, timeline.fps, controller.signal);
-                if (controller.signal.aborted) return;
+                const peaks = await readInBackground(signal => decodeTimelineWaveform(projectId, uri, clip, timeline.fps, signal), controller.signal);
+                if (!peaks || controller.signal.aborted) return;
                 if (peaks.length) setWaveforms(current => ({ ...current, [clip.id]: peaks }));
             }
         })();

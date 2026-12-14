@@ -4,6 +4,7 @@ import type { FrameDescriptor } from './editorMedia/protocol';
 import { CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorCompositorFrame } from './editorLocalExport';
 import { advancedAudioMixClips } from '../../../../app/veyrnox/_lib/editorAdvancedAudioContract.mjs';
 import { editorMedia } from './editorMedia';
+import { whenEditorWorkerIsFree } from './editorMedia/turns';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import type { EditorLocalExportDependencies } from './editorLocalExport';
 import { createAudioExportFileDependencies, type EditorAudioExportDependencies } from './editorAudioExport';
@@ -77,20 +78,22 @@ export type NativeEditorCompositor = ReturnType<typeof createNativeEditorComposi
 export function createNativeEditorLocalExportDependencies(account: string, project: string, timeline: Timeline,
     sources: EditorCompositorSourceMap): EditorLocalExportDependencies {
     const compositor = createNativeEditorCompositor(account, project, sources);
+    let exporting: AbortSignal | undefined;
     return {
         renderFrame: compositor,
         discardFrames: compositor.discard,
         async prepareAudio(candidate, signal, progress) {
             if (candidate !== timeline) return { ok: false, code: 'invalid-input' };
+            exporting = signal;
             try {
                 await editorMedia.setOwner(account);
                 const clips = advancedAudioMixClips(timeline); progress(.05);
-                const mixed = await editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
-                    value => progress(value.value), signal);
+                const mixed = await whenEditorWorkerIsFree(() => editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
+                    value => progress(value.value), signal), signal);
                 return mixed.ok ? { ok: true, value: { artifactId: mixed.value.artifactId } } : mixed;
             } catch { return { ok: false, code: signal.aborted ? 'cancelled' : 'invalid-input' }; }
         },
-        begin: request => editorMedia.beginEncode(project, request),
+        begin: request => whenEditorWorkerIsFree(() => editorMedia.beginEncode(project, request), exporting),
         append: (session, frames) => editorMedia.appendFrameBatch(session, [...frames]),
         finish: session => editorMedia.finishEncode(session),
         cancel: session => editorMedia.cancel(session),
@@ -109,8 +112,8 @@ export function createNativeEditorAudioExportDependencies(account: string, proje
             try {
                 await editorMedia.setOwner(account);
                 const clips = advancedAudioMixClips(timeline); progress(.05);
-                return await editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
-                    value => progress(value.value), signal);
+                return await whenEditorWorkerIsFree(() => editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
+                    value => progress(value.value), signal), signal);
             } catch { return { ok: false, code: signal.aborted ? 'cancelled' : 'invalid-input' }; }
         },
         release: async artifactId => { await editorMedia.release(project, artifactId); },
