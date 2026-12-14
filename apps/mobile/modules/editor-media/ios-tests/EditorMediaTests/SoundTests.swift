@@ -9,7 +9,7 @@ final class SoundTests: EditorMediaTestCase {
   /// A steady tone as AAC, the kind of sound a generated or filmed video carries.
   private func tone(_ name: String, seconds: Double, startingAt start: Double = 0) throws -> URL {
     let url = folder.appendingPathComponent(name)
-    let writer = try AVAssetWriter(outputURL: url, fileType: .m4a)
+    let writer = try AVAssetWriter(outputURL: url, fileType: name.hasSuffix(".mov") ? .mov : .m4a)
     let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC,
       AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000])
     writer.add(input)
@@ -37,6 +37,11 @@ final class SoundTests: EditorMediaTestCase {
     writer.finishWriting { finished.fulfill() }
     wait(for: [finished], timeout: 30)
     XCTAssertEqual(writer.status, .completed)
+    if start > 0 { // The file itself must say that its sound starts late, or the test proves nothing.
+      let first = try XCTUnwrap(AVURLAsset(url: url).tracks(withMediaType: .audio).first?.segments.first)
+      XCTAssertTrue(first.isEmpty)
+      XCTAssertEqual(first.timeMapping.target.duration.seconds, start, accuracy: 0.1)
+    }
     return url
   }
 
@@ -70,7 +75,7 @@ final class SoundTests: EditorMediaTestCase {
   }
 
   func testSoundThatStartsLate() throws {
-    let values = try mix(try tone("late.m4a", seconds: 2, startingAt: 2), frames: 120)
+    let values = try mix(try tone("late.mov", seconds: 2, startingAt: 2), frames: 120)
     XCTAssertLessThan(loudness(values, 0.2, 1.5), 0.01)
     XCTAssertGreaterThan(loudness(values, 2.5, 3.5), 0.1)
   }
@@ -78,7 +83,7 @@ final class SoundTests: EditorMediaTestCase {
   func testPartWithoutSoundIsSilence() throws {
     let url = try tone("short.m4a", seconds: 1)
     for first in [30, 45, 120] { XCTAssertLessThan(loudness(try mix(url, from: first, frames: 60), 0.2, 2), 0.01, "from \(first)") }
-    let late = try tone("late.m4a", seconds: 1, startingAt: 4)
+    let late = try tone("late.mov", seconds: 1, startingAt: 4)
     XCTAssertLessThan(loudness(try mix(late, frames: 60), 0, 2), 0.01)
   }
 

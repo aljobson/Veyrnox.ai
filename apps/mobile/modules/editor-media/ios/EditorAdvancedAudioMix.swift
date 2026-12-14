@@ -241,6 +241,8 @@ enum EditorAdvancedAudioMix {
       throw EditorMediaFailure.result(.invalidInput, "audio-working-set-too-large")
     }
     let asset = AVURLAsset(url: url)
+    // A file that cannot be read is not a file without sound.
+    guard !asset.tracks.isEmpty else { throw EditorMediaFailure.result(.corruptMedia, "unreadable-media") }
     guard let track = asset.tracks(withMediaType: .audio).first else {
       return Decoded(start: from, left: [], right: [])
     }
