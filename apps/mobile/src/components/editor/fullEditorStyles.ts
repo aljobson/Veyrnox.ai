@@ -17,6 +17,8 @@ export const styles = StyleSheet.create({
     simpleSaveButton: { minWidth: 58, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderRadius: 18, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft },
     simpleSaveIdle: { borderColor: '#343438', backgroundColor: '#1a1a1c' },
     simpleSaveText: { color: colors.accent, fontSize: 12, fontWeight: '900' },
+    simpleSaveRow: { flexDirection: 'row', justifyContent: 'center', paddingHorizontal: 10, paddingBottom: 4, backgroundColor: '#000000' },
+    simpleSaveWide: { height: undefined, minHeight: 36, flexShrink: 1, paddingVertical: 4 }, simpleSaveWideText: { textAlign: 'center' },
     cutBadge: { height: 38, minWidth: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.background },
     cutMark: { color: colors.accent, fontFamily: fonts.displayHeavy, fontSize: 19 }, cutLabel: { color: colors.text, fontSize: 12, fontWeight: '900', letterSpacing: 1.1 },
     coverButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.background },

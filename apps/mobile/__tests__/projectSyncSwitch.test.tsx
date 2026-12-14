@@ -157,6 +157,60 @@ describe('reading again', () => {
     });
 });
 
+describe('coming back with the page scrolled to the end', () => {
+    // Everything the page shows, in order: while this stays the same, no line above the end can grow or go away.
+    type Node = ReturnType<Root['container']['queryAll']>[number];
+    const texts = (node: Node): string[] => node.children.flatMap(child => typeof child === 'string' ? [child] : texts(child as Node));
+    const ways = { 'the Home Screen': () => listeners.forEach(run => run('active')), 'the editor': () => mockFocus.forEach(run => run()) };
+    const store = { on: record(A, true), off: record(A, false), unknown: '' } as const;
+    const slowRead = () => { const { gate, release } = hold(); userDocStorage.get = async key => { if (key === own(A)) await gate; return realGet(key); }; return release; };
+    test.each(Object.keys(ways).flatMap(way => Object.keys(store).map(choice => [way, choice] as [keyof typeof ways, keyof typeof store])))('from %s with sync %s: nothing on the page moves and the switch waits', async (way, choice) => {
+        await userDocStorage.set(own(A), store[choice]); await open(); shows(choice);
+        const before = texts(root.container), set = jest.fn(realSet); userDocStorage.set = set;
+        const release = slowRead(); await act(async () => ways[way]()); await settle();
+        shows(choice, false); expect(texts(root.container)).toEqual(before);
+        // The switch is held by the phone while it is dimmed; nothing may have been written by the return itself.
+        expect(set).not.toHaveBeenCalled();
+        await act(async () => release()); await settle(); shows(choice); expect(texts(root.container)).toEqual(before);
+    });
+    test('a choice that changed in between replaces the old text in one step', async () => {
+        await open(); shows('on'); await setProjectSync(P, false);
+        const release = slowRead(); await comeBack(); shows('on', false);
+        await act(async () => release()); await settle(); shows('off');
+    });
+    test('while a tap is saved the last stored choice stays in words', async () => {
+        await open(); const { gate, release } = hold(); userDocStorage.set = async (key, text) => { await gate; await realSet(key, text); };
+        await tap(false); shows('on', false); await act(async () => release()); await settle(); shows('off');
+    });
+});
+
+describe('what VoiceOver is told about the switch', () => {
+    const told = () => { const { accessibilityRole: role, accessibilityLabel: name, accessibilityHint: hint, value, disabled } = toggle().props; return { role, name, hint, value, dimmed: disabled }; };
+    const name = 'Cloud sync', role = 'switch';
+    test('on, off and unreadable', async () => {
+        await open(); expect(told()).toEqual({ role, name, value: true, dimmed: false, hint: undefined });
+        await tap(false); expect(told()).toEqual({ role, name, value: false, dimmed: false, hint: undefined });
+        await userDocStorage.set(own(A), ''); await comeBack();
+        expect(told()).toEqual({ role, name, value: false, dimmed: false, hint: t('projectCloud.unknown') });
+    });
+    test('busy: at the first read, at a later read and while a tap is saved it is dimmed', async () => {
+        const first = hold(); userDocStorage.get = async key => { if (key === own(A)) await first.gate; return realGet(key); };
+        await open(); expect(told()).toMatchObject({ role, name, dimmed: true }); await act(async () => first.release()); await settle(); expect(told().dimmed).toBe(false);
+        const again = hold(); userDocStorage.get = async key => { if (key === own(A)) await again.gate; return realGet(key); };
+        await comeBack(); expect(told()).toMatchObject({ role, name, value: true, dimmed: true }); await act(async () => again.release()); await settle(); expect(told().dimmed).toBe(false);
+        const write = hold(); userDocStorage.set = async (key, text) => { await write.gate; await realSet(key, text); };
+        await tap(false); expect(told()).toMatchObject({ role, name, dimmed: true }); await act(async () => write.release()); await settle(); expect(told()).toMatchObject({ value: false, dimmed: false });
+    });
+    test('the switch can be used again after every kind of read and save, also when they fail', async () => {
+        await open(); const usable = () => expect(told().dimmed).toBe(false); usable();
+        userDocStorage.get = async () => { throw new Error('disk'); }; await comeBack(); usable();
+        userDocStorage.set = async () => { throw new Error('full'); }; await tap(true); usable();
+        userDocStorage.get = realGet; userDocStorage.set = realSet;
+        await act(async () => { for (let i = 0; i < 5; i++) { mockFocus.forEach(run => run()); listeners.forEach(run => run('active')); } }); await settle(); usable();
+        await act(async () => { tapNow(false); mockFocus.forEach(run => run()); listeners.forEach(run => run('active')); }); await settle(); usable(); shows('off');
+    });
+});
+
 describe('another account signs in', () => {
     test('before the tap is handled: nothing is written for the new account', async () => {
         await open(); const press = toggle().props.onChange, set = jest.fn(realSet);

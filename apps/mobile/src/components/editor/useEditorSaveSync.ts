@@ -44,6 +44,8 @@ export function useEditorSaveSync(options: Options) {
         let remote: DocumentHead | null = null, recovery: EditorDraft | null = null;
         let sheet: 'conflict' | 'recovery' | 'versions' | null = null;
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
+        // Edits stay on this device: account saving is off, or the choice could not be read.
+        const phoneOnly = () => gate !== 'loading' && choice !== 'on';
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
         let draftState = { identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' };
         let saveRun: Promise<SaveOutcome> | null = null;
@@ -607,8 +609,9 @@ export function useEditorSaveSync(options: Options) {
             get canStart() { return canStart(locks()); }, get copyAllowed() { return choice === 'on' && !!workspaceId && (copy ? canRetry(locks(), copy) : canStart(locks())); },
             get restoreUnknown() { return restoreOp?.state === 'ambiguous'; }, get retryAllowed() { return !!restoreOp && canRetry(locks(), restoreOp); },
             get saving() { return !!saving; }, get dirty() { return o().dirtyRef.current; }, get revision() { return o().revisionRef.current; },
+            get phoneOnly() { return phoneOnly(); },
             get saveStatus() {
-                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : gate !== 'loading' && choice !== 'on' ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
+                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {

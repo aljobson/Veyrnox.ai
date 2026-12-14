@@ -268,9 +268,10 @@ function Detail({ id }: { id: string }) {
                         <View style={styles.syncRow}>
                             <View style={styles.syncCopy}>
                                 <Text style={styles.name}>{t('projectCloud.title')}</Text>
-                                {cloudSync && !choiceBusy && <Text style={styles.muted}>{cloudSync === 'on' ? t('projectCloud.enabled') : cloudSync === 'off' ? t('projectCloud.disabled') : t('projectCloud.unknown')}</Text>}
+                                {/* The last known text stays while the choice is read again or saved, so the page keeps its height; the switch waits. */}
+                                {cloudSync && <Text style={styles.muted}>{cloudSync === 'on' ? t('projectCloud.enabled') : cloudSync === 'off' ? t('projectCloud.disabled') : t('projectCloud.unknown')}</Text>}
                             </View>
-                            <Switch accessibilityLabel={t('projectCloud.title')} value={cloudSync === 'on'} disabled={choiceBusy} onValueChange={value => void changeCloudSync(value)} />
+                            <Switch accessibilityLabel={t('projectCloud.title')} accessibilityHint={cloudSync === 'unknown' ? t('projectCloud.unknown') : undefined} value={cloudSync === 'on'} disabled={choiceBusy} onValueChange={value => void changeCloudSync(value)} />
                         </View>
                         <Pressable accessibilityRole="button" disabled={busy} style={touchTarget} onPress={chooseFolder}><Text style={styles.action}>{t('projects.folder')}: {project.folderId ? folderLabel(folders.find((folder) => folder.id === project.folderId) ?? { id: project.folderId, workspaceId: project.workspaceId ?? '', parentId: null, name: t('projects.folder'), version: 1 }, folders) : t('projects.unfiled')} · {t('projects.move')}</Text></Pressable>
                         {moving ? <View style={styles.folderChoices}>

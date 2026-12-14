@@ -681,6 +681,11 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         setLibraryKind, choosePhotos, chooseFiles, filesPending: fileImport.status === 'waiting', openAssetPacks, selections, selectClip, openVoiceover, openGenerate, addTimelineTrack,
         addText, updateSelectedText, addCaption, setFrame, addTimelineMarker, setPlaying, currentDocument, selectedMedia, selectedTrack,
         canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack, };
+    // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
+    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+        onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
+        <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty ? t('projects.save') : sync.phoneOnly ? t('editorSave.onPhone') : t('editor.saved')}</Text>
+    </Pressable>;
     return <View style={[styles.screen, {
         paddingTop: topInset,
         paddingLeft: insets?.left ?? 0,
@@ -716,13 +721,11 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
                 {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
             </Pressable>
             {advanced ? <Button label={t('editorSave.versions')} variant="tertiary" size="sm" containerStyle={{ marginVertical: -2 }} onPress={sync.openVersions} /> : null}
-            {!advanced ? <Pressable accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
-                onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
-                <Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.simpleSaveText}>{sync.saving ? t('editor.saving') : dirty ? t('projects.save') : t('editor.saved')}</Text>
-            </Pressable> : null}
+            {!advanced && !sync.phoneOnly ? saveButton : null}
             <Pressable accessibilityRole="button" accessibilityLabel={advanced ? t('editor.done') : t('editor.export')} onPress={advanced ? guard.done : openExport}
                 style={({ pressed }) => [styles.headerAction, !advanced && styles.simpleHeaderAction, pressed && styles.pressed]}><Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.headerActionText}>{advanced ? t('editor.done') : t('editor.export')}</Text></Pressable>
         </View>
+        {!advanced && sync.phoneOnly ? <View testID="editor-save-state" style={styles.simpleSaveRow}>{saveButton}</View> : null}
         {problem ? <StatusText key={placement} variant="inherit" accessibilityRole="alert" style={styles.problem}>{problem}</StatusText> : null}
         {fileImport.status !== 'idle' ? <View testID="editor-files-recovery" style={styles.workflowCard}>
             <StatusText variant="inherit" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.body}>{t(fileImport.status === 'waiting' ? 'files.preparing' : 'editor.filesUnavailable')}</StatusText>
