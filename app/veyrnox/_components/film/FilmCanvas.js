@@ -148,8 +148,9 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
     </div>
     {connecting && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-accent bg-vx-panel px-4 py-3 text-sm"><span>{t('app.film.canvas.connecting', { source: sourceNode?.title })}</span><button type="button" className="min-h-11 px-2 font-semibold text-vx-accent" onClick={() => setConnecting('')}>{t('app.film.canvas.cancelConnection')}</button></div>}
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      {/* Card places count from the left in every language, so the board does too. Each text keeps its own direction. */}
       {/* On a touch screen a swipe belongs to the page until Pan is on, so the canvas never traps the finger. */}
-      <div ref={viewport} tabIndex={0} className={`h-[68dvh] min-h-[560px] ${panMode ? 'overflow-auto' : 'overflow-auto pointer-coarse:overflow-hidden'} rounded-2xl border border-vx-border bg-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent`} aria-label={t('app.film.canvas.workspace')}>
+      <div ref={viewport} dir="ltr" tabIndex={0} className={`h-[68dvh] min-h-[560px] ${panMode ? 'overflow-auto' : 'overflow-auto pointer-coarse:overflow-hidden'} rounded-2xl border border-vx-border bg-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent`} aria-label={t('app.film.canvas.workspace')}>
         <div style={{ width: FILM_CANVAS_WORLD.width * zoom, height: FILM_CANVAS_WORLD.height * zoom }}>
           <div onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
             className={`relative ${panMode ? 'touch-none cursor-grab active:cursor-grabbing' : ''}`}
@@ -160,7 +161,7 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
                 return source && target ? <path key={edge.id} d={edgePath(source, target, transient)} fill="none" stroke="rgb(var(--vx-accent) / 0.72)" strokeWidth="2" vectorEffect="non-scaling-stroke"/> : null;
               })}
             </svg>
-            {!canvas.nodes.length && <div className="absolute left-16 top-16 max-w-sm rounded-2xl border border-dashed border-vx-border bg-vx-panel p-6"><p className="font-bold">{t('app.film.canvas.emptyTitle')}</p><p className="mt-2 text-sm text-vx-fg-muted">{t('app.film.canvas.emptyBody')}</p></div>}
+            {!canvas.nodes.length && <div className="absolute left-16 top-16 max-w-sm rounded-2xl border border-dashed border-vx-border bg-vx-panel p-6"><p dir="auto" className="font-bold">{t('app.film.canvas.emptyTitle')}</p><p dir="auto" className="mt-2 text-sm text-vx-fg-muted">{t('app.film.canvas.emptyBody')}</p></div>}
             {canvas.nodes.map(node => {
               const position = nodePosition(node, transient);
               const incoming = canvas.edges.filter(edge => edge.target === node.id).length;
@@ -171,12 +172,12 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
                   className={`absolute -left-3 top-[54px] h-6 w-6 rounded-full border-2 bg-vx-base focus-visible:outline-2 focus-visible:outline-vx-accent ${connecting ? 'border-vx-accent' : 'border-vx-border'}`}/>}
                 <button type="button" onPointerDown={event => startDrag(event, node)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={() => { setSelected(node.id); setDeleteArmed(''); }}
                   className="flex w-full cursor-grab touch-none items-center justify-between gap-3 rounded-t-2xl border-b border-vx-border px-4 py-3 text-left active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-vx-accent">
-                  <span className="min-w-0"><span className="block font-vx-mono text-[9px] uppercase tracking-[0.14em] text-vx-fg-faint">{nodeLabel(node.type)}</span><span className="mt-1 block truncate text-sm font-black">{node.title || t('app.film.canvas.untitled')}</span></span>
+                  <span className="min-w-0"><span dir="auto" className="block font-vx-mono text-[9px] uppercase tracking-[0.14em] text-vx-fg-faint">{nodeLabel(node.type)}</span><span dir="auto" className="mt-1 block truncate text-sm font-black">{node.title || t('app.film.canvas.untitled')}</span></span>
                   <span aria-hidden="true" className="font-vx-mono text-xs text-vx-fg-faint">⠿</span>
                 </button>
                 <button type="button" onClick={() => { setSelected(node.id); setDeleteArmed(''); }} className="block min-h-24 w-full rounded-b-2xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-vx-accent">
-                  <span className="line-clamp-3 text-xs leading-5 text-vx-fg-muted">{node.body || (node.type === 'reference' ? t('app.film.canvas.referencePlaceholder') : t('app.film.canvas.directionPlaceholder'))}</span>
-                  <span className="mt-3 flex items-center justify-between gap-2 font-vx-mono text-[9px] uppercase tracking-[0.1em] text-vx-fg-faint"><span>{incoming} {incoming === 1 ? t('app.film.canvas.input') : t('app.film.canvas.inputs')}</span>{node.model && <span className="max-w-32 truncate">{node.model}</span>}</span>
+                  <span dir="auto" className="line-clamp-3 text-start text-xs leading-5 text-vx-fg-muted">{node.body || (node.type === 'reference' ? t('app.film.canvas.referencePlaceholder') : t('app.film.canvas.directionPlaceholder'))}</span>
+                  <span className="mt-3 flex items-center justify-between gap-2 font-vx-mono text-[9px] uppercase tracking-[0.1em] text-vx-fg-faint"><span dir="auto">{incoming} {incoming === 1 ? t('app.film.canvas.input') : t('app.film.canvas.inputs')}</span>{node.model && <span className="max-w-32 truncate">{node.model}</span>}</span>
                 </button>
                 <button type="button" onPointerDown={event => event.stopPropagation()} onClick={() => { setConnecting(connecting === node.id ? '' : node.id); setNotice(''); }} aria-label={t('app.film.canvas.startConnectionAria', { title: node.title })}
                   className={`absolute -right-3 top-[54px] h-6 w-6 rounded-full border-2 bg-vx-base focus-visible:outline-2 focus-visible:outline-vx-accent ${connecting === node.id ? 'border-vx-accent' : 'border-vx-border'}`}/>

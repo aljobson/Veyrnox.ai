@@ -124,7 +124,7 @@ test('Create receives the length as a number', () => {
   globalThis.window = { sessionStorage: {} };
   const view = component(OUTPUT, 'FilmPromptOutput', { mocks: {
     '../../../../lib/i18n/locales.mjs': { localeTag: () => 'en' }, 'next/navigation': { useRouter: () => ({ push: path => opened.push(path) }) },
-    '../../_lib/landingDraft': { writeStudioDraft: (storage, draft) => drafts.push(draft) }, '../../_lib/authenticatedMedia': { filmAspectCompatible, eligibleFilmModels: () => [] }, '../../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 1000 },
+    '../../_lib/landingDraft': { writeStudioDraft: (storage, draft) => drafts.push(draft) }, '../../_lib/authenticatedMedia': { filmAspectCompatible, eligibleFilmModels: () => [] }, '../../_lib/starterModels': { canStartFromPrompt: () => true }, '../../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 1000 },
   } });
   const tree = view.render({ title: 'Shot', prompt: 'A lighthouse', access: 'Studio', modelId: video.id, models: [video], live: true, aspect: '16:9', duration: '10' });
   all(tree, node => node.props['data-testid'] === 'film-open-in-studio')[0].props.onClick();
@@ -140,6 +140,20 @@ test('on Canvas an unsupported length or shape names models that work, in every 
     assert.match(length, /10|١٠|१०/, code);
   }
   assert.match(await output('en', { modelId: 'video-short', duration: '10' }), /in setup/, 'Film Studio has a setup page');
+});
+
+test('the note names models that start from words alone, and one that needs a picture only when there is no other', async () => {
+  const photos = ['one', 'two', 'three'].map(id => ({ ...video, id: `needs-picture-${id}`, media: { image: { required: true } } }));
+  for (const props of [{ modelId: 'video-short', models: [short, ...photos, video] }, { modelId: 'video-tall', models: [{ ...video, id: 'video-tall', aspects: ['9:16'] }, ...photos, video] }]) {
+    const note = (await output('en', { ...props, duration: '10', onCanvas: true })).match(/<p class="text-xs[^>]*>([^<]*)/)[1];
+    assert.match(note, /video-a/);
+    assert.doesNotMatch(note, /needs-picture/);
+    const without = { ...props, models: props.models.filter(model => model !== video) };
+    assert.match(await output('en', { ...without, duration: '10', onCanvas: true }), /needs-picture-one, needs-picture-two/);
+  }
+  const real = await output('en', { modelId: 'not-long-enough', models: [{ ...video, id: 'not-long-enough', durations: [5] }, ...models], duration: '10', onCanvas: true });
+  const named = models.filter(model => model.kind === 'video' && real.includes(model.id) && !models.some(other => other.id !== model.id && other.id.includes(model.id) && real.includes(other.id)));
+  assert.ok(named.length && named.every(model => !model.media?.image?.required), named.map(model => model.id).join());
 });
 
 const spread = (() => { let canvas = filmCanvas.emptyFilmCanvas(); for (const [x, y] of [[0, 0], [5720, 3824]]) canvas = filmCanvas.addFilmCanvasNode(canvas, 'prompt', { x, y }); return canvas; })();
@@ -161,8 +175,32 @@ const fitted = (size = { clientWidth: 343, clientHeight: 560 }) => {
   const tree = () => view.render({ film, models, live: true, update: next => { film = next; saves.push(next); } });
   const button = label => all(tree(), node => node.type === Button && (node.props['aria-label'] === label || words(node) === label))[0];
   const percent = () => Number(words(all(tree(), node => /min-w-12/.test(node.props.className || ''))[0]).replace('%', ''));
-  return { tree, button, percent, saves, film: () => film };
+  return { tree, button, percent, saves, viewport, film: () => film };
 };
+
+/** A scroll box as browsers do it: right to left it starts at the far right, and its scrollLeft is never above 0. */
+function scrollBox(at, clientWidth, page) {
+  const box = () => all(at.tree(), node => node.props.tabIndex === 0)[0], world = () => box().props.children.props.style;
+  const limit = () => world().width - clientWidth, rtl = () => (box().props.dir || page) === 'rtl';
+  let left = 0;
+  return {
+    clientWidth, clientHeight: 560, scrollTop: 0,
+    get scrollLeft() { return left; },
+    set scrollLeft(value) { left = rtl() ? Math.max(-limit(), Math.min(0, value)) : Math.max(0, Math.min(limit(), value)); },
+    inView: node => { const x = node.x * at.percent() / 100 - left - (rtl() ? limit() : 0); return x >= 0 && x + 280 * at.percent() / 100 <= clientWidth + 2; },
+  };
+}
+test('Fit brings every card into view on a right-to-left page too, and each text keeps its direction', () => {
+  for (const pageDirection of ['rtl', 'ltr']) for (const width of [343, 358, 1100]) {
+    const at = fitted();
+    const box = scrollBox(at, width, pageDirection);
+    at.viewport.current = box;
+    at.button('app.film.canvas.fit').props.onClick();
+    for (const node of at.film().canvas.nodes) assert.ok(box.inView(node), `${pageDirection} ${width}: ${node.id}`);
+  }
+  const at = fitted(), card = all(at.tree(), node => node.type === 'article')[0], node = at.film().canvas.nodes[0];
+  assert.equal(all(card, item => item.type === 'span' && item.props.dir === 'auto' && [node.title, node.body].includes(words(item)) && words(item)).length, node.body ? 2 : 1);
+});
 
 test('Fit goes below 40 percent on a phone, zoom out goes on from there, and the saved canvas stays readable', () => {
   const at = fitted();

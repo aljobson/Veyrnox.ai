@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { writeStudioDraft } from '../../_lib/landingDraft';
 import { eligibleFilmModels, filmAspectCompatible } from '../../_lib/authenticatedMedia';
+import { canStartFromPrompt } from '../../_lib/starterModels';
 import { GENERATION_PROMPT_MAX } from '../../../../lib/generationPromptLimits.js';
 
 export function FilmPromptOutput({ title, prompt, modelId, access, models, live, aspect, duration, onCanvas = false }) {
@@ -19,7 +20,10 @@ export function FilmPromptOutput({ title, prompt, modelId, access, models, live,
   const aspectCompatible=filmAspectCompatible(model,aspect);
   const canOpen=access==='Studio'&&live&&model&&prompt.length<=max&&(!seconds||model.durations?.includes(seconds))&&aspectCompatible;
   // Canvas has no setup page. The way out there is another model, so name the ones that work.
-  const others=onCanvas&&model?eligibleFilmModels(models,model.kind).filter(m=>(!seconds||m.durations?.includes(seconds))&&filmAspectCompatible(m,aspect)).slice(0,3).map(m=>m.id).join(', '):'';
+  // Like the default model, they start from words alone. One that needs a picture first is named only when there is no other.
+  const fits=onCanvas&&model?eligibleFilmModels(models,model.kind).filter(m=>(!seconds||m.durations?.includes(seconds))&&filmAspectCompatible(m,aspect)):[];
+  const fromWords=fits.filter(canStartFromPrompt);
+  const others=(fromWords.length?fromWords:fits).slice(0,3).map(m=>m.id).join(', ');
   const open=()=>{
     if(!canOpen)return;
     if(!writeStudioDraft(window.sessionStorage,{prompt,model:modelId,aspect,durationSeconds:seconds})){setNotice(t("app.film.output.saveFailed"));return;}
