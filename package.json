@@ -4,7 +4,7 @@
   "homepage": "https://veyrnox.ai",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.0"
   },
   "version": "2.0.0",
   "license": "MIT",
