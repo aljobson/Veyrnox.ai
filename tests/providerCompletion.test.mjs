@@ -199,14 +199,16 @@ test('GrsAI recovery still enforces the output host allowlist', async () => {
     } finally { net.restore(); }
 });
 
-test('a supplier failure message is logged, and the stored error code is unchanged', async () => {
+test('a supplier failure logs our job, the task and its code only, and the stored error code is unchanged', async () => {
     const net = fakeNet({});
     const logged = [];
     const realError = console.error;
     console.error = (...args) => logged.push(args.join(' '));
     try {
-        await completeJob({ source: 'kie', job, providerJobId: 't1', outcome: { state: 'fail', errorCode: '400', detail: 'image not accessible' }, ext: '', cfg });
-        assert.ok(logged.some((l) => l.includes('[kie-webhook] provider failure t1 400 image not accessible')));
+        await completeJob({ source: 'kie', job, providerJobId: 't1', outcome: { state: 'fail', errorCode: '400', detail: 'PRIVATE REPLY' }, ext: '', cfg });
+        assert.deepEqual(logged, [`[kie-webhook] provider failure ${job.id} t1 400`]);
         assert.equal(net.calls.find((c) => c.name === 'job_failed').args.p_error_code, '400');
+        await completeJob({ source: 'kie', job, providerJobId: 't2', outcome: { state: 'fail', errorCode: 'PRIVATE REPLY' }, ext: '', cfg });
+        assert.equal(logged.at(-1), `[kie-webhook] provider failure ${job.id} t2 provider_error`);
     } finally { console.error = realError; net.restore(); }
 });

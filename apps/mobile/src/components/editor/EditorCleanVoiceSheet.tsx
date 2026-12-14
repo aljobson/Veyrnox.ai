@@ -52,7 +52,7 @@ export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClo
                     <View style={styles.toggleCopy}><Text style={styles.toggleTitle}>{t('editorParity.cleanUpVoice')}</Text><Text style={styles.toggleHint}>{t('editorParity.keepsVoiceNatural')}</Text></View>
                     <Switch accessibilityLabel={t('editorParity.cleanUpVoice')} value={enabled} onValueChange={setEnabled} trackColor={{ false: '#45454b', true: colors.accentSoft }} thumbColor={enabled ? colors.accent : '#d6d6da'} />
                 </View>
-                <Slider label={t('editorParity.strength')} value={strength} min={.15} max={1} step={.05} disabled={!enabled} format={value => `${Math.round(value * 100)}%`} onChange={setStrength} />
+                <Slider inModal label={t('editorParity.strength')} value={strength} min={.15} max={1} step={.05} disabled={!enabled} format={value => `${Math.round(value * 100)}%`} onChange={setStrength} />
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.applyCleanVoice')} onPress={apply} style={styles.primary}><Text style={styles.primaryText}>{t('editorParity.applyCleanVoice')}</Text></Pressable>
             </> : <>
                 <View style={styles.empty}><Text style={styles.emptyTitle}>{t('editorParity.selectVoiceClip')}</Text><Text style={styles.emptyBody}>{t('editorParity.selectVoiceClipHelp')}</Text></View>

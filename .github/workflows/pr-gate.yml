@@ -103,7 +103,7 @@ jobs:
         id: review
         if: steps.key.outputs.claude == 'true'
         continue-on-error: true
-        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -145,7 +145,7 @@ jobs:
           steps.key.outputs.codex == 'true' &&
           (steps.key.outputs.claude != 'true' || steps.review.outputs.structured_output == '')
         continue-on-error: true
-        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           prompt-file: ${{ steps.prompt.outputs.file }}

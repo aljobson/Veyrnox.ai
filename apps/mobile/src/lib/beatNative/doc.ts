@@ -78,6 +78,7 @@ const o = ops as unknown as {
     trimRegionStart: (doc: BeatDoc, id: string, start: number) => BeatDoc;
     splitRegion: (doc: BeatDoc, id: string, at: number) => BeatDoc;
     duplicateRegion: (doc: BeatDoc, id: string) => BeatDoc;
+    addedRegionId: (before: BeatDoc, after: BeatDoc) => string | null;
     deleteRegion: (doc: BeatDoc, id: string) => BeatDoc;
     setRegionPattern: (doc: BeatDoc, id: string, pattern: PatternSlot) => BeatDoc;
     selectPattern: (doc: BeatDoc, pattern: PatternSlot) => BeatDoc;
@@ -101,7 +102,7 @@ const i = instruments as unknown as { DRUM_PADS: PadInfo[]; PRESETS: { drums: Ki
 
 export const { BEAT_LIMITS, createBeat, validateBeat, songEnd } = d;
 export const { BeatRefusal, toggleStep, cycleVelocity, addHitToPattern, setTempo, rename, renameTrack, removeTrack, setTrackKit, setTrackMute, setTrackSolo, setTrackGain, setTrackPan, tryOp } = o;
-export const { addRegion, moveRegion, copyRegion, resizeRegion, trimRegionStart, splitRegion, duplicateRegion, deleteRegion, setRegionPattern, selectPattern, setSwing, setSteps, copyPattern, clearPattern, setMetronome, setCycle, setView, setAudioRegion, addAudioRegion } = o;
+export const { addRegion, moveRegion, copyRegion, resizeRegion, trimRegionStart, splitRegion, duplicateRegion, addedRegionId, deleteRegion, setRegionPattern, selectPattern, setSwing, setSteps, copyPattern, clearPattern, setMetronome, setCycle, setView, setAudioRegion, addAudioRegion } = o;
 export const { eventsAtStep, recordTarget } = e;
 export const { eventTime, stepSeconds, snapTick, clampLocator, barTicks } = t;
 export const DRUM_PADS: readonly PadInfo[] = i.DRUM_PADS;

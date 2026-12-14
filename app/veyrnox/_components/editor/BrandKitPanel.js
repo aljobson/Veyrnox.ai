@@ -10,7 +10,7 @@ import { useEditorResource } from './useEditorResource';
 import { TEXT_DEFAULTS } from '../../_lib/editorSequenceValidation.mjs';
 import { addSequenceText } from '../../_lib/editorSequence.mjs';
 
-// `apply` is absent outside the editor (the Brand kit page): canvas swatches and text-style inserts need a timeline, so they are hidden.
+// `apply` is absent outside the editor (the Brand kit page): canvas swatches, text-style inserts and saving a selected text as a style need a timeline, so they are hidden.
 export function BrandKitPanel({ project, item, frame, disabled, apply, onSelect, onIngest }) {
   const { t, locale } = useI18n();
   const resource = useEditorResource(project?.workspaceId ? `/workspaces/${project.workspaceId}/brand-kit` : null);
@@ -58,11 +58,13 @@ export function BrandKitPanel({ project, item, frame, disabled, apply, onSelect,
       <BrandFieldError kit={kit} name="name" />
       <fieldset aria-label={t('app.editor.brand.paletteLabel')} className="space-y-2"><BrandPaletteFields kit={kit} set={set} /></fieldset>
       {v2 && <BrandKitFields kit={kit} set={set} />}
-      <input aria-label={t('app.editor.brand.styleName')} className={field} value={name} maxLength={80} onChange={e => setName(e.target.value)} />
-      <Button type="button" className="min-h-11" size="sm" disabled={!item?.text || kit.textStyles.length >= 12 || !name.trim()}
-        onClick={() => set('textStyles', [...kit.textStyles, { name: name.trim(), size: item.size, style: { ...TEXT_DEFAULTS, ...item.style } }])}>
-        {t('app.editor.brand.saveStyle')}
-      </Button>
+      {apply && <>
+        <input aria-label={t('app.editor.brand.styleName')} className={field} value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+        <Button type="button" className="min-h-11" size="sm" disabled={!item?.text || kit.textStyles.length >= 12 || !name.trim()}
+          onClick={() => set('textStyles', [...kit.textStyles, { name: name.trim(), size: item.size, style: { ...TEXT_DEFAULTS, ...item.style } }])}>
+          {t('app.editor.brand.saveStyle')}
+        </Button>
+      </>}
     </fieldset>
     {apply && <div className="flex flex-wrap gap-1">{kit.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c)).map((c, i) => <button key={`${c}:${i}`} type="button" disabled={useDisabled}
       aria-label={t('app.editor.brand.canvas', { colour: c })} className="size-11 rounded-xl border border-vx-border focus-visible:outline focus-visible:outline-vx-accent"

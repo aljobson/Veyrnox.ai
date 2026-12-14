@@ -1,4 +1,5 @@
 import { DRUM_PADS, GUITAR_STRINGS, SAMPLE_RATE, getPreset, midiToFrequency, normalizeTake } from '../../../../lib/musicInstruments.js';
+import { guitarVoice } from './guitarPluck.js';
 
 // Voices take (context, output, noise, ...) so the same code plays live and renders offline.
 
@@ -55,45 +56,6 @@ function pianoVoice(context, out, preset, note, at, dur, vel) {
     lfo.start(at);
     lfo.stop(at + decay + 0.1);
   }
-}
-
-function guitarVoice(context, out, noise, preset, note, at, vel) {
-  // Karplus-Strong: a noise burst circulating through a damped delay line.
-  const frequency = midiToFrequency(note);
-  const source = context.createBufferSource();
-  const delay = context.createDelay(0.1);
-  const feedback = context.createGain();
-  const damping = context.createBiquadFilter();
-  const gain = context.createGain();
-  source.buffer = noise;
-  delay.delayTime.value = 1 / frequency;
-  feedback.gain.value = preset.sustain;
-  damping.type = 'lowpass';
-  damping.frequency.value = preset.tone;
-  gain.gain.value = 0.55 * vel;
-  const burst = context.createGain();
-  burst.gain.setValueAtTime(1, at);
-  burst.gain.setValueAtTime(0, at + 1 / frequency);
-  source.connect(burst).connect(delay);
-  delay.connect(damping).connect(feedback).connect(delay);
-  let tail = damping;
-  if (preset.drive > 0) {
-    const shaper = context.createWaveShaper();
-    const curve = new Float32Array(256);
-    const k = 4 + preset.drive * 60;
-    for (let i = 0; i < 256; i += 1) { const x = (i / 255) * 2 - 1; curve[i] = Math.tanh(k * x) / Math.tanh(k); }
-    shaper.curve = curve;
-    damping.connect(shaper);
-    tail = shaper;
-  }
-  tail.connect(gain).connect(out);
-  source.start(at);
-  source.stop(at + 0.05);
-  const end = at + 2.6;
-  gain.gain.setValueAtTime(0.55 * vel, end - 0.4);
-  gain.gain.linearRampToValueAtTime(0, end);
-  feedback.gain.setValueAtTime(preset.sustain, end - 0.4);
-  feedback.gain.linearRampToValueAtTime(0, end);
 }
 
 function noiseHit(context, out, noise, at, length, peak, type, freq) {
@@ -155,7 +117,7 @@ function synthLike(context, out, preset, note, at, dur, vel, bass) {
 export function playEvent(context, out, noise, instrument, presetId, event, at) {
   const preset = getPreset(instrument, presetId);
   if (instrument === 'piano') pianoVoice(context, out, preset, event.value, at, event.dur, event.vel);
-  else if (instrument === 'guitar') guitarVoice(context, out, noise, preset, event.value, at, event.vel);
+  else if (instrument === 'guitar') guitarVoice(context, out, preset, event.value, at, event.vel);
   else if (instrument === 'drums') drumVoice(context, out, noise, preset, event.value, at, event.vel);
   else synthLike(context, out, preset, event.value, at, event.dur, event.vel, instrument === 'bass');
 }

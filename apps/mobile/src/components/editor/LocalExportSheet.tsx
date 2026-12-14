@@ -17,6 +17,7 @@ import { editorFontStore } from '../../lib/editorFontFiles';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ExportFootagePreview } from './ExportFootagePreview';
+import { EditorSheetHeader } from './EditorSheetHeader';
 import { Button as UiButton, Chip, Icon } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { optionalEditorMediaModule } from '../../lib/editorMedia/native';
@@ -123,7 +124,8 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         await onCancel().catch(() => false);
         setPendingCredits(null); setCommitAttempted(false);
     };
-    const close = () => { if (phase !== 'exporting' && phase !== 'verifying' && !saving && !confirming) { void cancelReservation(); onClose(); } };
+    const closeDisabled = phase === 'exporting' || phase === 'verifying' || saving || confirming;
+    const close = () => { if (!closeDisabled) { void cancelReservation(); onClose(); } };
     const completeCommittedArtifact = async (target: ExportArtifact, committedRevision: number, sessionCurrent: () => boolean = () => true) => {
         lastIdentity.current = `${projectId}:${committedRevision}`;
         lastContentIdentity.current = contentIdentity;
@@ -283,8 +285,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         })}` : null;
     useAnnouncement(visible ? announcement : null);
     return <Modal visible={visible} transparent animationType="none" onRequestClose={close}><View style={styles.backdrop} onAccessibilityEscape={close}>
-        <ScrollView style={styles.sheet} contentContainerStyle={[styles.content, { paddingBottom: Math.max(24, insets.bottom + 12), paddingLeft: Math.max(24, insets.left + 16),
-            paddingRight: Math.max(24, insets.right + 16) }]}><Text accessibilityRole="header" style={styles.heading}>{t('editorLocalExport.title')}</Text>
+        <View style={styles.sheet}><EditorSheetHeader title={t('editorLocalExport.title')} closeLabel={t('editorServerExport.close')} closeDisabled={closeDisabled} onClose={close} />
+        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: Math.max(24, insets.bottom + 12), paddingLeft: Math.max(24, insets.left + 16),
+            paddingRight: Math.max(24, insets.right + 16) }]}>
         <Text style={styles.text}>{t('editorLocalExport.help')}</Text>
         {phase === 'exporting' && output === 'video' ? <ExportFootagePreview timeline={timeline} frame={editorLocalExportSourceFrame(timeline, progress?.frame ?? 0, frameRate)} api={api} localMediaUris={localMediaUris} /> : null}
         {phase === 'exporting' ? <><Text style={styles.text}>{t(`editorLocalExport.${progress?.stage ?? 'preparing'}` as Parameters<typeof t>[0])}</Text>
@@ -315,15 +318,15 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             {artifact.kind === 'mp4' ? saving ? <Text style={styles.text}>{t('editorLocalExport.saving')}</Text> : saved ? <Text style={styles.text}>{t('editorLocalExport.saved')}</Text>
                 : <Button variant="primary" icon="arrowDown" label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
             <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} /></> : null}
-        {phase !== 'exporting' && phase !== 'verifying' && !saving && !stillsOnPhone && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={phase === 'exporting' || phase === 'verifying' || saving || confirming} onPress={close} />
-        </ScrollView></View></Modal>;
+        {phase !== 'exporting' && phase !== 'verifying' && !saving && !stillsOnPhone && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={closeDisabled} onPress={close} />
+        </ScrollView></View></View></Modal>;
 }
 function Button({ label, disabled = false, onPress, variant = 'secondary', icon }: { label: string; disabled?: boolean; onPress(): void; variant?: 'primary' | 'secondary' | 'tertiary'; icon?: MenuIcon }) {
     return <UiButton label={label} icon={icon} variant={variant} size="md" disabled={disabled} onPress={onPress} />;
 }
 function Label({ icon, text }: { icon: MenuIcon; text: string }) { return <View style={styles.labelRow}><Icon name={icon} size={20} tint={colors.muted} /><Text style={styles.label}>{text}</Text></View>; }
-const styles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }, sheet: { maxHeight: '90%', backgroundColor: colors.background }, content: { padding: 24, gap: 12 },
-    heading: { fontSize: 22, fontWeight: '700', color: colors.text }, label: { color: colors.text, fontSize: 14, fontWeight: '700' }, text: { color: colors.text, fontSize: 16 }, error: { color: colors.danger, fontSize: 16 },
+const styles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }, sheet: { maxHeight: '90%', backgroundColor: colors.background }, scroll: { flexShrink: 1 }, content: { padding: 24, paddingTop: 16, gap: 12 },
+    label: { color: colors.text, fontSize: 14, fontWeight: '700' }, text: { color: colors.text, fontSize: 16 }, error: { color: colors.danger, fontSize: 16 },
     readyCard: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.accentSoft }, readyIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: `${colors.accent}28` }, readyTitle: { color: colors.text, fontSize: 17, fontWeight: '800' }, readyMeta: { marginTop: 3, color: colors.muted, fontSize: 13 },
     outputSegment: { height: 44, flexDirection: 'row', padding: 3, borderRadius: 22, backgroundColor: colors.surface }, outputChoice: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 19 }, outputSelected: { backgroundColor: colors.text }, outputSelectedText: { color: colors.background, fontWeight: '800' }, outputChoiceText: { color: colors.text, fontWeight: '700' }, help: { color: colors.muted, fontSize: 14, lineHeight: 20 }, settingRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }, settingValue: { color: colors.accent, fontSize: 16, fontWeight: '800' },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }, switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

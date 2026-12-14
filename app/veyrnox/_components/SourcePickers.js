@@ -33,6 +33,7 @@ const pill = 'inline-flex min-h-11 items-center font-vx-mono text-[11px] font-bo
  * @param {{current:number}} [props.epochRef]  the caller bumps it at the moment the model or account changes; a conversion started under an older value never lands
  * @param {boolean} [props.tokens]  name each file @Image1, @Video1 ... beside it, in order, when the prompt refers to files that way
  * @param {string} [props.frame]  a "w:h" ratio the start image is cropped to before upload: the single-image thumbnails show that crop
+ * @param {boolean} [props.refused]  the server did not accept these files: none of them is called ready until the files or the model change
  * @param {boolean} [props.locked]  another conversion (the paperclip) is running: every source control waits
  */
 // How a prompt names an attached file: @Image1, @Video1, @Audio1 (a model-facing token, not UI copy).
@@ -44,7 +45,7 @@ function fileSize(bytes, t) {
     : `${Math.ceil(bytes / 1024)} ${t('app.create.sources.kilobytes')}`;
 }
 
-export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReorder, onConvertingChange, resetKey = '', epochRef, locked = false, tokens: showTokens = false, frame = '' }) {
+export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReorder, onConvertingChange, resetKey = '', epochRef, locked = false, refused = false, tokens: showTokens = false, frame = '' }) {
   const { t, locale } = useI18n();
   // HEIC, AVIF, GIF, MOV and WebM are converted here before they reach onPick.
   // Each pick or removal bumps the slot's token, so a conversion that finishes
@@ -98,6 +99,11 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
   const status = slot => converting[slot]
     ? <p role="status" className="basis-full text-xs text-vx-fg-muted">{t('app.create.convert.working')}</p>
     : convertError[slot] ? <p role="alert" className="basis-full text-xs text-vx-danger">{convertError[slot]}</p> : null;
+  // The refusal does not name a file, so only a file that is there alone is called not accepted.
+  const onlyFile = Object.keys(media).flatMap(slot => sourceList(sources[slot])).filter(hasGenerationSource).length === 1;
+  const ready = picked => refused
+    ? onlyFile ? <><Icon name="warning" size={10} className="inline-block text-vx-danger" /> {t('app.create.sources.refused')}</> : null
+    : <><Icon name="dot" size={10} className="inline-block text-vx-accent" />{' '}{picked.file ? `${t('app.create.sources.localReady')}${fileSize(picked.file.size, t) ? ` · ${fileSize(picked.file.size, t)}` : ''}` : t('app.create.sources.libraryReady')}</>;
   const number = value => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
   return Object.entries(media).filter(([slot]) => SLOTS[slot]).map(([slot, spec]) => {
     const ui = SLOTS[slot], kind = generationSlotKind(slot), max = publicSlotMax(spec);
@@ -126,17 +132,17 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
             {picked ? <Icon name="check" size={20} /> : null}
           </div>
         )}
-        <div className="min-w-0 flex-1">
+        {/* On a phone the text keeps the rest of the picture's line and the buttons wrap below it. */}
+        <div className="min-w-0 grow basis-[calc(100%-5rem)] sm:basis-40">
           <div className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">
             {(spec.label ? tOr(t, `label.${spec.label}`, spec.label) : t(ui.labelKey))}{spec.required ? t("app.create.sources.required") : t("app.create.sources.optional")}
             {showTokens && picked && slot !== 'endImage' && <span className="ms-2 text-vx-fg-body">{promptToken(kind, 1)}</span>}
           </div>
-          <div className="text-xs text-vx-fg-body truncate mt-1">
+          <div className={`text-xs text-vx-fg-body mt-1 ${picked ? 'truncate' : ''}`}>
             {picked ? (picked.file ? picked.file.name : picked.sourceKey ? picked.label : t('app.create.sources.libraryName', {name: tOr(t, `app.helpers.message.${picked.labelCode}`, picked.label)})) : [hint, ...limits].join(', ')}
           </div>
           {picked ? <p id={helpId} className="mt-1 break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body">
-            <Icon name="dot" size={10} className="inline-block text-vx-accent" />{' '}
-            {picked.file ? `${t('app.create.sources.localReady')}${fileSize(picked.file.size, t) ? ` · ${fileSize(picked.file.size, t)}` : ''}` : t('app.create.sources.libraryReady')}
+            {ready(picked)}
           </p> : null}
           {picked && (spec.minSeconds || spec.minSide || spec.maxSide) ? <p className="text-xs text-vx-fg-muted mt-1">{(mp4Only ? [hint, ...limits] : limits).join(', ')}</p> : null}
         </div>
@@ -169,14 +175,14 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         {kind === 'image' && picked.previewUrl && <img src={picked.previewUrl} alt={t(slot === 'endImage' ? 'app.create.sources.endAlt' : 'app.create.sources.startAlt')} className="w-16 h-16 rounded-sm object-cover" />}
         {showTokens && <span className="font-vx-mono text-[10px] text-vx-fg-muted shrink-0">{promptToken(kind, index + 1)}</span>}
         <span className="min-w-0 flex-1 truncate text-xs">{picked.file?.name || picked.label || t('app.create.sources.image.label')}</span>
-        <span className="basis-full break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {picked.file ? `${t('app.create.sources.localReady')}${fileSize(picked.file.size, t) ? ` · ${fileSize(picked.file.size, t)}` : ''}` : t('app.create.sources.libraryReady')}</span>
+        <span className="basis-full break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body">{ready(picked)}</span>
         {picked.needsUpload && <label className={pill}><Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{t('app.create.reattach')}<input type="file" className="sr-only" accept={accept} disabled={hold} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pickFile(slot, file, entries[index].index); }} /></label>}
         {picked.file && slot === 'image' && entries[index].index === 0 && onDraw && <button type="button" onClick={onDraw} disabled={hold} className={pill}>{t('app.create.sources.draw')}</button>}
         {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, entries[index].index, entries[index - 1].index)} aria-label={t('app.create.sources.moveEarlier')}><Icon name="arrowUp" size={14} /></button>}
         {onReorder && index < files.length - 1 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, entries[index].index, entries[index + 1].index)} aria-label={t('app.create.sources.moveLater')}><Icon name="arrowDown" size={14} /></button>}
         <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-full" onClick={() => removeFile(slot, entries[index].index)} aria-label={tOr(t, `app.create.sources.${slot}.remove`, t('app.publish.smartlink.remove'))}><Icon name="close" size={14} /></button>
       </div>)}
-      {(files.length < max || max === 1) && <div className="flex gap-3">
+      {(files.length < max || max === 1) && <div className="flex flex-wrap gap-3">
         {onLibrary && <button data-assistant-control="create.upload" type="button" onClick={() => onLibrary(slot)} disabled={hold} className={pill}>{t('app.create.sources.library')}</button>}
         <label className={`${pill} cursor-pointer`}>
           <Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{files.length && max === 1 ? t('app.oddlings.replace') : t(ui.add)}

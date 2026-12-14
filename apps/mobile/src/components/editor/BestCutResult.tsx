@@ -31,7 +31,7 @@ export function BestCutResult({ before, after, plan, api, uris, onOpen, onCreate
         {captionsOmitted ? <Text>{t('bestCut.captionsOmitted')}</Text> : null}
         {refunded ? <Text>{t('bestCut.refunded', { n: refunded })}</Text> : null}</View>
     <Modal visible={open} onRequestClose={() => { setOpen(false); setPlaying(false); }} animationType="slide">
-        <ScrollView contentContainerStyle={[styles.modal, modalSafePadding(insets, 24)]}>
+        <ScrollView style={styles.screen} contentContainerStyle={[styles.modal, modalSafePadding(insets, 24)]}>
             <View style={styles.modalHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeAiEditReview')} onPress={() => { setOpen(false); setPlaying(false); }} style={styles.close}><Icon name="close" size={24} tint={colors.text} /></Pressable><Text variant="title3">{t('editorParity.aiEditReview')}</Text><View style={styles.close} /></View>
             <View style={styles.tabs}>{(['before', 'after'] as const).map(v => <Chip key={v} label={t(v === 'before' ? 'bestCut.before' : 'bestCut.afterView')} selected={v === view} onPress={() => { setView(v); setPlaying(false); store.set(0); }} />)}</View>
             <View style={styles.preview}><PlaybackPreview frameStore={store} timeline={timeline} api={api} playing={playing} localMediaUris={uris} /></View>
@@ -58,7 +58,8 @@ const styles = StyleSheet.create({
     appliedCopy: { flex: 1, gap: 2 },
     reviewButton: { minWidth: 62, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     actions: { gap: 8 },
-    modal: { gap: 16, backgroundColor: colors.background },
+    screen: { backgroundColor: colors.background },
+    modal: { gap: 16 },
     modalHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     tabs: { flexDirection: 'row', gap: 8 },

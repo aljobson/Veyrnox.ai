@@ -3646,7 +3646,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await button.click();
       await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
       expect(confirmations).toBe(1);
-      if (viewport.width < 1280) await expect(page.getByRole('button', { name: 'Your songs (1)' })).toHaveAttribute('aria-expanded', 'true');
+      if (viewport.width < 1280) await expect(page.getByRole('button', { name: 'Your songs', exact: true })).toHaveAttribute('aria-expanded', 'true');
       await assertInsideViewport();
       await expect(page.getByTestId('song-workbench')).toHaveAttribute('data-balance', '7065');
       expect(await page.locator('[data-testid="song-workbench"] form [class*="border-dashed"]').count()).toBe(0);

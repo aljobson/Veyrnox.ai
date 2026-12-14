@@ -38,6 +38,13 @@ test('duplicates share; make unique copies; last region removal prunes and undo 
   const deleted = ops.deleteRegion(doc, 'r2', 0); assert.deepEqual(deleted.clips, {});
   assert.deepEqual(history.undo(history.record(history.createHistory(doc), deleted, { label: 'delete' })).present, doc);
 });
+test('duplicate after a split keeps the next instrument part and shares the notes', () => {
+  const doc = ops.splitRegion(midiDoc([[0, 240, 60, 100], [1920, 240, 64, 100]]), 'r2', 1920, 0);
+  const next = ops.duplicateRegion(doc, 'r2', 0), regions = next.tracks[1].regions;
+  assert.deepEqual(regions.slice(0, 2), doc.tracks[1].regions);
+  assert.deepEqual([regions[2].start, regions[2].length, regions[2].clipId, regions[2].phaseTicks], [3840, 1920, 'c1', 0]);
+  assert.deepEqual(next.clips, doc.clips);
+});
 test('MIDI placement refuses drum/audio tracks with a reason', () => {
   const doc = midiDoc();
   assert.match(ops.tryOp(doc, (d) => ops.moveRegion(d, 'r2', 0, 't1')).refused, /same kind/);

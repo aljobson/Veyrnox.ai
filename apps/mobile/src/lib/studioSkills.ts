@@ -5,6 +5,7 @@ import { parseOddlingInstructions, SKILLS as ODDLING_SKILLS } from './oddlingsCh
 // result is a "Studio draft" block the chat shows as an Open in Create button; only the person's own Create press charges.
 // The wording is the web's (app/veyrnox/_lib/studioSkills.js); the Film group is in filmSkills.ts.
 import { FILM_SKILLS } from './filmSkills';
+import { optionsFor } from './createOptions';
 import { kindOf, type CatalogModel } from './media';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 
@@ -206,6 +207,8 @@ export interface StudioDraft {
     readonly credits: number;
     readonly prompt: string;
     readonly needs: string[];
+    // Only a shape this model offers; left out otherwise, so Create keeps its own default.
+    readonly aspect?: string;
 }
 
 // The drafts in a reply, checked against the live catalog: a known open model and a non-empty prompt. Anything else is
@@ -223,12 +226,13 @@ export function parseStudioDrafts(text: string, models: readonly CatalogModel[])
             continue;
         }
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-        const r = raw as { model?: unknown; prompt?: unknown };
+        const r = raw as { model?: unknown; prompt?: unknown; aspect?: unknown };
         const m = typeof r.model === 'string' ? byId.get(r.model) : undefined;
         const prompt = typeof r.prompt === 'string' ? r.prompt.trim() : '';
         if (prompt.length > MAX_DRAFT_PROMPT) continue;
         if (!m || !prompt) continue;
-        drafts.push({ model: m.id, name: m.name, credits: m.credits, prompt, needs: needsOf(m) });
+        const aspect = optionsFor(m).aspects.find((value) => value === r.aspect);
+        drafts.push({ model: m.id, name: m.name, credits: m.credits, prompt, needs: needsOf(m), ...(aspect ? { aspect } : {}) });
     }
     return drafts;
 }

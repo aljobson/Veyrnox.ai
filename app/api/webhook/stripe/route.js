@@ -31,6 +31,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { errorReason, resultReason } from '../../../../lib/logReasons.js';
 import { verifyWebhookSignature, verifyTopUpMetadata, fetchSession, interpretSession, verifyPassMetadata, fetchSubscription, fetchCharge, interpretSubscription, invoiceSubscriptionId, cancelSubscriptionNow } from '../../../../packages/adapters/stripe.js';
 import { rpc, envConfig } from '../../../../packages/db/supabase-client.js';
 import { dedup, markProcessed } from '../../../../lib/providerCompletion.js';
@@ -146,7 +147,7 @@ async function handler(req) {
         if (type === 'charge.refunded') return await handleRefund(cfg, { object, eventId, secret, apiKey, expectLiveMode, eventCreated: event.created });
         return await handleDispute(cfg, { object, eventId, type, apiKey, expectLiveMode, eventCreated: event.created });
     } catch (err) {
-        console.error(LOG, 'processing failed:', err && (err.status ?? err.message));
+        console.error(LOG, 'processing failed:', eventId, errorReason(err));
         return NextResponse.json({ error: 'internal' }, { status: 500 });
     }
 }
@@ -164,13 +165,13 @@ async function handleCheckout(cfg, { object, eventId, secret, apiKey, expectLive
 
     const fetched = await fetchSession(object.id, { fetch: fetch.bind(globalThis), apiKey });
     if (!fetched.ok) {
-        console.error(LOG, 'session re-fetch failed:', object.id, fetched.error);
+        console.error(LOG, 'session re-fetch failed:', object.id, resultReason(fetched.error));
         return NextResponse.json({ error: 'session_fetch_failed' }, { status: 503 });
     }
     const interp = interpretSession(fetched.session, { expectLiveMode });
     if (!interp.ok) {
         // Not ours, wrong mode, or never paid: nothing to credit, ever.
-        console.error(LOG, 'session not creditable:', object.id, interp.error);
+        console.error(LOG, 'session not creditable:', object.id, resultReason(interp.error));
         await markProcessed(cfg, SOURCE, eventId);
         return NextResponse.json({ ok: true, warn: 'session_not_creditable' });
     }
@@ -328,12 +329,12 @@ async function handlePassEvent(cfg, { object, eventId, type, secret, apiKey, exp
     }
     const fetched = await fetchSubscription(subscriptionId, { fetch: fetch.bind(globalThis), apiKey });
     if (!fetched.ok) {
-        console.error(LOG, 'subscription re-fetch failed:', subscriptionId, fetched.error);
+        console.error(LOG, 'subscription re-fetch failed:', subscriptionId, resultReason(fetched.error));
         return NextResponse.json({ error: 'subscription_fetch_failed' }, { status: 503 });
     }
     const interp = interpretSubscription(fetched.subscription, { expectLiveMode });
     if (!interp.ok) {
-        console.error(LOG, 'subscription not applicable:', subscriptionId, interp.error);
+        console.error(LOG, 'subscription not applicable:', subscriptionId, resultReason(interp.error));
         await markProcessed(cfg, SOURCE, eventId);
         return NextResponse.json({ ok: true, warn: 'subscription_not_applicable' });
     }
@@ -382,7 +383,7 @@ async function handlePassEvent(cfg, { object, eventId, type, secret, apiKey, exp
         // refund. A failed cancel is retried with the event.
         const stop = await cancelSubscriptionNow(s.id, { fetch: fetch.bind(globalThis), apiKey });
         if (!stop.ok) {
-            console.error(LOG, 'flagged Pass subscription cancel failed, retrying:', subscriptionId, stop.error);
+            console.error(LOG, 'flagged Pass subscription cancel failed, retrying:', subscriptionId, resultReason(stop.error));
             return NextResponse.json({ error: 'flagged_cancel_failed' }, { status: 503 });
         }
         console.error(LOG, 'second Pass paid while one was live, subscription cancelled, flagged for Operator refund:', 'subscription', subscriptionId, 'pass', res.pass_id);

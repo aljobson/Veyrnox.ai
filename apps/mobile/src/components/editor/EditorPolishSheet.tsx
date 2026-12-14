@@ -64,7 +64,7 @@ const local = StyleSheet.create({
     optionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
     optionCopy: { flex: 1, minWidth: 0 },
     optionTitle: { color: colors.text, fontSize: 19, fontWeight: '900' },
-    optionDescription: { color: colors.muted, fontSize: 13, marginTop: 3 },
+    optionDescription: { color: colors.body, fontSize: 13, marginTop: 3 },
     radio: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15, borderWidth: 2, borderColor: '#77777d' },
     radioActive: { borderColor: colors.accent, backgroundColor: colors.accent },
     primary: { minHeight: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 29, backgroundColor: colors.accent },
