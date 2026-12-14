@@ -865,6 +865,8 @@ const ko = {
     'app.music.suno.hint.style_required': '가격을 검토하기 전에 스타일 방향을 추가하세요.',
     'app.music.suno.hint.lyrics_required': '가격을 검토하기 전에 가사를 추가하거나 연주곡을 선택하세요.',
     'app.music.suno.hint.rights_required': '가사를 직접 썼거나 사용할 권한이 있는지 확인하세요.',
+    'create.oneScreen.getPrice': '가격 확인',
+    'create.oneScreen.chooseSong': '노래 선택',
 } as const;
 
 export default ko;

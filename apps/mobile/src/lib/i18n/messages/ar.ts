@@ -865,6 +865,8 @@ const ar = {
     'app.music.suno.hint.style_required': 'أضف اتجاهًا للنمط قبل مراجعة السعر.',
     'app.music.suno.hint.lyrics_required': 'أضف كلمات أو اختر موسيقى فقط قبل مراجعة السعر.',
     'app.music.suno.hint.rights_required': 'أكد أنك كتبت الكلمات أو لديك إذن باستخدامها.',
+    'create.oneScreen.getPrice': 'عرض السعر',
+    'create.oneScreen.chooseSong': 'اختر أغنية',
 } as const;
 
 export default ar;

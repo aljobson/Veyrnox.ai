@@ -865,6 +865,8 @@ const pt = {
     'app.music.suno.hint.style_required': 'Adicione uma direção de estilo antes de revisar o preço.',
     'app.music.suno.hint.lyrics_required': 'Adicione letra ou escolha Instrumental antes de revisar o preço.',
     'app.music.suno.hint.rights_required': 'Confirme que escreveu a letra ou tem permissão para usá-la.',
+    'create.oneScreen.getPrice': 'Obter preço',
+    'create.oneScreen.chooseSong': 'Escolha uma música',
 } as const;
 
 export default pt;

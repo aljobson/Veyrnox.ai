@@ -865,6 +865,8 @@ const zh = {
     'app.music.suno.hint.style_required': '请先添加风格方向，再查看价格。',
     'app.music.suno.hint.lyrics_required': '请先添加歌词或选择纯音乐，再查看价格。',
     'app.music.suno.hint.rights_required': '请确认歌词由你创作，或你已获准使用。',
+    'create.oneScreen.getPrice': '获取价格',
+    'create.oneScreen.chooseSong': '选择歌曲',
 } as const;
 
 export default zh;

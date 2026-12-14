@@ -865,6 +865,8 @@ const ja = {
     'app.music.suno.hint.style_required': '価格を確認する前にスタイルを追加してください。',
     'app.music.suno.hint.lyrics_required': '価格を確認する前に歌詞を追加するかインストゥルメンタルを選んでください。',
     'app.music.suno.hint.rights_required': '歌詞を自作したか、使用許可があることを確認してください。',
+    'create.oneScreen.getPrice': '料金を取得',
+    'create.oneScreen.chooseSong': '曲を選択',
 } as const;
 
 export default ja;

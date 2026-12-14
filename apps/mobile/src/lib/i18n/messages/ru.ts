@@ -865,6 +865,8 @@ const ru = {
     'app.music.suno.hint.style_required': 'Добавьте направление стиля перед проверкой цены.',
     'app.music.suno.hint.lyrics_required': 'Добавьте текст или выберите инструментал перед проверкой цены.',
     'app.music.suno.hint.rights_required': 'Подтвердите, что написали текст или имеете разрешение на его использование.',
+    'create.oneScreen.getPrice': 'Узнать цену',
+    'create.oneScreen.chooseSong': 'Выберите песню',
 } as const;
 
 export default ru;

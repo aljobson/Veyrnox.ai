@@ -865,6 +865,8 @@ const fr = {
     'app.music.suno.hint.style_required': 'Ajoutez une direction de style avant de vérifier le prix.',
     'app.music.suno.hint.lyrics_required': 'Ajoutez des paroles ou choisissez Instrumental avant de vérifier le prix.',
     'app.music.suno.hint.rights_required': 'Confirmez que vous avez écrit ces paroles ou êtes autorisé à les utiliser.',
+    'create.oneScreen.getPrice': 'Obtenir le prix',
+    'create.oneScreen.chooseSong': 'Choisir une chanson',
 } as const;
 
 export default fr;

@@ -8446,5 +8446,11 @@
     "english": "Song structure",
     "translation": "Structure de la chanson",
     "ratio": 1.64
+  },
+  {
+    "id": "create.oneScreen.getPrice",
+    "english": "Get price",
+    "translation": "Obtenir le prix",
+    "ratio": 1.67
   }
 ]

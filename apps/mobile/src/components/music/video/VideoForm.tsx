@@ -1,5 +1,5 @@
 import { ds } from '../../../theme';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Chip, Text, useThemedStyles } from '../../ui';
@@ -24,8 +24,9 @@ import { OptionSheet } from '../../create/OptionSheet';
 import { ComposerStatus } from '../../create/ComposerStatus';
 import { VideoSongStep, PartPicker, asDraftSong } from './VideoSongStep';
 import { VideoTextField, videoSheets } from './VideoParts';
+import { VideoVisual } from './VideoVisual';
 
-export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong: string | null }) {
+export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initialSong: string | null; tabs?: ReactNode }) {
     const s = useThemedStyles(videoSheets);
     const [sheet, setSheet] = useState<string | null>(null);
     const router = useRouter();
@@ -81,27 +82,31 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     const now = form.draft();
     const action = videoReceiptAction({ quote, quoting, quoteError, press, canQuote: complete,
         boughtAs: now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null,
-        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('app.music.video.receipt.make') }, {
+        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('app.music.video.receipt.make'), quoteLabel: t('create.oneScreen.getPrice') }, {
         open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: () => router.push('/credits'),
     });
+    // Nothing can be priced without a song, so the button leads to it. A press that is still open keeps its own button.
+    const needsSong = !song && action.kind === 'quote' && !press.held;
     const footer = <View style={s.tight}>
-        <Button testID={action.testID} label={action.kind === 'buy' && !press.busy && action.credits !== null ? `${action.label} · ${credits(action.credits)}` : action.label}
-            disabled={action.disabled} loading={action.loading} onPress={action.onPress} />
+        {needsSong ? <Button testID="video-choose-song" label={t('create.oneScreen.chooseSong')} onPress={() => setSheet('song')} /> : <Button testID={action.testID} label={action.kind === 'buy' && !press.busy && action.credits !== null ? `${action.label} · ${credits(action.credits)}` : action.label}
+            disabled={action.disabled} loading={action.loading} onPress={action.onPress} />}
         {action.reQuote ? <Button variant="tertiary" disabled={action.noQuote} loading={quoting} label={action.again} onPress={action.reQuote} /> : null}
     </View>;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={footer}>
+        {tabs}
         <VideoPending press={press} />
-        <PromptBox testID="video-look" accessibilityLabel={[t('app.music.video.look.label'), fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
+        <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
             placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={text => form.setLook([...text].slice(0, LOOK_INPUT_MAX).join(''))} onBlur={() => setTouched(true)}
             counter={`${number([...look].length)}/${number(LOOK_INPUT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
             <OptionChip arrow={false} icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
-            <OptionChip arrow={false} icon="expand" setting={t('app.music.video.part.shape')} value={part.aspect} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip arrow={false} icon="timer" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
+            <OptionChip arrow={false} icon="expand" setting={t('app.music.video.part.shape')} value={part.aspect} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip arrow={false} icon="palette" setting={t('app.music.video.step.look')} value={lookId ? t(`app.music.video.look.${lookId}.name`) : undefined} disabled={!song} onPress={() => setSheet('look')} />
             <OptionChip arrow={false} icon="slideshow" setting={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => setSheet('shots')} />
             <OptionChip arrow={false} icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
         </OptionChipRow>
+        <VideoVisual />
         <ComposerStatus messages={[
             // A refused shot sits in the Shots sheet, so the general "marked above" line would point at nothing on the form.
             typeof fresh?.at === 'number' ? { text: `${shotName(fresh.at + 1)}: ${t('app.music.video.problem.refused')}`, danger: true, testID: 'video-shot-refused',
@@ -111,7 +116,9 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             fresh?.at === 'look' ? { text: t('app.music.video.problem.refused'), danger: true } : null,
             (touched || look) && lookProblem ? { text: problem(lookProblem)!, danger: true } : null,
             !complete && song ? { text: t('app.music.video.receipt.incomplete') } : null,
+            !quote && !quoting ? { text: t('app.music.video.receipt.before') } : null,
         ]} />
+        <Button variant="tertiary" accessibilityRole="link" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
         <OptionSheet title={t('app.music.video.step.song')} visible={sheet === 'song'} onClose={() => setSheet(null)}>
             {form.ready ? <VideoSongStep initialSongList={form.initialSongList} who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}

@@ -1,8 +1,11 @@
 import { View } from 'react-native';
 import { HeaderCredits } from '../../../../components/HeaderChips';
 import { useEffect, useState } from 'react';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, useThemedStyles } from '../../../../components/ui';
+import { CreateTypeTabs, type CreateType } from '../../../../components/create/CreateTypeTabs';
+import { requestCreateType } from '../../../../lib/createType';
+import { ds } from '../../../../theme';
 import { EmptyState } from '../../../../components/EmptyState';
 import { VideoForm } from '../../../../components/music/video/VideoForm';
 import { videoSheets } from '../../../../components/music/video/VideoParts';
@@ -21,13 +24,22 @@ export default function NewMusicVideo() {
     const retry = useRetryVideosState();
     const { song } = useLocalSearchParams<{ song?: string }>();
     const initial = typeof song === 'string' && UUID.test(song) ? song : null;
+    const router = useRouter();
+    const openType = (type: CreateType) => {
+        if (type === 'song') { router.replace('/music/create'); return; }
+        // The form is kept as a draft on the phone, so the words are still here on return.
+        if (type !== 'musicVideo') { requestCreateType(type); router.dismissTo('/create'); }
+    };
+    // Opened for one song: choosing another type would throw that start away, so the choice is not offered.
+    const tabs = initial ? null : <CreateTypeTabs value="musicVideo" onChange={openType} onStudio={() => router.push('/beats')} />;
     return <View style={s.screen}>
         <Stack.Screen options={{ title: t('app.music.video.new.title'), headerRight: () => <HeaderCredits /> }} />
         {!opened ? <>
+            {tabs ? <View style={{ paddingHorizontal: ds.space.gutter, paddingTop: ds.space.md }}>{tabs}</View> : null}
             <EmptyState title={t(state === 'off' ? 'musicVideo.off' : 'app.music.video.loading')} actionLabel={t('app.music.video.back')} href={'/music/videos' as never} />
             {state === 'unknown' ? <Button variant="tertiary" label={t('app.music.video.retry')} onPress={retry} /> : null}
         </> : <>
-            {who ? <VideoForm key={`${who.account}:${initial ?? ''}`} who={who} initialSong={initial} /> : null}
+            {who ? <VideoForm key={`${who.account}:${initial ?? ''}`} who={who} initialSong={initial} tabs={tabs} /> : null}
         </>}
     </View>;
 }

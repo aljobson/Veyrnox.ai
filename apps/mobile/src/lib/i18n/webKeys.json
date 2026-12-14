@@ -861,5 +861,7 @@
   "app.music.suno.describeVocalControls",
   "app.music.suno.hint.style_required",
   "app.music.suno.hint.lyrics_required",
-  "app.music.suno.hint.rights_required"
+  "app.music.suno.hint.rights_required",
+  "create.oneScreen.getPrice",
+  "create.oneScreen.chooseSong"
 ]

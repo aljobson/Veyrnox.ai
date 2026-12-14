@@ -865,6 +865,8 @@ const hi = {
     'app.music.suno.hint.style_required': 'कीमत देखने से पहले शैली दिशा जोड़ें।',
     'app.music.suno.hint.lyrics_required': 'कीमत देखने से पहले गीत जोड़ें या वाद्य चुनें।',
     'app.music.suno.hint.rights_required': 'पुष्टि करें कि आपने गीत लिखे हैं या उन्हें उपयोग करने की अनुमति है।',
+    'create.oneScreen.getPrice': 'कीमत देखें',
+    'create.oneScreen.chooseSong': 'एक गाना चुनें',
 } as const;
 
 export default hi;
