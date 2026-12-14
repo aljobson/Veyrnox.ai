@@ -98,8 +98,10 @@ final class LimitTests: EditorMediaTestCase {
     var sizes: [CGSize] = []
     EditorCompositor.makeCoreImage = { image, extent in sizes.append(image.extent.size); return real(image, extent) }
     let mask: [String: Any] = ["shape": "circle", "x": 0.5, "y": 0.5, "width": 0.5, "height": 0.5, "rotation": 0, "feather": 0.2, "inverted": false]
-    _ = try answer([visual("picture", ["mask": mask, "transform": transform(["scale": 8])])],
-      sources: ["picture": photo("zoomed.png", 800, 800, turn: 1)], width: 1080, height: 1080)
+    // A tall picture that fills the largest square frame: without its limit the mask would be about twice as large.
+    let result = try answer([visual("picture", ["mask": mask, "fit": "cover", "transform": transform(["scale": 8])])],
+      sources: ["picture": photo("zoomed.png", 800, 2400, turn: 1)], width: 960, height: 960)
+    XCTAssertEqual(result["ok"] as? Bool, true, "\(result)")
     XCTAssertFalse(sizes.isEmpty)
     for size in sizes { XCTAssertLessThanOrEqual(size.width * size.height, 4.3 * 1024 * 1024, "with the room for the soft edge") }
   }

@@ -80,7 +80,9 @@ test('native semantic masks are converted to a Core Graphics grayscale clip mask
     const contract = readFileSync(resolve(__dirname, '../modules/editor-media/ios/EditorSemanticMaskContract.swift'), 'utf8');
     const fixture = JSON.parse(readFileSync(resolve(__dirname, '../../../tests/fixtures/editorSemanticMaskPixels.json'), 'utf8')) as { cases: unknown[] };
     expect(fixture.cases).toHaveLength(5);
-    expect(drawing).toContain('let maskImage = grayMask(decodedMask)');
+    expect(drawing).toContain('let mask = personMask(decodedMask, part: ');
+    expect(drawing).toContain('.flatMap { grayMask($0, hasAlpha: picture.hasAlpha) }');
+    expect(drawing).toContain('clipUpright(to: destination, mask: mask, context)');
     expect(drawing).toContain('bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width');
     expect(drawing).toContain('space: CGColorSpaceCreateDeviceGray()');
     expect(drawing).toContain('CGImageAlphaInfo.none.rawValue');
