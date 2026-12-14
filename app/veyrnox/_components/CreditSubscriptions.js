@@ -89,7 +89,7 @@ async function publicOfferState() {
   }
 }
 const CADENCES = ['month', 'year'];
-export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOnly = false, initialCadence = 'month', intro }) {
+export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOnly = false, initialCadence = 'month', onCadence, intro }) {
   const { t, locale } = useI18n();
   const plans = saleablePlans(catalogPlans);
   const hasYearly = plans.some((p) => p.billing_interval === 'year') && plans.some((p) => p.billing_interval === 'month');
@@ -109,7 +109,7 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
               type="button"
               aria-pressed={cadence === value}
               className={`rounded-full px-4 py-1.5 text-sm font-bold ${cadence === value ? 'bg-vx-accent text-vx-accent-ink' : ''}`}
-              onClick={() => { setCadence(value); if (onSelect) onSelect(null); }}
+              onClick={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(null); }}
             >
               {value === CADENCES[1] ? t('public.subscription.cadence.year') : t('public.subscription.cadence.month')}
             </button>
@@ -191,6 +191,8 @@ export function CreditSubscriptionOffer() {
     phase: 'loading',
     catalog: null,
   });
+  // The plans leave the page while prices are read again: the choice of Monthly or Yearly stays here.
+  const [cadence, setCadence] = useState('month');
   const mounted = useRef(false);
   async function load() {
     setOfferState({ phase: 'loading', catalog: null });
@@ -255,7 +257,7 @@ export function CreditSubscriptionOffer() {
       )}
       {offerState.phase === 'open' && catalog?.plans?.length > 0 && (
         <>
-          <Plans plans={catalog.plans} packs={offerState.packs} publicOnly
+          <Plans plans={catalog.plans} packs={offerState.packs} publicOnly initialCadence={cadence} onCadence={setCadence}
             intro={(yearly) => (yearly
               ? <p className="mt-4">{t('public.subscription.termsYearly')}</p>
               : <p className="mt-4">{t('public.subscription.terms')}</p>)} />

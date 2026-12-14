@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
+import * as React from 'react';
+import { fixture } from './helpers/publicSiteRender.mjs';
+import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 
 register('data:text/javascript,' + encodeURIComponent(
     `export async function resolve(s, c, next) { return next(s === 'next/server' ? 'next/server.js' : s, c); }`,
@@ -23,7 +26,7 @@ const row = (n, model_id, extra = {}) => ({
 const headers = { 'x-veyrnox-auth-id': 'auth-user-1' };
 
 // One database: the two owner-checked functions and the assets table.
-function database({ jobs = [], job = null, assets = [] }) {
+function database({ jobs = [], job = null, assets = [], splits = [], songs = [] }) {
     const calls = [];
     globalThis.fetch = async (input) => {
         const url = new URL(input);
@@ -31,6 +34,8 @@ function database({ jobs = [], job = null, assets = [] }) {
         if (url.pathname.endsWith('/rpc/list_user_jobs')) return Response.json({ ok: true, jobs });
         if (url.pathname.endsWith('/rpc/get_user_job')) return Response.json(job ? { ok: true, ...job } : { ok: false, code: 'NOT_FOUND' });
         if (url.pathname.endsWith('/assets')) return assets instanceof Error ? Promise.reject(assets) : typeof assets === 'number' ? new Response('{}', { status: assets }) : Response.json(assets);
+        if (url.pathname.endsWith('/music_stem_requests')) return splits instanceof Error ? Promise.reject(splits) : Response.json(splits);
+        if (url.pathname.endsWith('/music_songs')) return Response.json(songs);
         throw new Error(`unexpected read: ${url.pathname}`);
     };
     return calls;
@@ -134,4 +139,39 @@ test('the web shows the readable name, never offers a retired model, and the doc
     assert.match(read('app/veyrnox/app/credits/page.js'), /retiredModel\(l\.model_id\)\?\.name/);
     assert.ok(!MODELS.some((model) => model.id === 'sana-1.5-4.8b'));
     assert.doesNotMatch(read('docs/product/PRD.md'), /\bsana\b/i);
+});
+
+test('a split into vocals and instrumental carries the name of its song, on the list and on the job', async () => {
+    const zip = { job_id: id(1), mime_type: 'application/zip', output_label: null };
+    const split = row(1, 'mureka-stems-v3');
+    const known = { splits: [{ job_id: id(1), song_id: id(7) }], songs: [{ id: id(7), title: 'Night Drive' }] };
+    let calls = database({ jobs: [split, row(2, 'a')], job: split, assets: [zip, { job_id: id(2), mime_type: 'image/png', output_label: null }], ...known });
+    const jobs = await readList();
+    assert.deepEqual(jobs.map((job) => [job.song_title, job.output_kind]), [['Night Drive', undefined], [undefined, 'image']]);
+    const read = (table) => calls.filter((url) => url.pathname.endsWith(`/${table}`));
+    assert.deepEqual(read('music_stem_requests').map((url) => url.searchParams.get('job_id')), [`in.(${id(1)})`], 'only the split is asked about');
+    assert.equal((await readJob(1)).song_title, 'Night Drive');
+    assert.equal(serverRow(jobs[0], {}).song_title, 'Night Drive');
+
+    // No song found, or a failed read: the answer is what it was before.
+    for (const without of [{}, { ...known, splits: new Error('offline') }, { ...known, songs: [] }]) {
+        calls = database({ jobs: [split], job: split, assets: [zip], ...without });
+        const [job] = await readList();
+        assert.deepEqual([job.job_id, job.state, 'song_title' in job], [id(1), 'succeeded', false]);
+    }
+    // A page without a split costs no extra read.
+    calls = database({ jobs: [row(2, 'a')], assets: [{ job_id: id(2), mime_type: 'image/png', output_label: null }] });
+    await readList();
+    assert.equal(read('music_stem_requests').length + read('music_songs').length, 0);
+});
+
+test('the Library card of a split is called after its song, and says what it is', async () => {
+    const f = fixture('de', '/app/library', { messages: await appMessagesFor('de') });
+    const { LibraryJobCard } = f.load('app/veyrnox/_components/LibraryJobCard.js');
+    const draw = (extra) => f.render(React.createElement(LibraryJobCard, { models: [], row: { ...serverRow({ job_id: id(1), state: 'succeeded', credits: 4, model_id: 'mureka-stems-v3', has_asset: true, ...extra }, {}) } }));
+    const html = draw({ song_title: 'Night Drive' });
+    assert.match(html, />Night Drive</);
+    assert.match(html, />Gesang und Instrumental</);
+    assert.doesNotMatch(html, /mureka-stems-v3|00000001</);
+    assert.match(draw({}), /mureka-stems-v3/, 'without a song it stays as it was');
 });
