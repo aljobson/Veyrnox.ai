@@ -1,19 +1,25 @@
 import { act } from 'react';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
+import { I18nManager } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { EditorCanvasSheet } from '../src/components/editor/EditorCanvasSheet';
 import { EditorCleanVoiceSheet } from '../src/components/editor/EditorCleanVoiceSheet';
 import { EditorClipAudioSheet } from '../src/components/editor/EditorClipAudioSheet';
+import { EditorCoverSheet } from '../src/components/editor/EditorCoverSheet';
+import { createFrameStore } from '../src/components/editor/editorFrameStore';
 import { EditorFiltersSheet } from '../src/components/editor/EditorFiltersSheet';
+import { t } from '../src/lib/i18n';
 import { Slider } from '../src/components/editor/tools/Slider';
 
+jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
+jest.mock('../src/components/editor/EditorPlayback', () => ({ PlaybackPreview: () => null }));
 const clip = { id: 'clip', mediaId: 'media', start: 0, len: 180, from: 0, volume: 1, fadeIn: 0, fadeOut: 0 } as any;
 const timeline = (background: object) => ({ background: '#000000', media: {}, video: [{ ...clip, background }], audio: [], text: [] }) as any;
 const canvas = { aspect_ratio: '16:9' } as any;
 let root: Root;
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
-afterEach(async () => { await act(async () => root.unmount()); });
+afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); });
 
 const sliders = () => root.container.queryAll(node => node.props.accessibilityRole === 'adjustable');
 const slider = (label: string) => sliders().find(node => node.props.accessibilityLabel === label)!;
@@ -67,6 +73,42 @@ test.each([['a tap', []], ['a trembling finger', [[101, 20], [99, 21]]], ['an up
         await drag('Volume', points);
         expect(onChange).not.toHaveBeenCalled(); expect(slider('Volume').props.accessibilityValue.now).toBe(1.4);
     });
+
+describe.each([['a sheet', true], ['a panel', false]] as const)('a slider in %s', (_place, inModal) => {
+    // The track is 200 wide, the knob starts in the middle and the finger moves by a quarter of the track.
+    test.each([
+        ['left to right', false, 150, 1.5], ['left to right', false, 50, .5],
+        ['right to left', true, 50, 1.5], ['right to left', true, 150, .5],
+    ] as const)('follows the finger when the language reads %s (right to left: %s, finger from 100 to %d)', async (_reading, isRTL, to, expected) => {
+        jest.replaceProperty(I18nManager, 'isRTL', isRTL);
+        const onChange = jest.fn(), node = () => slider('Volume');
+        await act(async () => root.render(<Slider inModal={inModal} label="Volume" value={1} min={0} max={2} step={.05} format={String} onChange={onChange} />));
+        await act(async () => node().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+        const down = at(100, 20, [100, 20], 0), first = at(to > 100 ? 110 : 90, 20, [100, 20], 16);
+        if (inModal) {
+            expect(node().props.onStartShouldSetResponder(down)).toBe(true);
+            await act(async () => { node().props.onResponderGrant(down); }); await act(async () => { node().props.onResponderMove(first); });
+        }
+        else {
+            node().props.onStartShouldSetResponderCapture(down); expect(node().props.onStartShouldSetResponder(down)).toBe(false);
+            node().props.onMoveShouldSetResponderCapture(first); expect(node().props.onMoveShouldSetResponder(first)).toBe(true);
+            await act(async () => { node().props.onResponderGrant(first); });
+        }
+        await act(async () => { node().props.onResponderMove(at(to, 20, [first.nativeEvent.locationX, 20], 32)); });
+        expect(node().props.accessibilityValue.now).toBe(expected);
+        await act(async () => { node().props.onResponderRelease(at(to, 20, [to, 20], 33)); });
+        expect(onChange).toHaveBeenCalledTimes(1); expect(onChange).toHaveBeenCalledWith(expected);
+    });
+});
+
+test.each([[false, 150, 75], [false, 50, 25], [true, 50, 75], [true, 150, 25]] as const)('the cover picture follows the finger (right to left: %s, finger from 100 to %d)', async (isRTL, to, frame) => {
+    jest.replaceProperty(I18nManager, 'isRTL', isRTL);
+    const onFrame = jest.fn();
+    await act(async () => root.render(<EditorCoverSheet initial={{ frame: 50, text: '', text_color: '#FFFFFF' }} frameStore={createFrameStore()} total={101} timeline={{ ...timeline({}), fps: 30 }} aspectRatio={1} api={{} as any}
+        localMediaUris={{}} onFrame={onFrame} onCancel={jest.fn()} onSave={jest.fn()} />));
+    await drag(t('editorCover.scrub'), [[to, 20]]);
+    expect(onFrame).toHaveBeenCalledTimes(1); expect(onFrame).toHaveBeenCalledWith(frame);
+});
 
 test('a disabled slider in a sheet leaves the touch alone', async () => {
     await act(async () => root.render(<Slider inModal disabled label="Volume" value={1} min={0} max={2} step={.05} format={String} onChange={jest.fn()} />));

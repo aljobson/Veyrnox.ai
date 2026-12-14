@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
+import * as SecureStore from 'expo-secure-store';
 import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
 import type { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 import { emptyTimeline, type Timeline } from '../src/lib/nativeEditorModel';
@@ -79,6 +80,13 @@ describe.each(['light', 'dark'] as const)('with the phone in %s appearance', sch
         await render(); await places[place]();
         expect(sheetText().length).toBeGreaterThan(3);
         expect(hard()).toEqual([]);
+    });
+    test('every word of the rename box and the privacy notice can be read', async () => {
+        mockScheme = scheme;
+        jest.mocked(SecureStore.getItemAsync).mockResolvedValueOnce(null);
+        await render(); expect(sheetText().map(item => item.text)).toContain(t('editor.privacyTitle')); expect(hard()).toEqual([]);
+        await press(t('editor.privacyConfirm')); await press(`${t('projects.rename')} Cut`);
+        expect(sheetText().map(item => item.text)).toContain(t('projects.rename')); expect(hard()).toEqual([]);
     });
     test('the chosen export options can be read', async () => {
         mockScheme = scheme;

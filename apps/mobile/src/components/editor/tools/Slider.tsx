@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { studioColors as colors, ds, type } from '../../../theme';
 import { touchTarget } from '../../../lib/a11y';
 import { rawText } from '../../../lib/i18n/translate';
@@ -15,6 +15,9 @@ export type SliderProps = {
 };
 /** In a sheet, the sideways distance in points before a touch counts as a drag. A tap or an up and down move changes nothing. */
 const DRAG_START = 2;
+/** In a language read from right to left the track starts on the right, so a touch is measured from there. */
+export const sideways = (dx: number) => I18nManager.isRTL ? -dx : dx;
+export const fromStart = (x: number, width: number) => I18nManager.isRTL ? width - x : x;
 export function Slider(props: SliderProps) {
     const { label, value, min, max, step, format, onChange } = props;
     const disabled = !!props.disabled || min >= max;
@@ -33,19 +36,19 @@ export function Slider(props: SliderProps) {
         onMoveShouldSetPanResponder: (_, gesture) => !current.current.disabled && Math.abs(gesture.dx) > Math.abs(gesture.dy),
         onPanResponderGrant: (event, gesture) => {
             if (current.current.disabled) return;
-            if (current.current.inModal) { active.current = false; touchX.current = event.nativeEvent.locationX; }
-            else startDrag(event.nativeEvent.locationX, gesture.dx);
+            if (current.current.inModal) { active.current = false; touchX.current = fromStart(event.nativeEvent.locationX, width.current); }
+            else startDrag(fromStart(event.nativeEvent.locationX, width.current), sideways(gesture.dx));
         },
         onPanResponderMove: (_, gesture) => {
-            const p = current.current;
+            const p = current.current, dx = sideways(gesture.dx);
             if (p.disabled) return;
             if (!active.current) {
-                if (p.inModal && Math.abs(gesture.dx) >= DRAG_START && Math.abs(gesture.dx) > Math.abs(gesture.dy)) startDrag(touchX.current + gesture.dx, gesture.dx);
+                if (p.inModal && Math.abs(dx) >= DRAG_START && Math.abs(dx) > Math.abs(gesture.dy)) startDrag(touchX.current + dx, dx);
                 return;
             }
-            dragged.current = sliderValue(origin.current + gesture.dx, width.current, p.min, p.max, p.step, p.snaps, p.step / 2,
-                { value: dragged.current, delta: gesture.dx - lastDx.current });
-            lastDx.current = gesture.dx; setLive(dragged.current);
+            dragged.current = sliderValue(origin.current + dx, width.current, p.min, p.max, p.step, p.snaps, p.step / 2,
+                { value: dragged.current, delta: dx - lastDx.current });
+            lastDx.current = dx; setLive(dragged.current);
         },
         onPanResponderTerminationRequest: () => !active.current,
         onPanResponderRelease: () => {
