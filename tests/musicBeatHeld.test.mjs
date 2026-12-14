@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { audioDoc } from './musicBeatAudioFixtures.mjs';
 import { validateBeat } from '../app/veyrnox/_lib/music/beat/beatDocument.mjs';
 import { confirmAssetAvailability, exportAvailabilityGuard, assertNoHeldAssets, playbackHoldObserver, HELD_EXPORT, UNCONFIRMED_EXPORT } from '../app/veyrnox/_lib/music/beat/beatAssetAvailability.mjs';
-const asset={source:'song',ref:{jobId:'job'}},doc={tempo:{bpm:120},assets:{a1:asset},tracks:[{regions:[{assetId:'a1'},{assetId:'a1'}]}]};
+const asset={source:'song',ref:{jobId:'job'}},doc={tempo:{bpm:120},assets:{a1:asset},tracks:[{id:'t1',gain:1,mute:false,solo:false,regions:[{assetId:'a1'},{assetId:'a1'}]}]};
 test('cached render must confirm release on each delivery; held marks the region and refuses',async()=>{
   const states=new Map();let calls=0,hold=false;
   const options={state:a=>states.get(a)||{status:'ready'},markHeld:a=>states.set(a,{status:'held'}),request:async()=>{

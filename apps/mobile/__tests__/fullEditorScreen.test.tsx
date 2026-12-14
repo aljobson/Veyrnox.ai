@@ -946,6 +946,21 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     expect(labelled('Add')).toHaveLength(1);
 });
 
+test('Filters is in the tools of a selected video clip, and its strength slider changes that clip', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-a1')[0].props.onAccessibilityTap());
+    expect(labelled('Filters')).toHaveLength(0);
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Filters');
+    const slider = () => root.container.queryAll(node => node.props.accessibilityRole === 'adjustable' && node.props.accessibilityLabel === 'Intensity')[0];
+    expect(slider()).toBeDefined();
+    await press('Warm filter');
+    await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
+    const { filter } = (await savedTimeline()).video[0];
+    expect(filter.hue).toBeCloseTo(7.6);
+});
+
 test('a selected audio clip has a Volume button in the simple view that opens its volume control', async () => {
     serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
     await renderSimple();
