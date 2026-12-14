@@ -7251,6 +7251,8 @@ export default {
     "beat.track.deviceBusy": "오디오 가져오는 중…",
     "beat.track.deviceAdded": "{name}을(를) {position}에 가져왔습니다.",
     "beat.track.deviceInvalid": "해당 오디오 파일을 읽을 수 없습니다. MP3, WAV, M4A, AAC 또는 OGG 파일을 선택하세요.",
+    "beat.track.deviceStorage": "이 사운드를 휴대폰에 저장하지 못했습니다. 저장 공간을 확보하거나 더 작은 파일을 선택한 후 다시 시도하세요.",
+    "beat.track.deviceCut": "{name}의 길이가 10분을 넘습니다. 처음 10분만 추가했습니다.",
     "beat.track.deviceUnavailable": "이 기기에서는 오디오 파일을 가져올 수 없습니다.",
     "beat.track.deviceAccountChanged": "가져오는 동안 계정이 변경되었습니다. 오디오 파일을 다시 선택하세요.",
     "beat.track.remove": "{track} 제거",

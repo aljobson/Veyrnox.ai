@@ -7251,6 +7251,8 @@ export default {
     "beat.track.deviceBusy": "正在导入音频…",
     "beat.track.deviceAdded": "已在 {position} 导入 {name}。",
     "beat.track.deviceInvalid": "无法读取该音频文件。请选择 MP3、WAV、M4A、AAC 或 OGG 文件。",
+    "beat.track.deviceStorage": "无法将此声音保存到手机。请释放一些空间或选择较小的文件，然后重试。",
+    "beat.track.deviceCut": "{name} 超过 10 分钟。仅添加了前 10 分钟。",
     "beat.track.deviceUnavailable": "此设备不支持导入音频文件。",
     "beat.track.deviceAccountChanged": "导入期间账户发生了变化。请重新选择音频文件。",
     "beat.track.remove": "移除 {track}",

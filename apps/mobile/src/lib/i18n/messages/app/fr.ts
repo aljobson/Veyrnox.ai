@@ -7434,6 +7434,8 @@ export default {
     "beat.track.deviceBusy": "Importation audio…",
     "beat.track.deviceAdded": "{name} a été importé à {position}.",
     "beat.track.deviceInvalid": "Impossible de lire ce fichier audio. Choisissez un fichier MP3, WAV, M4A, AAC ou OGG.",
+    "beat.track.deviceStorage": "Impossible d’enregistrer ce son sur votre téléphone. Libérez de l’espace ou choisissez un fichier plus petit, puis réessayez.",
+    "beat.track.deviceCut": "{name} dure plus de 10 minutes. Seules les 10 premières minutes ont été ajoutées.",
     "beat.track.deviceUnavailable": "L’importation de fichiers audio n’est pas disponible sur cet appareil.",
     "beat.track.deviceAccountChanged": "Le compte a changé pendant l’importation. Choisissez à nouveau le fichier audio.",
     "beat.track.remove": "Retirer {track}",

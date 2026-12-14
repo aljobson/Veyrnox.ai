@@ -1,0 +1,154 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'test-renderer';
+import { Alert } from 'react-native';
+import BeatEditor from '../src/app/(app)/beats/[id]';
+import { setLocaleFromDevice, t } from '../src/lib/i18n';
+import { addAudioRegion as addSound } from '../src/lib/beatNative/labs';
+import { beatStore, dropBeat, getBeat, newBeat, putBeat, resetBeats } from '../src/lib/beatNative/store';
+import { setTempo, type Edit } from '../src/lib/beatNative/doc';
+import { addAudioTrack, takeAsset } from '../src/lib/beatNative/takeShared';
+import { beforeReplace } from '../src/lib/beatNative/recordingFinalizers';
+import * as recordingHook from '../src/lib/beatNative/useTakeRecording';
+
+jest.mock('../src/lib/beatNative/persist', () => ({ ...jest.requireActual('../src/lib/beatNative/persist'), documentFiles: () => ({ read: async () => null, write: async () => {}, remove: async () => {}, list: async () => [] }) }));
+jest.mock('../src/components/beats/BeatSaveControls', () => ({ BeatSaveControls: () => null }));
+jest.mock('../src/components/beats/ai/BeatAiPanel', () => ({ BeatAiPanel: () => null }));
+jest.mock('../src/components/beats/BeatExportSheet', () => ({ BeatExportSheet: () => null }));
+jest.mock('../src/lib/beatNative/useLocalBeatLifecycle', () => ({ useLocalBeatLifecycle: () => {} }));
+jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {}, generation: 0, beginSessionTask: () => ({}) }) }));
+jest.mock('../src/lib/beatNative/audio', () => ({ createBeatAudio: () => ({ stop: () => {}, close: async () => {} }) }));
+let mockId = '';
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: { children: unknown }) => children, useLocalSearchParams: () => ({ id: mockId }) }));
+let mockFinish: (value: unknown) => void, mockFail: (error: Error) => void;
+jest.mock('../src/lib/beatNative/deviceAudioImport', () => ({
+    pickDeviceAudio: () => new Promise((resolve, reject) => { mockFinish = resolve; mockFail = reject; }),
+}));
+const mockDiscard = jest.fn(async (_ids: string[]) => undefined);
+jest.mock('../src/lib/beatNative/takeShared', () => ({
+    ...jest.requireActual('../src/lib/beatNative/takeShared'), discardBeatTakes: (ids: string[]) => mockDiscard(ids),
+}));
+
+let root: Root, alert: jest.SpyInstance;
+const song = () => getBeat(mockId)!;
+const sounds = () => song().tracks.filter(track => track.kind === 'audio').flatMap(track => track.regions);
+const render = () => act(async () => root.render(<BeatEditor />));
+const node = (id: string) => root.container.queryAll(n => n.props.testID === id)[0];
+const press = (target: { props: Record<string, unknown> }) => act(async () => ((target.props.onClick ?? target.props.onPress) as (e: unknown) => void)({ nativeEvent: {} }));
+const visible = () => JSON.stringify(root.container.queryAll(() => true).map(n => n.children.filter(child => typeof child === 'string')));
+const open = async (edit: Edit = d => d) => {
+    const doc = edit(newBeat('Arrangement')); mockId = doc.id; putBeat(doc); await render();
+};
+const startImport = async () => {
+    await press(root.container.queryAll(n => n.props.accessibilityLabel === t('beat.track.add') && !!n.props.onClick)[0]);
+    await press(node('music-add-track-device'));
+};
+const leave = async () => { await act(async () => root.unmount()); root = createRoot(); };
+const edit = (operation: Edit) => act(async () => { expect(putBeat(operation(song()))).toBe(true); });
+const row = (id: string, label: string) => ({ id, beatId: mockId, label, sampleRate: 48000, samples: new Float32Array(48000), length: 48000, createdAt: 1, state: 'committed' as const });
+const asset = takeAsset(row('33333333-3333-4333-8333-333333333333', 'My song'));
+const newerPart = takeAsset(row('44444444-4444-4444-8444-444444444444', 'Newer part'));
+const end = (extra = {}) => act(async () => { mockFinish({ takeId: asset.ref, asset, cut: false, ...extra }); });
+const faster: Edit = doc => setTempo(doc, 99);
+
+beforeAll(() => beatStore.setOwner('test-owner'));
+beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    jest.useFakeTimers(); mockDiscard.mockClear(); setLocaleFromDevice(['en']); resetBeats(); root = createRoot();
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+});
+afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); resetBeats(); jest.useRealTimers(); });
+
+test('leave, open again and edit: the edit and the sound are both there', async () => {
+    await open(); await startImport(); await leave(); await render(); await edit(faster);
+    await end();
+    expect(song().tempo.bpm).toBe(99); expect(sounds()).toHaveLength(1); expect(mockDiscard).not.toHaveBeenCalled();
+
+    // The open page works on with the same song: its next edit keeps the sound, and Undo does not go behind the newer edit.
+    await press(node('beat-editor-save-controls'));
+    for (const id of ['beat-editor-undo', 'beat-editor-redo']) {
+        const button = node(id); if (button && !button.props.disabled) await press(button);
+    }
+    expect(song().tempo.bpm).toBe(99); expect(sounds()).toHaveLength(1);
+});
+
+test('the next edit on the open page keeps the sound', async () => {
+    await open(); await startImport(); await leave(); await render(); await edit(faster); await end();
+    const tempo = root.container.queryAll(n => n.props.accessibilityLabel === t('beat.tempoValue', { bpm: 99 }) && !!n.props.onClick)[0];
+    await press(tempo);
+    await press(root.container.queryAll(n => n.props.accessibilityLabel === t('beat.tempoUp') && !!n.props.onClick)[0]);
+    expect(song().tempo.bpm).toBe(100); expect(sounds()).toHaveLength(1);
+});
+
+test('stay on the page: an edit during the import stays', async () => {
+    await open(); await startImport(); await edit(faster); await end();
+    expect(song().tempo.bpm).toBe(99); expect(sounds()).toHaveLength(1);
+});
+
+test('leave without coming back: the sound is in the song', async () => {
+    await open(); await startImport(); await leave(); await end();
+    expect(sounds()).toHaveLength(1); expect(alert).not.toHaveBeenCalled();
+});
+
+test('the sound goes on the chosen track when that did not change', async () => {
+    await open(doc => ({ ...addAudioTrack(doc), tracks: addAudioTrack(doc).tracks.slice(-1) }));
+    await startImport(); await leave(); await render(); await edit(faster); await end();
+    expect(song().tracks).toHaveLength(1); expect(sounds()).toHaveLength(1);
+});
+
+test('a part placed on the chosen track meanwhile is not cut away', async () => {
+    await open(doc => ({ ...addAudioTrack(doc), tracks: addAudioTrack(doc).tracks.slice(-1) }));
+    const track = song().tracks[0].id;
+    await startImport(); await leave(); await render();
+    await edit(doc => addSound(doc, newerPart, track, 0));
+    const newer = song().tracks[0].regions;
+    await end();
+    expect(song().tracks[0].regions).toEqual(newer); expect(sounds()).toHaveLength(2);
+});
+
+const refusedWith = (reason: string) => {
+    expect(sounds()).toHaveLength(0); expect(mockDiscard).toHaveBeenCalledWith([asset.ref]);
+    expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason }));
+};
+
+test('a song deleted meanwhile does not come back', async () => {
+    await open(); await startImport(); await leave(); dropBeat(mockId); await end();
+    expect(getBeat(mockId)).toBeUndefined(); expect(mockDiscard).toHaveBeenCalledWith([asset.ref]);
+    expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason: t('beat.missing') }));
+});
+
+test('the song opened again is recording: nothing is written', async () => {
+    const real = recordingHook.useTakeRecording;
+    let recording = false;
+    jest.spyOn(recordingHook, 'useTakeRecording').mockImplementation((...args) => {
+        const found = real(...args);
+        if (recording) found.controller.locked = () => true;
+        return found;
+    });
+    await open(); await startImport(); await leave();
+    recording = true; await render();
+    const before = song(); await end();
+    expect(song()).toBe(before); refusedWith(t('beatTakes.locked'));
+});
+
+test('a cloud version is being loaded: nothing is written', async () => {
+    await open(); await startImport(); await leave();
+    const release = await beforeReplace(mockId);
+    try { await end(); refusedWith(t('beatTakes.replacing')); } finally { release(); }
+});
+
+test.each([['device_audio_storage', 'beat.track.deviceStorage'], ['device_audio_invalid', 'beat.track.deviceInvalid']])('%s has its own message', async (code, key) => {
+    await open(); await startImport(); await act(async () => { mockFail(new Error(code)); });
+    expect(t(key)).not.toBe(key); expect(visible()).toContain(t(key));
+    expect(alert).not.toHaveBeenCalled();
+});
+
+test('a failure after leaving is shown where the person is', async () => {
+    await open(); await startImport(); await leave(); await act(async () => { mockFail(new Error('device_audio_storage')); });
+    expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.track.deviceStorage'));
+});
+
+test('a cut file says so', async () => {
+    await open(); await startImport(); await end({ cut: true });
+    expect(sounds()).toHaveLength(1); expect(visible()).toContain('Only the first 10 minutes were added.');
+});

@@ -7701,6 +7701,8 @@ export default {
     "beat.track.deviceBusy": "جارٍ استيراد الصوت…",
     "beat.track.deviceAdded": "تم استيراد {name} عند {position}.",
     "beat.track.deviceInvalid": "تعذرت قراءة ملف الصوت هذا. اختر ملف MP3 أو WAV أو M4A أو AAC أو OGG.",
+    "beat.track.deviceStorage": "تعذر حفظ هذا الصوت على هاتفك. وفّر بعض المساحة أو اختر ملفًا أصغر، ثم حاول مرة أخرى.",
+    "beat.track.deviceCut": "مدة {name} أطول من 10 دقائق. أُضيفت أول 10 دقائق فقط.",
     "beat.track.deviceUnavailable": "استيراد ملفات الصوت غير متاح على هذا الجهاز.",
     "beat.track.deviceAccountChanged": "تغيّر الحساب أثناء الاستيراد. اختر ملف الصوت مرة أخرى.",
     "beat.track.remove": "إزالة {track}",

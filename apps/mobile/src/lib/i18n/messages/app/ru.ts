@@ -7521,6 +7521,8 @@ export default {
     "beat.track.deviceBusy": "Импорт аудио…",
     "beat.track.deviceAdded": "{name} импортировано в позиции {position}.",
     "beat.track.deviceInvalid": "Не удалось прочитать этот аудиофайл. Выберите MP3, WAV, M4A, AAC или OGG.",
+    "beat.track.deviceStorage": "Не удалось сохранить этот звук на телефоне. Освободите место или выберите файл меньшего размера и повторите попытку.",
+    "beat.track.deviceCut": "{name} длиннее 10 минут. Добавлены только первые 10 минут.",
     "beat.track.deviceUnavailable": "Импорт аудиофайлов недоступен на этом устройстве.",
     "beat.track.deviceAccountChanged": "Во время импорта учётная запись изменилась. Выберите аудиофайл ещё раз.",
     "beat.track.remove": "Удалить {track}",

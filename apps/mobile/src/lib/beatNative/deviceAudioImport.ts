@@ -15,13 +15,19 @@ const AUDIO_TYPES = [
 // The media reader only opens files in the account's own folder for this song, so the picked copy moves there first.
 const IMPORT_PREFIX = 'beat-import-';
 const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'mp4', 'aac', 'ogg']);
-const EXTENSION_BY_TYPE: Record<string, string> = {
-    'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav',
-    'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg',
-};
+const EXTENSION_BY_TYPE = new Map([
+    ['audio/mpeg', 'mp3'], ['audio/wav', 'wav'], ['audio/x-wav', 'wav'], ['audio/wave', 'wav'],
+    ['audio/mp4', 'm4a'], ['audio/x-m4a', 'm4a'], ['audio/aac', 'aac'], ['audio/ogg', 'ogg'],
+]);
 const importsInProgress = new Set<string>();
 
-export type DeviceAudioImport = { asset: TakeAsset; takeId: string };
+/** `cut` is true when the file was longer than the limit and only its start was read. */
+export type DeviceAudioImport = { asset: TakeAsset; takeId: string; cut: boolean };
+
+/** No room and a failed save are not the file's fault, so they get their own message. */
+const storageError = (cause?: unknown) => new Error('device_audio_storage', { cause });
+const readerError = (code: string) => code === 'cancelled' ? new Error('account_changed')
+    : code === 'disk-full' || code === 'write-failed' ? storageError(code) : new Error('device_audio_invalid');
 
 const titleOf = (name: string) => name.replace(/\.[^.]+$/, '').trim().slice(0, 80) || 'Imported audio';
 
@@ -30,7 +36,7 @@ const fileNameOf = (uri: string) => uri.split('/').pop() ?? '';
 /** The person's file name never reaches the path. Only a known extension is kept, because the reader needs it. */
 function importFileName(name: string, mimeType?: string) {
     const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '';
-    return `${IMPORT_PREFIX}${crypto.randomUUID()}.${EXTENSIONS.has(extension) ? extension : EXTENSION_BY_TYPE[mimeType ?? ''] ?? 'mp3'}`;
+    return `${IMPORT_PREFIX}${crypto.randomUUID()}.${EXTENSIONS.has(extension) ? extension : EXTENSION_BY_TYPE.get(mimeType ?? '') ?? 'mp3'}`;
 }
 
 const remove = (file: File) => { try { if (file.exists) file.delete(); } catch { /* The next import tries again. */ } };
@@ -76,14 +82,16 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
         if (!capability.available || !capability.operations.inspect || !capability.operations.decodePcm) throw new Error('device_audio_unavailable');
         if (owner !== getCacheUser()) throw new Error('account_changed');
         const directory = new Directory(Paths.cache, 'veyrnox-editor-media', owner, beatId);
-        directory.create({ intermediates: true, idempotent: true });
+        try { directory.create({ intermediates: true, idempotent: true }); } catch (error) { throw storageError(error); }
         removeLeftovers(directory);
         input = new File(directory, fileName);
         const inputUri = input.uri;
-        await source.move(input);
+        try { await source.move(input); } catch (error) { throw storageError(error); }
         const inspected = await media.inspect(beatId, inputUri);
-        if (!inspected.ok || !inspected.value.hasAudio) throw new Error('device_audio_invalid');
-        const durationSec = Math.min(MAX_SECONDS, (inspected.value.audioDurationUs ?? inspected.value.durationUs) / 1_000_000);
+        if (!inspected.ok) throw readerError(inspected.code);
+        if (!inspected.value.hasAudio) throw new Error('device_audio_invalid');
+        const sourceSec = (inspected.value.audioDurationUs ?? inspected.value.durationUs) / 1_000_000;
+        const durationSec = Math.min(MAX_SECONDS, sourceSec);
         if (!(durationSec > 0)) throw new Error('device_audio_invalid');
 
         const chunks: Float32Array[] = [];
@@ -95,7 +103,7 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
                 uri: inputUri, fromSeconds: from, toSeconds: to,
                 sampleRate: SAMPLE_RATE, channels: 1, mixMode: 'web-average',
             });
-            if (!decoded.ok) throw new Error(decoded.code === 'cancelled' ? 'account_changed' : 'device_audio_invalid');
+            if (!decoded.ok) throw readerError(decoded.code);
             try {
                 const bytes = await new File(decoded.value.uri).bytes();
                 const chunk = readFloat32(bytes, decoded.value.frames);
@@ -114,8 +122,9 @@ export async function pickDeviceAudio(beatId: string): Promise<DeviceAudioImport
             length: samples.length, createdAt: Date.now(), state: 'committed',
         };
         if (owner !== getCacheUser()) throw new Error('account_changed');
-        await putBeatTake(row, () => { if (owner !== getCacheUser()) throw new Error('account_changed'); });
-        return { asset: takeAsset(row), takeId: id };
+        try { await putBeatTake(row, () => { if (owner !== getCacheUser()) throw new Error('account_changed'); }); }
+        catch (error) { throw owner !== getCacheUser() ? new Error('account_changed') : storageError(error); }
+        return { asset: takeAsset(row), takeId: id, cut: sourceSec > MAX_SECONDS };
     } finally {
         media.close();
         // `source` follows the move, so this covers a file that was never moved as well.

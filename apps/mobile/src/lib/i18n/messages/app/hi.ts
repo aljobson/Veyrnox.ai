@@ -7342,6 +7342,8 @@ export default {
     "beat.track.deviceBusy": "ऑडियो आयात हो रहा है…",
     "beat.track.deviceAdded": "{name} को {position} पर आयात किया गया।",
     "beat.track.deviceInvalid": "उस ऑडियो फ़ाइल को पढ़ा नहीं जा सका। MP3, WAV, M4A, AAC या OGG फ़ाइल चुनें।",
+    "beat.track.deviceStorage": "यह ध्वनि आपके फ़ोन पर सहेजी नहीं जा सकी। कुछ जगह खाली करें या छोटी फ़ाइल चुनें, फिर दोबारा कोशिश करें।",
+    "beat.track.deviceCut": "{name} 10 मिनट से लंबी है। केवल पहले 10 मिनट जोड़े गए।",
     "beat.track.deviceUnavailable": "इस डिवाइस पर ऑडियो फ़ाइल आयात उपलब्ध नहीं है।",
     "beat.track.deviceAccountChanged": "आयात के दौरान खाता बदल गया। ऑडियो फ़ाइल फिर से चुनें।",
     "beat.track.remove": "{track} हटाएँ",

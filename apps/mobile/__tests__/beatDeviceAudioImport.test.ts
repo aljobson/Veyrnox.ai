@@ -11,6 +11,7 @@ const mockDisk = new Map<string, Uint8Array>();
 const mockRows: { label: string; length: number; beatId: string; samples: Float32Array }[] = [];
 let mockOwner: string | null = owner;
 let mockPicked: unknown;
+let mockMoveFails = false, mockSaveFails = false;
 let mockMedia: Record<string, jest.Mock>;
 
 const mockUriOf = (parts: unknown[]) => parts.map((part, index) => {
@@ -22,7 +23,7 @@ jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => mockPicked }));
 jest.mock('../src/lib/editorMedia', () => ({ createEditorMediaClient: () => mockMedia }));
 jest.mock('../src/lib/beatNative/takeShared', () => ({
-    putBeatTake: async (row: never, check: () => void) => { check(); mockRows.push(row); return row; },
+    putBeatTake: async (row: never, check: () => void) => { check(); if (mockSaveFails) throw new Error('take_storage_full'); mockRows.push(row); return row; },
     takeAsset: (row: { id: string; label: string; length: number; sampleRate: number }) => ({
         source: 'take', ref: row.id, name: row.label, durationSec: row.length / row.sampleRate,
     }),
@@ -36,7 +37,7 @@ jest.mock('expo-file-system', () => {
         async bytes() { return mockDisk.get(this.uri)!; }
         async move(target: File) {
             const bytes = mockDisk.get(this.uri);
-            if (!bytes) throw new Error('missing');
+            if (mockMoveFails || !bytes) throw new Error('missing');
             mockDisk.delete(this.uri); mockDisk.set(target.uri, bytes); this.uri = target.uri;
         }
     }
@@ -87,7 +88,7 @@ const files = () => [...mockDisk.keys()];
 
 beforeEach(() => {
     mockDisk.clear(); mockRows.length = seen.length = ranges.length = 0;
-    mockOwner = owner; mockMedia = reader(1); pick('Morning tone.wav', 'audio/wav');
+    mockMoveFails = mockSaveFails = false; mockOwner = owner; mockMedia = reader(1); pick('Morning tone.wav', 'audio/wav');
 });
 
 test.each([['Morning tone.mp3', 'audio/mpeg', 'mp3'], ['Morning tone.wav', 'audio/wav', 'wav'], ['Morning tone.M4A', 'audio/mp4', 'm4a']])(
@@ -176,6 +177,33 @@ describe('the copy is removed', () => {
         mockDisk.set(`${folder}/beat-import-left-behind.mp3`, new Uint8Array([1]));
         await pickDeviceAudio(song); onlyOthers();
     });
+});
+
+describe('no room on the phone is not the fault of the file', () => {
+    const storage = async () => {
+        await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_storage');
+        expect(mockRows).toHaveLength(0); expect(files()).toEqual([]);
+    };
+    test.each(['disk-full', 'write-failed'])('%s while opening', async code => {
+        mockMedia.inspect = jest.fn(async () => ({ ok: false, code })); await storage();
+    });
+    test.each(['disk-full', 'write-failed'])('%s while reading', async code => {
+        mockMedia.decodePcm = jest.fn(async () => ({ ok: false, code })); await storage();
+    });
+    test('the copy cannot be moved', async () => { mockMoveFails = true; await storage(); });
+    test('the sound cannot be saved', async () => { mockSaveFails = true; await storage(); });
+});
+
+test.each([[600, false], [601, true]])('a %s second file: cut is %s', async (seconds, cut) => {
+    mockMedia = reader(seconds);
+    const result = await pickDeviceAudio(song);
+    expect(result).toMatchObject({ cut, asset: { durationSec: 600 } });
+});
+
+test.each(['constructor', 'toString', '__proto__'])('the file type %s is only an unknown type', async type => {
+    pick('no extension', type);
+    await pickDeviceAudio(song);
+    expect(seen[0].endsWith('.mp3')).toBe(true);
 });
 
 test('two imports at once do not remove each other', async () => {

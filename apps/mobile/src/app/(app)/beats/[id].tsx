@@ -2,7 +2,7 @@ import { BeatExportSheet } from '../../../components/beats/BeatExportSheet';
 import { BeatRecordPanel } from '../../../components/beats/BeatRecordPanel';
 import { useTakeRecording } from '../../../lib/beatNative/useTakeRecording';
 import { addAudioTrack, assertBeatWritable, beatReadOnly, discardBeatTakes } from '../../../lib/beatNative/takeShared';
-import { registerRecordingFinalizer, replacementUnderway, subscribeReplacements } from '../../../lib/beatNative/recordingFinalizers';
+import { recordingLock, registerRecordingFinalizer, registerRecordingLock, replacementUnderway, subscribeReplacements } from '../../../lib/beatNative/recordingFinalizers';
 import type { RecordingEdit } from '../../../lib/beatNative/takeShared';
 import type { TakeRecording } from '../../../lib/beatNative/takeRecording';
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -175,6 +175,8 @@ export default function BeatEditor() {
     }, [compactViewport, keyboardEditing]);
     const setupHandled = useRef<string | null>(null);
     const [deviceImportBusy, setDeviceImportBusy] = useState(false);
+    const pageOpen = useRef(true);
+    useEffect(() => { pageOpen.current = true; return () => { pageOpen.current = false; }; }, []);
     const addToolTrigger = useRef<ComponentRef<typeof Pressable>>(null);
     const aiToolTrigger = useRef<ComponentRef<typeof Pressable>>(null);
     const mixToolTrigger = useRef<ComponentRef<typeof Pressable>>(null);
@@ -296,29 +298,32 @@ export default function BeatEditor() {
         } catch { setNotice(t('beat.audioError')); return null; }
     }, []);
     // Third argument: N5's history key (a slider drag is one undo step) or N6's options; both forms are accepted.
-    const apply = useCallback((operation: Edit, announce?: string, third?: string | (ApplyOptions & { recordingCommit?: boolean; liveMix?: boolean; key?: string; silentAnnouncement?: boolean })) => {
+    const apply = useCallback((operation: Edit, announce?: string, third?: string | (ApplyOptions & { recordingCommit?: boolean; liveMix?: boolean; key?: string; silentAnnouncement?: boolean; onRefused?: (message: string) => void })) => {
         const options = typeof third === 'string' ? { key: third } : third ?? {};
         const key = options.key;
-        const refuse = (message: string) => { if (!options.silentRefusal) setNotice(message); return false; };
-        const current = docRef.current;
-        if (!current) return false;
+        const refuse = (message: string) => { if (!options.silentRefusal) setNotice(message); options.onRefused?.(message); return false; };
+        // A result can arrive after this page closed, so every edit starts from the song as it is saved now.
+        const current = getBeat(String(id));
+        if (!current) { options.onRefused?.(t('beat.missing')); return false; }
         if (replacementUnderway(current.id) && !options.recordingCommit) return refuse(t('beatTakes.replacing'));
         if (recordingRef.current?.locked() && !options.recordingCommit && !options.liveMix) return refuse(t('beatTakes.locked'));
         if (midiRecordingRef.current?.locked() && !options.recordingCommit && !options.liveMix) return refuse(t('beat.midiRecord.locked'));
+        const lockedElsewhere = options.recordingCommit || options.liveMix ? null : recordingLock(current.id);
+        if (lockedElsewhere) return refuse(t(lockedElsewhere));
         let result;
         try { result = tryOp(current, operation); } catch { return refuse(t('beat.refused', { reason: '' })); }
         if (result.refused) return refuse(t('beat.refused', { reason: result.refused }));
         if (result.doc !== current) {
             if (!putBeat(result.doc)) return refuse(t('beat.local.busy'));
             docRef.current = getBeat(current.id)!;
-            history.current = record(history.current ?? createHistory(current), docRef.current, { label: announce, key });
+            history.current = record(history.current?.present === current ? history.current : createHistory(current), docRef.current, { label: announce, key });
         }
         setNotice(null);
         if (!options.silentAnnouncement) setSaid(announce ?? null);
         return true;
-    }, []);
+    }, [id]);
 
-    const currentDoc = useCallback(() => docRef.current!, []);
+    const currentDoc = useCallback(() => getBeat(String(id)) ?? docRef.current!, [id]);
     const recordingEdit = useCallback<RecordingEdit>((edit, options) => apply(edit, options?.message ?? t('beatTakes.recordingSaved'), options), [apply]);
     const beatId = String(id);
     const takes = useTakeRecording(beatId, doc, { current: currentDoc, audio: engine, edit: recordingEdit, t }, { lifecycle: 'editor' });
@@ -327,7 +332,7 @@ export default function BeatEditor() {
         beatId,
         owner: getCacheUser,
         generation: () => authRef.current.generation,
-        current: () => docRef.current,
+        current: currentDoc,
         getBeat: target => beatStore.getBeat(target),
         audio: engine,
         commit: (next, noteCount) => apply(() => next, t('beat.midiRecord.recorded', { count: noteCount }), { recordingCommit: true, silentAnnouncement: true }),
@@ -336,7 +341,7 @@ export default function BeatEditor() {
         addBeatFromDocument: (next, owner) => beatStore.addBeatFromDocument(next, owner),
         newBeatId: newId,
         announce: () => setSaid(t('beat.midiRecord.status.failed')),
-    }), [apply, beatId, engine, setSaid]);
+    }), [apply, beatId, currentDoc, engine, setSaid]);
     midiRecordingRef.current = midiController;
     const midiView = useSyncExternalStore(midiController.subscribe, midiController.snapshot, midiController.snapshot);
     const [midiCountIn, setMidiCountIn] = useState(true);
@@ -405,9 +410,11 @@ export default function BeatEditor() {
     }, [beatId, closeEditorAudio, midiController, takes.controller]);
     const present = !!doc;
     useEffect(() => {
-        const unregister = registerRecordingFinalizer(beatId, () => settleEditorRecorders('preserve', true));
+        const unregisterFinalizer = registerRecordingFinalizer(beatId, () => settleEditorRecorders('preserve', true));
+        const unregisterLock = registerRecordingLock(beatId, () => recordingRef.current?.locked() ? 'beatTakes.locked'
+            : midiRecordingRef.current?.locked() ? 'beat.midiRecord.locked' : null);
         if (present) void midiController.refreshRecovery().catch(error => setNotice(midiErrorNotice(error)));
-        return unregister;
+        return () => { unregisterFinalizer(); unregisterLock(); };
     }, [beatId, midiController, present, settleEditorRecorders]);
     useEffect(() => {
         const sub = AppState.addEventListener('change', state => {
@@ -739,7 +746,7 @@ export default function BeatEditor() {
         start: snapTick(arrangementLocator, arrangementSnap),
         trackId: doc.tracks.find(track => track.id === resolvedEditTrackId && track.kind === 'audio')?.id ?? null,
     });
-    const commitImportedAudio = (asset: AudioAsset, intent: BeatSongPlacement, message = t('beat.library.added', { name: asset.name, position: position(intent.start) })): boolean => {
+    const commitImportedAudio = (asset: AudioAsset, intent: BeatSongPlacement, message = t('beat.library.added', { name: asset.name, position: position(intent.start) }), onRefused?: (message: string) => void): boolean => {
         let affectedTrackId: string | null = null;
         const committed = apply(current => {
             assertBeatWritable(current);
@@ -747,24 +754,38 @@ export default function BeatEditor() {
             const next = addAudioAssetRegion(current, asset, intent.trackId ?? undefined, intent.start);
             affectedTrackId = intent.trackId ?? next.tracks.find(track => track.kind === 'audio' && !before.has(track.id))?.id ?? null;
             return next;
-        }, message, { silentRefusal: true });
+        }, message, { silentRefusal: true, onRefused });
         if (committed && affectedTrackId) setEditTrackId(affectedTrackId);
         return committed && !!affectedTrackId;
+    };
+    /** The import can end after this page closed. Then the message goes where the person is now. */
+    const tellImportResult = (message: string) => {
+        if (pageOpen.current && getBeat(doc.id)) setNotice(message);
+        else Alert.alert(t('beat.track.device'), message);
     };
     const importDeviceAudio = async () => {
         if (deviceImportBusy || patternLocked) return;
         setDeviceImportBusy(true); setNotice(null);
+        const chosen = songPlacement();
+        const partsOf = (song?: BeatDoc) => JSON.stringify(song?.tracks.find(track => track.id === chosen.trackId)?.regions);
+        const partsAtStart = partsOf(getBeat(doc.id));
         try {
             const prepared = await pickDeviceAudio(doc.id);
             if (!prepared) return;
-            const intent = songPlacement();
-            const committed = commitImportedAudio(prepared.asset, intent,
-                t('beat.track.deviceAdded', { name: prepared.asset.name, position: position(intent.start) }));
+            const now = getBeat(doc.id);
+            // Parts on one track replace each other. A track that changed meanwhile keeps its parts; the sound gets its own track.
+            const intent = { ...chosen, trackId: partsOf(now) === partsAtStart ? chosen.trackId : null };
+            const refused = (reason: string) => tellImportResult(t('beat.refused', { reason }));
+            const committed = now && beatReadOnly(now) ? (refused(t('beatTakes.readOnly')), false)
+                : commitImportedAudio(prepared.asset, intent,
+                    t('beat.track.deviceAdded', { name: prepared.asset.name, position: position(intent.start) }), refused);
             if (!committed) await discardBeatTakes([prepared.takeId]);
+            else if (prepared.cut) tellImportResult(t('beat.track.deviceCut', { name: prepared.asset.name }));
         } catch (error) {
             const code = (error as Error)?.message;
-            setNotice(t(code === 'device_audio_unavailable' ? 'beat.track.deviceUnavailable'
-                : code === 'account_changed' ? 'beat.track.deviceAccountChanged' : 'beat.track.deviceInvalid'));
+            tellImportResult(t(code === 'device_audio_unavailable' ? 'beat.track.deviceUnavailable'
+                : code === 'device_audio_storage' ? 'beat.track.deviceStorage'
+                    : code === 'account_changed' ? 'beat.track.deviceAccountChanged' : 'beat.track.deviceInvalid'));
         } finally { setDeviceImportBusy(false); }
     };
     return (

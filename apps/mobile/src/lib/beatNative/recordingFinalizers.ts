@@ -15,6 +15,18 @@ export function registerRecordingFinalizer(id: string, finish: RecordingFinalize
         if (!current?.size) finalizers.delete(id);
     };
 }
+type RecordingLock = () => string | null;
+const locks = new Map<string, Set<RecordingLock>>();
+/** An open song page says whether it is recording. The answer is the message key of the reason. */
+export function registerRecordingLock(id: string, lock: RecordingLock) {
+    const registered = locks.get(id) ?? new Set();
+    locks.set(id, registered.add(lock));
+    return () => { registered.delete(lock); if (!registered.size && locks.get(id) === registered) locks.delete(id); };
+}
+export function recordingLock(id: string): string | null {
+    for (const lock of locks.get(id) ?? []) { const reason = lock(); if (reason) return reason; }
+    return null;
+}
 /** The caller holds this lease through media preservation, stash and replacement. */
 export async function beforeReplace(id: string): Promise<() => void> {
     if (replacements.has(id)) throw new Error('replacement_underway');
