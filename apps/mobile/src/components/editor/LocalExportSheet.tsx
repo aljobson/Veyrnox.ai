@@ -4,7 +4,7 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { createNativeEditorAudioExportDependencies, createNativeEditorLocalExportDependencies } from '../../lib/editorCompositorNative';
 import { editorLocalExportFrameCount, editorLocalExportSourceFrame, exportEditorMp4, type EditorLocalExportProgress, type EditorLocalExportResult } from '../../lib/editorLocalExport';
-import { editorExportCode, editorExportFailureDetail, type EditorExportFailureDetail } from '../../lib/editorExportFailure';
+import { editorExportCode, editorExportFailureDetail, editorExportMessage, type EditorExportFailureDetail } from '../../lib/editorExportFailure';
 import { exportEditorWav, releaseWavArtifact, type EditorAudioExportResult } from '../../lib/editorAudioExport';
 import { editorMediaArtifacts } from '../../lib/editorMedia/artifacts';
 import { canvasPixelSize, canvasResolutionSize, framesIn, type Canvas, type Timeline } from '../../lib/nativeEditorModel';
@@ -28,7 +28,7 @@ type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: strin
 type Phase = 'idle' | 'exporting' | 'verifying' | 'done' | 'error';
 type Output = 'video' | 'audio';
 type ExportArtifact = Extract<EditorLocalExportResult, { ok: true }>['artifact'] | Extract<EditorAudioExportResult, { ok: true }>['artifact'];
-type ExportError = EditorExportSourceFailureCode | 'invalid-timeline' | 'unsupported-frame' | 'native-media' | 'write-failed' | 'save-permission' | 'save-failed' | 'share-unavailable' | 'credit-check-failed' | 'credit-failed';
+type ExportError = EditorExportSourceFailureCode | 'invalid-timeline' | 'unsupported-frame' | ReturnType<typeof editorExportMessage> | 'save-permission' | 'save-failed' | 'share-unavailable' | 'share-failed' | 'share-removed' | 'credit-check-failed' | 'credit-failed';
 export const localExportDimensions = (canvas: Canvas) => canvasPixelSize(canvas.aspect_ratio, canvas.aspect_ratio === '1:1' ? 960 : 1280,
     canvas.aspect_ratio === '1:1' ? 960 : 1280);
 const MAX_LOCAL_EXPORT_PIXELS = 1280 * 720;
@@ -82,7 +82,7 @@ export async function shareLocalExportWithCompletion(uri: string, mimeType: stri
     } catch { return 'failed'; }
 }
 export const localExportInterruptedState = (taskCurrent: boolean, aborted: boolean): { phase: Phase; error: ExportError | null } =>
-    !taskCurrent ? { phase: 'error', error: 'stale' } : aborted ? { phase: 'idle', error: null } : { phase: 'error', error: 'write-failed' };
+    !taskCurrent ? { phase: 'error', error: 'stale' } : aborted ? { phase: 'idle', error: null } : { phase: 'error', error: 'picture-failed' };
 export function LocalExportSheet({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPrepare, onCommit,
     onBeginDelivery = async () => revision, onFinalize, onCancel }: Props) {
     const insets = useOptionalSafeAreaInsets();
@@ -210,7 +210,10 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             const owns = controller.current === abort;
             if (owns) controller.current = null;
             if (mounted.current && owns) { const next = localExportInterruptedState(task.current(), abort.signal.aborted);
-                setError(next.error); setPhase(next.phase); setProgress(null); }
+                // The message speaks of a code, so there is always one.
+                const detail = editorExportFailureDetail('start', undefined), unexplained = next.error === 'picture-failed';
+                setError(unexplained ? editorExportMessage(detail, output === 'audio') : next.error); setPhase(next.phase); setProgress(null);
+                if (unexplained) showFailure(detail); }
             await cancelReservation();
             return;
         }
@@ -241,8 +244,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
                 await saveAndCommit(result.artifact, requiresSettlement ? expectedCredits : null, task.current);
         }
         else if (result.code === 'cancelled') { setPhase('idle'); setProgress(null); await cancelReservation(); }
-        else { setError(result.code === 'invalid-timeline' ? 'invalid-timeline' : result.code === 'unsupported-frame' ? 'unsupported-frame'
-            : result.code === 'native-media' ? 'native-media' : 'write-failed'); setPhase('error'); if (result.code !== 'invalid-timeline') showFailure(result.detail); await cancelReservation(); }
+        else { const detail = result.detail ?? editorExportFailureDetail('start', result);
+            setError(result.code === 'invalid-timeline' ? 'invalid-timeline' : result.code === 'unsupported-frame' ? 'unsupported-frame'
+            : editorExportMessage(detail, output === 'audio')); setPhase('error'); if (result.code !== 'invalid-timeline') showFailure(detail); await cancelReservation(); }
     };
     const retryCommit = async () => {
         const retained = latestArtifact.current;
@@ -269,13 +273,13 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
                 if (latestArtifact.current?.artifactId === artifact.artifactId) {
                     await releaseArtifact(artifact); latestArtifact.current = null; setArtifact(null); setError(null); setPhase('idle');
                 }
-            } else await abandonArtifact(artifact, outcome === 'unavailable' ? 'share-unavailable' : 'write-failed');
+            } else await abandonArtifact(artifact, outcome === 'unavailable' ? 'share-unavailable' : 'share-removed');
             return;
         }
         try {
             if (!await Sharing.isAvailableAsync()) { setError('share-unavailable'); return; }
             await Sharing.shareAsync(artifact.uri, { mimeType });
-        } catch { setError('write-failed'); }
+        } catch { setError('share-failed'); }
     };
     const openCloud = () => { void cancelReservation(); onCloud(); };
     const cloudIsPrimary = output === 'video' && resolution !== '720p', onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;

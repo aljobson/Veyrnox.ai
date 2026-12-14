@@ -6,7 +6,34 @@ import UIKit
 
 enum EditorCompositor {
   private static let queue = DispatchQueue(label: "ai.veyrnox.editor-compositor")
-  static let ci = CIContext(options: [.cacheIntermediates: false])
+  private static let ci = CIContext(options: [.cacheIntermediates: false])
+  /// Every use of Core Image ends here. The native tests replace it to count the calls or to fail them.
+  static var makeCoreImage: (CIImage, CGRect) -> CGImage? = { ci.createCGImage($0, from: $1) }
+
+  static func coreImage(_ value: CIImage, from extent: CGRect) throws -> CGImage {
+    guard let image = makeCoreImage(value, extent) else {
+      throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
+    }
+    return image
+  }
+
+  /// Draws a picture with its top at the top. The video is drawn from the top down, and Core Graphics
+  /// puts the top row of a picture at the greatest y, so each picture is turned over in its own place.
+  static func drawUpright(_ image: CGImage, in rect: CGRect, _ context: CGContext) {
+    context.saveGState(); defer { context.restoreGState() }
+    turnOver(rect, context)
+    context.draw(image, in: rect)
+  }
+
+  /// The same for a mask, which has to stay in force after this call.
+  static func clipUpright(to rect: CGRect, mask: CGImage, _ context: CGContext) {
+    turnOver(rect, context); context.clip(to: rect, mask: mask); turnOver(rect, context)
+  }
+
+  private static func turnOver(_ rect: CGRect, _ context: CGContext) {
+    context.translateBy(x: 0, y: rect.minY + rect.maxY); context.scaleBy(x: 1, y: -1)
+  }
+
   private static let maximumPlanBytes = 256 * 1024
   private enum SemanticPass { case normal, base, foreground }
   private enum PaintLayer { case visual(Int, SemanticPass), text(Int) }
@@ -15,7 +42,7 @@ enum EditorCompositor {
                      _ planJSON: String, _ sources: [String: String], _ width: Int, _ height: Int,
                      _ index: Int, _ timestampUs: Int64, promise: Promise) {
     queue.async {
-      promise.resolve(mediaResult {
+      promise.resolve(autoreleasepool { mediaResult {
         let identity = try EditorMediaIdentity(account, project, owner, token)
         guard (1...1280).contains(width), (1...1280).contains(height), width * height <= 1280 * 720,
               (0..<1800).contains(index), (0...30_000_000).contains(timestampUs),
@@ -37,7 +64,7 @@ enum EditorCompositor {
         return ["ok": true, "version": 1, "uri": file.absoluteString, "index": index,
           "timestampUs": timestampUs, "byteLength": frame.count, "width": width, "height": height,
           "stride": width * 4, "pixelFormat": "rgba8", "colorSpace": "srgb"]
-      })
+      } })
     }
   }
 
@@ -153,9 +180,7 @@ enum EditorCompositor {
     guard let scaled = resized(cropped, width: targetWidth, height: targetHeight) else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-resize-failed")
     }
-    guard let filtered = filtered(scaled, visual: visual) else {
-      throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
-    }
+    let filtered = try filtered(scaled, visual: visual)
     let size = CGSize(width: targetWidth, height: targetHeight)
     var alpha = CGFloat(opacity), tx = CGFloat(x) * CGFloat(width), ty = CGFloat(y) * CGFloat(height)
     var zoom: CGFloat = 1, spin: CGFloat = 0
@@ -211,9 +236,9 @@ enum EditorCompositor {
               height: CGFloat(cropH) * CGFloat(maskImage.height)).integral) else {
         throw EditorMediaFailure.result(.invalidInput, "semantic-mask-unavailable")
       }
-      context.clip(to: destination, mask: croppedMask)
+      clipUpright(to: destination, mask: croppedMask, context)
     }
-    context.draw(filtered, in: destination)
+    drawUpright(filtered, in: destination, context)
     if let effect = clip["effect"] as? [String: Any] {
       drawEffectOverlay(effect, offset: number(visual["offset"]) ?? 0, rect: destination, source: filtered, context: context)
     }

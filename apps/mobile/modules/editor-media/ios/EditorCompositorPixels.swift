@@ -4,9 +4,10 @@ import UIKit
 
 /// Colour, effects and Smart Picture for one picture.
 extension EditorCompositor {
-  static func filtered(_ image: CGImage, visual: [String: Any]) -> CGImage? {
+  static func filtered(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
     let processed = pixelAdjusted(image, visual: visual) ?? image
-    let special = compositedEffect(processed, visual: visual) ?? processed
+    let special = try compositedEffect(processed, visual: visual)
+    if !needsCoreImage(visual) { return special }
     var value = CIImage(cgImage: special)
     if let raw = visual["filter"] as? [String: Any] {
       let brightness = number(raw["brightness"]) ?? 1
@@ -42,10 +43,21 @@ extension EditorCompositor {
       if let filter { filter.setValue(value, forKey: kCIInputImageKey); value = filter.outputImage ?? value }
       if type == "old-film" { let controls = CIFilter(name: "CIColorControls")!; controls.setValue(value, forKey: kCIInputImageKey); controls.setValue(1 + 0.18 * intensity, forKey: kCIInputContrastKey); controls.setValue(-0.05 + sin((number(visual["offset"]) ?? 0) * 0.7) * 0.04 * intensity, forKey: kCIInputBrightnessKey); value = controls.outputImage ?? value }
     }
-    return ci.createCGImage(value, from: value.extent)
+    return try coreImage(value, from: value.extent)
   }
 
-  private static func compositedEffect(_ image: CGImage, visual: [String: Any]) -> CGImage? {
+  /// False for a clip without a filter, blur or effect. Its picture is then used as it is, which saves
+  /// most of the time of a frame. The app always sends the filter, so the values count, not its presence.
+  private static func needsCoreImage(_ visual: [String: Any]) -> Bool {
+    if let effect = (visual["clip"] as? [String: Any])?["effect"] as? [String: Any], let type = effect["type"] as? String,
+       (number(effect["intensity"]) ?? 0) > 0, ["mono", "sepia", "old-film", "posterize", "pixelate", "pulse"].contains(type) { return true }
+    guard let filter = visual["filter"] as? [String: Any] else { return false }
+    let blur = (number(filter["blur"]) ?? 0) + ((visual["transition"] as? [String: Any]).flatMap { number($0["blur"]) } ?? 0)
+    return blur > 0 || (number(filter["hue"]) ?? 0) != 0
+      || ["brightness", "contrast", "saturate"].contains { (number(filter[$0]) ?? 1) != 1 }
+  }
+
+  private static func compositedEffect(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
     guard let effect = (visual["clip"] as? [String: Any])?["effect"] as? [String: Any], let type = effect["type"] as? String,
           let intensity = number(effect["intensity"]), intensity > 0, ["mirror", "tiles", "soft-glow", "chromatic"].contains(type) else { return image }
     let width = image.width, height = image.height, extent = CGRect(x: 0, y: 0, width: width, height: height)
@@ -60,10 +72,10 @@ extension EditorCompositor {
       }
       let alpha = CIFilter(name: "CIColorMatrix")!; alpha.setValue(overlay, forKey: kCIInputImageKey); alpha.setValue(CIVector(x: 0, y: 0, z: 0, w: type == "soft-glow" ? 0.45 + intensity * 0.3 : 0.38 * intensity), forKey: "inputAVector")
       let screen = CIFilter(name: "CIScreenBlendMode")!; screen.setValue(alpha.outputImage ?? overlay, forKey: kCIInputImageKey); screen.setValue(base, forKey: kCIInputBackgroundImageKey)
-      return ci.createCGImage((screen.outputImage ?? base).cropped(to: base.extent), from: base.extent)
+      return try coreImage((screen.outputImage ?? base).cropped(to: base.extent), from: base.extent)
     }
     var bytes = Data(count: width * height * 4)
-    return bytes.withUnsafeMutableBytes { raw -> CGImage? in
+    let result = bytes.withUnsafeMutableBytes { raw -> CGImage? in
       guard let base = raw.baseAddress, let context = CGContext(data: base, width: width, height: height, bitsPerComponent: 8,
         bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
       if type == "mirror" {
@@ -73,15 +85,28 @@ extension EditorCompositor {
         let count = intensity > 0.65 ? 4 : intensity > 0.3 ? 3 : 2, tileW = CGFloat(width) / CGFloat(count), tileH = CGFloat(height) / CGFloat(count)
         let drift = sin((number(visual["offset"]) ?? 0) * 0.12) * Double(tileW) * 0.15 * intensity
         for y in 0..<count { for x in 0..<count { let tile = CGRect(x: CGFloat(x)*tileW, y: CGFloat(y)*tileH, width: tileW, height: tileH)
-          context.saveGState(); context.clip(to: tile); context.draw(image, in: tile.offsetBy(dx: CGFloat(drift) * (y % 2 == 0 ? -1 : 1), dy: 0)); context.restoreGState() } }
+          context.saveGState(); context.clip(to: tile); context.draw(image, in: tile.offsetBy(dx: CGFloat(drift) * ((count - 1 - y) % 2 == 0 ? -1 : 1), dy: 0)); context.restoreGState() } }
       }
       return context.makeImage()
     }
+    guard let result else { throw EditorMediaFailure.result(.writeFailed, "compositor-context-failed") }
+    return result
+  }
+
+  /// True when the colour settings change nothing. The same rule as `neutralColour` on the website.
+  private static func neutralColour(_ colour: [String: Any]?) -> Bool {
+    guard let colour else { return true }
+    guard ["exposure", "temperature", "tint", "shadows", "highlights"].allSatisfy({ (number(colour[$0]) ?? 0) == 0 }),
+          (number(colour["gamma"]) ?? 1) == 1 else { return false }
+    let hsl = (colour["hsl"] as? [String: [String: Any]] ?? [:]).values
+    let curves = (colour["curves"] as? [String: [[String: Any]]] ?? [:]).values
+    return hsl.allSatisfy { $0.values.allSatisfy { (number($0) ?? 0) == 0 } }
+      && curves.allSatisfy { $0.allSatisfy { number($0["x"]) == number($0["y"]) } }
   }
 
   private static func pixelAdjusted(_ image: CGImage, visual: [String: Any]) -> CGImage? {
     let smart = (visual["clip"] as? [String: Any])?["smartPicture"] as? [String: Any]
-    let colour = visual["colour"] as? [String: Any]
+    let given = visual["colour"] as? [String: Any], colour = neutralColour(given) ? nil : given
     let denoise = number(smart?["denoise"]) ?? 0, keyEnabled = smart?["keyEnabled"] as? Bool == true
     let light = number(smart?["light"]) ?? 0
     guard denoise != 0 || keyEnabled || light != 0 || colour != nil else { return image }

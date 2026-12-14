@@ -62,6 +62,10 @@ export function editorExportCode({ stage, code, reason, frame, errorNumber }: Ed
     return [stage, ...cause, ...(errorNumber !== undefined ? [`error ${errorNumber}`] : []), ...(frame !== undefined ? [`frame ${frame}`] : [])].join(', ');
 }
 
+/** Which message goes with the code. Only a full phone may speak of storage. */
+export const editorExportMessage = ({ stage, code }: EditorExportFailureDetail, soundOnly = false): 'disk-full' | 'sound-failed' | 'picture-failed' =>
+    code === 'disk-full' ? 'disk-full' : soundOnly || stage === 'sound' ? 'sound-failed' : 'picture-failed';
+
 /** A frame the phone refused. Its text holds no more than the two listed values. */
 export class EditorFrameError extends Error {
     readonly code: string;

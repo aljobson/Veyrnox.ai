@@ -88,3 +88,43 @@ test('the code goes away with the next try, and a stopped export shows none', as
     await press('Export on this device');
     expect(all()).not.toContain('Code:'); expect(warn).toHaveBeenCalledTimes(1);
 });
+
+const failedWith = (stage: string, code: string, reason?: string) => ({ ok: false, code: 'native-media', nativeCode: code, detail: { stage, code, ...(reason ? { reason } : {}) } });
+const PICTURE = 'We could not make this video on your phone. Your edit is safe. Try again, or contact support with the code below.';
+const SOUND = 'We could not prepare the sound for this video. Your edit is safe. Try again, or contact support with the code below.';
+const FULL = 'There is not enough free space on your phone. Free some space and try again.';
+const withoutPhotos = async () => act(async () => labelled('Save to your photo library automatically')[0].props.onChange({ nativeEvent: { value: false } }));
+
+test.each([
+    ['a picture', failedWith('picture', 'corrupt-media', 'compositor-filter-failed'), PICTURE, 'Code: picture, compositor-filter-failed'],
+    ['the sound', failedWith('sound', 'corrupt-media', 'audio-reader-ended-early'), SOUND, 'Code: sound, audio-reader-ended-early'],
+    ['the end of the file', failedWith('finish', 'write-failed'), PICTURE, 'Code: finish, write-failed'],
+    ['a full phone', failedWith('write', 'disk-full'), FULL, 'Code: write, disk-full'],
+])('a stop at %s gets its own message', async (_name, result, message, code) => {
+    mockExportMp4.mockResolvedValue(result);
+    await show(); await startLocalExport();
+    expect(all()).toContain(message); expect(all()).toContain(code);
+    expect(/space|storage/i.test(message)).toBe(message === FULL);
+    expect(all()).not.toContain('Check free storage');
+});
+
+test('a stop without a reason from the phone still shows a code', async () => {
+    mockExportMp4.mockRejectedValue(new Error('file:///holiday.mov'));
+    await show(); await startLocalExport();
+    expect(all()).toContain(PICTURE); expect(all()).toContain('Code: start, unknown'); expect(all()).not.toContain('holiday');
+});
+
+test('a share that did not work says that the file is still here, and it is', async () => {
+    mockExpoShare.mockRejectedValueOnce(new Error('no'));
+    await show(); await withoutPhotos(); await startLocalExport(); await press('Share export');
+    expect(all()).toContain('Sharing did not work. Your file is still here.');
+    expect(mockRelease).not.toHaveBeenCalled(); expect(labelled('Share export')).toHaveLength(1);
+});
+
+test('a share that did not work does not promise a file which was removed', async () => {
+    mockNativeShare.mockResolvedValue({ ok: false, code: 'write-failed' });
+    await show(jest.fn().mockResolvedValue(5));
+    await withoutPhotos(); await startLocalExport(); await press('Share export');
+    expect(all()).not.toContain('Your file is still here'); expect(mockRelease).toHaveBeenCalled();
+    expect(all()).toContain('Sharing did not work, so this copy was removed. Your edit is safe. Export it again.');
+});

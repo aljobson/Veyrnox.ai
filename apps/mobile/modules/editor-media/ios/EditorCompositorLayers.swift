@@ -53,16 +53,17 @@ extension EditorCompositor {
     let factor = max((CGFloat(width) + pad * 2) / CGFloat(cropped.width), (CGFloat(height) + pad * 2) / CGFloat(cropped.height))
     let scaledWidth = max(1, Int((CGFloat(cropped.width) * factor).rounded())), scaledHeight = max(1, Int((CGFloat(cropped.height) * factor).rounded()))
     guard let scaled = resized(cropped, width: scaledWidth, height: scaledHeight) else { throw EditorMediaFailure.result(.corruptMedia, "background-scale-failed") }
-    var ciImage = CIImage(cgImage: scaled)
+    var rendered = scaled
     if type == "blur" {
+      let ciImage = CIImage(cgImage: scaled)
       let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(ciImage, forKey: kCIInputImageKey)
       filter.setValue(min(60, number(background["blur"]) ?? 18) * Double(height) / 720, forKey: kCIInputRadiusKey)
-      ciImage = filter.outputImage ?? ciImage
+      let blurred = filter.outputImage ?? ciImage
+      rendered = try coreImage(blurred, from: blurred.extent)
     }
-    guard let rendered = ci.createCGImage(ciImage, from: ciImage.extent) else { return }
     let renderedWidth = CGFloat(rendered.width), renderedHeight = CGFloat(rendered.height)
-    context.draw(rendered, in: CGRect(x: (CGFloat(width) - renderedWidth) / 2,
-      y: (CGFloat(height) - renderedHeight) / 2, width: renderedWidth, height: renderedHeight))
+    drawUpright(rendered, in: CGRect(x: (CGFloat(width) - renderedWidth) / 2,
+      y: (CGFloat(height) - renderedHeight) / 2, width: renderedWidth, height: renderedHeight), context)
   }
 
   static func clipReveal(_ reveal: [String: Any], rect: CGRect, context: CGContext) {
@@ -118,7 +119,10 @@ extension EditorCompositor {
 
   static func drawEffectOverlay(_ effect: [String: Any], offset: Double, rect: CGRect, source: CGImage, context: CGContext) {
     guard let type = effect["type"] as? String, let intensity = number(effect["intensity"]), intensity > 0 else { return }
-    context.saveGState(); defer { context.restoreGState() }; context.clip(to: rect, mask: source)
+    context.saveGState(); defer { context.restoreGState() }
+    // The effect covers the picture only, not its see-through parts.
+    if [.none, .noneSkipFirst, .noneSkipLast].contains(source.alphaInfo) { context.clip(to: rect) }
+    else if let shape = grayMask(source) { clipUpright(to: rect, mask: shape, context) }
     switch type {
     case "negative": context.setBlendMode(.difference); context.setAlpha(CGFloat(intensity)); context.setFillColor(UIColor.white.cgColor); context.fill(rect)
     case "scanlines": context.setFillColor(UIColor(white: 0, alpha: CGFloat(0.08 + 0.22 * intensity)).cgColor); let step = max(3, Int((8 - intensity * 5).rounded())); for y in stride(from: Int(offset) % step, to: Int(rect.height), by: step) { context.fill(CGRect(x: rect.minX, y: rect.minY + CGFloat(y), width: rect.width, height: 1)) }
@@ -163,7 +167,8 @@ extension EditorCompositor {
     if feather > 0 {
       let pixelWidth = max(1, Int(size.width.rounded())), pixelHeight = max(1, Int(size.height.rounded()))
       var data = Data(count: pixelWidth * pixelHeight)
-      let maskImage = data.withUnsafeMutableBytes { raw -> CGImage? in
+      // This mask is made in the same direction as the video, so it needs no turn.
+      let maskImage = try data.withUnsafeMutableBytes { raw -> CGImage? in
         guard let base = raw.baseAddress, let alpha = CGContext(data: base, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
           bytesPerRow: pixelWidth, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
         alpha.setFillColor(gray: 1, alpha: 1); alpha.translateBy(x: CGFloat(x) * CGFloat(pixelWidth), y: CGFloat(y) * CGFloat(pixelHeight))
@@ -179,7 +184,7 @@ extension EditorCompositor {
         let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(value, forKey: kCIInputImageKey)
         blur.setValue(feather * Double(min(pixelWidth, pixelHeight)), forKey: kCIInputRadiusKey); value = (blur.outputImage ?? value).cropped(to: value.extent)
         if inverted { let invert = CIFilter(name: "CIColorInvert")!; invert.setValue(value, forKey: kCIInputImageKey); value = invert.outputImage ?? value }
-        return ci.createCGImage(value, from: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+        return try coreImage(value, from: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
       }
       guard let maskImage else { throw EditorMediaFailure.result(.invalidInput, "invalid-mask") }
       context.clip(to: full, mask: maskImage); return

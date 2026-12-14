@@ -8,7 +8,14 @@ extension EditorCompositor {
   static func sourceImage(_ url: URL, at seconds: Double) throws -> CGImage {
     let ext = url.pathExtension.lowercased()
     if ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].contains(ext),
-       let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) { return image }
+       let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+      // A photo can be stored on its side with a note that says how to turn it, as phones do.
+      let notes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+      guard (number(notes?[kCGImagePropertyOrientation]) ?? 1) > 1 else { return image }
+      let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: max(image.width, image.height)]
+      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? image
+    }
     let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url)); generator.appliesPreferredTrackTransform = true
     generator.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 600); generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 600)
     do { return try generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600_000), actualTime: nil) }
@@ -24,6 +31,8 @@ extension EditorCompositor {
       guard let base = raw.baseAddress, let context = CGContext(data: base, width: 512, height: 512, bitsPerComponent: 8,
         bytesPerRow: 2048, space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
+      // The points below count from the top, as on the website.
+      context.translateBy(x: 0, y: 512); context.scaleBy(x: 1, y: -1)
       context.setFillColor(color(rawColor).cgColor); context.setStrokeColor(color(rawColor).cgColor)
       context.setLineWidth(40); context.setLineCap(.round); context.setLineJoin(.round); context.beginPath()
       switch shape {
