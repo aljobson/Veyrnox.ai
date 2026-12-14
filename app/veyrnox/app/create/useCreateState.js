@@ -13,7 +13,7 @@ import { useTemplateOpening } from '../../_components/TemplateOpening';
 import { createPromptModelAvailable } from '../../_lib/templateDraft';
 import { swapSceneModel } from '../../_lib/swapSceneForm';
 import { DEFAULT_CINEMA, buildCinemaPrompt } from '../../_lib/cinema';
-import { LOCAL_ERRORS } from './createErrors';
+import { LOCAL_ERRORS, isFileRefusal } from './createErrors';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
 import { REFERENCE_LIKENESS_ERROR, SEEDANCE_REFERENCE_MODEL_ID, FRAME_MODEL_ID } from '../../_lib/seedanceReference';
 import { useOnlineStatus } from '../../_lib/useOnlineStatus';
@@ -159,6 +159,8 @@ export function useCreateState() {
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
   const onUnreachable = useCallback(() => setError(LOCAL_ERRORS.poll_unreachable), [setError]);
+  // A refused file is about the files, model and frame of that press: once one of them changes, the message would blame the new file.
+  useEffect(() => { setError((shown) => (isFileRefusal(shown) ? null : shown)); }, [sources, modelId, frame]);
   const { jobs, generating, startJobs, addJob, clearJobs } = useStudioJobs({ onUnreachable });
   const job = jobs.length === 1 ? jobs[0] : null;
   const likenessRejected = job?.state === 'failed' && job.error_code === REFERENCE_LIKENESS_ERROR && job.model_id === SEEDANCE_REFERENCE_MODEL_ID;

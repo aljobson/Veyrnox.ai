@@ -9,11 +9,13 @@ import {
   FILM_CANVAS_GENERATION_TYPES,
   FILM_CANVAS_NODE_TYPES,
   FILM_CANVAS_WORLD,
+  FILM_CANVAS_ZOOM,
   addFilmCanvasNode,
   connectFilmCanvasNodes,
   duplicateFilmCanvasBranch,
   filmCanvas,
   filmCanvasGenerationPrompt,
+  fitFilmCanvas,
   removeFilmCanvasEdge,
   removeFilmCanvasNode,
   setFilmCanvasZoom,
@@ -51,7 +53,10 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
   const [notice, setNotice] = useState('');
   const [transient, setTransient] = useState(null);
   const [panMode, setPanMode] = useState(false);
+  const [wideZoom, setWideZoom] = useState(FILM_CANVAS_ZOOM.min);
   const [deleteArmed, setDeleteArmed] = useState('');
+  // Below the smallest saved zoom the wider look lives in this page only.
+  const zoom = canvas.zoom === FILM_CANVAS_ZOOM.min ? wideZoom : canvas.zoom;
   const viewport = useRef(null);
   const drag = useRef(null);
   const pan = useRef(null);
@@ -87,16 +92,16 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
     if (deleteArmed !== selectedNode.id) { setDeleteArmed(selectedNode.id); setNotice(t('app.film.canvas.notice.confirmDelete')); return; }
     const next = removeFilmCanvasNode(canvas, selectedNode.id); commit(next); setSelected(next.nodes[0]?.id || ''); setDeleteArmed(''); setConnecting(''); setNotice(t('app.film.canvas.notice.removed'));
   };
-  const zoom = amount => commit(setFilmCanvasZoom(canvas, canvas.zoom + amount));
+  const setZoom = wanted => {
+    const next = setFilmCanvasZoom(canvas, wanted);
+    setWideZoom(Math.max(FILM_CANVAS_ZOOM.widest, Math.min(FILM_CANVAS_ZOOM.min, wanted)));
+    commit(next);
+  };
   const fit = () => {
-    if (!viewport.current || !canvas.nodes.length) return;
-    const minX = Math.min(...canvas.nodes.map(node => node.x));
-    const minY = Math.min(...canvas.nodes.map(node => node.y));
-    const maxX = Math.max(...canvas.nodes.map(node => node.x + NODE_WIDTH));
-    const maxY = Math.max(...canvas.nodes.map(node => node.y + 176));
-    const nextZoom = Math.max(0.4, Math.min(1.4, (viewport.current.clientWidth - 80) / Math.max(1, maxX - minX), (viewport.current.clientHeight - 80) / Math.max(1, maxY - minY)));
-    const next = setFilmCanvasZoom(canvas, nextZoom); commit(next);
-    requestAnimationFrame(() => { if (viewport.current) { viewport.current.scrollLeft = Math.max(0, minX * next.zoom - 40); viewport.current.scrollTop = Math.max(0, minY * next.zoom - 40); } });
+    const view = viewport.current && fitFilmCanvas(canvas, viewport.current.clientWidth, viewport.current.clientHeight);
+    if (!view) return;
+    setZoom(view.zoom);
+    requestAnimationFrame(() => { if (viewport.current) { viewport.current.scrollLeft = Math.max(0, view.left * view.zoom - view.margin); viewport.current.scrollTop = Math.max(0, view.top * view.zoom - view.margin); } });
   };
   const startDrag = (event, node) => {
     if (panMode || event.button !== 0) return;
@@ -106,11 +111,11 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
   };
   const moveDrag = event => {
     if (!drag.current) return;
-    setTransient({ id: drag.current.id, x: drag.current.x + (event.clientX - drag.current.startX) / canvas.zoom, y: drag.current.y + (event.clientY - drag.current.startY) / canvas.zoom });
+    setTransient({ id: drag.current.id, x: drag.current.x + (event.clientX - drag.current.startX) / zoom, y: drag.current.y + (event.clientY - drag.current.startY) / zoom });
   };
   const endDrag = event => {
     if (!drag.current) return;
-    const position = { x: drag.current.x + (event.clientX - drag.current.startX) / canvas.zoom, y: drag.current.y + (event.clientY - drag.current.startY) / canvas.zoom };
+    const position = { x: drag.current.x + (event.clientX - drag.current.startX) / zoom, y: drag.current.y + (event.clientY - drag.current.startY) / zoom };
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     commit(updateFilmCanvasNode(canvas, drag.current.id, { x: position.x, y: position.y }));
     drag.current = null; setTransient(null);
@@ -133,21 +138,22 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
       {!canvas.nodes.length && <Button size="sm" onClick={() => { const next = starterFilmCanvas(film, { prompt: t('app.film.canvas.starterTitle.prompt'), reference: t('app.film.canvas.starterTitle.reference'), image: t('app.film.canvas.starterTitle.image'), video: t('app.film.canvas.starterTitle.video') }); commit(next); setSelected(next.nodes[0].id); setNotice(t('app.film.canvas.notice.starter')); }}>{t('app.film.canvas.starter')}</Button>}
     </div>}
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-vx-border bg-vx-panel p-2" aria-label={t('app.film.canvas.toolbar')}>
-      {FILM_CANVAS_NODE_TYPES.map(type => <Button key={type} variant="ghost" size="sm" onClick={() => add(type)}>+ {nodeLabel(type)}</Button>)}
+      {FILM_CANVAS_NODE_TYPES.map(type => <Button key={type} variant="ghost" size="sm" className="min-h-11" onClick={() => add(type)}>+ {nodeLabel(type)}</Button>)}
       <span className="mx-1 hidden h-7 w-px bg-vx-border sm:block" aria-hidden="true"/>
-      <Button variant={panMode ? 'primary' : 'ghost'} size="sm" aria-pressed={panMode} onClick={() => setPanMode(value => !value)}>{panMode ? t('app.film.canvas.panOn') : t('app.film.canvas.pan')}</Button>
-      <Button variant="ghost" size="sm" onClick={() => zoom(-0.1)} disabled={canvas.zoom <= 0.4} aria-label={t('app.film.canvas.zoomOut')}>−</Button>
-      <span className="min-w-12 text-center font-vx-mono text-xs text-vx-fg-muted">{Math.round(canvas.zoom * 100)}%</span>
-      <Button variant="ghost" size="sm" onClick={() => zoom(0.1)} disabled={canvas.zoom >= 1.8} aria-label={t('app.film.canvas.zoomIn')}>+</Button>
-      <Button variant="ghost" size="sm" onClick={fit} disabled={!canvas.nodes.length}>{t('app.film.canvas.fit')}</Button>
+      <Button variant={panMode ? 'primary' : 'ghost'} size="sm" className="min-h-11" aria-pressed={panMode} onClick={() => setPanMode(value => !value)}>{panMode ? t('app.film.canvas.panOn') : t('app.film.canvas.pan')}</Button>
+      <Button variant="ghost" size="sm" className="min-h-11 min-w-11 justify-center" onClick={() => setZoom(zoom - 0.1)} disabled={zoom <= FILM_CANVAS_ZOOM.widest} aria-label={t('app.film.canvas.zoomOut')}>−</Button>
+      <span className="min-w-12 text-center font-vx-mono text-xs text-vx-fg-muted">{Math.round(zoom * 100)}%</span>
+      <Button variant="ghost" size="sm" className="min-h-11 min-w-11 justify-center" onClick={() => setZoom(zoom + 0.1)} disabled={zoom >= FILM_CANVAS_ZOOM.max} aria-label={t('app.film.canvas.zoomIn')}>+</Button>
+      <Button variant="ghost" size="sm" className="min-h-11" onClick={fit} disabled={!canvas.nodes.length}>{t('app.film.canvas.fit')}</Button>
     </div>
-    {connecting && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-accent bg-vx-panel px-4 py-3 text-sm"><span>{t('app.film.canvas.connecting', { source: sourceNode?.title })}</span><button type="button" className="font-semibold text-vx-accent" onClick={() => setConnecting('')}>{t('app.film.canvas.cancelConnection')}</button></div>}
+    {connecting && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-accent bg-vx-panel px-4 py-3 text-sm"><span>{t('app.film.canvas.connecting', { source: sourceNode?.title })}</span><button type="button" className="min-h-11 px-2 font-semibold text-vx-accent" onClick={() => setConnecting('')}>{t('app.film.canvas.cancelConnection')}</button></div>}
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div ref={viewport} tabIndex={0} className="h-[68dvh] min-h-[560px] overflow-auto rounded-2xl border border-vx-border bg-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent" aria-label={t('app.film.canvas.workspace')}>
-        <div style={{ width: FILM_CANVAS_WORLD.width * canvas.zoom, height: FILM_CANVAS_WORLD.height * canvas.zoom }}>
+      {/* On a touch screen a swipe belongs to the page until Pan is on, so the canvas never traps the finger. */}
+      <div ref={viewport} tabIndex={0} className={`h-[68dvh] min-h-[560px] ${panMode ? 'overflow-auto' : 'overflow-auto pointer-coarse:overflow-hidden'} rounded-2xl border border-vx-border bg-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent`} aria-label={t('app.film.canvas.workspace')}>
+        <div style={{ width: FILM_CANVAS_WORLD.width * zoom, height: FILM_CANVAS_WORLD.height * zoom }}>
           <div onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
-            className={`relative touch-none ${panMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
-            style={{ width: FILM_CANVAS_WORLD.width, height: FILM_CANVAS_WORLD.height, transform: `scale(${canvas.zoom})`, transformOrigin: 'top left', backgroundImage: 'radial-gradient(rgb(var(--vx-border) / 0.55) 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
+            className={`relative ${panMode ? 'touch-none cursor-grab active:cursor-grabbing' : ''}`}
+            style={{ width: FILM_CANVAS_WORLD.width, height: FILM_CANVAS_WORLD.height, transform: `scale(${zoom})`, transformOrigin: 'top left', backgroundImage: 'radial-gradient(rgb(var(--vx-border) / 0.55) 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
             <svg aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible" width={FILM_CANVAS_WORLD.width} height={FILM_CANVAS_WORLD.height}>
               {canvas.edges.map(edge => {
                 const source = nodesById.get(edge.source), target = nodesById.get(edge.target);
@@ -188,10 +194,10 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
             <FilmField label={t('app.film.canvas.model')} value={selectedNode.model} onChange={model => edit({ model })} hint={t('app.film.canvas.modelHint')}/>
             <FilmField label={t('app.film.canvas.result')} value={selectedNode.result} onChange={result => edit({ result })} hint={t('app.film.canvas.resultHint')}/>
           </>}
-          {canvas.edges.filter(edge => edge.target === selectedNode.id).length > 0 && <section className="rounded-xl border border-vx-border p-3"><h4 className="text-xs font-bold">{t('app.film.canvas.references')}</h4><ul className="mt-2 space-y-2">{canvas.edges.filter(edge => edge.target === selectedNode.id).map(edge => <li key={edge.id} className="flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate">{nodesById.get(edge.source)?.title}</span><button type="button" className="font-semibold text-vx-danger" onClick={() => { commit(removeFilmCanvasEdge(canvas, edge.id)); setNotice(t('app.film.canvas.notice.connectionRemoved')); }}>{t('app.film.canvas.remove')}</button></li>)}</ul></section>}
-          {(selectedNode.type === 'image' || selectedNode.type === 'video') && handoffPrompt && <FilmPromptOutput title={t('app.film.canvas.handoff')} prompt={handoffPrompt} modelId={selectedNode.model} access={models.some(model => model.id === selectedNode.model) ? 'Studio' : selectedNode.type === 'image' ? film.stack.imageAccess : film.stack.videoAccess} models={models} live={live} aspect={film.stack.aspect} duration={selectedNode.type === 'video' ? film.stack.seconds : undefined}/>}
+          {canvas.edges.filter(edge => edge.target === selectedNode.id).length > 0 && <section className="rounded-xl border border-vx-border p-3"><h4 className="text-xs font-bold">{t('app.film.canvas.references')}</h4><ul className="mt-2 space-y-2">{canvas.edges.filter(edge => edge.target === selectedNode.id).map(edge => <li key={edge.id} className="flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate">{nodesById.get(edge.source)?.title}</span><button type="button" className="min-h-11 min-w-11 px-2 font-semibold text-vx-danger" onClick={() => { commit(removeFilmCanvasEdge(canvas, edge.id)); setNotice(t('app.film.canvas.notice.connectionRemoved')); }}>{t('app.film.canvas.remove')}</button></li>)}</ul></section>}
+          {(selectedNode.type === 'image' || selectedNode.type === 'video') && handoffPrompt && <FilmPromptOutput title={t('app.film.canvas.handoff')} prompt={handoffPrompt} modelId={selectedNode.model} access={models.some(model => model.id === selectedNode.model) ? 'Studio' : selectedNode.type === 'image' ? film.stack.imageAccess : film.stack.videoAccess} models={models} live={live} aspect={film.stack.aspect} duration={selectedNode.type === 'video' ? film.stack.seconds : undefined} onCanvas={!showHeader}/>}
           {selectedNode.type === 'audio' && <div className="rounded-xl border border-vx-border p-3 text-xs text-vx-fg-muted"><p>{t('app.film.canvas.audioNote')}</p><Link href="/app/audio" className="mt-3 inline-flex min-h-11 items-center font-bold text-vx-accent">{t('app.film.canvas.openAudio')}</Link></div>}
-          <div className="flex flex-wrap gap-2 border-t border-vx-border pt-4"><Button variant="ghost" size="sm" onClick={duplicate}>{t('app.film.canvas.duplicate')}</Button><Button variant="danger" size="sm" onClick={remove}>{deleteArmed === selectedNode.id ? t('app.film.canvas.deleteConfirm') : t('app.film.canvas.delete')}</Button></div>
+          <div className="flex flex-wrap gap-2 border-t border-vx-border pt-4"><Button variant="ghost" size="sm" className="min-h-11" onClick={duplicate}>{t('app.film.canvas.duplicate')}</Button><Button variant="danger" size="sm" className="min-h-11" onClick={remove}>{deleteArmed === selectedNode.id ? t('app.film.canvas.deleteConfirm') : t('app.film.canvas.delete')}</Button></div>
         </div>}
       </aside>
     </div>
