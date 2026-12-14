@@ -226,6 +226,7 @@ test('the person stays: a long sound replaces the parts, says so, and Undo bring
     if (!node('beat-editor-undo')) await press(node('beat-editor-save-controls'));
     await press(node('beat-editor-undo'));
     expect(song().tracks[0].regions).toEqual(before);
+    expect(visible()).not.toContain('took the place');
 });
 
 test('the person leaves and the song has all its tracks by then: nothing changes and the reason is given', async () => {

@@ -502,6 +502,7 @@ export default function BeatEditor() {
         if (!putBeat(next.present)) { setNotice(t('beat.local.busy')); return; }
         docRef.current = getBeat(next.present.id)!;
         history.current = replacePresent(next, docRef.current);
+        setNotice(null);
     };
     const selectCurrentPattern = (slot: PatternSlot, announcement?: string) => {
         const current = docRef.current;

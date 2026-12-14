@@ -158,6 +158,26 @@ describe('the copy is removed', () => {
         expect(mockRows).toHaveLength(0); onlyOthers();
     });
 
+    test.each(['corrupt-media', 'invalid-input', 'disk-full', 'cancelled'])('when signing out makes the reader fail with %s', async code => {
+        mockMedia.decodePcm = jest.fn(async () => { mockOwner = null; return { ok: false, code }; });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');
+        expect(mockRows).toHaveLength(0); onlyOthers();
+    });
+
+    test('when signing out makes opening the file fail', async () => {
+        mockMedia.inspect = jest.fn(async () => { mockOwner = null; return { ok: false, code: 'invalid-input' }; });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed'); onlyOthers();
+    });
+
+    test('when signing out takes away the sound that was read', async () => {
+        const decode = mockMedia.decodePcm;
+        mockMedia.decodePcm = jest.fn(async (...args) => {
+            const result = await decode(...args); mockOwner = null;
+            return { ...result, value: { ...result.value, frames: result.value.frames + 1 } };
+        });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed'); onlyOthers();
+    });
+
     test('when the account changes before the file is moved', async () => {
         mockMedia.setOwner = jest.fn(async () => { mockOwner = 'someone-else'; });
         await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');

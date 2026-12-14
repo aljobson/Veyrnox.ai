@@ -109,8 +109,20 @@ export function createAudioJoin(totalFrames: number) {
     };
 }
 
+/** Where the first sound is in these samples, or -1. A plain loop, because it can pass over minutes of silence. */
+function soundAt(samples: Float32Array) {
+    for (let index = 0; index < samples.length; index++) if (Math.abs(samples[index]) > 1e-4) return index;
+    return -1;
+}
+
 /** False when a file gave only silence, such as a broken download. */
-export function hasSound(samples: Float32Array) {
-    for (let index = 0; index < samples.length; index++) if (Math.abs(samples[index]) > 1e-4) return true;
-    return false;
+export const hasSound = (samples: Float32Array) => soundAt(samples) >= 0;
+
+/** The frame of the first sound in these parts, or null when they are silent. */
+export function firstSound(parts: readonly TimedPiece[]) {
+    for (const part of parts) {
+        const index = soundAt(part.samples);
+        if (index >= 0) return part.startFrame + index;
+    }
+    return null;
 }

@@ -166,24 +166,53 @@ function follows(samples: Float32Array, start: number, spans: [number, number][]
     return most;
 }
 
-describe('sound that does not start with the file', () => {
+describe('sound that does not start with the file keeps its pause', () => {
     test.each<[string, { start: number; length: number }, number, number]>([
         ['the file gives the late start', { start: 5, length: 20 }, 5, 20],
         ['the file counts the empty part as sound', { start: 0, length: 25 }, 5, 20],
         ['a longer sound that needs several pieces', { start: 5, length: 70 }, 5, 70],
         ['the empty part is longer than one piece', { start: 0, length: 60 }, 40, 20],
-    ])('%s: no silence in front and no lost end', async (_name, info, start, length) => {
+        ['the empty part is longer than one piece and the file says so', { start: 40, length: 20 }, 40, 20],
+    ])('%s', async (_name, info, start, length) => {
         const spans: [number, number][] = [[start, start + length]];
         timedReader(spans, info, start + length);
         const result = await pickDeviceAudio(song);
-        expect(result).toMatchObject({ cut: false, asset: { durationSec: length } });
-        expect(follows(mockRows[0].samples, start, spans)).toBeLessThan(0.002);
+        expect(result).toMatchObject({ cut: false, asset: { durationSec: start + length } });
+        expect(follows(mockRows[0].samples, 0, spans)).toBeLessThan(0.002);
     });
 
-    test.each([[600, false], [601, true]])('the limit counts %s seconds of sound, not the empty part', async (length, cut) => {
+    test.each([[595, false], [596, true]])('the limit of 600 seconds counts the pause before %s seconds of sound', async (length, cut) => {
         timedReader([[5, 5 + length]], { start: 0, length: 5 + length }, 5 + length);
         expect(await pickDeviceAudio(song)).toMatchObject({ cut, asset: { durationSec: 600 } });
-        expect(follows(mockRows[0].samples, 5, [[5, 5 + length]])).toBeLessThan(0.002);
+        expect(follows(mockRows[0].samples, 0, [[5, 5 + length]])).toBeLessThan(0.002);
+    });
+
+    test('silence that is really in the file stays, however long', async () => {
+        // The reader gives this silence as ordinary buffers of zeros.
+        reader(60, none, TONE, frame => frame < 40 * RATE);
+        expect(await pickDeviceAudio(song)).toMatchObject({ cut: false, asset: { durationSec: 60 } });
+        expect(worst(mockRows[0].samples, TONE, frame => frame < 40 * RATE)).toBeLessThan(0.002);
+    });
+});
+
+describe('the first 10 minutes decide', () => {
+    test.each([['empty', false], ['zeros', true]])('sound just before 10 minutes keeps its place (%s in front)', async (_name, zeros) => {
+        const spans: [number, number][] = [[599, 630]];
+        if (zeros) reader(630, none, TONE, frame => frame < 599 * RATE); else timedReader(spans, { start: 0, length: 630 }, 630);
+        expect(await pickDeviceAudio(song)).toMatchObject({ cut: true, asset: { durationSec: 600 } });
+        expect(follows(mockRows[0].samples, 0, spans)).toBeLessThan(0.002);
+    });
+
+    test.each([['empty', false], ['zeros', true]])('nothing before 10 minutes: the take starts at the sound (%s in front)', async (_name, zeros) => {
+        const spans: [number, number][] = [[600.5, 630]];
+        if (zeros) reader(630, none, TONE, frame => frame < 600.5 * RATE); else timedReader(spans, { start: 0, length: 630 }, 630);
+        const result = await pickDeviceAudio(song);
+        expect(result?.cut).toBe(false);
+        // The tone passes zero, so its first sample that can be heard is the next one or the one after that.
+        const start = 630 - result!.asset.durationSec;
+        expect(start - 600.5).toBeGreaterThanOrEqual(0); expect(start - 600.5).toBeLessThan(0.001);
+        expect(follows(mockRows[0].samples, start, spans)).toBeLessThan(0.002);
+        expect(Math.abs(mockRows[0].samples[0])).toBeGreaterThan(1e-4);
     });
 });
 
