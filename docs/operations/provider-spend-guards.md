@@ -57,26 +57,37 @@ Each one on the generic submit path writes one Worker log line with
 The line never holds a prompt, supplier text or a key. A reason code alone does
 not prove whether the supplier accepted the request.
 
-Before resolving one, check the supplier dashboard or support record. For Crun,
-use the Logs page in its dashboard and match the model and the time. If more
-than one task fits, do not settle the job: leave it held until the supplier
-confirms which task is ours. Never guess. With service-role access, record a
-confirmed acceptance and its real supplier handle:
+The dispatch alerts `crun.dispatch_evidence_alert` (songs) and
+`music_video.dispatch_evidence_alert` (video shots) carry the same four values
+next to their `outcome`. There, `submission_not_recorded` means that the answer
+in `outcome` was clear and only our own record of it failed.
 
-```sql
-select public.reconcile_provider_submit_unknown(
-  '<job uuid>', 'ACCEPTED', '<supplier task id>'
-);
-```
+### Settle rule
 
-If the supplier confirms that it rejected the request and did not charge it,
-refund the held customer debit:
+Check the supplier dashboard first. For Crun, use the Logs page in its
+dashboard. Then follow the one case that fits:
 
-```sql
-select public.reconcile_provider_submit_unknown(
-  '<job uuid>', 'REJECTED', null
-);
-```
+1. **Exactly one supplier task fits by time, model and content.** Attach it.
+   With service-role access, record the acceptance and the real supplier handle:
+
+   ```sql
+   select public.reconcile_provider_submit_unknown(
+     '<job uuid>', 'ACCEPTED', '<supplier task id>'
+   );
+   ```
+
+2. **None fits, more than one fits, or you are not sure.** Never attach one: it
+   could be another person's work. Refund the held debit once through the settle
+   function, and note that Veyrnox pays the supplier for any task it did run:
+
+   ```sql
+   select public.reconcile_provider_submit_unknown(
+     '<job uuid>', 'REJECTED', null
+   );
+   ```
+
+3. **No settle function covers the job,** for example a direct job such as a
+   sound effect that the function refuses. Change nothing: hold it and escalate.
 
 The RPC refuses jobs that are not still ambiguous, not still debited, or not
 backed by a spend reservation. It accepts any supplier, Crun included, and uses

@@ -213,3 +213,20 @@ test('the operator guide covers every guarded supplier and every logged field', 
   for (const key of KEYS) assert.ok(key === 'event' || section.includes(`\`${key}\``), key);
   assert.ok(section.includes('generation.submit_unknown'));
 });
+
+test('both operator guides hold the one settle rule and none of the texts it replaced', () => {
+  const read = (path) => readFileSync(new URL(`../docs/${path}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const guards = read('operations/provider-spend-guards.md');
+  const music = read('runbooks/crun-suno-music-activation.md');
+  for (const guide of [guards, music]) {
+    assert.match(guide, /Exactly one supplier task fits by time, model and content/);
+    assert.match(guide, /None fits, more than one fits, or you are not sure/);
+    assert.match(guide, /Never attach one: it could be another person's work/);
+    assert.match(guide, /Veyrnox pays the supplier/);
+    assert.doesNotMatch(guide, /leave it held until the supplier confirms which task is ours|If the supplier confirms that it rejected/);
+  }
+  assert.match(guards, /No settle function covers the job/);
+  assert.match(guards, /hold it and escalate/);
+  assert.match(music, /crun\.dispatch_evidence_alert/);
+  assert.match(guards, /music_video\.dispatch_evidence_alert/);
+});
