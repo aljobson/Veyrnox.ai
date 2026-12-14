@@ -6383,6 +6383,8 @@ export default {
   "editorSave.restoreUnknown": "لم نتأكد من حفظ الاستعادة بعد. نحاول مجددًا…",
   "editorSave.recovered": "تمت استعادة التغييرات ولم تُحفظ بعد",
   "editorSave.close": "إغلاق",
+  "editorSave.onPhone": "محفوظ على هذا الـ iPhone",
+  "projectCloud.unknown": "تعذّرت قراءة اختيارك للمزامنة السحابية. لا تُحفظ تغييرات المحرر في حسابك على Veyrnox.ai. شغّل المزامنة السحابية لحفظها.",
   "editorSave.draftUnreadable": "تعذّر التحقق من وجود تغييرات غير محفوظة على هذا الجهاز. لا تزال التعديلات الجديدة تُحفظ.",
   "projectDocument.creating": "ماذا تنشئ؟",
   "projectDocument.briefHelp": "دوّن الفكرة والجمهور والاتجاه. تُحفظ تغييراتك تلقائيًا.",
@@ -9355,7 +9357,7 @@ export default {
   ,"editor.safeArea": "معاينة المنطقة الآمنة", "editor.safeArea.off": "إيقاف", "editor.safeArea.shortForm": "دليل آمن للفيديو القصير", "editor.safeArea.help": "دليل تقريبي للمنصات الشائعة. قد تتغير عناصر التحكم ولا يظهر الدليل في التصدير.", "editor.safeArea.keepInside": "أبقِ العناوين بالداخل"
   ,"app.smartCut.feedback.title": "هل كان هذا القص الذكي مفيدًا؟", "app.smartCut.feedback.up": "مفيد", "app.smartCut.feedback.down": "غير مفيد", "app.smartCut.feedback.comment": "تعليق (اختياري)", "app.smartCut.feedback.placeholder": "ما الذي نجح أو ما الذي ينبغي تغييره؟ لا تُدرج معلومات حساسة.", "app.smartCut.feedback.send": "إرسال الملاحظات", "app.smartCut.feedback.sending": "جارٍ الإرسال…", "app.smartCut.feedback.thanks": "شكرًا. حُفظت ملاحظاتك.", "app.smartCut.feedback.error": "لم تُحفظ الملاحظات. حاول مرة أخرى.", "app.smartCut.feedback.privacy": "تُستخدم لتحسين القص الذكي. المشاركة اختيارية؛ ولا تُرسل إلى مزودي الذكاء الاصطناعي ولا تُستخدم لتدريب النماذج. لا تُدرج معلومات حساسة. لا يمكننا الرد على هذه الملاحظات."
   ,"app.create.readiness.pending.zero": "الخطوات المتبقية قبل مراجعة السعر: {count}", "app.create.readiness.pending.two": "الخطوات المتبقية قبل مراجعة السعر: {count}", "app.create.readiness.pending.few": "الخطوات المتبقية قبل مراجعة السعر: {count}", "app.create.readiness.pending.many": "الخطوات المتبقية قبل مراجعة السعر: {count}",
-  "projectCloud.title": "المزامنة السحابية", "projectCloud.enabled": "تُحفظ التغييرات في حسابك على Veyrnox.ai.", "projectCloud.disabled": "تُخزن تغييرات المحرر على هذا الـ iPhone فقط.", "projectCloud.resume": "ستُستأنف المزامنة السحابية عند فتح المحرر.", "projectCloud.paused": "ستبقى تغييرات المحرر المستقبلية على هذا الـ iPhone حتى تشغيل المزامنة السحابية.", "projectCloud.error": "تعذر تغيير المزامنة السحابية.",
+  "projectCloud.title": "المزامنة السحابية", "projectCloud.enabled": "تُحفظ التغييرات في حسابك على Veyrnox.ai.", "projectCloud.disabled": "لا تُحفظ تغييرات المحرر في حسابك على Veyrnox.ai. أما التغييرات التي تجريها في هذه الصفحة فتُحفظ فيه.", "projectCloud.resume": "ستُستأنف المزامنة السحابية عند فتح المحرر.", "projectCloud.paused": "لن تُحفظ تغييرات المحرر الجديدة في حسابك على Veyrnox.ai حتى تشغّل المزامنة السحابية.", "projectCloud.error": "تعذر تغيير المزامنة السحابية.",
   "app.smartCut.action.discard": "تجاهل نتيجة التحليل",
   "app.smartCut.draft.title": "هل تريد المتابعة من حيث توقفت؟",
   "app.smartCut.draft.body": "حُفظت على هذا الجهاز المقاطع المحددة وعمليات القص والنص وخيارات الإعداد فقط. لم تُحفظ نتائج التحليل والخطط المدفوعة.",

@@ -46,8 +46,11 @@ or ACCEPTED plus matching fal handle and STORED job state. UNKNOWN, STARTED,
 accepted provider-queued work, SUCCEEDED awaiting storage and FAILED/refunded
 work without definitive rejection stay held. The first slice deliberately waits
 for STORED rather than adding a new verified provider-terminal receipt protocol.
-Verified callback failures and orphan reservations need a later audited terminal
-resolution path; there is no override, timeout release or provider resubmission.
+Since migration 0693 (ADR-0402) a refunded ACCEPTED job is also released once our
+processed, signed fal callback for the same request has a final status, and staff
+can release a refunded job after a check in fal's own history. Orphan reservations
+still need a later resolution path; there is no timeout release or provider
+resubmission.
 
 Release preserves the daily admission/exposure totals, even for pre-claim closure
 or rejection. This is stricter than the proposed return-unused-budget behavior.

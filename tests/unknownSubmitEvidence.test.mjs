@@ -223,10 +223,15 @@ test('both operator guides hold the one settle rule and none of the texts it rep
     assert.match(guide, /None fits, more than one fits, or you are not sure/);
     assert.match(guide, /Never attach one: it could be another person's work/);
     assert.match(guide, /Veyrnox pays the supplier/);
+    assert.match(guide, /not linked to another Veyrnox job/);
+    assert.match(guide, /15 minutes/);
     assert.doesNotMatch(guide, /leave it held until the supplier confirms which task is ours|If the supplier confirms that it rejected/);
   }
   assert.match(guards, /No settle function covers the job/);
   assert.match(guards, /hold it and escalate/);
+  assert.match(guards, /\*\*A direct job:\*\*.{0,200}hold it until the automatic refund below is live/);
+  assert.doesNotMatch(guards, /sound effect that the function refuses/);
+  assert.match(guards, /reconcile_music_video_dispatch_unknown\('<job uuid>', '<attempt token>', 'REJECTED', NULL\)/);
   assert.match(music, /crun\.dispatch_evidence_alert/);
   assert.match(guards, /music_video\.dispatch_evidence_alert/);
 });

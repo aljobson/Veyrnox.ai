@@ -5973,6 +5973,8 @@ export default {
   "editorSave.restoreUnknown": "尚不确定恢复是否已保存。正在重试…",
   "editorSave.recovered": "已恢复更改，尚未保存",
   "editorSave.close": "关闭",
+  "editorSave.onPhone": "已保存在此 iPhone 上",
+  "projectCloud.unknown": "无法读取你的云同步选择。编辑器中的更改未保存到你的 Veyrnox.ai 账户。开启云同步即可保存。",
   "editorSave.draftUnreadable": "无法检查此设备上未保存的更改。新的编辑仍会保存。",
   "projectDocument.creating": "你要创作什么？",
   "projectDocument.briefHelp": "记录创意、受众和方向。更改会自动保存。",
@@ -8769,7 +8771,7 @@ export default {
 "projects.folderNameRequired": "请为文件夹输入不超过 120 个字符的名称。", "projects.allFolders": "所有项目", "projects.unfiled": "未归档", "projects.newFolder": "+ 新建文件夹", "projects.folderName": "文件夹名称", "projects.moveToFolder": "将项目移动到文件夹", "projects.projectMoved": "项目已移动。", "projects.folder": "文件夹", "projects.move": "移动", "projects.renameFolder": "重命名文件夹", "projects.deleteFolder": "删除文件夹", "projects.deleteFolderQuestion": "删除文件夹？", "projects.deleteFolderHelp": "请先移出项目和子文件夹。只能删除空文件夹。", "projects.folderNameConflict": "此处已存在同名文件夹。", "projects.folderNotEmpty": "删除此文件夹前，请先移出项目和子文件夹。", "projects.folderDepthLimit": "文件夹最多可嵌套四层。", "projects.folderLimitReached": "此工作区已达到 200 个文件夹的上限。"
   ,"editor.safeArea": "安全区域预览", "editor.safeArea.off": "关闭", "editor.safeArea.shortForm": "短视频安全区域", "editor.safeArea.help": "适用于常见平台的近似参考。平台控件可能变化，导出不会包含它。", "editor.safeArea.keepInside": "将标题保持在区域内"
   ,"app.smartCut.feedback.title": "这次智能剪辑有帮助吗？", "app.smartCut.feedback.up": "有帮助", "app.smartCut.feedback.down": "没有帮助", "app.smartCut.feedback.comment": "评论（可选）", "app.smartCut.feedback.placeholder": "哪些地方有效或应该改进？请勿包含敏感信息。", "app.smartCut.feedback.send": "发送反馈", "app.smartCut.feedback.sending": "正在发送…", "app.smartCut.feedback.thanks": "谢谢。你的反馈已保存。", "app.smartCut.feedback.error": "反馈未保存。请重试。", "app.smartCut.feedback.privacy": "用于改进智能剪辑。此项可选；不会发送给 AI 提供商，也不会用于训练模型。请勿包含敏感信息。我们无法回复此反馈。"
-  ,"projectCloud.title": "云同步", "projectCloud.enabled": "更改会保存到你的 Veyrnox.ai 账户。", "projectCloud.disabled": "编辑器更改仅存储在此 iPhone 上。", "projectCloud.resume": "打开编辑器后将恢复云同步。", "projectCloud.paused": "在开启云同步前，之后的编辑器更改将保留在此 iPhone 上。", "projectCloud.error": "无法更改云同步设置。",
+  ,"projectCloud.title": "云同步", "projectCloud.enabled": "更改会保存到你的 Veyrnox.ai 账户。", "projectCloud.disabled": "编辑器中的更改不会保存到你的 Veyrnox.ai 账户。你在此页面所做的更改会保存。", "projectCloud.resume": "打开编辑器后将恢复云同步。", "projectCloud.paused": "在你开启云同步之前，编辑器中的新更改不会保存到你的 Veyrnox.ai 账户。", "projectCloud.error": "无法更改云同步设置。",
   "app.smartCut.action.discard": "丢弃分析结果",
   "app.smartCut.draft.title": "从上次中断处继续？",
   "app.smartCut.draft.body": "此设备仅保存了已选片段、裁剪、脚本和设置选项。分析结果和付费方案未保存。",

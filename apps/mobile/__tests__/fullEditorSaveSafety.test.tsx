@@ -28,6 +28,8 @@ jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, b
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (fn: () => void) => { mockListeners?.add(fn); return () => mockListeners?.delete(fn); } }));
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn(), writeDraft: jest.fn(), removeDraft: jest.fn() }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn(), files: jest.fn(), copy: jest.fn(), backup: jest.fn() } }));
+let mockSync: 'on' | 'off' | 'unknown' = 'on';
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => mockSync }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
 let root: Root, session: ReturnType<typeof useFullEditorSession>, stored: EditorDraft | null;
 let background: (state: AppStateStatus) => void, head: { revision: number; document: ProjectDocument };
@@ -44,7 +46,7 @@ async function conflict() { mockRequest.mockImplementationOnce(async () => { thr
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     jest.useFakeTimers(); jest.clearAllMocks(); resetNetworkState();
-    mockOwner = 'A'; mockGen = 0; mockKey = 0; stored = null; head = { revision: 4, document: doc };
+    mockSync = 'on'; mockOwner = 'A'; mockGen = 0; mockKey = 0; stored = null; head = { revision: 4, document: doc };
     Object.defineProperty(AppState, 'currentState', { value: 'active', writable: true, configurable: true });
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => { background = listener; return { remove: jest.fn() }; });
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -440,4 +442,69 @@ test.each([false, true])('Keep a copy removes the draft after copying without an
     expect(JSON.parse(puts().at(-1)![1].body).document).toEqual({ ...copied, project_id: copyId });
     expect(removeDraft).toHaveBeenCalledTimes(1); expect(stored).toBeNull();
     expect(mockCopy).toHaveBeenCalledWith(copyId);
+});
+
+describe('the project choice', () => {
+    const sends = () => mockRequest.mock.calls.filter(([, init]) => init?.method && init.method !== 'GET');
+    const kept = 'Saved on this iPhone';
+    test.each(['off', 'unknown'] as const)('%s keeps an edit on this device and sends nothing', async sync => {
+        mockSync = sync; await open(); await edit(); await tick(60000);
+        expect(sends()).toHaveLength(0); expect(stored?.document.brief).toBe('edit'); expect(session.dirty).toBe(false); expect(session.saveStatus).toBe(kept);
+    });
+    test.each(['off', 'unknown'] as const)('%s: an edit that could not be written stays unsaved and is tried again', async sync => {
+        mockSync = sync; jest.mocked(writeDraft).mockResolvedValue(false); await open(); await edit(); await tick(1000);
+        expect(session.dirty).toBe(true); expect(session.saveStatus).toBe(t('editor.retry'));
+        let clean!: boolean; await act(async () => { clean = await session.save(); }); expect(clean).toBe(false);
+        jest.mocked(writeDraft).mockImplementation(async value => { stored = value; return true; }); await tick(60000);
+        expect(session.dirty).toBe(false); expect(session.saveStatus).toBe(kept); expect(stored?.document.brief).toBe('edit'); expect(sends()).toHaveLength(0);
+    });
+    test('an edit made while the last one is written is saved too', async () => {
+        mockSync = 'off'; await open(); await edit('first'); const write = deferred<boolean>();
+        jest.mocked(writeDraft).mockImplementationOnce(async value => { stored = value; return write.promise; });
+        let saving!: Promise<boolean>; await act(async () => { saving = session.save(); });
+        await edit('second'); await act(async () => { write.resolve(true); await saving; }); expect(session.dirty).toBe(true);
+        await tick(2000); expect(session.dirty).toBe(false); expect(stored?.document.brief).toBe('second');
+    });
+    test.each(['off', 'unknown'] as const)('a change to %s while the editor is open applies to the next send', async sync => {
+        await open(); await edit('one'); await tick(1000); expect(puts()).toHaveLength(1);
+        mockSync = sync; const before = sends().length; await edit('two'); await tick(60000);
+        expect(sends()).toHaveLength(before); expect(session.saveStatus).toBe(kept);
+        await edit('three'); await act(async () => { await expect(session.sync.quotePaid()).rejects.toThrow(); expect((await session.sync.savePaid(5)).committed).toBe(false); });
+        await act(async () => session.sync.restore(2)); await tick(2000); expect(sends()).toHaveLength(before);
+    });
+    test('a paid save is not sent a second time after a change', async () => {
+        await open(); await edit('paid'); mockRequest.mockImplementationOnce(async () => { mockSync = 'off'; throw new ApiError(0, 'network'); });
+        await act(async () => { expect((await session.sync.savePaid(5)).committed).toBe(false); }); await act(async () => { await session.sync.savePaid(5); });
+        expect(puts()).toHaveLength(1);
+    });
+    test('copy, replacement and restore stop when the choice changed after the sheet opened', async () => {
+        await open(); await edit(); await conflict(); const before = sends().length, calls = mockRequest.mock.calls.length; mockSync = 'off';
+        await act(async () => session.sync.keepCopy()); await useSaved();
+        expect(sends()).toHaveLength(before); expect(mockRequest.mock.calls).toHaveLength(calls); expect(session.document?.brief).toBe('edit'); expect(mockCopy).not.toHaveBeenCalled();
+    });
+    test('a confirmed restore is not sent after a change', async () => {
+        await open(); await act(async () => session.sync.restore(2)); mockSync = 'unknown'; await confirm(); await tick(60000);
+        expect(sends()).toHaveLength(0); expect(session.replacing).toBe(false);
+    });
+    test('when the choice can be read again, a newer draft is offered before anything is sent', async () => {
+        mockSync = 'unknown'; stored = { owner: 'A', projectId: id, baseRevision: 4, document: { ...doc, brief: 'draft' }, updatedAt: 1 };
+        await open(); expect(session.document?.brief).toBe('draft'); await tick(1000);
+        mockSync = 'on'; await tick(15000);
+        expect(session.sync.sheet).toBe('recovery'); expect(sends()).toHaveLength(0); await tick(30000); expect(sends()).toHaveLength(0);
+        await act(async () => session.sync.recover()); await tick(1000);
+        expect(puts()).toHaveLength(1); expect(JSON.parse(puts()[0][1].body)).toMatchObject({ expected_revision: 4, document: { brief: 'draft' } });
+    });
+    test('an edit after sync is back goes through the same decision, also when the server moved on', async () => {
+        mockSync = 'off'; await open(); await edit('mine'); await tick(1000);
+        head = { revision: 7, document: { ...doc, brief: 'theirs' } }; mockSync = 'on'; await edit('mine too'); await tick(1500);
+        expect(session.sync.sheet).toBe('conflict'); expect(session.document?.brief).toBe('mine too'); expect(sends()).toHaveLength(0);
+    });
+    test('without local edits sync carries on by itself', async () => {
+        mockSync = 'unknown'; await open(); mockSync = 'on'; await tick(15000); expect(session.sync.sheet).toBeNull();
+        await edit(); await tick(1000); expect(puts()).toHaveLength(1); expect(session.dirty).toBe(false);
+    });
+    test('an edit that cannot be written is never replaced by the server copy', async () => {
+        mockSync = 'off'; jest.mocked(writeDraft).mockResolvedValue(false); await open(); await edit('only here'); mockSync = 'on'; await tick(60000);
+        expect(session.document?.brief).toBe('only here'); expect(session.dirty).toBe(true); expect(sends()).toHaveLength(0);
+    });
 });

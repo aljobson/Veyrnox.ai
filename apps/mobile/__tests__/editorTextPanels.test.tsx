@@ -25,6 +25,7 @@ const mockApi = { request: mockRequest };
 const mockScreenRender = jest.fn();
 const mockStackOptions = jest.fn();
 
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn().mockResolvedValue(true), removeDraft: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}), copy: jest.fn().mockResolvedValue(null), backup:

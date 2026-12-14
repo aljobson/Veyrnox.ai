@@ -273,7 +273,8 @@ try {
         'credit_balances', 'ledger_entries', 'top_ups', 'top_up_flagged_orders', 'account_actions', 'referral_rewards', 'referrals',
         'editor_manual_commit_receipts', 'editor_manual_commit_operations', // content-free debit/delivery tombstones; source identifiers are retained only as SHA-256 hashes
         'music_daily_allowance_claims', // same-day budget facts retained with user_id anonymized
-        'store_customers', 'provider_spend_reservations', 'model_free_allowance_claims', 'account_deletions', 'privacy_export_requests',
+        'store_customers', 'provider_spend_reservations', 'unknown_submit_settlements', // ids and fixed words (ADR-0401)
+        'model_free_allowance_claims', 'account_deletions', 'privacy_export_requests',
         // safety and moderation records
         'content_appeals', 'content_reports', 'cinema_unlocks', 'cinema_passes', 'cinema_pass_plays', 'cinema_free_plays',
         'cinema_watch_sessions', 'cinema_audience_clock', 'cinema_share_actions', 'cinema_ranking_snapshots', 'cinema_ranking_decisions',

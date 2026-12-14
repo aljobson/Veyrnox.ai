@@ -31,6 +31,7 @@ jest.mock('../src/components/editor/useFullEditorSession', () => ({ useFullEdito
     } };
 } }));
 jest.mock('../src/components/editor/assetPacks/AssetPackLibrarySheet', () => ({ AssetPackLibrarySheet: (props: any) => { mockAssetPackProps = props; return null; } }));
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, userDocStorage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] } }));
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn().mockResolvedValue(true), removeDraft: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}), copy: (...args: any[]) => mockCopy(...args),

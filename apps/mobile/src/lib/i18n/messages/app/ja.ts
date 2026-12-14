@@ -5973,6 +5973,8 @@ export default {
   "editorSave.restoreUnknown": "復元が保存されたかまだ確認できません。再試行中…",
   "editorSave.recovered": "変更を復元しました。まだ保存されていません",
   "editorSave.close": "閉じる",
+  "editorSave.onPhone": "この iPhone に保存済み",
+  "projectCloud.unknown": "クラウド同期の設定を読み取れませんでした。エディターの変更は Veyrnox.ai アカウントに保存されていません。保存するにはクラウド同期をオンにしてください。",
   "editorSave.draftUnreadable": "この端末の未保存の変更を確認できませんでした。新しい編集は引き続き保存されます。",
   "projectDocument.creating": "何を作りますか？",
   "projectDocument.briefHelp": "アイデア、対象者、方向性を記録しましょう。変更は自動保存されます。",
@@ -8769,7 +8771,7 @@ export default {
 "projects.folderNameRequired": "120文字以内でフォルダ名を入力してください。", "projects.allFolders": "すべてのプロジェクト", "projects.unfiled": "未分類", "projects.newFolder": "+ 新しいフォルダ", "projects.folderName": "フォルダ名", "projects.moveToFolder": "プロジェクトをフォルダへ移動", "projects.projectMoved": "プロジェクトを移動しました。", "projects.folder": "フォルダ", "projects.move": "移動", "projects.renameFolder": "フォルダ名を変更", "projects.deleteFolder": "フォルダを削除", "projects.deleteFolderQuestion": "フォルダを削除しますか？", "projects.deleteFolderHelp": "先にプロジェクトとサブフォルダを移動してください。空のフォルダのみ削除できます。", "projects.folderNameConflict": "同じ名前のフォルダがすでにあります。", "projects.folderNotEmpty": "このフォルダを削除する前に、プロジェクトとサブフォルダを移動してください。", "projects.folderDepthLimit": "フォルダは4階層まで作成できます。", "projects.folderLimitReached": "このワークスペースは200フォルダの上限に達しました。"
   ,"editor.safeArea": "セーフエリアプレビュー", "editor.safeArea.off": "オフ", "editor.safeArea.shortForm": "ショート動画セーフガイド", "editor.safeArea.help": "一般的なプラットフォーム向けの目安です。操作部分は変わることがあり、書き出しには含まれません。", "editor.safeArea.keepInside": "タイトルを内側に配置"
   ,"app.smartCut.feedback.title": "このスマートカットは役に立ちましたか？", "app.smartCut.feedback.up": "役に立った", "app.smartCut.feedback.down": "役に立たなかった", "app.smartCut.feedback.comment": "コメント（任意）", "app.smartCut.feedback.placeholder": "良かった点や改善点を教えてください。機密情報は含めないでください。", "app.smartCut.feedback.send": "フィードバックを送信", "app.smartCut.feedback.sending": "送信中…", "app.smartCut.feedback.thanks": "ありがとうございます。フィードバックを保存しました。", "app.smartCut.feedback.error": "フィードバックを保存できませんでした。もう一度お試しください。", "app.smartCut.feedback.privacy": "スマートカットの改善に使用します。任意であり、AIプロバイダーへの送信やモデルの学習には使用しません。機密情報は含めないでください。このフィードバックには返信できません。"
-  ,"projectCloud.title": "クラウド同期", "projectCloud.enabled": "変更は Veyrnox.ai アカウントに保存されます。", "projectCloud.disabled": "エディターの変更はこの iPhone にのみ保存されます。", "projectCloud.resume": "エディターを開くとクラウド同期が再開します。", "projectCloud.paused": "クラウド同期をオンにするまで、今後の変更はこの iPhone に保存されます。", "projectCloud.error": "クラウド同期を変更できませんでした。",
+  ,"projectCloud.title": "クラウド同期", "projectCloud.enabled": "変更は Veyrnox.ai アカウントに保存されます。", "projectCloud.disabled": "エディターの変更は Veyrnox.ai アカウントに保存されません。このページで行った変更は保存されます。", "projectCloud.resume": "エディターを開くとクラウド同期が再開します。", "projectCloud.paused": "クラウド同期をオンにするまで、エディターの新しい変更は Veyrnox.ai アカウントに保存されません。", "projectCloud.error": "クラウド同期を変更できませんでした。",
   "app.smartCut.action.discard": "解析結果を破棄",
   "app.smartCut.draft.title": "前回の続きから再開しますか？",
   "app.smartCut.draft.body": "選択したクリップ、トリミング、台本、設定だけがこの端末に保存されました。解析結果と有料プランは保存されていません。",
