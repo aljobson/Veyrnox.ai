@@ -80,11 +80,17 @@ test('the copy into storage logs a fixed reason and returns the same text as bef
 
 test('storage errors log their status, never the reply', async (t) => {
   const log = capture(t);
-  t.mock.method(globalThis, 'fetch', async () => new Response(HOSTILE, { status: 403 }));
+  const replies = [];
+  t.mock.method(globalThis, 'fetch', async () => {
+    const response = new Response(HOSTILE, { status: 403 });
+    replies.push(response);
+    return response;
+  });
   // Returned as before: callers store these texts or decide on them.
   assert.equal((await r2.putObject('k', new Uint8Array(1), 'video/mp4', store)).error, `R2 PUT 403: ${HOSTILE}`);
   assert.equal((await r2.deleteObject('k', store)).error, `R2 DELETE 403: ${HOSTILE}`);
   assert.equal((await r2.listObjects('uploads/', store)).error, 'R2 LIST 403');
+  assert.equal(replies.at(-1).bodyUsed, true, 'the failed LIST body is cancelled so its connection can be reused');
   const all = log.clean();
   for (const verb of ['PUT', 'DELETE', 'LIST']) assert.match(all, new RegExp(`R2 ${verb} non-ok: 403$`, 'm'));
 });
