@@ -185,6 +185,14 @@ test.each(operations)('A5 inspector %s matches shared op and undoes', async (nam
     if (name === 'delete') expect(node('region-inspector')).toBeUndefined();
     await press(t('beat.undo')); expect(same(current())).toEqual(same(before));
 });
+test('A5 duplicate keeps the next part, selects the copy and undo removes only the copy', async () => {
+    const before = await open(d => splitRegion(d, 'r1', 7680)); await choose(); await press(t('beat.region.duplicate'));
+    const regions = current().tracks[0].regions, copy = regions[2];
+    expect(regions.map(r => [r.start, r.length])).toEqual([[0, 7680], [7680, 7680], [15360, 7680]]);
+    expect(node(`region-${copy.id}`).props.accessibilityState.selected).toBe(true);
+    expect(node('region-r1').props.accessibilityState.selected).toBe(false);
+    await press(t('beat.undo')); expect(same(current())).toEqual(same(before));
+});
 test('A5 region pattern undoes; shared web history preserves the active pattern selection', async () => {
     const before = await open(); await choose(); await press(t('beat.region.patternNamed', { pattern: 'B' }));
     expect(same(current())).toEqual(same(selectPattern(setRegionPattern(before, 'r1', 'B'), 'B')));

@@ -3,9 +3,9 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Button, Icon, SegmentedControl, Text, TextField, themedStyles, useAppearance, useThemedStyles } from '../ui';
 import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
-import { addRegion, barTicks, BeatRefusal, clampLocator, renameTrack, snapTick, songEnd, type BeatDoc, type BeatRegionDoc, type BeatTrackDoc, type PatternSlot } from '../../lib/beatNative/doc';
+import { addedRegionId, addRegion, barTicks, BeatRefusal, clampLocator, renameTrack, snapTick, songEnd, type BeatDoc, type BeatRegionDoc, type BeatTrackDoc, type PatternSlot } from '../../lib/beatNative/doc';
 import { arrangementBars, guardedRippleInsert, laneAt, tickToX, xToTick, type DragValue } from '../../lib/beatNative/arrange';
-import { position, regionLabel, type Apply } from '../../lib/beatNative/regionActions';
+import { position, regionLabel, type Apply, type RegionAction } from '../../lib/beatNative/regionActions';
 import { BeatRegionView } from './BeatRegionView';
 import { BeatRegionInspector } from './BeatRegionInspector';
 import { BeatRuler, BeatRulerControls, RULER_HEIGHT } from './BeatRuler';
@@ -81,6 +81,15 @@ export function BeatArrangement({ doc, apply, selectCurrentPattern, editTrackId,
         setSelectedId(region.id); onEditTrackChange(track.id);
         if (!disabled && region.pattern && region.pattern !== doc.currentPattern) selectCurrentPattern(region.pattern);
         announce(regionLabel(doc, track, region));
+    };
+    const runAction = (action: RegionAction) => {
+        let copyId: string | null = null;
+        const changed = apply(d => {
+            const next = action.operation(d);
+            if (action.name === 'duplicate') copyId = addedRegionId(d, next);
+            return next;
+        }, action.label);
+        if (changed && copyId) setSelectedId(copyId);
     };
     const setPosition = (value: number) => { if (!navigationDisabled) onLocatorChange(clampLocator(value, end)); };
     const chooseSearchResult = useCallback((result: ClipSearchResult) => {
@@ -195,7 +204,7 @@ export function BeatArrangement({ doc, apply, selectCurrentPattern, editTrackId,
                         <Pressable testID={`lane-${track.id}`} accessible={false} accessibilityRole="none" style={s.emptyLane}
                             onPress={event => setPosition(snapTick(xToTick(event.nativeEvent.locationX, zoom), snap))} />
                         {track.regions.map(region => <BeatRegionView key={region.id} doc={doc} track={track} region={region}
-                            zoom={zoom} snap={snap} locator={locator} selected={selectedId === region.id} copy={copy} ripple={ripple} disabled={disabled} apply={apply}
+                            zoom={zoom} snap={snap} locator={locator} selected={selectedId === region.id} copy={copy} ripple={ripple} disabled={disabled} apply={apply} runAction={runAction}
                             laneHeight={laneHeights[index]}
                             select={() => choose(region, track)} announce={announce} lock={lock} preview={setPreview}
                             trackAt={(dy, originY) => doc.tracks[laneAt(laneHeights.slice(0, index).reduce((a, b) => a + b, 0) + ds.space.xs + originY + dy, laneHeights)].id} />)}
@@ -208,7 +217,7 @@ export function BeatArrangement({ doc, apply, selectCurrentPattern, editTrackId,
                 </View>
             </ScrollView>
         </View>
-        {selectedRegion && selectedTrack && <BeatRegionInspector doc={doc} track={selectedTrack} region={selectedRegion} snap={snap} locator={locator} ripple={ripple} disabled={disabled} apply={apply} />}
+        {selectedRegion && selectedTrack && <BeatRegionInspector doc={doc} track={selectedTrack} region={selectedRegion} snap={snap} locator={locator} ripple={ripple} disabled={disabled} apply={apply} runAction={runAction} />}
     </View>;
 }
 const sheets = themedStyles(p => ({
