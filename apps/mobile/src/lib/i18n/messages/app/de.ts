@@ -6057,6 +6057,8 @@ export default {
   "editorSave.restoreUnknown": "Noch unklar, ob die Wiederherstellung gespeichert wurde. Neuer Versuch…",
   "editorSave.recovered": "Änderungen wiederhergestellt, noch nicht gespeichert",
   "editorSave.close": "Schließen",
+  "editorSave.onPhone": "Auf diesem iPhone gespeichert",
+  "projectCloud.unknown": "Deine Einstellung für die Cloud-Synchronisierung konnte nicht gelesen werden. Editor-Änderungen werden nicht in deinem Veyrnox.ai-Konto gespeichert. Schalte die Cloud-Synchronisierung ein, um sie zu speichern.",
   "editorSave.draftUnreadable": "Ungespeicherte Änderungen auf diesem Gerät konnten nicht geprüft werden. Neue Änderungen werden weiterhin gespeichert.",
   "projectDocument.creating": "Was erstellst du?",
   "projectDocument.briefHelp": "Halte Idee, Zielgruppe und Richtung fest. Änderungen werden automatisch gespeichert.",

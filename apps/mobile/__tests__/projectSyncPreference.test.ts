@@ -40,6 +40,13 @@ test.each(['', '{', 'null', '{}', JSON.stringify({ owner: B, projectId: P, mode:
     await userDocStorage.set(own(A), raw); resetCacheUser(); await signIn(A);
     expect(await projectSync(P)).toBe('unknown'); expect(await userDocStorage.get(own(A))).toBe(raw);
 });
+test('a choice replaces only the unusable record of the person who makes it', async () => {
+    await userDocStorage.set(own(A), ''); await userDocStorage.set(own(B), JSON.stringify({ owner: B, projectId: P, mode: 'local-only' })); await userDocStorage.set(plain, 'local-only');
+    expect(await projectSync(P)).toBe('unknown');
+    await setProjectSync(P, true); expect(await projectSync(P)).toBe('on');
+    resetCacheUser(); await signIn(B); expect(await projectSync(P)).toBe('off');
+    expect(await userDocStorage.get(plain)).toBe('local-only');
+});
 test('an unusable plain record, a failed read and no account read as unknown', async () => {
     await userDocStorage.set(plain, ''); expect(await projectSync(P)).toBe('unknown');
     await userDocStorage.remove(plain);

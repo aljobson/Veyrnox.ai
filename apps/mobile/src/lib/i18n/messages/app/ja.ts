@@ -5973,6 +5973,8 @@ export default {
   "editorSave.restoreUnknown": "復元が保存されたかまだ確認できません。再試行中…",
   "editorSave.recovered": "変更を復元しました。まだ保存されていません",
   "editorSave.close": "閉じる",
+  "editorSave.onPhone": "この iPhone に保存済み",
+  "projectCloud.unknown": "クラウド同期の設定を読み取れませんでした。エディターの変更は Veyrnox.ai アカウントに保存されていません。保存するにはクラウド同期をオンにしてください。",
   "editorSave.draftUnreadable": "この端末の未保存の変更を確認できませんでした。新しい編集は引き続き保存されます。",
   "projectDocument.creating": "何を作りますか？",
   "projectDocument.briefHelp": "アイデア、対象者、方向性を記録しましょう。変更は自動保存されます。",

@@ -5973,6 +5973,8 @@ export default {
   "editorSave.restoreUnknown": "尚不确定恢复是否已保存。正在重试…",
   "editorSave.recovered": "已恢复更改，尚未保存",
   "editorSave.close": "关闭",
+  "editorSave.onPhone": "已保存在此 iPhone 上",
+  "projectCloud.unknown": "无法读取你的云同步选择。编辑器中的更改未保存到你的 Veyrnox.ai 账户。开启云同步即可保存。",
   "editorSave.draftUnreadable": "无法检查此设备上未保存的更改。新的编辑仍会保存。",
   "projectDocument.creating": "你要创作什么？",
   "projectDocument.briefHelp": "记录创意、受众和方向。更改会自动保存。",

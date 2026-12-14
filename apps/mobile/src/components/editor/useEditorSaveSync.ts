@@ -269,7 +269,7 @@ export function useEditorSaveSync(options: Options) {
                         result = await putPaidDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key, op.expectedCredits);
                     } catch (error) {
                         const status = (error as ApiError).status ?? 500;
-                        if (!ambiguous(status) || op.paidReplayAttempted || !await syncOn()) throw error;
+                        if (!ambiguous(status) || op.paidReplayAttempted || !await syncOn() || !holds(op)) throw error;
                         // One same-key replay remains part of this explicit
                         // action. The server serializes it and cannot debit it
                         // twice; no charge request is ever replayed by a timer.
@@ -608,7 +608,7 @@ export function useEditorSaveSync(options: Options) {
             get restoreUnknown() { return restoreOp?.state === 'ambiguous'; }, get retryAllowed() { return !!restoreOp && canRetry(locks(), restoreOp); },
             get saving() { return !!saving; }, get dirty() { return o().dirtyRef.current; }, get revision() { return o().revisionRef.current; },
             get saveStatus() {
-                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : gate !== 'loading' && choice !== 'on' ? 'Saved on this iPhone' : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
+                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : gate !== 'loading' && choice !== 'on' ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {

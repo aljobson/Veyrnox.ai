@@ -12,5 +12,6 @@ export default {
     'editorSave.restoreUnknown': 'Not sure the restore was saved yet. Trying again…',
     'editorSave.recovered': 'Recovered changes, not saved yet',
     'editorSave.close': 'Close',
+    'editorSave.onPhone': 'Saved on this iPhone',
     'editorSave.draftUnreadable': 'Couldn\'t check this device for unsaved changes. New edits are still saved.',
 } as const;

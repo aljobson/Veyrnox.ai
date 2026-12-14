@@ -6140,6 +6140,8 @@ export default {
   "editorSave.restoreUnknown": "Aún no sabemos si se guardó la restauración. Reintentando…",
   "editorSave.recovered": "Cambios recuperados, aún sin guardar",
   "editorSave.close": "Cerrar",
+  "editorSave.onPhone": "Guardado en este iPhone",
+  "projectCloud.unknown": "No pudimos leer tu opción de sincronización en la nube. Los cambios del editor no se están guardando en tu cuenta de Veyrnox.ai. Activa la sincronización en la nube para guardarlos.",
   "editorSave.draftUnreadable": "No se pudo comprobar si hay cambios sin guardar en este dispositivo. Los cambios nuevos se siguen guardando.",
   "projectDocument.creating": "¿Qué estás creando?",
   "projectDocument.briefHelp": "Describe la idea, el público y la dirección. Tus cambios se guardan automáticamente.",

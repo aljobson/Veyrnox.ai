@@ -5973,6 +5973,8 @@ export default {
   "editorSave.restoreUnknown": "복원이 저장되었는지 아직 확인되지 않았습니다. 다시 시도 중…",
   "editorSave.recovered": "변경 사항을 복구했으며 아직 저장하지 않았습니다",
   "editorSave.close": "닫기",
+  "editorSave.onPhone": "이 iPhone에 저장됨",
+  "projectCloud.unknown": "클라우드 동기화 설정을 읽을 수 없습니다. 편집기 변경 사항이 Veyrnox.ai 계정에 저장되지 않고 있습니다. 저장하려면 클라우드 동기화를 켜세요.",
   "editorSave.draftUnreadable": "이 기기에서 저장되지 않은 변경 사항을 확인할 수 없습니다. 새 편집 내용은 계속 저장됩니다.",
   "projectDocument.creating": "무엇을 만드시나요?",
   "projectDocument.briefHelp": "아이디어, 대상 및 방향을 기록하세요. 변경 내용은 자동으로 저장됩니다.",

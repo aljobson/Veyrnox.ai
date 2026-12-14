@@ -6383,6 +6383,8 @@ export default {
   "editorSave.restoreUnknown": "لم نتأكد من حفظ الاستعادة بعد. نحاول مجددًا…",
   "editorSave.recovered": "تمت استعادة التغييرات ولم تُحفظ بعد",
   "editorSave.close": "إغلاق",
+  "editorSave.onPhone": "محفوظ على هذا الـ iPhone",
+  "projectCloud.unknown": "تعذّرت قراءة اختيارك للمزامنة السحابية. لا تُحفظ تغييرات المحرر في حسابك على Veyrnox.ai. شغّل المزامنة السحابية لحفظها.",
   "editorSave.draftUnreadable": "تعذّر التحقق من وجود تغييرات غير محفوظة على هذا الجهاز. لا تزال التعديلات الجديدة تُحفظ.",
   "projectDocument.creating": "ماذا تنشئ؟",
   "projectDocument.briefHelp": "دوّن الفكرة والجمهور والاتجاه. تُحفظ تغييراتك تلقائيًا.",
