@@ -174,13 +174,15 @@ below; no API role can.
 ### A job waits for staff
 
 1. Open the security list in the admin area and take the account from the alert.
-2. Find its jobs. `cost` is what the supplier may bill, in dollars:
+2. Find its jobs. `cost` is what the supplier may bill, in dollars.
+   `release_key` is new in each list and is used in step 5:
 
 <!-- sql:held-jobs -->
 ```sql
 SELECT w.job_id, w.user_id, r.provider, j.model_id, j.created_at, w.start_at AS unknown_since,
        j.credits, r.estimated_cost_microusd / 1000000.0 AS cost, w.kind,
-       CASE WHEN w.staff_hold_at IS NOT NULL THEN 'held' ELSE 'failed' END AS why
+       CASE WHEN w.staff_hold_at IS NOT NULL THEN 'held' ELSE 'failed' END AS why,
+       gen_random_uuid() AS release_key
   FROM private.unknown_submit_jobs w
   JOIN public.jobs j ON j.id = w.job_id
   LEFT JOIN LATERAL (
@@ -198,11 +200,26 @@ SELECT w.job_id, w.user_id, r.provider, j.model_id, j.created_at, w.start_at AS 
    use the music runbook. The job continues and leaves this list.
 5. **Anything else:** release it, instead of a refund by hand. Give your short work name, not an email address,
    and one of `not_found_at_supplier`, `supplier_confirmed_not_run` or
-   `approved_exception`:
+   `approved_exception`. Copy the job and its `release_key` from the same row
+   of the list, and save the finished command before you run it:
 
+   <!-- sql:release -->
    ```sql
-   SELECT public.release_unknown_submit('<job uuid>', '<work name>', 'not_found_at_supplier');
+   SELECT public.release_unknown_submit('<job uuid>', '<work name>', 'not_found_at_supplier', '<release key>');
    ```
+
+   No answer, or not sure that it arrived: run the same saved command again. It
+   gives the first answer and changes nothing more. `{"ok": true}` can then be
+   an old answer, so always do step 6. Never write `gen_random_uuid()` in the
+   command: each repeat would be a new release. A job that is held again needs a
+   new decision, and a new key from a new list.
+
+   | Answer | What to do |
+   | --- | --- |
+   | `IDEMPOTENCY_CONFLICT` | The key was used with another job, name or reason. Nothing changed. Make a new list and start again at step 3 |
+   | `INVALID_IDEMPOTENCY_KEY` | The key is missing. Nothing changed. Take it from the list |
+   | `NOT_WAITING_FOR_STAFF` or `JOB_NOT_FOUND` | Nothing to release. Make a new list |
+   | `INVALID_STAFF` or `INVALID_REASON` | Nothing changed. Correct the name or the reason; the key is still free |
 
 6. The next run refunds it, normally within two minutes. Check that the job is
    `REFUNDED` with one refund, then close the alert.
@@ -259,7 +276,7 @@ BEGIN
 END $$;
 DROP FUNCTION public.unknown_jobs_status();
 DROP FUNCTION public.settle_unknown_submits();
-DROP FUNCTION public.release_unknown_submit(uuid, text, text);
+DROP FUNCTION public.release_unknown_submit(uuid, text, text, uuid);
 DROP FUNCTION public.prune_unknown_submit_settlements();
 DROP FUNCTION private.settle_one_unknown_submit(uuid, integer, integer);
 DROP VIEW private.unknown_submit_jobs;

@@ -185,7 +185,7 @@ try {
         const statements = [...[...tables, 'private.unknown_submit_jobs'].map((t) => `SELECT * FROM ${t}`),
             ...tables.flatMap((t) => [`DELETE FROM ${t}`, `INSERT INTO ${t} DEFAULT VALUES`, `TRUNCATE ${t}`]),
             'UPDATE public.unknown_submit_policy SET enabled=true', 'UPDATE public.unknown_submit_settlements SET staff_hold_at=NULL',
-            'SELECT public.settle_unknown_submits()', "SELECT public.release_unknown_submit(gen_random_uuid(),'Alex','approved_exception')",
+            'SELECT public.settle_unknown_submits()', "SELECT public.release_unknown_submit(gen_random_uuid(),'Alex','approved_exception',gen_random_uuid())",
             'SELECT public.prune_unknown_submit_settlements()', 'SELECT private.settle_one_unknown_submit(gen_random_uuid(),15,5)'];
         const c = await connect();
         try {
@@ -271,6 +271,8 @@ try {
         const schedules = () => q("SELECT jobname,schedule,command FROM cron.job WHERE jobname ~ 'unknown' ORDER BY 1");
         try {
             await apply(migration); await apply(migration);
+            assert.deepEqual(await q("SELECT pg_get_function_identity_arguments(oid) AS takes FROM pg_proc WHERE proname='release_unknown_submit'"),
+                [{ takes: 'p_job_id uuid, p_staff text, p_reason text, p_idempotency_key uuid' }]);
             const twice = await schedules();
             assert.deepEqual(twice, [
                 { jobname: 'veyrnox-prune-unknown-settlements', schedule: '41 3 * * *', command: 'SELECT public.prune_unknown_submit_settlements();' },

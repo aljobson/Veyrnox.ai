@@ -160,7 +160,9 @@ export const settle = async () => {
     assert.equal(r.ok, true);
     return r;
 };
-export const release = (id, by = 'Alex', reason = 'not_found_at_supplier') => val('SELECT public.release_unknown_submit($1,$2,$3)', [id, by, reason]);
+/** A new key for each call, as staff take it from a new list. Give a key to send the same command again. */
+export const release = (id, by = 'Alex', reason = 'not_found_at_supplier', key = randomUUID()) =>
+    val('SELECT public.release_unknown_submit($1,$2,$3,$4)', [id, by, reason, key]);
 export const status = async () => { const r = await val('SELECT public.unknown_jobs_status()'); return `${r.status} ${r.reason}`; };
 export const job = (id) => one('SELECT state::text,error_code,provider_job_id FROM public.jobs WHERE id=$1', [id]);
 export const record = (id) => one('SELECT * FROM public.unknown_submit_settlements WHERE job_id=$1', [id]);
