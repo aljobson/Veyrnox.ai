@@ -1035,9 +1035,10 @@ public final class VeyrnoxEditorCompositorModule: Module {
           "semantic-mask", "semantic-mask-dynamic", "audio-mix"]])
     }
     AsyncFunction("renderFrame") { (account: String, project: String, owner: String, token: String,
-                                     planJSON: String, sources: [String: String], width: Int, height: Int,
-                                     index: Int, timestampUs: Int64, promise: Promise) in
-      EditorCompositor.render(account, project, owner, token, planJSON, sources, width, height, index, timestampUs, promise: promise)
+                                     planJSON: String, sources: [String: String],
+                                     request: RenderFrameRequest, promise: Promise) in
+      EditorCompositor.render(account, project, owner, token, planJSON, sources, request.width, request.height,
+        request.index, request.timestampUs, promise: promise)
     }
     Function("discardFrames") { (account: String, project: String, owner: String, token: String, uris: [String]) in
       EditorCompositor.discard(account, project, owner, token, uris)

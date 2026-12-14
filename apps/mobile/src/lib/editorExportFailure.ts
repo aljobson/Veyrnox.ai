@@ -8,6 +8,8 @@ export type EditorExportStage = 'sources' | 'sound' | 'start' | 'picture' | 'wri
 const CODES: ReadonlySet<string> = new Set([
     // The phone's general codes.
     'unsupported-platform', 'module-missing', 'invalid-input', 'unsupported-codec', 'corrupt-media', 'busy', 'disk-full', 'write-failed',
+    // The phone refused the call before our own drawing code ran.
+    'native-call-refused',
     // An edit the phone cannot draw.
     'unsupported-frame',
     // A source file which is not ready.

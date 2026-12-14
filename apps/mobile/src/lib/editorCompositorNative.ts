@@ -11,7 +11,7 @@ import { createAudioExportFileDependencies, type EditorAudioExportDependencies }
 type NativeCompositor = {
     capabilities(): Promise<Record<string, unknown>>;
     renderFrame(account: string, project: string, owner: string, token: string, planJSON: string,
-        sources: Readonly<Record<string, string>>, width: number, height: number, index: number, timestampUs: number): Promise<Record<string, unknown>>;
+        sources: Readonly<Record<string, string>>, request: { width: number; height: number; index: number; timestampUs: number }): Promise<Record<string, unknown>>;
     discardFrames(account: string, project: string, owner: string, token: string, uris: readonly string[]): void;
 };
 export type EditorCompositorSourceMap = Readonly<Record<string, string>>;
@@ -42,8 +42,11 @@ export function createNativeEditorCompositor(account: string, project: string, s
             || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw new EditorFrameError('module-missing');
         const planJSON = JSON.stringify(frame.plan);
         if (new TextEncoder().encode(planJSON).length > 256 * 1024) throw new EditorFrameError('invalid-input');
-        const token = id('frame'), raw = await native.renderFrame(account, project, owner, token, planJSON, sources,
-            frame.width, frame.height, frame.index, frame.timestampUs);
+        // The phone answers with a result. A rejected call means that it never reached our own code.
+        const raw = await native.renderFrame(account, project, owner, id('frame'), planJSON, sources,
+            { width: frame.width, height: frame.height, index: frame.index, timestampUs: frame.timestampUs }).catch(() => {
+            throw signal.aborted ? Object.assign(Error('cancelled'), { name: 'AbortError' }) : new EditorFrameError('native-call-refused');
+        });
         if (signal.aborted) {
             if (typeof raw.uri === 'string' && safeSource(raw.uri)) {
                 try { native.discardFrames(account, project, owner, id('late-discard'), [raw.uri]); } catch { /* Native sweep is the final guard. */ }

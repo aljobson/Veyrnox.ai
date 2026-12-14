@@ -1,5 +1,6 @@
 import { createNativeEditorCompositor } from '../src/lib/editorCompositorNative';
 import { CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorCompositorFrame } from '../src/lib/editorLocalExport';
+import { EditorFrameError, editorExportCode, editorExportFailureDetail } from '../src/lib/editorExportFailure';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -14,7 +15,7 @@ test('passes one canonical plan to the native compositor and validates the S9 de
     const module = native(), render = createNativeEditorCompositor('account', 'project', { media: 'file:///documents/source.mp4' }, module);
     await expect(render(frame, new AbortController().signal)).resolves.toMatchObject({ index: 0, width: 640, height: 360, pixelFormat: 'rgba8' });
     expect(module.renderFrame).toHaveBeenCalledWith('account', 'project', expect.stringMatching(/^compositor-/), expect.stringMatching(/^frame-/),
-        expect.stringContaining('"referenceSize"'), { media: 'file:///documents/source.mp4' }, 640, 360, 0, 0);
+        expect.stringContaining('"referenceSize"'), { media: 'file:///documents/source.mp4' }, { width: 640, height: 360, index: 0, timestampUs: 0 });
 });
 
 test('fails closed for missing modules, remote sources and malformed native output', async () => {
@@ -35,6 +36,30 @@ test.each([
     const failure = await createNativeEditorCompositor('account', 'project', {}, module)(frame, new AbortController().signal).catch(error => error);
     expect(failure).toMatchObject({ code, reason: expected });
     expect(String(failure.message)).not.toContain('holiday');
+});
+
+test('a drawing call which the phone refuses outright gives one safe code', async () => {
+    const module = native(); module.renderFrame.mockRejectedValueOnce(Object.assign(Error('refused file:///holiday.mov'), { code: 'ERR_HOLIDAY' }));
+    const failure = await createNativeEditorCompositor('account', 'project', {}, module)(frame, new AbortController().signal).catch(error => error);
+    expect(failure).toBeInstanceOf(EditorFrameError);
+    expect(failure).toMatchObject({ code: 'native-call-refused', message: 'native-call-refused' });
+    expect(editorExportCode(editorExportFailureDetail('picture', failure, 0))).toBe('picture, native-call-refused, frame 0');
+});
+
+test('a drawing call refused after the person cancels stays cancelled', async () => {
+    const controller = new AbortController(), module = native();
+    module.renderFrame.mockImplementationOnce(async () => { controller.abort(); throw Error('refused'); });
+    await expect(createNativeEditorCompositor('account', 'project', {}, module)(frame, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+test('the phone asks for every value of the frame request and keeps its checks', () => {
+    const protocol = readFileSync(resolve(__dirname, '../modules/editor-media/ios/EditorMediaProtocol.swift'), 'utf8');
+    const record = protocol.match(/struct RenderFrameRequest: Record \{\n([\s\S]*?)\n\}/)?.[1].trim().split('\n').map(line => line.trim());
+    expect(record).toEqual(['@Field(.required) var width: Int = 0', '@Field(.required) var height: Int = 0',
+        '@Field(.required) var index: Int = 0', '@Field(.required) var timestampUs: Int64 = 0']);
+    const compositor = readFileSync(resolve(__dirname, '../modules/editor-media/ios/VeyrnoxEditorMediaModule.swift'), 'utf8');
+    for (const check of ['(1...1280).contains(width), (1...1280).contains(height), width * height <= 1280 * 720',
+        '(0..<1800).contains(index), (0...30_000_000).contains(timestampUs)']) expect(compositor).toContain(check);
 });
 
 test('discards a frame which completes after the caller aborts', async () => {

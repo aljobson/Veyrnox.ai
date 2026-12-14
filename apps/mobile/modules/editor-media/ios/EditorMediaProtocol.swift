@@ -88,6 +88,15 @@ struct MotionProcessRequest: Record {
   @Field var toZoom: Double? = nil
 }
 
+/// One value for the bridge: Expo accepts at most ten in one call, the promise included.
+/// Every field is required, because 0 is a valid frame and a valid time.
+struct RenderFrameRequest: Record {
+  @Field(.required) var width: Int = 0
+  @Field(.required) var height: Int = 0
+  @Field(.required) var index: Int = 0
+  @Field(.required) var timestampUs: Int64 = 0
+}
+
 struct FrameRecord: Record {
   @Field var version: Int = 1
   @Field var uri: String = ""
