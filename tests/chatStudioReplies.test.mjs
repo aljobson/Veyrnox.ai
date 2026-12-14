@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hasBlockWithoutCard, hasOwnMedia, parseStudioDrafts, replyRules, replyText } from '../app/veyrnox/_lib/studioSkills.js';
+import { hasBlockWithoutCard, hasOwnMedia, parseStudioDrafts, replyCopy, replyRules, replyText } from '../app/veyrnox/_lib/studioSkills.js';
 import { renderScenario } from './helpers/appI18nRemainder.mjs';
 
 const MODELS = [
@@ -116,6 +116,63 @@ test('the card list obeys the same rules on the screen', async () => {
   assert.ok(own.includes(messages['app.chat.drafts.noCard']) && /href="[^"]*\/app\/create"/.test(own) && !own.includes('Picture One'));
   const screen = readFileSync(new URL('../app/veyrnox/_components/chat/ChatWorkspace.js', import.meta.url), 'utf8');
   for (const part of ['StudioDraftCards', 'ReplyBody', 'Footer']) assert.match(screen, new RegExp(`<${part} [^\\n]*rules=\\{rulesOf\\(m\\)\\}`), `${part}: the cards, the words and Copy agree`);
+});
+
+test('a draft over the limit of six keeps its prompt in the words and in Copy, with and without a skill', () => {
+  const shot = (n) => `Shot ${n}.\n\n${fenced({ model: 'picture-one', prompt: `place ${n}` })}`;
+  const numbers = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  for (const count of [7, 8, 12]) {
+    const text = `${numbers(1, count).map(shot).join('\n\n')}\n\nBye.`;
+    const skill = read(text, {});
+    assert.deepEqual([skill.cards.length, skill.line], [6, true]);
+    assert.equal(skill.words, [...numbers(1, count).flatMap((n) => (n > 6 ? [`Shot ${n}.`, `place ${n}`] : [`Shot ${n}.`])), 'Bye.'].join('\n\n'));
+    assert.equal(replyCopy(text, MODELS, {}), [...numbers(1, count).flatMap((n) => [`Shot ${n}.`, `place ${n}`]), 'Bye.'].join('\n\n'));
+    const plain = read(text, STRICT);
+    assert.deepEqual([plain.cards.length, plain.line], [6, true]);
+    assert.equal(plain.words, ['Shot 1.', ...numbers(7, count).map((n) => `place ${n}`)].join('\n\n'));
+    assert.equal(replyCopy(text, MODELS, STRICT), ['Shot 1.', ...numbers(1, count).map((n) => `place ${n}`)].join('\n\n'));
+  }
+  // A block that gets no card does not use up one of the six.
+  const mixed = [fenced({ model: 'gone', prompt: 'place 0' }), ...numbers(1, 7).map((n) => fenced({ model: 'picture-one', prompt: `place ${n}` }))].join('\n');
+  assert.equal(read(mixed, {}).words, 'place 0\n\nplace 7');
+});
+
+test('Copy gives the words and the full prompt of every card, in the order of the reply', () => {
+  const long = `${'A slow walk through the old harbour, "quiet" and wide. '.repeat(40)}\n\nLast line of the prompt.`;
+  const one = `Here it is.\n\n${fenced({ model: 'video-one', prompt: long, aspect: '9:16' })}`;
+  for (const rules of [{}, STRICT]) {
+    assert.equal(replyCopy(one, MODELS, rules), `Here it is.\n\n${long}`);
+    assert.equal(replyCopy(fenced({ model: 'picture-one', prompt: long }), MODELS, rules), long, 'only a card');
+    assert.equal(replyCopy('Just words.', MODELS, rules), 'Just words.');
+    assert.equal(replyCopy(fenced({ model: 'picture-one' }), MODELS, rules), '', 'the screen then says that there is no text');
+    assert.equal(replyCopy(undefined, MODELS, rules), '');
+  }
+  // A storyboard of a skill: every caption and every prompt of the reply as it came, in the same order. Only the marks of the blocks are gone.
+  const storyboard = `Plan.\n\n1. Wide\n${fenced({ model: 'picture-one', prompt: 'first "wide" shot' })}\n2. Close\n${fenced({ model: 'gone', prompt: 'second shot' })}\n\`\`\`js\nlet a;\n\`\`\`\n3. End\n${fenced({ model: 'video-one', prompt: 'third shot' })}\nSame light.`;
+  const parts = ['Plan.', '1. Wide', 'first "wide" shot', '2. Close', 'second shot', '```js\nlet a;\n```', '3. End', 'third shot', 'Same light.'];
+  assert.deepEqual(replyCopy(storyboard, MODELS, {}).split(/\n\n|\n(?=3\. )/), ['Plan.', ...parts.slice(1)]);
+  assert.equal(replyCopy(BARE, MODELS, STRICT), 'a paper boat on a pond');
+  assert.equal(replyCopy(NOTED, MODELS, STRICT), 'Here is a draft for you.\n\na yellow kite', 'nothing after the block');
+  // After a file of the person's own a prompt without a card leaves that file out, so it is not offered here either.
+  assert.equal(replyCopy(NOTED, MODELS, OWN), 'Here is a draft for you.');
+  assert.equal(replyCopy(fenced({ model: 'speech-one', prompt: 'Good morning.' }), MODELS, OWN), 'Good morning.');
+});
+
+test('code fences are read in linear time, and an ordinary block reads the same', () => {
+  const started = performance.now();
+  const wide = ' '.repeat(40000);
+  for (const line of [`${'\n'.repeat(800)}\`\`\`${' '.repeat(800)}`, `\`\`\`${wide}`, `${wide}\`\`\`js${wide}`]) {
+    for (const finished of [true, false]) replyText(`${line}!\nstudio {"a":1}`, MODELS, finished, STRICT);
+  }
+  assert.ok(performance.now() - started < 3000);
+  // Inside a code block the same words are only code, however its fences are written. After the block ends they are a Studio block again.
+  const bare = `studio ${JSON.stringify({ model: MODELS[0].id, prompt: 'a fox' })}`;
+  for (const [open, close] of [['```', '```'], ['```js', '```'], ['  ``` json  ', '\t``` '], ['```c++\r', '```\r'], ['\n\n```', '```\n\n']]) {
+    const code = `Look:\n${open}\n${bare}\n${close}`;
+    assert.equal(parseStudioDrafts(code, MODELS, STRICT).length, 0, JSON.stringify(open));
+    assert.equal(replyText(code, MODELS, true, STRICT), code, JSON.stringify(open));
+    assert.equal(parseStudioDrafts(`${code}\n${bare}`, MODELS, STRICT).length, 1, JSON.stringify(open));
+  }
 });
 
 test('very long text without an end is read quickly', () => {

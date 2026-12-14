@@ -63,6 +63,8 @@ Seven Film assistants now follow setup, studio-init, film-breakdown, reference-b
 - **Cost**: no price change. The text shares the 1,000 tokens already priced for the chat's instructions. When they leave no room, one short line is
   used instead, and `scripts/test-chat-prices-margin.mjs` proves that the 50% floor holds with all the platform's own text on top.
 - **Where it is left out**: a chat with a chosen skill, Deep research, and the two lyric hand-offs from Music Studio, which have their own formats.
+- **Only for a client that shows the cards**: the models and the block are named only when the request says `studio_cards: true`, as the website does;
+  any other client, such as an older phone app, gets the text that points to Create.
 - **Only what is listed**: the text tells the model to use only the listed ids, names each kind that has no open model, and for those asks for no block and
   a sentence that sends the person to Create. It names "1:1" for a square picture.
 - **Words only**: the listed models work from words only. When this message or an earlier one in the chat has a photo, video or sound of the person's
@@ -84,5 +86,8 @@ Seven Film assistants now follow setup, studio-init, film-breakdown, reference-b
   as plain text and nothing else of it. With a file of the person's own in the chat the prompt is not shown. Under it, one fixed line says that no card
   could be made and links to Create. The line waits while the reply arrives and while the list of models loads, and does not show when an
   Oddling chat is blocked.
+- **At most six cards in a reply**, as before. A block over that limit counts as a block with no card, so its prompt shows as text.
+- **The whole prompt is on the card**, wrapped over as many lines as it needs. Copy under the reply gives the words of the reply and the full prompt of every
+  card, in the order of the reply, as plain text without the block's marks, model id or format.
 - **On screen**: the website shows the card without the raw block, also while the reply is arriving. Decision points 2 and 3 are unchanged: the app
   checks the block again, the price is the catalog's, and nothing starts or is charged before the person confirms in Create.

@@ -296,7 +296,8 @@ const FENCE = /```studio[ \t]*\r?\n([\s\S]*?)```/g;
 const OPENING = /(?:^|\n)```s(?:t(?:u(?:di?)?)?)?$/;
 // One to three backticks alone on the last line: while a reply arrives nobody can tell yet whether they open a Studio block.
 const LONE_MARKS = /(?:^|\n)[ \t]*`{1,3}$/;
-const CODE_FENCE = /^\s*```\s*[A-Za-z0-9_+.-]{0,20}\s*$/gm; // the same line that starts or ends a code block in lib/chatMarkdown.js
+// The same line that starts or ends a code block in lib/chatMarkdown.js, kept to that one line and read in linear time.
+const CODE_FENCE = /^[ \t]*```[ \t]*(?:[A-Za-z0-9_+.-]{1,20}[ \t]*)?\r?$/gm;
 // The same block without its backticks: the word alone at the start of a line, then one JSON object. Its beginning may still be arriving.
 const BARE = /^ {0,3}studio\s*(?=\{)/gm;
 const BARE_OPENING = /(?:^|\n) {0,3}(?:st?|stud?|studi|studio\s*)$/;
@@ -344,8 +345,16 @@ const catalogOf = (models) => new Map(draftable(models).map((m) => [m.id, m]));
 export function parseStudioDrafts(text, models, rules = {}) {
   if (typeof text !== 'string' || !text.includes('studio')) return [];
   if (rules.strict) return offerBlocks(text, models, rules).flatMap(({ draft }) => (draft ? [draft] : []));
+  return cardsIn(text, models).map(({ draft }) => draft);
+}
+
+/** The drafts of a skill's reply that get a card, each with the place of its block: the first six that pass the checks. */
+function cardsIn(text, models) {
   const byId = catalogOf(models);
-  return [...text.matchAll(FENCE)].map(([, body]) => draftOf(body, byId)).filter(Boolean).slice(0, MAX_DRAFTS);
+  return [...text.matchAll(FENCE)].flatMap((match) => {
+    const draft = draftOf(match[1], byId);
+    return draft ? [{ index: match.index, draft }] : [];
+  }).slice(0, MAX_DRAFTS);
 }
 
 const ESCAPES = { n: '\n', t: '\t', r: '' };
@@ -366,13 +375,14 @@ function wordsIn(body) {
  * The words of a reply without its Studio blocks: the card under the reply stands for them (the phone's `withoutDrafts`). Only the
  * place of a removed block is tidied; all other text, code blocks included, stays exactly as written. A block that is cut or broken
  * can have no card, so once the reply is finished its words are shown in its place. With `models`, the same goes for the prompt of a
- * whole block that gets no card, for example because its model is not for sale.
+ * whole block that gets no card, because its model is not for sale, it is one too many, or for any other reason.
  */
 export function withoutStudioBlocks(text, finished = false, models = null) {
   if (typeof text !== 'string') return '';
   if (!text.includes('```s') && (finished || !LONE_MARKS.test(text))) return text;
   let out = '';
   let from = 0;
+  const cards = new Set(finished && models ? cardsIn(text, models).map(({ index }) => index) : []);
   const add = (part) => { if (part.trim()) out = out ? `${out.trimEnd()}\n\n${part}` : part; };
   const literal = (part) => { if (from) add(part.replace(/^[ \t]*(?=\S)|^(?:[ \t]*\r?\n)+/, '')); else out = part; };
   const remove = (start, end, words) => {
@@ -384,7 +394,7 @@ export function withoutStudioBlocks(text, finished = false, models = null) {
   for (const match of text.matchAll(BLOCK)) {
     const end = match.index + match[0].length;
     const cut = end === text.length && !match[0].slice('```studio'.length).endsWith('```');
-    remove(match.index, end, !finished ? '' : cut || !draftIn(match[1]) ? wordsIn(match[1]) : models ? promptWithoutCard(match, models) : '');
+    remove(match.index, end, !finished ? '' : cut || !draftIn(match[1]) ? wordsIn(match[1]) : models && !cards.has(match.index) ? promptIn(match[1]) : '');
   }
   const rest = text.slice(from);
   const opening = OPENING.exec(rest) || (finished ? null : arrivingMarks(rest));
@@ -392,12 +402,6 @@ export function withoutStudioBlocks(text, finished = false, models = null) {
   if (!from) return text;
   literal(text.slice(from));
   return out;
-}
-
-/** The prompt of one whole block when it gets no card, else nothing. The added line ends a block that another code block ended. */
-function promptWithoutCard([block, body], models) {
-  const prompt = draftIn(body)?.prompt;
-  return typeof prompt === 'string' && !parseStudioDrafts(`${block}\n\`\`\``, models).length ? prompt.trim() : '';
 }
 
 /**
@@ -416,6 +420,18 @@ export const hasNoSkill = (instructions) => typeof instructions === 'string' && 
 /** What the reply shows as text. In a finished reply a block with no card, such as one whose model is closed, shows its prompt. */
 export function replyText(text, models, finished, rules = {}) {
   return rules.strict ? offerText(text, models, finished, rules) : withoutStudioBlocks(text, finished, models);
+}
+
+/**
+ * What Copy gives for a finished reply: the words that show, and the full prompt of every card, in the order of the reply. With no list of
+ * models no block has a card, so each prompt stands in the place of its own block.
+ */
+export function replyCopy(text, models, rules = {}) {
+  if (!rules.strict) return withoutStudioBlocks(text, true, []);
+  if (typeof text !== 'string') return '';
+  const prompts = offerBlocks(text, models, rules).map(({ body, draft }) => draft?.prompt ?? (rules.ownMedia ? '' : promptIn(body)));
+  const shown = prompts.filter(Boolean);
+  return shown.length ? [wordsBefore(text, true), ...shown].filter((part) => part.trim()).join('\n\n') : wordsBefore(text, true);
 }
 
 /**

@@ -87,7 +87,11 @@ test('the text: short enough for its place, no price, songs go to Music Studio, 
         assert.match(text, /own photo, video or sound[^.]*give no block/);
     }
     assert.ok(!studioOfferInstruction([]).includes('```'), 'with no open model there is no block to write');
-    assert.ok(estimateTokens(STUDIO_OFFER_SHORT) <= 50);
+    // The short form is on top of the priced input, so it stays small. It speaks to the person in whole sentences, as the full form does.
+    assert.ok(estimateTokens(STUDIO_OFFER_SHORT) <= 70, `${estimateTokens(STUDIO_OFFER_SHORT)} tokens`);
+    assert.doesNotMatch(STUDIO_OFFER_SHORT, /point to Create|```/i);
+    assert.match(STUDIO_OFFER_SHORT, /they can make it in Create, or a song in Music Studio\./);
+    assert.match(STUDIO_OFFER_SHORT, /"Open Create and add your photo there\." in their language/);
 });
 
 test('the text names only listed ids, each kind that has no open model, the square shape, and a whole sentence for the person', () => {
@@ -108,7 +112,7 @@ test('the text names only listed ids, each kind that has no open model, the squa
     }
 });
 
-const turn = (over = {}) => ({ text: 'make a picture of a fox', options: {}, ...over });
+const turn = (over = {}) => ({ text: 'make a picture of a fox', options: {}, studioCards: true, ...over });
 const reading = (models = [{ id: 'nano-banana', kind: 'image' }]) => { const f = async () => { f.n += 1; return models; }; f.n = 0; return f; };
 
 test('turns that already have their own format get no offer and cost no read', async () => {
@@ -155,6 +159,22 @@ test('with a file of the person\'s own, now or earlier, no model is named and no
     assert.match(await offer({ earlierMedia: async () => false }), /nano-banana\|image/);
     assert.equal(await offer({ earlierMedia: async () => null }), studioOfferInstruction([]), 'not known: no model is offered');
     assert.equal(await offer({ systemPrompt: 'x ```studio y', attached: true }), '', 'a chosen skill keeps its own text');
+});
+
+test('a client that does not say it can show the cards gets no model and no block, and costs no read', async () => {
+    for (const studioCards of [undefined, false, 'true', 1]) {
+        for (const options of [{}, { agent_mode: 'confirm' }]) {
+            const models = reading(); const earlier = reading(false);
+            const text = await studioOfferFor({ turn: turn({ studioCards, options }), systemPrompt: 'Be brief.', history: [], read: models, earlierMedia: earlier });
+            assert.equal(text, studioOfferInstruction([], { ownMedia: true }), String(studioCards));
+            assert.doesNotMatch(text, /```|nano-banana|\|image|block/);
+            assert.match(text, /they can make it in Create\./); assert.match(text, /"Open Create and add your photo there\."/);
+            assert.ok(estimateTokens(text) <= 250);
+            assert.deepEqual([models.n, earlier.n], [0, 0], 'nothing is read');
+        }
+        assert.equal(await studioOfferFor({ turn: turn({ studioCards }), systemPrompt: 'x ```studio y', history: [], read: reading() }), '', 'a chosen skill keeps its own text');
+        assert.equal(await studioOfferFor({ turn: turn({ studioCards }), systemPrompt: 'x'.repeat(3900), history: [], read: reading() }), STUDIO_OFFER_SHORT);
+    }
 });
 
 test('an earlier file is found with one small read of this chat only, and a read that fails is "not known"', async () => {
