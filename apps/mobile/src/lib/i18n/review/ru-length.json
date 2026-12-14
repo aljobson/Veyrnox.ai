@@ -4620,6 +4620,24 @@
     "ratio": 1.82
   },
   {
+    "id": "beatExport.nextFile",
+    "english": "Share next file",
+    "translation": "Поделиться следующим файлом",
+    "ratio": 1.8
+  },
+  {
+    "id": "beatExport.shareAgain",
+    "english": "Share last file again",
+    "translation": "Поделиться последним файлом ещё раз",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatExport.stop",
+    "english": "Stop export",
+    "translation": "Остановить экспорт",
+    "ratio": 1.64
+  },
+  {
     "id": "beatExport.save",
     "english": "Save to Music",
     "translation": "Сохранить в музыкальную библиотеку",

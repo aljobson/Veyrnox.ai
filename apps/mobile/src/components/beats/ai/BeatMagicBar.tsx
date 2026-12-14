@@ -14,7 +14,7 @@ export function BeatMagicBar({ doc, client, owner, current, off, disabled = fals
     const layersStore = useMemo(() => magicLayers(), []);
     const request = useMemo(() => new ReceiptRequest<MagicPending>({ owner, beatId: doc.id, client, current, off, storage: magicPendingStore(),
         async finish(row, status) {
-            if (['failed', 'refunded'].includes(status.state)) return { noticeKey: 'beatAi.failed' };
+            if (['failed', 'refunded'].includes(status.state)) return { noticeKey: `beatAi.${status.state}` };
             return { keep: { ...row, terminal: status.state, candidates: status.candidates ?? [] }, noticeKey: 'beatAi.results' };
         },
     }), [owner, doc.id, client, current, off]);
@@ -83,7 +83,7 @@ export function BeatMagicBar({ doc, client, owner, current, off, disabled = fals
 function ReactCandidate({ candidate, disabled, onAdd }: { candidate: Candidate; disabled: boolean; onAdd(): void }) {
     const ready = ['ready', 'stored', 'succeeded'].includes(candidate.state.toLowerCase());
     return <>
-        <Text>{t('beatAi.candidate', { label: candidate.ordinal === 1 ? 'A' : 'B', state: t(ready ? 'beatAi.ready' : ['failed', 'refunded'].includes(candidate.state) ? 'beatAi.failed' : 'beatAi.waiting') })}</Text>
+        <Text>{t('beatAi.candidate', { label: candidate.ordinal === 1 ? 'A' : 'B', state: t(ready ? 'beatAi.ready' : ['failed', 'refunded'].includes(candidate.state) ? `beatAi.${candidate.state}` : 'beatAi.waiting') })}</Text>
         <Button label={t('beatAi.add', { label: candidate.ordinal === 1 ? 'A' : 'B' })} disabled={disabled || !ready || !uuid(candidate.song_id) || !uuid(candidate.job_id)} onPress={onAdd} />
     </>;
 }

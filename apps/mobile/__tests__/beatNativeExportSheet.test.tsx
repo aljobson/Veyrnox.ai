@@ -25,7 +25,7 @@ const disabled = (label: string) => { const b = button(label); return b.props.di
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks();
     mockReset.mockImplementation(() => { mockState.saved = null; mockState.message = ''; mockState.state = 'ready'; });
-    mockState = { state: 'ready', probe: 'on', message: '', busy: false, saved: null, percent: 0, offline: false, run: mockRun, retryProbe: mockProbe, resetSaved: mockReset };
+    mockState = { state: 'ready', probe: 'on', message: '', busy: false, saved: null, percent: 0, offline: false, run: mockRun, canShareAgain: () => false, retryProbe: mockProbe, resetSaved: mockReset };
 });
 afterEach(async () => { await act(async () => root.unmount()); });
 test('song controls expose names/roles, disable cycle with hint, and preserve default stereo mix options', async () => {
