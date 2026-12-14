@@ -6,6 +6,30 @@
  */
 export type TimedPiece = { samples: Float32Array; startFrame: number };
 
+/** The reader's note on a run of samples: where it lies in the piece, and its time in the file. */
+export type TimedSegment = { offsetFrames: number; timestampUs: number; frames: number };
+
+/** A buffer may lie this far from its neighbour (20 ms) before it counts as a gap: times are rounded to whole packets. */
+const GAP = 960;
+
+/**
+ * A piece cut where its sound is interrupted, each part at its own time. `startSec` is where the sound starts in the file.
+ * Buffers that follow each other stay one part, so that rounded times never shift the sound inside it.
+ */
+export function timedParts(samples: Float32Array, segments: readonly TimedSegment[], startSec: number, sampleRate: number): TimedPiece[] {
+    const parts: TimedPiece[] = [];
+    let first = 0, startFrame = 0;
+    const close = (offset: number) => { if (offset > first) parts.push({ samples: samples.subarray(first, offset), startFrame }); };
+    for (const segment of segments) {
+        const reported = Math.round((segment.timestampUs / 1_000_000 - startSec) * sampleRate);
+        if (segment.offsetFrames && Math.abs(reported - (startFrame + segment.offsetFrames - first)) <= GAP) continue;
+        close(segment.offsetFrames);
+        first = segment.offsetFrames; startFrame = reported;
+    }
+    close(samples.length);
+    return parts;
+}
+
 /** Not trusted at both ends of a piece: one packet plus the delay of the decoder and the sample-rate change. */
 const EDGE = 2400;
 /** How far a piece may lie from its reported time. */

@@ -118,3 +118,93 @@ test('a file that gives only silence is not added', async () => {
     await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_invalid');
     expect(mockRows).toHaveLength(0);
 });
+
+/**
+ * A file whose sound does not fill it. `spans` are the parts with sound, in seconds of the file. Like the real reader it
+ * gives small buffers with their own time in the file, leaves out what has no sound, and gives silence when a whole range
+ * has none. `info` is what the file says about its sound track.
+ */
+function timedReader(spans: [number, number][], info: { start: number; length: number }, fileSeconds: number, loop = TONE) {
+    const BUFFER = 8192;
+    const { decodePcm } = reader(fileSeconds, none);
+    let pieces = 0;
+    (mockNative as { inspect: unknown }).inspect = async () => ({ ok: true, duration: fileSeconds, hasVideo: false, hasAudio: true, audioCodec: 'mp4a',
+        audioStartUs: Math.round(info.start * 1e6), audioDurationUs: Math.round(info.length * 1e6) });
+    decodePcm.mockImplementation(async (_account, _project, _owner, _token, raw) => {
+        const request = raw as { fromSeconds: number; toSeconds: number }, parts: [number, number][] = [];
+        for (const span of spans) {
+            const from = Math.round(Math.max(span[0], request.fromSeconds) * RATE), to = Math.round(Math.min(span[1], request.toSeconds) * RATE);
+            for (let start = from; start < to; start += BUFFER) parts.push([start, Math.min(BUFFER, to - start)]);
+        }
+        const empty = !parts.length;
+        if (empty) parts.push([Math.round(request.fromSeconds * RATE), Math.round((request.toSeconds - request.fromSeconds) * RATE)]);
+        const frames = parts.reduce((sum, [, count]) => sum + count, 0), samples = new Float32Array(frames);
+        let offset = 0;
+        const segments = parts.map(([start, count]) => {
+            if (!empty) for (let index = 0; index < count; index++) samples[offset + index] = at(loop, start + index);
+            const segment = { offsetFrames: offset, timestampUs: Math.round(start / RATE * 1e6), frames: count };
+            offset += count;
+            return segment;
+        });
+        const artifactId = `timed-${++pieces}`, uri = `file:///cache/${artifactId}.f32`;
+        mockDisk.set(uri, new Uint8Array(samples.buffer));
+        return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+    });
+    return { decodePcm };
+}
+/** The take must be the file from `start` on, with silence only where `spans` has no sound. */
+function follows(samples: Float32Array, start: number, spans: [number, number][], loop = TONE) {
+    const origin = Math.round(start * RATE);
+    let most = 0;
+    for (let frame = 0; frame < samples.length; frame++) {
+        const time = (frame + origin) / RATE;
+        // Half a millisecond beside the edge of a part is not judged: buffer times are whole microseconds.
+        if (spans.some(span => Math.abs(time - span[0]) < 0.0005 || Math.abs(time - span[1]) < 0.0005)) continue;
+        const wanted = spans.some(([from, to]) => time >= from && time < to) ? at(loop, frame + origin) : 0;
+        most = Math.max(most, Math.abs(samples[frame] - wanted));
+    }
+    return most;
+}
+
+describe('sound that does not start with the file', () => {
+    test.each<[string, { start: number; length: number }, number, number]>([
+        ['the file gives the late start', { start: 5, length: 20 }, 5, 20],
+        ['the file counts the empty part as sound', { start: 0, length: 25 }, 5, 20],
+        ['a longer sound that needs several pieces', { start: 5, length: 70 }, 5, 70],
+        ['the empty part is longer than one piece', { start: 0, length: 60 }, 40, 20],
+    ])('%s: no silence in front and no lost end', async (_name, info, start, length) => {
+        const spans: [number, number][] = [[start, start + length]];
+        timedReader(spans, info, start + length);
+        const result = await pickDeviceAudio(song);
+        expect(result).toMatchObject({ cut: false, asset: { durationSec: length } });
+        expect(follows(mockRows[0].samples, start, spans)).toBeLessThan(0.002);
+    });
+
+    test.each([[600, false], [601, true]])('the limit counts %s seconds of sound, not the empty part', async (length, cut) => {
+        timedReader([[5, 5 + length]], { start: 0, length: 5 + length }, 5 + length);
+        expect(await pickDeviceAudio(song)).toMatchObject({ cut, asset: { durationSec: 600 } });
+        expect(follows(mockRows[0].samples, 5, [[5, 5 + length]])).toBeLessThan(0.002);
+    });
+});
+
+describe('a gap in the sound keeps its place and length', () => {
+    test.each<[string, [number, number][], number]>([
+        ['inside a piece', [[0, 6], [9, 20]], 20],
+        ['inside a later piece', [[0, 33], [35, 65]], 65],
+        ['where two pieces meet', [[0, 28.4], [28.7, 65]], 65],
+        ['longer than a piece', [[0, 10], [75, 90]], 90],
+    ])('%s', async (_name, spans, length) => {
+        timedReader(spans, { start: 0, length }, length);
+        await pickDeviceAudio(song);
+        expect(mockRows[0].samples).toHaveLength(length * RATE);
+        expect(follows(mockRows[0].samples, 0, spans)).toBeLessThan(0.002);
+    });
+});
+
+test.each([['from the start', 0], ['after a small encoder delay', 0.044]])('sound %s is read as before', async (_name, start) => {
+    const { decodePcm } = timedReader([[start, 65]], { start: 0, length: 65 }, 65);
+    await pickDeviceAudio(song);
+    expect(decodePcm.mock.calls.map(call => call[4])).toMatchObject([[0, 29], [28, 57], [56, 65]].map(([fromSeconds, toSeconds]) => ({ fromSeconds, toSeconds })));
+    expect(mockRows[0].samples).toHaveLength(65 * RATE);
+    expect(follows(mockRows[0].samples, 0, [[start, 65]])).toBeLessThan(0.002);
+});
