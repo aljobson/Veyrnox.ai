@@ -6537,6 +6537,8 @@ export default {
     "editorAi.summary": "{steps} pasos · Clips: {before} → {after}",
     "editorAi.notCharged": "No se te ha cobrado",
     "editorAi.stale": "La línea de tiempo ha cambiado. Vuelve a solicitarlo.",
+    "editorAi.noTitleSpace": "No hay espacio libre para «{title}». Cambia la posición o el momento.",
+    "editorAi.titlePosition": "«{title}» al {percent} % desde arriba · fotograma {frame}",
     "editorAi.unusable": "Este plan no se puede aplicar. Prueba otra descripción.",
     "editorAi.instructionRequired": "Describe la edición con 1–500 caracteres.",
     "editorAi.unavailable": "La edición con IA no está disponible.",

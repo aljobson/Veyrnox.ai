@@ -1,3 +1,8 @@
+import { checkPlan } from '../src/lib/editorAgentPlan';
+import { emptyTimeline } from '../src/lib/nativeEditorModel';
+import { bestCutCaptions } from '../src/lib/bestCutCaptions';
+import type { BestCutPlan } from '../src/lib/bestCutPlan';
+
 import { placeTitle, TITLE_FRAMES } from '../src/lib/editorTitlePlacement';
 import { mediaFrames } from '../src/lib/editorOverlay';
 
@@ -20,4 +25,37 @@ test('a clip shorter than the title gets a title as long as the clip', () => {
 test('the end a title must respect counts audio too, so a title never lengthens an audio-only project', () => {
     const end = mediaFrames({ video: [], audio: [{ start: 0, len: 120 } as never] });
     expect(placeTitle(500, end, 120)).toEqual({ start: 30, len: TITLE_FRAMES });
+});
+
+const title = { op: 'addText', text: 'Title', start: 0, len: 30 };
+test.each(['9:16','16:9'] as const)('reserves the full span on %s across visible locked tracks', aspect => {
+    const doc = emptyTimeline();
+    doc.aspect = aspect;
+    doc.tracks.push({ id:'text-1', kind:'text', name:'Captions', locked:true, muted:false, hidden:false });
+    doc.text.push({ id:'t1', trackId:'text-1', start:29, len:2, text:'tail', x:.5, y:.85, size:6 });
+    doc.seq = 1;
+    const original = JSON.stringify(doc);
+    const result = checkPlan(doc, { commands:[title, title] });
+    expect(result.next?.text.map(c => c.y)).toEqual([.85,.2,.5]);
+    expect(result.placements?.[0].frame).toEqual(29);
+    expect(checkPlan(doc, { commands:[title,title,title] }).next).toBeUndefined();
+    expect(JSON.stringify(doc)).toEqual(original);
+    doc.text[0].start = 30;
+    expect(checkPlan(doc, {commands:[title]}).next?.text[1].y).toBe(.85);
+});
+
+test('new captions keep a gap, group equal starts and hand shared frames to the incoming word', () => {
+    const plan: BestCutPlan = { fps:30, ranges:[{from:0,to:90,mediaId:'m',start:0,label:''}],
+        removedPauses:0, removedRetakes:0, removedRepeats:0, matchedLines:0, missingLines:[],
+        droppedClips:0, warnings:[], warningDetails:[] };
+    const chunks = [{start:.17,end:.41,text:'Welcome'}, {start:.41,end:.7,text:'to'},
+        {start:.8,end:.82,text:'my'}, {start:.82,end:1,text:'channel'}];
+    const result = bestCutCaptions(plan,[{mediaId:'m',analysis:{version:1,provider:'fal-scribe-v2',duration:3,
+        assetId:'m',language:'en',transcript:'Welcome to my channel',chunks}}],'text-0',0);
+    expect(result.items.map(c => [c.text,c.start,c.start+c.len])).toEqual([['Welcome',5,12],['to',12,21],['my channel',24,30]]);
+    expect(result.omitted).toBe(false);
+    const rounded = bestCutCaptions(plan,[{mediaId:'m',analysis:{version:1,provider:'fal-scribe-v2',duration:3,
+        assetId:'m',language:'en',transcript:'A B',chunks:[{start:1,end:1,text:'A'},{start:1.2,end:1.4,text:'B'}]}}],'text-0',0);
+    expect(rounded.omitted).toBe(true);
+    expect(rounded.items.map(c => c.text)).toEqual(['B']);
 });

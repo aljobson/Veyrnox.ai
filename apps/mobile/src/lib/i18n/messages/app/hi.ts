@@ -6452,6 +6452,8 @@ export default {
     "editorAi.summary": "{steps} चरण · क्लिप: {before} → {after}",
     "editorAi.notCharged": "आपसे शुल्क नहीं लिया गया",
     "editorAi.stale": "टाइमलाइन बदल गई है। फिर से अनुरोध करें।",
+    "editorAi.noTitleSpace": "“{title}” के लिए जगह नहीं है। स्थान या समय बदलें।",
+    "editorAi.titlePosition": "“{title}” ऊपर से {percent}% पर · फ़्रेम {frame}",
     "editorAi.unusable": "यह योजना लागू नहीं हो सकती। कोई दूसरा वर्णन आज़माएँ।",
     "editorAi.instructionRequired": "संपादन का वर्णन 1–500 अक्षरों में करें।",
     "editorAi.unavailable": "AI संपादन उपलब्ध नहीं है।",

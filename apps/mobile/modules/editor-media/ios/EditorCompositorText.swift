@@ -81,14 +81,29 @@ extension EditorCompositor {
       lines.append((line, min(natural, maxWidth), min(1, maxWidth / natural))); offset += length + 1
     }
     let y0 = -CGFloat(max(0, lines.count - 1)) * lineHeight / 2
-    let widest = lines.map(\.1).max() ?? 0
-    let shadowPad = CGFloat(number(style["shadowOpacity"]) ?? 0) > 0
-      ? CGFloat(number(style["shadowBlur"]) ?? 0) * CGFloat(height) / 240 : 0
-    let revealBounds = CGRect(x: -widest / 2 - shadowPad, y: y0 - lineHeight / 2 - shadowPad,
-      width: widest + shadowPad * 2, height: CGFloat(lines.count) * lineHeight + shadowPad * 2)
+    // Distinguish baseline spacing from the space needed to paint a line.
+    // UIKit draws each independent line at its natural height, with the same
+    // anchor for all words of a given style (including descenders).
+    let halo = size * CGFloat(abs(strokeWidth)) / 100 + 2
+    let padX = halo + abs(shadow.shadowOffset.width) + 3 * shadow.shadowBlurRadius
+    let padY = halo + abs(shadow.shadowOffset.height) + 3 * shadow.shadowBlurRadius
+    let alignment = style["align"] as? String ?? "center"
+    var revealBounds = CGRect.null
+    for (index, entry) in lines.enumerated() {
+      let (line, drawnWidth, squeeze) = entry
+      let left = alignment == "left" ? 0 : alignment == "right" ? -drawnWidth : -drawnWidth / 2
+      let top = y0 + CGFloat(index) * lineHeight - lineHeight / 2
+      let ink = line.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
+        options: [.usesLineFragmentOrigin, .usesFontLeading, .usesDeviceMetrics], context: nil)
+      let typographic = line.size()
+      let box = ink.union(CGRect(origin: .zero, size: typographic))
+      let painted = CGRect(x: left + box.minX * squeeze, y: top + box.minY,
+                           width: box.width * squeeze, height: box.height)
+      revealBounds = revealBounds.union(painted.insetBy(dx: -padX, dy: -padY))
+    }
     if let reveal = layer["reveal"] as? [String: Any] { clipReveal(reveal, rect: revealBounds, context: context) }
     UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
-    let alignment = style["align"] as? String ?? "center", backgroundOpacity = CGFloat(number(style["backgroundOpacity"]) ?? 0)
+    let backgroundOpacity = CGFloat(number(style["backgroundOpacity"]) ?? 0)
     for (index, entry) in lines.enumerated() {
       let (line, drawnWidth, squeeze) = entry, lineY = y0 + CGFloat(index) * lineHeight
       let left = alignment == "left" ? 0 : alignment == "right" ? -drawnWidth : -drawnWidth / 2
@@ -97,8 +112,7 @@ extension EditorCompositor {
         context.fill(CGRect(x: left - 8, y: lineY - lineHeight / 2, width: drawnWidth + 16, height: lineHeight))
       }
       context.saveGState(); context.translateBy(x: left, y: lineY - lineHeight / 2); context.scaleBy(x: squeeze, y: 1)
-      line.draw(with: CGRect(x: 0, y: 0, width: drawnWidth / squeeze, height: lineHeight),
-        options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+      line.draw(at: .zero)
       context.restoreGState()
     }
   }

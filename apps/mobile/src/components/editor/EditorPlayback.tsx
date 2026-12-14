@@ -50,7 +50,6 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     const onStaticDisplayed = useCallback((display: EditorStaticPreviewDisplay | null) => setStaticDisplay(display), []);
     const onNativeDisplayed = useCallback((display: EditorNativePreviewDisplay | null) => setNativeDisplay(display), []);
     const active = plan.visuals.filter((visual): visual is typeof visual & { media: NonNullable<typeof visual.media> } => Boolean(visual.media));
-    const caption = plan.texts[plan.texts.length - 1]?.item;
     const effectiveStatic = staticPreview && !playing ? staticDisplay : null;
     // Native compositor snapshots are useful while scrubbing, but they must
     // never sit above the live expo-video surface during playback. Rendering a
@@ -72,8 +71,9 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             {staticPreview && nativeIdentity ? <EditorNativePreviewSurface enabled={!playing} account={nativeIdentity.account} project={nativeIdentity.project}
                 timeline={timeline} frame={frame} localMediaUris={localMediaUris} onDisplayed={onNativeDisplayed} /> : null}
             {compositionFrame ? <View style={styles.safeFrame} /> : null}
-            {!active.length && !caption ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
-            {caption && !effectiveNative ? <EditorTextOverlay item={caption} frame={frame} fontReady={fontReady} /> : null}
+            {!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
+            {!effectiveNative && plan.texts.map(({ item }) =>
+                <EditorTextOverlay key={item.id} item={item} frame={frame} fontReady={fontReady} />)}
         </View>
         {motionHandle ? <EditorMotionHandle timeline={timeline} {...motionHandle} /> : null}
         {approximate ? <View pointerEvents="none" style={styles.previewApproximateBadge}>

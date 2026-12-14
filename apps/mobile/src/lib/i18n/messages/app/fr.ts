@@ -6537,6 +6537,8 @@ export default {
     "editorAi.summary": "{steps} étapes · Clips : {before} → {after}",
     "editorAi.notCharged": "Vous n’avez pas été facturé",
     "editorAi.stale": "La timeline a changé. Faites une nouvelle demande.",
+    "editorAi.noTitleSpace": "Pas de place libre pour « {title} ». Modifiez sa position ou son minutage.",
+    "editorAi.titlePosition": "« {title} » à {percent} % du haut · image {frame}",
     "editorAi.unusable": "Ce plan ne peut pas être appliqué. Essayez une autre description.",
     "editorAi.instructionRequired": "Décrivez la modification en 1 à 500 caractères.",
     "editorAi.unavailable": "La modification par IA est indisponible.",

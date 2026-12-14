@@ -29,6 +29,8 @@ export default {
     "editorAi.summary": "{steps} steps · Clips: {before} → {after}",
     "editorAi.notCharged": "You were not charged",
     "editorAi.stale": "The timeline changed. Ask again.",
+    "editorAi.noTitleSpace": "There’s no clear space for “{title}”. Choose a position or change the timing.",
+    "editorAi.titlePosition": "“{title}” at {percent}% from the top · frame {frame}",
     "editorAi.unusable": "This plan cannot be applied. Please try a different description.",
     "editorAi.instructionRequired": "Describe the edit in 1–500 characters.",
     "editorAi.unavailable": "AI editing is unavailable.",

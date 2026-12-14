@@ -6617,6 +6617,8 @@ export default {
     "editorAi.summary": "Шагов: {steps} · Клипы: {before} → {after}",
     "editorAi.notCharged": "Плата не взималась",
     "editorAi.stale": "Таймлайн изменился. Отправьте новый запрос.",
+    "editorAi.noTitleSpace": "Нет свободного места для «{title}». Измените положение или время.",
+    "editorAi.titlePosition": "«{title}» на {percent}% от верха · кадр {frame}",
     "editorAi.unusable": "Этот план нельзя применить. Попробуйте другое описание.",
     "editorAi.instructionRequired": "Опишите правку: от 1 до 500 символов.",
     "editorAi.unavailable": "Редактирование с ИИ недоступно.",

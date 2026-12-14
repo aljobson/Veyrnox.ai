@@ -10,15 +10,34 @@ import { t, rawText } from '../../lib/i18n';
 import { checkPlan, planSummary, sameRevision, type Freshness, type PlanResult } from '../../lib/editorAgentPlan';
 import { aiEditKeyFor, aiEditMessage, fetchAiEditQuote, recoverAiEdit, runAiEdit, type AiEditOutcome, type AiEditQuote } from '../../lib/editorAiEdit';
 import type { PendingSend } from '../../lib/chat';
-import type { Timeline } from '../../lib/nativeEditorModel';
+import { canvasAspectRatio, type Timeline } from '../../lib/nativeEditorModel';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { studioColors as colors, ds, text, tokensForScheme } from '../../theme';
 import { Text } from '../ui/Text';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { bottomSheetSafePadding } from '../../lib/modalLayout';
+import { EditorTextOverlay } from './EditorTextOverlay';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
+
+function TitlePositions({ plan }: { plan: PlanResult }) {
+    const tl = plan.next;
+    if (!tl || !plan.placements?.length) return null;
+    const mediaId = tl.video[0]?.mediaId;
+    const source = mediaId ? tl.media[mediaId] : undefined;
+    const ratio = canvasAspectRatio(tl.aspect, source?.width, source?.height) ?? 1;
+    return <>{plan.placements.map(({ id, frame, percent, title }) =>
+        <View key={id}>
+            <Text style={styles.text}>{t('editorAi.titlePosition', { title, frame, percent })}</Text>
+            <View pointerEvents="none" style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
+                aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
+                {tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
+                    tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len)
+                        .map(item => <EditorTextOverlay key={item.id} item={item} frame={frame} />))}
+            </View>
+        </View>)}</>;
+}
 
 type Snapshot = { timeline: Timeline; freshness: Freshness };
 type Props = { api: ApiClient; quote: AiEditQuote; snapshot(): Snapshot; apply(next: Timeline, expected: Freshness): DocumentApplyResult; onClose(): void; onUnavailable(): void };
@@ -132,6 +151,7 @@ export function EditorAiEditSheet({ api, quote: initialQuote, snapshot, apply, o
                 <Text variant="title2" accessibilityRole="header" style={styles.heading}>{t('editorAi.preview')}</Text>
                 <Text style={styles.text}>{planSummary(preview!)}</Text>
                 {preview!.steps.map(step => <Text key={step.index} style={styles.text}>{step.destructive ? `${t('editorAi.destructive')} · ` : ''}{step.text}</Text>)}
+                <TitlePositions plan={preview!} />
                 <Text style={styles.muted}>{t('editorAi.skipped', { n: skipped })}</Text>
                 {button(t('editorAi.apply'), commit)}
                 {button(t('editorAi.discard'), onClose)}

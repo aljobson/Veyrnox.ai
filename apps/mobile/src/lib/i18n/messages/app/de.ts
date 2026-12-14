@@ -6453,6 +6453,8 @@ export default {
     "editorAi.summary": "{steps} Schritte · Clips: {before} → {after}",
     "editorAi.notCharged": "Dir wurde nichts berechnet",
     "editorAi.stale": "Die Zeitleiste hat sich geändert. Frage erneut an.",
+    "editorAi.noTitleSpace": "Kein freier Platz für „{title}“. Ändere die Position oder die Zeit.",
+    "editorAi.titlePosition": "„{title}“ bei {percent} % von oben · Bild {frame}",
     "editorAi.unusable": "Dieser Plan kann nicht angewendet werden. Versuche eine andere Beschreibung.",
     "editorAi.instructionRequired": "Beschreibe die Bearbeitung mit 1–500 Zeichen.",
     "editorAi.unavailable": "KI-Bearbeitung ist nicht verfügbar.",

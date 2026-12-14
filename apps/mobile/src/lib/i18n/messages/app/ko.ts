@@ -6368,6 +6368,8 @@ export default {
     "editorAi.summary": "{steps}단계 · 클립: {before} → {after}",
     "editorAi.notCharged": "요금이 청구되지 않았습니다",
     "editorAi.stale": "타임라인이 변경되었습니다. 다시 요청하세요.",
+    "editorAi.noTitleSpace": "‘{title}’을 넣을 공간이 없습니다. 위치나 시간을 변경하세요.",
+    "editorAi.titlePosition": "‘{title}’ 위에서 {percent}% · 프레임 {frame}",
     "editorAi.unusable": "이 계획을 적용할 수 없습니다. 다른 설명을 입력해 보세요.",
     "editorAi.instructionRequired": "편집 내용을 1~500자로 설명하세요.",
     "editorAi.unavailable": "AI 편집을 사용할 수 없습니다.",

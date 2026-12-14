@@ -6368,6 +6368,8 @@ export default {
     "editorAi.summary": "{steps}手順 · クリップ：{before} → {after}",
     "editorAi.notCharged": "料金はかかりませんでした",
     "editorAi.stale": "タイムラインが変更されました。もう一度リクエストしてください。",
+    "editorAi.noTitleSpace": "「{title}」の空きスペースがありません。位置またはタイミングを変更してください。",
+    "editorAi.titlePosition": "「{title}」上から{percent}% · フレーム{frame}",
     "editorAi.unusable": "このプランは適用できません。別の説明をお試しください。",
     "editorAi.instructionRequired": "編集内容を1〜500文字で説明してください。",
     "editorAi.unavailable": "AI編集は利用できません。",

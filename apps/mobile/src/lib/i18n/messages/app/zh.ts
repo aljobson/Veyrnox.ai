@@ -6368,6 +6368,8 @@ export default {
     "editorAi.summary": "{steps}个步骤 · 片段：{before} → {after}",
     "editorAi.notCharged": "未向您收费",
     "editorAi.stale": "时间线已更改，请重新请求。",
+    "editorAi.noTitleSpace": "没有足够的空间放置“{title}”。请选择其他位置或调整时间。",
+    "editorAi.titlePosition": "“{title}”距顶部 {percent}% · 第 {frame} 帧",
     "editorAi.unusable": "无法应用此方案，请换一种描述。",
     "editorAi.instructionRequired": "请用1至500个字符描述编辑内容。",
     "editorAi.unavailable": "AI编辑暂不可用。",

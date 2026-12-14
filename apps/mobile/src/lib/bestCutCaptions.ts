@@ -11,15 +11,30 @@ export function bestCutCaptions(plan: BestCutPlan, inputs: BestCutInput[], track
         for (const word of analysis.chunks) {
             const from = Math.floor(word.start * plan.fps + 1e-7), to = Math.ceil(word.end * plan.fps - 1e-7);
             // A partially cut word is not captioned as though it were spoken in full.
-            if (from < range.from || to > range.to || to <= from) continue;
-            words.push({ text: clean(word.text), start: range.start + from - range.from, end: range.start + to - range.from, range: index });
+            if (from < range.from || to > range.to) continue;
+            if (to <= from) { omitted = true; continue; }
+            if (word.text.length > 200) { omitted = true; continue; }
+            const start = range.start + from - range.from, end = range.start + to - range.from;
+            const previous = words.at(-1);
+            if (previous && previous.range === index) {
+                if (start < previous.start) { omitted = true; continue; }
+                if (start === previous.start) {
+                    const joined = previous.text + ' ' + clean(word.text);
+                    if (joined.length > 200) { omitted = true; continue; }
+                    previous.text = joined;
+                    previous.end = Math.max(previous.end, end);
+                    continue;
+                }
+                previous.end = Math.min(previous.end, start);
+            }
+            words.push({ text: clean(word.text), start, end, range: index });
         }
     });
     for (let group = 1; group <= 3; group++) {
         const items: TextClip[] = []; let next = seq;
         for (let i = 0; i < words.length;) {
             const batch = [words[i++]];
-            while (batch.length < group && i < words.length && words[i].range === batch[0].range && clean(batch.map(w => w.text).join(' ') + ' ' + words[i].text).length < 200) batch.push(words[i++]);
+            while (batch.length < group && i < words.length && words[i].range === batch[0].range && words[i].start === batch[batch.length - 1].end && (batch.map(w => w.text).join(' ') + ' ' + words[i].text).length <= 200) batch.push(words[i++]);
             const text = clean(batch.map(w => w.text).join(' ')); if (!text) continue;
             items.push({ id: `t${++next}`, text, start: batch[0].start, len: Math.max(...batch.map(w => w.end)) - batch[0].start, trackId, x: .5, y: .85, size: 6 });
         }

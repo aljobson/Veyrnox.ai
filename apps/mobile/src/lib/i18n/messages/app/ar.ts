@@ -6783,6 +6783,8 @@ export default {
     "editorAi.summary": "{steps} خطوات · المقاطع: {before} → {after}",
     "editorAi.notCharged": "لم تُفرض عليك رسوم",
     "editorAi.stale": "تغيّر الخط الزمني. اطلب التعديل مجددًا.",
+    "editorAi.noTitleSpace": "لا توجد مساحة كافية لعنوان «{title}». غيّر الموضع أو التوقيت.",
+    "editorAi.titlePosition": "«{title}» على بُعد {percent}٪ من الأعلى · الإطار {frame}",
     "editorAi.unusable": "لا يمكن تطبيق هذه الخطة. جرّب وصفًا مختلفًا.",
     "editorAi.instructionRequired": "صِف التعديل باستخدام 1 إلى 500 حرف.",
     "editorAi.unavailable": "التعديل بالذكاء الاصطناعي غير متاح.",
