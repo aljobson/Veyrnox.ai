@@ -29,10 +29,10 @@ test('in the composer row the two labels give way; @, Send and Stop keep their s
       const html = render(React.createElement(AgentComposerBar, { agentMode: 'auto', skillIds: [], busy, canSend: true, sendLabel: 'Send' }));
       const buttons = html.match(/<button[^>]*>/g);
       assert.equal(buttons.length, 4, code);
-      for (const menu of buttons.slice(0, 2)) assert.match(menu, /\bmin-h-11\b[^"]* max-w-full\b/, code);
+      for (const menu of buttons.slice(0, 2)) assert.match(menu, /\bmin-h-11 min-w-11 max-w-full\b/, code);
       assert.equal(html.match(/<div class="min-w-11 sm:relative sm:shrink-0">/g).length, 2, code);
       assert.match(buttons[2], /\bsize-11 shrink-0\b/, code);
-      assert.match(buttons[3], busy ? /\bmin-h-11 shrink-0\b/ : /\bsize-12 shrink-0\b/, code);
+      assert.match(buttons[3], busy ? /\bmin-h-11 min-w-11 shrink-0\b/ : /\bsize-12 shrink-0\b/, code);
     }
   }
 });
