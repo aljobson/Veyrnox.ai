@@ -26,7 +26,9 @@ supplier cost when the work ran after all.
    its record in `unknown_submit_settlements` are saved together or not at all.
 4. **Automatic refunds have a limit per account.** Above it a job is held for staff and an alert is raised, both saved
    together. Staff release it with `release_unknown_submit()` and one of three fixed reasons. Releases and setting
-   changes are written to a log that cannot be changed.
+   changes are written to a log that cannot be changed. Each release carries a random key that is kept in that log:
+   the same command sent again returns its first answer and cannot release a job that is held again. So a release row
+   must never be deleted while its job is still `DEBITED`.
 5. **Flows that have their own recovery are left alone:** lip sync, video shots and the final join, Speech Cut, chat,
    editor edits and exports, and any other job with an open send record. A job with neither a send record nor a
    reservation stays with the stuck-job sweep.

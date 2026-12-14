@@ -20,8 +20,9 @@ async function atLimit(u, n = 1) {
     return ids;
 }
 /** One job that stopped after five failures, for a reason that is then repaired. */
-async function stopped(u, make = () => sounds(u)) {
-    const id = await make(), undo = await breakStep('public.ledger_entries', 'INSERT', 'NEW.delta>0');
+const stopped = async (u, make = () => sounds(u)) => stopAgain(await make());
+async function stopAgain(id) {
+    const undo = await breakStep('public.ledger_entries', 'INSERT', 'NEW.delta>0');
     try { for (let i = 0; i < 5; i++) { assert.equal((await settle()).failed, 1); await retryNow(id); } } finally { await undo(); }
     assert.equal((await record(id)).failures, 5);
     return id;
@@ -208,7 +209,7 @@ try {
         assert.deepEqual(await logs(id), [{ actor: 'Alex', reason: 'not_found_at_supplier', kind: 'release' }, { actor: 'Sam', reason: 'approved_exception', kind: 'release' }]);
     });
     await check('C26 release and task found at the same moment, in both orders: one result', async () => {
-        const accept = "SELECT public.reconcile_provider_submit_unknown($1,'ACCEPTED','found-3') AS r", free = "SELECT public.release_unknown_submit($1,'Alex','not_found_at_supplier') AS r";
+        const accept = "SELECT public.reconcile_provider_submit_unknown($1,'ACCEPTED','found-3') AS r", free = "SELECT public.release_unknown_submit($1,'Alex','not_found_at_supplier',gen_random_uuid()) AS r";
         for (const [first, second, answers] of [[free, accept, [true, true]], [accept, free, [true, false]]]) {
             const [id] = await atLimit(await user()), a = await connect(), b = await connect();
             try {
@@ -220,6 +221,68 @@ try {
             await settle(); assert.deepEqual(await job(id), { state: 'SUBMITTED', error_code: null, provider_job_id: 'found-3' });
             assert.equal((await refunds(id)).length, 0);
         }
+    });
+    /** Everything a release could change for one job, as text. */
+    const trace = async (id) => JSON.stringify([await picture(id), await record(id), await q('SELECT * FROM private.unknown_submit_change_log ORDER BY id')]);
+    await check('the same release sent again gets the first answer and changes nothing', async () => {
+        const u = await user(), [id] = await atLimit(u), key = randomUUID(), again = () => release(id, 'Alex', 'not_found_at_supplier', key);
+        const first = await again(); assert.deepEqual(first, { ok: true, job_id: id });
+        const same = async () => { const before = await trace(id); assert.deepEqual(await again(), first); assert.equal(await trace(id), before); };
+        await same(); assert.equal((await logs(id)).length, 1);
+        assert.equal(await val('SELECT idempotency_key FROM private.unknown_submit_change_log WHERE job_id=$1', [id]), key);
+        await settle(); await refunded(id, { by: 'staff' }); await same();
+        await q("UPDATE public.unknown_submit_settlements SET updated_at=now()-interval '91 days' WHERE job_id=$1", [id]);
+        assert.equal(await val('SELECT public.prune_unknown_submit_settlements()'), 1); await same(); assert.equal(await record(id), undefined);
+    });
+    await check('a late repeat does not release a job that is held again; a new key does', async () => {
+        const id = await stopped(await user()), key = randomUUID(), old = () => release(id, 'Alex', 'not_found_at_supplier', key);
+        assert.equal((await old()).ok, true); await stopAgain(id);
+        assert.equal(await status(), 'critical settle_failed'); const before = await trace(id);
+        assert.deepEqual(await old(), { ok: true, job_id: id }); assert.equal(await trace(id), before);
+        await settle(); await held(id); assert.deepEqual(await waiting(), [id]);
+        assert.equal((await release(id)).ok, true); await settle(); await refunded(id, { by: 'staff' }); assert.equal((await logs(id)).length, 2);
+    });
+    for (const [what, change] of [['job', (c, other) => [other, c[1], c[2]]], ['staff name', (c) => [c[0], 'Sam', c[2]]], ['reason', (c) => [c[0], c[1], 'approved_exception']]]) {
+        await check(`a used key with another ${what} is refused and changes nothing`, async () => {
+            const [id, other] = await atLimit(await user(), 2), key = randomUUID(), call = [id, 'Alex', 'not_found_at_supplier'];
+            assert.equal((await release(...call, key)).ok, true); const before = [await trace(id), await trace(other)];
+            assert.deepEqual(await release(...change(call, other), key), { ok: false, code: 'IDEMPOTENCY_CONFLICT' });
+            assert.deepEqual([await trace(id), await trace(other)], before); await isHeld(other);
+        });
+    }
+    await check('a release without a key is refused; a refused release leaves its key free', async () => {
+        const [id] = await atLimit(await user()), key = randomUUID(), before = await trace(id);
+        assert.deepEqual(await release(id, 'Alex', 'not_found_at_supplier', null), { ok: false, code: 'INVALID_IDEMPOTENCY_KEY' });
+        for (const [args, code] of [[[id, 'a@b.invalid'], 'INVALID_STAFF'], [[id, 'Alex', 'other'], 'INVALID_REASON'], [[randomUUID()], 'JOB_NOT_FOUND']]) {
+            assert.equal((await release(args[0], args[1] ?? 'Alex', args[2] ?? 'not_found_at_supplier', key)).code, code);
+        }
+        assert.equal(await trace(id), before);
+        const early = await sounds(await user(), { marked: 1 }); assert.equal((await release(early, 'Alex', 'not_found_at_supplier', key)).code, 'NOT_WAITING_FOR_STAFF');
+        assert.equal((await release(id, 'Alex', 'not_found_at_supplier', key)).ok, true);
+    });
+    await check('one key sent twice at the same moment: one release, also for two jobs', async () => {
+        const free = "SELECT public.release_unknown_submit($1,'Alex','not_found_at_supplier',$2) AS r";
+        for (const twoJobs of [false, true]) {
+            const [id, other] = await atLimit(await user(), 2), next = twoJobs ? other : id, key = randomUUID(), a = await connect(), b = await connect();
+            try {
+                await a.query('BEGIN'); assert.equal((await a.query(free, [id, key])).rows[0].r.ok, true);
+                const wait = later(b, free, [next, key]); await blocked(b.processID);
+                await a.query('COMMIT');
+                assert.deepEqual((await wait).rows[0].r, twoJobs ? { ok: false, code: 'IDEMPOTENCY_CONFLICT' } : { ok: true, job_id: id });
+            } finally { await a.end(); await b.end(); }
+            assert.equal(await val('SELECT count(*)::int FROM private.unknown_submit_change_log WHERE idempotency_key=$1', [key]), 1);
+            await isHeld(other); await settle(); // the released one ends here
+        }
+    });
+    await check('the guide: one key for each listed job, and the saved command can be sent again', async () => {
+        const ids = await atLimit(await user(), 2), rows = await q(await guideSql('held-jobs')), command = await guideSql('release');
+        assert.equal(new Set(rows.map((r) => r.release_key)).size, 2); assert.doesNotMatch(command, /gen_random_uuid/);
+        const row = rows.find((r) => r.job_id === ids[0]);
+        const sql = Object.entries({ '<job uuid>': row.job_id, '<work name>': 'Alex', '<release key>': row.release_key }).reduce((s, [k, v]) => s.replace(k, v), command);
+        assert.doesNotMatch(sql, /</);
+        for (let i = 0; i < 2; i++) assert.deepEqual(await val(sql), { ok: true, job_id: ids[0] });
+        assert.equal((await logs(ids[0])).length, 1); await isHeld(ids[1]);
+        await assert.rejects(q(command), (e) => e.code === '22P02'); // a placeholder left in
     });
     await check('the staff list shows what is needed and only open work', async () => {
         const [id] = await atLimit(await user()); await sounds(await user(), { marked: 2 });
