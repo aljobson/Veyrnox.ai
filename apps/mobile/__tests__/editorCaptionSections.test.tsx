@@ -17,6 +17,7 @@ jest.setTimeout(30000);
 const mockPick = jest.fn(), mockShare = jest.fn();
 jest.mock('../src/lib/editorCaptionFiles', () => ({ pickCaptionFile: (...args: unknown[]) => mockPick(...args), shareCaptionFile: (...args: unknown[]) => mockShare(...args) }));
 let mockOwner = 'owner';
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: () => () => {} }));
 let doc: ProjectDocument, history: Timeline[], selected: Selection | null, selections: Selection[], message: string | null;
 let epoch = 0;

@@ -69,6 +69,8 @@ import { ApiError } from '../src/lib/api';
 jest.mock('../src/lib/auth/accountCalls', () => ({ ...jest.requireActual('../src/lib/auth/accountCalls'), revokeSessions: jest.fn() }));
 jest.mock('../src/lib/accountDeletion', () => ({ prepareDeletion: jest.fn(), confirmDeletion: jest.fn(), blockerText: (s: string) => s }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'off', refreshSales: jest.fn() }) }));
+const mockErase = jest.fn(async (_owner: string) => {});
+jest.mock('../src/lib/projectSyncPreference', () => ({ eraseProjectSyncChoices: (owner: string) => mockErase(owner) }));
 const mockPush = { unregister: jest.fn(async () => {}), setEnabled: jest.fn(), supported: false };
 jest.mock('../src/push/pushContext', () => ({ usePush: () => mockPush }));
 const mockRouter = { replace: jest.fn(), push: jest.fn() };
@@ -119,4 +121,12 @@ test('Account sign-out whose push unregister finishes after B leaves B signed in
     const gate = deferred(); mockPush.unregister.mockReturnValueOnce(gate.promise);
     await mount(<Account />); await adopt(); await confirmButton(t('public.account.signOut')); await adopt('B'); await act(async () => gate.resolve());
     expect(revokeSession).not.toHaveBeenCalled(); expect(clearRefreshToken).not.toHaveBeenCalled(); expect(await auth.getAccessToken()).toBe(jwt('B'));
+});
+test('a finished deletion clears the saved project choices of that account, also when the session changed meanwhile', async () => {
+    const gate = deferred<any>(); jest.mocked(confirmDeletion).mockReturnValueOnce(gate.promise); mockErase.mockRejectedValueOnce(new Error('disk'));
+    await mount(<DeleteAccount />); await adopt(); await erase(); await adopt('B'); expect(mockErase).not.toHaveBeenCalled();
+    await act(async () => gate.resolve({ kind: 'deleted' })); expect(mockErase.mock.calls).toEqual([['A']]);
+});
+test('a deletion that did not finish keeps the saved project choices', async () => {
+    jest.mocked(confirmDeletion).mockResolvedValueOnce({ kind: 'failed' }); await mount(<DeleteAccount />); await adopt(); await erase(); expect(mockErase).not.toHaveBeenCalled();
 });
