@@ -406,6 +406,10 @@ one shot and one song: it is not a benchmark, and 8 s is under Crun's recommende
   link, and submits `crun:vidu/lip-sync`. A definite Crun refusal, or a failure to stage or sign (nothing submitted),
   falls back to fal's `latentsync` with the inline cut as before. An unknown Crun outcome is never retried on fal,
   which could pay twice: it is recorded `UNKNOWN` and the existing 30 minute settlement refunds it.
+- **A 505 is the exception (added 2026-12-14).** When Crun answers 505 ("Feature Disabled") and the reply
+  holds nothing but that code and a text (`data` absent or empty), the finishing line is recorded `REJECTED` and
+  refunded once; it does not go to fal. This is the same rule as for every other Crun order. A 455 (maintenance) with
+  such a reply still falls back to fal, as before. A 455 or 505 that holds anything else is an unknown outcome.
 - **Price unchanged.** The finishing line stays the catalog's `latentsync` price (62 Credits); only our supplier cost
   falls. The admission, prepay, refund and settlement SQL of 0658 and 0662 are untouched.
 - **Migration 0664.** `record_music_video_lip_sync` takes `p_supplier` (`fal` default, `crun`; anything else is

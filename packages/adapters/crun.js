@@ -273,17 +273,47 @@ function buildSunoSoundsRequest(inputs) {
 
 const safeCode = (value, fallback = 0) => Number.isInteger(value) && value >= 0 && value <= 999 ? value : fallback;
 
+const ROUTE_REFUSAL_CODES = [455, 505];
+const isEmptyData = (value) => value === undefined || value === null || value === ''
+    || (typeof value === 'object' && Object.keys(value).length === 0);
+const REPLY_FIELDS = {
+    code: () => true,
+    message: (value) => value === null || typeof value === 'string',
+    msg: (value) => value === null || typeof value === 'string',
+    data: isEmptyData,
+};
+
+/**
+ * True when a readable reply holds only a code, a text and no data: the shape Crun documents for an error.
+ * Any other field or any data could describe work that has started, so this names what is safe, not where a task id may be.
+ */
+function describesNoWork(body) {
+    return Boolean(body) && typeof body === 'object' && !Array.isArray(body)
+        && Object.entries(body).every(([field, value]) => Object.hasOwn(REPLY_FIELDS, field) && REPLY_FIELDS[field](value));
+}
+
 /** CreateTask classification contains only allowlisted codes and numeric statuses. */
 export function classifyCreateTaskResponse(httpStatus, body) {
     const status = safeCode(httpStatus);
     const bodyCode = safeCode(body?.code, status);
     const base = { httpStatus: status, bodyCode };
+    // 455 is Crun's documented maintenance answer and 505 its "Feature Disabled". Either is a refusal only when the
+    // reply describes no work. A proxy can send HTTP 505 too, so that status counts only when the reply repeats it.
+    const code = status === 200 ? bodyCode : status;
+    const noWork = describesNoWork(body);
+    if (ROUTE_REFUSAL_CODES.includes(code)) {
+        if (noWork && (body.code === code || (code === 455 && body.code === undefined))) {
+            return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
+        }
+        if (status !== 505 || body?.code === 505) return { ...base, class: 'unknown', errorCode: 'provider_bad_response' };
+    }
+    // The same codes under another refusal status: that status decides, unless the reply could describe work.
+    if (status < 500 && ROUTE_REFUSAL_CODES.includes(bodyCode) && !noWork) return { ...base, class: 'unknown', errorCode: 'provider_bad_response' };
     // A known non-200 HTTP status is authoritative. A contradictory success
     // code in the body must never turn 401/429 into acceptance or a refund.
     if (status === 408 || status >= 500) return { ...base, class: 'unknown', errorCode: status === 408 ? 'provider_timeout' : 'provider_unreachable' };
     if ([401, 402, 403].includes(status)) return { ...base, class: 'account', errorCode: status === 402 ? 'provider_payment_required' : 'provider_auth_failed' };
     if (status === 429) return { ...base, class: 'deferred', errorCode: 'provider_rate_limited' };
-    if ([455, 505].includes(status)) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
     if (status === 422) return { ...base, class: 'rejected', errorCode: 'provider_input_rejected' };
     if (status === 451) return { ...base, class: 'rejected', errorCode: 'provider_moderation' };
     if (status === 200 && bodyCode === 200) {
@@ -294,12 +324,10 @@ export function classifyCreateTaskResponse(httpStatus, body) {
     }
     // HTTP 200 may carry the documented refusal code. For other compatible
     // responses, a matching body code corroborates the HTTP classification.
-    const code = status === 200 ? bodyCode : status;
     if (code === 422) return { ...base, class: 'rejected', errorCode: 'provider_input_rejected' };
     if (code === 451) return { ...base, class: 'rejected', errorCode: 'provider_moderation' };
     if ([401, 402, 403].includes(code)) return { ...base, class: 'account', errorCode: code === 402 ? 'provider_payment_required' : 'provider_auth_failed' };
     if (code === 429) return { ...base, class: 'deferred', errorCode: 'provider_rate_limited' };
-    if ([455, 505].includes(code)) return { ...base, class: 'route', errorCode: 'provider_route_unavailable' };
     if (status === 408 || status >= 500 || code >= 500) return { ...base, class: 'unknown', errorCode: status === 408 ? 'provider_timeout' : 'provider_unreachable' };
     return { ...base, class: 'rejected', errorCode: 'provider_refused' };
 }
@@ -479,7 +507,7 @@ function buildImageRequest(target, spec, inputs) {
 }
 
 /**
- * @returns {Promise<{ok:true, providerJobId:string}|{ok:false, outcome:'rejected'|'unknown', error:string, errorCode?:string, clientError?:string}>}
+ * @returns {Promise<{ok:true, providerJobId:string}|{ok:false, outcome:'rejected'|'unknown', error:string, errorCode?:string, unknownReason?:string, clientError?:string}>}
  */
 export async function submitTask(job, cfg) {
     if (!/^[A-Za-z0-9._-]{1,128}$/.test(String(job.job_id || ''))) return { ok: false, outcome: 'rejected', error: 'invalid job_id' };
@@ -512,7 +540,11 @@ export async function submitTask(job, cfg) {
         } catch (err) {
             // Nothing is known about whether the task was created: ambiguous (0329).
             // Models whose refusal text may carry signed media keep the legacy `transport` string and shape.
-            if (redactRefusal) return { ok: false, outcome: 'unknown', error: 'transport' };
+            // Our own time limit travels in `unknownReason`, for the log line only: other callers store `errorCode`.
+            if (redactRefusal) {
+                return { ok: false, outcome: 'unknown', error: 'transport',
+                    ...(err?.name === 'AbortError' ? { unknownReason: 'provider_timeout' } : {}) };
+            }
             return { ok: false, outcome: 'unknown', error: 'provider_unreachable', errorCode: err?.name === 'AbortError' ? 'provider_timeout' : 'provider_unreachable' };
         }
         let data = null;

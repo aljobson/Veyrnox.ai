@@ -5,7 +5,7 @@ import { assertNoHeldAssets } from './beatAssetAvailability.mjs';
 import { startVoice, createVoicePool } from './beatVoices.js';
 import { midiNoteOnsInWindow } from './beatMidiWindow.mjs';
 import { trackContributes } from './beatEvents.mjs';
-import { estimateExport, usedAssets } from './beatAudioRules.mjs';
+import { estimateExport, reversedAssets, usedAssets } from './beatAudioRules.mjs';
 import { audioSegments } from './beatAudioSegments.mjs';
 import { playAudioSegment } from './beatAudioGraph.js';
 import { AUDIO_RATE } from './beatAudioRules.mjs';
@@ -46,7 +46,7 @@ import { exportSize } from './beatSequence.mjs';
 export async function loadSongBuffers(doc, progress = () => {}, range = 'song', t = beatEnglish) {
   const { frames } = exportSize(doc, AUDIO_RATE, range);
   estimateExport(doc, frames); // cold-cache refusal before any fetch, decode, or output allocation
-  const ids = usedAssets(doc), buffers = new Map();
+  const ids = usedAssets(doc), reversedIds = reversedAssets(doc), buffers = new Map();
   if (!ids.length) return buffers;
   const { loadAssetBuffers, prepareExportCache, renderSound, assetState } = await import('./beatAssets.js');
   assertNoHeldAssets(doc, assetState);
@@ -56,7 +56,7 @@ export async function loadSongBuffers(doc, progress = () => {}, range = 'song', 
     while (index < ids.length) {
       const id = ids[index++], asset = doc.assets[id];
       progress(t('app.music.beat.recovery.r86', { count: ++completed, total: ids.length }), completed / ids.length);
-      const reversed = doc.tracks.some((t) => t.regions.some((r) => r.assetId === id && r.reverse));
+      const reversed = reversedIds.has(id);
       let loaded;
       if (asset.source === 'sound') {
         // Live cache may contain unseeded procedural FX. Export owns a seeded

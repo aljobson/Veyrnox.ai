@@ -3,10 +3,10 @@ import { Button, SegmentedControl, Text, themedStyles, useThemedStyles } from '.
 import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
 import { selectPattern, setRegionPattern, setAudioRegion, type BeatDoc, type BeatRegionDoc, type BeatTrackDoc } from '../../lib/beatNative/doc';
-import { regionActions, type Apply } from '../../lib/beatNative/regionActions';
+import { regionActions, type Apply, type RegionAction } from '../../lib/beatNative/regionActions';
 import type { MenuIcon } from '../../lib/menuIcons';
 
-type Props = { doc: BeatDoc; track: BeatTrackDoc; region: BeatRegionDoc; snap: number; locator: number; ripple: boolean; disabled: boolean; apply: Apply };
+type Props = { doc: BeatDoc; track: BeatTrackDoc; region: BeatRegionDoc; snap: number; locator: number; ripple: boolean; disabled: boolean; apply: Apply; runAction: (action: RegionAction) => void };
 function AudioControls({ region, apply, disabled }: Pick<Props, 'region' | 'apply' | 'disabled'>) {
     const s = useThemedStyles(sheets);
     const gain = region.gainDb ?? 0;
@@ -40,7 +40,7 @@ function AudioControls({ region, apply, disabled }: Pick<Props, 'region' | 'appl
             onPress={() => apply(d => setAudioRegion(d, region.id, { reverse: !region.reverse }), t('beat.region.changed'))} />
     </>;
 }
-export function BeatRegionInspector({ doc, track, region, snap, locator, ripple, disabled, apply }: Props) {
+export function BeatRegionInspector({ doc, track, region, snap, locator, ripple, disabled, apply, runAction }: Props) {
     const s = useThemedStyles(sheets);
     const icons: Record<string, MenuIcon> = {
         earlier: 'arrowLeft', later: 'arrowRight', previousTrack: 'arrowUp', nextTrack: 'arrowDown',
@@ -55,7 +55,7 @@ export function BeatRegionInspector({ doc, track, region, snap, locator, ripple,
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.actions}>
             {regionActions(doc, track, region, snap, locator, ripple).map(action => <Button key={action.name} size="md"
             variant="tertiary" tone={action.name === 'delete' ? 'danger' : 'secondary'} icon={icons[action.name]} iconOnly
-            label={action.label} disabled={disabled} onPress={() => apply(action.operation, action.label)} />)}</ScrollView>
+            label={action.label} disabled={disabled} onPress={() => runAction(action)} />)}</ScrollView>
         {region.assetId && <AudioControls region={region} apply={apply} disabled={disabled} />}
     </View>;
 }

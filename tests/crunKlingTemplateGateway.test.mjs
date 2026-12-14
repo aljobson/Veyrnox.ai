@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { cleanReplies, unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 // The real generations route and Crun adapter on a fake network: no key, no spend.
 register('data:text/javascript,' + encodeURIComponent(
@@ -24,7 +25,7 @@ const runnable = t => t.model === 'Kling 3.0 · I2V' && t.prompt.length <= 2000
     && checkTemplateRequest({ model_id: model.id, preset: t.id, inputs: { prompt: t.prompt } }).ok;
 const template = ALL_TEMPLATES.find(runnable);
 
-function network({ idempotent = false } = {}) {
+function network({ idempotent = false, crunReply } = {}) {
     const calls = [];
     const real = globalThis.fetch;
     globalThis.fetch = async (url, init = {}) => {
@@ -35,7 +36,7 @@ function network({ idempotent = false } = {}) {
         if (u.pathname.includes('/rpc/')) return Response.json({ ok: true });
         if (u.pathname === '/rest/v1/model_catalog') return Response.json([model]);
         if (u.pathname === '/rest/v1/users') return Response.json([{ id: AUTH }]);
-        if (u.hostname === 'api.crun.ai') return Response.json({ code: 200, data: { task_id: 'crun-task-1' } });
+        if (u.hostname === 'api.crun.ai') return crunReply ? crunReply() : Response.json({ code: 200, data: { task_id: 'crun-task-1' } });
         if (u.hostname.endsWith('.r2.cloudflarestorage.com')) {
             return new Response(png, { status: 206, headers: { 'content-type': 'image/png', 'content-range': `bytes 0-${png.length - 1}/${png.length}` } });
         }
@@ -83,5 +84,37 @@ test('a customer negative prompt on a template run is refused before any debit o
             assert.equal(debit(net), undefined);
             assert.equal(crun(net).length, 0);
         } finally { net.restore(); }
+    }
+});
+
+// The whole order on the real route and adapter: one Crun call in every case, and no other supplier.
+const codes = [455, 505].flatMap(code => [code, 200].map(status => [status, code]));
+async function orderWith(t, status, body) {
+    t.mock.method(console, 'error', () => {});
+    const net = network({ crunReply: () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }) });
+    try {
+        const res = await post({});
+        const rpcs = name => net.calls.filter(c => c.url.endsWith(`/rpc/${name}`)).map(c => c.body);
+        const suppliers = net.calls.map(c => new URL(c.url).hostname).filter(host => host !== 'db.test' && !host.endsWith('.r2.cloudflarestorage.com'));
+        return { status: res.status, body: await res.json(), suppliers, refunds: rpcs('ledger_refund'), notes: rpcs('job_submit_rejected').map(b => b.p_error_code) };
+    } finally { net.restore(); }
+}
+
+test('a clean 455 or 505 refunds the order exactly once and calls no other supplier', async t => {
+    for (const [status, code] of codes) {
+        for (const body of cleanReplies(code)) {
+            const out = await orderWith(t, status, body);
+            assert.deepEqual(out, { status: 502, body: { error: 'provider_submit_failed' }, suppliers: ['api.crun.ai'],
+                refunds: [{ p_job_id: JOB, p_user_id: AUTH, p_credits: 64, p_reason: 'refund:submit_failed' }], notes: ['provider_route_unavailable'] }, JSON.stringify([status, body]));
+        }
+    }
+});
+
+test('a 455 or 505 that could describe work holds the order: no refund, no second supplier', async t => {
+    for (const [status, body] of [...codes.flatMap(([s, code]) => unclearReplies(code).map(b => [s, b])),
+        [505, '<html>505</html>'], [455, '<html>455</html>'], [505, { code: 200 }], [422, { code: 505, data: [{ id: 'task-a' }] }]]) {
+        const out = await orderWith(t, status, body);
+        assert.deepEqual(out, { status: 503, body: { error: 'outcome_unknown', job_id: JOB }, suppliers: ['api.crun.ai'],
+            refunds: [], notes: ['provider_outcome_unknown'] }, JSON.stringify([status, body]));
     }
 });

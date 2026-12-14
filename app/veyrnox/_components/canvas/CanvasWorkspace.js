@@ -26,6 +26,7 @@ export function CanvasWorkspace({ requestedStarter = 'blank' }) {
   const [owner, setOwner] = useState('guest');
   const [notice, setNotice] = useState('');
   const [confirmStarter, setConfirmStarter] = useState('');
+  const [loads, setLoads] = useState(0);
 
   const starterTitles = useCallback((kind) => kind === 'music-video' ? {
     direction: t('app.film.canvas.musicStarter.direction'),
@@ -66,19 +67,24 @@ export function CanvasWorkspace({ requestedStarter = 'blank' }) {
       const saved = parseCanvasWorkspace(raw);
       const wanted = CANVAS_STARTERS.includes(requestedStarter) ? requestedStarter : 'blank';
       const seeded = !saved.canvas.nodes.length && wanted !== 'blank' ? canvasWorkspaceFromStarter(wanted, starterTitles(wanted)) : saved;
-      const next = models?.length ? withCanvasModelDefaults(seeded, models) : seeded;
       setOwner(account);
-      setWorkspace(next);
+      setWorkspace(seeded);
+      setLoads(count => count + 1);
       setConfirmStarter('');
       setNotice(saved.canvas.nodes.length ? t('app.film.canvas.saved') : '');
-      if (next !== saved) {
-        try { browserStorage()?.setItem(canvasStorageKey(account), serializeCanvasWorkspace(next)); }
+      if (seeded !== saved) {
+        try { browserStorage()?.setItem(canvasStorageKey(account), serializeCanvasWorkspace(seeded)); }
         catch { setNotice(t('app.film.canvas.saveFailed')); }
       }
     };
     load();
     return onSessionChange(load);
-  }, [models, requestedStarter, starterTitles, t]);
+  }, [requestedStarter, starterTitles, t]);
+
+  // Cards without a model get the default one after each load, and again when the catalogue arrives later.
+  useEffect(() => {
+    if (models?.length) setWorkspace(current => current && withCanvasModelDefaults(current, models));
+  }, [loads, models]);
 
   const chooseStarter = kind => {
     if (workspace.canvas.nodes.length && confirmStarter !== kind) {
@@ -86,7 +92,8 @@ export function CanvasWorkspace({ requestedStarter = 'blank' }) {
       setNotice(t('app.film.canvas.replaceNotice'));
       return;
     }
-    const stored = save(canvasWorkspaceFromStarter(kind, starterTitles(kind)));
+    const starter = { ...canvasWorkspaceFromStarter(kind, starterTitles(kind)), stack: workspace.stack };
+    const stored = save(withCanvasModelDefaults(starter, models || []));
     setConfirmStarter('');
     if (stored) setNotice(kind === 'blank' ? t('app.film.canvas.blankReady') : t('app.film.canvas.starterReady'));
   };
@@ -108,7 +115,7 @@ export function CanvasWorkspace({ requestedStarter = 'blank' }) {
 
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-3 py-3">
       <div role="group" aria-label={t('app.film.canvas.starters')} className="flex flex-wrap gap-2">
-        {CANVAS_STARTERS.map(kind => <Button key={kind} size="sm" variant={workspace.canvasKind === kind ? 'primary' : 'ghost'} onClick={() => chooseStarter(kind)}>
+        {CANVAS_STARTERS.map(kind => <Button key={kind} size="sm" className="min-h-11" variant={workspace.canvasKind === kind ? 'primary' : 'ghost'} onClick={() => chooseStarter(kind)}>
           {confirmStarter === kind ? t('app.film.canvas.replaceConfirm') : t(`app.film.canvas.starter.${kind}`)}
         </Button>)}
       </div>

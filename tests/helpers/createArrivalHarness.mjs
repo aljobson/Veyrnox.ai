@@ -19,6 +19,7 @@ import * as imageBatch from '../../app/veyrnox/_lib/imageBatch.js';
 import * as freeAllowance from '../../app/veyrnox/_lib/freeAllowance.js';
 import * as promptBox from '../../app/veyrnox/_lib/promptBox.js';
 import * as generateHint from '../../app/veyrnox/_lib/generateHint.js';
+import * as createReadiness from '../../app/veyrnox/_lib/createReadiness.js';
 import * as chatMedia from '../../app/veyrnox/_lib/chatMedia.js';
 import * as generationSlots from '../../lib/generationSourceSlots.mjs';
 import * as aspectShapes from '../../lib/aspectShapes.mjs';
@@ -39,6 +40,7 @@ const source = readCreateSource();
 assert.match(source, /takeTemplateMediaHandoff\(window, preset\.id, wanted\)/);
 assert.match(source, /previewUrl: URL\.createObjectURL\(file\)/);
 
+class RefusedRequest extends Error {}
 const HandoffCard = () => null;
 const TemplatePicker = () => null;
 const SourcePickers = () => null;
@@ -60,7 +62,7 @@ const addFilesDialog = tree => find(tree, node => node.type === AddFilesDialog);
 
 // Execute the real page's hooks/effects and event handlers offline. Only I/O
 // and unrelated child components are stubbed; recipe and submit logic is real.
-function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload, receiptLayout = false } = {}) {
+function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload, receiptLayout = false, refuse = null } = {}) {
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
   if (saved) landingDraft.writeStudioDraft(storage, saved);
@@ -114,6 +116,7 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     '../../_lib/freeAllowance': freeAllowance,
     '../../_lib/promptBox': promptBox,
     '../../_lib/generateHint': generateHint,
+    '../../_lib/createReadiness': createReadiness,
     '../../_lib/useOwnerProofModels.js': { useOwnerProofCatalog: models => models },
     '../../_lib/useCatalog': { useCatalog: () => catalog },
     '../../_lib/useTemplates': { fetchTemplate: async () => fetchedPreset },
@@ -125,8 +128,10 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     '../../_lib/modelTiers': { TIERS: [], filterByTier: models => models },
     '../../_lib/gateway': { gatewayFetch: async (path, options) => {
       if (path === '/balance') return { balance: 1000 };
-      assert.equal(path, '/generations'); requests.push(JSON.parse(options.body)); return { job_id: 'test-job' };
-    }, makeIdempotencyKey: () => 'test-key', notifyBalanceChanged() {}, GatewayError: class extends Error {} },
+      assert.equal(path, '/generations'); requests.push(JSON.parse(options.body));
+      if (refuse) throw Object.assign(new RefusedRequest(refuse), { code: refuse });
+      return { job_id: 'test-job' };
+    }, makeIdempotencyKey: () => 'test-key', notifyBalanceChanged() {}, GatewayError: RefusedRequest },
     '../../_lib/chatMedia': { ...chatMedia, mediaGenerationSources: upload ? (model, sources, _uploadSource, options) => chatMedia.mediaGenerationSources(model, sources, upload, options) : async () => ({ references: [], source_keys: [], source_assets: [] }) },
     '../../_lib/veyJourneyStore': { getJourney: () => ({}), trackJourneyJob() {} },
     '../../_components/TemplatePicker': { TemplatePicker },

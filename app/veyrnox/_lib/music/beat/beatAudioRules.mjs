@@ -1,4 +1,6 @@
 import { soundById, soundDuration, soundTicks } from './beatSounds.mjs';
+import { trackContributes } from './beatEvents.mjs';
+import { GUITAR_SECONDS, KEPT_NOTES } from '../guitarPluck.js';
 export const AUDIO_RATE = 48000;
 export const MB = 1000000;
 const finite = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
@@ -56,17 +58,28 @@ export function checkDecoded(buffer, a) {
     throw new Error('This sound changed size since it was added');
   }
 }
-// A muted clip (ADR-0393) is never rendered, so its sound is not loaded, memory-counted or checked for holds.
+// A muted clip (ADR-0393) or a track that is not heard is never rendered, so its sound is not loaded, memory-counted or
+// checked for holds.
+const heardTracks = (doc) => doc.tracks.filter((t) => trackContributes(doc, t.id, 'song'));
+const heardRegions = (doc) => heardTracks(doc).flatMap((t) => t.regions.filter((r) => r.mute !== true));
 export function usedAssets(doc) {
-  return [...new Set(doc.tracks.flatMap((t) => t.regions.filter((r) => r.mute !== true).map((r) => r.assetId).filter(Boolean)))];
+  return [...new Set(heardRegions(doc).map((r) => r.assetId).filter(Boolean))];
+}
+/** The used sounds that also need a copy played backwards. */
+export const reversedAssets = (doc) => new Set(heardRegions(doc).filter((r) => r.assetId && r.reverse).map((r) => r.assetId));
+/** Guitar notes are worked out once and kept while the song renders: one sound for each guitar and pitch, up to a limit. */
+export function keptNoteBytes(doc) {
+  const notes = new Set(heardTracks(doc).filter((t) => t.kind === 'midi' && t.instrument?.id === 'guitar')
+    .flatMap((t) => t.regions.filter((r) => r.mute !== true).flatMap((r) => (doc.clips?.[r.clipId]?.notes || []).map((n) => `${t.instrument.preset}:${n[2]}`))));
+  return Math.min(KEPT_NOTES, notes.size) * Math.ceil(GUITAR_SECONDS * AUDIO_RATE) * 4;
 }
 export function estimateExport(doc, frames) {
   const ids = usedAssets(doc);
-  const reversed = new Set(doc.tracks.flatMap((t) => t.regions.filter((r) => r.reverse).map((r) => r.assetId)));
+  const reversed = reversedAssets(doc);
   const assets = ids.map((id) => { const a = doc.assets?.[id]; admitDecode(a); return { id, a }; });
   const retained = assets.reduce((sum, { id, a }) => sum + pcmBytes(a) * (reversed.has(id) ? 2 : 1), 0);
   const reserves = assets.map(({ a }) => decodeReserve(a)).sort((a, b) => b - a).slice(0, 2);
-  const bytes = retained + reserves.reduce((a, b) => a + b, 0) + frames * 2 * (4 + 2) + 44;
+  const bytes = retained + keptNoteBytes(doc) + reserves.reduce((a, b) => a + b, 0) + frames * 2 * (4 + 2) + 44;
   if (bytes > 600 * MB) { const mb = Math.ceil(bytes / MB); throw Object.assign(new Error(`This song uses too much audio to export in this browser (about ${mb} MB). Shorten it or remove some sounds.`), { displayCode: 'song-too-large-browser', params: { mb } }); }
   return bytes;
 }

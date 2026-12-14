@@ -9,7 +9,7 @@ import { NumberControl } from './EditorControls';
 import { EDIT_TEMPLATE_CATALOG, insertEditTemplate, insertGraphic } from '../../_lib/editorPresets.mjs';
 import { updateSequenceClip, trackFor, setSequenceTransition } from '../../_lib/editorSequence.mjs';
 import { SHAPES } from '../../_lib/editorGraphics.mjs';
-import { EFFECT_CATEGORIES, TRANSITION_CATEGORIES, TRANSITIONS, VIDEO_EFFECTS } from '../../_lib/editorEffects.mjs';
+import { EFFECT_CATEGORIES, effectStartStrength, TRANSITION_CATEGORIES, TRANSITIONS, VIDEO_EFFECTS } from '../../_lib/editorEffects.mjs';
 import { PersonProcessingControls } from './PersonProcessingControls';
 import { TransitionPreview } from './TransitionPreview';
 import { GuidanceCard } from './GuidanceCard';
@@ -62,7 +62,8 @@ export function CatalogPanel({ panel, tl, selected, frame, disabled, apply, onSe
     const [mediaIds, setMediaIds] = useState([]);
     const [headline, setHeadline] = useState(t("app.editor.catalog.story"));
     const [color, setColor] = useState('#32d6c5');
-    const [intensity, setIntensity] = useState(0.5);
+    // Empty until the person moves the control: each effect then starts at its own strength.
+    const [intensity, setIntensity] = useState(null);
     const [effectTab, setEffectTab] = useState('video');
     const [category, setCategory] = useState('All');
     const [transitionCategory, setTransitionCategory] = useState('All');
@@ -87,7 +88,7 @@ export function CatalogPanel({ panel, tl, selected, frame, disabled, apply, onSe
         const effects = VIDEO_EFFECTS.filter(effect => (category === 'All' || effect.category === category) && matches(`${effect.name} ${effect.category} ${effect.description}`));
         const video = tl.media[item?.mediaId]?.kind === 'video';
         return <div className="space-y-3"><div><h2 className="text-sm font-bold">{t("app.editor.catalog.effects")}</h2><p className="mt-1 text-xs text-vx-fg-muted">{t("app.editor.catalog.effectsHelp")}</p></div><div role="tablist" aria-label={t("app.editor.catalog.effectType")} className="flex gap-2">{EFFECT_TABS.map(tab => <button key={tab} type="button" role="tab" aria-selected={effectTab === tab} className={chip(effectTab === tab)} onClick={() => setEffectTab(tab)}>{t(tab === 'video' ? 'app.editor.catalog.videoEffects' : 'app.editor.catalog.bodyEffects')}</button>)}</div>
-            {effectTab === 'video' ? <>{!item && <p role="status" className="rounded-lg border border-dashed border-vx-border p-3 text-xs text-vx-fg-muted">{t("app.editor.catalog.effectsNeedClip")}</p>}{search}<NumberControl label={t("app.editor.catalog.intensity")} value={intensity} min={0} max={1} step={0.05} onChange={setIntensity} /><div className="flex flex-wrap gap-1">{EFFECT_CATEGORIES.map(name => <button key={name} type="button" aria-pressed={category === name} className={chip(category === name)} onClick={() => setCategory(name)}>{name}</button>)}</div>{!effects.length && <EmptyCatalog query={query} />}<PresetGrid items={effects} currentId={item?.effect?.type || 'none'} disabled={disabled || !item || locked} onChoose={type => apply(timeline => updateSequenceClip(timeline, 'video', item.id, { effect: { type, intensity } }))} /></> : <>{!localInference && <p className="text-xs text-vx-fg-muted">{t("app.editor.catalog.personClosed")}</p>}{localInference && !video && <p className="rounded-lg border border-dashed border-vx-border p-3 text-xs text-vx-fg-muted">{t("app.editor.catalog.selectVideo")}</p>}{localInference && video && <PersonProcessingControls key={`body:${item.id}`} media={tl.media[item.mediaId]} blob={selectedBlob} timeline={tl} disabled={disabled || locked} onIngest={onIngest} onBusy={onBusy} onError={onError} />}</>}
+            {effectTab === 'video' ? <>{!item && <p role="status" className="rounded-lg border border-dashed border-vx-border p-3 text-xs text-vx-fg-muted">{t("app.editor.catalog.effectsNeedClip")}</p>}{search}<NumberControl label={t("app.editor.catalog.intensity")} value={intensity ?? item?.effect?.intensity ?? 0.5} min={0} max={1} step={0.05} onChange={setIntensity} /><div className="flex flex-wrap gap-1">{EFFECT_CATEGORIES.map(name => <button key={name} type="button" aria-pressed={category === name} className={chip(category === name)} onClick={() => setCategory(name)}>{name}</button>)}</div>{!effects.length && <EmptyCatalog query={query} />}<PresetGrid items={effects} currentId={item?.effect?.type || 'none'} disabled={disabled || !item || locked} onChoose={type => apply(timeline => updateSequenceClip(timeline, 'video', item.id, { effect: { type, intensity: intensity ?? effectStartStrength(type) } }))} /></> : <>{!localInference && <p className="text-xs text-vx-fg-muted">{t("app.editor.catalog.personClosed")}</p>}{localInference && !video && <p className="rounded-lg border border-dashed border-vx-border p-3 text-xs text-vx-fg-muted">{t("app.editor.catalog.selectVideo")}</p>}{localInference && video && <PersonProcessingControls key={`body:${item.id}`} media={tl.media[item.mediaId]} blob={selectedBlob} timeline={tl} disabled={disabled || locked} onIngest={onIngest} onBusy={onBusy} onError={onError} />}</>}
         </div>;
     }
 

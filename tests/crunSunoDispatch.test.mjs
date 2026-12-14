@@ -6,6 +6,7 @@ import { crunDeferredRetrySeconds, runCrunDispatchAttempt, runCrunDispatch, vali
 import { sweepCrunSunoMusic, SUNO_PENDING_ALERT_MINUTES } from '../lib/crunSunoSweep.js';
 import { paceCrunTaskInfo, resetCrunPollPacer } from '../lib/crunPollPacer.js';
 import { providerFor } from '../packages/provider-sdk/registry.js';
+import { unclearReplies } from './fixtures/crunRouteRefusals.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const cfg = { supabaseUrl: 'https://db.test', serviceRoleKey: 'service' };
@@ -144,6 +145,7 @@ test('a fenced music attempt submits once and records accepted, deferred, ready,
     [{ ok: false, outcome: 'rejected', errorCode: 'provider_rate_limited', scope: 'deferred', retryAfterSeconds: 9 }, 'DEFERRED'],
     [{ ok: false, outcome: 'rejected', errorCode: 'provider_auth_failed', scope: 'account' }, 'READY'],
     [{ ok: false, outcome: 'rejected', errorCode: 'provider_input_rejected', scope: 'rejected' }, 'REJECTED'],
+    [{ ok: false, outcome: 'rejected', errorCode: 'provider_route_unavailable', scope: 'route' }, 'REJECTED'],
     [{ ok: false, outcome: 'unknown', errorCode: 'provider_unreachable' }, 'UNKNOWN'],
   ];
   for (const [answer, expected] of cases) {
@@ -182,6 +184,86 @@ test('lost evidence never repeats a paid CreateTask and stale STARTED remains re
   assert.equal(submits, 1);
   assert.equal(records, 2, 'only identical evidence is retried');
   assert.equal(alerts.find((entry) => entry.event === 'crun.dispatch_evidence_alert')?.provider_job_id, 'paid-task');
+});
+
+const EVIDENCE = ['reason_code', 'http_status', 'body_code', 'elapsed_ms'];
+const PRIVATE = /PRIVATE|rain|key"/;
+
+/** One song attempt through the real boundary and adapter, with only the network and the database faked. */
+async function songAttempt(t, { reply, throws, takesMs = 0, recordOk = true } = {}) {
+  const alerts = [], calls = []; let posts = 0, clock = 1_000_000;
+  t.mock.method(Date, 'now', () => clock);
+  t.mock.method(console, 'error', (line) => alerts.push(JSON.parse(line)));
+  t.mock.method(globalThis, 'fetch', async () => {
+    posts += 1; clock += takesMs;
+    if (throws) throw throws;
+    return reply();
+  });
+  const result = await runCrunDispatchAttempt(claim(), { apiKey: 'PRIVATE KEY', cfg }, {
+    rpc: async (name, args) => {
+      calls.push([name, args]);
+      // Database time after the supplier's answer is not supplier time.
+      if (name === 'record_crun_dispatch') { clock += 5_000; return { ok: recordOk }; }
+      return { ok: true };
+    },
+  });
+  return { result, posts, records: calls.filter(([name]) => name === 'record_crun_dispatch').map(([, args]) => args),
+    alerts: alerts.filter((entry) => entry.event === 'crun.dispatch_evidence_alert') };
+}
+
+const aborted = () => Object.assign(new Error('PRIVATE ABORT'), { name: 'AbortError' });
+for (const [label, setup, failureCode, evidence] of [
+  ['a server error', { reply: () => Response.json({ code: 503, msg: 'PRIVATE REPLY' }, { status: 503 }), takesMs: 2_900 },
+    'provider_unreachable', ['provider_unreachable', 503, 503, 2_900]],
+  ['a server error inside a success reply', { reply: () => Response.json({ code: 500, msg: 'PRIVATE REPLY' }), takesMs: 40 },
+    'provider_unreachable', ['provider_unreachable', 200, 500, 40]],
+  ['a success reply without a task id', { reply: () => Response.json({ code: 200, data: {}, msg: 'PRIVATE REPLY' }), takesMs: 40 },
+    'provider_missing_task_id', ['provider_missing_task_id', 200, 200, 40]],
+  ['our own time limit', { throws: aborted(), takesMs: 15_000 }, 'provider_timeout', ['provider_timeout', null, null, 15_000]],
+  ['a lost connection', { throws: new Error('PRIVATE SOCKET'), takesMs: 12 }, 'provider_unreachable', ['provider_unreachable', null, null, 12]],
+  ['an unreadable success reply', { reply: () => new Response('PRIVATE HTML'), takesMs: 12 },
+    'provider_bad_response', ['provider_bad_response', null, null, 12]],
+]) test(`an unknown song submit logs the safe reason for ${label}`, async (t) => {
+  const out = await songAttempt(t, setup);
+  assert.equal(out.posts, 1, 'one supplier call');
+  assert.equal(out.records.length, 1);
+  assert.deepEqual(out.records[0], { p_job_id: uuid(1), p_attempt_token: uuid(2), p_outcome: 'UNKNOWN',
+    p_provider_job_id: null, p_failure_code: failureCode, p_retry_after_seconds: null });
+  assert.deepEqual(out.result, { ok: false, recorded: true, recovered: true, outcome: 'UNKNOWN' });
+  assert.equal(out.alerts.length, 1);
+  assert.deepEqual(out.alerts[0], { event: 'crun.dispatch_evidence_alert', job_id: uuid(1), attempt_token: uuid(2), outcome: 'UNKNOWN',
+    ...Object.fromEntries(EVIDENCE.map((key, index) => [key, evidence[index]])) });
+  assert.doesNotMatch(JSON.stringify(out.alerts), PRIVATE);
+});
+
+for (const [outcome, reply, status, failureCode] of [
+  ['ACCEPTED', () => Response.json({ code: 200, data: { task_id: 'task-a' } }), null, null],
+  ['REJECTED', () => Response.json({ code: 422, msg: 'PRIVATE REPLY' }, { status: 422 }), 422, 'provider_input_rejected'],
+]) {
+  test(`a recorded ${outcome} song submit writes no alert`, async (t) => {
+    const out = await songAttempt(t, { reply });
+    assert.equal(out.posts, 1);
+    assert.equal(out.records[0].p_outcome, outcome); assert.equal(out.records[0].p_failure_code, failureCode);
+    assert.deepEqual(out.result, { ok: true, recorded: true, recovered: true, outcome });
+    assert.deepEqual(out.alerts, []);
+  });
+
+  test(`an unrecorded ${outcome} song submit names our database, not the supplier`, async (t) => {
+    const out = await songAttempt(t, { reply, takesMs: 70, recordOk: false });
+    assert.equal(out.posts, 1); assert.equal(out.records.length, 2, 'only identical evidence is retried');
+    assert.deepEqual(out.result, { ok: false, recorded: false, recovered: true, outcome });
+    assert.deepEqual(out.alerts, [{ event: 'crun.dispatch_evidence_alert', job_id: uuid(1), attempt_token: uuid(2), outcome,
+      reason_code: 'submission_not_recorded', http_status: status, body_code: status, elapsed_ms: 70,
+      ...(outcome === 'ACCEPTED' ? { provider_job_id: 'task-a' } : {}) }]);
+  });
+}
+
+test('a supplier code outside the fixed list never reaches the song alert', async (t) => {
+  const alerts = []; t.mock.method(console, 'error', (line) => alerts.push(JSON.parse(line)));
+  await runCrunDispatchAttempt(claim(), { apiKey: 'key', cfg }, { rpc: async () => ({ ok: true }),
+    boundary: async () => ({ ok: false, outcome: 'unknown', errorCode: 'private_lyrics', error: 'PRIVATE', httpStatus: '503', bodyCode: 'PRIVATE' }) });
+  assert.deepEqual(EVIDENCE.slice(0, 3).map((key) => alerts[0][key]), ['provider_unspecified', null, null]);
+  assert.doesNotMatch(JSON.stringify(alerts), /private/i);
 });
 
 test('the minute backstop recovers, claims untargeted work, and stops on an empty queue', async () => {
@@ -393,4 +475,37 @@ test('Suno metadata recorder refusals, exceptions and a missing RPC never block 
   }
   assert.deepEqual(logs, Array.from({ length: 3 }, () => ({ event: 'crun.suno_tracks_record_alert',
     job_id: uuid(10), code: 'supplier_tracks_record_failed' })));
+});
+
+test('an HTTP 505 refusal sends the song once and ends the run, even when its breaker cannot be set', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let sent = 0, claims = 0; const records = [];
+  t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json({ code: 505, message: 'PRIVATE' }, { status: 505 }); });
+  await runCrunDispatch({ CRUN_ENABLED: 'true', CRUN_API_KEY: 'key', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service' }, {
+    now: () => 0, rpc: async (name, args) => {
+      if (name === 'claim_crun_dispatch') { claims += 1; return claim(); }
+      if (name === 'record_crun_dispatch') records.push(args);
+      return { ok: name !== 'trip_crun_endpoint_routes' };
+    },
+  });
+  assert.deepEqual([sent, claims, records.length], [1, 1, 1]);
+  assert.deepEqual([records[0].p_outcome, records[0].p_failure_code], ['REJECTED', 'provider_route_unavailable']);
+});
+
+test('a 455 or 505 that could describe work holds the song: one send, no refund, no closed route', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const body of [...unclearReplies(455), ...unclearReplies(505)]) {
+    let sent = 0, claims = 0; const records = [], names = [];
+    t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json(body, { status: body.code }); });
+    await runCrunDispatch({ CRUN_ENABLED: 'true', CRUN_API_KEY: 'key', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service' }, {
+      now: () => 0, rpc: async (name, args) => {
+        names.push(name);
+        if (name === 'claim_crun_dispatch') { claims += 1; return claims === 1 ? claim() : { ok: false, code: 'EMPTY' }; }
+        if (name === 'record_crun_dispatch') records.push(args.p_outcome);
+        return { ok: true };
+      },
+    });
+    assert.deepEqual([sent, records], [1, ['UNKNOWN']], JSON.stringify(body));
+    assert.equal(names.includes('trip_crun_endpoint_routes'), false);
+  }
 });
