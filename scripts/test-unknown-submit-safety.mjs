@@ -275,6 +275,11 @@ try {
             assert.deepEqual(twice, [
                 { jobname: 'veyrnox-prune-unknown-settlements', schedule: '41 3 * * *', command: 'SELECT public.prune_unknown_submit_settlements();' },
                 { jobname: 'veyrnox-settle-unknown-submits', schedule: '*/2 * * * *', command: 'SELECT public.settle_unknown_submits();' }]);
+            const check4 = async () => { const r = await one(await guideSql('schedule-check')); return [Number(r.settle_jobs), Number(r.cleanup_jobs), r.running, r.switched_on]; };
+            await settle(); assert.deepEqual(await check4(), [1, 1, true, true]);
+            await q("UPDATE public.unknown_submit_heartbeat SET beat_at=now()-interval '6 minutes'"); assert.deepEqual(await check4(), [1, 1, false, true]);
+            await q("DELETE FROM cron.job WHERE jobname='veyrnox-settle-unknown-submits'"); assert.deepEqual((await check4()).slice(0, 2), [0, 1]);
+            await apply(migration);
             await apply(remove);
             assert.deepEqual(await schedules(), []); assert.equal(await exists('public.jobs_unknown_submit_idx'), false);
             for (const t of ['public.unknown_submit_policy', 'public.unknown_submit_heartbeat', 'private.unknown_submit_jobs']) assert.equal(await exists(t), false, t);

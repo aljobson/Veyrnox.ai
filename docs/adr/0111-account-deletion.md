@@ -35,6 +35,7 @@ Apple (5.1.1(v)) and Google Play both require an app that lets people create an 
 | **Tenant projects** (organisations, workspaces, projects owned by the person) | A person with a live project is **refused** (`projects_present`) and deletes the project first (the project routes already do that). Membership rows in other people's projects go with the Auth user. |
 | **Referrals** | The person's referral code is deleted so nobody can sign up under it. `referrals` and `referral_rewards` stay: ids only, and the referrer's reward accounting depends on them. |
 | **Automatic refund records** (`unknown_submit_settlements`, ADR-0401) | Kept until their own cleanup; ids and fixed words only. While such a job is still open, deletion is refused like any generation in flight. |
+| **Change log of automatic refunds** (`private.unknown_submit_change_log`, ADR-0401) | Kept. A staff release stores the job id, the user id, the staff member's work name, the fixed reason and the times; a setting change stores the old and new setting and the work name. No prompt, email or supplier text. The user id then points to a tombstone. The log cannot be changed and has no end date today. **How long it is kept: owner decides.** |
 | **Reports and appeals** | Kept; the reporter or appellant is a tombstone id. |
 | **Rate-limit counters, admin and audit actor columns** | Kept; ids only. |
 | **Supabase Auth user** | Removed by the Worker through the Auth admin API with the service role (hard delete, so sessions, identities and refresh tokens go). |

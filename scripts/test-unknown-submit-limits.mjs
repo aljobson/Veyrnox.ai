@@ -130,7 +130,7 @@ try {
         const last = () => one("SELECT * FROM private.unknown_submit_change_log WHERE kind='setting' ORDER BY id DESC LIMIT 1");
         await q("UPDATE public.unknown_submit_policy SET hold_minutes=20,updated_by='Alex'");
         const l = await last();
-        assert.deepEqual([l.actor, l.old_values.hold_minutes, l.new_values.hold_minutes, l.db_role], ['Alex', 15, 20, 'veyrnox']);
+        assert.deepEqual([l.actor, l.old_values.hold_minutes, l.new_values.hold_minutes, l.db_role], ['Alex', 15, 20, await val('SELECT session_user')]);
         assert.ok(Date.now() - l.at < 60_000);
         for (const by of ['', ' ', null, 'a@example.invalid']) await assert.rejects(q('UPDATE public.unknown_submit_policy SET hold_minutes=30,updated_by=$1', [by]), /updated_by/);
         assert.equal((await last()).id, l.id);
@@ -245,5 +245,91 @@ try {
         assert.equal(rows.length, 1); assert.equal(rows[0].state, 'UNKNOWN');
         const refund = async () => (await val("SELECT public.reconcile_music_video_dispatch_unknown($1,$2,'REJECTED',NULL)", [shot, rows[0].attempt_token])).code;
         assert.equal(await refund(), 'UNKNOWN_TOO_YOUNG');
+    });
+    // The list that staff read before the switch goes on. It must name the jobs of the first run and change nothing.
+    const readOnly = async (sql) => {
+        const c = await connect();
+        try { await c.query('BEGIN READ ONLY'); return (await c.query(sql)).rows; } finally { await c.query('ROLLBACK'); await c.end(); }
+    };
+    const before = async () => new Map((await readOnly(await guideSql('waiting-jobs'))).map((r) => [r.job_id, r]));
+    await check('the list before switch-on names exactly the jobs of the first run', async () => {
+        await policy({ enabled: false, batch_limit: 5 });
+        const u = await user(), seven = await several(u, 7, 90), plain = (await fal(await user(), { marked: 60 })).id;
+        const song = (await music(await user(), { marked: 50 })).jobs[0], young = await sounds(await user(), { marked: 2 });
+        const chat = await sounds(await user(), { marked: 70, inputs: { kind: 'chat' } }), free = await freeJob(await user(), { marked: 45 });
+        const jobs = [...seven, plain, song, young, chat, free], pictures = await Promise.all(jobs.map(picture));
+        const list = await before(); assert.equal(list.size, jobs.length);
+        assert.deepEqual(await Promise.all(jobs.map(picture)), pictures);
+        const of = (id) => { const r = list.get(id); return [r.product, r.kind, r.supplier, r.credits, r.first_run, r.outcome]; };
+        for (const id of seven.slice(0, 5)) assert.deepEqual(of(id), ['suno-sounds', 'generic', 'crun', 4, true, 'refund']);
+        for (const id of seven.slice(5)) assert.deepEqual(of(id), ['suno-sounds', 'generic', 'crun', 4, false, 'hold for staff']);
+        assert.deepEqual(of(plain), ['uat-sfx-fal', 'fal', 'fal', 10, false, 'refund']);
+        assert.deepEqual(of(song).slice(1, 3), ['music', 'crun']); assert.equal(list.get(song).outcome, 'refund');
+        assert.equal(list.get(young).first_run, false); assert.equal(list.get(young).outcome, 'refund');
+        assert.deepEqual(of(chat).slice(4), [false, 'own flow']); assert.equal(list.get(free).credits, 0);
+        const r = list.get(seven[0]);
+        assert.equal(Number(r.refund_total), 5 * 4 + 10 + list.get(song).credits + 4); assert.equal(Number(r.staff_total), 2 * 4);
+        assert.ok(Number(r.supplier_cost) > 0); assert.match(r.waiting_for, /^0d 01:30$/);
+        assert.equal(new Set(seven.map((id) => list.get(id).account_no)).size, 1);
+        assert.notEqual(r.account_no, list.get(plain).account_no);
+        // Switch on: the first run takes the jobs that the list named, and the later runs do what it said.
+        await policy({ enabled: true }); assert.equal((await settle()).settled, 5);
+        for (const id of jobs) assert.equal((await job(id)).state, list.get(id).first_run ? 'REFUNDED' : 'DEBITED', id);
+        assert.equal(await status(), 'critical overdue'); // expected while old jobs wait for their run
+        await settle(); await settle(); assert.notEqual(await status(), 'critical overdue');
+        for (const id of seven.slice(5)) await isHeld(id);
+        for (const id of [plain, song, free]) assert.equal((await job(id)).state, 'REFUNDED');
+        for (const id of [young, chat]) await held(id);
+    });
+    await check('the list follows every setting: waiting time, batch, limit, earlier refunds, release and failure', async () => {
+        const u = await user(), [waits] = await atLimit(u), first = await stopped(await user()), next = await sounds(u, { marked: 20 });
+        let list = await before();
+        assert.deepEqual([waits, first, next].map((id) => list.get(id).outcome), ['waits for staff', 'waits for staff', 'hold for staff']);
+        assert.deepEqual([waits, first, next].map((id) => list.get(id).first_run), [false, false, true]);
+        assert.deepEqual([list.get(next).refund_total, list.get(next).staff_total].map(Number), [0, 12]);
+        await release(waits); list = await before();
+        assert.deepEqual([list.get(waits).outcome, list.get(waits).first_run], ['refund', true]);
+        await policy({ daily_refund_limit: null }); assert.equal((await before()).get(next).outcome, 'refund');
+        await policy({ hold_minutes: 30 }); assert.equal((await before()).get(next).first_run, false);
+        await policy({ hold_minutes: 15, batch_limit: 1 }); list = await before();
+        assert.equal([...list.values()].filter((r) => r.first_run).length, 1);
+        assert.deepEqual(Object.keys(list.get(next)), ['job_id', 'account_no', 'created_at', 'waiting_for', 'product', 'kind', 'supplier', 'credits',
+            'supplier_cost', 'first_run', 'outcome', 'refund_total', 'staff_total']); // no account id, prompt or other content
+    });
+    await check('the check after a run shows one refund for each job and correct balances', async () => {
+        const u = await user(), paid = await sounds(u), free = await freeJob(await user()), odd = await sounds(await user());
+        await settle();
+        const rows = new Map((await readOnly(await guideSql('run-check'))).map((r) => [r.job_id, r]));
+        assert.equal(rows.size, 3);
+        for (const id of [paid, odd, free]) assert.deepEqual([rows.get(id).state, rows.get(id).result], ['REFUNDED', 'ok']);
+        await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id) SELECT user_id,4,0,'refund:by hand',id FROM public.jobs WHERE id=$1", [odd])
+            .then(() => assert.fail('a second refund entry was accepted'), (e) => assert.equal(e.code, '23505'));
+        await q('UPDATE public.credit_balances SET balance=balance+1 WHERE user_id=$1', [u.id]);
+        const wrong = await readOnly(await guideSql('run-check'));
+        assert.deepEqual(wrong.filter((r) => r.result !== 'ok').map((r) => r.job_id), [paid]);
+        await q('UPDATE public.credit_balances SET balance=balance-1 WHERE user_id=$1', [u.id]);
+    });
+    await check('staff free the place of a refunded fal job that never ran, once, and no other place', async () => {
+        const list = async () => new Map((await q(await guideSql('fal-place-list'))).map((r) => [r.job_id, r]));
+        const free = async (id) => (await q((await guideSql('fal-place-free')).replace('<job uuid>', id)));
+        const held2 = (id) => val('SELECT released_at IS NULL FROM public.fal_capacity_reservations WHERE job_id=$1', [id]);
+        const u = await user(), gone = (await fal(u)).id, ran = await fal(u), open = (await fal(u, { marked: 2 })).id;
+        await settle(); await refunded(gone); await refunded(ran.id); await held(open);
+        assert.equal((await val("SELECT public.record_fal_dispatch($1,$2,'ACCEPTED',$3)", [ran.id, ran.token, `fal-${ran.id}`])).ok, true);
+        let rows = await list();
+        assert.equal(rows.get(gone).next_step, 'look it up at fal'); assert.equal(rows.get(ran.id).next_step, 'fal ran it: keep the place');
+        assert.equal(rows.has(open), false);
+        const was = await picture(gone).then(JSON.parse), others = await Promise.all([ran.id, open].map(picture));
+        for (const id of [ran.id, open]) assert.deepEqual(await free(id), []); // refuses both
+        assert.equal((await free(gone)).length, 1); assert.deepEqual(await free(gone), []);
+        await val('SELECT public.release_fal_capacity()');
+        assert.deepEqual([await held2(gone), await held2(ran.id), await held2(open)], [false, true, true]);
+        assert.equal(await val('SELECT release_reason FROM public.fal_capacity_reservations WHERE job_id=$1', [gone]), 'REJECTED');
+        rows = await list(); assert.equal(rows.has(gone), false); assert.equal(rows.has(ran.id), true);
+        await q('SELECT public.recover_fal_dispatch(25)'); await settle(); // a second refund would come from here
+        assert.equal((await refunds(gone)).length, 1); await refunded(gone);
+        const now = await picture(gone).then(JSON.parse);
+        assert.deepEqual([now.job, now.ledger, now.balance], [was.job, was.ledger, was.balance]);
+        assert.deepEqual(await Promise.all([picture(open)]), [others[1]]);
     });
 } finally { await finish(); }
