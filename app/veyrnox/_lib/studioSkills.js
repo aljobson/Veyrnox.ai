@@ -483,7 +483,7 @@ function bareBlock(text, finished) {
     if (end < 0 && !finished) return { index: match.index, end: text.length, body, whole: false };
     if (meantAsDraft(body)) {
       const rest = end < 0 ? '' : text.slice(end);
-      return { index: match.index, end: text.length, body, whole: end > 0 && !/^\s*\{/.test(rest) && !rest.match(BARE) };
+      return { index: match.index, end: text.length, body: end < 0 ? body : bareBody(text, start, end), whole: end > 0 && !/^\s*\{/.test(rest) && !rest.match(BARE) };
     }
     if (end < 0) return null;
   }
@@ -518,12 +518,107 @@ function offerBlocks(text, models, { ownMedia = false }) {
   });
 }
 
-/** The prompt in a block, also when the block is cut or broken. Nothing else that is written in a block is shown. */
+const PROMPT_START = /"prompt"\s*:\s*"/;
+const NAME = /"([\w-]+)"\s*:\s*/y;
+const CUT_NAME = /"([\w-]*)"?\s*(?::\s*)?$/y;
+const VALUE = /"((?:[^"\\]|\\[\s\S])*)("?)|[^\s,}"]*/y;
+const NEXT_DRAFT = new RegExp(`\\{\\s*"(?:${DRAFT_FIELDS.join('|')})"\\s*:`, 'y');
+const PLAIN = { ...ESCAPES, b: '', f: '', '"': '"', '\\': '\\', '/': '/', "'": "'", '\n': '\n' };
+
+function matchAt(pattern, text, at) {
+  pattern.lastIndex = at;
+  return pattern.exec(text);
+}
+
+/** The value reads as that of a field of a draft: no space at its ends, none at all when it is cut, and without marks only null or a shape. */
+function fieldValue(name, [bare, quoted, closed]) {
+  if (quoted === undefined) return !bare || bare === 'null' || (name === 'aspect' && /^[\d:]+$/.test(bare));
+  return closed ? quoted === quoted.trim() : !/\s/.test(quoted);
+}
+
+/**
+ * What the quote mark at `quote` would leave behind if it closed the prompt: nothing but other fields and the end of the block ('end'), that
+ * and more text on the same line ('text') or on a later one ('line'), or a block that is cut there ('cut'). Null means that it is a quote
+ * mark in the prompt. A draft has each field once, so a name in `used` is prompt text too. Only the first quote mark may have an unknown
+ * field after it.
+ */
+function afterPrompt(body, quote, used, first) {
+  const names = new Set(used);
+  const isField = (name) => (first || DRAFT_FIELDS.includes(name)) && !names.has(name);
+  const skip = (from, marks) => { let at = from; while (at < body.length && marks.includes(body[at])) at += 1; return at; };
+  let at = skip(quote + 1, ' \t\r\n');
+  if (at < body.length && body[at] !== ',' && body[at] !== '}') return null;
+  while ((at = skip(at, ' \t\r\n,')) < body.length && body[at] !== '}') {
+    const name = matchAt(NAME, body, at);
+    if (!name) {
+      const cut = matchAt(CUT_NAME, body, at);
+      return cut && (first || DRAFT_FIELDS.some((field) => isField(field) && field.startsWith(cut[1]))) ? 'cut' : null;
+    }
+    if (!isField(name[1])) return null;
+    names.add(name[1]);
+    const value = matchAt(VALUE, body, at + name[0].length);
+    if (DRAFT_FIELDS.includes(name[1]) && !fieldValue(name[1], value)) return null;
+    at += name[0].length + value[0].length;
+    if (!value[0] && at < body.length) return null;
+  }
+  if (at >= body.length) return 'cut';
+  const close = at;
+  at = skip(at, ' \t\r\n,}]');
+  if (at >= body.length || matchAt(NEXT_DRAFT, body, at)) return 'end';
+  return body.slice(close, at).includes('\n') ? 'line' : 'text';
+}
+
+/**
+ * Where the prompt that starts at `start` ends in a block that is not valid JSON, or -1 when no quote mark closes it. Line breaks and quote
+ * marks may stand in the prompt as they are, so the mark that closes it is known by what follows it. Read once, in linear time.
+ */
+function promptEnd(body, start) {
+  const used = ['prompt', ...DRAFT_FIELDS.filter((name) => body.slice(0, start).includes(`"${name}"`))];
+  let first = true;
+  let open = 0;
+  const found = {};
+  for (let i = start; i < body.length; i += 1) {
+    const c = body[i];
+    if (c === '\\') i += 1;
+    else if (c === '{') open += 1;
+    else if (c === '}') open -= 1;
+    else if (c === '"') {
+      const after = afterPrompt(body, i, used, first);
+      if (after === 'end') return i;
+      // With an open brace in the prompt, the brace after this mark belongs to the prompt too.
+      if (after === 'cut' || (after === 'line' && open <= 0) || (after === 'text' && first && open <= 0)) found[after] ??= i;
+      first = false;
+    }
+  }
+  return found.line ?? found.text ?? found.cut ?? -1;
+}
+
+/** A prompt with no end: all of it, without the marks that the block itself left at the end. */
+function withoutEndMarks(words) {
+  let text = words.trimEnd();
+  if (text.endsWith('}') && text.split('}').length > text.split('{').length) text = text.slice(0, -1).trimEnd();
+  return text;
+}
+
+/** The whole prompt in a block, also when the block is cut or broken. Nothing else that is written in a block is shown. */
 function promptIn(body) {
   const raw = draftIn(body);
   if (raw) return typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
-  const cut = /"prompt"\s*:\s*"((?:[^"\\\n]|\\[^\n])*)/.exec(body);
-  return cut ? cut[1].replace(/\\([\s\S])/g, (_, c) => ESCAPES[c] ?? c).trim() : '';
+  // One or two backticks alone on the last line are the beginning of the end of the block.
+  const text = body.trimEnd().replace(/\n[ \t]*`{1,2}$/, '').trimEnd();
+  const key = PROMPT_START.exec(text);
+  if (!key) return '';
+  const start = key.index + key[0].length;
+  const end = promptEnd(text, start);
+  return (end < 0 ? withoutEndMarks(text.slice(start)) : text.slice(start, end))
+    .replace(/\\(?:u([0-9a-fA-F]{4})|u[0-9a-fA-F]{0,3}$|([\s\S])|$)/g, (_, code, c) => (code ? String.fromCharCode(parseInt(code, 16)) : c ? PLAIN[c] ?? `\\${c}` : '')).trim();
+}
+
+/** The text of a draft without its backticks. If it breaks off inside the prompt, a brace there was taken for its end: then all that follows. */
+function bareBody(text, start, end) {
+  const body = text.slice(start, end);
+  const key = draftIn(body) ? null : PROMPT_START.exec(body);
+  return key && promptEnd(body, key.index + key[0].length) < 0 ? text.slice(start) : body;
 }
 
 /** The words before the first block, as written. Nothing after it is shown, because a model may put notes to itself there. */

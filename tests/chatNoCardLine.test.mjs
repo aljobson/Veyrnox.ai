@@ -43,7 +43,7 @@ test('the line and its link to Create show once, in each of the eleven languages
   assert.equal(lines.size, LANGUAGES.length);
 });
 
-test('beside a real card the card stays, with the line under it; a reply with every card has no line', async () => {
+test('beside a real card the card stays, with the line above it; a reply with every card has no line', async () => {
   const messages = await all('en');
   const line = messages['app.chat.drafts.noCard'];
   const both = show('en', messages, { text: `${block('m')}\n${block('gone')}` });

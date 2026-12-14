@@ -83,9 +83,12 @@ Seven Film assistants now follow setup, studio-init, film-breakdown, reference-b
   JSON, and the word in an ordinary sentence or code block, stays as written.
 - **Text after a block is never shown**, finished or arriving, also between two blocks. All text before the first block stays as written.
 - **A block with no card**: when its model is not for sale or not known, or the block is cut or broken, the finished reply shows the prompt that is in it
-  as plain text and nothing else of it. With a file of the person's own in the chat the prompt is not shown. Under it, one fixed line says that no card
-  could be made and links to Create. The line waits while the reply arrives and while the list of models loads, and does not show when an
+  as plain text and nothing else of it. With a file of the person's own in the chat the prompt is not shown. Under it, and above
+  the cards of the same reply, one fixed line says that no card could be made and links to Create. The line waits while the reply arrives and while the list of models loads, and does not show when an
   Oddling chat is blocked.
+- **Where the prompt ends in a block that is not valid JSON**: line breaks and quote marks may stand in it as they are. It ends at the quote mark that the
+  end of the block follows, or a comma and another field of the draft (`model`, `aspect`), each of which a draft has once. With no such mark, as in a
+  block that is cut, everything up to the end of the block is shown without the block's last marks. Such a block never gets a card.
 - **At most six cards in a reply**, as before. A block over that limit counts as a block with no card, so its prompt shows as text.
 - **The whole prompt is on the card**, wrapped over as many lines as it needs. Copy under the reply gives the words of the reply and the full prompt of every
   card, in the order of the reply, as plain text without the block's marks, model id or format.

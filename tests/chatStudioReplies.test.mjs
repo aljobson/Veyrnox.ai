@@ -118,6 +118,18 @@ test('the card list obeys the same rules on the screen', async () => {
   for (const part of ['StudioDraftCards', 'ReplyBody', 'Footer']) assert.match(screen, new RegExp(`<${part} [^\\n]*rules=\\{rulesOf\\(m\\)\\}`), `${part}: the cards, the words and Copy agree`);
 });
 
+test('the line for an idea without a card stands above the cards, right under the text with its prompt', async () => {
+  const messages = { ...(await import('../lib/i18n/messages/en.mjs')).default, ...(await import('../lib/i18n/messages/app/en/chat.mjs')).default };
+  const line = messages['app.chat.drafts.noCard'];
+  for (const text of [`${fenced({ model: 'gone', prompt: 'a kite' })}\n${NOTED}`, `${NOTED}\n${fenced({ model: 'gone', prompt: 'a kite' })}`]) {
+    for (const rules of [{}, STRICT]) {
+      const html = renderScenario({ area: 'drafts', name: 'StudioDraftCards', props: { models: MODELS, text, rules } }, 'en', messages);
+      assert.ok(html.split(line).length === 2 && html.indexOf(line) < html.indexOf('<ul'), 'once, and before the list of cards');
+      assert.match(html, /<span dir="auto"[^>]*>a yellow kite<\/span>/, 'a prompt keeps the direction of its own language');
+    }
+  }
+});
+
 test('a draft over the limit of six keeps its prompt in the words and in Copy, with and without a skill', () => {
   const shot = (n) => `Shot ${n}.\n\n${fenced({ model: 'picture-one', prompt: `place ${n}` })}`;
   const numbers = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -182,4 +194,96 @@ test('very long text without an end is read quickly', () => {
     hasBlockWithoutCard(text, MODELS, STRICT);
   }
   assert.ok(performance.now() - started < 3000);
+});
+
+// A block whose prompt is written as it is, so that its line breaks and quote marks make it invalid JSON.
+const rawBlock = (prompt, { before = '"model":"picture-one",', after = ',"aspect":"1:1"' } = {}) => `{${before}"prompt":"${prompt}"${after}}`;
+const shown = (text) => {
+  const got = read(text, STRICT);
+  assert.deepEqual([got.cards, got.line], [[], true], text);
+  assert.equal(replyCopy(text, MODELS, STRICT), got.words, 'Copy gives the same');
+  return got.words;
+};
+
+test('a block that is not valid JSON shows its whole prompt, with the line breaks and quote marks in it', () => {
+  for (const [why, prompt, words = prompt] of [
+    ['line breaks', 'A fox in snow,\nsoft light,\r\n\nno text'],
+    ['quote marks', 'A sign with "Open" on it'],
+    ['both', 'A sign with "Open" on it,\nand "Closed",\n"Back soon"'],
+    ['a quote mark at each end', '"Open" in red, then "Closed"'],
+    ['one quote mark', 'A 5" cup, seen from above'],
+    ['escaped quotes', 'A sign with \\"Open\\" on it,\nat night', 'A sign with "Open" on it,\nat night'],
+    ['other escapes', 'Caf\\u00e9\\n"Noir"\\tC:\\dir \\\\ a\\/b', 'Café\n"Noir"\tC:\\dir \\ a/b'],
+    ['the name of a field', 'A wall with the words ", "model": x" in white'],
+    ['a field as text', 'A wall with ", "model":" on it'],
+    ['a whole field as text', 'A wall with "a", "model":"b" on it'],
+    ['the name of the prompt', 'Print "a", "prompt":"b" on\npaper'],
+    ['braces', 'A screen that shows {"a":"b"}\nin green'],
+    ['an end as text', 'A screen with "}\nand "},\nin green'],
+  ]) {
+    for (const parts of [{}, { after: '' }, { before: '', after: ',\n "model" : "picture-one",\n "aspect" : "1:1"\n' }, { before: '"aspect":"1:1",', after: ',"model":"picture-one",' }, { after: ',"aspect":null' }]) {
+      const body = rawBlock(prompt, parts);
+      let valid = true;
+      try { JSON.parse(body); } catch { valid = false; }
+      if (valid) continue;
+      assert.equal(shown(`\`\`\`studio\n${body}\n\`\`\``), words, `${why}: ${body}`);
+      assert.equal(shown(`Hi.\n\n\`\`\`studio\n${body}\n\`\`\`\n\nA note "to itself"}.`), `Hi.\n\n${words}`, `${why}, with words around the block`);
+    }
+  }
+});
+
+test('the words after a block without its closing backticks, or with none, stay hidden when its prompt has line breaks or quote marks', () => {
+  for (const prompt of ['A fox in snow,\nsoft light', 'A sign with "Open" on it', 'A 5" cup\nof tea', 'A {red} "fox"\nin {snow}']) {
+    for (const open of ['```studio\n', 'studio\n']) {
+      for (const rest of ['', '\n', '\n``', '\n\nEnjoy.', '\n\nA note "to itself"', `\n${rawBlock('a cat')}`]) {
+        for (const after of ['', ',"aspect":"1:1"']) assert.equal(shown(`${open}${rawBlock(prompt, { after })}${rest}`), prompt, `${open}${prompt}${rest}`);
+      }
+    }
+  }
+  assert.equal(shown('studio\n{"model":"picture-one","prompt":"A 5" cup} on a "table"'), 'A 5" cup} on a "table', 'a brace in the prompt does not end it');
+  assert.equal(shown('```studio\n{"model":"picture-one","prompt":"a fox"} Enjoy.'), 'a fox');
+  assert.equal(shown('```studio\n{"model":"picture-one","prompt":"a fox","seconds":5,}\n```'), 'a fox', 'an unknown field after a plain prompt');
+});
+
+test('a cut-off block shows its prompt up to the cut, and a part of the next field is left out', () => {
+  for (const open of ['```studio\n', 'studio\n']) {
+    for (const [cut, words] of [
+      ['A sign with "Open" on it,\nand a fo', 'A sign with "Open" on it,\nand a fo'], ['A sign with "Open', 'A sign with "Open'], ['a {red}\nfox {one}', 'a {red}\nfox {one}'], ['a fox\nin snow}', 'a fox\nin snow'],
+      ['a "b" c\\', 'a "b" c'], ['a\nb\\u00e', 'a\nb'], ['write "a", "model": and then more', 'write "a", "model": and then more'], ['write "a", "aspect":"and then', 'write "a", "aspect":"and then'],
+      ['a\nb"', 'a\nb'], ['a\nb","asp', 'a\nb'], ['a\nb","aspect"', 'a\nb'], ['a\nb","aspect":"16:', 'a\nb'],
+    ]) assert.equal(shown(`${open}{"model":"picture-one","prompt":"${cut}`), words, cut);
+  }
+});
+
+test('made-up blocks that are not valid JSON lose no word of their prompt, on screen and in Copy', () => {
+  let seed = 7;
+  const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length];
+  const pieces = ['a fox', 'in snow', '"Open"', '"', '\n', '\n\n', '\r\n', ',', ', ', ':', '{', '}', '{x}', '\\"', '\\n', '\\\\', '"model"', '", "model":', '"a","model":"b"', 'é', '…', 'no text.', '1:1', '`x`'];
+  const unescaped = (text) => text.replace(/\\(.)/g, (_, c) => (c === 'n' ? '\n' : c));
+  let checked = 0;
+  for (let n = 0; n < 6000; n += 1) {
+    const prompt = ['One', ...Array.from({ length: 1 + (n % 9) }, () => pick(pieces)), 'end'].join(pick(['', ' ']));
+    const body = rawBlock(prompt, pick([{}, { after: '' }, { before: '"aspect":"1:1", ', after: ', "model": "picture-one"' }, { after: ' ,\n"aspect" : "9:16"\n' }, { after: ',' }]));
+    try { JSON.parse(body); continue; } catch { /* only blocks that are not valid */ }
+    checked += 1;
+    for (const text of [`\`\`\`studio\n${body}\n\`\`\``, `\`\`\`studio\n${body}\n\`\`\`\nAfter it.`, `\`\`\`studio\n${body}`]) assert.equal(shown(text), unescaped(prompt), text);
+    // In a block that is cut, a quote mark before a closing brace or the next field is the end of the prompt: nothing else can tell.
+    if (/"[\s,]*(?:\}|"model")/.test(prompt)) continue;
+    const cut = `\`\`\`studio\n${body.slice(0, body.indexOf('"prompt":"') + 10)}${prompt}`;
+    assert.equal(shown(cut), unescaped(prompt), cut);
+  }
+  assert.ok(checked > 4000, `${checked} blocks`);
+});
+
+test('a long odd prompt is read in linear time', () => {
+  const started = performance.now();
+  for (const piece of ['"', '" ', '",', '"}', '"}\n', '","aspect":', '","aspect":"a', '", "aspect":"a","model":"b"', '","a":"b"', '{"', '\\', '"prompt":"', '"},{"model":', '"\n', 'x"'] ) {
+    for (const text of [piece.repeat(Math.ceil(120000 / piece.length)), `a"${' '.repeat(60000)}x","aspect"${' '.repeat(60000)}${piece}`, `a","aspect":"${piece}${' '.repeat(60000)}x`]) {
+      for (const open of ['```studio\n', 'studio\n']) {
+        replyText(`${open}{"prompt":"${text}`, MODELS, true, STRICT);
+        replyCopy(`${open}{"prompt":"${text}"}\n\nBye.`, MODELS, STRICT);
+      }
+    }
+  }
+  assert.ok(performance.now() - started < 6000, `${performance.now() - started}`);
 });
