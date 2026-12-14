@@ -123,3 +123,29 @@ test('single-pass preflight over a full one-step group is allowed; a longer take
   assert.equal(validateBeat(longer).ok, true); assert.equal(track(longer).takeGroups.length, 1);
   assert.equal(track(longer).takeGroups[0].length, 3840); assert.equal(track(longer).takeGroups[0].lanes.length, 1);
 });
+// Duplicate treats the whole range of a take group as taken, so no take leaves the song.
+const uneven = (start = 0) => takes.commitRecording(base(), { trackId: 't2', start, length: 15360, takes: [{ asset: asset('full', 8) }, { asset: asset('short', 3) }] });
+const copyOf = (before, after) => track(after).regions.find(r => !track(before).regions.some(old => old.id === r.id));
+test('duplicate of a short last take keeps every take and starts after the take group', () => {
+  const d = uneven(), part = track(d).regions[0];
+  assert.ok(part.length < 15360 / 2, 'the part leaves room inside its group');
+  const next = ops.duplicateRegion(d, part.id), copy = copyOf(d, next);
+  assert.deepEqual(track(next).takeGroups, track(d).takeGroups);
+  assert.deepEqual(Object.keys(next.assets), Object.keys(d.assets));
+  assert.deepEqual(track(next).regions[0], part);
+  assert.deepEqual([copy.start, copy.length, copy.assetId], [15360, part.length, part.assetId]);
+  assert.equal(validateBeat(next).ok, true);
+});
+test('duplicate of a part before a take group skips the empty end of the group too', () => {
+  const ordinary = ops.addAudioRegion(uneven(3840), asset('ordinary', 2), 't2', 0), part = track(ordinary).regions[0];
+  assert.deepEqual([part.start, part.length], [0, 3840]);
+  const next = ops.duplicateRegion(ordinary, part.id);
+  assert.equal(copyOf(ordinary, next).start, 3840 + 15360);
+  assert.deepEqual(track(next).takeGroups, track(ordinary).takeGroups);
+});
+test('duplicate still uses a free space before a later take group', () => {
+  const doc = ops.addAudioRegion(uneven(7680), asset('ordinary', 2), 't2', 0), part = track(doc).regions[0];
+  const next = ops.duplicateRegion(doc, part.id);
+  assert.equal(copyOf(doc, next).start, 3840);
+  assert.deepEqual(track(next).takeGroups, track(doc).takeGroups);
+});

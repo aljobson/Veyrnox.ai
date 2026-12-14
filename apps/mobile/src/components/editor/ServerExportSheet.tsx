@@ -10,6 +10,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { bottomSheetSafePadding } from '../../lib/modalLayout';
 import { framesIn, timelineOf } from '../../lib/nativeEditorModel';
 import { ExportFootagePreview } from './ExportFootagePreview';
+import { EditorSheetHeader } from './EditorSheetHeader';
 
 export function ServerExportSheet(props: ServerExportProps) {
     const insets = useOptionalSafeAreaInsets();
@@ -17,7 +18,7 @@ export function ServerExportSheet(props: ServerExportProps) {
     const working = ['preparing', 'uploading', 'sending', 'rendering'].includes(state.phase);
     const timeline = timelineOf(props.document.timeline), previewFrames = framesIn(timeline);
     const previewFrame = state.phase === 'uploading' ? Math.round(Math.max(0, previewFrames - 1) * state.progress) : Math.round(Math.max(0, previewFrames - 1) / 2);
-    const sheetInsets = bottomSheetSafePadding(insets, 24, 24, 24);
+    const sheetInsets = bottomSheetSafePadding(insets, 24, 16, 24);
     const cancel = () => {
         if (state.phase === 'uploading') { void state.cancel(); return; }
         Alert.alert(t('editorServerExport.cancel'), t('editorServerExport.cancelConfirm', { credits: state.credits }), [
@@ -26,8 +27,9 @@ export function ServerExportSheet(props: ServerExportProps) {
         ]);
     };
     return <Modal visible={props.visible} animationType="none" transparent onRequestClose={state.close}>
-        <View style={styles.backdrop} onAccessibilityEscape={state.close}><ScrollView style={styles.sheet} contentContainerStyle={[styles.content, sheetInsets]}>
-            <Text accessibilityRole="header" style={styles.heading}>{t('editorServerExport.title')}</Text>
+        <View style={styles.backdrop} onAccessibilityEscape={state.close}><View style={styles.sheet}>
+            <EditorSheetHeader title={t('editorServerExport.title')} closeLabel={t('editorServerExport.close')} onClose={state.close} />
+            <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, sheetInsets]}>
             {state.message ? <StatusText variant="inherit" accessibilityRole={Platform.OS === 'android' ? 'alert' : undefined} style={styles.text}>{state.message}</StatusText> : null}
             {working ? <StatusText variant="inherit" accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined} style={styles.text}>{t(`editorServerExport.${state.phase}` as Parameters<typeof t>[0])}</StatusText> : null}
             {['uploading', 'sending', 'rendering'].includes(state.phase) && previewFrames ? <ExportFootagePreview timeline={timeline} frame={previewFrame} api={props.api} localMediaUris={props.localMediaUris ?? {}} /> : null}
@@ -62,7 +64,7 @@ export function ServerExportSheet(props: ServerExportProps) {
             </View> : null}
             {!working && !state.job ? <Button label={t('editorServerExport.without')} onPress={state.fallback} /> : null}
             <Button label={t('editorServerExport.close')} onPress={state.close} />
-        </ScrollView></View>
+        </ScrollView></View></View>
     </Modal>;
 }
 function Button({ label, onPress }: { label: string; onPress(): void }) {
@@ -70,7 +72,7 @@ function Button({ label, onPress }: { label: string; onPress(): void }) {
 }
 const styles = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' },
-    sheet: { maxHeight: '90%', backgroundColor: colors.background }, content: { padding: 24, gap: 12 },
+    sheet: { maxHeight: '90%', backgroundColor: colors.background }, scroll: { flexShrink: 1 }, content: { padding: 24, gap: 12 },
     heading: { fontSize: 22, fontWeight: '700', color: colors.text }, text: { color: colors.text, fontSize: 16, marginVertical: 6 },
     button: { justifyContent: 'center', paddingHorizontal: 12, marginVertical: 4, borderWidth: 1, borderColor: colors.muted, borderRadius: 8 },
     track: { height: 4, backgroundColor: colors.muted }, fill: { height: 4, backgroundColor: colors.accent },

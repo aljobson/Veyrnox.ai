@@ -9,6 +9,7 @@ import { readBoundedBody } from '../../lib/boundedBody.js';
 import { putObject, sha256Hex } from './r2.js';
 import { sniffProviderOutputType } from '../../lib/providerOutputType.js';
 import { flacToWav, looksLikeFlac } from '../../lib/flacToWav.js';
+import { errorReason } from '../../lib/logReasons.js';
 
 // Hosts each provider serves generated assets from. Anything else is refused
 // by copyUrlToR2 — the URL arrives in a provider payload, never trusted
@@ -129,7 +130,7 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
             });
         } catch (err) {
             const msg = provider === 'crunAudio' ? 'audio_source_fetch_failed' : err && err.message;
-            console.error('R2 copy source fetch failed:', msg);
+            console.error('R2 copy source fetch failed:', provider === 'crunAudio' ? msg : `source_fetch_failed ${errorReason(err)}`);
             return { ok: false, error: `fetch source: ${msg}` };
         }
         if (!src.ok) {
@@ -157,7 +158,7 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
         } catch (err) {
             if (totalDeadline && err?.status === 413) return { ok: false, error: 'source too large' };
             const msg = provider === 'crunAudio' ? 'audio_source_body_failed' : err && err.message;
-            console.error('R2 copy source body read failed:', msg);
+            console.error('R2 copy source body read failed:', provider === 'crunAudio' ? msg : `source_read_failed ${errorReason(err)}`);
             return { ok: false, error: `read source: ${msg}` };
         }
         if (!bytes) return { ok: false, error: 'source too large' };
@@ -176,8 +177,8 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
                 try {
                     bytes = flacToWav(bytes).wav;
                     contentType = 'audio/wav';
-                } catch (err) {
-                    console.error('R2 copy FLAC to WAV failed, storing FLAC:', provider === 'crunAudio' ? 'audio_conversion_failed' : err && err.message);
+                } catch {
+                    console.error('R2 copy FLAC to WAV failed, storing FLAC: audio_conversion_failed');
                 }
             }
             if (expectAudio && !contentType.startsWith('audio/')) return { ok: false, error: 'source not audio' };

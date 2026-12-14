@@ -94,6 +94,7 @@ test('only a supplier-side refusal counts against the route', () => {
     rejected('provider_rate_limited', { errorCode: 'provider_rate_limited', scope: 'deferred' }),
     rejected('provider_route_unavailable', { errorCode: 'provider_route_unavailable', scope: 'route' }),
     rejected('crun 455/455', { errorCode: 'provider_route_unavailable', scope: 'route' }),
+    rejected('crun 505/505', { errorCode: 'provider_route_unavailable', scope: 'route' }),
   ]) assert.equal(countsAgainstRoute(r), true, JSON.stringify(r));
   for (const r of [
     rejected('provider_moderation', { errorCode: 'provider_moderation', scope: 'rejected' }),
@@ -253,4 +254,22 @@ test('typed auth and rate refusals fail over only when the Crun adapter marked t
     assert.equal(classifySubmitFailure({ ok: false, outcome: 'rejected', errorCode, scope: 'account' }), 'failover');
   }
   assert.equal(classifySubmitFailure({ ok: false, outcome: 'rejected', errorCode: 'provider_payment_required' }), 'failover');
+});
+
+test('a Crun 505 refusal sends once and never moves the order to the second supplier', async () => {
+  const crun = R('c1', 'crun', 1), sent = [], calls = [];
+  const crunProvider = { key: () => 'k', check: () => ({ ok: true }), submit: async (job) => {
+    sent.push(job.provider_endpoint);
+    return rejected('provider_route_unavailable', { errorCode: 'provider_route_unavailable', scope: 'route', httpStatus: 505, bodyCode: 505 });
+  } };
+  const w = world({ results: { kie: () => assert.fail('the second supplier must not be called') } });
+  const out = await w.run({
+    modelRow: { id: 'video', provider: 'crun', provider_endpoint: 'crun:ep' }, ownRoute: crun, routes: [crun, { ...kie, priority: 2 }],
+    first: { provider: crunProvider, record: { provider: 'crun' }, key: 'k' },
+    deps: { providerFor: () => assert.fail('no other route may be opened'), capabilityFor: () => ({ provider: 'kie' }),
+      rpc: async (...call) => { calls.push(call); return { ok: true, attempt_no: 2 }; }, log: () => {} },
+  });
+  assert.deepEqual([out.result.outcome, out.supplier, out.attemptNo], ['rejected', 'crun', 1]);
+  assert.deepEqual(sent, ['crun:ep']);
+  assert.ok(calls.every(([name, args]) => name !== 'job_route_failover' || args.p_next_route_id == null), JSON.stringify(calls));
 });
