@@ -2,11 +2,13 @@ import type { OptionValues } from '../components/CreateOptions';
 import { sanitizeCinema, type Cinema } from './cinemaCamera';
 import { sanitizePicks, type Picks } from './oddlingsBuilder';
 import { FRAME_RATIOS, takesFrame } from './aspectFrame';
-import { imageCount, optionsFor, resolveAudio, resolveResolution, seedIsInvalid } from './createOptions';
+import { getCacheUser } from './appCache';
+import { imageCount, optionsFor, resolveAudio, resolveResolution, seedIsInvalid, starterModel } from './createOptions';
+import { isFormType, type FormType } from './createType';
 import { kindOf, textInput, type CatalogModel } from './media';
 import { kindCap, slotsFor, type GenerationReference } from './sources';
 import { nearestAspect, parseRatio, normalizeTemplateCarry } from './templateHandoff';
-import { stageCreativeSourceHandoff, type CreativeSourceHandoff } from './creativeSourceHandoff';
+import { stageCreativeSourceHandoff, type CreativeSourceHandoff, type LeftType } from './creativeSourceHandoff';
 
 export interface FormSnapshot {
     opts: OptionValues;
@@ -52,6 +54,19 @@ export function acceptedReferences(model: CatalogModel, refs: readonly Generatio
         result.push({ ...ref, slot: slot.slot });
     }
     return { references: result, adjusted: moved + uniqueReferences(refs).length - result.length };
+}
+/** What stays behind when Image opens Video or the other way round: the model, and the files the other one does not take. */
+export function leaveType(from: CatalogModel, target: CatalogModel, refs: readonly GenerationReference[]): LeftType | undefined {
+    const type = kindOf(from.modality);
+    if (!isFormType(type)) return undefined;
+    const taken = new Set(acceptedReferences(target, refs).references.map(identity));
+    return { owner: getCacheUser(), type, modelId: from.id, references: uniqueReferences(refs).filter(ref => !taken.has(identity(ref))) };
+}
+/** The model a type opens with and the files that waited for it. Without something left behind by this account it is the starter. */
+export function returnToType(catalog: readonly CatalogModel[], type: FormType, left: LeftType | undefined): { model: CatalogModel | null; held: readonly GenerationReference[] } {
+    const mine = left?.type === type && left.owner === getCacheUser() ? left : undefined;
+    const chosen = mine && catalog.find(m => m.id === mine.modelId && !m.gated && kindOf(m.modality) === type);
+    return { model: chosen ?? starterModel(catalog, type), held: mine?.references ?? [] };
 }
 export function createHandoff(model: CatalogModel, carry: Readonly<Record<string, string>>, settings: FormSnapshot | undefined,
     refs: readonly GenerationReference[], previous?: Partial<CreativeSourceHandoff>, skipped = 0, switched = false) {

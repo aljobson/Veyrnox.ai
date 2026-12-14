@@ -27,6 +27,8 @@ const REVIEW = t('create.oneScreen.getPrice'), RIGHTS = t('app.music.suno.rights
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const button = (value: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === value)[0];
 const click = async (value: string) => { await act(async () => button(value).props.onClick({ nativeEvent: {} })); };
+// Confirm counts only when the price has been on screen for a moment.
+const pause = () => act(async () => { if (jest.isMockFunction(setTimeout) || 'clock' in setTimeout) jest.advanceTimersByTime(750); else await new Promise(resolve => setTimeout(resolve, 750)); });
 const field = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onChangeText === 'function')[0];
 // Style and title are behind the Style chip, so they are opened first when they are not in view.
 const edit = async (key: string, value: string) => { if (!field(t(`music.create.${key}`)) && (key === 'styles' || key === 'songTitle')) await openSheet(SHEET.style); await act(async () => field(t(`music.create.${key}`)).props.onChangeText(value)); };
@@ -160,7 +162,7 @@ test('price and balance after appear before confirm and only confirm spends', as
     expect(text(t('music.create.price', { each: 5, count: 2, total: 10 })).length).toBeGreaterThan(0);
     expect(root.container.queryAll(n => n.props.testID === 'create-status')).toHaveLength(0);
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
-    await click(t('music.create.confirm', { credits: 10 })); expect(mockApi.request.mock.calls.filter(([p]) => p.endsWith('/generations'))).toHaveLength(1);
+    await pause(); await click(t('music.create.confirm', { credits: 10 })); expect(mockApi.request.mock.calls.filter(([p]) => p.endsWith('/generations'))).toHaveLength(1);
 });
 test('insufficient balance hides confirm and offers only the in-app credits screen', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, affordable: false, balance_after: -10 } : baseResponse(path, init));
@@ -410,7 +412,7 @@ test('lost acknowledgement survives expiry and remount with same key and snapsho
     await act(async () => getMusicCreateSession(mockApi as unknown as ApiClient).edit({ instrumental: false }));
     const rights = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0];
     await act(async () => rights.props.onClick({ nativeEvent: {} }));
-    await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
+    await click(REVIEW); await pause(); await click(t('music.create.confirm', { credits: 10 }));
     await edit('lyrics', 'Changed draft'); await act(async () => jest.advanceTimersByTime(2000)); await remount();
     expect(button(t('music.create.check')).props.accessibilityState.disabled).toBe(false);
     await click(t('music.create.check')); expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
@@ -453,14 +455,14 @@ test('lyrics insertion uses selection, appends, and respects max; instrumental r
 test('poll off propagates to screen and stops all future requests', async () => {
     jest.useFakeTimers();
     mockApi.request.mockImplementation((path, init) => path.includes('/generations/') ? Promise.reject(new ApiError(404, 'music_unavailable')) : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW); await pause(); await click(t('music.create.confirm', { credits: 10 }));
     await act(async () => jest.advanceTimersByTimeAsync(800)); expect(text(t('music.off')).length).toBeGreaterThan(0);
     const count = mockApi.request.mock.calls.length; await remount(); await act(async () => jest.advanceTimersByTimeAsync(20000));
     expect(mockApi.request).toHaveBeenCalledTimes(count);
 });
 test('server concurrency rejection displays the local slot message', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generations') ? Promise.reject(new ApiError(409, 'concurrency_limit')) : baseResponse(path, init));
-    await mount(); await edit('prompt', 'Piano'); await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
+    await mount(); await edit('prompt', 'Piano'); await click(REVIEW); await pause(); await click(t('music.create.confirm', { credits: 10 }));
     expect(text(t('music.create.no_slot')).length).toBeGreaterThan(0);
 });
 test('editing while a saved draft loads keeps local text and asks which words to keep', async () => {
@@ -489,7 +491,7 @@ test('F1 Check the result stays enabled when current model or text limits change
         return baseResponse(path, init);
     });
     await mount(); await edit('prompt', 'Piano'); await openSheet(SHEET.style); await edit('songTitle', 'Evening');
-    await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
+    await click(REVIEW); await pause(); await click(t('music.create.confirm', { credits: 10 }));
     changed.models[0].available = false; changed.custom_drafts.title_max = 1;
     await remount(); expect(button(t('music.create.check')).props.accessibilityState.disabled).toBe(false);
     await click(t('music.create.check')); expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
@@ -499,7 +501,7 @@ test('F1 Discard forgets an ambiguous attempt without sending a cancellation and
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generations')
         ? Promise.reject(new ApiError(503, 'pair_acceptance_unknown')) : baseResponse(path, init));
     await mount(); expect(button(t('music.create.discard'))).toBeUndefined();
-    await edit('prompt', 'Piano'); await click(REVIEW); await click(t('music.create.confirm', { credits: 10 }));
+    await edit('prompt', 'Piano'); await click(REVIEW); await pause(); await click(t('music.create.confirm', { credits: 10 }));
     expect(text(t('music.create.discardBody')).length).toBeGreaterThan(0);
     const requests = mockApi.request.mock.calls.length;
     await click(t('music.create.discard'));

@@ -21,7 +21,7 @@ import { fetchFreeAllowance } from '../../lib/freeAllowance'; import { captureHa
 import { createFormSheets as sheets } from './createFormStyles';
 import { rememberFilmJob } from '../../lib/filmGenerationReturns';
 import { rememberSubmitted } from '../../lib/submittedRequests';
-import { acceptedSettings, createHandoff, nearestDuration, skillPromptHref } from '../../lib/createHandoff';
+import { acceptedSettings, createHandoff, leaveType, nearestDuration, returnToType, skillPromptHref } from '../../lib/createHandoff';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { rawText } from '../../lib/i18n/translate';
 import { Image } from 'expo-image';
@@ -56,7 +56,7 @@ import { isFormType } from '../../lib/createType';
 import { useScreenFront } from '../../lib/useScreenFront';
 import { firstRunEnabled, captureSignupDecision, retireSignupDraft } from '../../lib/signupDraft';
 import { clearDraft, connectDraftAccount } from '../../lib/createDraftStore';
-import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, starterModel, takesImageCount, voiceIsMissing } from '../../lib/createOptions';
+import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../lib/createOptions';
 import { loadVibe } from '../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../lib/creatorTaste';
 import { TemplatePromptReady } from '../templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../lib/templateHandoff';
@@ -253,18 +253,18 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]));
     const waiting = attaching || Object.values(sending).some(Boolean);
     useCreateTabReturn(openHere, front, {
-        turn, resaveDraft, hasFiles: references.length > 0 || !!startFile, hasWords: !!prompt.trim(),
+        turn, resaveDraft, hasFiles: references.length > 0 || !!startFile || !!handedSources?.left?.references.length, hasWords: !!prompt.trim(),
         blocked: () => busy || waiting || asking.current || !!results || !!retry.current,
         takeWords: words => editDraft(() => setPrompt(words)),
         opens: id => catalog.some(m => m.id === id && !m.gated && isFormType(kindOf(m.modality))),
         refresh: blocked => { fetchCatalog().then(all => { const again = all.find(m => m.id === model?.id); if (!again || blocked()) return; setCatalog(all); setModel(again); setRefreshKey(key => key + 1); }).catch(() => undefined); },
     });
-    const switchTo = (id: string) => { if (model) void modelSwitch.change(model, catalog.find(m => m.id === id), target => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined)); };
+    const switchTo = (id: string, files = references, leaves = false) => { if (model) void modelSwitch.change(model, catalog.find(m => m.id === id), target => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, files, { ...handedSources, ...(leaves ? { left: leaveType(model, target, files) } : {}) })); };
     const openType = async (type: CreateType) => {
         if (type === 'musicVideo' || type === 'song') { await flushDraft(); router.push(type === 'song' ? '/music/create' : '/music/videos/new'); return; }
         if (!model) { host?.openType(type); return; }
-        const starter = starterModel(catalog, type);
-        if (starter) switchTo(starter.id); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
+        const { model: next, held } = returnToType(catalog, type, handedSources?.left); // back on a type: its own model and the files the other one did not take
+        if (next) switchTo(next.id, [...references, ...held], true); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
     };
     useRequestedType(type => { if (!busy && !waiting && type !== host?.type) return openType(type); }, !!host);
     const discardDraft = () => {
@@ -401,7 +401,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
     const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${action}. ${costLine(price, n, freeLeft, unit)}`;
-    const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => ({ key: s.slot, label: s.label, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
+    const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => ({ key: s.slot, label: s.label, filled: references.some(ref => ref.slot === s.slot), content: <View pointerEvents={attaching ? 'none' : 'auto'}>
                             <SourcePicker
                                 key={s.slot}
                                 slot={s}

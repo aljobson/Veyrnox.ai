@@ -6,7 +6,7 @@ import { OptionSheet } from '../../../components/create/OptionSheet';
 import { ComposerStatus } from '../../../components/create/ComposerStatus';
 import { CreateAction } from '../../../components/create/CreateAction';
 import { CreateTypeTabs, type CreateType } from '../../../components/create/CreateTypeTabs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Keyboard, View } from 'react-native';
 import { Button, Chip, Text, themedStyles, useThemedStyles } from '../../../components/ui';
@@ -41,6 +41,7 @@ const messageKey = (code: string) => code === 'rights' ? 'rights_required' : KNO
 // What is still missing before a price, in the website's order and words.
 const HINTS = { style_required: 'app.music.suno.hint.style_required', lyrics_required: 'app.music.suno.hint.lyrics_required', rights: 'app.music.suno.hint.rights_required' } as const;
 const HINT_ORDER = ['style_required', 'lyrics_required', 'rights'] as const;
+const PRICE_PAUSE_MS = 700;
 type Sheet = 'model' | 'version' | 'duration' | 'style' | 'review';
 export default function MusicCreate() {
     const { api, flow, state, pending, queue } = useMusicCreate(), s = useThemedStyles(sheets);
@@ -77,6 +78,14 @@ export default function MusicCreate() {
         else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: handoffTitle(templateTitle) });
     }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
     const lock = useRef(false);
+    // Confirm takes the place of Get price, so the second half of a quick double tap lands on it. A price counts as seen after a moment.
+    const seenQuote = useRef<string | null>(null), quoteId = pending?.quote.quote_id;
+    useLayoutEffect(() => {
+        seenQuote.current = null;
+        if (!quoteId) return;
+        const timer = setTimeout(() => { seenQuote.current = quoteId; }, PRICE_PAUSE_MS);
+        return () => clearTimeout(timer);
+    }, [quoteId]);
     const [directionError, setDirectionError] = useState('');
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
@@ -217,7 +226,7 @@ export default function MusicCreate() {
             onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
         {pending && !showReview ? <CreateAction refund={false} action={{ label: ambiguous ? t('music.create.check') : t('music.create.confirm', { credits: pending.quote.total_credits }),
             disabled: state.busy || blockers.length > 0, onPress: () => {
-                if (lock.current) return;
+                if (lock.current || (!ambiguous && seenQuote.current !== pending.quote.quote_id)) return;
                 lock.current = true;
                 void flow.confirm().finally(() => { lock.current = false; });
             } }} /> : null}

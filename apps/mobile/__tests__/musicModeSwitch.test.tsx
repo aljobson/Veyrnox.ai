@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';
 import MusicCreate from '../src/app/(app)/music/create';
+import { SegmentedControl } from '../src/components/ui';
 import type { ApiClient } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
@@ -44,6 +45,23 @@ beforeEach(async () => {
     await act(async () => root.render(<MusicCreate />));
 });
 afterEach(async () => { await act(async () => { root.unmount(); resetCacheUser(); }); jest.useRealTimers(); });
+
+// Yoga on the phone: `flex` above 0 wins over an automatic basis, and each side shrank to its icon. A browser draws it right, so the final style is checked.
+test('each side is as wide as its words on the phone, and can still shrink so that long words wrap', () => {
+    for (const key of [DESCRIBE, LYRICS] as const) {
+        const style = RN.StyleSheet.flatten(tab(key).props.style) as Record<string, unknown>;
+        expect(style.flex).toBeUndefined();
+        expect(style).toMatchObject({ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minHeight: 44 });
+        const label = RN.StyleSheet.flatten(tab(key).queryAll(n => n.children.some(child => typeof child === 'object' && (child as any).children?.includes(t(key)))).at(-1)!.props.style) as Record<string, unknown>;
+        expect(label).toMatchObject({ maxWidth: '100%', flexShrink: 1 }); expect(label.flex).toBeUndefined();
+    }
+});
+test('the switch with the normal look keeps its equal sides', async () => {
+    await act(async () => root.render(<SegmentedControl options={[{ value: 'a', label: 'One' }, { value: 'b', label: 'Two' }]} value="a" onChange={() => {}} />));
+    for (const side of all(p => p.accessibilityRole === 'tab' && typeof p.onClick === 'function')) {
+        expect(RN.StyleSheet.flatten(side.props.style)).toMatchObject({ flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center' });
+    }
+});
 
 test('both sides are always in view with the right one selected, and the old mode chip is gone', async () => {
     const oldChip = () => all(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').startsWith(`${t('modelPage.fact.mode')}:`));

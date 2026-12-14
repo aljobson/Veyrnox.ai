@@ -114,6 +114,69 @@ test('1: words typed in a page on top win', async () => {
     expect(model()).toBe(`${t('create.model')}: Picture Two`);
 });
 
+describe('a picture and its model, over Video and back', () => {
+    const file = { slot: 'image' as const, origin: 'upload' as const, key: 'uploads/owner/photo.jpg' };
+    const second = { ...file, key: 'uploads/owner/second.jpg' };
+    const pro: CatalogModel = { ...withPhoto, id: 'picture-pro', name: 'Picture Pro', credits: 20 };
+    const picker = () => jest.mocked(SourcePicker).mock.calls.at(-1)![0];
+    const tile = () => inside('tab').queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityHint === t('create.composer.opensOptions') && n.props.accessibilityLabel === 'Image' && typeof n.props.onClick === 'function')[0];
+    const serve = (models: CatalogModel[]) => {
+        jest.mocked(fetchCatalog).mockResolvedValue(models);
+        jest.mocked(fetchCatalogCached).mockImplementation(async (onData?: any) => { const meta = { fromCache: false, stale: false, savedAt: Date.now(), ageMs: 0 }; onData?.(models, meta); return { value: models, meta }; });
+    };
+    const attach = (files: readonly (typeof file)[]) => act(async () => { picker().onReferences!(files); });
+    // Picture Pro is not the model Image starts with, so coming back to it shows that the choice was kept.
+    const start = async (files: readonly (typeof file)[] = [file]) => { await draw(); await front('tab'); await openPage('picture-pro'); await type('A red kite', 'page'); await closePage(); await attach(files); };
+    const price = () => String(priceButton().props.accessibilityLabel);
+    beforeEach(() => { jest.mocked(SourcePicker).mockClear(); serve([withPhoto, pro, clip]); });
+
+    test('a video model that takes no picture leaves it out; Image has it again, with its model and price', async () => {
+        await start();
+        const before = price(); expect(before).toContain('20'); expect(tile().props.accessibilityState).toEqual({ selected: true });
+        await press(control('Video'));
+        expect(model()).toBe(`${t('create.model')}: Clip`); expect(tile()).toBeUndefined();
+        jest.mocked(SourcePicker).mockClear();
+        await press(control('Image'));
+        expect(model()).toBe(`${t('create.model')}: Picture Pro`); expect(words()).toBe('A red kite');
+        expect(picker().references).toEqual([file]); expect(price()).toBe(before);
+        expect(tile().props.accessibilityState).toEqual({ selected: true });
+        // Nothing was lost, so nothing says so.
+        expect(all().some(n => n.children.includes(t('handoff.referencesAdjusted', { count: 1 })))).toBe(false);
+        await press(control('Video')); await press(control('Image'));
+        expect(picker().references).toEqual([file]); expect(model()).toBe(`${t('create.model')}: Picture Pro`);
+    });
+    test('the files come back in their order when the video model took some of them', async () => {
+        serve([withPhoto, pro, { ...clip, capabilities: withPhoto.capabilities && { ...withPhoto.capabilities, media: { image: { required: false, maxFiles: 1 } } } }]);
+        await start([file, second]);
+        await press(control('Video')); expect(picker().references).toEqual([file]);
+        await press(control('Image')); expect(picker().references).toEqual([file, second]);
+    });
+    test('a picture the person took out on Video stays out', async () => {
+        serve([withPhoto, pro, { ...clip, capabilities: withPhoto.capabilities }]);
+        await start();
+        await press(control('Video')); expect(picker().references).toEqual([file]);
+        // The tile itself shows that a picture is in it: another icon and another line, the same words.
+        const look = () => ({ line: RN.StyleSheet.flatten(tile().props.style).borderColor, icon: tile().queryAll(n => String(n.props.testID).startsWith('icon:'))[0].props.testID });
+        const full = look(); expect(full.icon).toBe('icon:check');
+        await attach([]);
+        expect(look().icon).toBe('icon:paperclip'); expect(look().line).not.toBe(full.line);
+        await press(control('Image')); expect(picker().references).toEqual([]); expect(tile().props.accessibilityState).toEqual({ selected: false });
+    });
+    test('newer words from a page on top do not lose the picture that waits for Image', async () => {
+        await start(); await press(control('Video'));
+        await openPage('clip'); await type('A blue kite', 'page'); await closePage();
+        expect(words()).toBe('A blue kite');
+        await press(control('Image')); expect(picker().references).toEqual([file]); expect(words()).toBe('A blue kite');
+    });
+    test('another account gets neither the picture nor the model', async () => {
+        await start(); await press(control('Video'));
+        await act(async () => { resetCacheUser(); await signIn('third-owner'); }); await settle();
+        jest.mocked(SourcePicker).mockClear();
+        await press(control('Video')); await press(control('Image'));
+        expect(model()).toBe(`${t('create.model')}: Picture`); expect(picker().references).toEqual([]);
+    });
+});
+
 describe('with a file in the tab', () => {
     const file = { slot: 'image' as const, origin: 'upload' as const, key: 'uploads/owner/photo.jpg' };
     const picker = () => jest.mocked(SourcePicker).mock.calls.at(-1)![0];

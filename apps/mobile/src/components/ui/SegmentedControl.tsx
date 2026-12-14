@@ -26,7 +26,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
                         accessibilityState={{ selected: value === option.value, disabled }}
                         disabled={disabled}
                         onPress={() => { if (!disabled && value !== option.value) { void playSelection(); onChange(option.value); } }}
-                        style={[s.item, create && s.createItem, value === option.value && (create ? s.createSelected : s.selected)]}
+                        style={[s.item, create ? s.createItem : s.equalItem, value === option.value && (create ? s.createSelected : s.selected)]}
                     >
                         {value === option.value && !create ? <View pointerEvents="none" style={s.outline} /> : null}
                         {option.icon ? <Icon name={option.icon} size={20} tone={create && value === option.value ? 'primary' : 'secondary'} /> : null}
@@ -45,7 +45,9 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
 }
 const sheets = themedStyles((p) => ({
     row: { flexDirection: 'row', padding: ds.space.xs, borderRadius: ds.radius.md, backgroundColor: p.surface, gap: ds.space.xs },
-    item: { flex: 1, gap: ds.space.xs, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: ds.radius.sm },
+    // Equal sides are for the normal look only: on the phone `flex` beats the automatic basis of the create look, and its words would get no room.
+    equalItem: { flex: 1 },
+    item: { gap: ds.space.xs, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: ds.radius.sm },
     outline: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: ds.radius.sm, borderWidth: 2, borderColor: p.textPrimary },
     label: { maxWidth: '100%' },
     labelMeasure: { opacity: 0, fontWeight: '700' },
