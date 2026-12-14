@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { useAuth } from '../../auth/AuthProvider';
 import { PRIVACY_EMAIL } from '../../lib/account';
 import { getCacheUser } from '../../lib/appCache';
+import { eraseProjectSyncChoices } from '../../lib/projectSyncPreference';
 import { eraseLocalBeats } from '../../lib/beatNative/eraseLocal';
 import { forgetVideoPresses } from '../../lib/music/video/pressStorage';
 import { blockerText, confirmDeletion, prepareDeletion, type Forfeit, type Prepared } from '../../lib/accountDeletion';
@@ -46,6 +47,8 @@ export default function DeleteAccount() {
             setView({ step: 'erasing' });
             const owner = getCacheUser();
             const out = await confirmDeletion(api, token);
+            // The account is gone whatever the session did meanwhile.
+            if (out.kind === 'deleted' && owner) await eraseProjectSyncChoices(owner).catch(() => undefined);
             if (!task.current()) return;
             if (out.kind === 'deleted') {
                 // The server has removed the sign-in; this only clears what the app holds.

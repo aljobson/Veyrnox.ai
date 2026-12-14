@@ -6056,6 +6056,8 @@ export default {
   "editorSave.restoreUnknown": "अभी पता नहीं कि बहाली सहेजी गई या नहीं। फिर कोशिश कर रहे हैं…",
   "editorSave.recovered": "बदलाव पुनर्प्राप्त हुए, अभी सहेजे नहीं गए",
   "editorSave.close": "बंद करें",
+  "editorSave.onPhone": "इस iPhone पर सहेजा गया",
+  "projectCloud.unknown": "हम क्लाउड सिंक के लिए आपका विकल्प पढ़ नहीं सके। एडिटर के बदलाव आपके Veyrnox.ai खाते में सहेजे नहीं जा रहे हैं। उन्हें सहेजने के लिए क्लाउड सिंक चालू करें।",
   "editorSave.draftUnreadable": "इस डिवाइस पर बिना सहेजे बदलावों की जाँच नहीं हो सकी। नए बदलाव अब भी सहेजे जा रहे हैं।",
   "projectDocument.creating": "आप क्या बना रहे हैं?",
   "projectDocument.briefHelp": "विचार, दर्शक और दिशा लिखें। आपके बदलाव अपने आप सहेजे जाते हैं।",

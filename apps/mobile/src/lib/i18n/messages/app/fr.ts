@@ -6140,6 +6140,8 @@ export default {
   "editorSave.restoreUnknown": "La sauvegarde de la restauration est incertaine. Nouvelle tentative…",
   "editorSave.recovered": "Modifications récupérées, pas encore enregistrées",
   "editorSave.close": "Fermer",
+  "editorSave.onPhone": "Enregistré sur cet iPhone",
+  "projectCloud.unknown": "Nous n’avons pas pu lire votre choix de synchronisation cloud. Les modifications de l’éditeur ne sont pas enregistrées dans votre compte Veyrnox.ai. Activez la synchronisation cloud pour les enregistrer.",
   "editorSave.draftUnreadable": "Impossible de vérifier les modifications non enregistrées sur cet appareil. Les nouvelles modifications sont toujours enregistrées.",
   "projectDocument.creating": "Que créez-vous ?",
   "projectDocument.briefHelp": "Notez l’idée, le public et la direction. Vos modifications sont enregistrées automatiquement.",

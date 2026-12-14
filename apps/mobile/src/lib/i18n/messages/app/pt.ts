@@ -6138,6 +6138,8 @@ export default {
   "editorSave.restoreUnknown": "Ainda não sabemos se a restauração foi salva. Tentando novamente…",
   "editorSave.recovered": "Alterações recuperadas, ainda não salvas",
   "editorSave.close": "Fechar",
+  "editorSave.onPhone": "Salvo neste iPhone",
+  "projectCloud.unknown": "Não foi possível ler sua opção de sincronização na nuvem. As alterações do editor não estão sendo salvas na sua conta Veyrnox.ai. Ative a sincronização na nuvem para salvá-las.",
   "editorSave.draftUnreadable": "Não foi possível verificar alterações não salvas neste dispositivo. As novas edições continuam sendo salvas.",
   "projectDocument.creating": "O que você está criando?",
   "projectDocument.briefHelp": "Registre a ideia, o público e a direção. Suas alterações são salvas automaticamente.",
