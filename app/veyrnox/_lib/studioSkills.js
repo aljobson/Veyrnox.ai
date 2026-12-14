@@ -1,3 +1,4 @@
+import { fitVideo, videoOptions } from './videoDraftFit.js';
 // Studio skills (ADR-0073): built-in assistants in LLM Chat that help someone prepare ONE thing to make in the Studio.
 // A skill is only instructions, started the same way as a Persona (copied onto a new chat), so it needs no table and
 // no flag. It never makes anything and never spends Credits: its result is a "Studio draft", a fenced block the chat
@@ -20,12 +21,12 @@ export const SKILL_GROUPS = ['Make', 'Edit', 'Plan', 'Film'];
 const SKILL_MODEL = 'chat-gpt-6-luna';
 
 const PREAMBLE = [
-  "You are Veyrnox.ai's Studio assistant. Plan ONE image/video/audio job; never generate or spend Credits.",
+  "You are Veyrnox.ai's Studio assistant. Plan ONE job unless Storyboard; never generate or spend Credits.",
   'End with this exact block using a listed model id:',
   '```studio',
   '{"model":"<id>","prompt":"<the prompt>"}',
   '```',
-  'Optional: "aspect":"16:9" (or 9:16, 1:1). Studio confirms listed Credits before charging.',
+  'Video: copy requested aspect and durationSeconds (actual output number).',
   'Be brief. Ask one question only when essential.',
 ].join('\n');
 
@@ -71,7 +72,7 @@ export const SKILLS = [
     id: 'storyboard', name: 'Storyboard', group: 'Plan', model: SKILL_MODEL,
     blurb: 'Plan a short sequence of shots with a consistent look.',
     starter: 'What is the idea, and how long should it be?',
-    body: 'Skill: Storyboard. If needed, ask for idea, length and platform. Plan 3-6 shots with subject, camera and mood. Keep character and style consistent. Give one ordered draft per shot with the same model; repeat the complete character and style because models have no memory.',
+    body: 'Skill: Storyboard. If needed, ask for idea, length and platform. Plan 3-6 shots with subject, camera and mood. Keep character and style consistent. Override ONE: 3-6 ordered blocks, same model, numeric shot (from 1), shotCount and durationSeconds each; repeat the complete character and style because models have no memory.',
   },
   {
     id: 'oddling-continuity', name: 'Oddling continuity', group: 'Plan', model: SKILL_MODEL,
@@ -202,7 +203,12 @@ export function catalogLines(models) {
   return draftable(models)
     .slice()
     .sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || (a.credits ?? 0) - (b.credits ?? 0) || a.id.localeCompare(b.id))
-    .map((m) => `${m.id}|${m.kind}|${m.credits}${needsOf(m) ? `|needs ${needsOf(m)}` : ''}${m.bestValue ? '|best value' : ''}`);
+    .map((m) => `${m.id}|${m.kind}|${m.credits}${needsOf(m) ? `|needs ${needsOf(m)}` : ''}${m.bestValue ? '|best value' : ''}${videoSpec(m)}`);
+}
+
+function videoSpec(m) {
+  const times = [...new Set(videoOptions(m).map(o => o.seconds))];
+  return times.length ? '|' + times.join('/') + 's ' + modelAspectRatios(m).join('/') : '';
 }
 
 /** Put one cheapest model of every available media kind first, then the remaining price-sorted catalog. */
@@ -644,4 +650,26 @@ function offerText(text, models, finished, rules) {
 export function hasOwnMedia(messages, replyId) {
   const at = messages.findIndex((m) => m.id === replyId);
   return (at < 0 ? messages : messages.slice(0, at)).some((m) => m.role === 'user' && m.attachments?.length > 0);
+}
+
+export function turnContexts(messages) {
+  const contexts = new Map();
+  let previous = '';
+  for (const message of messages) {
+    if (message.role === 'user') {
+      const text = String(message.content || '');
+      previous = /^(?:make it|same (?:shot|video)|keep that|try again|continue\b)/i.test(text.trim())
+        ? (previous + '\n' + text).slice(0,12001) : text;
+    } else if (message.role === 'assistant') contexts.set(message, previous);
+  }
+  return contexts;
+}
+
+export function videoPlan(text, models, rules, request, live) {
+  const cards = parseStudioDrafts(text, models, rules);
+  const first = cards.find(d => d.kind === 'video');
+  if (!first) return { cards };
+  const blocks = studioBlocks(text);
+  const raw = blocks.map(b => b.whole ? draftIn(b.body) : null);
+  return fitVideo(request || '', raw, cards, live && models.find(m => m.id === first.model));
 }

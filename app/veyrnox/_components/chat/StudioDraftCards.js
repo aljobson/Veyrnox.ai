@@ -5,8 +5,9 @@ import { localeTag } from '../../../../lib/i18n/locales.mjs';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { hasBlockWithoutCard, parseStudioDrafts } from '../../_lib/studioSkills';
+import { useRef, useState } from 'react';
+import { hasBlockWithoutCard, videoPlan } from '../../_lib/studioSkills';
+import { fromApi } from '../../_lib/useCatalog';
 import { stageChatStudioDraft } from '../../_lib/chatStudioDraft';
 import { CopyButton } from '../CopyButton';
 
@@ -20,12 +21,20 @@ import { CopyButton } from '../CopyButton';
  * A draft that gets no card leaves one line with the way to Create, above the cards and so right under the text that has its prompt. It waits for the list of models, which can still bring the card.
  * `rules`: how this reply is read (replyRules in studioSkills.js). A reply made with a chosen skill is read with none.
  */
-export function StudioDraftCards({ text, models, loading = false, rules = {}, oddlingHandoff = null }) {
+export function StudioDraftCards({ text, models, request, live, loading = false, rules = {}, oddlingHandoff = null }) {
   const { t, locale } = useI18n();
   const credits = count => t(pluralKey(t, locale, 'app.chat.price', count), { count: locale === 'en' ? count : count.toLocaleString(localeTag(locale)) });
   const router = useRouter();
   const [failedDraft, setFailedDraft] = useState(-1);
-  const drafts = parseStudioDrafts(text, models, rules);
+  const checking = useRef(false);
+  const plan = videoPlan(text, models, rules, request, live && !loading);
+  const drafts = plan.cards;
+  if (plan.issue) return loading ? null : (
+    <p role="status" className="mt-3 text-sm wrap-anywhere">
+      {t('app.chat.drafts.videoMismatch')} <bdi>{plan.requested}</bdi>
+      {plan.choices && <> · {t('app.chat.drafts.available')} <bdi>{plan.choices}</bdi></>}
+    </p>
+  );
   const noCard = !loading && hasBlockWithoutCard(text, models, rules) && (
     <p className="mt-3 text-sm text-vx-fg-muted">
       {t('app.chat.drafts.noCard')}{' '}
@@ -33,7 +42,19 @@ export function StudioDraftCards({ text, models, loading = false, rules = {}, od
     </p>
   );
   if (drafts.length === 0) return noCard || null;
-  const open = (d, index) => {
+  const open = async (d, index, button) => {
+    if (d.videoFit) {
+      if (checking.current) return;
+      checking.current = true;
+      try {
+        const res = await fetch('/api/catalog', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+        const fresh = res.ok ? fromApi((await res.json()).models) : [];
+        const checked = videoPlan(text, fresh, rules, request, live && !loading).cards[index];
+        if (!button.isConnected) return;
+        if (!checked || JSON.stringify(checked) !== JSON.stringify(d)) { setFailedDraft(index); return; }
+      } catch { setFailedDraft(index); return; }
+      finally { checking.current = false; }
+    }
     const destination = stageChatStudioDraft(window.sessionStorage, d, oddlingHandoff);
     if (!destination) { setFailedDraft(index); return; }
     setFailedDraft(-1);
@@ -46,15 +67,15 @@ export function StudioDraftCards({ text, models, loading = false, rules = {}, od
       {drafts.map((d, i) => (
         <li key={`${d.model}-${i}`} className="flex flex-col gap-2 rounded-xl border border-vx-border bg-vx-panel p-3 sm:flex-row sm:items-start sm:justify-between">
           <span className="min-w-0 text-sm">
-            <span className="block font-semibold">{drafts.length > 1 ? t('app.chat.drafts.shot', { count: locale === 'en' ? i + 1 : (i + 1).toLocaleString(localeTag(locale)) }) : ''}{d.name} <span className="font-vx-mono text-xs text-vx-money vx-num">{credits(d.credits)}</span></span>
+            <span className="block font-semibold">{drafts.length > 1 ? t('app.chat.drafts.shot', { count: locale === 'en' ? i + 1 : (i + 1).toLocaleString(localeTag(locale)) }) : ''}{d.name} {d.videoFit && <bdi>{d.aspect} · {d.videoFit.seconds}s · </bdi>}<span className="font-vx-mono text-xs text-vx-money vx-num">{credits(d.credits)}</span></span>
             <span dir="auto" className="block whitespace-pre-wrap wrap-anywhere text-vx-fg-muted">{d.prompt}</span>
             {d.needs.length > 0 && <span className="block text-xs text-vx-fg-muted">{t('app.chat.drafts.needs', { needs: d.needs.map(slot => tOr(t, `public.library.${slot}`, slot)).join(t('app.chat.drafts.and')) })}</span>}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-2">
-            <button type="button" onClick={() => open(d, i)} className="rounded-full bg-vx-accent px-4 py-2 text-sm font-semibold text-vx-accent-ink">{t("app.film.output.open")}</button>
+            <button type="button" onClick={event => open(d, i, event.currentTarget)} className="rounded-full bg-vx-accent px-4 py-2 text-sm font-semibold text-vx-accent-ink">{t("app.film.output.open")}</button>
             {failedDraft === i && (
               <span role="alert" className="max-w-64 text-end text-xs leading-5 text-vx-danger">
-                {t('app.chat.drafts.handoffFailed')}{' '}
+                {t(d.videoFit ? 'app.chat.drafts.videoMismatch' : 'app.chat.drafts.handoffFailed')}{' '}
                 <CopyButton value={d.prompt} label={t('app.chat.drafts.copyPrompt')} className="ms-1" />
               </span>
             )}

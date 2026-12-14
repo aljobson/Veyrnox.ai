@@ -22,7 +22,7 @@ import { guidedToolById } from '../../_lib/tools';
 export function useCreateArrival({
     swap, sourceEpoch: sourceEpochRef, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft: incomingDraftRef, arrivalApplied: arrivalAppliedRef,
-    arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
+    setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
     setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq: attachSeqRef,
@@ -51,6 +51,9 @@ export function useCreateArrival({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(readyArrival?.search ?? window.location.search);
+    const strict = params.has('videoFit');
+    if (strict && arrivalApplied.current) return;
+    if (strict) incomingDraft.current = true;
     if (params.has('swap')) { incomingDraft.current = true; return; }
     const replay = params.get('again') ? readGenerationReplay(params.get('again')) : null;
     const presetId = params.get('preset') || replay?.preset || null;
@@ -63,6 +66,16 @@ export function useCreateArrival({
       const requested = internalModelId(params.get('model')) || replay?.model_id || (preset && templateModelId(preset));
       let storedDraft = null;
       try { storedDraft = takeStudioDraft(window.sessionStorage, requested, Date.now(), preset?.id); } catch { /* The URL recipe still works. */ }
+      if (strict || storedDraft?.videoFit) {
+        const fit = storedDraft?.videoFit;
+        if (!strict || !fit?.key || fit.key !== params.get('videoFit') || fit.id !== requested || preset || replay) {
+          setStrictVideo({}); return;
+        }
+        setStrictVideo(storedDraft);
+        setResolution('');
+        setAspect(storedDraft.aspect || '');
+        setDuration(storedDraft.durationSeconds + 's');
+      }
       const arrival = preset ? templateArrival(preset, arrivalModels || [], params, storedDraft) : null;
       const wanted = arrival ? arrival.modelId : requested;
       const hadTemplateMedia = hasTemplateMediaHandoff(window);
@@ -80,7 +93,7 @@ export function useCreateArrival({
       }
       setTemplateData(preset ?? null);
       setPresetParam(preset?.id ?? params.get('preset')); // the template's id, from its studio link (an older id resolves to it); sent only while its own model is selected
-      if (/^\d{1,2}s$/.test(params.get('duration') || '')) setDuration(params.get('duration'));
+      if (!strict && /^\d{1,2}s$/.test(params.get('duration') || '')) setDuration(params.get('duration'));
       const videoSoundDraft = params.get('continue') === 'faceless-sound' && wanted === 'mmaudio-v2-video'
         ? takeVideoSoundContinuation(window.sessionStorage)
         : null;
@@ -105,7 +118,7 @@ export function useCreateArrival({
       }
       if (matchedTemplateMedia) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
       if (storedDraft?.followup) setPlannedFollowup(storedDraft.followup);
-      if (draft?.aspect) incomingAspect.current = draft.aspect;
+      if (!strict && draft?.aspect) incomingAspect.current = draft.aspect;
       if (draft?.durationSeconds && (preset || !/^\d{1,2}s$/.test(params.get('duration') || ''))) setDuration(`${draft.durationSeconds}s`);
       if (draft?.negativePrompt) setNegative(draft.negativePrompt);
       if (params.get('passport') === '1' && storedDraft?.oddlingPicks) {

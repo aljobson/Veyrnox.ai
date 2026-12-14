@@ -107,7 +107,7 @@ test('the text names only listed ids, each kind that has no open model, the squa
         assert.doesNotMatch(text, /point to Create/i, 'the person could be shown these words as they are');
         const said = /No model is open for ([a-z, ]+)\./.exec(text)?.[1].split(', ') ?? [];
         assert.deepEqual(said, closed);
-        if (closed.length) assert.match(text, /No model is open for [^.]+\. If asked, give no block; tell them to make it in Create\./);
+        if (closed.length) assert.match(text, /No model is open for [^.]+\. If asked, give no block; say only "Make it in Create\." in their language\./);
         for (const m of models) assert.ok(text.includes(`\n${m.id}|${m.kind}`));
     }
 });

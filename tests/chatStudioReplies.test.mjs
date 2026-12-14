@@ -287,3 +287,12 @@ test('a long odd prompt is read in linear time', () => {
   }
   assert.ok(performance.now() - started < 6000, `${performance.now() - started}`);
 });
+
+test('a live video card displays the requested shape and actual duration or a non-actionable explanation', async () => {
+  const messages = { ...(await import('../lib/i18n/messages/en.mjs')).default, ...(await import('../lib/i18n/messages/app/en/chat.mjs')).default };
+  const models = [{ ...MODELS[1], durations: [5,10] }];
+  const text = fenced({model:'video-one',prompt:'paper boats',aspect:'16:9'});
+  const render = request => renderScenario({ area:'drafts', name:'StudioDraftCards', props:{models,text,request,live:true} },'en',messages);
+  assert.match(render('video 9:16 5 seconds'), /9:16.*5s/);
+  assert.doesNotMatch(render('three shots 15 seconds'), /<button/);
+});

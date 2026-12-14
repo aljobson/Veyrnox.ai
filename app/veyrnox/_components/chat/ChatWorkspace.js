@@ -29,7 +29,7 @@ import { SkillsPanel } from './SkillsPanel';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { StudioDraftCards } from './StudioDraftCards';
 import { useCatalog } from '../../_lib/useCatalog';
-import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, hasBlockWithoutCard, parseStudioDrafts, replyCopy, replyRules, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
+import { turnContexts, MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, hasBlockWithoutCard, parseStudioDrafts, replyCopy, replyRules, replyText, skillById, skillIdsFromSearch, skillsInstructions } from '../../_lib/studioSkills';
 import { canFinishOddlingLaunch, oddlingCanonInstructions, oddlingHandoffName, oddlingThreadPromptMatches, readOddlingChatHandoff, readOddlingThreadContext, removeOddlingChatHandoff, removeOddlingThreadContext, writeOddlingThreadContext } from '../../_lib/oddlingChatHandoff';
 import { ChatText } from './ChatText';
 import { SettingsPanel } from './SettingsPanel';
@@ -318,6 +318,7 @@ export function ChatWorkspace() {
     if (!writeMusicLyricProposal(storage, getStoredUserId(), reply)) return;
     router.push('/app/music/create?mode=custom&lyricReturn=1');
   };
+  const contexts = turnContexts(messages);
   const shown = starredOnly ? messages.filter((x) => x.role === 'assistant' && stars.includes(x.id)) : messages;
   const patch = async (id, body) => {
     try {
@@ -639,7 +640,7 @@ export function ChatWorkspace() {
                   )
                     : <div><ReplyBody m={m} models={oddlingCanonBlocked ? [] : studioModels} rules={rulesOf(m)} hasNoCardLine={!oddlingCanonBlocked} thinking={<p role="status" className="text-vx-fg-muted"><span aria-hidden="true" className="me-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent align-middle" />{m.status === 'saving' ? t("app.chat.workspace.stopping") : m.status === 'lost' ? t("app.chat.workspace.connectionChecking") : helperCopy(t, locale, researchProgressLabel(progress)) || t("app.chat.settings.thinking")}</p>} /></div>}
                   {(m.status === 'saving' || m.status === 'lost') && m.content && <p role="status" className="mt-2 font-vx-mono text-xs text-vx-fg-muted">{m.status === 'saving' ? t("app.chat.workspace.savingStopped") : t("app.chat.workspace.connectionLost")}</p>}
-                  {m.role === 'assistant' && !isLive(m) && !oddlingCanonBlocked && <StudioDraftCards text={m.content} models={studioModels} loading={studioLoading} rules={rulesOf(m)} oddlingHandoff={oddlingContext} />}
+                  {m.role === 'assistant' && !isLive(m) && !oddlingCanonBlocked && <StudioDraftCards text={m.content} models={studioModels} loading={studioLoading} request={contexts.get(m)} live={studioCatalogLive && !['error', 'canceled'].includes(m.status)} rules={rulesOf(m)} oddlingHandoff={oddlingContext} />}
                   {m.role === 'assistant' && !isLive(m) && <Footer m={m} models={oddlingCanonBlocked ? [] : studioModels} rules={rulesOf(m)} starred={stars.includes(m.id)} onStar={() => star(m.id)} onMusicReturn={musicHandoff && (musicHandoff.mode === 'selection' ? parseMusicLyricReplacementReply(m.content) : parseMusicLyricAssistantReply(m.content)) ? () => returnLyricsToMusic(m.content) : null} />}
                 </div>
               </article>

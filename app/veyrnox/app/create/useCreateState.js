@@ -1,4 +1,5 @@
 'use client';
+import { matchesVideo } from '../../_lib/landingDraft';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../../components/I18nProvider';
 import { useRef, useSyncExternalStore, useState, useMemo, useCallback, useEffect } from 'react';
@@ -174,6 +175,7 @@ export function useCreateState() {
   // fallback after a failed read) resolves the selected model's real capabilities.
   const incomingAspect = useRef('');
   const arrivalApplied = useRef(false);
+  const [strictVideo, setStrictVideo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('videoFit') ? {} : null);
   const [readyArrival, setReadyArrival] = useState(null);
   const [templateEntry] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('preset')));
   // Ordinary studio entries must not restart (or cancel media loads) when the catalog arrives.
@@ -189,7 +191,7 @@ export function useCreateState() {
   const { draftRecovery } = useCreateArrival({
     swap, sourceEpoch, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft, arrivalApplied,
-    arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
+    setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
     setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq,
@@ -308,12 +310,17 @@ export function useCreateState() {
   const promptTooLong = preparedPromptLength > promptLimit;
   // Only offer aspect ratios explicitly declared by this model's provider contract.
   const aspectOptions = isShort ? [] : modelAspectRatios(model);
-  useFirstRunCreate({ t, blocked: !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
+  useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
   const tierOptions = model?.resolutionTiers?.options || [];
   const activeTier = tierOptions.find((o) => o.id === resolution) || tierOptions.find((o) => o.id === model?.resolutionTiers?.base) || null;
   const tierUnit = model ? Math.max(model.credits, Math.ceil(model.credits * (activeTier?.multiplier ?? 1) - 1e-9)) : 0;
   const unitCost = swap.scene ? swap.scene.credits : model ? (model.kind === 'video' ? clipCredits(tierUnit, Number(duration.replace('s', ''))) : tierUnit) : 0;
+  const videoBlocked = !!strictVideo && (!catalogLive || !matchesVideo(model, strictVideo)
+    || (strictVideo.aspect && aspect !== strictVideo.aspect) || duration !== strictVideo.durationSeconds + 's'
+    || unitCost !== strictVideo.videoFit.credits);
+  // Only a deliberate settings choice releases the incoming quote.
+  const edit = setter => value => { setStrictVideo(null); setter(value); };
   // Other models always send one; the count control is image-only.
   const n = imageCount(model, count);
   // The server decides what is free; the first `freeLeft` jobs of a batch are, the rest cost the catalog price.
@@ -358,10 +365,10 @@ export function useCreateState() {
   // A restored Film Studio draft can name a model absent from the fallback
   // catalog. Preserve its duration until that model's real lengths arrive.
   useEffect(() => {
-    if (draftRecovery.restoring || catalogLoading || !catalogLive || !model) return;
+    if (strictVideo || draftRecovery.restoring || catalogLoading || !catalogLive || !model) return;
     const available = durationKey.split(',');
     if (!available.includes(duration)) setDuration(available[0]);
-  }, [catalogLoading, catalogLive, model, durationKey, duration, draftRecovery.restoring]);
+  }, [strictVideo, catalogLoading, catalogLive, model, durationKey, duration, draftRecovery.restoring]);
 
   function setAudioDuration(value) {
     if (!model?.id) return;
@@ -377,7 +384,7 @@ export function useCreateState() {
   const uploadSource = frameUploader(modelId, frame, uploadSourceFile);
 
   useEffect(() => {
-    if (catalogLoading || !model) return;
+    if (strictVideo || catalogLoading || !model) return;
     const requested = incomingAspect.current;
     if (requested) {
       incomingAspect.current = '';
@@ -387,7 +394,7 @@ export function useCreateState() {
     }
     if (aspectOptions.length && !aspectOptions.includes(aspect)) setAspect(aspectOptions[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogLoading, templateData, model?.id, aspectOptions.join(',')]);
+  }, [strictVideo, catalogLoading, templateData, model?.id, aspectOptions.join(',')]);
 
   // Character traits go first, the camera description last; each keeps the
   // result within the selected model's generation-prompt contract.
@@ -406,7 +413,7 @@ export function useCreateState() {
   const { onSubmit, cancel, continueWithGeneratedSound } = useCreateSubmit({
     setBalance, prompt, fidelity, photoContract, templateImageCount, sources, setAttachNotice, t, cinemaOn, characterOn,
     modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
-    unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
+    unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked: sourceBlocked || videoBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
     duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
@@ -421,6 +428,7 @@ export function useCreateState() {
       if (typeof search !== 'string' || !search.startsWith('?')) return;
       cancelRef.current();
       arrivalApplied.current = false;
+      setStrictVideo(null);
       setReadyArrival({ search, at: Date.now() });
     };
     window.addEventListener('veyrnox:ready-make-another', makeAnother);
@@ -479,9 +487,9 @@ export function useCreateState() {
   return {
     prompt, setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptDisplay, activeTemplate,
     media, photosUnavailable, attachConverting, sourcesConverting, setAddFilesOpen, setTemplatesOpen, draftRecovery, sources,
-    modelId, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration, accountEpoch, aspectOptions, aspect,
-    setAspect, count, setCount, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel,
-    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution, models, frame, setFrame,
+    modelId, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration: edit(setDuration), accountEpoch, aspectOptions, aspect,
+    videoBlocked, setAspect: edit(setAspect), count, setCount, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(chooseModel),
+    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,
     setCinema, jobs, hasJobs, presetParam, keptTemplate, swapId, pickGoal, resultAspect, generating, showArtwork, job,

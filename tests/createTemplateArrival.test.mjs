@@ -470,3 +470,37 @@ for (const receiptLayout of [false, true]) test(`template arrival prints its tot
     assert.equal(generate(tree).props.disabled, false);
   } finally { h.close(); }
 });
+
+test('strict video arrival keeps portrait and exact option or stops before submission', async () => {
+  const saved = { model: original.id, aspect: '9:16', prompt: 'A blue lake', durationSeconds: 10,
+    videoFit: { key: 'turn', id: original.id, aspect: '9:16', seconds: 10, credits: 34 } };
+  for (const value of [saved, undefined, {...saved, videoFit: {...saved.videoFit, key:'old'}}, {...saved, videoFit: {...saved.videoFit, credits: 1}}]) {
+    const h = harness({ model: original.id, preset: '', videoFit: 'turn', duration: '5s', aspect: '16:9' }, { saved: value, fetchedPreset: null });
+    try {
+      let tree = await h.settle();
+      assert.equal(h.requests.length,0);
+      assert.equal(generate(tree).props.disabled, value !== saved);
+      if (value === saved) {
+        assert.equal(control(tree,'aspect').props.value,'9:16');
+        assert.equal(control(tree,'duration').props.value,'10s');
+      }
+      await generate(tree).props.onClick();
+      if (value === saved) assert.deepEqual(h.requests[0].inputs,{prompt:saved.prompt,aspect_ratio:'9:16',duration_seconds:10});
+      else assert.equal(h.requests.length,0);
+    } finally { h.close(); }
+  }
+});
+
+test('deliberate edits after a matched video handoff are reflected in the new request', async () => {
+  const saved = {model:original.id, prompt:'Clouds', durationSeconds:10, aspect:'9:16',
+    videoFit:{key:'turn',id:original.id,seconds:10,aspect:'9:16',credits:34}};
+  const h = harness({model:original.id,preset:'',videoFit:'turn'},{saved,fetchedPreset:null});
+  try {
+    let tree = await h.settle();
+    control(tree,'duration').props.onChange('5s');
+    control(tree,'aspect').props.onChange('16:9');
+    tree = await h.settle();
+    await generate(tree).props.onClick();
+    assert.deepEqual(h.requests[0].inputs,{prompt:'Clouds',aspect_ratio:'16:9',duration_seconds:5});
+  } finally { h.close(); }
+});
