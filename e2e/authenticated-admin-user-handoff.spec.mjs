@@ -152,6 +152,40 @@ for (const kind of ['users', 'violations']) {
     expect(writes(fixture)).toEqual([]);
   });
 
+  test(`${kind} keeps a real click on Find made before the page's own code has loaded`, async ({ page }) => {
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    const fixture = await installAdminFixtures(page);
+    await page.addInitScript(() => {
+      window.__blockedScripts = [];
+      document.addEventListener('securitypolicyviolation', event => {
+        if (event.effectiveDirective.startsWith('script-src')) window.__blockedScripts.push(event.blockedURI);
+      });
+    });
+    const documents = [], held = [];
+    page.on('request', request => { if (request.isNavigationRequest()) documents.push(request.url()); });
+    await page.route('**/_next/static/**/*.js*', async route => { held.push(route.request().url()); await gate; await route.fallback(); });
+    try {
+      const response = await page.goto(`/app/admin/${kind}?user=${SYNTHETIC_USER.id}`, { waitUntil: 'domcontentloaded' });
+      const scripts = response.headers()['content-security-policy'].split(';').find(part => part.trim().startsWith('script-src '));
+      expect(scripts).toContain("'nonce-");
+      expect(scripts).not.toContain('unsafe-inline');
+      await form(page).getByRole('button', { name: 'Find', exact: true }).click();
+      expect(held.length).toBeGreaterThan(0);
+      expect(lookupReads(fixture)).toEqual([]);
+      release();
+      await expect.poll(() => lookupReads(fixture).length).toBe(1);
+      await fixture.settle();
+      await expect(page.getByRole('heading', { name: SYNTHETIC_USER.email, exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: kind === 'users' ? 'Ledger, newest first' : 'Record for this account', exact: true })).toBeVisible();
+      await expect(form(page).getByRole('textbox')).toHaveValue(SYNTHETIC_USER.id);
+      await expect(form(page).getByRole('button', { name: 'Find', exact: true })).toBeEnabled();
+      expect(documents).toHaveLength(1);
+      expect(lookupReads(fixture)).toHaveLength(1);
+      expect(writes(fixture)).toEqual([]);
+      expect(await page.evaluate(() => window.__blockedScripts)).toEqual([]);
+    } finally { release(); }
+  });
+
   test(`${kind} malformed and duplicate handoffs stay empty with no implicit lookup or write`, async ({ page }) => {
     const fixture = await installAdminFixtures(page);
     for (const query of ['user=', 'user=%3Cscript%3E', `user=${SYNTHETIC_USER.id}&user=${SYNTHETIC_USER.id}`, `user=${'x'.repeat(255)}`]) {
