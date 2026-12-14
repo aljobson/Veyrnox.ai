@@ -34,6 +34,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const documentRef = useRef<ProjectDocument | null>(null);
     const revisionRef = useRef(0);
     // Local monotonic freshness, independent of save revisions and timeline.seq.
+    const backupCount = useRef(0);
     const editRevisionRef = useRef(0);
     const dirtyRef = useRef(false);
     const syncRef = useRef<EditorSaveSync | null>(null);
@@ -117,7 +118,9 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         if (documentRef.current !== base) return { status: 'not-live' } as const;
         const entry = lastEntry.current;
         const current = entry && entry.revision === editRevisionRef.current && entry.base === pastRef.current.at(-1);
+        const before = editRevisionRef.current;
         const result = commitDocument(mergeBackups(base), false);
+        if (result.status === 'accepted' && editRevisionRef.current === before + 1) backupCount.current++;
         if (result.status === 'accepted' && current && entry.revision + 1 === editRevisionRef.current) {
             entry.revision = editRevisionRef.current;
         }
@@ -300,5 +303,5 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         return documentRef.current;
     };
 
-    return { undoToken, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
+    return { undoToken, getEditRevision: (excludeBackups = false) => editRevisionRef.current - (excludeBackups ? backupCount.current : 0), beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
 }

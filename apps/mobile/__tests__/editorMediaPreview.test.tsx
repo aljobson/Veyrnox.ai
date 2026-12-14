@@ -1,3 +1,5 @@
+import { PlaybackPreview } from '../src/components/editor/EditorPlayback';
+import { webSequenceV3 } from './fixtures/webSequenceV3';
 import { act } from 'react';
 import { createRoot } from 'test-renderer';
 import { EditorMediaPreview } from '../src/components/editor/EditorMediaPreview';
@@ -15,9 +17,14 @@ jest.mock('react', () => {
     } };
 });
 const mockDecode = jest.fn();
-const mockPlayer = { status: 'readyToPlay', currentTime: 0, pause: jest.fn(), generateThumbnailsAsync: mockDecode,
-    addListener: jest.fn(() => ({ remove: jest.fn() })) };
-jest.mock('expo-video', () => ({ useVideoPlayer: () => mockPlayer, VideoView: () => null }));
+let mockStatus: (event: { status: string }) => void;
+let mockFrame: () => void;
+const mockPlayer = { status: 'readyToPlay', currentTime: 0, play: jest.fn(), pause: jest.fn(), generateThumbnailsAsync: mockDecode,
+    addListener: jest.fn((name: string, listener: typeof mockStatus) => {
+        if (name === 'statusChange') mockStatus = listener;
+        return { remove: jest.fn() };
+    }) };
+jest.mock('expo-video', () => ({ useVideoPlayer: () => mockPlayer, VideoView: ({ onFirstFrameRender }: { onFirstFrameRender: () => void }) => { mockFrame = onFirstFrameRender; return null; } }));
 let mockLoad: (event: { source: { width: number; height: number } }) => void;
 jest.mock('expo-image', () => ({ Image: ({ onLoad }: { onLoad: typeof mockLoad }) => { mockLoad = onLoad; return null; } }));
 jest.mock('../src/components/editor/EditorTransformLayer', () => ({
@@ -90,4 +97,46 @@ test('still images keep their loaded size', async () => {
     source.width = 0;
     expect(mockUpdates[0](empty)).toEqual({ key: 'still:image:::file:///still', width: 120, height: 80 });
     expect(mockDecode).not.toHaveBeenCalled();
+});
+
+test.each(['loading', 'readyToPlay'])('comparison rejects a batched error before %s', async status => {
+    const ready = jest.fn(), fail = jest.fn();
+    await act(async () => root.render(<EditorMediaPreview {...preview().props} onPreviewReady={ready} onPreviewError={fail} />));
+    await act(async () => mockFrame());
+    expect(ready).toHaveBeenLastCalledWith(true);
+    const emit = mockStatus;
+    await act(async () => {
+        emit({ status: 'error' });
+        expect(fail).toHaveBeenCalledTimes(1);
+        emit({ status });
+        emit({ status: 'readyToPlay' });
+    });
+    expect(ready).toHaveBeenLastCalledWith(false);
+    await act(async () => root.render(preview('other')));
+    await act(async () => emit({ status: 'error' }));
+    expect(fail).toHaveBeenCalledTimes(1);
+});
+
+test('comparison seeks a warm cut without a second load, but waits on a new source', async () => {
+    const ready = jest.fn(), store = createFrameStore(), timeline = webSequenceV3();
+    const clip = timeline.video[0];
+    timeline.media.n = { ...timeline.media.m, id: 'n' };
+    timeline.video = [clip, { ...clip, id: 'join', start: 90, in: 192 },
+        { ...clip, id: 'next', start: 180, mediaId: 'n' }];
+    mockDecode.mockResolvedValue([]);
+    await act(async () => root.render(<PlaybackPreview api={{ request: jest.fn() }} timeline={timeline}
+        localMediaUris={{ m: 'file:///m', n: 'file:///n' }} frameStore={store} playing onPreviewReady={ready} />));
+    await act(async () => mockFrame());
+    expect(ready).toHaveBeenLastCalledWith(true);
+    ready.mockClear();
+    mockPlayer.currentTime = 190 / timeline.fps;
+    await act(async () => store.set(90));
+    expect(mockPlayer.currentTime).toBeCloseTo(192 / timeline.fps);
+    expect(mockDecode).toHaveBeenCalledTimes(1);
+    expect(ready).not.toHaveBeenCalledWith(false);
+    await act(async () => store.set(180));
+    expect(mockDecode).toHaveBeenCalledTimes(2);
+    expect(ready).toHaveBeenLastCalledWith(false);
+    await act(async () => mockFrame());
+    expect(ready).toHaveBeenLastCalledWith(true);
 });

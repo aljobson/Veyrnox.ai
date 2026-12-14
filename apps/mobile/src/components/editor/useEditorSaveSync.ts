@@ -641,7 +641,8 @@ export function useEditorSaveSync(options: Options) {
         };
     });
     useEffect(() => sync.attach(), [sync]);
-    useAnnouncement(sync.saveStatus);
+    // Keep the error announcement in the session so opening Review cannot repeat it.
+    useAnnouncement(sync.saveError ?? sync.saveStatus);
     return sync;
 }
 export type EditorSaveSync = ReturnType<typeof useEditorSaveSync>;

@@ -4,7 +4,7 @@ import { useEditorFrame, type FrameStore } from './editorFrameStore';
 import { t } from '../../lib/i18n';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
@@ -59,8 +59,8 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
     }, [api, key, localKind, localUri, remoteMedia]);
 
     useEffect(() => {
-        if (failed || videoFailure === key) onPreviewError?.();
-    }, [failed, videoFailure, key, onPreviewError]);
+        if (failed) onPreviewError?.();
+    }, [failed, key, onPreviewError]);
 
     if (!source && !failed) {
         return <View style={styles.center}><VeyLoader label={t('editor.loadingmediapreview')} /></View>;
@@ -77,14 +77,15 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
                 style={StyleSheet.absoluteFill} /></EditorTransformLayer>;
     }
     return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
-        <EditorVideo onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
+        <EditorVideo onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>
         {videoFailure === key ? <View accessibilityLabel={t('editor.mediapreviewunavailable')} style={styles.center}>
             <Text style={styles.problem}>{t('editor.previewunavailable')}</Text></View> : null}</>;
 }
 
-function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady }: {
+function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
+    onPreviewError?: () => void;
     onPreviewReady?: (ready: boolean) => void;
     source: EditorMediaSource; clip: Clip; frameStore: FrameStore; fps: number; playing: boolean; label: string;
     contentFit: 'contain' | 'cover'; onDimensions(size?: { width: number; height: number }): void; onFailure(failed: boolean): void;
@@ -112,21 +113,36 @@ function EditorVideo({ source, clip, frameStore, fps, playing, label, contentFit
         if (player.status === 'readyToPlay') void decodeDimensions();
         return () => { active = false; loaded.remove(); ready.remove(); };
     }, [player, onDimensions]);
+    const rejected = useRef(false);
+    const previousClip = useRef(clip.id);
     const [displayed, setDisplayed] = useState(false);
     useEffect(() => {
+        let active = true;
         const update = (status: string) => {
+            if (!active || rejected.current) return;
+            // A second native event may arrive before React commits the error.
+            if (status === 'error' && onPreviewError) {
+                rejected.current = true;
+                onPreviewReady?.(false);
+                onFailure(true);
+                onPreviewError();
+                return;
+            }
             onFailure(status === 'error');
             onPreviewReady?.(displayed && status === 'readyToPlay');
         };
         update(player.status);
         const subscription = player.addListener('statusChange', ({ status }) => update(status));
-        return () => { subscription.remove(); onPreviewReady?.(false); };
-    }, [player, onFailure, displayed, onPreviewReady]);
+        return () => { active = false; subscription.remove(); onPreviewReady?.(false); };
+    }, [player, onFailure, displayed, onPreviewReady, onPreviewError]);
 
     useEffect(() => {
         const wanted = editorSourceTimeSeconds(clip, frame, fps);
-        syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
-    }, [clip, fps, frame, player, playing]);
+        // Seek even across a cut shorter than normal playback drift tolerance.
+        if (onPreviewReady && previousClip.current !== clip.id) player.currentTime = wanted;
+        previousClip.current = clip.id;
+        syncPlayer(player, clip, wanted, playing && !rejected.current, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
+    }, [clip, fps, frame, player, playing, onPreviewReady]);
 
     return <VideoView onFirstFrameRender={onPreviewReady ? () => setDisplayed(true) : undefined} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;

@@ -24,7 +24,7 @@ export function useBestCutEditor(session: Session, projectId: string, autoOpen: 
     const [refund, setRefund] = useState<number>();
     const active = useRef<symbol | null>(null);
     const opened = useRef(false), captured = useRef<{ revision: number; owner: string | undefined } | null>(null);
-    const launch = useCallback((notes = '') => { captured.current = { revision: session.getEditRevision(), owner: getCacheUser() }; session.setPlaying(false); setInitialNotes(notes); setOpen(true); }, [session]);
+    const launch = useCallback((notes = '') => { captured.current = { revision: session.getEditRevision(true), owner: getCacheUser() }; session.setPlaying(false); setInitialNotes(notes); setOpen(true); }, [session]);
     useEffect(() => { if (autoOpen && quote && session.document && session.sync.draftDecided && !session.sync.sheet && !opened.current) { opened.current = true; launch(); } }, [autoOpen, quote, session.document, session.sync.draftDecided, session.sync.sheet, launch]);
     useEffect(() => {
         const clear = () => { captured.current = null; active.current = null; setOpen(false); setComparison(null); setRefund(undefined); };
@@ -67,7 +67,7 @@ export function useBestCutEditor(session: Session, projectId: string, autoOpen: 
             if (!request || captured.current !== request) return { status: 'stale' };
             const current = session.currentDocument();
             if (!current || current.project_id !== projectId || !session.sync.live() || session.sync.replacing || captured.current?.owner !== getCacheUser()) return { status: 'not-live' };
-            if (captured.current?.revision !== session.getEditRevision()) return { status: 'stale' };
+            if (captured.current?.revision !== session.getEditRevision(true)) return { status: 'stale' };
             const currentTimeline = timelineOf(current.timeline);
             const before = framesIn(currentTimeline) === 0 ? value.before : currentTimeline;
             const historyBase = framesIn(currentTimeline) === 0 ? { ...current, schema_version: 3 as const, timeline: before } : undefined;

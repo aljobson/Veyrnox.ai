@@ -3,7 +3,7 @@ import { nearLimit } from './fixtures/editorNearLimit';
 import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
 import { documentProblem } from '../src/lib/editorDocumentGate';
 import { act } from 'react';
-import { Alert, AppState, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 import { ApiError } from '../src/lib/api';
@@ -114,9 +114,13 @@ test('a PUT that times out is retried with the same key, expected revision and b
 });
 test('status 0 retries after 5 s then 10 s; 403 pauses autosave even after an edit', async () => {
     await open(); await edit();
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    spoken.mockClear();
     mockRequest.mockImplementation(async () => { throw new ApiError(0, 'network'); });
     await act(async () => session.save()); await tick(4999); expect(puts()).toHaveLength(1);
     await tick(1); expect(puts()).toHaveLength(2); await tick(9999); expect(puts()).toHaveLength(2);
+    expect(spoken.mock.calls.filter(([line]) => line === session.sync.saveError)).toHaveLength(1);
+    spoken.mockRestore();
     mockRequest.mockImplementation(async () => { throw new ApiError(403, 'forbidden'); });
     await tick(1); expect(puts()).toHaveLength(3); await edit('later'); await tick(60000);
     expect(puts()).toHaveLength(3); expect(session.saveStatus).toBe(t('editor.unavailable'));

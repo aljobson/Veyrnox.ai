@@ -65,7 +65,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             importantForAccessibility={exactDisplay ? 'no-hide-descendants' : 'auto'}
             style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
-            {active.map(({ clip, media }) => <EditorMediaPreview onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} key={clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
+            {active.map(({ clip, media }) => <EditorMediaPreview onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
                 fps={timeline.fps} playing={playing} localUri={localMediaUris[media.id]} />)}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}

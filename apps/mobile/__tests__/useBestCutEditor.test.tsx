@@ -141,7 +141,7 @@ test.each(['invalid', 'tooLarge'] as const)('Best Cut refuses a %s history base 
     } finally { await act(async () => root.unmount()); jest.useRealTimers(); }
 });
 
-test.each(['fresh','populated','later','backup'])('dedicated Undo consumes only its own history entry (%s)', async mode => {
+test.each(['fresh','populated','later','backup','whileOpen'])('dedicated Undo consumes only its own history entry (%s)', async mode => {
     jest.useFakeTimers();
     const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     spoken.mockClear();
@@ -160,6 +160,11 @@ test.each(['fresh','populated','later','backup'])('dedicated Undo consumes only 
         await act(async () => root.render(<Harness />));
         const value = { before: original, timeline: { ...original, markers: [] }, uris: {}, plan: null, refunded: 5 };
         const submit = mockApply;
+        if (mode === 'whileOpen') {
+            const assetSource = { projectId: doc.project_id, assetId:'22222222-2222-4222-8222-222222222222' };
+            await act(async () => { session.applyBackup('m',assetSource); });
+            expected.media.m = { ...expected.media.m, assetSource };
+        }
         await act(async () => {
             expect(submit(value)).toEqual({ status: 'accepted' });
             expect(submit(value)).toEqual({ status: 'stale' });

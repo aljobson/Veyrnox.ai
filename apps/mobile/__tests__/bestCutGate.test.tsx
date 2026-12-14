@@ -238,7 +238,12 @@ test.each(['both','shorter','close','error'])('opening preview waits for an expl
     expect(visible(t('bestCut.skipped'))).toBe(true);
     await act(async () => mockReady(true));
     expect(visible(t('editor.loadingmediapreview'))).toBe(false);
-    await press(t('editor.play'));
+    const previous = mockReady;
+    await press(t('bestCut.replay'));
+    await act(async () => previous(true));
+    expect(nodes(t('editor.pause'))).toHaveLength(0);
+    await act(async () => mockReady(true));
+    expect(nodes(t('editor.pause'))).toHaveLength(1);
     await press(t('bestCut.both'));
     expect(nodes(t('editor.play'))).toHaveLength(1);
     expect(mockApply).not.toHaveBeenCalled();

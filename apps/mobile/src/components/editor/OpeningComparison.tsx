@@ -27,16 +27,21 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const insets = useOptionalSafeAreaInsets();
     const { short, id } = version;
     const timeline = short ? shorter : both;
-    const current = useRef({ id: 0, ready: false, failed: false, live: true });
+    const current = useRef({ id: 0, ready: false, failed: false, replay: false, live: true });
     useLayoutEffect(() => {
         const guard = current.current;
         guard.live = true;
         return () => { guard.live = false; };
     }, []);
-    const select = useCallback((next: boolean) => {
+    const select = useCallback((next: boolean, replay = false) => {
         const guard = current.current;
         if (!guard.live || guard.id !== id || (next && (!guard.ready || guard.failed))) return;
         guard.ready = false;
+        guard.replay = replay;
+        if (replay && guard.failed) {
+            guard.failed = false;
+            setFailure('');
+        }
         guard.id++;
         setReady(false);
         setPlaying(false);
@@ -46,12 +51,17 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const readiness = useCallback((value: boolean) => {
         const guard = current.current;
         if (!guard.live || guard.id !== id) return;
+        if (value && guard.replay) {
+            guard.replay = false;
+            setPlaying(true);
+        }
         guard.ready = value;
         setReady(value);
     }, [id]);
     const fail = useCallback(() => {
         const guard = current.current;
         if (!guard.live || guard.id !== id) return;
+        guard.replay = false;
         guard.failed = true;
         readiness(false);
         setPlaying(false);
@@ -70,7 +80,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         }, 1000 / timeline.fps);
         return () => clearInterval(timer);
     }, [timeline, playing, ready, id, store]);
-    const close = () => { current.current.live = false; onClose(); };
+    const close = () => { if (!current.current.live) return; current.current.live = false; current.current.replay = false; onClose(); };
     return <Modal visible onRequestClose={close}>
         <ScrollView style={{ backgroundColor: studioColors.background }} contentContainerStyle={{ ...modalSafePadding(insets), gap: 12 }}>
             <Button variant="tertiary" label={t('bestCut.close')} onPress={close} />
@@ -89,10 +99,10 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
                 </BestCutCanvas>
             </View>
             {!ready && !failure
-                ? <Text variant="caption" accessibilityLiveRegion="polite">{t('editor.loadingmediapreview')}</Text>
+                ? <Text variant="caption" accessibilityLiveRegion={playing ? 'none' : 'polite'}>{t('editor.loadingmediapreview')}</Text>
                 : <PreviewPosition store={store} fps={timeline.fps} total={framesIn(timeline)} />}
             <Button variant="secondary" disabled={!ready} label={playing ? t('editor.pause') : t('editor.play')} onPress={() => setPlaying(!playing)} />
-            <Button variant="tertiary" disabled={!ready} label={t('bestCut.replay')} onPress={() => select(short)} />
+            <Button variant="tertiary" disabled={!ready && !failure} label={t('bestCut.replay')} onPress={() => select(short, true)} />
             <Button disabled={short && !ready} label={short ? t('bestCut.applySecond') : t('bestCut.applyBoth')} onPress={() => {
                 const guard = current.current;
                 if (!guard.live || guard.id !== id || (short && (!guard.ready || guard.failed))) return;
