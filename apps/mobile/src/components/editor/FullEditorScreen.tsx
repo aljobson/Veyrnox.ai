@@ -696,6 +696,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         disabled={nothingToSay} accessibilityState={{ disabled: nothingToSay }} onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
         <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty || nothingToSay ? t('projects.save') : sync.phoneOnly ? saveStatus : t('editor.saved')}</Text>
     </Pressable>;
+    if (bestCut.focused && bestCut.result && !bestCut.sheet && ready) return bestCut.result;
     return <View style={[styles.screen, {
         paddingTop: topInset,
         paddingLeft: insets?.left ?? 0,
@@ -784,7 +785,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </ScrollView> : null}
         <View testID="editor-workspace" style={[styles.editorWorkspace, advanced && budget.wideShort && styles.editorWorkspaceWide]}>
         <View style={[styles.previewArea, !advanced && styles.simplePreviewArea, !advanced && !panelOpen && styles.simpleFill, advanced && budget.wideShort && styles.previewAreaWide]}>
-            {bestCut.result}
+            {bestCut.result ? <Action label={t('editorParity.reviewAiEdit')} onPress={bestCut.review} /> : null}
+            {bestCut.refund && bestCut.refund > 0 ? <Text style={styles.optionLabel}>{bestCut.refund === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: bestCut.refund })}</Text> : null}
             {advanced && budget.showPreviewHeading ? <View style={styles.previewHeading}>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewMeta}>{clipCount ? plural('editor.clipsOnTimelineCount', clipCount) : t('editor.emptysequence')}</Text>
@@ -821,7 +823,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.shape')} · ${canvas.aspect_ratio}`} onPress={() => setCanvasVisible(true)}
                     style={({ pressed }) => [styles.previewAspect, pressed && styles.pressed]}><Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewAspectText}>{String.fromCodePoint(9635)} {canvas.aspect_ratio}</Text></Pressable>
             </View> : null}
-            <PlaybackTransport frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
+            <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
                 onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
         </View>
         <View testID="editor-timeline-section" style={[styles.timelineSection, !advanced && styles.simpleTimelineSection, advanced && (budget.wideShort ? styles.timelineSectionWide
@@ -898,7 +900,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} />
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                 </View>
-                <PlaybackTransport frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
+                <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
                     onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
             </View>
         </Modal>

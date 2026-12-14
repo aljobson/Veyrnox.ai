@@ -19,9 +19,10 @@ interface Props {
     readonly fps: number;
     readonly playing: boolean;
     readonly localUri?: string;
+    readonly onPreviewError?: () => void;
 }
 
-export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, localUri }: Props) {
+export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, localUri, onPreviewError }: Props) {
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -51,6 +52,10 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
             .catch(() => { if (active) setState({ key, source: null, error: true }); });
         return () => { active = false; };
     }, [api, key, localKind, localUri, remoteMedia]);
+
+    useEffect(() => {
+        if (failed || videoFailure === key) onPreviewError?.();
+    }, [failed, videoFailure, key, onPreviewError]);
 
     if (!source && !failed) {
         return <View style={styles.center}><VeyLoader label={t('editor.loadingmediapreview')} /></View>;

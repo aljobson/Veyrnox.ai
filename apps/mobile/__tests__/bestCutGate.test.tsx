@@ -189,3 +189,31 @@ test('Best Cut sends the selected language to paid analysis without relabelling 
     expect(providerAnalysis.language).toBe('en');
     expect(mockRun).toHaveBeenCalledTimes(1);
 });
+
+test.each(['both','shorter','close'])('opening preview waits for an explicit decision (%s)', async which => {
+    const plan = { fps:30, ranges:[], warnings:[], warningDetails:[], removedRetakes:0 };
+    mockBuildPlanResult.mockReturnValueOnce({ ok:true, plan, opening:{
+        first:'First opening.', second:'Second opening.', plan:{ ...plan, removedRetakes:1 },
+    } });
+    mockApply.mockReturnValue({ status:'accepted' });
+    await run(false);
+    expect(mockApply).not.toHaveBeenCalled();
+    expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
+    await press(t('bestCut.second'));
+    expect(visible(t('bestCut.skipped'))).toBe(true);
+    await press(t('editor.play'));
+    await press(t('bestCut.both'));
+    expect(nodes(t('editor.play'))).toHaveLength(1);
+    expect(mockApply).not.toHaveBeenCalled();
+    if (which === 'close') {
+        await press(t('bestCut.close'));
+        expect(mockApply).not.toHaveBeenCalled();
+    } else {
+        if (which === 'shorter') await press(t('bestCut.second'));
+        await press(which === 'shorter' ? t('bestCut.applySecond') : t('bestCut.applyBoth'));
+        expect(mockApply).toHaveBeenCalledTimes(1);
+        expect(mockApply.mock.calls[0][0].plan.removedRetakes).toBe(which === 'shorter' ? 1 : 0);
+    }
+    expect(mockRun).toHaveBeenCalledTimes(1);
+    expect(mockClose).toHaveBeenCalledTimes(1);
+});

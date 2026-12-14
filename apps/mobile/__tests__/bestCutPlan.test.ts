@@ -1,4 +1,4 @@
-import { buildBestCutPlan, bestCutTokens, validateBestCutPlan, BEST_CUT_LANGUAGES, type BestCutInput } from '../src/lib/bestCutPlan';
+import { buildBestCutPlanResult, buildBestCutPlan, bestCutTokens, validateBestCutPlan, BEST_CUT_LANGUAGES, type BestCutInput } from '../src/lib/bestCutPlan';
 import { bestCutCaptions } from '../src/lib/bestCutCaptions';
 import { applyBestCut, bestCutBefore } from '../src/lib/applyBestCut';
 import { bestCutPrice } from '../src/lib/bestCutFlow';
@@ -194,12 +194,20 @@ describe('Balanced opening retake', () => {
         result.analysis.transcript = result.analysis.chunks.map(w=>w.text).join(' ');
         return result;
     }
+    function alternative(inputs: BestCutInput[], fps = 30) {
+        const result = buildBestCutPlanResult(inputs, '', 'balanced', fps, true);
+        return result.ok ? result.opening?.plan : undefined;
+    }
     test('only the speaking source contributes after silent input, with the full original available for undo', () => {
         const parsed = parseSmartCutAnalysis(speaking().analysis);
         if (!parsed.ok) throw Error(parsed.error);
         const inputs = [{mediaId:'landscape',analysis:parsed.analysis}], before = bestCutBefore([media('silent',12),media('landscape',12)]);
         const original = JSON.stringify({inputs,before});
-        const plan = buildBestCutPlan(inputs)!;
+        const normal = buildBestCutPlan(inputs)!;
+        expect(normal.ranges.map(r=>[r.from,r.to,r.start])).toEqual([[15,75,0],[123,200,60],[249,303,137]]);
+        expect(bestCutCaptions(normal,inputs,'text-0',0).items).toHaveLength(21);
+        expect(buildBestCutPlanResult(inputs)).toEqual({ok:true,plan:normal});
+        const plan = alternative(inputs)!;
         const captions = bestCutCaptions(plan, inputs, 'text-0', 0).items;
         expect([plan.ranges.map(r=>[r.from,r.to,r.start]),captions.length]).toEqual([[[123,200,0],[249,303,77]],15]);
         expect(plan).toMatchObject({removedRetakes:1, matchedLines:0, missingLines:[]});
@@ -221,16 +229,30 @@ describe('Balanced opening retake', () => {
         expect(buildBestCutPlan(inputs,'','vlog')!.ranges.map(r=>[r.from,r.to])).toEqual([[249,308]]);
     });
     test.each([24,25,30,60])('whole words and contiguous frames at %i fps',fps=>{
-        for (const gap of [.45,2]) {
+        for (const gap of [.45,.451,1.999,2]) {
             const inputs=[speaking('Welcome to my garden uh today.', 'Welcome to my garden today we plant beans.',gap)];
-            const plan=buildBestCutPlan(inputs,'  ','balanced',fps)!;
+            expect(buildBestCutPlan(inputs)!.removedRetakes).toBe(0);
+            // Short gaps share one range in the ordinary plan. Never split it for this choice.
+            if (gap < .75) { expect(alternative(inputs,fps)).toBeUndefined(); continue; }
+            const plan=alternative(inputs,fps)!;
             expect(plan.removedRetakes).toBe(1);
             expect(validateBestCutPlan(plan,inputs)).toBe(true);
             expect(bestCutCaptions(plan,inputs,'text-0',0).items).toHaveLength(15);
         }
     });
     test('uncertain timing, changes and emphasis retain the opening',()=>{
-        const keep = (item:BestCutInput) => expect(buildBestCutPlan([item])!.removedRetakes).toBe(0);
+        const keep = (item:BestCutInput) => {
+            expect(buildBestCutPlan([item])!.removedRetakes).toBe(0);
+            expect(alternative([item])).toBeUndefined();
+        };
+        for (const tail of ['yet','cannot','a dozen meals','scratch that','for nobody','unless cancelled','half a cup','half price','for members','with Sam']) {
+            keep(speaking(undefined,'Welcome to my channel today we cook pasta '+tail+'.'));
+        }
+        keep(speaking('We cannot share this recipe um today.', 'We cannot share this recipe today we cook pasta.'));
+        const reversed=speaking(); reversed.analysis.chunks.reverse(); keep(reversed);
+        const tiny=speaking(); tiny.analysis.chunks[1].start-=.001; keep(tiny);
+        const bad=speaking(); bad.analysis.chunks[4].text=['um'] as never; keep(bad);
+        expect(alternative([speaking(),speaking()])).toBeUndefined();
         for(const gap of [.449,2.001]) keep(speaking(undefined,undefined,gap));
         for(const line of ['Um.', 'Uh.', 'Welcome to my channel "um" today.', 'Welcome to my channel um today?', 'Welcome to my kitchen um today.']) keep(speaking(line));
         for(const ending of ['we do not cook pasta.', 'we cook 2 meals.', 'we cook two meals.', 'we cook pasta!', 'actually we cook.', "we don't cook.", 'but we cook.', 'we cook we cook.', 'we cook pasta instead.']) keep(speaking(undefined,'Welcome to my channel today '+ending));

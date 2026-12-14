@@ -1,6 +1,6 @@
 import { rawText } from '../../lib/i18n/translate';
-import { useState } from 'react';
-import { I18nManager, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, findNodeHandle, I18nManager, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { HEADER_MAX_FONT_SCALE, touchTarget } from '../../lib/a11y';
 import { formatTimecode, parseTimecode } from '../../lib/editorTimeline';
 import { t } from '../../lib/i18n';
@@ -10,11 +10,17 @@ import { Text as StatusText } from '../ui/Text';
 import { styles } from './fullEditorStyles';
 
 type Props = {
-    frame: number; total: number; fps: number; playing: boolean; simple?: boolean;
+    focusPlay?: number; frame: number; total: number; fps: number; playing: boolean; simple?: boolean;
     canUndo?: boolean; canRedo?: boolean;
     onSeek(frame: number): void; onPlaying(playing: boolean): void; onUndo?(): void; onRedo?(): void;
 };
-export function EditorTransport({ frame, total, fps, playing, simple = false, canUndo = false, canRedo = false, onSeek, onPlaying, onUndo, onRedo }: Props) {
+export function EditorTransport({ focusPlay, frame, total, fps, playing, simple = false, canUndo = false, canRedo = false, onSeek, onPlaying, onUndo, onRedo }: Props) {
+    const play = useRef<View>(null);
+    useEffect(() => {
+        if (!focusPlay) return;
+        const node = findNodeHandle(play.current);
+        if (node) AccessibilityInfo.setAccessibilityFocus(node);
+    }, [focusPlay]);
     const [entry, setEntry] = useState<string | null>(null);
     const [invalid, setInvalid] = useState(false);
     const seek = (value: number) => { onPlaying(false); onSeek(Math.max(0, Math.min(Math.max(0, total - 1), value))); };
@@ -33,7 +39,7 @@ export function EditorTransport({ frame, total, fps, playing, simple = false, ca
     if (simple) return <View style={local.simpleWrap}>
         <View style={local.simpleButtons}>
             {button(t('editor.gotostart'), total <= 0 || frame <= 0, () => seek(0), -1, true)}
-            <Pressable accessibilityRole="button" accessibilityLabel={rawText(playing ? t('editor.pause') : t('editor.play'))} accessibilityState={{ disabled: total <= 0 }}
+            <Pressable ref={play} accessibilityRole="button" accessibilityLabel={rawText(playing ? t('editor.pause') : t('editor.play'))} accessibilityState={{ disabled: total <= 0 }}
                 disabled={total <= 0} onPress={() => onPlaying(!playing)} style={[local.playPrimary, touchTarget, total <= 0 && styles.disabled]}>
                 {playing ? <View style={local.symbol}><View style={local.playBar} /><View style={local.playBar} /></View> : <Icon name="play" size={24} tint={colors.accentInk} />}
             </Pressable>
@@ -52,7 +58,7 @@ export function EditorTransport({ frame, total, fps, playing, simple = false, ca
         <View style={local.buttons}>
             {button(t('editor.gotostart'), total <= 0 || frame <= 0, () => seek(0), -1, true)}
             {button(t('editorCore.previousFrame'), total <= 0 || frame <= 0, () => seek(frame - 1), -1)}
-            <Pressable accessibilityRole="button" accessibilityLabel={rawText(playing ? t('editor.pause') : t('editor.play'))} accessibilityState={{ disabled: total <= 0 }} disabled={total <= 0} onPress={() => onPlaying(!playing)} style={[local.button, touchTarget, total <= 0 && styles.disabled]}>
+            <Pressable ref={play} accessibilityRole="button" accessibilityLabel={rawText(playing ? t('editor.pause') : t('editor.play'))} accessibilityState={{ disabled: total <= 0 }} disabled={total <= 0} onPress={() => onPlaying(!playing)} style={[local.button, touchTarget, total <= 0 && styles.disabled]}>
                 {playing ? <View style={local.symbol}><View style={local.bar} /><View style={local.bar} /></View> : <Icon name="play" size={24} tint={colors.accent} />}
             </Pressable>
             {button(t('editor.nextframe'), total <= 0 || frame >= total - 1, () => seek(frame + 1), 1)}

@@ -18,7 +18,7 @@ test.each(['accepted', 'invalid', 'tooLarge', 'not-live'] as const)('Best Cut is
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     const doc = envelope(emptyTimeline()), markDocument = jest.fn().mockReturnValue(status === 'invalid' || status === 'tooLarge' ? { status: 'refused', reason: status } : { status });
     const session = { api: {}, document: doc, currentDocument: () => doc, sync: { live: () => true, draftDecided: true },
-        getEditRevision: () => 1, markDocument, setPlaying: jest.fn(), setFrame: jest.fn(), setSelection: jest.fn(),
+        getEditRevision: () => 1, undoToken: () => Symbol(), markDocument, setPlaying: jest.fn(), setFrame: jest.fn(), setSelection: jest.fn(),
         setSelections: jest.fn(), setLocalMediaUris: jest.fn(), setProblem: jest.fn() } as unknown as ReturnType<typeof useFullEditorSession>;
     function Harness() { return useBestCutEditor(session, doc.project_id, true).sheet; }
     const root = createRoot(); await act(async () => root.render(<Harness />));
@@ -137,5 +137,44 @@ test.each(['invalid', 'tooLarge'] as const)('Best Cut refuses a %s history base 
         expect(session!.problem).toBeNull(); expect(session!.localMediaUris).toEqual(value.uris);
         await act(async () => session!.travel('undo'));
         expect(session!.currentDocument()).toEqual(envelope(webSequenceV3()));
+    } finally { await act(async () => root.unmount()); jest.useRealTimers(); }
+});
+
+test.each(['fresh','populated','later'])('dedicated Undo consumes only its own history entry (%s)', async mode => {
+    jest.useFakeTimers();
+    const original = webSequenceV3();
+    const doc = envelope(mode === 'fresh' ? emptyTimeline() : original);
+    mockRequest.mockImplementation(async (path: string) => path.endsWith('/document') ? { document: doc, revision: 1 } : { project: { name: 'Test' } });
+    let session: ReturnType<typeof useFullEditorSession>, cut: ReturnType<typeof useBestCutEditor>;
+    function Harness() {
+        session = useFullEditorSession({ projectId: doc.project_id });
+        cut = useBestCutEditor(session, doc.project_id, true);
+        return cut.sheet;
+    }
+    const root = createRoot();
+    try {
+        await act(async () => root.render(<Harness />));
+        const value = { before: original, timeline: { ...original, markers: [] }, uris: {}, plan: null, refunded: 5 };
+        const submit = mockApply;
+        await act(async () => {
+            expect(submit(value)).toEqual({ status: 'accepted' });
+            expect(submit(value)).toEqual({ status: 'stale' });
+        });
+        const undo = cut!.result!.props.onUndo;
+        if (mode === 'later') {
+            await act(async () => { session.markDocument({ ...session.currentDocument()!, brief: 'Later' }); });
+            expect(cut!.result).toBeNull();
+        }
+        const revision = session!.getEditRevision();
+        await act(async () => { undo(); undo(); });
+        expect(cut!.result).toBeNull();
+        if (mode === 'later') {
+            expect(session!.getEditRevision()).toBe(revision);
+            expect(session!.history.canUndo).toBe(true);
+        } else {
+            expect(session!.getEditRevision()).toBe(revision + 1);
+            expect(session!.currentDocument()).toEqual(envelope(original));
+            expect(cut!.refund).toBe(5);
+        }
     } finally { await act(async () => root.unmount()); jest.useRealTimers(); }
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useWindowDimensions, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Chip, Icon, Text } from '../ui';
 import type { ApiClient } from '../../lib/api';
 import { framesIn, type Timeline } from '../../lib/nativeEditorModel';
@@ -12,27 +12,50 @@ import { studioColors as colors } from '../../theme';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { useAnnouncement } from '../../lib/useAnnouncement';
-export function BestCutResult({ before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
+export function BestCutResult({ onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
     const insets = useOptionalSafeAreaInsets();
     const [open, setOpen] = useState(false), [view, setView] = useState<'before' | 'after'>('after');
     const [playing, setPlaying] = useState(false), [store] = useState(createFrameStore);
     const timeline = view === 'before' ? before : after, total = framesIn(timeline);
-    useAnnouncement(t('editorParity.aiEditApplied'), { onMount: true });
-    useEffect(() => { if (!playing || !open) return; const timer = setInterval(() => { const next = store.get() + 1; if (next >= total) { setPlaying(false); store.set(0); } else store.set(next); }, 1000 / timeline.fps); return () => clearInterval(timer); }, [playing, open, total, timeline.fps, store]);
-    const show = (next: 'before' | 'after' = 'after') => { onOpen(); setView(next); store.set(0); setOpen(true); };
-    return <><View style={styles.applied}>
-        <View style={styles.appliedIcon}><Icon name="check" size={20} tint={colors.accentInk} /></View>
-        <View style={styles.appliedCopy}><Text variant="bodyStrong">{t('editorParity.aiEditApplied')}</Text><Text variant="caption" tone="secondary">{t('bestCut.tapUndo')}</Text><Text variant="caption" tone="secondary">{t('editorParity.reviewEverySection')}</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.reviewAiEdit')} onPress={() => show('after')} style={styles.reviewButton}><Text variant="caption" tone="accent">{t('editorParity.review')}</Text></Pressable>
-    </View>
-    <View style={styles.actions}><Button variant="secondary" label={t('editorParity.createAnotherAiEdit')} onPress={() => onCreateAnother()} /><Button variant="tertiary" label={t('bestCut.before')} onPress={() => show('before')} /></View>
-    <View style={{ gap: 8 }}>{plan?.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
+    const { fontScale, width, height } = useWindowDimensions();
+    const compact = fontScale > 1.35 || height < 400 || width < 350;
+    const refund = refunded && refunded > 0 ? refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: refunded }) : '';
+    useAnnouncement([t('editorParity.aiEditApplied'), refund].filter(Boolean).join('. '), { onMount: true, everywhere: true });
+    useEffect(() => { if (!playing) return; const timer = setInterval(() => { const next = store.get() + 1; if (next >= total) { setPlaying(false); store.set(0); } else store.set(next); }, 1000 / timeline.fps); return () => clearInterval(timer); }, [playing, open, total, timeline.fps, store]);
+    const show = (next: 'before' | 'after' = 'after') => { onOpen(); setPlaying(false); setView(next); store.set(0); setOpen(true); };
+    const details = <>
+        {refund ? <Text variant="bodyStrong">{refund}</Text> : null}
+        {plan?.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
         {plan && nothingWasCut(plan, after) ? <Text>{t('bestCut.alreadyClean')}</Text> : null}
         {captionsOmitted ? <Text>{t('bestCut.captionsOmitted')}</Text> : null}
-        {refunded ? <Text>{t('bestCut.refunded', { n: refunded })}</Text> : null}</View>
-    <Modal visible={open} onRequestClose={() => { setOpen(false); setPlaying(false); }} animationType="slide">
+    </>;
+    const closeReview = () => { setPlaying(false); setView('after'); store.set(0); setOpen(false); };
+    return <View style={[styles.screen, { flex: 1, gap: 8 }, modalSafePadding(insets, 12)]}>
+        <View style={{ flex: 2, overflow: 'hidden' }}>
+            {!open && <PlaybackPreview frameStore={store} timeline={after} api={api} playing={playing} localMediaUris={uris} />}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={playing ? t('editor.pause') : t('editor.play')}
+                style={styles.close} onPress={() => setPlaying(!playing)}>
+                <Icon name={playing ? 'pauseCircle' : 'play'} size={36} tone="accent" />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('bestCut.undoEdit')} accessibilityHint={t('bestCut.restore')}
+                style={styles.undo} onPress={() => { setPlaying(false); onUndo(); }}>
+                <Icon name="undo" tone="accent" />
+                <Text style={{ flexShrink: 1 }} variant="bodyStrong">{compact ? t('editor.undo') : t('bestCut.undoEdit')}</Text>
+            </Pressable>
+        </View>
+        <ScrollView style={{ flex: 1, minHeight: 60 }} contentContainerStyle={{ gap: 8 }}>
+            {details}
+            <Text variant="bodyStrong">{t('editorParity.aiEditApplied')}</Text>
+            <Button variant="secondary" label={t('editorParity.reviewAiEdit')} onPress={() => show()} />
+            <Button variant="tertiary" label={t('bestCut.backEditor')} onPress={onBack} />
+        </ScrollView>
+    <Modal visible={open} onRequestClose={closeReview} animationType="slide">
         <ScrollView style={styles.screen} contentContainerStyle={[styles.modal, modalSafePadding(insets, 24)]}>
-            <View style={styles.modalHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeAiEditReview')} onPress={() => { setOpen(false); setPlaying(false); }} style={styles.close}><Icon name="close" size={24} tint={colors.text} /></Pressable><Text variant="title3">{t('editorParity.aiEditReview')}</Text><View style={styles.close} /></View>
+            <View style={styles.modalHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeAiEditReview')} onPress={closeReview} style={styles.close}><Icon name="close" size={24} tint={colors.text} /></Pressable><Text variant="title3">{t('editorParity.aiEditReview')}</Text><View style={styles.close} /></View>
+            {details}
+            <Button variant="secondary" label={t('editorParity.createAnotherAiEdit')} onPress={() => { setPlaying(false); onCreateAnother(); }} />
             <View style={styles.tabs}>{(['before', 'after'] as const).map(v => <Chip key={v} label={t(v === 'before' ? 'bestCut.before' : 'bestCut.afterView')} selected={v === view} onPress={() => { setView(v); setPlaying(false); store.set(0); }} />)}</View>
             <View style={styles.preview}><PlaybackPreview frameStore={store} timeline={timeline} api={api} playing={playing} localMediaUris={uris} /></View>
             <PlaybackTransport frameStore={store} total={total} fps={timeline.fps} playing={playing} onSeek={store.set} onPlaying={setPlaying} />
@@ -48,16 +71,12 @@ export function BestCutResult({ before, after, plan, api, uris, onOpen, onCreate
                 <Button variant="secondary" label={t('editorParity.moreVisual')} onPress={() => { setOpen(false); onCreateAnother('Prioritise visually strong moments and reactions.'); }} />
                 <Button variant="secondary" label={t('editorParity.lessExpressive')} onPress={() => { setOpen(false); onCreateAnother('Use a calmer, less expressive edit.'); }} />
             </View>
-            <Button label={t('editorParity.keepThisCut')} onPress={() => { setOpen(false); setPlaying(false); }} />
-        </ScrollView></Modal></>;
+            <Button label={t('editorParity.keepThisCut')} onPress={closeReview} />
+        </ScrollView></Modal></View>;
 }
 
 const styles = StyleSheet.create({
-    applied: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft },
-    appliedIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.accent },
-    appliedCopy: { flex: 1, gap: 2 },
-    reviewButton: { minWidth: 62, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    actions: { gap: 8 },
+    undo: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: colors.accentSoft, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
     screen: { backgroundColor: colors.background },
     modal: { gap: 16 },
     modalHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

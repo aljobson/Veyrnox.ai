@@ -1,6 +1,7 @@
+import { buildBestCutPlanResult } from '../src/lib/bestCutPlan';
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { t } from '../src/lib/i18n';
-import { fetchSpeechQuote, startSpeech, pollSpeech, speechKeyFor, forgetSpeechKey, SPEECH_PATH, speechMessage } from '../src/lib/speechAnalysis';
+import { recoverSpeech, fetchSpeechQuote, startSpeech, pollSpeech, speechKeyFor, forgetSpeechKey, SPEECH_PATH, speechMessage } from '../src/lib/speechAnalysis';
 import { resetNetworkState, markOffline } from '../src/lib/networkState';
 import { OFFLINE_PAID_MESSAGE } from '../src/lib/network';
 import { isPaidAction } from '../src/lib/hardPaywall';
@@ -190,4 +191,27 @@ describe('a refused source names its real reason', () => {
     test('missing numbers never print undefined', () => {
         expect(speechMessage(new ApiError(400, 'source_too_large'))).not.toMatch(/undefined|NaN/);
     });
+});
+
+test.each(['fresh','cached','by-key'])('opening eligibility survives %s parsing without authorizing any trim', async path => {
+    for (const mode of ['clean','overlap','order','array','late','phrase']) {
+        const transcript = 'Welcome to my garden uh today. Welcome to my garden today we plant beans.';
+        const chunks = transcript.split(' ').map((text, i) => {
+            const start = i * .25 + (i < 6 ? .5 : 2);
+            return { start, end: start + .25, text };
+        });
+        if (mode === 'order') chunks.reverse();
+        if (mode === 'overlap') chunks[1].start -= .001;
+        if (mode === 'array') chunks[4].text = ['uh'] as never;
+        if (mode === 'late') chunks[13].end = 10.001;
+        const analysis = { version: 1, assetId: args().jobId, duration: 12, provider: 'fal-scribe-v2', transcript,
+            timingQuality: mode === 'phrase' ? 'phrase' : 'word', language: 'en', chunks };
+        const client = api(jest.fn().mockResolvedValue({ status: 'completed', analysis }));
+        const outcome = path === 'by-key' ? await recoverSpeech(client, args().key, mockOwner)
+            : await startSpeech(client, { ...args(), bestCut: true, cacheOnly: path === 'cached' });
+        const result = buildBestCutPlanResult([{ mediaId:'clip', analysis: outcome.analysis! }], '', 'balanced', 30, true);
+        if (!result.ok) throw Error(result.code);
+        expect(result.plan.ranges).toHaveLength(2);
+        expect(Boolean(result.opening)).toBe(mode === 'clean');
+    }
 });

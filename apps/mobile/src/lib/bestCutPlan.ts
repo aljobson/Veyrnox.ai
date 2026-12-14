@@ -1,3 +1,4 @@
+import { canCompareOpening } from './bestCutOpening';
 import { parseSmartCutAnalysis, type SpeechAnalysis, type SpeechChunk } from './speechCut';
 export const BEST_CUT_LANGUAGES = ['en', 'es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 'de', 'ko'] as const;
 /** Maximum admitted source duration. The generated edit remains capped at 60 seconds below. */
@@ -8,7 +9,7 @@ export type BestCutRange = { mediaId: string; from: number; to: number; start: n
 export type BestCutWarningCode = 'output_limit_reached' | 'sections' | 'language';
 export type BestCutWarning = { code: BestCutWarningCode; parameters: Readonly<Record<string, unknown>> };
 export type BestCutPlan = { fps: number; ranges: BestCutRange[]; removedPauses: number; removedRetakes: number; removedRepeats: number; matchedLines: number; missingLines: number[]; droppedClips: number; warnings: BestCutWarningCode[]; warningDetails: BestCutWarning[] };
-export type BestCutPlanResult = { ok: true; plan: BestCutPlan } | { ok: false; code: 'unit_exceeds_budget' | 'invalid_plan'; parameters: Readonly<Record<string, unknown>> };
+export type BestCutPlanResult = { ok: true; plan: BestCutPlan; opening?: OpeningChoice } | { ok: false; code: 'unit_exceeds_budget' | 'invalid_plan'; parameters: Readonly<Record<string, unknown>> };
 export const bestCutWarningKey = (code: BestCutWarningCode): 'bestCut.warning.tail' | 'bestCut.warning.sections' | 'bestCut.warning.language' =>
     code === 'output_limit_reached' ? 'bestCut.warning.tail' : `bestCut.warning.${code}`;
 type Utterance = { mediaId: string; clip: number; words: SpeechChunk[]; text: string; tokens: string[]; language: string; start: number; end: number; quality: number; index: number };
@@ -55,35 +56,22 @@ function utterances(inputs: BestCutInput[]): Utterance[] {
     }
     return out;
 }
-// Only consider the first two independent takes. Never join speech across sources.
-function openingRestart(first: Utterance, next: Utterance, source: SpeechAnalysis, original: SpeechAnalysis): boolean {
-    const pauseMs = Math.round((next.start - first.end) * 1000);
-    if (first.clip !== next.clip || first.language !== 'en' || source.timingQuality !== 'word'
-        || pauseMs < 450 || pauseMs > 2000 || next.end > 10 || !next.text.endsWith('.')
-        || first.words.length > 12 || next.words.length > 16) return false;
-    const words = [...first.words, ...next.words];
-    const raw = original.chunks;
-    const rawPause = raw[first.words.length].start - raw[first.words.length-1].end;
-    if (rawPause < .45 - 1e-9 || rawPause > 2 + 1e-9 || raw[words.length-1].end > 10
-        || raw.some((w,i) => i > 0 && w.start < raw[i-1].end)) return false;
-    if (words.some((w,i) => w.end <= w.start || (i > 0 && w.start < words[i-1].end))) return false;
+export type OpeningChoice = { first: string; second: string; plan: BestCutPlan };
 
-    // Reject uncertain wording instead of normalizing away punctuation or a changed fact.
-    const uncertain = /^(?:no|not|never|none|neither|nor|nothing|without|except|instead|but|actually|rather|however|only|or|sorry|correction|wait|mean|wrong|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|plus|minus|negative|positive|percent|kg|lb|lbs|grams?|kilograms?|pounds?|miles?|meters?|metres?|liters?|litres?|degrees?|dollars?|er|erm|hmm|ah)$/;
-    function line(u: Utterance) {
-        const tokens = u.words.map((w,i) => (i === u.words.length-1 ? w.text.replace(/\.$/,'') : w.text).toLowerCase());
-        if (tokens.some(t => !/^[a-z]+$/.test(t) || uncertain.test(t)) || new Set(tokens).size !== tokens.length) return null;
-        return tokens;
-    }
-    const a = line(first), b = line(next);
-    if (!a || !b || b.some(t => fillers.has(t))) return false;
-    const at = a.findIndex(t => t === 'um' || t === 'uh');
-    if (at < 4 || at === a.length-1 || a.filter(t => fillers.has(t)).length !== 1) return false;
-    const opening = a.filter((_,i) => i !== at);
-    return b.length >= opening.length + 2 && prefix(opening,b);
+function openingChoice(plan: BestCutPlan, inputs: BestCutInput[], first: Utterance, second: Utterance): OpeningChoice | undefined {
+    const [a,b] = plan.ranges;
+    if (!a || !b || plan.warnings.length || first.clip !== second.clip || first.clip !== 0 ||
+        first.words.length !== 6 || second.words.length !== 8 || first.language !== 'en' ||
+        inputs[0].analysis.timingQuality !== 'word' || !canCompareOpening(inputs[0].analysis) ||
+        a.mediaId !== first.mediaId || b.mediaId !== second.mediaId || a.label !== first.text || b.label !== second.text ||
+        a.from > first.start * plan.fps || a.to < first.end * plan.fps ||
+        b.from > second.start * plan.fps || b.to < second.end * plan.fps || a.to > b.from) return;
+    const ranges = plan.ranges.slice(1).map(r => ({ ...r, start: r.start - b.start }));
+    const shorter = { ...plan, ranges, removedRetakes: plan.removedRetakes + 1 };
+    return validateBestCutPlan(shorter, inputs) ? { first: first.text, second: second.text, plan: shorter } : undefined;
 }
 /** Deterministic local planner. Script and notes are never model inputs. All ranges use integer frames. */
-function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30): BestCutPlan | null {
+function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void): BestCutPlan | null {
     if (!inputs.length || inputs.length > 10 || script.length > 20000 || ![24, 25, 30, 60].includes(fps)
         || new Set(inputs.map(c => c.mediaId)).size !== inputs.length) return null;
     const parsed: BestCutInput[] = [];
@@ -98,6 +86,7 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
     const all = utterances(parsed), budget = { remaining: 2000000 };
     // Bound quadratic alignment on malformed/dense transcripts; fail closed, never freeze the phone.
     if (all.length > 1000 || all.some(u => u.tokens.length > 600)) return null;
+    let offer = false;
     const plan: BestCutPlan = { fps, ranges: [], removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], droppedClips: 0, warnings: [], warningDetails: [] };
     let chosen = all;
     const lines = script.split(/\n+|(?<=[.!?。！？؟])\s*/u).map(s => s.trim()).filter(Boolean);
@@ -147,10 +136,9 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             if (!prev || u.quality > prev.quality || (u.quality === prev.quality && (preset === 'punchy' && u.end - u.start !== prev.end - prev.start ? u.end - u.start < prev.end - prev.start : u.index > prev.index))) winners.set(r, u);
         }
         chosen = [...winners.values()].sort((a, b) => a.index - b.index);
-        if (preset === 'balanced' && !script.trim() && chosen.length >= 2 && chosen[0] === all[0] && chosen[1] === all[1]
-            && root(1) === 1 && !all.slice(2).some(u => root(u.index) < 2)
-            && inputs[all[0].clip].analysis.timingQuality !== 'phrase'
-            && openingRestart(all[0], all[1], parsed[all[0].clip].analysis, inputs[all[0].clip].analysis)) chosen.shift();
+        offer = !!compare && preset === 'balanced' && !script.trim() && chosen.length >= 2
+            && chosen[0] === all[0] && chosen[1] === all[1] && root(1) === 1
+            && !all.slice(2).some(u => root(u.index) < 2) && canCompareOpening(inputs[0].analysis);
         plan.removedRetakes = all.length - chosen.length;
     }
     if (parsed.some(c => c.analysis.language === 'und')) { plan.warnings.push('language'); plan.warningDetails.push({ code: 'language', parameters: {} }); }
@@ -248,16 +236,19 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
         const middle = (word.start + words[i - 1].end) * fps / 2;
         return !plan.ranges.some(range => range.mediaId === input.mediaId && range.from <= middle && range.to >= middle);
     }).length, 0);
-    return validateBestCutPlan(plan, parsed) ? plan : null;
+    if (!validateBestCutPlan(plan, parsed)) return null;
+    if (offer) compare?.(openingChoice(plan, parsed, all[0], all[1]));
+    return plan;
 }
 export function buildBestCutPlan(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30): BestCutPlan | null {
     const result = buildBestCutPlanResult(inputs, script, preset, fps);
     return result.ok ? result.plan : null;
 }
-export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30): BestCutPlanResult {
+export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false): BestCutPlanResult {
     try {
-        const plan = buildBestCutPlanInternal(inputs, script, preset, fps);
-        return plan ? { ok: true, plan } : { ok: false, code: 'invalid_plan', parameters: {} };
+        let opening: OpeningChoice | undefined;
+        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined);
+        return plan ? { ok: true, plan, ...(opening ? { opening } : {}) } : { ok: false, code: 'invalid_plan', parameters: {} };
     } catch (error) {
         return error instanceof BestCutPlanError
             ? { ok: false, code: error.code, parameters: error.parameters }

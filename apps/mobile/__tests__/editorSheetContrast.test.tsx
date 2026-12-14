@@ -1,3 +1,4 @@
+import { OpeningComparison } from '../src/components/editor/OpeningComparison';
 import { act, type ReactElement } from 'react';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
@@ -72,8 +73,11 @@ const versions = (patch: object, list: object[], then?: () => Promise<void>) => 
     show: () => <EditorVersionsSheet sync={sync({ sheet: 'versions', ...patch })} api={history(list)} projectId="11111111-1111-4111-8111-111111111111" /> });
 const cover = (text: string) => ({ file: 'EditorCoverSheet.tsx', show: () => <EditorCoverSheet initial={{ frame: 0, text, text_color: '#FFFFFF' }} frameStore={createFrameStore()} total={180} timeline={timeline} aspectRatio={16 / 9} api={api}
     localMediaUris={{}} onFrame={fn} onCancel={fn} onSave={fn} /> });
-const result = (label: () => string) => ({ file: 'BestCutResult.tsx', then: () => press(label()),
-    show: () => <BestCutResult before={timeline} after={timeline} plan={plan} api={api} uris={{}} onOpen={fn} onCreateAnother={fn} captionsOmitted refunded={2} /> });
+const result = (label: () => string) => ({ file: 'BestCutResult.tsx', then: async () => {
+        await press(t('editorParity.reviewAiEdit'));
+        if (label() === t('bestCut.before')) await press(label());
+    },
+    show: () => <BestCutResult onBack={fn} onUndo={fn} before={timeline} after={timeline} plan={plan} api={api} uris={{}} onOpen={fn} onCreateAnother={fn} captionsOmitted refunded={2} /> });
 const places: Record<string, Place> = {
     'server export, choosing': server({ phase: 'quoted', quote: { credits: 17 }, files: [{ size: 2e6 }], message: problem }),
     'server export, files missing': server({ phase: 'error', blocked: [{ id: 'm', name: 'Take', reason: 'notOnPhone' }], needsCredits: true, unavailable: true }),
@@ -104,6 +108,8 @@ const places: Record<string, Place> = {
     'clean voice': { file: 'EditorCleanVoiceSheet.tsx', show: () => <EditorCleanVoiceSheet visible available clip={{ ...clip, audioProcessing: { noiseReduction: .5 } }} actions={{ patch: fn } as any} onClose={fn} /> },
     'clean voice, nothing selected': { file: 'EditorCleanVoiceSheet.tsx', show: () => <EditorCleanVoiceSheet visible available={false} clip={null} actions={{ patch: fn } as any} onClose={fn} /> },
     'tool list': { file: 'SimpleEditorChrome.tsx', show: () => <SimpleEditorSheet title="Tools" describe onDescribe={fn} onClose={fn} rows={[{ id: 'a', icon: 'scissors', label: 'Split', hint: 'Cut the clip in two', onPress: fn }]} /> },
+    'Best Cut openings': { file: 'OpeningComparison.tsx', show: () => <OpeningComparison api={api} uris={{}}
+        first="First opening." second="Second opening." both={timeline} shorter={timeline} onClose={fn} onApply={fn} /> },
     'Best Cut result': result(() => t('editorParity.reviewAiEdit')),
     'Best Cut, before': result(() => t('bestCut.before')),
     // This one opens from the project list, so it follows the look of the phone and not the dark look of the editor.
