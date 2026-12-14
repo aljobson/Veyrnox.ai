@@ -177,7 +177,7 @@ export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = fa
     if (!res.ok) {
         if (fixedErrorCodes) { console.error('audio_put_failed'); return { ok: false, error: 'audio_put_failed' }; }
         const text = await res.text().catch(() => '');
-        console.error('R2 PUT non-ok:', res.status, text.slice(0, 200));
+        console.error('R2 PUT non-ok:', res.status);
         return { ok: false, error: `R2 PUT ${res.status}: ${text.slice(0, 200)}` };
     }
     return { ok: true, status: res.status, r2Key: key, size: bodyBytes.length };
@@ -233,7 +233,7 @@ export async function deleteObject(key, cfg) {
     // object is already gone. Treat both as success — idempotent by design.
     if (res.status !== 204 && !res.ok) {
         const text = await res.text().catch(() => '');
-        console.error('R2 DELETE non-ok:', res.status, text.slice(0, 200));
+        console.error('R2 DELETE non-ok:', res.status);
         return { ok: false, error: `R2 DELETE ${res.status}: ${text.slice(0, 200)}` };
     }
     return { ok: true, status: res.status };
@@ -358,8 +358,8 @@ export async function listObjects(prefix, cfg, { maxKeys = 200, continuationToke
         return { ok: false, error: `R2 LIST transport: ${err && err.name}` };
     }
     if (!res.ok) {
-        const text = await res.text().catch(() => '');
-        console.error('R2 LIST non-ok:', res.status, text.slice(0, 200));
+        console.error('R2 LIST non-ok:', res.status);
+        await res.body?.cancel().catch(() => undefined);
         return { ok: false, error: `R2 LIST ${res.status}` };
     }
 

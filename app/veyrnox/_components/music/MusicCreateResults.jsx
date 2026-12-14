@@ -9,7 +9,7 @@ export function MusicCreateResults({ mode, custom, customReady, generations, ref
  const [seen, setSeen] = useState(generations.length);
  if (seen !== generations.length) { setSeen(generations.length); if (generations.length > seen) setOpen(true); }
  return <div className="min-w-0 xl:col-span-7">
- <button type="button" aria-expanded={open} aria-controls="music-results" onClick={() => setOpen(!open)} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 text-start font-bold xl:hidden">{t('app.music.suno.yourSongs', { count: generations.length })}</button>
+ <button type="button" aria-expanded={open} aria-controls="music-results" onClick={() => setOpen(!open)} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 text-start font-bold xl:hidden">{t('app.music.suno.yourSongs')}</button>
  <div id="music-results" className={open ? 'mt-3 xl:mt-0' : 'hidden xl:block'}>
         <section aria-labelledby="results-title" className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel/55 p-4  sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-vx-border pb-4"><div><p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">{mode === 'simple' ? 'Your track' : 'Revision-safe writing'}</p><h2 id="results-title" className="mt-1 font-vx text-xl font-black">{mode === 'simple' ? 'Current creation' : 'Lyrics workspace'}</h2></div><span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 font-vx-mono text-[10px] uppercase text-vx-fg-muted">Private</span></div>

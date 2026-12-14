@@ -364,7 +364,7 @@
   },
   {
     "area": "brandAssets",
-    "text": "Brand assetsUser assetnamecreditusageurlUser creditUser licenceRecorded licenceInsert brand asset×Browse inspected workspace assetsShowing the latest 100 inspected assets.Add video new-asse",
+    "text": "Brand assetsUser assetnamecreditusageurlUser creditUser licenceRecorded licenceInsert brand asset×Browse project filesShowing the latest 100 files.Add video new-asse",
     "labels": [
       "aria-label=\"Brand asset name 1\"",
       "aria-label=\"Brand asset credit 1\"",
@@ -375,7 +375,7 @@
   },
   {
     "area": "brandAssets",
-    "text": "Brand assetsBrowse inspected workspace assetsNo inspected project assets are available. Uploads have a separate rollout gate.",
+    "text": "Brand assetsBrowse project filesYour projects have no files to use here yet.",
     "labels": []
   },
   {

@@ -32,6 +32,12 @@ such a job when it has a spend reservation, whichever supplier holds it
 (migration 0414). This prevents both a supplier charge and a customer refund
 from being recorded for the same uncertain request.
 
+One 5xx is a refusal, not an uncertain request: Crun HTTP 505 ("Feature
+Disabled") whose reply repeats code 505 and holds nothing else but a text
+(`data` absent or empty). The job is refunded once, is not sent again and does
+not move to another supplier. Any other HTTP 505 stays uncertain, and so does a
+455 or 505 reply that cannot be read or holds any other field or any data.
+
 Each one on the generic submit path writes one Worker log line with
 `"event":"generation.submit_unknown"`:
 
@@ -106,3 +112,17 @@ backed by a spend reservation. It accepts any supplier, Crun included, and uses
 the supplier of the last attempt. Crun music uses its own dispatch record:
 follow `docs/runbooks/crun-suno-music-activation.md` for it. Music video jobs
 are refused here with `MUSIC_VIDEO_RECONCILE_REQUIRED`.
+
+## Storage, database and webhook error lines
+
+These lines follow the same rule: our own ids, a fixed reason, and a status or
+code, never an error's message or a service's reply (`lib/logReasons.js`):
+
+| Log line | What it holds |
+| --- | --- |
+| `[<supplier>-webhook] R2 copy failed for` | Our job id, the supplier task id, then `source_fetch_failed`, `source_read_failed`, `source <status>`, `R2 PUT <status>` or one of our own copy checks. `unspecified` means a text that is not on our list |
+| `R2 copy source fetch failed:` / `R2 copy source body read failed:` | The fixed reason and the error's name, for example `TypeError` or `AbortError` |
+| `R2 PUT non-ok:` / `R2 DELETE non-ok:` / `R2 LIST non-ok:` | The HTTP status |
+| `[<supplier>-webhook] state RPC failed:` / `completion failed:` / `processing failed:` | The job or delivery id, the error's name, our own database call, `status=`, `code=` (the Postgres or PostgREST code) and `ray=` |
+
+Look up the code and ray in the database and Cloudflare logs for the full text.

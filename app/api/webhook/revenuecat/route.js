@@ -20,6 +20,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { errorReason } from '../../../../lib/logReasons.js';
 import { verifyWebhookSignature, parseStoreEvent } from '../../../../packages/adapters/revenuecat.js';
 import { rpc, select, envConfig } from '../../../../packages/db/supabase-client.js';
 import { dedup, markProcessed } from '../../../../lib/providerCompletion.js';
@@ -76,7 +77,7 @@ async function handler(req) {
         if (parsed.kind === 'subscription') return await applySubscription(cfg, parsed);
         return parsed.kind === 'purchase' ? await creditPurchase(cfg, parsed) : await applyRefund(cfg, parsed);
     } catch (err) {
-        console.error(LOG, 'processing failed:', err && (err.status ?? err.message));
+        console.error(LOG, 'processing failed:', parsed.eventId, errorReason(err));
         return NextResponse.json({ error: 'internal' }, { status: 500 });
     }
 }

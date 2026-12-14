@@ -6,7 +6,7 @@ import { plural, t } from '../../lib/i18n';
 import type { StudioDraft } from '../../lib/studioSkills';
 import { Text, Card, themedStyles, useThemedStyles } from '../ui';
 
-// A skill's result: one card per draft. Create opens with the model and the prompt filled in and shows its own price; nothing
+// A skill's result: one card per draft. Create opens with the model, the prompt and any suggested shape filled in and shows its own price; nothing
 // is made or charged until the person presses Create there.
 export function DraftCards({ drafts }: { drafts: readonly StudioDraft[] }) {
     const styles = useThemedStyles(sheets);
@@ -19,7 +19,7 @@ export function DraftCards({ drafts }: { drafts: readonly StudioDraft[] }) {
                     accessibilityRole="button"
                     accessibilityLabel={rawText(`${t('chat.draft.open')}: ${d.name}, ${plural('chat.draft.price', d.credits)}`)}
                     style={styles.card}
-                    onPress={() => router.push({ pathname: '/create/[modelId]', params: { modelId: d.model, prompt: d.prompt } })}
+                    onPress={() => router.push({ pathname: '/create/[modelId]', params: { modelId: d.model, prompt: d.prompt, ...(d.aspect ? { aspect: d.aspect } : {}) } })}
                 >
                     <Text variant="bodyStrong" style={styles.name}>{d.name} · <Text tone="warning">{plural('chat.draft.price', d.credits)}</Text></Text>
                     <Text variant="footnote" style={styles.prompt} numberOfLines={3}>{d.prompt}</Text>

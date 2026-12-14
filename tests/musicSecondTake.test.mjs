@@ -239,13 +239,15 @@ test('enabled second-take failure leaves a successful first-take settlement inta
   } finally { console.error = prior; }
 });
 
-test('non-audio providers keep their existing fetch and PUT failure diagnostics', async () => {
+test('non-audio providers keep their returned fetch and PUT failure text, and log a fixed reason', async () => {
   const previous = fetch, original = console.error, logs = []; console.error = (...v) => logs.push(v.join(' '));
   try {
     globalThis.fetch = async () => { throw Error('fal diagnostic detail'); };
     assert.match((await copyUrlToR2('https://fal.media/file', 'key', r2cfg)).error, /fal diagnostic detail/);
     globalThis.fetch = async (_, init) => init.method === 'PUT' ? new Response('storage diagnostic detail', { status: 500 }) : new Response(mp3);
     assert.match((await copyUrlToR2('https://fal.media/file', 'key', r2cfg)).error, /storage diagnostic detail/);
-    assert.match(logs.join(' '), /fal diagnostic detail/); assert.match(logs.join(' '), /storage diagnostic detail/);
+    // The returned text is unchanged; the log line holds only a fixed reason and the status.
+    assert.doesNotMatch(logs.join(' '), /diagnostic detail/);
+    assert.match(logs.join(' '), /source_fetch_failed Error/); assert.match(logs.join(' '), /R2 PUT non-ok: 500/);
   } finally { globalThis.fetch = previous; console.error = original; }
 });
