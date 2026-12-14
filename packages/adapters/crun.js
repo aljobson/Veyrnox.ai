@@ -479,7 +479,7 @@ function buildImageRequest(target, spec, inputs) {
 }
 
 /**
- * @returns {Promise<{ok:true, providerJobId:string}|{ok:false, outcome:'rejected'|'unknown', error:string, errorCode?:string, clientError?:string}>}
+ * @returns {Promise<{ok:true, providerJobId:string}|{ok:false, outcome:'rejected'|'unknown', error:string, errorCode?:string, unknownReason?:string, clientError?:string}>}
  */
 export async function submitTask(job, cfg) {
     if (!/^[A-Za-z0-9._-]{1,128}$/.test(String(job.job_id || ''))) return { ok: false, outcome: 'rejected', error: 'invalid job_id' };
@@ -512,7 +512,11 @@ export async function submitTask(job, cfg) {
         } catch (err) {
             // Nothing is known about whether the task was created: ambiguous (0329).
             // Models whose refusal text may carry signed media keep the legacy `transport` string and shape.
-            if (redactRefusal) return { ok: false, outcome: 'unknown', error: 'transport' };
+            // Our own time limit travels in `unknownReason`, for the log line only: other callers store `errorCode`.
+            if (redactRefusal) {
+                return { ok: false, outcome: 'unknown', error: 'transport',
+                    ...(err?.name === 'AbortError' ? { unknownReason: 'provider_timeout' } : {}) };
+            }
             return { ok: false, outcome: 'unknown', error: 'provider_unreachable', errorCode: err?.name === 'AbortError' ? 'provider_timeout' : 'provider_unreachable' };
         }
         let data = null;

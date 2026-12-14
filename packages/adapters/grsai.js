@@ -57,7 +57,7 @@ async function request(path, body, { apiKey, timeoutMs = 15000 }) {
             const outcome = res.status === 408 || res.status >= 500 ? 'unknown' : 'rejected';
             await res.body?.cancel();
             return { ok: false, error: res.status === 401 || res.status === 403 ? 'provider_auth_failed'
-                : res.status === 429 ? 'provider_rate_limited' : 'provider_unavailable', outcome };
+                : res.status === 429 ? 'provider_rate_limited' : 'provider_unavailable', outcome, httpStatus: res.status };
         }
         const payload = await readJson(res);
         if (payload?.code !== 0 || !payload.data || typeof payload.data !== 'object') {

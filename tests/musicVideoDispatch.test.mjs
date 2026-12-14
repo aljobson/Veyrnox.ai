@@ -51,6 +51,33 @@ for (const [answer, outcome] of [
     if (outcome === 'READY') assert.equal(out.calls.filter(([n]) => n === 'claim_music_video_dispatch').length, 1);
 });
 
+for (const [label, answer, options, outcome, evidence] of [
+    ['a server error', { outcome: 'unknown', error: 'PRIVATE', errorCode: 'provider_unreachable', httpStatus: 503, bodyCode: 500 }, {}, 'UNKNOWN', ['provider_unreachable', 503, 500, 900]],
+    ['our own time limit', { outcome: 'unknown', errorCode: 'provider_timeout' }, {}, 'UNKNOWN', ['provider_timeout', null, null, 900]],
+    ['an unknown cause', new Error('PRIVATE'), {}, 'UNKNOWN', ['provider_unspecified', null, null, 900]],
+    ['an unrecorded answer', { ok: true, providerJobId: 'task' }, { recordOk: false }, 'ACCEPTED', ['submission_not_recorded', null, null, 900]],
+    ['a claim that was never sent', null, { recordOk: false, claim: { ...claim, payload: {} } }, 'REJECTED', ['submission_not_recorded', null, null, null]],
+]) test(`the shot alert logs only the safe reason for ${label}`, async (t) => {
+    const alerts = []; let clock = 1_000_000, sent = 0, claimed = false;
+    t.mock.method(Date, 'now', () => clock);
+    t.mock.method(console, 'error', (line) => alerts.push(JSON.parse(line)));
+    await runMusicVideoDispatch(env, {
+        now: () => 0, submit: async () => assert.fail('supplier calls are forbidden'),
+        rpc: async (name) => {
+            if (name === 'claim_music_video_dispatch') { if (claimed) return null; claimed = true; return options.claim || structuredClone(claim); }
+            if (name === 'record_music_video_dispatch') { clock += 5_000; return { ok: options.recordOk !== false }; }
+            return { ok: true };
+        },
+        boundary: async () => { sent += 1; clock += 900; if (answer instanceof Error) throw answer; return answer; },
+    });
+    assert.equal(sent, options.claim ? 0 : 1);
+    const [reason_code, http_status, body_code, elapsed_ms] = evidence;
+    assert.deepEqual(alerts.filter((entry) => entry.event === 'music_video.dispatch_evidence_alert'), [{
+        event: 'music_video.dispatch_evidence_alert', job_id: claim.job_id, attempt_token: claim.attempt_token, outcome,
+        reason_code, http_status, body_code, elapsed_ms, ...(outcome === 'ACCEPTED' ? { provider_job_id: 'task' } : {}),
+    }]);
+});
+
 test('boundary receives the frozen contract and mv reservation; actual adapter POST body equals payload', async () => {
     const out = await harness({ ok: true, providerJobId: 'task' });
     const [job, deps] = out.boundaries[0];
