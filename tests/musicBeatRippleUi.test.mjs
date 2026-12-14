@@ -22,7 +22,7 @@ const base = '../../../_lib/music/beat/';
 const childNames = ['BeatAutomationLane', 'BeatRuler', 'BeatTrackHeader', 'BeatRegion', 'BeatRegionInspector', 'BeatLibrary', 'BeatRegionActions', 'BeatClipSearch', 'BeatClipMenu', 'BeatClipMute'];
 function arrangement(doc = rippleFixture()) {
   const h = harness(), children = Object.fromEntries(childNames.map(name => [name, () => null]));
-  let history = createHistory(doc), locator = 0, ripple = false, selection, editTrack;
+  let history = createHistory(doc), locator = 0, ripple = false, selection, selectOptions, editTrack, pattern;
   const messages = [], edits = [];
   const Arrangement = h.load('BeatArrangement', {
     ...Object.fromEntries(Object.entries(children).map(([name, Component]) => [`./${name}`, { __esModule: true, default: Component }])),
@@ -34,8 +34,8 @@ function arrangement(doc = rippleFixture()) {
   }).default;
   const props = () => ({ doc: history.present, locator, setLocator: value => { locator = value; }, ripple,
     setRipple: change => { ripple = change(ripple); }, playhead: -1, runId: null,
-    announce: text => messages.push(text), onSelectRegion: id => { selection = id; },
-    setEditTrackId: id => { editTrack = id; }, selectPattern() {},
+    announce: text => messages.push(text), onSelectRegion: (id, options) => { selection = id; selectOptions = options; },
+    setEditTrackId: id => { editTrack = id; }, selectPattern: slot => { pattern = slot; },
     edit(change, options) {
       const result = ops.tryOp(history.present, change);
       if (result.refused) { messages.push(beatText(result.refused)); return null; }
@@ -46,7 +46,7 @@ function arrangement(doc = rippleFixture()) {
   const render = () => h.render(() => Arrangement(props()));
   render();
   return { h, children, render, messages, edits,
-    get history() { return history; }, get locator() { return locator; }, get selection() { return selection; }, get editTrack() { return editTrack; },
+    get history() { return history; }, get locator() { return locator; }, get selection() { return selection; }, get editTrack() { return editTrack; }, get pattern() { return pattern; }, get selectOptions() { return selectOptions; },
     locate(value) { locator = value; render(); },
     region(id) { return find(h.tree, n => n.type === children.BeatRegion && n.props.region.id === id); },
     select(id) { this.region(id).props.select(); render(); },
@@ -222,4 +222,30 @@ test('Ctrl+D and Cmd+D on a part duplicate it and move the keyboard to the copy'
     assert.deepEqual(regions.map(r => r.start), [0, 7680, 15360]);
     assert.deepEqual(focused, [regions[2].id]); assert.equal(a.selection, regions[2].id);
   }
+});
+test('Duplicate on a part that is not selected moves the edited track and pattern to the copy', () => {
+  let doc = ops.addRegion(ops.addTrack(make(), '808'), 't2', 0, 'B');
+  doc = ops.addAudioTrack(doc);
+  const a = arrangement(doc), other = doc.tracks[1].regions[0];
+  a.select('r1');
+  assert.deepEqual([a.editTrack, a.pattern], ['t1', 'A']);
+  a.region(other.id).props.onDuplicate(); a.render();
+  const copy = a.history.present.tracks[1].regions.at(-1);
+  assert.notEqual(copy.id, other.id); assert.equal(a.selection, copy.id);
+  assert.deepEqual([a.editTrack, a.pattern], ['t2', 'B']);
+  assert.equal(a.history.past.length, 1, 'one undo step removes the copy');
+});
+test('a refused Duplicate leaves the edited track and pattern alone', () => {
+  let doc = ops.addRegion(ops.addTrack(ops.setTempo(make(), 240, 0), '808'), 't2', 0, 'B');
+  doc = ops.resizeRegion(doc, doc.tracks[1].regions[0].id, 512 * 3840, 0);
+  const a = arrangement(doc);
+  a.select('r1'); a.region(doc.tracks[1].regions[0].id).props.onDuplicate(); a.render();
+  assert.equal(a.history.present, doc);
+  assert.deepEqual([a.selection, a.editTrack, a.pattern], ['r1', 't1', 'A']);
+});
+test('choosing a part may open the piano roll; Duplicate asks to leave it as it is', () => {
+  const a = arrangement();
+  a.select('r0'); assert.notEqual(a.selectOptions?.openRoll, false);
+  button(a.h.tree, 'Duplicate').props.onClick(); a.render();
+  assert.equal(a.selectOptions.openRoll, false);
 });
