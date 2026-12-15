@@ -41,7 +41,7 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
 export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true,
     nativeIdentity, prepareCuts, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    prepareCuts?: boolean; onPreviewReady?: (ready: boolean) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
 }) {
     const frame = useEditorFrame(frameStore);
     const plan = editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES);
@@ -73,7 +73,9 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
                 const standby=clip===following;
                 return <View key={clip.id} style={[StyleSheet.absoluteFill,{opacity:standby?0:1}]}
                     accessibilityElementsHidden={standby} importantForAccessibility={standby?'no-hide-descendants':'auto'}>
-                    <EditorMediaPreview standby={standby} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError}
+                    <EditorMediaPreview standby={standby}
+                        onPreviewReady={onPreviewReady && (value => value ? onPreviewReady(true, clip.id) : onPreviewReady(false))}
+                        onPreviewError={onPreviewError}
                         api={api} clip={clip} media={timeline.media[clip.mediaId]} frameStore={frameStore}
                         fps={timeline.fps} playing={!standby && playing} localUri={localMediaUris[clip.mediaId]}/>
                 </View>;

@@ -122,7 +122,7 @@ test.each(['loading', 'readyToPlay'])('comparison rejects a batched error before
 
 test('comparison seeks a warm cut without a second load, but waits on a new source', async () => {
     const ready = jest.fn(), store = createFrameStore(), timeline = webSequenceV3();
-    const clip = timeline.video[0];
+    const clip = {...timeline.video[0], fadeIn:0};
     timeline.media.n = { ...timeline.media.m, id: 'n' };
     timeline.video = [clip, { ...clip, id: 'join', start: 90, in: 192 },
         { ...clip, id: 'next', start: 180, mediaId: 'n' }];
@@ -151,7 +151,7 @@ test.each(['land', 'error', 'unmount', 'timeout'])('one comparison seek waits fo
     Object.defineProperty(mockPlayer, 'currentTime', { configurable:true, get: () => time, set: value => writes.push(value) });
     try {
         const store = createFrameStore(), ready = jest.fn(), fail = jest.fn(), timeline = webSequenceV3();
-        const clip = timeline.video[0];
+        const clip = {...timeline.video[0], fadeIn:0};
         timeline.video = [clip, { ...clip, id: 'join', start: 90, in: 94 }];
         await act(async () => root.render(<PlaybackPreview api={{ request: jest.fn() }} timeline={timeline}
             localMediaUris={{ m: 'file:///m' }} frameStore={store} playing onPreviewReady={ready} onPreviewError={fail} />));
@@ -188,7 +188,7 @@ test.each(['timeout','read','status','pause throws','crossing','late','tiny'])('
     mockPlayer.pause.mockImplementation(()=>{running=false;});
     try {
         const ready=jest.fn(), fail=jest.fn(), store=createFrameStore(), timeline=webSequenceV3();
-        const clip=timeline.video[0], start=60, target=61/timeline.fps;
+        const clip={...timeline.video[0],fadeIn:0}, start=60, target=61/timeline.fps;
         timeline.video=[{...clip,len:start},{...clip,id:'new',start,in:61,len:mode==='tiny'?2:90}];
         await act(async()=>root.render(<PlaybackPreview api={{request:jest.fn()}} timeline={timeline} localMediaUris={{m:'file:///m'}}
             frameStore={store} playing onPreviewReady={ready} onPreviewError={fail}/>));
@@ -224,19 +224,32 @@ test.each(['timeout','read','status','pause throws','crossing','late','tiny'])('
     }
 });
 
+test('a comparison with zero clip gain cannot report playing readiness',async()=>{
+    const view=preview(), ready=jest.fn(), fail=jest.fn();
+    await act(async()=>root.render(<EditorMediaPreview {...view.props} playing clip={{...view.props.clip,volume:0}} onPreviewReady={ready} onPreviewError={fail}/>));
+    await act(async()=>mockFrame());
+    expect(ready).not.toHaveBeenCalledWith(true);
+    expect(fail).toHaveBeenCalledTimes(1);
+});
+
 test.each([70,90,200])('a prepared cut waits for its own player and tolerates %i ms delayed observation', async delay=>{
     jest.useFakeTimers();
     const next={...mockPlayer, currentTime:0, play:jest.fn(), pause:jest.fn()};
+    let moving=false;
+    Object.defineProperty(next,'playbackRate',{set:(value:number)=>{moving=value>0;}});
+    next.pause.mockImplementation(()=>{moving=false;});
     mockQueue.push(mockPlayer,next);
     try {
         const store=createFrameStore(), timeline=webSequenceV3(), ready=jest.fn(), fail=jest.fn();
-        const clip=timeline.video[0];
+        const clip={...timeline.video[0],fadeIn:0};
         timeline.video=[{...clip,len:60},{...clip,id:'next',start:60,in:61,len:90}];
         const render=(playing:boolean)=>root.render(<PlaybackPreview api={{request:jest.fn()}} timeline={timeline} prepareCuts
             localMediaUris={{m:'file:///m'}} frameStore={store} playing={playing} onPreviewReady={ready} onPreviewError={fail}/>);
         await act(async()=>render(true));
         await act(async()=>{mockFrames.get(mockPlayer)!();mockFrames.get(next)!();});
         expect(next.currentTime).toBeCloseTo(61/timeline.fps);
+        expect(next).toMatchObject({muted:true,volume:0});
+        expect(moving).toBe(false);
         expect(next.play).not.toHaveBeenCalled();
         await act(async()=>store.set(60));
         await act(async()=>render(false));
@@ -247,10 +260,39 @@ test.each([70,90,200])('a prepared cut waits for its own player and tolerates %i
         await act(async()=>render(true));
         await act(async()=>jest.advanceTimersByTimeAsync(40));
         expect(next.play).toHaveBeenCalledTimes(1);
+        expect(moving).toBe(true);
+        expect(next).toMatchObject({muted:false});
         next.currentTime+=delay/1000;
         await act(async()=>jest.advanceTimersByTimeAsync(16));
-        expect(ready).toHaveBeenLastCalledWith(true);
+        expect(ready).toHaveBeenLastCalledWith(true,'next');
         expect(store.get()).toBe(60+Math.floor(delay*timeline.fps/1000));
         expect(fail).not.toHaveBeenCalled();
     } finally { mockQueue.length=0; jest.useRealTimers(); }
+});
+
+test('failed Pause at a join retires playback and cannot resume muted',async()=>{
+    jest.useFakeTimers();
+    const next={...mockPlayer,currentTime:0,play:jest.fn(),pause:jest.fn()};
+    mockQueue.push(mockPlayer,next);
+    try {
+        const store=createFrameStore(), timeline=webSequenceV3(), ready=jest.fn(), fail=jest.fn();
+        const clip={...timeline.video[0],fadeIn:0};
+        timeline.video=[{...clip,len:60},{...clip,id:'next',start:60,in:61,len:90}];
+        const render=(playing:boolean)=>root.render(<PlaybackPreview api={{request:jest.fn()}} timeline={timeline} prepareCuts
+            localMediaUris={{m:'file:///m'}} frameStore={store} playing={playing} onPreviewReady={ready} onPreviewError={fail}/>);
+        await act(async()=>render(true));
+        await act(async()=>{mockFrames.get(mockPlayer)!();mockFrames.get(next)!();});
+        await act(async()=>store.set(60));
+        await act(async()=>jest.advanceTimersByTimeAsync(40));
+        expect(next.play).toHaveBeenCalledTimes(1);
+        next.pause.mockImplementation(()=>{throw Error('pause');});
+        await act(async()=>render(false));
+        expect(fail).toHaveBeenCalledTimes(1);
+        expect(next).toMatchObject({muted:true});
+        next.currentTime+=.2;
+        await act(async()=>render(true));
+        await act(async()=>jest.advanceTimersByTimeAsync(50));
+        expect(store.get()).toBe(60);
+        expect(next.play).toHaveBeenCalledTimes(1);
+    } finally {mockQueue.length=0; jest.useRealTimers();}
 });

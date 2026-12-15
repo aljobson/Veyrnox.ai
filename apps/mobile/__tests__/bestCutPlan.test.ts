@@ -198,6 +198,14 @@ describe('Balanced opening retake', () => {
         const result = buildBestCutPlanResult(inputs, '', 'balanced', fps, true);
         return result.ok ? result.opening?.plan : undefined;
     }
+    test('a later one-word source can produce a three-frame tail in the real planner',()=>{
+        const tail=input('tail',[['Stop.',0]],.5);
+        tail.analysis.chunks[0].end=.01;
+        const inputs=[speaking(),tail];
+        const plan=alternative(inputs)!;
+        const saved=applyBestCut(bestCutBefore([media('landscape',12),media('tail',.5)]),plan,inputs);
+        expect(saved?.timeline.video.at(-1)).toMatchObject({mediaId:'tail',len:3});
+    });
     test('only the speaking source contributes after silent input, with the full original available for undo', () => {
         const parsed = parseSmartCutAnalysis(speaking().analysis);
         if (!parsed.ok) throw Error(parsed.error);

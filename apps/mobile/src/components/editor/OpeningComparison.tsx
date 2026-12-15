@@ -29,7 +29,9 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const insets = useOptionalSafeAreaInsets();
     const { short, id } = version;
     const timeline = short ? shorter : both;
-    const current = useRef({ id: 0, ready: false, failed: false, replay: false, live: true });
+    const playable = shorter.video.length > 0 && shorter.video.every(clip => clip.len > 3);
+    const [retired, setRetired] = useState(false);
+    const current = useRef({ expected: both.video.find(c => c.start === 0)?.id, proof: undefined as string | undefined, id: 0, ready: false, failed: false, replay: false, live: true });
     useLayoutEffect(() => {
         const guard = current.current;
         guard.live = true;
@@ -37,11 +39,15 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     }, []);
     const select = useCallback((next: boolean, replay = false) => {
         const guard = current.current;
-        if (!guard.live || guard.id !== id || (next && ((!guard.ready && !(joining && replay)) || guard.failed))) return;
+        if (!guard.live || guard.id !== id || (guard.failed && !replay)) return;
+        if (next && (!playable || failure || (!guard.ready && !(joining && replay)))) return;
         setJoining(false);
+        guard.expected = (next ? shorter : both).video.find(c => c.start === 0)?.id;
+        guard.proof = undefined;
         guard.ready = false;
+        setRetired(false);
         guard.replay = replay;
-        if (replay && guard.failed) {
+        if (replay && (guard.failed || failure)) {
             guard.failed = false;
             setFailure('');
         }
@@ -50,10 +56,12 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         setPlaying(false);
         store.set(0);
         setVersion({ short: next, id: guard.id });
-    }, [id, store, joining]);
-    const readiness = useCallback((value: boolean) => {
+    }, [id, store, joining, both, shorter, playable, failure]);
+    const readiness = useCallback((value: boolean, clipId?: string) => {
         const guard = current.current;
         if (!guard.live || guard.id !== id) return;
+        if (value && (guard.failed || !clipId || clipId !== guard.expected)) return;
+        guard.proof = value ? clipId : undefined;
         if (value && guard.replay) {
             guard.replay = false;
             setPlaying(true);
@@ -64,10 +72,11 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     }, [id]);
     const fail = useCallback(() => {
         const guard = current.current;
-        if (!guard.live || guard.id !== id) return;
+        if (!guard.live || guard.id !== id || guard.failed) return;
         guard.replay = false;
         setJoining(false);
-        guard.failed = true;
+        guard.failed = !short;
+        setRetired(!short);
         readiness(false);
         setPlaying(false);
         setFallback(short);
@@ -83,7 +92,9 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             const next = store.get() + 1;
             if (next >= framesIn(timeline)) { select(short); return; }
             // Close the gate before publishing a cut, even if React defers rendering.
-            if (timeline.video.some(clip => clip.start === next)) {
+            const incoming = timeline.video.find(clip => clip.start === next);
+            if (incoming) {
+                guard.expected = incoming.id;
                 setJoining(true);
                 readiness(false);
             }
@@ -99,14 +110,15 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             {refunded && refunded > 0 ? <Text variant="bodyStrong">{refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: refunded })}</Text> : null}
             <Text>{t('bestCut.listen')}</Text>
             <Chip selected={!short} label={t('bestCut.both')} onPress={() => select(false)} />
-            <Chip selected={short} disabled={!!failure || !ready} label={t('bestCut.second')} onPress={() => select(true)} />
+            <Chip selected={short} disabled={!playable || !!failure || !ready} label={t('bestCut.second')} onPress={() => select(true)} />
             <Text>{short ? t('bestCut.skipped') : t('bestCut.kept')}. {first}</Text>
             <Text>{t('bestCut.kept')}. {second}</Text>
+            {!playable && !failure ? <Text>{t('bestCut.secondUnavailable')}</Text> : null}
             {failure ? <Text>{failure}</Text> : null}
             <View style={{ height: 190 }}>
                 <BestCutCanvas aspect={timeline.aspect === 'source' ? canvasAspect ?? '16:9' : timeline.aspect}>
-                    <PlaybackPreview key={id} frameStore={store} timeline={timeline} api={api} prepareCuts playing={playing && (ready || joining)}
-                        onPreviewReady={readiness} onPreviewError={fail} localMediaUris={uris} />
+                    {retired ? <View style={{flex:1, backgroundColor:'#000000'}} /> : <PlaybackPreview key={id} frameStore={store} timeline={timeline} api={api} prepareCuts playing={playing && (ready || joining)}
+                        onPreviewReady={readiness} onPreviewError={fail} localMediaUris={uris} />}
                 </BestCutCanvas>
             </View>
             {!ready && !joining && (!failure || fallback)
@@ -116,7 +128,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             <Button variant="tertiary" disabled={!ready && !joining && (!failure || fallback)} label={t('bestCut.replay')} onPress={() => select(short, true)} />
             <Button disabled={short && !ready} label={short ? t('bestCut.applySecond') : t('bestCut.applyBoth')} onPress={() => {
                 const guard = current.current;
-                if (!guard.live || guard.id !== id || (short && (!guard.ready || guard.failed))) return;
+                if (!guard.live || guard.id !== id || (short && (!playable || guard.proof !== guard.expected || !guard.ready || guard.failed))) return;
                 guard.live = false;
                 setPlaying(false);
                 onApply(short);

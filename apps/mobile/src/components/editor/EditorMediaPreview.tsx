@@ -94,6 +94,10 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
 }) {
     const frame = useEditorFrame(frameStore);
     const player = useVideoPlayer(source.uri, (next) => {
+        if (onPreviewReady) {
+            next.muted = true;
+            next.volume = 0;
+        }
         next.loop = false;
         next.keepScreenOnWhilePlaying = true;
         next.timeUpdateEventInterval = 0.1;
@@ -131,20 +135,38 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         previousClip.current = clip.id;
         const target = editorSourceTimeSeconds(clip, clip.start, fps);
         const rate = editorPlaybackRate(clip, clip.start);
-        let resume = false, landed = false, started = false, complete = false;
+        let pausedAt: number | undefined;
+        let progressFrom = target;
+        let landed = false, started = false, complete = false;
         let deadline = 0, timer: ReturnType<typeof setInterval> | undefined;
-        const pause = () => {
-            try { player.pause(); }
-            catch { try { player.muted = true; } catch { /* already released */ } }
+        const silence = () => {
+            try { player.muted = true; } catch { /* retired player */ }
+            try { player.volume = 0; } catch { /* retired player */ }
+        };
+        const stop = () => {
+            silence();
+            try { player.pause(); } catch { /* the failed surface is removed */ }
+        };
+        const gain = editorClipGain(clip, clip.start);
+        const outputEnabled = () => !player.muted && player.volume > 0;
+        const startPlayback = () => {
+            // On iOS even assigning the current positive rate starts AVPlayer.
+            // Only promote a visible player, with playback requested and its seek proven.
+            player.volume = gain;
+            player.muted = false;
+            if (!outputEnabled()) throw Error('Comparison audio unavailable');
+            player.playbackRate = rate;
+            player.play();
         };
         const reject = () => {
             if (!active || reported) return;
-            failed = true;
-            clearInterval(timer);
-            pause();
             const callbacks = latest.current;
-            if (callbacks.standby) return;
-            reported = true;
+            reported = !callbacks.standby;
+            failed = true;
+            pausedAt = undefined;
+            clearInterval(timer);
+            stop();
+            if (!reported) return;
             callbacks.onPreviewReady?.(false);
             onFailure(true);
             callbacks.onPreviewError?.();
@@ -152,13 +174,15 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         const tick = () => {
             if (!active) return;
             if (!comparison) { onFailure(status === 'error'); return; }
+            if (latest.current.standby === false &&
+                (frameStore.get() < clip.start || frameStore.get() >= clip.start + clip.len)) return;
             if (failed || status === 'error') { reject(); return; }
             const { playing: run, standby: hidden, onPreviewReady: ready } = latest.current;
             try {
                 if (hidden) return;
                 if (join && !complete && !run) {
-                    if (started) resume = true;
-                    if (deadline || started) pause();
+                    if (deadline || started) player.pause();
+                    if (started) pausedAt = player.currentTime;
                     clearInterval(timer);
                     timer = undefined;
                     deadline = 0;
@@ -175,10 +199,13 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     if (!loaded) return;
                     const sample = player.currentTime;
                     if (!Number.isFinite(sample)) { reject(); return; }
-                    if (resume) {
-                        resume = false;
+                    if (pausedAt !== undefined) {
+                        if (!Number.isFinite(pausedAt) || Math.abs(sample - pausedAt) > .004 ||
+                            sample < target - .004 || sample >= target + clip.len * rate / fps) { reject(); return; }
+                        progressFrom = sample;
+                        pausedAt = undefined;
                         started = true;
-                        player.play();
+                        startPlayback();
                         return;
                     }
                     if (!started) {
@@ -189,12 +216,13 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         if (!exact || (join && !settled)) return;
                         if (join && run) {
                             started = true;
-                            player.play();
+                            startPlayback();
                             return;
                         }
                     } else {
                         if (!run) return;
-                        if (sample <= target + .004) return;
+                        if (!outputEnabled()) { reject(); return; }
+                        if (sample <= progressFrom + .004) return;
                         if (sample >= target + clip.len * rate / fps) { reject(); return; }
                         if (standby !== undefined) {
                             const offset = Math.floor((sample - target) * fps / rate);
@@ -204,8 +232,14 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     complete = true;
                     clearInterval(timer);
                 }
-                if (loaded && run) { if (!started) player.play(); } else pause();
-                started = false;
+                if (loaded && run) {
+                    if (!started) startPlayback();
+                    if (!outputEnabled()) { reject(); return; }
+                    started = true;
+                } else {
+                    player.pause();
+                    started = false;
+                }
                 ready?.(loaded);
             } catch { reject(); }
         };
@@ -213,10 +247,10 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         if (comparison) {
             if (!standby) latest.current.onPreviewReady?.(false);
             try {
+                player.muted = true;
+                player.volume = 0;
                 player.pause();
-                player.playbackRate = rate;
                 player.preservesPitch = clip.preservePitch === true;
-                player.volume = editorClipGain(clip, clip.start);
                 if (join || Math.abs(player.currentTime-target) > .004) player.currentTime = target;
             } catch { reject(); }
         }
@@ -226,7 +260,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             active = false;
             clearInterval(timer);
             subscription.remove();
-            if (comparison) pause();
+            if (comparison) stop();
         };
     }, [player, clip.id, fps, frameStore, comparison, onFailure]);
     useLayoutEffect(() => { if (comparison) refresh.current(); }, [playing, standby, comparison]);
