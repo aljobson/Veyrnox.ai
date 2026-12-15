@@ -94,3 +94,102 @@ test('only lifecycle transactions get a 10 second timeout; audio and shelf write
     assert.equal(timers.includes(10000), name === 'beatTakeState', name);
   }
 });
+
+test('removeBeatTake binds to originating adapter before queueing across A -> B and A -> B -> A with held queue', async () => {
+  let releaseHold;
+  const holdGate = new Promise(resolve => { releaseHold = resolve; });
+  const diskA = memoryBeatTakeStorage([row('shared')]);
+  const diskB = memoryBeatTakeStorage([{ ...row('shared'), label: 'Bob take' }]);
+  const removedA = [], removedB = [];
+  diskA.adapter.remove = async id => { removedA.push(id); diskA.audio.delete(id); diskA.states.delete(id); };
+  diskB.adapter.remove = async id => { removedB.push(id); diskB.audio.delete(id); diskB.states.delete(id); };
+  const origPutA = diskA.adapter.put;
+  diskA.adapter.put = async (r, check) => { if (r.id === 'hold') await holdGate; return origPutA(r, check); };
+
+  // A -> B while removal is queued behind a held write
+  store.configureBeatTakeStorage(diskA.adapter);
+  await store.hydrateBeatTakes();
+  const heldWrite = store.putBeatTake(row('hold'));
+  const cleanupAB = store.removeBeatTake('shared');
+
+  store.configureBeatTakeStorage(diskB.adapter);
+  await store.hydrateBeatTakes();
+  let bEvents = 0;
+  const unsubB = store.subscribeBeatTakes(() => { bEvents += 1; });
+
+  releaseHold();
+  await assert.rejects(heldWrite, /account_changed/);
+  await cleanupAB;
+  unsubB();
+
+  assert.deepEqual(removedA, ['shared']);
+  assert.deepEqual(removedB, []);
+  assert.equal(diskA.audio.has('shared'), false);
+  assert.equal(diskB.audio.has('shared'), true);
+  assert.equal(store.getBeatTake('shared')?.label, 'Bob take');
+  assert.equal(bEvents, 0);
+
+  // A -> B -> A (same adapter reference) with held queue: removes from A disk without mutating new A session memory
+  let releaseHold2;
+  const holdGate2 = new Promise(resolve => { releaseHold2 = resolve; });
+  const diskA2 = memoryBeatTakeStorage([row('shared')]);
+  const removedA2 = [];
+  diskA2.adapter.remove = async id => { removedA2.push(id); diskA2.audio.delete(id); diskA2.states.delete(id); };
+  const origPutA2 = diskA2.adapter.put;
+  diskA2.adapter.put = async (r, check) => { if (r.id === 'hold2') await holdGate2; return origPutA2(r, check); };
+
+  store.configureBeatTakeStorage(diskA2.adapter);
+  await store.hydrateBeatTakes();
+  const heldWrite2 = store.putBeatTake(row('hold2'));
+  const cleanupABA = store.removeBeatTake('shared');
+
+  store.configureBeatTakeStorage(diskB.adapter);
+  store.configureBeatTakeStorage(diskA2.adapter);
+  await store.hydrateBeatTakes();
+  let aEpoch3Events = 0;
+  const unsubA3 = store.subscribeBeatTakes(() => { aEpoch3Events += 1; });
+
+  releaseHold2();
+  await assert.rejects(heldWrite2, /account_changed/);
+  await cleanupABA;
+  unsubA3();
+
+  assert.deepEqual(removedA2, ['shared']);
+  assert.deepEqual(removedB, []);
+  assert.equal(aEpoch3Events, 0, 'stale epoch-1 removal must not mutate epoch-3 memory or emit');
+  assert.equal(store.getBeatTake('shared')?.id, 'shared');
+});
+
+test('late cancellation during saveMeta never mutates shared meta or audio maps', async () => {
+  const disk = memoryBeatTakeStorage();
+  let cancelled = false;
+  const origPutState = disk.adapter.putState;
+  disk.adapter.putState = async (r, check) => {
+    const ok = await origPutState(r, check);
+    cancelled = true;
+    return ok;
+  };
+  store.configureBeatTakeStorage(disk.adapter);
+  await store.hydrateBeatTakes();
+  let events = 0;
+  const unsub = store.subscribeBeatTakes(() => { events += 1; });
+  await assert.rejects(
+    store.putBeatTake(row('late-cancel'), () => { if (cancelled) throw new Error('account_changed'); }),
+    /account_changed/,
+  );
+  unsub();
+  assert.equal(store.getBeatTake('late-cancel'), null);
+  assert.equal(events, 0);
+
+  // Storage switch during putState also rejects and never pollutes the new account's maps
+  const diskA = memoryBeatTakeStorage(), diskB = memoryBeatTakeStorage();
+  const origPutStateA = diskA.adapter.putState;
+  diskA.adapter.putState = async (r, check) => {
+    const ok = await origPutStateA(r, check);
+    store.configureBeatTakeStorage(diskB.adapter);
+    return ok;
+  };
+  store.configureBeatTakeStorage(diskA.adapter);
+  await assert.rejects(store.putBeatTake(row('switched-in-state')), /account_changed/);
+  assert.equal(store.getBeatTake('switched-in-state'), null);
+});

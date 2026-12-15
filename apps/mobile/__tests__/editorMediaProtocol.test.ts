@@ -105,6 +105,10 @@ test('native results are strictly bounded and native prose never escapes', () =>
     const exactPcm = { ...base, size: 192_000, kind: 'pcm', sampleRate: 48000, channels: 1, frames: 48_000, encoding: 'f32le-interleaved',
         mixMode: 'web-average', segments: [{ offsetFrames: 0, timestampUs: 1_000_000, frames: 24_000 }, { offsetFrames: 24_000, timestampUs: 1_500_000, frames: 24_000 }] };
     expect(parsePcmArtifact(exactPcm, 'web-average')).toMatchObject({ mixMode: 'web-average', segments: exactPcm.segments });
+    expect(parsePcmArtifact({ ...exactPcm, synthesizedSilence: false }, 'web-average')).toMatchObject({ mixMode: 'web-average', synthesizedSilence: false });
+    expect(parsePcmArtifact({ ...exactPcm, synthesizedSilence: true }, 'web-average')).toMatchObject({ mixMode: 'web-average', synthesizedSilence: true });
+    expect(parsePcmArtifact({ ...exactPcm, synthesizedSilence: 'yes' }, 'web-average')).toBeNull();
+    expect(parsePcmArtifact({ ...base, size: 11_520_000, kind: 'pcm', sampleRate: 48000, channels: 2, frames: 1_440_000, encoding: 'f32le-interleaved', synthesizedSilence: false })).toBeNull();
     expect(parsePcmArtifact(exactPcm)).toBeNull();
     expect(parsePcmArtifact({ ...exactPcm, segments: [{ offsetFrames: 1, timestampUs: 1_000_000, frames: 48_000 }] }, 'web-average')).toBeNull();
     expect(parsePcmArtifact({ ...exactPcm, segments: [{ offsetFrames: 0, timestampUs: 1_000_000, frames: 47_999 }] }, 'web-average')).toBeNull();

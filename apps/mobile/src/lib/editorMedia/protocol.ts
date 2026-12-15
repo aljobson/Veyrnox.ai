@@ -21,7 +21,7 @@ export type FrameArtifact = EditorMediaArtifact & { kind: 'frames'; width: 128; 
     timestampsUs: number[]; preferredTransform: number[]; resizeMode: 'contain' | 'fill'; samplingMode?: 'uniform' | 'all'; maximumFrameRate?: 60 };
 export type PcmTimingSegment = { offsetFrames: number; timestampUs: number; frames: number };
 export type PcmArtifact = EditorMediaArtifact & { kind: 'pcm'; sampleRate: 48000; channels: 1 | 2; frames: number; encoding: 'f32le-interleaved';
-    mixMode?: 'web-average'; segments?: PcmTimingSegment[] };
+    mixMode?: 'web-average'; segments?: PcmTimingSegment[]; synthesizedSilence?: boolean };
 export type Mp4Artifact = EditorMediaArtifact & { kind: 'mp4'; width: number; height: number; fps: number; frames: number; durationUs: number;
     videoCodec: 'avc1' | 'hvc1' | 'hvc1-alpha'; audioCodec?: 'mp4a'; audioSampleRate?: 48000; audioChannels?: 2 };
 export type SampleFramesRequest = { uri: string; fromSeconds: number; toSeconds: number; maxFrames: number; resizeMode?: 'contain' | 'fill';
@@ -198,11 +198,12 @@ export function parsePcmArtifact(value: unknown, expectedMixMode?: DecodePcmRequ
         || ![1, 2].includes(value.channels as number) || !positiveInteger(value.frames) || value.frames > 1_440_000 || value.encoding !== 'f32le-interleaved'
         || value.size !== value.frames * (value.channels as number) * 4) return null;
     if (expectedMixMode === undefined) {
-        if (value.mixMode !== undefined || value.segments !== undefined) return null;
+        if (value.mixMode !== undefined || value.segments !== undefined || value.synthesizedSilence !== undefined) return null;
         return { ...base, kind: 'pcm', sampleRate: 48000, channels: value.channels as 1 | 2, frames: value.frames, encoding: 'f32le-interleaved' };
     }
     if (expectedMixMode !== 'web-average' || value.mixMode !== expectedMixMode || value.channels !== 1 || !Array.isArray(value.segments)
-        || !value.segments.length || value.segments.length > 4096) return null;
+        || !value.segments.length || value.segments.length > 4096
+        || value.synthesizedSilence !== undefined && typeof value.synthesizedSilence !== 'boolean') return null;
     const segments: PcmTimingSegment[] = []; let nextOffset = 0, previousTimestamp = -1;
     for (const raw of value.segments) {
         if (!object(raw) || !exact(raw, ['offsetFrames', 'timestampUs', 'frames']) || raw.offsetFrames !== nextOffset || !positiveInteger(raw.frames)
@@ -213,7 +214,8 @@ export function parsePcmArtifact(value: unknown, expectedMixMode?: DecodePcmRequ
         previousTimestamp = raw.timestampUs as number;
     }
     if (nextOffset !== value.frames) return null;
-    return { ...base, kind: 'pcm', sampleRate: 48000, channels: 1, frames: value.frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+    return { ...base, kind: 'pcm', sampleRate: 48000, channels: 1, frames: value.frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments,
+        ...(value.synthesizedSilence !== undefined ? { synthesizedSilence: value.synthesizedSilence } : {}) };
 }
 export function parseMp4Artifact(value: unknown): Mp4Artifact | null {
     const base = parseArtifactBase(value, 'mp4', EDITOR_MEDIA_LIMITS.mp4ArtifactBytes); if (!base || !object(value) || !positiveInteger(value.width) || !positiveInteger(value.height)

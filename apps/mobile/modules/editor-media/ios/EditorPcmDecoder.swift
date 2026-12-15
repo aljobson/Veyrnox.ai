@@ -66,6 +66,7 @@ enum EditorPcmDecoder {
     do { try Data().write(to: rawURL); handle = try FileHandle(forWritingTo: rawURL) }
     catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     var bytes = 0, frames: Int64 = 0, segments: [[String: Any]] = []
+    var synthesizedSilence = false
     var previousTimestampUs: Int64?
     defer { try? handle.close() }
     guard reader.startReading() else {
@@ -155,11 +156,16 @@ enum EditorPcmDecoder {
       catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
       let timestampUs = Int64((request.fromSeconds * 1_000_000).rounded())
       frames = silentFrames; bytes = outputLength
+      synthesizedSilence = true
       segments = [["offsetFrames": Int64(0), "timestampUs": timestampUs, "frames": silentFrames]]
     }
     var manifest: [String: Any] = ["version": 1, "format": "f32le-interleaved", "sampleRate": request.sampleRate,
       "channels": request.channels, "frames": frames, "bytes": bytes]
-    if webAverage { manifest["mixMode"] = "web-average"; manifest["segments"] = segments }
+    if webAverage {
+      manifest["mixMode"] = "web-average"
+      manifest["segments"] = segments
+      manifest["synthesizedSilence"] = synthesizedSilence
+    }
     let manifestURL = folder.appendingPathComponent("pcm.json")
     do { let encoded = try JSONSerialization.data(withJSONObject: manifest); try encoded.write(to: manifestURL, options: .atomic) }
     catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
@@ -169,7 +175,11 @@ enum EditorPcmDecoder {
     progress(1)
     var result: [String: Any] = ["ok": true, "artifactId": artifactId, "uri": rawURL.absoluteString, "kind": "pcm", "size": bytes,
       "encoding": "f32le-interleaved", "sampleRate": request.sampleRate, "channels": request.channels, "frames": frames]
-    if webAverage { result["mixMode"] = "web-average"; result["segments"] = segments }
+    if webAverage {
+      result["mixMode"] = "web-average"
+      result["segments"] = segments
+      result["synthesizedSilence"] = synthesizedSilence
+    }
     return result
   }
 

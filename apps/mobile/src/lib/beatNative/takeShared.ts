@@ -38,7 +38,7 @@ export type RecordingState = { status: 'idle' | 'opening' | 'armed' | 'recording
 export type RecordingEdit = (edit: Edit, options?: { recordingCommit?: boolean; label?: string; message?: string }) => boolean;
 export type Session = { readonly error: string; readonly finishing: boolean; window(w: SongWindow): void; finish(): Promise<BeatDoc>; retry(): Promise<BeatDoc>; discard(): Promise<BeatDoc> };
 export type SyncStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
-export type BeatTakeStorage = { listState(): Promise<TakeRow[]>; putState(row: TakeRow, check?: () => void): Promise<boolean>; get(id: string): Promise<AudioTake | null>; put(row: AudioTake, check?: () => void): Promise<boolean>; listChunksFor(id: string): Promise<TakeChunk[]>; putChunk(row: TakeChunk, check?: () => void): Promise<boolean> };
+export type BeatTakeStorage = { listState(): Promise<TakeRow[]>; putState(row: TakeRow, check?: () => void): Promise<boolean>; get(id: string): Promise<AudioTake | null>; put(row: AudioTake, check?: () => void): Promise<boolean>; remove?(id: string): Promise<void>; listChunksFor(id: string): Promise<TakeChunk[]>; putChunk(row: TakeChunk, check?: () => void): Promise<boolean> };
 export const { createAudioRecording, audioRecordingRange, takeAsset, recordingDurationLimit } = session as {
     createAudioRecording(options: { doc: BeatDoc; trackId: string; range: RecordingRange; capture: Capture; rtt: number; contextStart: number; countIn: boolean; current(): BeatDoc; edit: RecordingEdit; announce(message: string): void; onState(state: Partial<RecordingState>): void; stop(): unknown; onSettled?(): void; drain(c: Capture, end: number, rtt: number): Promise<boolean>; t(key: string, params?: Record<string, string | number>): string }): Session;
     audioRecordingRange(doc: BeatDoc, locator: number): RecordingRange;
@@ -65,12 +65,13 @@ export const { calibrationFrames, detectClickOnsets, matchCalibration, readLaten
     readLatency(device: string, storage: SyncStorage, now?: number): { ms: number; measuredAt: number } | null;
     writeLatency(device: string, ms: number, storage: SyncStorage, now?: number): boolean;
 };
-const { loadBeatTake: loadShared, putBeatTake: putShared, appendBeatTake: appendShared, reconcileBeatTakes: reconcileShared, discardBeatTakes: discardShared } = storage as unknown as {
+const { loadBeatTake: loadShared, putBeatTake: putShared, appendBeatTake: appendShared, reconcileBeatTakes: reconcileShared, discardBeatTakes: discardShared, removeBeatTake: removeShared } = storage as unknown as {
     loadBeatTake(id: string): Promise<AudioTake | null>;
     putBeatTake(row: AudioTake, check?: () => void): Promise<AudioTake>;
     appendBeatTake(row: AudioTake, offset: number, check?: () => void): Promise<AudioTake>;
     reconcileBeatTakes(doc: BeatDoc): Promise<void>;
     discardBeatTakes(ids: string[]): Promise<void>;
+    removeBeatTake(id: string, target?: BeatTakeStorage, sameSession?: () => boolean): Promise<void>;
 };
 export const { beatTakes, configureBeatTakeStorage, hydrateBeatTakes, pendingBeatTakes, documentHasTake, beatTakeBytes, BEAT_TAKE_BYTES, subscribeBeatTakes } = storage as unknown as {
     configureBeatTakeStorage(adapter: BeatTakeStorage): void;
@@ -96,10 +97,11 @@ export const { recoverTake, takeAssets } = cloud as {
 export const { beatReadOnly, assertBeatWritable } = compat as { beatReadOnly(doc?: BeatDoc): boolean; assertBeatWritable(doc: BeatDoc): void };
 export const addAudioTrack = beatOps.addAudioTrack as (doc: BeatDoc) => BeatDoc;
 
-// The shared store has one storage slot and finishes queued work against whatever is installed, so every
-// call is fenced to the account it started under. Its memory is rebuilt once the old account's work has settled.
+// The shared store has one storage slot and fences every queued read, write and removal to its originating
+// storage adapter and epoch, so stale account work never touches a newer account's files or in-memory maps.
 let configured = false;
 let takeOwner: string | null = null;
+let takeOwnerEpoch = 0;
 const inFlight = new Set<Promise<unknown>>();
 const tracked = <T>(work: Promise<T>) => {
     inFlight.add(work);
@@ -108,8 +110,8 @@ const tracked = <T>(work: Promise<T>) => {
     return work;
 };
 const fenced = (check?: () => void) => {
-    const owner = takeOwner;
-    return () => { if (owner !== takeOwner) throw new Error('account_changed'); check?.(); };
+    const owner = takeOwner, epoch = takeOwnerEpoch;
+    return () => { if (owner !== takeOwner || epoch !== takeOwnerEpoch) throw new Error('account_changed'); check?.(); };
 };
 const installTakes = (owner: string | null) => {
     configureBeatTakeStorage(owner ? createTakeFiles(migratedTakeIO(owner), owner) : createTakeFiles(noAccountTakeIO));
@@ -117,17 +119,32 @@ const installTakes = (owner: string | null) => {
 function switchTakeOwner(next: string | null) {
     if (next === takeOwner) return;
     takeOwner = next;
+    takeOwnerEpoch += 1;
     installTakes(next);
-    const stale = [...inFlight];
-    if (stale.length) void Promise.allSettled(stale).then(() => { if (takeOwner === next) installTakes(next); });
 }
 export const putBeatTake = (row: AudioTake, check?: () => void) => tracked(putShared(row, fenced(check)));
 export const appendBeatTake = (row: AudioTake, offset: number, check?: () => void) => tracked(appendShared(row, offset, fenced(check)));
 export const reconcileBeatTakes = (doc: BeatDoc) => tracked(reconcileShared(doc));
 export const discardBeatTakes = (ids: string[]) => tracked(discardShared(ids));
+/** Deletes a new sound that its song refused, strictly bound to its originating owner so another account's store is never touched. */
+export const removeUnusedTake = async (id: string, beatId: string, song: BeatDoc | undefined, owner?: string | null) => {
+    if (song && documentHasTake(song, { id, beatId } as TakeRow)) return;
+    if (owner !== undefined) {
+        if (!owner) return;
+        if (takeOwner === owner) {
+            const epoch = takeOwnerEpoch;
+            await tracked(removeShared(id, undefined, () => takeOwner === owner && takeOwnerEpoch === epoch));
+            return;
+        }
+        await tracked(removeShared(id, createTakeFiles(migratedTakeIO(owner), owner), () => false));
+        return;
+    }
+    const ownerAtCall = takeOwner, epoch = takeOwnerEpoch;
+    await tracked(removeShared(id, undefined, () => takeOwner === ownerAtCall && takeOwnerEpoch === epoch));
+};
 export async function loadBeatTake(id: string): Promise<AudioTake | null> {
-    const owner = takeOwner, row = await tracked(loadShared(id));
-    return owner === takeOwner ? row : null;
+    const owner = takeOwner, epoch = takeOwnerEpoch, row = await tracked(loadShared(id));
+    return owner === takeOwner && epoch === takeOwnerEpoch ? row : null;
 }
 /** Account deletion only: nothing may be writing when the folder goes. */
 export async function eraseBeatTakes(owner: string) {

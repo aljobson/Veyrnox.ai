@@ -7,7 +7,7 @@ final class SoundTests: EditorMediaTestCase {
   private let fps = 30
 
   /// A steady tone as AAC, the kind of sound a generated or filmed video carries.
-  private func tone(_ name: String, seconds: Double, startingAt start: Double = 0) throws -> URL {
+  private func tone(_ name: String, seconds: Double, startingAt start: Double = 0, amplitude: Double = 0.25) throws -> URL {
     let url = folder.appendingPathComponent(name)
     let writer = try AVAssetWriter(outputURL: url, fileType: name.hasSuffix(".mov") ? .mov : .m4a)
     let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -20,7 +20,7 @@ final class SoundTests: EditorMediaTestCase {
     var done = 0
     while done < total {
       let count = min(4_096, total - done)
-      let values = (0..<count * 2).map { Float(0.25 * sin(Double(done + $0 / 2) * 2 * .pi * 440 / 48_000)) }
+      let values = (0..<count * 2).map { Float(amplitude * sin(Double(done + $0 / 2) * 2 * .pi * 440 / 48_000)) }
       var block: CMBlockBuffer?, sample: CMSampleBuffer?
       CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: count * 8, blockAllocator: nil,
         customBlockSource: nil, offsetToData: 0, dataLength: count * 8, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
@@ -108,5 +108,48 @@ final class SoundTests: EditorMediaTestCase {
         cancelled: { false }, progress: { _ in })
     }
     XCTAssertEqual(result["ok"] as? Bool, true, "\(result)")
+  }
+
+  func testWebAverageDistinguishesEncodedSilenceFromSynthesizedGap() throws {
+    let silentURL = try tone("encoded-silence.m4a", seconds: 2, amplitude: 0)
+    var silentRequest = DecodePcmRequest()
+    silentRequest.uri = silentURL.absoluteString
+    silentRequest.fromSeconds = 0
+    silentRequest.toSeconds = 2
+    silentRequest.channels = 1
+    silentRequest.mixMode = "web-average"
+    let silentResult = mediaResult {
+      try EditorPcmDecoder.decode(identity: identity, projectGeneration: 1, request: silentRequest, paths: .shared,
+        cancelled: { false }, progress: { _ in })
+    }
+    XCTAssertEqual(silentResult["ok"] as? Bool, true, "\(silentResult)")
+    XCTAssertEqual(silentResult["synthesizedSilence"] as? Bool, false)
+    let silentRawURL = try XCTUnwrap(URL(string: try XCTUnwrap(silentResult["uri"] as? String)))
+    let silentManifestData = try Data(contentsOf: silentRawURL.deletingLastPathComponent().appendingPathComponent("pcm.json"))
+    let silentManifest = try XCTUnwrap(JSONSerialization.jsonObject(with: silentManifestData) as? [String: Any])
+    XCTAssertEqual(silentManifest["synthesizedSilence"] as? Bool, false)
+
+    let lateURL = try tone("late-gap.mov", seconds: 2, startingAt: 4)
+    var gapRequest = DecodePcmRequest()
+    gapRequest.uri = lateURL.absoluteString
+    gapRequest.fromSeconds = 0
+    gapRequest.toSeconds = 2
+    gapRequest.channels = 1
+    gapRequest.mixMode = "web-average"
+    let gapResult = mediaResult {
+      try EditorPcmDecoder.decode(identity: identity, projectGeneration: 1, request: gapRequest, paths: .shared,
+        cancelled: { false }, progress: { _ in })
+    }
+    XCTAssertEqual(gapResult["ok"] as? Bool, true, "\(gapResult)")
+    XCTAssertEqual(gapResult["synthesizedSilence"] as? Bool, true)
+    XCTAssertEqual((gapResult["segments"] as? [[String: Any]])?.count, 1)
+    let gapRawURL = try XCTUnwrap(URL(string: try XCTUnwrap(gapResult["uri"] as? String)))
+    let gapManifestData = try Data(contentsOf: gapRawURL.deletingLastPathComponent().appendingPathComponent("pcm.json"))
+    let gapManifest = try XCTUnwrap(JSONSerialization.jsonObject(with: gapManifestData) as? [String: Any])
+    XCTAssertEqual(gapManifest["synthesizedSilence"] as? Bool, true)
+    let gapBytes = try Data(contentsOf: gapRawURL)
+    let gapSamples = gapBytes.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    XCTAssertEqual(gapSamples.count, 96_000)
+    XCTAssertTrue(gapSamples.allSatisfy { $0 == 0 })
   }
 }

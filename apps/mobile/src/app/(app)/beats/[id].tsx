@@ -1,8 +1,8 @@
 import { BeatExportSheet } from '../../../components/beats/BeatExportSheet';
 import { BeatRecordPanel } from '../../../components/beats/BeatRecordPanel';
 import { useTakeRecording } from '../../../lib/beatNative/useTakeRecording';
-import { addAudioTrack, assertBeatWritable, beatReadOnly, discardBeatTakes } from '../../../lib/beatNative/takeShared';
-import { registerRecordingFinalizer, replacementUnderway, subscribeReplacements } from '../../../lib/beatNative/recordingFinalizers';
+import { addAudioTrack, assertBeatWritable, beatReadOnly, removeUnusedTake } from '../../../lib/beatNative/takeShared';
+import { recordingLock, registerRecordingFinalizer, registerRecordingLock, replacementUnderway, subscribeReplacements } from '../../../lib/beatNative/recordingFinalizers';
 import type { RecordingEdit } from '../../../lib/beatNative/takeShared';
 import type { TakeRecording } from '../../../lib/beatNative/takeRecording';
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -47,7 +47,7 @@ import { measureAndRevealLane } from '../../../lib/beatNative/clipSearch';
 import type { ApplyOptions } from '../../../lib/beatNative/regionActions';
 import { createMidiRecording, type MidiRecordingController } from '../../../lib/beatNative/midiRecording';
 import type { MidiSoundTrack } from '../../../lib/beatNative/midi';
-import { getCacheUser } from '../../../lib/appCache';
+import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { addAudioRegion as addAudioAssetRegion, soundAsset, type AudioAsset, type BeatSound } from '../../../lib/beatNative/labs';
@@ -69,9 +69,9 @@ const midiErrorNotice = (error: unknown) => {
 
 export default function BeatEditor() {
     const { id, setup } = useLocalSearchParams<{ id: string; setup?: string }>();
-    const { api, generation, beginSessionTask } = useAuth();
-    const authRef = useRef({ api, generation, beginSessionTask });
-    authRef.current = { api, generation, beginSessionTask };
+    const { api, generation, sessionGeneration, beginSessionTask } = useAuth();
+    const authRef = useRef({ api, generation, sessionGeneration, beginSessionTask });
+    authRef.current = { api, generation, sessionGeneration, beginSessionTask };
     const heldAssets = useMemo(() => createNativeHeldAssets(), [generation]);
     const heldAssetsRef = useRef(heldAssets);
     heldAssetsRef.current = heldAssets;
@@ -175,6 +175,9 @@ export default function BeatEditor() {
     }, [compactViewport, keyboardEditing]);
     const setupHandled = useRef<string | null>(null);
     const [deviceImportBusy, setDeviceImportBusy] = useState(false);
+    const activeImportAbort = useRef<(() => void) | null>(null);
+    const pageOpen = useRef(true);
+    useEffect(() => { pageOpen.current = true; return () => { pageOpen.current = false; }; }, []);
     const addToolTrigger = useRef<ComponentRef<typeof Pressable>>(null);
     const aiToolTrigger = useRef<ComponentRef<typeof Pressable>>(null);
     const mixToolTrigger = useRef<ComponentRef<typeof Pressable>>(null);
@@ -296,29 +299,32 @@ export default function BeatEditor() {
         } catch { setNotice(t('beat.audioError')); return null; }
     }, []);
     // Third argument: N5's history key (a slider drag is one undo step) or N6's options; both forms are accepted.
-    const apply = useCallback((operation: Edit, announce?: string, third?: string | (ApplyOptions & { recordingCommit?: boolean; liveMix?: boolean; key?: string; silentAnnouncement?: boolean })) => {
+    const apply = useCallback((operation: Edit, announce?: string, third?: string | (ApplyOptions & { recordingCommit?: boolean; liveMix?: boolean; key?: string; silentAnnouncement?: boolean; onRefused?: (reason: string) => void })) => {
         const options = typeof third === 'string' ? { key: third } : third ?? {};
         const key = options.key;
-        const refuse = (message: string) => { if (!options.silentRefusal) setNotice(message); return false; };
-        const current = docRef.current;
-        if (!current) return false;
+        const refuse = (message: string, reason = message) => { if (!options.silentRefusal) setNotice(message); options.onRefused?.(reason); return false; };
+        // A result can arrive after this page closed, so every edit starts from the song as it is saved now.
+        const current = getBeat(String(id));
+        if (!current) { options.onRefused?.(t('beat.missing')); return false; }
         if (replacementUnderway(current.id) && !options.recordingCommit) return refuse(t('beatTakes.replacing'));
         if (recordingRef.current?.locked() && !options.recordingCommit && !options.liveMix) return refuse(t('beatTakes.locked'));
         if (midiRecordingRef.current?.locked() && !options.recordingCommit && !options.liveMix) return refuse(t('beat.midiRecord.locked'));
+        const lockedElsewhere = options.recordingCommit || options.liveMix ? null : recordingLock(current.id);
+        if (lockedElsewhere) return refuse(t(lockedElsewhere));
         let result;
-        try { result = tryOp(current, operation); } catch { return refuse(t('beat.refused', { reason: '' })); }
-        if (result.refused) return refuse(t('beat.refused', { reason: result.refused }));
+        try { result = tryOp(current, operation); } catch { return refuse(t('beat.refused', { reason: '' }), ''); }
+        if (result.refused) return refuse(t('beat.refused', { reason: result.refused }), result.refused);
         if (result.doc !== current) {
             if (!putBeat(result.doc)) return refuse(t('beat.local.busy'));
             docRef.current = getBeat(current.id)!;
-            history.current = record(history.current ?? createHistory(current), docRef.current, { label: announce, key });
+            history.current = record(history.current?.present === current ? history.current : createHistory(current), docRef.current, { label: announce, key });
         }
         setNotice(null);
         if (!options.silentAnnouncement) setSaid(announce ?? null);
         return true;
-    }, []);
+    }, [id]);
 
-    const currentDoc = useCallback(() => docRef.current!, []);
+    const currentDoc = useCallback(() => getBeat(String(id)) ?? docRef.current!, [id]);
     const recordingEdit = useCallback<RecordingEdit>((edit, options) => apply(edit, options?.message ?? t('beatTakes.recordingSaved'), options), [apply]);
     const beatId = String(id);
     const takes = useTakeRecording(beatId, doc, { current: currentDoc, audio: engine, edit: recordingEdit, t }, { lifecycle: 'editor' });
@@ -327,7 +333,7 @@ export default function BeatEditor() {
         beatId,
         owner: getCacheUser,
         generation: () => authRef.current.generation,
-        current: () => docRef.current,
+        current: currentDoc,
         getBeat: target => beatStore.getBeat(target),
         audio: engine,
         commit: (next, noteCount) => apply(() => next, t('beat.midiRecord.recorded', { count: noteCount }), { recordingCommit: true, silentAnnouncement: true }),
@@ -336,7 +342,7 @@ export default function BeatEditor() {
         addBeatFromDocument: (next, owner) => beatStore.addBeatFromDocument(next, owner),
         newBeatId: newId,
         announce: () => setSaid(t('beat.midiRecord.status.failed')),
-    }), [apply, beatId, engine, setSaid]);
+    }), [apply, beatId, currentDoc, engine, setSaid]);
     midiRecordingRef.current = midiController;
     const midiView = useSyncExternalStore(midiController.subscribe, midiController.snapshot, midiController.snapshot);
     const [midiCountIn, setMidiCountIn] = useState(true);
@@ -405,9 +411,11 @@ export default function BeatEditor() {
     }, [beatId, closeEditorAudio, midiController, takes.controller]);
     const present = !!doc;
     useEffect(() => {
-        const unregister = registerRecordingFinalizer(beatId, () => settleEditorRecorders('preserve', true));
+        const unregisterFinalizer = registerRecordingFinalizer(beatId, () => settleEditorRecorders('preserve', true));
+        const unregisterLock = registerRecordingLock(beatId, () => recordingRef.current?.locked() ? 'beatTakes.locked'
+            : midiRecordingRef.current?.locked() ? 'beat.midiRecord.locked' : null);
         if (present) void midiController.refreshRecovery().catch(error => setNotice(midiErrorNotice(error)));
-        return unregister;
+        return () => { unregisterFinalizer(); unregisterLock(); };
     }, [beatId, midiController, present, settleEditorRecorders]);
     useEffect(() => {
         const sub = AppState.addEventListener('change', state => {
@@ -425,6 +433,7 @@ export default function BeatEditor() {
     useEffect(() => {
         if (lastAuthGeneration.current === generation) return;
         lastAuthGeneration.current = generation;
+        activeImportAbort.current?.();
         startingRef.current = false; setStarting(false); setPlaying(false); setOrdinaryRun(false); setStep(null);
         const stale = audioSession.current;
         if (stale) {
@@ -495,6 +504,7 @@ export default function BeatEditor() {
         if (!putBeat(next.present)) { setNotice(t('beat.local.busy')); return; }
         docRef.current = getBeat(next.present.id)!;
         history.current = replacePresent(next, docRef.current);
+        setNotice(null);
     };
     const selectCurrentPattern = (slot: PatternSlot, announcement?: string) => {
         const current = docRef.current;
@@ -739,33 +749,133 @@ export default function BeatEditor() {
         start: snapTick(arrangementLocator, arrangementSnap),
         trackId: doc.tracks.find(track => track.id === resolvedEditTrackId && track.kind === 'audio')?.id ?? null,
     });
-    const commitImportedAudio = (asset: AudioAsset, intent: BeatSongPlacement, message = t('beat.library.added', { name: asset.name, position: position(intent.start) })): boolean => {
+    const commitImportedAudio = (asset: AudioAsset, intent: BeatSongPlacement, message = t('beat.library.added', { name: asset.name, position: position(intent.start) }), onRefused?: (reason: string) => void): boolean => {
         let affectedTrackId: string | null = null;
         const committed = apply(current => {
             assertBeatWritable(current);
             const before = new Set(current.tracks.map(track => track.id));
-            const next = addAudioAssetRegion(current, asset, intent.trackId ?? undefined, intent.start);
-            affectedTrackId = intent.trackId ?? next.tracks.find(track => track.kind === 'audio' && !before.has(track.id))?.id ?? null;
+            const partsOf = (song: BeatDoc) => {
+                const track = song.tracks.find(item => item.id === intent.trackId);
+                return [...(track?.regions ?? []), ...(track?.takeGroups ?? [])].map(part => JSON.stringify(part));
+            };
+            let chosenTrackId = intent.trackId;
+            let next = addAudioAssetRegion(current, asset, chosenTrackId ?? undefined, intent.start);
+            // After this page closed nobody sees a message or can undo, so the sound never takes the place of a part: it gets its own track.
+            if (chosenTrackId && !pageOpen.current) {
+                const kept = partsOf(next);
+                if (partsOf(current).some(part => !kept.includes(part))) {
+                    chosenTrackId = null;
+                    next = addAudioAssetRegion(current, asset, undefined, intent.start);
+                }
+            }
+            affectedTrackId = chosenTrackId ?? next.tracks.find(track => track.kind === 'audio' && !before.has(track.id))?.id ?? null;
             return next;
-        }, message, { silentRefusal: true });
+        }, message, { silentRefusal: true, onRefused });
         if (committed && affectedTrackId) setEditTrackId(affectedTrackId);
         return committed && !!affectedTrackId;
+    };
+    /** The import can end after this page closed. Then the message goes where the person is now. */
+    const tellImportResult = (message: string, targetBeatId = doc.id) => {
+        if (pageOpen.current && getBeat(targetBeatId)) setNotice(message);
+        else Alert.alert(t('beat.track.device'), message);
     };
     const importDeviceAudio = async () => {
         if (deviceImportBusy || patternLocked) return;
         setDeviceImportBusy(true); setNotice(null);
+        // Capture origin account, session generation, beat, and placement BEFORE launching the file picker.
+        const originBeatId = doc.id;
+        const originOwner = getCacheUser() ?? (typeof beatStore.getOwner === 'function' ? beatStore.getOwner() : null) ?? beatStore.getRecord(originBeatId)?.owner ?? null;
+        const originAuth = authRef.current;
+        const originGeneration = typeof originAuth.sessionGeneration === 'function' ? originAuth.sessionGeneration() : originAuth.generation;
+        const originSessionTask = typeof originAuth.beginSessionTask === 'function' ? originAuth.beginSessionTask() : undefined;
+        const originStoreEpoch = typeof beatStore.ownerEpoch === 'function' ? beatStore.ownerEpoch() : 0;
+        const chosen = songPlacement();
+        const partList = (song?: BeatDoc) => (song?.tracks.find(track => track.id === chosen.trackId)?.regions ?? []).map(part => JSON.stringify(part));
+        const partsOf = (song?: BeatDoc) => partList(song).join();
+        const partsAtStart = partsOf(getBeat(originBeatId));
+
+        const controller = new AbortController();
+        let sessionInvalidated = false;
+        let accountNoticeShown = false;
+        const invalidate = () => { sessionInvalidated = true; controller.abort(); };
+        const unsubscribeUser = typeof subscribeCacheUser === 'function' ? subscribeCacheUser(invalidate) : undefined;
+        activeImportAbort.current = invalidate;
+
+        const currentGeneration = () => typeof authRef.current.sessionGeneration === 'function'
+            ? authRef.current.sessionGeneration()
+            : authRef.current.generation;
+        const currentOwner = () => getCacheUser() ?? (typeof beatStore.getOwner === 'function' ? beatStore.getOwner() : null);
+        const isSessionCurrent = () => {
+            if (sessionInvalidated || controller.signal.aborted) return false;
+            if (currentGeneration() !== originGeneration) return false;
+            if (typeof originSessionTask?.current === 'function' && !originSessionTask.current()) return false;
+            if (typeof beatStore.ownerEpoch === 'function' && beatStore.ownerEpoch() !== originStoreEpoch) return false;
+            if (originOwner !== null && currentOwner() !== originOwner) return false;
+            return true;
+        };
+        const notifyAccountChangedOnce = () => {
+            if (accountNoticeShown) return;
+            accountNoticeShown = true;
+            const message = t('beat.track.deviceAccountChanged');
+            if (pageOpen.current && getBeat(originBeatId) && currentOwner() === originOwner) setNotice(message);
+            else Alert.alert(t('beat.track.device'), message);
+        };
+
         try {
-            const prepared = await pickDeviceAudio(doc.id);
+            if (!isSessionCurrent()) { notifyAccountChangedOnce(); return; }
+            const prepared = await pickDeviceAudio(originBeatId, { owner: originOwner, isCurrent: isSessionCurrent, signal: controller.signal });
+            if (!isSessionCurrent()) {
+                if (prepared) await removeUnusedTake(prepared.takeId, originBeatId, undefined, prepared.owner ?? originOwner).catch(() => undefined);
+                notifyAccountChangedOnce();
+                return;
+            }
             if (!prepared) return;
-            const intent = songPlacement();
-            const committed = commitImportedAudio(prepared.asset, intent,
-                t('beat.track.deviceAdded', { name: prepared.asset.name, position: position(intent.start) }));
-            if (!committed) await discardBeatTakes([prepared.takeId]);
+            const now = getBeat(originBeatId);
+            if (!isSessionCurrent()) {
+                await removeUnusedTake(prepared.takeId, originBeatId, undefined, prepared.owner ?? originOwner).catch(() => undefined);
+                notifyAccountChangedOnce();
+                return;
+            }
+            // Parts on one track replace each other. A track that changed meanwhile keeps its parts; the sound gets its own track.
+            const intent = { ...chosen, trackId: partsOf(now) === partsAtStart ? chosen.trackId : null };
+            const refused = (reason: string) => {
+                if (!isSessionCurrent()) { notifyAccountChangedOnce(); return; }
+                tellImportResult(t('beat.refused', { reason }), originBeatId);
+            };
+            const committed = !isSessionCurrent() ? false
+                : now && beatReadOnly(now) ? (refused(t('beatTakes.readOnly')), false)
+                    : commitImportedAudio(prepared.asset, intent,
+                        t('beat.track.deviceAdded', { name: prepared.asset.name, position: position(intent.start) }), refused);
+            // The person already knows why the song refused the sound. A failed clean-up must not replace that reason.
+            if (!committed) {
+                const sameSession = isSessionCurrent();
+                await removeUnusedTake(prepared.takeId, originBeatId, sameSession ? getBeat(originBeatId) : undefined, prepared.owner ?? originOwner).catch(() => undefined);
+                if (!sameSession || !isSessionCurrent()) notifyAccountChangedOnce();
+                return;
+            }
+            if (!isSessionCurrent()) { notifyAccountChangedOnce(); return; }
+            const partsNow = partList(getBeat(originBeatId));
+            const tookPlace = pageOpen.current && partList(now).some(part => !partsNow.includes(part));
+            const messages = [
+                prepared.skippedLead && t('beat.track.deviceSkippedLead', { name: prepared.asset.name }),
+                prepared.cut && (prepared.skippedLead ? t('beat.track.deviceCutTail') : t('beat.track.deviceCut', { name: prepared.asset.name })),
+                tookPlace && t('beat.track.deviceReplaced', { name: prepared.asset.name }),
+            ].filter(Boolean);
+            if (messages.length) tellImportResult(messages.join(' '), originBeatId);
         } catch (error) {
             const code = (error as Error)?.message;
-            setNotice(t(code === 'device_audio_unavailable' ? 'beat.track.deviceUnavailable'
-                : code === 'account_changed' ? 'beat.track.deviceAccountChanged' : 'beat.track.deviceInvalid'));
-        } finally { setDeviceImportBusy(false); }
+            if (!isSessionCurrent() || code === 'account_changed') {
+                notifyAccountChangedOnce();
+                return;
+            }
+            tellImportResult(t(code === 'device_audio_unavailable' ? 'beat.track.deviceUnavailable'
+                : code === 'device_audio_storage' ? 'beat.track.deviceStorage'
+                    : 'beat.track.deviceInvalid'), originBeatId);
+        } finally {
+            unsubscribeUser?.();
+            if (activeImportAbort.current === invalidate) activeImportAbort.current = null;
+            setDeviceImportBusy(false);
+        }
     };
     return (
         <AppearanceContext value={{ ...settings, theme: 'dark' }}>
