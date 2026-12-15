@@ -1,10 +1,14 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { createMusicAbortGuard, resolveExpectedOrigin } from './musicRequestGuard.mjs';
 
+const DEFAULT_PREVIEW_ORIGIN = 'http://127.0.0.1:4403';
 const PREVIEW_FLAG = 'veyrnox_music_preview';
 const STORE_KEY = 'veyrnox_music_preview_v1';
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
+  const abortGuard = createMusicAbortGuard(page, resolveExpectedOrigin(baseURL, DEFAULT_PREVIEW_ORIGIN));
+  page.musicAbortGuard = abortGuard;
   await page.context().route('**/api/auth/session', (route) => {
     const body = route.request().postDataJSON();
     if (body?.action === 'clear') return route.fulfill({ json: { ok: true } });
@@ -24,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   });
   page.on('pageerror', (error) => page.qaFailures.push(`page error: ${error.message}`));
   page.on('requestfailed', (request) => {
-    if (!isExpectedDevProbe(request.url()) && !isBenignNavigationAbort(request)) {
+    if (!isExpectedDevProbe(request.url()) && !abortGuard.isBenignAbort(request)) {
       page.qaFailures.push(`request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
     }
   });
@@ -34,19 +38,9 @@ function isExpectedDevProbe(url) {
   return url.endsWith('/reticle') || url === 'http://127.0.0.1:54321/auth/v1/settings';
 }
 
-function isBenignNavigationAbort(request) {
-  if (request.failure()?.errorText !== 'net::ERR_ABORTED') return false;
-  if (request.method() !== 'GET' && request.method() !== 'HEAD') return false;
-  try {
-    const url = new URL(request.url());
-    return url.hostname === '127.0.0.1' || url.hostname === 'localhost';
-  } catch {
-    return false;
-  }
-}
-
 test.afterEach(async ({ page }) => {
   expect(page.qaFailures, 'no console errors or 5xx responses').toEqual([]);
+  page.musicAbortGuard?.markTeardown();
 });
 
 async function freshPreview(page) {
@@ -152,10 +146,11 @@ test('F02-E3 a double click creates one track and one debit', async ({ page }) =
   expect(saved.ledger.filter((entry) => entry.amount === -5)).toHaveLength(1);
 });
 
-test('F02-E4 two tabs and refresh converge on the same durable browser state', async ({ page, context }) => {
+test('F02-E4 two tabs and refresh converge on the same durable browser state', async ({ page, context, baseURL }) => {
   await freshPreview(page);
   await page.goto('/app/music/create');
   const second = await context.newPage();
+  const secondAbortGuard = createMusicAbortGuard(second, resolveExpectedOrigin(baseURL, DEFAULT_PREVIEW_ORIGIN));
   second.qaFailures = page.qaFailures;
   second.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource: net::ERR_CONNECTION_REFUSED') && !isExpectedDevProbe(message.location().url)) {
@@ -167,7 +162,7 @@ test('F02-E4 two tabs and refresh converge on the same durable browser state', a
   });
   second.on('pageerror', (error) => page.qaFailures.push(`tab 2 page error: ${error.message}`));
   second.on('requestfailed', (request) => {
-    if (!isExpectedDevProbe(request.url()) && !isBenignNavigationAbort(request)) {
+    if (!isExpectedDevProbe(request.url()) && !secondAbortGuard.isBenignAbort(request)) {
       page.qaFailures.push(`tab 2 request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
     }
   });
@@ -178,6 +173,7 @@ test('F02-E4 two tabs and refresh converge on the same durable browser state', a
   await second.reload();
   await expect(second.getByText('45 preview credits')).toBeVisible({ timeout: 15_000 });
   await expect(second.getByRole('region', { name: 'Music versions' }).getByRole('article')).toHaveCount(1);
+  secondAbortGuard.markTeardown();
   await second.close();
 });
 

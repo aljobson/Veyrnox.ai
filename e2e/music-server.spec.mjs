@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { createMusicAbortGuard, resolveExpectedOrigin } from './musicRequestGuard.mjs';
+
+const DEFAULT_SERVER_ORIGIN = 'http://127.0.0.1:4402';
 
 const QUOTE_ID = 'a5ed2d0d-8276-4fbb-9c4f-39f401a3158b';
 const GENERATION_ID = 'b6ed2d0d-8276-4fbb-9c4f-39f401a3158c';
@@ -166,20 +169,16 @@ function isExpectedDevProbe(value) {
   }
 }
 
-function isBenignNavigationAbort(request) {
-  if (request.failure()?.errorText !== 'net::ERR_ABORTED') return false;
-  if (request.method() !== 'GET' && request.method() !== 'HEAD') return false;
-  try {
-    const url = new URL(request.url());
-    return url.hostname === '127.0.0.1' || url.hostname === 'localhost';
-  } catch {
-    return false;
-  }
-}
-
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
+  const expectedOrigin = resolveExpectedOrigin(baseURL, DEFAULT_SERVER_ORIGIN);
+  const abortGuard = createMusicAbortGuard(page, expectedOrigin);
+  page.musicAbortGuard = abortGuard;
   const context = page.context();
-  await context.route('**/api/catalog', (route) => route.fulfill({ json: { models: [] } }));
+  await context.route(/\/api\/catalog(?:\?.*)?$/, (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('template_swaps')) return route.fulfill({ json: { items: [] } });
+    return route.fulfill({ json: { models: [] } });
+  });
   await context.route('**/api/auth/session', (route) => {
     const body = route.request().postDataJSON();
     if (body?.action === 'refresh') return route.fulfill({ status: 401, json: { error: 'no_session' } });
@@ -211,7 +210,7 @@ test.beforeEach(async ({ page }) => {
   page.qaFailures = [];
   page.expectedRequestFailures = new Set();
   page.expectedConsoleErrorUrls = new Set();
-  page.expectedConsoleErrorUrls.add('http://127.0.0.1:4402/api/auth/session');
+  page.expectedConsoleErrorUrls.add(`${expectedOrigin}/api/auth/session`);
   page.expectedConsoleText = new Set();
   page.on('console', (message) => {
     if (message.type() === 'error'
@@ -231,7 +230,7 @@ test.beforeEach(async ({ page }) => {
   });
   page.on('pageerror', (error) => page.qaFailures.push(`page error: ${error.message}`));
   page.on('requestfailed', (request) => {
-    if (!isExpectedDevProbe(request.url()) && !isBenignNavigationAbort(request) && !page.expectedRequestFailures.has(request.url())) {
+    if (!isExpectedDevProbe(request.url()) && !abortGuard.isBenignAbort(request) && !page.expectedRequestFailures.has(request.url())) {
       page.qaFailures.push(`request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
     }
   });
@@ -239,6 +238,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   expect(page.qaFailures, 'no unexpected console errors, 5xx responses or failed requests').toEqual([]);
+  page.musicAbortGuard?.markTeardown();
 });
 
 test('F01-H1 guest prompt survives sign-up handoff into private Create', async ({ page }) => {
