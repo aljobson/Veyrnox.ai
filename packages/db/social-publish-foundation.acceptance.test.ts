@@ -12,12 +12,14 @@ import pg from 'pg';
 // cap to record_social_account_connection.
 describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE_URL }, () => {
     let pool: pg.Pool;
+    let fullReplay = false;
     const users: string[] = [];
     const authIds: string[] = [];
     const one = async (sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows[0];
     before(async () => {
         pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 12 });
-        if (await isFullSocialReplay(pool)) return;
+        fullReplay = await isFullSocialReplay(pool);
+        if (fullReplay) return;
         await pool.query(`DO $$ DECLARE r TEXT; BEGIN
             FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
                 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
@@ -171,14 +173,16 @@ describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE
         `SELECT count(*) FROM public.social_accounts a JOIN public.social_brands b ON b.id = a.brand_id
          WHERE b.owner_user_id = $1 AND a.status = 'active'`, [userId])).count);
 
-    it('refuses a second account on the Free tier, on any network', async () => {
+    it('applies the correct account allowance for the schema version', async () => {
         const u = await user();
         const brand = await getOrCreateBrand(u.auth);
         assert.equal((await connect(u.auth, brand.brand_id)).ok, true);
         for (const second of [{ externalId: 'ig-other' }, { network: 'linkedin', externalId: 'li-1' }]) {
-            assert.deepEqual(await connect(u.auth, brand.brand_id, second), { ok: false, code: 'ACCOUNT_LIMIT', limit: 1 });
+            const result = await connect(u.auth, brand.brand_id, second);
+            if (fullReplay) assert.equal(result.ok, true);
+            else assert.deepEqual(result, { ok: false, code: 'ACCOUNT_LIMIT', limit: 1 });
         }
-        assert.equal(await activeCount(u.id), 1, 'nothing was stored');
+        assert.equal(await activeCount(u.id), fullReplay ? 3 : 1);
     });
 
     it('reconnecting the same account still works at the limit', async () => {
@@ -199,14 +203,14 @@ describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE
         assert.equal(await activeCount(u.id), 1);
     });
 
-    it('two concurrent connections cannot both pass the cap', async () => {
+    it('handles concurrent connections according to the schema allowance', async () => {
         const u = await user();
         const brand = await getOrCreateBrand(u.auth);
         const results = await Promise.all(['a', 'b', 'c'].map((k) =>
             connect(u.auth, brand.brand_id, { externalId: `ig-race-${k}` })));
-        assert.equal(results.filter((r) => r.ok).length, 1);
-        assert.equal(results.filter((r) => r.code === 'ACCOUNT_LIMIT').length, 2);
-        assert.equal(await activeCount(u.id), 1);
+        assert.equal(results.filter((r) => r.ok).length, fullReplay ? 3 : 1);
+        assert.equal(results.filter((r) => r.code === 'ACCOUNT_LIMIT').length, fullReplay ? 0 : 2);
+        assert.equal(await activeCount(u.id), fullReplay ? 3 : 1);
     });
 
     it('a user with Publish history cannot be deleted out from under the audit log (0175)', async () => {

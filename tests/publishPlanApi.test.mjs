@@ -164,3 +164,9 @@ test('one live row at most: a store plan next to a Stripe record reports the liv
   const flaggedOnly = publicEntitlement(entitlement({ tier: 'free', subscription: { id: subscriptionId, status: 'flagged', stripe_subscription_id: 'sub_1' } }));
   assert.equal(flaggedOnly.subscription.source, null);
 });
+
+test('public entitlement preserves an explicit unlimited allowance', () => {
+  for (const tier of ['free', 'publish']) {
+    assert.equal(publicEntitlement(entitlement({ tier, account_limit: null })).account_limit, null);
+  }
+});

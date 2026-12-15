@@ -153,3 +153,21 @@ test('account allowance follows the authenticated Publish entitlement, without c
         else process.env.PUBLISH_PLANS_ENABLED = previous;
     }
 });
+
+test('unlimited accounts remain usable by old clients and are explicit to new clients', async () => {
+    const previous = process.env.PUBLISH_PLANS_ENABLED;
+    try {
+        process.env.PUBLISH_PLANS_ENABLED = 'true';
+        stub({ read_social_publish_entitlement: { ok: true, tier: 'free', account_limit: null, analytics_days: 0, best_time_enabled: false, subscription: null } });
+        const body = await (await GET(request())).json();
+        assert.equal(body.accountUnlimited, true);
+        assert.equal(body.accountLimit, 2147483647);
+        stub();
+        const limited = await (await GET(request())).json();
+        assert.equal(limited.accountUnlimited, false);
+        assert.equal(limited.accountLimit, 1);
+    } finally {
+        if (previous === undefined) delete process.env.PUBLISH_PLANS_ENABLED;
+        else process.env.PUBLISH_PLANS_ENABLED = previous;
+    }
+});

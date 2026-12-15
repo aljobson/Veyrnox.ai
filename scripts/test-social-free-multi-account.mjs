@@ -42,33 +42,33 @@ try {
     assert.equal((await connect(argsFor({ ...b, brand: a.brand }))).code, 'BRAND_NOT_FOUND');
     const freeChannel = randomUUID();
     assert.equal((await connect(argsFor(a, freeChannel))).ok, true);
-    assert.deepEqual(await connect(argsFor(a)), { ok: false, code: 'ACCOUNT_LIMIT', limit: 1 });
-    // Every brand owned by this user consumes the same free allowance.
+    assert.equal((await connect(argsFor(a))).ok, true);
+    // Connections are supported across brands owned by the same user.
     const secondBrand = randomUUID();
     await q("INSERT INTO public.social_brands(id,owner_user_id,label) VALUES($1,$2,'Fixture brand')", [secondBrand, a.id]);
-    assert.equal((await connect(argsFor(a, randomUUID(), secondBrand))).code, 'ACCOUNT_LIMIT');
+    assert.equal((await connect(argsFor(a, randomUUID(), secondBrand))).ok, true);
     const reconnect = await connect(argsFor(a, freeChannel));
     assert.equal(reconnect.ok, true); assert.equal(reconnect.idempotent, true);
     const disconnected = await val('SELECT public.disconnect_social_account($1,$2) AS r', [a.auth, reconnect.account_id]);
     assert.equal(disconnected.ok, true);
     const replacement = await connect(argsFor(a, randomUUID(), secondBrand)); assert.equal(replacement.ok, true);
-    assert.equal((await connect(argsFor(a, freeChannel))).code, 'ACCOUNT_LIMIT', 'revoked reconnect consumes a slot');
-    // The legacy callback cannot silently bypass the paid boundary.
-    assert.equal((await val(sql.replace('record_social_multi_account_connection', 'record_social_account_connection'), argsFor(a))).code, 'ACCOUNT_LIMIT');
-    // Grandfathered accounts may refresh, but cannot add or reactivate over the free cap.
+    assert.equal((await connect(argsFor(a, freeChannel))).ok, true, 'revoked accounts can reconnect');
+    // The legacy callback also allows additional connections.
+    assert.equal((await val(sql.replace('record_social_multi_account_connection', 'record_social_account_connection'), argsFor(a))).ok, true);
+    // Existing and revoked accounts remain reconnectable.
     const grandfathered = randomUUID();
     await q("INSERT INTO public.social_accounts(brand_id,network,external_account_id,access_token_enc,status) VALUES($1,'youtube',$2,$3,'active')", [a.brand, grandfathered, Buffer.from('cipher')]);
     assert.equal((await connect(argsFor(a, grandfathered))).ok, true);
-    assert.equal((await connect(argsFor(a))).code, 'ACCOUNT_LIMIT');
-    assert.equal((await connect(argsFor(a, freeChannel))).code, 'ACCOUNT_LIMIT');
+    assert.equal((await connect(argsFor(a))).ok, true);
+    assert.equal((await connect(argsFor(a, freeChannel))).ok, true);
 
-    // A live Publish Plan raises the same user-wide cap to five accounts.
+    // A live Publish Plan also permits more than five connections.
     const started = await startPlan(b.auth);
     assert.equal(started.ok, true);
     assert.equal((await activatePlan(started.subscription_id)).ok, true);
     const paidChannels = Array.from({ length: 5 }, () => randomUUID());
     for (const channel of paidChannels) assert.equal((await connect(argsFor(b, channel))).ok, true);
-    assert.deepEqual(await connect(argsFor(b)), { ok: false, code: 'ACCOUNT_LIMIT', limit: 5 });
+    assert.equal((await connect(argsFor(b))).ok, true);
     assert.equal((await connect(argsFor(b, paidChannels[0]))).ok, true, 'paid active reconnect remains idempotent');
     assert.equal(await val('SELECT count(*)::int AS r FROM public.ledger_entries'), ledger);
     assert.deepEqual(await q('SELECT user_id,balance,free_balance,subscription_balance FROM public.credit_balances ORDER BY user_id'), balances);
@@ -91,8 +91,8 @@ try {
         const db = new pg.Client({ connectionString: url }); await db.connect();
         try { return await connect(argsFor(race), db); } finally { await db.end(); }
     }));
-    assert.equal(results.filter(r => r.ok).length, 1);
-    assert.equal(results.filter(r => r.code === 'ACCOUNT_LIMIT').length, 1);
-    assert.equal(await val("SELECT count(*)::int AS r FROM public.social_accounts a JOIN public.social_brands b ON b.id=a.brand_id WHERE b.owner_user_id=$1 AND a.status='active'", [race.id]), 1);
-    console.log('Publish account entitlements: one free slot, five paid slots, cross-brand cap, reconnect/revoked/grandfathered behavior, ownership/ACL, unchanged ledger and competing callbacks passed');
+    assert.equal(results.filter(r => r.ok).length, 2);
+    assert.equal(results.filter(r => r.code === 'ACCOUNT_LIMIT').length, 0);
+    assert.equal(await val("SELECT count(*)::int AS r FROM public.social_accounts a JOIN public.social_brands b ON b.id=a.brand_id WHERE b.owner_user_id=$1 AND a.status='active'", [race.id]), 2);
+    console.log('Publish connections: unlimited free and paid, cross-brand, reconnect, ownership/ACL, unchanged ledger and concurrent callbacks passed');
 } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }

@@ -7,12 +7,14 @@ import pg from 'pg';
 
 describe('social Publish Plan entitlement (0293, 0298, 0340, 0341)', { skip: !process.env.DATABASE_URL }, () => {
   let pool: pg.Pool;
+  let fullReplay = false;
   const one = async (sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows[0];
   const value = async (sql: string, args: unknown[] = []) => (await one(sql, args)).value;
 
   before(async () => {
     pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
-    if (await isFullSocialReplay(pool)) return;
+    fullReplay = await isFullSocialReplay(pool);
+    if (fullReplay) return;
     await pool.query(`DO $$ DECLARE r TEXT; BEGIN
       FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN EXECUTE format('CREATE ROLE %I NOLOGIN', r); END IF;
@@ -62,7 +64,7 @@ describe('social Publish Plan entitlement (0293, 0298, 0340, 0341)', { skip: !pr
     ]);
     const auth = await user();
     const own = await entitlement(auth);
-    assert.deepEqual([own.tier, own.account_limit, own.analytics_days, own.best_time_enabled, own.subscription], ['free', 1, 0, false, null]);
+    assert.deepEqual([own.tier, own.account_limit, own.analytics_days, own.best_time_enabled, own.subscription], ['free', fullReplay ? null : 1, 0, false, null]);
   });
 
   it('activates from a signed binding, grants advanced features, and ignores older events', async () => {
@@ -76,7 +78,7 @@ describe('social Publish Plan entitlement (0293, 0298, 0340, 0341)', { skip: !pr
     const active = await apply(`evt_active_${suffix}`, `sub_${suffix}`, created.subscription_id, 'active', initialAt);
     assert.deepEqual([active.ok, active.status, active.flagged], [true, 'active', false]);
     const own = await entitlement(auth);
-    assert.deepEqual([own.tier, own.account_limit, own.analytics_days, own.best_time_enabled], ['publish', 5, 366, true]);
+    assert.deepEqual([own.tier, own.account_limit, own.analytics_days, own.best_time_enabled], ['publish', fullReplay ? null : 5, 366, true]);
     const stale = await apply(`evt_old_${suffix}`, `sub_${suffix}`, null, 'ended', new Date(Date.parse(initialAt) - 1000).toISOString());
     assert.deepEqual([stale.stale, stale.status], [true, 'active']);
     assert.equal((await entitlement(auth)).tier, 'publish');
