@@ -353,3 +353,91 @@ test('Close retires both decks before the modal owner unmounts',async()=>{
     await press(t('bestCut.applySecond'));
     expect(apply).not.toHaveBeenCalled();
 });
+
+test('a delayed tick stops at each unseen cut and excludes loading',async()=>{
+    jest.useFakeTimers();
+    try {
+        const both=webSequenceV3(), base=both.video[0];
+        both.video=[{...base,id:'a',start:0,len:6},{...base,id:'b',start:6,len:2},{...base,id:'c',start:8,len:30}];
+        await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+            first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        await act(async()=>mockReady(true,'a'));
+        let now=0;
+        const clock=jest.spyOn(performance,'now').mockImplementation(()=>now);
+        await press(t('editor.play'));
+        const stop=jest.fn(()=>expect(mockStore.get()).toBe(0));
+        mockStore.comparison.players.add({stop,pause:jest.fn(),valid:()=>true});
+        now=400;
+        await act(async()=>jest.advanceTimersByTimeAsync(40));
+        expect(stop).toHaveBeenCalledTimes(1);
+        expect(mockStore.get()).toBe(6);
+        mockStore.comparison.players.clear();
+        now=1100;
+        await act(async()=>mockReady(true,'b'));
+        now+=40;
+        await act(async()=>jest.advanceTimersByTimeAsync(40));
+        expect(mockStore.get()).toBe(7);
+        now+=40;
+        await act(async()=>jest.advanceTimersByTimeAsync(40));
+        expect(mockStore.get()).toBe(8);
+        clock.mockRestore();
+    } finally {jest.useRealTimers();}
+});
+
+test('missing first picture reaches retry without hiding Both or Close',async()=>{
+    jest.useFakeTimers();
+    try {
+        const both=webSequenceV3();
+        await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+            first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        await act(async()=>jest.advanceTimersByTimeAsync(3001));
+        expect(nodes(t('bestCut.retryPreview'))[0].props.accessibilityState.disabled).toBe(false);
+        expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
+        expect(nodes(t('bestCut.close'))).toHaveLength(1);
+    } finally {jest.useRealTimers();}
+});
+
+test('five percent delayed callbacks follow elapsed time and never count paused time',async()=>{
+    jest.useFakeTimers();
+    try {
+        const both=webSequenceV3();
+        both.video=[{...both.video[0],id:'a',start:0,len:120}];
+        await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+            first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        await act(async()=>mockReady(true,'a'));
+        let now=0;
+        const clock=jest.spyOn(performance,'now').mockImplementation(()=>now);
+        await press(t('editor.play'));
+        for(let i=1;i<=30;i++) {
+            now=i*35;
+            await act(async()=>jest.advanceTimersByTimeAsync(35));
+        }
+        expect(mockStore.get()).toBe(31);
+        await press(t('editor.pause'));
+        expect(visible(t('bestCut.checkPosition'))).toBe(true);
+        now+=1000;
+        await act(async()=>mockReady(true,'a'));
+        await press(t('editor.play'));
+        now+=35;
+        await act(async()=>jest.advanceTimersByTimeAsync(35));
+        expect(mockStore.get()).toBe(32);
+        clock.mockRestore();
+    } finally {jest.useRealTimers();}
+});
+
+test('a player that did not stop prevents promotion',async()=>{
+    jest.useFakeTimers();
+    try {
+        const both=webSequenceV3(), base=both.video[0];
+        both.video=[{...base,id:'a',start:0,len:6},{...base,id:'b',start:6,len:10}];
+        await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+            first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        await act(async()=>mockReady(true,'a'));
+        mockStore.comparison.players.add({stop:()=>false,pause:jest.fn(),valid:()=>true});
+        await press(t('editor.play'));
+        await act(async()=>jest.advanceTimersByTimeAsync(250));
+        expect(mockStore.get()).toBeLessThan(6);
+        expect(mockStore.comparison.live).toBe(false);
+        expect(nodes(t('bestCut.retryPreview'))).toHaveLength(1);
+    } finally {jest.useRealTimers();}
+});

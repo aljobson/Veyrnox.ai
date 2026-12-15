@@ -447,6 +447,8 @@ export default {
   "bestCut.tryLimit": "Manter todos os clipes sem edição excederia 60 segundos. Escolha menos clipes.",
   "bestCut.notNow": "Agora não",
   "bestCut.kept": "Mantido",
+  "bestCut.checkPosition": "Verificando a posição da pausa…",
+  "bestCut.silentStill": "Clipes muito curtos aparecem como imagens estáticas sem som nesta prévia.",
   "bestCut.tiny": "Um trecho é curto demais para visualizar a versão reduzida. Mantenha os dois inícios e corte depois no editor.",
   "bestCut.retryPreview": "Tentar visualizar novamente",
   "bestCut.secondUnavailable": "Não foi possível visualizar o segundo início. Ambos estão selecionados. Tente visualizar novamente para escolher o segundo início.",

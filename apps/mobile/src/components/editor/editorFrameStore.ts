@@ -5,12 +5,21 @@ export function createFrameStore(initial = 0, keepBoth = false) {
     let frame = initial;
     const listeners = new Set<() => void>();
     // One lifetime for each opening choice. Revocation cannot wait for React cleanup.
-    const players = new Set<{ stop(): void; pause(): void; valid(): boolean }>();
+    const players = new Set<{ outgoing?(): boolean; stop(): boolean | void; pause(): void; valid(): boolean }>();
     const comparison = {
         keepBoth, live: true, held: false, players,
         retire() {
             comparison.live = false;
             for (const player of players) player.stop();
+        },
+        handoff() {
+            // Stop the owner before notifying React. The prepared successor stays muted.
+            let stopped = true;
+            for (const player of players) {
+                if (player.outgoing && !player.outgoing()) continue;
+                if (player.stop() === false) stopped = false;
+            }
+            return stopped;
         },
         pause() {
             comparison.held = true;

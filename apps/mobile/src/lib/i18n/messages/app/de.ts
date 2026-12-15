@@ -443,6 +443,8 @@ export default {
   "bestCut.tryLimit": "Alle Clips unbearbeitet zu behalten würde 60 Sekunden überschreiten. Wähle weniger Clips.",
   "bestCut.notNow": "Nicht jetzt",
   "bestCut.kept": "Beibehalten",
+  "bestCut.checkPosition": "Pausenposition wird geprüft…",
+  "bestCut.silentStill": "Sehr kurze Clips erscheinen in dieser Vorschau als Standbilder ohne Ton.",
   "bestCut.tiny": "Ein Abschnitt ist für die kürzere Vorschau zu kurz. Behalte beide Anfänge und kürze sie später im Editor.",
   "bestCut.retryPreview": "Vorschau erneut versuchen",
   "bestCut.secondUnavailable": "Der zweite Anfang konnte nicht angezeigt werden. Beide Anfänge sind ausgewählt. Versuche die Vorschau erneut, um den zweiten Anfang auszuwählen.",

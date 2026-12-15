@@ -3,9 +3,9 @@ import { rawText } from '../../lib/i18n/translate';
 import { useEditorFrame, type FrameStore } from './editorFrameStore';
 import { t } from '../../lib/i18n';
 import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
 import type { Clip, Media } from '../../lib/nativeEditorModel';
@@ -77,12 +77,80 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
         source.uri }} onLoad={event => onDimensions(event.source)} contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
                 style={StyleSheet.absoluteFill} /></EditorTransformLayer>;
     }
+    if (onPreviewReady && frameStore.comparison.keepBoth && clip.len <= 3) {
+        return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
+            <ComparisonStill key={JSON.stringify([key,clip.id,clip.in,clip.start,clip.len,fps])}
+                uri={source.uri} clip={clip} fps={fps} store={frameStore} standby={standby}
+                fit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
+                dimensions={onDimensions} ready={onPreviewReady} fail={onPreviewError} />
+        </EditorTransformLayer>;
+    }
     return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
         <EditorVideo standby={standby} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>
         {videoFailure === key ? <View accessibilityLabel={t('editor.mediapreviewunavailable')} style={styles.center}>
             <Text style={styles.problem}>{t('editor.previewunavailable')}</Text></View> : null}</>;
+}
+
+// Never show the moving surface for a tiny shot. A first-frame event alone has no timestamp.
+function ComparisonStill({uri,clip,fps,store,standby,fit,dimensions,ready,fail}: {
+    uri: string; clip: Clip; fps: number; store: FrameStore; standby?: boolean;
+    fit: 'contain' | 'cover'; dimensions(size: {width:number;height:number}): void;
+    ready(value:boolean): void; fail?: () => void;
+}) {
+    const player = useVideoPlayer(uri, next => { next.muted = true; next.volume = 0; });
+    const [image,setImage] = useState<VideoThumbnail | null>(null);
+    const [decoded,setDecoded] = useState(false);
+    const [invalid,setInvalid] = useState(false);
+    const latest = useRef({ready,fail});
+    useLayoutEffect(() => { latest.current = {ready,fail}; });
+    const target = editorSourceTimeSeconds(clip,clip.start,fps);
+    const frameEnd = target + editorPlaybackRate(clip,clip.start) / fps;
+    useLayoutEffect(() => {
+        let live = true, requested = false;
+        let held: VideoThumbnail | undefined;
+        const decode = async () => {
+            if (!live || requested || !store.comparison.live) return;
+            requested = true;
+            try {
+                player.muted = true;
+                player.volume = 0;
+                player.pause();
+                // Android estimates the nearest time and can return the request itself.
+                if (Platform.OS !== 'ios') { setInvalid(true); return; }
+                const frames = await player.generateThumbnailsAsync(target, {maxWidth:768,maxHeight:768});
+                try {
+                    if (!live || !store.comparison.live) return;
+                    const first = frames[0];
+                    if (!first || !Number.isFinite(first.actualTime) ||
+                        !(first.actualTime >= target && first.actualTime < frameEnd) ||
+                        !Number.isFinite(first.width) || !Number.isFinite(first.height) ||
+                        first.width <= 0 || first.height <= 0) { setInvalid(true); return; }
+                    dimensions(first);
+                    held = first;
+                    setImage(first);
+                } finally { frames.forEach(frame => { if (frame !== held) frame.release(); }); }
+            } catch { if (live && store.comparison.live) setInvalid(true); }
+        };
+        const status = (value: string) => {
+            if (!live || !store.comparison.live) return;
+            if (value === 'readyToPlay') void decode();
+            if (value === 'error') setInvalid(true);
+        };
+        const listener = player.addListener('statusChange', event => status(event.status));
+        status(player.status);
+        return () => { live = false; listener.remove(); held?.release(); };
+    }, [player, store, target, frameEnd, dimensions]);
+    useLayoutEffect(() => {
+        if (standby || !store.comparison.live) return;
+        latest.current.ready(decoded && !invalid);
+        if (invalid) latest.current.fail?.();
+    }, [standby, store, decoded, invalid]);
+    return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#000'}]}>
+        {image && !invalid && <Image source={image} style={StyleSheet.absoluteFill} contentFit={fit}
+            transition={0} onLoad={() => setDecoded(true)} onError={() => setInvalid(true)} />}
+    </View>;
 }
 
 function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
@@ -119,6 +187,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         if (player.status === 'readyToPlay') void decodeDimensions();
         return () => { active = false; loaded.remove(); ready.remove(); };
     }, [player, onDimensions]);
+    const [covered, setCovered] = useState(false);
     const previousClip = useRef(clip.id);
     const displayed = useRef(false);
     const refresh = useRef(() => {});
@@ -157,14 +226,20 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             clearInterval(boundary);
             clearInterval(timer);
             silence();
-            try { player.pause(); } catch { /* the failed surface is removed */ }
+            try {
+                player.pause();
+                return !player.playing && player.muted && player.volume === 0;
+            } catch { return false; }
         };
         const gain = editorClipGain(clip, clip.start);
         const outputEnabled = () => !player.muted && player.volume > 0;
-        const startPlayback = () => {
+        const startPlayback = (expected = target) => {
             // On iOS even assigning the current positive rate starts AVPlayer.
             // Only promote a visible player, with playback requested and its seek proven.
             if (!permitted()) return;
+            const position = player.currentTime;
+            if (!Number.isFinite(position) || position < target - .004 || position >= end ||
+                Math.abs(position - expected) > .004) throw Error('Unverified comparison position');
             player.volume = gain;
             if (!permitted()) return;
             player.muted = false;
@@ -183,7 +258,8 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         if (!Number.isFinite(sample)) { reject(); return; }
                         if (sample >= end) {
                             ended = true;
-                            stop();
+                            if (!stop()) { reject(); return; }
+                            setCovered(true);
                         }
                     } catch { reject(); }
                 }, 16);
@@ -205,11 +281,12 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         const valid = () => {
             if (!owns()) return true;
             if (failed || checking) return false;
-            if (ended) return session.keepBoth;
-            if (pausedAt === undefined && !started) return true;
+            if (ended) return false;
+            if (pausedAt === undefined && !started && !complete) return true;
             try {
                 const now = player.currentTime;
-                if (now >= target - .004 && now < end &&
+                if (Number.isFinite(now) && now >= target - .004 && now < end &&
+                    (started || pausedAt !== undefined || Math.abs(now - target) <= .004) &&
                     (pausedAt === undefined || (!player.playing && Math.abs(now - pausedAt) <= .004))) return true;
             } catch { /* reject a lost player */ }
             reject();
@@ -218,12 +295,10 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         const pause = () => {
             if (!owns() || failed || checking) return;
             if (ended) {
-                if (session.keepBoth) latest.current.onPreviewReady?.(true);
-                else reject();
+                reject();
                 return;
             }
-            silence();
-            if (!started) return;
+            if (!started) { silence(); return; }
             checking = true;
             clearInterval(boundary);
             clearInterval(timer);
@@ -231,8 +306,13 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             deadline = 0;
             latest.current.onPreviewReady?.(false);
             try {
-                player.pause();
                 pausedAt = player.currentTime;
+                silence();
+                if (!Number.isFinite(pausedAt) || pausedAt < target - .004 || pausedAt >= end) { reject(); return; }
+                player.pause();
+                const stopped = player.currentTime;
+                if (!Number.isFinite(stopped) || Math.abs(stopped - pausedAt) > .004 ||
+                    stopped < target - .004 || stopped >= end) { reject(); return; }
                 started = false;
                 verify = setTimeout(() => {
                     checking = false;
@@ -241,7 +321,14 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 }, 40);
             } catch { reject(); }
         };
-        const control = { stop, pause, valid };
+        const control = {
+            stop: () => {
+                // Ignore synchronous native status callbacks during handoff.
+                ended = true;
+                return stop();
+            },
+            pause, valid, outgoing: owns,
+        };
         const tick = () => {
             if (!active || (comparison && (!session.live || ended))) return;
             if (!comparison) { onFailure(status === 'error'); return; }
@@ -255,12 +342,11 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 if (!run && started) { pause(); return; }
                 if (pausedAt !== undefined) {
                     if (!valid()) return;
-                    if (complete && run) pausedAt = undefined;
-                }
-                if (clip.len <= 3 && session.keepBoth) {
-                    // Keep the original timeline. Hold this frame silently instead of overrunning it.
-                    if (displayed.current && status === 'readyToPlay') ready?.(true);
-                    return;
+                    if (complete && run && status === 'readyToPlay') {
+                        startPlayback(pausedAt);
+                        pausedAt = undefined;
+                        started = true;
+                    }
                 }
                 if (join && !complete && !run) {
                     if (deadline) player.pause();
@@ -286,7 +372,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         progressFrom = sample;
                         pausedAt = undefined;
                         started = true;
-                        startPlayback();
+                        startPlayback(sample);
                         return;
                     }
                     if (!started) {
@@ -304,15 +390,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         if (!run) return;
                         if (!outputEnabled()) { reject(); return; }
                         if (sample <= progressFrom + .004) return;
-                        if (sample >= end) {
-                            if (!session.keepBoth) { reject(); return; }
-                            // Delayed observation can miss an entire short shot. Silence it
-                            // immediately and let Both finish its original frame interval.
-                            ended = true;
-                            stop();
-                            if (owns()) ready?.(true);
-                            return;
-                        }
+                        if (sample >= end) { reject(); return; }
                         if (standby !== undefined) {
                             const offset = Math.floor((sample - target) * fps / rate);
                             if (offset && permitted() && frameStore.get() === clip.start) frameStore.set(clip.start + offset);
@@ -326,7 +404,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     if (!outputEnabled()) { reject(); return; }
                     started = true;
                 } else {
-                    player.pause();
+                    if (pausedAt === undefined) player.pause();
                     started = false;
                 }
                 if (active && session.live) ready?.(loaded);
@@ -361,6 +439,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
     }, [clip, fps, frame, player, playing, comparison]);
 
+    if (comparison && covered) return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#000'}]} />;
     return <VideoView onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : undefined} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;
 }

@@ -449,6 +449,8 @@ export default {
   "bestCut.tryLimit": "Garder tous les clips sans montage dépasserait 60 secondes. Choisissez moins de clips.",
   "bestCut.notNow": "Pas maintenant",
   "bestCut.kept": "Conservé",
+  "bestCut.checkPosition": "Vérification de la position de pause…",
+  "bestCut.silentStill": "Les clips très courts apparaissent sous forme d’images fixes sans son dans cet aperçu.",
   "bestCut.tiny": "Un passage est trop court pour prévisualiser la version courte. Gardez les deux débuts et coupez plus tard dans l’éditeur.",
   "bestCut.retryPreview": "Réessayer l’aperçu",
   "bestCut.secondUnavailable": "Aperçu du second début indisponible. Les deux débuts sont sélectionnés. Réessayez l’aperçu pour choisir le second début.",

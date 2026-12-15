@@ -305,11 +305,11 @@ test('failed Pause at a join retires playback and cannot resume muted',async()=>
     } finally {mockQueue.length=0; jest.useRealTimers();}
 });
 
-test.each(['stopped','drift','running','closed'])('comparison holds a verified pause or retires: %s',async mode=>{
+test.each(['stopped','drift','jump','running','closed'])('comparison holds a verified pause or retires: %s',async mode=>{
     jest.useFakeTimers();
     const player={...mockPlayer,playing:false,currentTime:0,play:jest.fn(),pause:jest.fn()};
     player.play.mockImplementation(()=>{player.playing=true;});
-    player.pause.mockImplementation(()=>{if(mode!=='running') player.playing=false;});
+    player.pause.mockImplementation(()=>{if(mode!=='running') player.playing=false; if(mode==='jump' && player.currentTime===.25) player.currentTime+=.2;});
     mockQueue.push(player);
     const store=createFrameStore(), ready=jest.fn(), fail=jest.fn();
     try {
@@ -337,12 +337,15 @@ test.each(['stopped','drift','running','closed'])('comparison holds a verified p
 });
 
 test('Both holds a three-frame shot silently without failing or changing the edit',async()=>{
+    expect(require('react-native').Platform.OS).toBe('ios');
+    mockDecode.mockResolvedValue([{...thumbnail(),actualTime:0}]);
     const store=createFrameStore(0,true), view=preview(), ready=jest.fn(), fail=jest.fn();
     const player={...mockPlayer,currentTime:0,play:jest.fn(),pause:jest.fn()};
     mockQueue.push(player);
     await act(async()=>root.render(<EditorMediaPreview {...view.props} playing frameStore={store}
         clip={{...view.props.clip,len:3}} onPreviewReady={ready} onPreviewError={fail}/>));
-    await act(async()=>mockFrame());
+    expect(ready).not.toHaveBeenCalledWith(true);
+    await act(async()=>mockLoad({source:{width:108,height:192}}));
     expect(ready).toHaveBeenLastCalledWith(true);
     expect(player.play).not.toHaveBeenCalled();
     expect(player).toMatchObject({muted:true,volume:0});
@@ -362,8 +365,35 @@ test.each([4,5,6])('Both silences an overrun of a %i-frame join on the first sam
         player.currentTime=2.21;
         await act(async()=>jest.advanceTimersByTimeAsync(16));
         expect(player).toMatchObject({muted:true,volume:0});
-        expect(ready).toHaveBeenLastCalledWith(true);
-        expect(fail).not.toHaveBeenCalled();
+        expect(ready).toHaveBeenLastCalledWith(false);
+        expect(fail).toHaveBeenCalledTimes(1);
         expect(store.get()).toBe(60);
     } finally {mockQueue.length=0; jest.useRealTimers();}
+});
+
+test.each([0, .5, 1, NaN])('first output rechecks the paused target at %s', async sample=>{
+    const view=preview(), ready=jest.fn(), fail=jest.fn();
+    const player={...mockPlayer,currentTime:0,play:jest.fn(),pause:jest.fn()};
+    const rate=jest.fn();
+    Object.defineProperty(player,'playbackRate',{set:rate});
+    mockQueue.push(player);
+    const render=(playing:boolean)=>root.render(<EditorMediaPreview {...view.props} playing={playing}
+        onPreviewReady={ready} onPreviewError={fail}/>);
+    await act(async()=>render(false));
+    await act(async()=>mockFrame());
+    player.currentTime=sample;
+    await act(async()=>render(true));
+    expect(rate).toHaveBeenCalledTimes(sample===0?1:0);
+    expect(player.play).toHaveBeenCalledTimes(sample===0?1:0);
+    if(sample!==0) expect(player).toMatchObject({muted:true,volume:0});
+});
+
+test('a previous thumbnail cannot qualify a two-frame shot',async()=>{
+    const view=preview(), ready=jest.fn(), fail=jest.fn(), old=thumbnail();
+    mockDecode.mockResolvedValue([{...old,actualTime:0}]);
+    await act(async()=>root.render(<EditorMediaPreview {...view.props} playing frameStore={createFrameStore(0,true)}
+        clip={{...view.props.clip,in:60,len:2}} onPreviewReady={ready} onPreviewError={fail}/>));
+    expect(ready).not.toHaveBeenCalledWith(true);
+    expect(fail).toHaveBeenCalledTimes(1);
+    expect(old.release).toHaveBeenCalledTimes(1);
 });
