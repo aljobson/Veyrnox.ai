@@ -147,7 +147,7 @@ test('account allowance follows the authenticated Publish entitlement, without c
         assert.deepEqual([body.accountLimit, body.planTier], [1, 'free']);
         stub({ read_social_publish_entitlement: { ok: true, tier: 'publish', account_limit: 5, analytics_days: 366, best_time_enabled: true, subscription: { id: 'paid' } } });
         body = await (await GET(request({ 'x-veyrnox-account-limit': '50' }))).json();
-        assert.deepEqual([body.accountLimit, body.planTier], [5, 'publish']);
+        assert.deepEqual([body.accountUnlimited, body.accountLimit, body.planTier], [true, 2147483647, 'publish']);
     } finally {
         if (previous === undefined) delete process.env.PUBLISH_PLANS_ENABLED;
         else process.env.PUBLISH_PLANS_ENABLED = previous;

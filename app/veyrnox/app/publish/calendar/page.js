@@ -107,6 +107,7 @@ function CalendarControls({today,client,planTier,brandRole}) {
             pageOwner.current={result:loaded,current};
             setResult(loaded);
             setStalePosts(new Set());
+            if(pendingUnconfirmed.current.size>0 && loaded.readOnly)return;
             if(pendingUnconfirmed.current.size>0){
                 const missing=[...pendingUnconfirmed.current].some(pid=>!loaded.posts.some(row=>row.id===pid));
                 if(missing && (status!=='' || network!=='' || !!loaded.next)){
@@ -256,10 +257,11 @@ function CalendarControls({today,client,planTier,brandRole}) {
         {message&&<p role="status" className="text-sm text-vx-accent">{message}</p>}
         {showPageRecovery&&<p id="calendar-recovery-alert" role="alert" className="text-sm text-vx-danger">{recoveryAlert}</p>}
         {loading?<p role="status" className="text-sm text-vx-fg-muted">{t("app.publish.calendar.loading")}</p>:<>
+            {!loading && result?.readOnly && <p role="status">{t('app.publish.calendar.readOnly')}</p>}
             {loadError&&<p role="alert" className="text-sm text-vx-danger">{loadError}</p>}
             {!loadError&&posts.length===0&&<p className="text-sm text-vx-fg-muted">{t("app.publish.calendar.empty")}</p>}
             {view==='list'?<div className="space-y-4">{range.days.filter(day=>groups.get(day).length).map(day=><section key={day} aria-label={dayLabel(day,locale)}>
-                <h3 className="font-bold mb-2">{dayLabel(day,locale)}</h3><ul className="space-y-2">{groups.get(day).map(post=><li key={post.id}><PostCard post={post} canWrite={['owner','manager','editor'].includes(brandRole)} needsRefresh={stalePosts.has(post)||client.isRowInvalidated(post)} onBegin={()=>begin(post)} onEnd={()=>{drag.current=null;}} onEdit={()=>open(post,'reschedule',localInput(post.scheduled_at))} onCancel={()=>open(post,'cancel')} onRestore={()=>open(post,'restore',restoreDefault(post))}/></li>)}</ul>
+                <h3 className="font-bold mb-2">{dayLabel(day,locale)}</h3><ul className="space-y-2">{groups.get(day).map(post=><li key={post.id}><PostCard post={post} canWrite={!result?.readOnly && ['owner','manager','editor'].includes(brandRole)} needsRefresh={stalePosts.has(post)||client.isRowInvalidated(post)} onBegin={()=>begin(post)} onEnd={()=>{drag.current=null;}} onEdit={()=>open(post,'reschedule',localInput(post.scheduled_at))} onCancel={()=>open(post,'cancel')} onRestore={()=>open(post,'restore',restoreDefault(post))}/></li>)}</ul>
             </section>)}</div>:<div className="relative overflow-x-auto rounded-xl border border-vx-border focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent" tabIndex={0} role="region" aria-label={t('app.publish.calendar.scroll',{view:locale==='en'?view:t(CALENDAR_VIEWS.find(option=>option.id===view).key)})}>
                 <table className="w-full min-w-[840px] table-fixed text-sm">
                     <caption className="sr-only">{t('app.publish.calendar.caption',{title})}</caption>
@@ -267,7 +269,7 @@ function CalendarControls({today,client,planTier,brandRole}) {
                     <tbody>{Array.from({length:range.days.length/7},(_,week)=><tr key={week}>{range.days.slice(week*7,week*7+7).map(day=><td key={day} className={`align-top border-t border-e border-vx-border p-2 ${day===currentDay?'bg-vx-accent/10':''}`}
                         onDragOver={e=>{if(e.dataTransfer.types.includes('application/x-veyrnox-post'))e.preventDefault();}} onDrop={e=>drop(e,day)} data-calendar-day={day}>
                         <div className="min-h-28"><h3 className="text-xs font-bold mb-2">{dayLabel(day,locale)}{day===currentDay&&<span className="sr-only">{t("app.publish.calendar.todaySuffix")}</span>}</h3>
-                        <ul className="space-y-2">{groups.get(day).map(post=><li key={post.id}><PostCard post={post} canWrite={['owner','manager','editor'].includes(brandRole)} needsRefresh={stalePosts.has(post)||client.isRowInvalidated(post)} onBegin={()=>begin(post)} onEnd={()=>{drag.current=null;}} onEdit={()=>open(post,'reschedule',localInput(post.scheduled_at))} onCancel={()=>open(post,'cancel')} onRestore={()=>open(post,'restore',restoreDefault(post))}/></li>)}</ul></div>
+                        <ul className="space-y-2">{groups.get(day).map(post=><li key={post.id}><PostCard post={post} canWrite={!result?.readOnly && ['owner','manager','editor'].includes(brandRole)} needsRefresh={stalePosts.has(post)||client.isRowInvalidated(post)} onBegin={()=>begin(post)} onEnd={()=>{drag.current=null;}} onEdit={()=>open(post,'reschedule',localInput(post.scheduled_at))} onCancel={()=>open(post,'cancel')} onRestore={()=>open(post,'restore',restoreDefault(post))}/></li>)}</ul></div>
                     </td>)}</tr>)}</tbody>
                 </table>
             </div>}

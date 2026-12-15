@@ -1,3 +1,5 @@
+import Image from 'next/image';
+import { modelPreview } from '../_lib/modelPreviews.js';
 import Link from 'next/link';
 import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
@@ -31,6 +33,14 @@ export async function generateMetadata() {
   };
 }
 
+function Example({ model, label }) {
+  const { poster, video } = modelPreview(model);
+  const className = 'w-20 h-16 sm:w-28 sm:h-20 shrink-0 rounded-lg object-cover';
+  return video
+    ? <video aria-label={label} className={className} muted playsInline controls preload="none" poster={poster} src={video} />
+    : <Image alt={label} className={className} width={112} height={80} unoptimized src={poster} />;
+}
+
 export default async function ModelsIndex() {
   const { locale, t } = await getT();
   const models = await listModels();
@@ -56,8 +66,9 @@ export default async function ModelsIndex() {
               </div>
               <ul className="mt-2 font-vx-mono text-[14px] vx-num">
                 {g.rows.map((m) => (
-                  <li key={m.id}>
-                    <Link href={localizedHref(locale, `/models/${encodeURIComponent(m.id)}`)} className="group block py-2 text-vx-fg-body hover:text-vx-fg">
+                  <li key={m.id} className="flex items-center gap-3 py-1">
+                    <Example model={m} label={`${t('home.ledger.example')} · ${m.title}`} />
+                    <Link href={localizedHref(locale, `/models/${encodeURIComponent(m.id)}`)} className="group block min-w-0 flex-1 py-2 text-vx-fg-body hover:text-vx-fg">
                       <span className="flex items-baseline gap-2">
                         <span className="min-w-0 truncate group-hover:underline underline-offset-4">{m.title}</span>
                         {m.gated && <PremiumTag className="shrink-0" />}

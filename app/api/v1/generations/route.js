@@ -56,6 +56,7 @@ import { templateClipProviderPrompt } from '../../../../lib/templateClipPrompt.m
 import { tieredCredits } from '../../../../lib/resolutionTiers.js';
 // Constrain idempotency keys to a safe printable range, shared with job lookup.
 import { IDEMPOTENCY_RE } from '../../../../lib/validate.js';
+import { pricedDuration } from '../../../../lib/veoLiteDuration.js';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
 import { loadCrunTemplateGeneration, crunTemplateProviderInputs } from '../../../../lib/crunTemplateGeneration.js';
 
@@ -148,6 +149,8 @@ export async function POST(req) {
     const confirmedCredits = body && body.confirmed_credits;
     const requestedMaxCharge = body?.max_charge_credits;
     const maxCharge = maxChargeEnabled(process.env) ? requestedMaxCharge : undefined;
+    const seconds = pricedDuration(modelId, body?.inputs?.duration_seconds);
+    if (seconds !== body?.inputs?.duration_seconds) body.inputs.duration_seconds = seconds;
     let inputs = body && body.inputs;
     if (typeof modelId !== 'string' || !MODEL_ID_RE.test(modelId)) return NextResponse.json({ error: 'model_id_required' }, { status: 400 });
     if (MUSIC_ONLY_MODEL_IDS.has(modelId)) {

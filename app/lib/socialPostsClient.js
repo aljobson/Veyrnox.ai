@@ -9,7 +9,7 @@
 import { gatewayFetch } from '../veyrnox/_lib/gateway.js';
 
 /** Lists the caller's scheduled/published posts, newest first. */
-export async function listSocialPosts({ beforeCreatedAt, beforeId, limit } = {}) {
+export async function listSocialPosts({ beforeCreatedAt, beforeId, limit, brandSnapshot } = {}) {
     const params = new URLSearchParams();
     if (limit) params.set('limit', String(limit));
     if (beforeCreatedAt && beforeId) {
@@ -17,7 +17,7 @@ export async function listSocialPosts({ beforeCreatedAt, beforeId, limit } = {})
         params.set('before_id', beforeId);
     }
     const qs = params.toString();
-    return gatewayFetch(`/social/posts${qs ? `?${qs}` : ''}`);
+    return gatewayFetch(`/social/posts${qs ? `?${qs}` : ''}`, {}, false, brandSnapshot);
 }
 
 /**

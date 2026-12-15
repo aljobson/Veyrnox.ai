@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as modelIds from '../lib/publicModelIds.js';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as React from 'react';
@@ -35,7 +36,7 @@ function component(path, name, { mocks = {}, refs } = {}) {
     useEffect(fn, deps) { const i = at++; if (moved(slots[i]?.deps, deps)) { slots[i] = { deps }; effects.push(fn); } },
   };
   const loaded = { exports: {} };
-  const own = { react, '../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) }, '../Button': { Button }, './FilmFields': { FilmField }, './FilmPromptOutput': { FilmPromptOutput }, '../film/FilmCanvas': { FilmCanvas }, 'next/link': { __esModule: true, default: 'a' }, '../../_lib/canvasWorkspace': canvasWorkspace, '../../_lib/filmCanvas': filmCanvas, ...mocks };
+  const own = { '../../../../lib/publicModelIds.js': modelIds, react, '../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) }, '../Button': { Button }, './FilmFields': { FilmField }, './FilmPromptOutput': { FilmPromptOutput }, '../film/FilmCanvas': { FilmCanvas }, 'next/link': { __esModule: true, default: 'a' }, '../../_lib/canvasWorkspace': canvasWorkspace, '../../_lib/filmCanvas': filmCanvas, ...mocks };
   new Function('require', 'module', 'exports', code)(id => own[id] ?? require(id), loaded, loaded.exports);
   return {
     render(props) {
@@ -130,6 +131,11 @@ test('Create receives the length as a number', () => {
   all(tree, node => node.props['data-testid'] === 'film-open-in-studio')[0].props.onClick();
   assert.deepEqual(drafts, [{ prompt: 'A lighthouse', model: 'video-a', aspect: '16:9', durationSeconds: 10 }]);
   assert.deepEqual(opened, ['/app/create?model=video-a']);
+  const image = { id: 'nano-banana-pro-grsai', kind: 'image', aspects: ['16:9'] };
+  const canvas = view.render({ title: 'Image', prompt: 'A lighthouse', access: 'Studio', modelId: image.id, models: [image], live: true, aspect: '16:9', onCanvas: true });
+  all(canvas, node => node.props['data-testid'] === 'film-open-in-studio')[0].props.onClick();
+  assert.equal(opened.at(-1), '/app/create?model=nano-banana-pro-a2');
+  assert.equal(modelIds.internalModelId(new URL(opened.at(-1), 'https://local.test').searchParams.get('model')), drafts.at(-1).model);
 });
 
 test('on Canvas an unsupported length or shape names models that work, in every language', async () => {
@@ -152,7 +158,7 @@ test('the note names models that start from words alone, and one that needs a pi
     assert.match(await output('en', { ...without, duration: '10', onCanvas: true }), /needs-picture-one, needs-picture-two/);
   }
   const real = await output('en', { modelId: 'not-long-enough', models: [{ ...video, id: 'not-long-enough', durations: [5] }, ...models], duration: '10', onCanvas: true });
-  const named = models.filter(model => model.kind === 'video' && real.includes(model.id) && !models.some(other => other.id !== model.id && other.id.includes(model.id) && real.includes(other.id)));
+  const named = models.filter(model => model.kind === 'video' && real.includes(modelIds.publicModelId(model.id)) && !models.some(other => other.id !== model.id && other.id.includes(model.id) && real.includes(modelIds.publicModelId(other.id))));
   assert.ok(named.length && named.every(model => !model.media?.image?.required), named.map(model => model.id).join());
 });
 

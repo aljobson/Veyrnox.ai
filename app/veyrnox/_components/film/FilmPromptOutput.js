@@ -1,4 +1,5 @@
 'use client';
+import { publicModelId } from '../../../../lib/publicModelIds.js';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 
 import { useI18n } from '../../../../components/I18nProvider';
@@ -23,11 +24,11 @@ export function FilmPromptOutput({ title, prompt, modelId, access, models, live,
   // Like the default model, they start from words alone. One that needs a picture first is named only when there is no other.
   const fits=onCanvas&&model?eligibleFilmModels(models,model.kind).filter(m=>(!seconds||m.durations?.includes(seconds))&&filmAspectCompatible(m,aspect)):[];
   const fromWords=fits.filter(canStartFromPrompt);
-  const others=(fromWords.length?fromWords:fits).slice(0,3).map(m=>m.id).join(', ');
+  const others=(fromWords.length?fromWords:fits).slice(0,3).map(m=>publicModelId(m.id)).join(', ');
   const open=()=>{
     if(!canOpen)return;
     if(!writeStudioDraft(window.sessionStorage,{prompt,model:modelId,aspect,durationSeconds:seconds})){setNotice(t("app.film.output.saveFailed"));return;}
-    router.push(`/app/create?model=${encodeURIComponent(modelId)}`);
+    router.push(`/app/create?model=${encodeURIComponent(publicModelId(modelId))}`);
   };
   const copy=async()=>{try{await navigator.clipboard.writeText(prompt);setNotice(t("app.film.output.copied"));}catch{setNotice(t("app.film.output.copyHelp"));}};
   return <section className="space-y-3 rounded-xl border border-vx-border p-4"><h3 className="text-sm font-bold">{title}</h3>
