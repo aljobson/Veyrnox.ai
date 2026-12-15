@@ -79,7 +79,7 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
     }
     if (onPreviewReady && frameStore.comparison.keepBoth && clip.len <= 3) {
         return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
-            <ComparisonStill key={JSON.stringify([key,clip.id,clip.in,clip.start,clip.len,fps])}
+            <ComparisonStill key={JSON.stringify([key,clip.id,clip.in,clip.start,clip.len,fps,clip.rate,clip.freezeFrame,clip.reverse,clip.speedCurve])}
                 uri={source.uri} clip={clip} fps={fps} store={frameStore} standby={standby}
                 fit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
                 dimensions={onDimensions} ready={onPreviewReady} fail={onPreviewError} />
@@ -106,7 +106,13 @@ function ComparisonStill({uri,clip,fps,store,standby,fit,dimensions,ready,fail}:
     const latest = useRef({ready,fail});
     useLayoutEffect(() => { latest.current = {ready,fail}; });
     const target = editorSourceTimeSeconds(clip,clip.start,fps);
-    const frameEnd = target + editorPlaybackRate(clip,clip.start) / fps;
+    const sourceStart = clip.in ?? 0;
+    const rate = editorPlaybackRate(clip,clip.start);
+    // Adding two rounded seconds can admit the exact first frame of the next shot.
+    const frameEnd = (sourceStart + rate) / fps;
+    const known = Number.isSafeInteger(sourceStart) && sourceStart >= 0 && !clip.reverse &&
+        clip.freezeFrame === undefined && !clip.speedCurve?.length && Number.isFinite(frameEnd) &&
+        rate === (clip.rate ?? 1) && frameEnd > target;
     useLayoutEffect(() => {
         let live = true, requested = false;
         let held: VideoThumbnail | undefined;
@@ -118,7 +124,7 @@ function ComparisonStill({uri,clip,fps,store,standby,fit,dimensions,ready,fail}:
                 player.volume = 0;
                 player.pause();
                 // Android estimates the nearest time and can return the request itself.
-                if (Platform.OS !== 'ios') { setInvalid(true); return; }
+                if (!known || Platform.OS !== 'ios') { setInvalid(true); return; }
                 const frames = await player.generateThumbnailsAsync(target, {maxWidth:768,maxHeight:768});
                 try {
                     if (!live || !store.comparison.live) return;
@@ -141,7 +147,7 @@ function ComparisonStill({uri,clip,fps,store,standby,fit,dimensions,ready,fail}:
         const listener = player.addListener('statusChange', event => status(event.status));
         status(player.status);
         return () => { live = false; listener.remove(); held?.release(); };
-    }, [player, store, target, frameEnd, dimensions]);
+    }, [player, store, target, frameEnd, known, dimensions]);
     useLayoutEffect(() => {
         if (standby || !store.comparison.live) return;
         latest.current.ready(decoded && !invalid);
@@ -214,6 +220,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         let checking = false;
         let ended = false;
         let pausedAt: number | undefined;
+        let startedAt = 0;
         let progressFrom = target;
         let landed = false, started = false, complete = false;
         let deadline = 0, timer: ReturnType<typeof setInterval> | undefined;
@@ -245,6 +252,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             player.muted = false;
             if (!outputEnabled()) throw Error('Comparison audio unavailable');
             if (!permitted()) return;
+            startedAt = performance.now();
             player.playbackRate = rate;
             if (!permitted()) return;
             player.play();
@@ -390,7 +398,19 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         if (!run) return;
                         if (!outputEnabled()) { reject(); return; }
                         if (sample <= progressFrom + .004) return;
-                        if (sample >= end) { reject(); return; }
+                        if (sample >= end) {
+                            const elapsed = (performance.now() - startedAt) / 1000;
+                            const duration = (end - progressFrom) / rate;
+                            // A clock jump alone cannot establish a fully elapsed shot.
+                            if (clip.len < 4 || clip.len > 6 || !permitted() ||
+                                elapsed + 1e-9 < duration || sample > progressFrom + (elapsed + .004) * rate ||
+                                !session.finishedJoin) { reject(); return; }
+                            ended = true;
+                            if (!stop()) { reject(); return; }
+                            setCovered(true);
+                            if (!session.finishedJoin(clip.id)) reject();
+                            return;
+                        }
                         if (standby !== undefined) {
                             const offset = Math.floor((sample - target) * fps / rate);
                             if (offset && permitted() && frameStore.get() === clip.start) frameStore.set(clip.start + offset);

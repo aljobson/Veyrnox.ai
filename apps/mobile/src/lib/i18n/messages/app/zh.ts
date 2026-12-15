@@ -436,6 +436,8 @@ export default {
   "bestCut.tryLimit": "保留所有未编辑片段会超过 60 秒。请选择更少片段。",
   "bestCut.notNow": "暂不",
   "bestCut.kept": "保留",
+  "bestCut.stillLoading": "仍在加载预览…",
+  "bestCut.pauseFailed": "无法确认暂停位置。请重试预览。",
   "bestCut.checkPosition": "正在检查暂停位置…",
   "bestCut.silentStill": "在此预览中，极短的片段会显示为无声静止画面。",
   "bestCut.tiny": "片段过短，无法预览精简版。请保留两个开头，稍后在编辑器中修剪。",

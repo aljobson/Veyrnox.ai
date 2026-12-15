@@ -30,7 +30,10 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const { short, id } = version;
     const timeline = short ? shorter : both;
     const playable = shorter.video.length > 0 && shorter.video.every(clip => clip.len > 3);
-    const reason = !playable ? t('bestCut.tiny') : failure || (!ready ? t('editor.loadingmediapreview') : undefined);
+    const [clockRevision, setClockRevision] = useState(0);
+    const [slow, setSlow] = useState(false);
+    const freezeClock = useRef<(() => void) | null>(null);
+    const remainder = useRef(0);
     const [retired, setRetired] = useState(false);
     const current = useRef({ store, expected: both.video.find(c => c.start === 0)?.id, proof: undefined as string | undefined, id: 0, ready: false, failed: false, replay: false, live: true });
     useLayoutEffect(() => {
@@ -38,10 +41,12 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         guard.live = true;
         return () => { guard.live = false; };
     }, []);
-    const select = useCallback((next: boolean, replay = false) => {
+    const select = useCallback((next: boolean, replay = false, finished = false) => {
         const guard = current.current;
         if (!guard.live || guard.id !== id || (guard.failed && !replay)) return;
-        if (next && (!playable || failure || (!guard.ready && !(joining && replay)))) return;
+        if (next && (!playable || failure || (!guard.ready && !(joining && (replay || (finished && short)))))) return;
+        freezeClock.current?.();
+        remainder.current = 0;
         setJoining(false);
         guard.expected = (next ? shorter : both).video.find(c => c.start === 0)?.id;
         guard.proof = undefined;
@@ -65,6 +70,11 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         const guard = current.current;
         if (!guard.live || guard.id !== id) return;
         if (value && (guard.failed || !clipId || clipId !== guard.expected)) return;
+        if (!value && guard.ready) {
+            freezeClock.current?.();
+            // Loading and ready may be delivered in the same React batch.
+            setClockRevision(revision => revision + 1);
+        }
         guard.proof = value ? clipId : undefined;
         if (value && guard.replay) {
             guard.replay = false;
@@ -85,54 +95,86 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         readiness(false);
         setPlaying(false);
         setFallback(short);
-        setFailure(short ? t('bestCut.secondUnavailable') : t('editor.previewunavailable'));
+        setFailure(store.comparison.held ? t('bestCut.pauseFailed') :
+            short ? t('bestCut.secondUnavailable') : t('editor.previewunavailable'));
         if (short) select(false);
     }, [id, readiness, select, short, store]);
     useAnnouncement(failure, { everywhere: true });
     // One deadline per selection or join, including missing media and missing first frames.
     const [cut, setCut] = useState(0);
     const checking = store.comparison.held && !ready && !retired;
+    const loading = slow ? t('bestCut.stillLoading') : t('editor.loadingmediapreview');
+    const reason = !playable ? t('bestCut.tiny') : checking ? t('bestCut.checkPosition') :
+        failure || (!ready ? loading : undefined);
     useEffect(() => {
+        setSlow(false);
         if (ready || retired) return;
+        const notice = setTimeout(() => setSlow(true), 1500);
         const timer = setTimeout(() => {
             if (current.current.id === id && !current.current.ready && store.comparison.live) fail();
         }, 3000);
-        return () => clearTimeout(timer);
+        return () => { clearTimeout(notice); clearTimeout(timer); };
     }, [ready, retired, id, cut, store, fail]);
+    const advance = useCallback((boundary: number) => {
+        if (!current.current.live || !store.comparison.live || store.comparison.held || id !== current.current.id) return;
+        const guard = current.current;
+        freezeClock.current?.();
+        remainder.current = 0;
+        if (boundary >= framesIn(timeline)) { select(short, false, true); return; }
+        const incoming = timeline.video.find(clip => clip.start === boundary);
+        if (!incoming) { fail(); return; }
+        guard.expected = incoming.id;
+        readiness(false);
+        if (!store.comparison.handoff()) { fail(); return; }
+        if (!store.comparison.live) return;
+        setJoining(true);
+        setCut(value => value + 1);
+        store.set(boundary);
+    }, [store, id, timeline, select, short, fail, readiness]);
+    useLayoutEffect(() => {
+        if (!playing || !joining || ready) return;
+        // A short join can run in full before JS gets its first progress sample.
+        // Advance only from that player, without granting Apply or skipping its successor.
+        store.comparison.finishedJoin = clipId => {
+            const guard = current.current;
+            const clip = timeline.video.find(item => item.id === clipId);
+            if (!clip || guard.expected !== clipId || guard.id !== id || !guard.live ||
+                guard.failed || store.comparison.held || !store.comparison.live) return false;
+            advance(clip.start + clip.len);
+            return true;
+        };
+        return () => { store.comparison.finishedJoin = null; };
+    }, [playing, joining, ready, store, timeline, id, advance, cut]);
     useLayoutEffect(() => {
         if (!playing || !ready) return;
         const origin = store.get();
-        const epoch = performance.now();
+        const epoch = performance.now() - remainder.current;
         const end = framesIn(timeline);
         const boundary = timeline.video.reduce((at, clip) =>
             clip.start > origin ? Math.min(clip.start, at) : at, end);
         const period = 1000 / timeline.fps;
         let timer: ReturnType<typeof setTimeout>;
         let live = true;
+        // Preserve sub-frame active time, even when React commits a hold after the last tick.
+        const freeze = () => {
+            if (!live) return;
+            live = false;
+            clearTimeout(timer);
+            remainder.current = Math.max(0, performance.now() - epoch - (store.get() - origin) * period);
+        };
+        freezeClock.current = freeze;
         const tick = () => {
             const guard = current.current;
             if (!live || !guard.live || !guard.ready || !store.comparison.live || store.comparison.held || id !== guard.id) return;
             const elapsed = performance.now() - epoch;
             const next = Math.min(boundary, origin + Math.floor(elapsed * timeline.fps / 1000));
-            if (next >= end) { select(short); return; }
-            if (next === boundary) {
-                const incoming = timeline.video.find(clip => clip.start === boundary);
-                if (!incoming) { fail(); return; }
-                guard.expected = incoming.id;
-                readiness(false);
-                if (!store.comparison.handoff()) { fail(); return; }
-                if (!store.comparison.live) return;
-                setJoining(true);
-                setCut(value => value + 1);
-                store.set(boundary);
-                return;
-            }
+            if (next === boundary) { advance(boundary); return; }
             if (next > store.get()) store.set(next);
             timer = setTimeout(tick, Math.max(1, Math.ceil((next - origin + 1) * period - elapsed)));
         };
-        timer = setTimeout(tick, Math.ceil(period));
-        return () => { live = false; clearTimeout(timer); };
-    }, [timeline, playing, ready, id, store, readiness, select, short, cut, fail]);
+        timer = setTimeout(tick, Math.max(1, Math.ceil(period - remainder.current)));
+        return () => { freeze(); freezeClock.current = null; };
+    }, [timeline, playing, ready, id, store, advance, cut, clockRevision]);
     const close = () => {
         const guard = current.current;
         if (!guard.live) return;
@@ -161,11 +203,12 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
                 </BestCutCanvas>
             </View>
             {checking ? <Text accessibilityLiveRegion="polite">{t('bestCut.checkPosition')}</Text> : !ready && !joining && (!failure || fallback)
-                ? <Text variant="caption" accessibilityLiveRegion={playing ? 'none' : 'polite'}>{t('editor.loadingmediapreview')}</Text>
+                ? <Text variant="caption" accessibilityLiveRegion={playing ? 'none' : 'polite'}>{loading}</Text>
                 : <PreviewPosition store={store} fps={timeline.fps} total={framesIn(timeline)} />}
             <Button variant="secondary" disabled={!ready && !joining} label={playing ? t('editor.pause') : t('editor.play')} onPress={() => {
                 if (!store.comparison.live) return;
                 if (playing) {
+                    freezeClock.current?.();
                     const still = !short && ready && timeline.video.some(clip => clip.id === current.current.expected && clip.len <= 3);
                     if (!still) readiness(false);
                     store.comparison.pause();
@@ -175,7 +218,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
                 }
                 setPlaying(!playing);
             }} />
-            {!(failure && fallback && !ready) && <Button variant="tertiary" disabled={!ready && !joining && !failure} label={failure ? t('bestCut.retryPreview') : t('bestCut.replay')} onPress={() => select(short, true)} />}
+            <Button variant="tertiary" disabled={!ready && !joining && !failure} label={failure ? t('bestCut.retryPreview') : t('bestCut.replay')} onPress={() => select(short, true)} />
             <Button disabled={short && !ready} label={short ? t('bestCut.applySecond') : t('bestCut.applyBoth')} onPress={() => {
                 const guard = current.current;
                 if (!guard.live || guard.id !== id || (short && (!playable || !store.comparison.valid() || guard.proof !== guard.expected || !guard.ready || guard.failed))) return;

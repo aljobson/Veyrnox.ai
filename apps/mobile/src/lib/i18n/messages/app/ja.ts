@@ -436,6 +436,8 @@ export default {
   "bestCut.tryLimit": "すべてのクリップを未編集で残すと60秒を超えます。クリップを減らしてください。",
   "bestCut.notNow": "今はしない",
   "bestCut.kept": "残す部分",
+  "bestCut.stillLoading": "まだプレビューを読み込んでいます…",
+  "bestCut.pauseFailed": "一時停止位置を確認できませんでした。もう一度プレビューしてください。",
   "bestCut.checkPosition": "一時停止位置を確認中…",
   "bestCut.silentStill": "このプレビューでは、ごく短いクリップは音声のない静止画として表示されます。",
   "bestCut.tiny": "短すぎる区間があるため短縮版をプレビューできません。両方の冒頭を残し、後で編集画面でトリミングしてください。",

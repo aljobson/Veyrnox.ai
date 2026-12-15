@@ -7,6 +7,7 @@ export function createFrameStore(initial = 0, keepBoth = false) {
     // One lifetime for each opening choice. Revocation cannot wait for React cleanup.
     const players = new Set<{ outgoing?(): boolean; stop(): boolean | void; pause(): void; valid(): boolean }>();
     const comparison = {
+        finishedJoin: null as null | ((id: string) => boolean),
         keepBoth, live: true, held: false, players,
         retire() {
             comparison.live = false;

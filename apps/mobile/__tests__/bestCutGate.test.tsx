@@ -240,6 +240,7 @@ test.each(['both','shorter','close','error'])('opening preview waits for an expl
         await act(async () => late(true));
         expect(visible(t('bestCut.secondUnavailable'))).toBe(true);
         expect(visible(t('editor.loadingmediapreview'))).toBe(true);
+        expect(nodes(t('bestCut.retryPreview'))[0].props.accessibilityState.disabled).toBe(false);
         await act(async () => mockReady(true));
         expect(visible(t('editor.loadingmediapreview'))).toBe(false);
         expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
@@ -421,6 +422,10 @@ test('five percent delayed callbacks follow elapsed time and never count paused 
         now+=35;
         await act(async()=>jest.advanceTimersByTimeAsync(35));
         expect(mockStore.get()).toBe(32);
+        await act(async()=>{ mockReady(false); mockReady(true,'a'); });
+        now+=35;
+        await act(async()=>jest.advanceTimersByTimeAsync(35));
+        expect(mockStore.get()).toBe(33);
         clock.mockRestore();
     } finally {jest.useRealTimers();}
 });
@@ -439,5 +444,58 @@ test('a player that did not stop prevents promotion',async()=>{
         expect(mockStore.get()).toBeLessThan(6);
         expect(mockStore.comparison.live).toBe(false);
         expect(nodes(t('bestCut.retryPreview'))).toHaveLength(1);
+    } finally {jest.useRealTimers();}
+});
+
+test.each(['pause','loading'])('four 130 ms bursts preserve fractions across %s',async mode=>{
+    jest.useFakeTimers();
+    try {
+        const both=webSequenceV3();
+        both.video=[{...both.video[0],id:'a',start:0,len:120}];
+        await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+            first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        await act(async()=>jest.advanceTimersByTimeAsync(1600));
+        expect(visible(t('bestCut.stillLoading'))).toBe(true);
+        await act(async()=>mockReady(true,'a'));
+        await press(t('editor.play'));
+        for(let i=1;i<=4;i++){
+            await act(async()=>jest.advanceTimersByTimeAsync(130));
+            expect(mockStore.get()).toBe(Math.floor(3.9*i));
+            if(mode==='pause'){
+                await press(t('editor.pause'));
+                expect(nodes(t('bestCut.second'))[0].props.accessibilityHint).toBe(t('bestCut.checkPosition'));
+            } else await act(async()=>mockReady(false));
+            await act(async()=>jest.advanceTimersByTimeAsync(500));
+            await act(async()=>mockReady(true,'a'));
+            if(mode==='pause') await press(t('editor.play'));
+        }
+    } finally {jest.useRealTimers();}
+});
+
+test('late join completion stops before the next clip and cannot advance it twice',async()=>{
+    jest.useFakeTimers();
+    try {
+        const both=webSequenceV3(), base=both.video[0];
+        both.video=[{...base,id:'a',start:0,len:8},{...base,id:'b',start:8,len:4},{...base,id:'c',start:12,len:20}];
+        await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+            first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        await act(async()=>mockReady(true,'a'));
+        await press(t('editor.play'));
+        await act(async()=>jest.advanceTimersByTimeAsync(270));
+        const finish=mockStore.comparison.finishedJoin!;
+        expect(finish('a')).toBe(false);
+        const stop=jest.fn(()=>{expect(mockStore.get()).toBe(8);return true;});
+        mockStore.comparison.players.add({stop,pause:jest.fn(),valid:()=>true});
+        await act(async()=>{expect(finish('b')).toBe(true);});
+        expect(stop).toHaveBeenCalledTimes(1);
+        mockStore.comparison.players.clear();
+        expect(finish('b')).toBe(false);
+        expect(mockStore.get()).toBe(12);
+        expect(nodes(t('bestCut.second'))[0].props.accessibilityState.disabled).toBe(true);
+        await act(async()=>mockReady(true,'c'));
+        await press(t('editor.pause'));
+        await act(async()=>mockFailure());
+        expect(visible(t('bestCut.pauseFailed'))).toBe(true);
+        expect(nodes(t('bestCut.retryPreview'))[0].props.accessibilityState.disabled).toBe(false);
     } finally {jest.useRealTimers();}
 });

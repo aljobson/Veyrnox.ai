@@ -397,3 +397,40 @@ test('a previous thumbnail cannot qualify a two-frame shot',async()=>{
     expect(fail).toHaveBeenCalledTimes(1);
     expect(old.release).toHaveBeenCalledTimes(1);
 });
+
+test.each([1,.5,2])('still excludes the adjacent source timestamp at rate %s', async rate=>{
+    const view=preview(), ready=jest.fn(), fail=jest.fn();
+    const frame={...thumbnail(),actualTime:(31+rate)/30};
+    mockDecode.mockResolvedValue([frame]);
+    await act(async()=>root.render(<EditorMediaPreview {...view.props} playing frameStore={createFrameStore(0,true)}
+        clip={{...view.props.clip,in:31,len:2,rate}} onPreviewReady={ready} onPreviewError={fail}/>));
+    expect(frame.release).toHaveBeenCalledTimes(1);
+    expect(fail).toHaveBeenCalledTimes(1);
+    expect(ready).not.toHaveBeenCalledWith(true);
+});
+test.each([4,5,6])('Both finishes a verified delayed sample of a %i-frame join on the first sample after a stall',async len=>{
+    jest.useFakeTimers();
+    const store=createFrameStore(60,true), view=preview(), ready=jest.fn(), fail=jest.fn();
+    const player={...mockPlayer,currentTime:0,play:jest.fn(),pause:jest.fn()};
+    mockQueue.push(player);
+    try {
+        await act(async()=>root.render(<EditorMediaPreview {...view.props} playing standby={false} frameStore={store}
+            clip={{...view.props.clip,start:60,in:60,len}} onPreviewReady={ready} onPreviewError={fail}/>));
+        await act(async()=>{mockFrame();await jest.advanceTimersByTimeAsync(16);});
+        expect(player.play).toHaveBeenCalledTimes(1);
+        const finish=jest.fn(()=>{
+            expect(player).toMatchObject({muted:true,volume:0});
+            return true;
+        });
+        store.comparison.finishedJoin=finish;
+        const clock=jest.spyOn(performance,'now').mockReturnValue(performance.now()+200);
+        player.currentTime=2.2;
+        await act(async()=>jest.advanceTimersByTimeAsync(16));
+        expect(player).toMatchObject({muted:true,volume:0});
+        expect(ready).toHaveBeenLastCalledWith(false);
+        expect(finish).toHaveBeenCalledWith(view.props.clip.id);
+        expect(fail).not.toHaveBeenCalled();
+        clock.mockRestore();
+        expect(store.get()).toBe(60);
+    } finally {mockQueue.length=0; jest.useRealTimers();}
+});

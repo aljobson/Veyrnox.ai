@@ -65,6 +65,8 @@ export default {
     "bestCut.tryLimit": "Keeping all clips unedited would exceed 60 seconds. Choose fewer clips.",
     "bestCut.notNow": "Not Now",
   "bestCut.kept": "Kept",
+  "bestCut.stillLoading": "Still loading the preview…",
+  "bestCut.pauseFailed": "Could not confirm the paused position. Try the preview again.",
   "bestCut.checkPosition": "Checking paused position…",
   "bestCut.silentStill": "Very short clips appear as silent stills in this preview.",
   "bestCut.tiny": "A segment is too short to preview the shorter version. Keep both openings and trim later in the editor.",

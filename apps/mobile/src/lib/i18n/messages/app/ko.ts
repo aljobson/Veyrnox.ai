@@ -436,6 +436,8 @@ export default {
   "bestCut.tryLimit": "모든 클립을 편집 없이 유지하면 60초를 초과합니다. 클립 수를 줄여주세요.",
   "bestCut.notNow": "나중에",
   "bestCut.kept": "유지됨",
+  "bestCut.stillLoading": "아직 미리보기를 불러오는 중입니다…",
+  "bestCut.pauseFailed": "일시 정지 위치를 확인할 수 없습니다. 미리보기를 다시 시도하세요.",
   "bestCut.checkPosition": "일시 정지 위치 확인 중…",
   "bestCut.silentStill": "이 미리보기에서 매우 짧은 클립은 소리 없는 정지 이미지로 표시됩니다.",
   "bestCut.tiny": "너무 짧은 구간이 있어 단축본을 미리 볼 수 없습니다. 두 도입부를 유지하고 나중에 편집기에서 자르세요.",

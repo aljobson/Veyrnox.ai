@@ -449,6 +449,8 @@ export default {
   "bestCut.tryLimit": "Conservar todos los clips sin editar superaría los 60 segundos. Elige menos clips.",
   "bestCut.notNow": "Ahora no",
   "bestCut.kept": "Se conserva",
+  "bestCut.stillLoading": "La vista previa sigue cargando…",
+  "bestCut.pauseFailed": "No se pudo verificar la posición de pausa. Reintenta la vista previa.",
   "bestCut.checkPosition": "Comprobando la posición de pausa…",
   "bestCut.silentStill": "Los clips muy cortos se muestran como imágenes fijas sin sonido en esta vista previa.",
   "bestCut.tiny": "Un segmento es demasiado corto para previsualizar la versión corta. Conserva ambos inicios y recorta después en el editor.",
