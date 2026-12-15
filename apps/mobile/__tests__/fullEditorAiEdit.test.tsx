@@ -102,6 +102,7 @@ for (const mode of ['ai', 'speech'] as const) {
         await render(); await open(mode); await press(sendLabel(mode)); const before = tl();
         await act(async () => mockSession.markDocument({ ...mockSession.currentDocument()!, timeline: before })); const revision = mockSession.getEditRevision();
         await press(t('editorAi.apply')); expect(tl()).toEqual(before); expect(mockSession.getEditRevision()).toBe(revision); expect(visible(t('editorAi.stale'))).toBe(true);
+        if(mode==='ai') expect(visible(t('editorAi.requestCost',{n:7}))).toBe(true);
     });
     test(`${mode}: offline never starts and explains refusal`, async () => {
         await render(); await open(mode); markOffline(); await press(sendLabel(mode)); expect(posts()).toHaveLength(0); expect(visible(OFFLINE_PAID_MESSAGE)).toBe(true);
@@ -222,6 +223,7 @@ test.each([false,true])('AI title diagram or width refusal leaves the original i
     if (wide) {
         expect(nodes(t('editorAi.apply'))).toHaveLength(0);
         expect(visible(t('editorAi.titleWidth',{title:text})+' '+t('editorAi.requestCost',{n:7}))).toBe(true);
+        expect(nodes(t('editorAi.repeat',{price:t('editorAi.price',{n:7})}))).toHaveLength(1);
     } else {
         expect(visible(t('editorAi.titlePosition',{title:text,frame:0,percent:85}))).toBe(true);
         expect(root.container.queryAll(n=>n.props.accessibilityElementsHidden && n.props.importantForAccessibility==='no-hide-descendants'
@@ -237,11 +239,117 @@ test.each(['hidden','locked'])('warn before sending a title with a %s lane but a
     await render();
     await open('ai');
     const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
-    expect(visible(t('editorAi.titleTrack'))).toBe(true);
+    expect(visible(t('editorAi.titleTrack'))).toBe(false);
     await act(async()=>input.props.onChangeText('Add a title'));
-    expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(true);
+    expect(visible(t('editorAi.titleTrack'))).toBe(true);
+    expect(nodes(sendLabel('ai'))).toHaveLength(0);
     expect(posts()).toHaveLength(0);
     await act(async()=>input.props.onChangeText('Split and lower volume'));
+    expect(nodes(sendLabel('ai'))).toHaveLength(0);
+    await press(t('editorAi.clipVolume',{n:50}));
+    await press(t('editorAi.discard'));
+    const draft=()=>root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0].props.value;
+    expect(draft()).toBe('Split and lower volume');
+    await press(t('editorAi.clipVolume',{n:0}));
+    await press(t('editorAi.apply'));
+    expect(tl().video[0].volume).toBe(0);
+    expect(draft()).toBe('Split and lower volume');
+    expect(posts()).toHaveLength(0);
+});
+
+test('missing native metrics block title and mixed requests across languages before payment',async()=>{
+    const metrics=jest.spyOn(require('../src/lib/editorTitleMetrics'),'canMeasureTitle').mockReturnValue(false);
+    await render(); await open('ai');
+    const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    expect(visible(t('editorAi.titleCheck'))).toBe(false);
+    for(const text of ['Add a new title "Welcome"','Add a title: Hello, world!', 'Add a title then fade in','Ajouter un titre “Bienvenue”','Añade un título «Hola»','Füge einen Titel hinzu','Adicione um título','Добавь заголовок','أضف عنوانًا','शीर्षक जोड़ें','添加标题','タイトルを追加','제목 추가']){
+        await act(async()=>input.props.onChangeText(text));
+        expect(visible(t('editorAi.titleCheck'))).toBe(true);
+        expect(nodes(t('editorAi.clipVolume',{n:50}))).toHaveLength(1);
+        expect(nodes(sendLabel('ai'))).toHaveLength(0);
+    }
+    expect(posts()).toHaveLength(0);
+    metrics.mockRestore();
+});
+
+test('typing reuses the project snapshot and a changed canvas alone prevents Apply',async()=>{
+    const {EditorAiEditSheet}=require('../src/components/editor/EditorAiEditSheet');
+    const apply=jest.fn();
+    let aspect='9:16';
+    const landscape=timelineOf(seed());
+    landscape.aspect='source';
+    Object.assign(Object.values(landscape.media)[0],{width:1920,height:1080});
+    const snapshot=jest.fn(()=>({timeline:landscape,canvas:{aspect_ratio:aspect,frame_rate:30},
+        freshness:{projectId,accountId:mockOwner,editRevision:1}}));
+    await act(async()=>root.render(<EditorAiEditSheet api={mockApi} quote={{credits:7}} snapshot={snapshot}
+        apply={apply} onClose={jest.fn()} onUnavailable={jest.fn()}/>));
+    const count=snapshot.mock.calls.length;
+    const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    for(const value of ['A','Add','Add a title']) await act(async()=>input.props.onChangeText(value));
+    expect(snapshot.mock.calls).toHaveLength(count);
+    mockRequest.mockResolvedValueOnce({...aiResult,plan:{commands:[{op:'addText',text:'Intro',start:0,len:30}]}});
+    await press(sendLabel('ai'));
+    expect(visible(t('editorAi.titlePosition',{title:'Intro',frame:0,percent:85}))).toBe(true);
+    const diagram=root.container.queryAll(n=>n.props.importantForAccessibility==='no-hide-descendants' && typeof n.props.onLayout==='function');
+    expect(diagram.map(n=>StyleSheet.flatten(n.props.style)?.aspectRatio)).toContain(9/16);
+    aspect='16:9';
+    await press(t('editorAi.apply'));
+    expect(apply).not.toHaveBeenCalled();
+    expect(visible(t('editorAi.stale'))).toBe(true);
+    expect(visible(t('editorAi.requestCost',{n:7}))).toBe(true);
+    expect(posts()).toHaveLength(1);
+});
+
+test('same request after a rejected title uses its original key, changed words restore Send',async()=>{
+    await render(); await open('ai');
+    const result={...aiResult,plan:{commands:[{op:'addText',text:'W'.repeat(150),start:0,len:30}]}};
+    mockRequest.mockResolvedValueOnce(result).mockResolvedValueOnce(result);
+    await press(sendLabel('ai'));
+    await press(t('editorAi.repeat',{price:t('editorAi.price',{n:7})}));
+    expect(posts()).toHaveLength(2);
+    const keys=posts().map(([,init])=>JSON.parse(init.body).idempotencyKey);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    await act(async()=>input.props.onChangeText('Trim the clip'));
+    expect(nodes(sendLabel('ai'))).toHaveLength(1);
+    expect(posts()).toHaveLength(2);
+});
+
+test('unknown wording cannot send after capability changes, pending retries keep their key',async()=>{
+    const metrics=jest.spyOn(require('../src/lib/editorTitleMetrics'),'canMeasureTitle').mockReturnValue(true);
+    await render(); await open('ai');
+    const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    await act(async()=>input.props.onChangeText('Put my name above the trees and fade out'));
+    metrics.mockReturnValue(false);
+    await press(sendLabel('ai'));
+    expect(posts()).toHaveLength(0);
+    metrics.mockReturnValue(true);
+    await act(async()=>input.props.onChangeText('Lower the volume'));
+    mockRequest.mockResolvedValueOnce({status:'pending'});
     await press(sendLabel('ai'));
     expect(posts()).toHaveLength(1);
+    const retry=t('editorAi.repeat',{price:t('editorAi.price',{n:7})});
+    metrics.mockReturnValue(false);
+    await press(retry);
+    expect(posts()).toHaveLength(1);
+    expect(nodes(t('editorAi.checkStatus'))).toHaveLength(1);
+    metrics.mockReturnValue(true);
+    mockRequest.mockResolvedValueOnce({status:'pending'});
+    await press(t('editorAi.checkStatus'));
+    await press(retry);
+    expect(posts()).toHaveLength(2);
+    expect(posts()[1][1].body).toEqual(posts()[0][1].body);
+});
+
+test('local choices cannot modify a locked video or forward an indirect draft', async()=>{
+    head.document.timeline.tracks.forEach((track: {locked:boolean})=>{track.locked=true;});
+    await render(); await open('ai');
+    const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    await act(async()=>input.props.onChangeText('Put my name above the trees and fade out'));
+    expect(visible(t('editorAi.selectClip'))).toBe(true);
+    expect(nodes(t('editorAi.clipVolume',{n:50}))).toHaveLength(0);
+    expect(nodes(sendLabel('ai'))).toHaveLength(0);
+    expect(posts()).toHaveLength(0);
+    expect(tl().video[0].volume).toBe(1);
 });

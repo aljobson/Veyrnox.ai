@@ -175,3 +175,16 @@ for (const [width,height] of [[135,240],[288,162]]) {
         }
     });
 }
+
+test('a one-frame I ignores a late long-line measurement', async()=>{
+    const item={ ...webSequenceV3().text[0],caption:false,style:undefined,x:.5,y:.85,size:6 };
+    const draw=async(text:string,width:number)=>act(async()=>root.render(<EditorTextOverlay item={{...item,text}} canvas={{width,height:240}}/>));
+    const row=()=>root.container.queryAll(n=>n.props.numberOfLines===1 && typeof n.props.onLayout==='function')[0];
+    await draw('W'.repeat(48),135);
+    const old=row().props.onLayout;
+    await act(async()=>old({nativeEvent:{layout:{width:360}}}));
+    await draw('I',135);
+    await act(async()=>old({nativeEvent:{layout:{width:400}}}));
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBe(1);
+    expect(root.container.queryAll(n=>n.props.style?.overflow==='hidden' && Math.abs(n.props.style.width-135*.92)<.01).length).toBeGreaterThan(0);
+});

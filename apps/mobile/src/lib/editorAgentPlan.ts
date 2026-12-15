@@ -1,5 +1,5 @@
 import { canvasAspectRatio } from '../../../../app/veyrnox/_lib/editorCanvasFormat.mjs';
-import type { Timeline, TrackKind } from './nativeEditorModel';
+import type { CanvasAspect, Timeline, TrackKind } from './nativeEditorModel';
 import { runCommand, validateAgentTimeline, clean, type Command } from './editorAgentOperations';
 import { t } from './i18n';
 export type { Command } from './editorAgentOperations';
@@ -30,7 +30,7 @@ export const AGENT_OPS = Object.freeze(Object.keys(AGENT_COMMANDS));
 export type Freshness = { projectId: string; accountId: string; editRevision: number };
 export const sameRevision = (a: Freshness, b: Freshness) => a.projectId === b.projectId && a.accountId === b.accountId && a.editRevision === b.editRevision;
 export type Step = { index: number; op: string; text: string; destructive: boolean };
-export type PlanResult = { placements?: TitlePlacement[]; ok: boolean; error?: string; steps: Step[]; skipped: { index: number; op: string; reason: string }[]; next?: Timeline; before: { clips: number; end: number }; after?: { clips: number; end: number } };
+export type PlanResult = { canvasAspect?: CanvasAspect; placements?: TitlePlacement[]; ok: boolean; error?: string; steps: Step[]; skipped: { index: number; op: string; reason: string }[]; next?: Timeline; before: { clips: number; end: number }; after?: { clips: number; end: number } };
 const count = (tl: Timeline) => tl.video.length + tl.audio.length + tl.text.length;
 const end = (tl: Timeline) => Math.max(0, ...[...tl.video, ...tl.audio, ...tl.text].map(c => c.start + c.len));
 // Use the entire span, including future captions and locked text on other tracks.
@@ -44,13 +44,13 @@ function halfBand(item: Timeline['text'][number]) {
 }
 
 type TitlePlacement = { id: string; frame: number; percent: number; title: string };
-function placeTitles(tl: Timeline, ids: Set<string>, placements: TitlePlacement[]): Timeline | string {
+function placeTitles(tl: Timeline, ids: Set<string>, placements: TitlePlacement[], aspect?: CanvasAspect): Timeline | string {
     if (!ids.size) return tl;
     const hidden = new Set(tl.tracks.filter(track => track.hidden).map(track => track.id));
     const occupied = tl.text.filter(item => !ids.has(item.id) && !hidden.has(item.trackId ?? ''));
     const mediaId = tl.video[0]?.mediaId;
     const source = mediaId ? tl.media[mediaId] : undefined;
-    const ratio = canvasAspectRatio(tl.aspect, source?.width, source?.height);
+    const ratio = canvasAspectRatio(aspect ?? tl.aspect, source?.width, source?.height);
     const text = tl.text.slice();
     for (const id of ids) {
         const index = text.findIndex(item => item.id === id);
@@ -71,7 +71,7 @@ function placeTitles(tl: Timeline, ids: Set<string>, placements: TitlePlacement[
     return { ...tl, text };
 }
 
-export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, current?: Freshness): PlanResult {
+export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, current?: Freshness, canvasAspect?: CanvasAspect): PlanResult {
     const before = { clips: count(tl), end: end(tl) }, steps: Step[] = [], skipped: PlanResult['skipped'] = [];
     const refused = (key = 'editorAi.unusable'): PlanResult => ({ ok: false, error: t(key), steps, skipped, before });
     if (expected && (!current || !sameRevision(expected, current))) return refused('editorAi.stale');
@@ -106,10 +106,10 @@ export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, cur
     }
     if (!steps.length || (removed && (removed >= before.clips || removed > Math.floor(before.clips * .5)))) return refused();
     const placements: TitlePlacement[] = [];
-    const placed = placeTitles(next, titles, placements);
+    const placed = placeTitles(next, titles, placements, canvasAspect);
     if (typeof placed === 'string') return { ...refused(), error: placed };
     if (titles.size && validateAgentTimeline(placed)) return refused();
-    return { ok: true, steps, skipped, next: placed, placements, before, after: { clips: count(next), end: end(next) } };
+    return { ok: true, steps, skipped, next: placed, placements, canvasAspect, before, after: { clips: count(next), end: end(next) } };
 }
 export function planSummary(result: PlanResult): string {
     const time = (frames: number) => { const seconds = frames / 30, minutes = Math.floor(seconds / 60); return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, '0')}`; };

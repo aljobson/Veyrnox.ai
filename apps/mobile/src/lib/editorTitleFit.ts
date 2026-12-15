@@ -15,6 +15,12 @@ export function titleOnly(instruction: string) {
     }
     return /^(?:title|text|añade un título|adicionar um título|ajouter un titre|titel hinzufügen|добавить заголовок|إضافة عنوان|शीर्षक जोड़ें|添加标题|タイトルを追加|제목 추가)[.!。]?$/iu.test(value);
 }
+// Wording only selects the explanation. Capability checks govern every dispatch.
+export function mentionsTitle(value: string) {
+    const normalized = value.normalize('NFKC').toLowerCase();
+    if (/^(?:remove|move|delete|resize) (?:the )?(?:existing )?(?:title|text)[.!]?$/u.test(normalized)) return false;
+    return titleOnly(normalized) || /\b(?:titles?|texts?|headings?|t[ií]tulos?|titres?|titel|texte?|texto)\b|заголов|титр|текст|عنوان|نص|शीर्षक|टेक्स्ट|标题|標題|文字|タイトル|テキスト|제목|텍스트/u.test(normalized);
+}
 export const hasTitleTrack = (tl: Timeline) => tl.tracks.some(track => track.kind === 'text' && !track.locked && !track.hidden);
 
 // Only newly added titles are measured. Existing captions and authored documents stay intact.
@@ -27,7 +33,7 @@ export function measuredPlan(plan: PlanResult, measure = measureTitle): PlanResu
         const item = tl.text.find(clip => clip.id === id);
         if (!item || item.size !== 6 || item.x !== .5 || item.style) return refuse(t('editorAi.titleCheck'));
         for (const edge of [720,1080,2160]) {
-            const size = canvasResolutionSize(tl.aspect, edge, source?.width, source?.height);
+            const size = canvasResolutionSize(plan.canvasAspect ?? tl.aspect, edge, source?.width, source?.height);
             const box = size && measure(title, size.width, size.height);
             if (!box || ![box.scale,box.left,box.right,box.top,box.bottom].every(Number.isFinite)
                 || box.scale <= 0 || box.scale > 1 || box.left >= box.right || box.top >= box.bottom)

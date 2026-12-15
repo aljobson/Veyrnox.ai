@@ -910,7 +910,11 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 const result = commitTimeline(next); if (result.status !== 'accepted') return result;
                 setAiAnnouncement(t('editorSpeech.applied')); return result; }}
             onClose={() => setSpeechMode(null)} onUnavailable={() => { setSpeechMode(null); setSpeechQuote(null); }} /> : null}
-        {aiEditOpen && aiQuote ? <EditorAiEditSheet api={api} quote={aiQuote} snapshot={() => ({ timeline: timelineOf(currentDocument()?.timeline), freshness: editFreshness() })}
+        {aiEditOpen && aiQuote ? <EditorAiEditSheet selection={selection?.track === 'video' || selection?.track === 'audio'
+            ? {kind:selection.track,id:selection.id} : undefined} api={api} quote={aiQuote} snapshot={() => {
+            const current = currentDocument();
+            return { timeline: timelineOf(current?.timeline), canvas: canvasOf(current?.canvas), freshness: editFreshness() };
+        }}
             apply={(next, expected) => { if (!isReady()) return { status: 'not-live' };
                 if (!sameRevision(expected, editFreshness())) return { status: 'stale' };
                 const result = commitTimeline(next); if (result.status !== 'accepted') return result;

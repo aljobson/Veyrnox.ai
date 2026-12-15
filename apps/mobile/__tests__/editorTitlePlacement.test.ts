@@ -107,3 +107,17 @@ test('only clear standalone title requests can be stopped before Send',()=>{
     for(const s of ['Add a title','Add title “Sunset”','Title: Morning','Add a title Welcome to my channel','タイトルを追加']) expect(titleOnly(s)).toBe(true);
     for(const s of ['Split and lower volume','Remove the title','Add a title and split the clip','Move title up','Text color','Add a title then trim the clip']) expect(titleOnly(s)).toBe(false);
 });
+
+test.each(['9:16','16:9','custom:4x3'] as const)('use frozen %s export dimensions without rewriting source aspect',aspect=>{
+    const doc=emptyTimeline();
+    doc.aspect='source';
+    const plan=checkPlan(doc,{commands:[title]},undefined,undefined,aspect);
+    const sizes:number[][]=[];
+    const result=measuredPlan(plan,(_,w,h)=>{
+        sizes.push([w,h]);
+        return {scale:1,left:-.4,right:.4,top:-.04,bottom:.04};
+    });
+    expect(result.next?.aspect).toBe('source');
+    expect(sizes).toEqual(aspect==='9:16'?[[720,1280],[1080,1920],[2160,3840]]:
+        aspect==='16:9'?[[1280,720],[1920,1080],[3840,2160]]:[[960,720],[1440,1080],[2880,2160]]);
+});
