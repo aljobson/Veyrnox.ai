@@ -906,3 +906,172 @@ test.each(['join', 'established'])('final position read before audible resume re
         expect(player).toMatchObject({ muted: true, volume: 0, playing: false });
     } finally { mockQueue.length = 0; jest.useRealTimers(); }
 });
+
+test.each([
+    { second: false, when: 'during' as const, recover: false },
+    { second: true, when: 'during' as const, recover: false },
+    { second: false, when: 'after' as const, recover: false },
+    { second: true, when: 'after' as const, recover: false },
+    { second: false, when: 'during' as const, recover: true },
+    { second: true, when: 'after' as const, recover: true },
+])('paused established clip entering loading $when 40 ms verify (second=$second, recover=$recover) never deadlocks (QA-13-01 / A13)', async ({ second, when, recover }) => {
+    jest.useFakeTimers();
+    const stores: ReturnType<typeof createFrameStore>[] = [];
+    const spy = jest.spyOn(editorFrameStore, 'createFrameStore').mockImplementation((initial, keepBoth) => {
+        const created = createFrameStore(initial, keepBoth);
+        stores.push(created);
+        return created;
+    });
+    const pa = fakePlayer(0), pb = fakePlayer(2), pa2 = fakePlayer(0), pb2 = fakePlayer(2), paRetry = fakePlayer(0), pbRetry = fakePlayer(2);
+    mockQueue.push(pa, pb, pa2, pb2, paRetry, pbRetry);
+    const visible = (value: string) => root.container.queryAll(node => node.children.includes(value)).length > 0;
+    const buttonNode = (label: string) => root.container.queryAll(node => node.props.accessibilityLabel === label)[0];
+    try {
+        const both = webSequenceV3(), base = { ...both.video[0], fadeIn: 0 };
+        both.video = [
+            { ...base, id: 'a', start: 0, in: 0, len: 30 },
+            { ...base, id: 'b', start: 30, in: 60, len: 30 },
+        ];
+        await act(async () => root.render(<OpeningComparison api={{ request: jest.fn(), stream: jest.fn(), getBalance: jest.fn() }}
+            uris={{ m: 'file:///m' }} both={both} shorter={both} first="A" second="B" onClose={jest.fn()} onApply={jest.fn()} />));
+        await layoutCanvas();
+        await act(async () => { mockFrames.get(pa as never)!(); mockFrames.get(pb as never)!(); });
+        let activePlayer = pa;
+        if (second) {
+            await pressButton(t('bestCut.second'));
+            await act(async () => { mockFrames.get(pa2 as never)!(); mockFrames.get(pb2 as never)!(); });
+            activePlayer = pa2;
+        }
+        const store = stores[stores.length - 1];
+        await pressButton(t('editor.play'));
+        await act(async () => jest.advanceTimersByTimeAsync(16));
+        activePlayer.currentTime = 0.016;
+        await pressButton(t('editor.pause'));
+        if (when === 'during') {
+            await act(async () => jest.advanceTimersByTimeAsync(10));
+            await act(async () => activePlayer.emit('loading'));
+            await act(async () => jest.advanceTimersByTimeAsync(30));
+        } else {
+            await act(async () => jest.advanceTimersByTimeAsync(40));
+            await act(async () => activePlayer.emit('loading'));
+        }
+        // Checking clears after 40 ms verify; long pause (> 3 s) stays alive without false failure or stuck checkPosition.
+        expect(visible(t('bestCut.checkPosition'))).toBe(false);
+        await act(async () => jest.advanceTimersByTimeAsync(3500));
+        expect(visible(t('bestCut.checkPosition'))).toBe(false);
+        expect(visible(t('bestCut.pauseFailed'))).toBe(false);
+        expect(visible(t('bestCut.secondPauseFailed'))).toBe(false);
+        expect(visible(t('bestCut.secondUnavailable'))).toBe(false);
+        expect(visible(t('editor.previewunavailable'))).toBe(false);
+        // Play and Replay remain usable; Second / Apply Second stay gated with accessible guidance; audio stays muted.
+        expect(buttonNode(t('editor.play')).props.accessibilityState.disabled).toBe(false);
+        expect(buttonNode(t('bestCut.replay')).props.accessibilityState.disabled).toBe(false);
+        expect(buttonNode(t('bestCut.second')).props.accessibilityHint).toBe(t('bestCut.listen'));
+        if (second) {
+            expect(buttonNode(t('bestCut.applySecond')).props.accessibilityState.disabled).toBe(true);
+            expect(buttonNode(t('bestCut.applySecond')).props.accessibilityHint).toBe(t('bestCut.listen'));
+        }
+        expect(activePlayer).toMatchObject({ muted: true, volume: 0, playing: false });
+        // Resume while still loading: stays muted and unready, arms fresh bounded active timeout.
+        const playsBefore = activePlayer.play.mock.calls.length;
+        await pressButton(t('editor.play'));
+        expect(activePlayer).toMatchObject({ muted: true, volume: 0, playing: false });
+        expect(activePlayer.play).toHaveBeenCalledTimes(playsBefore);
+        if (second) expect(buttonNode(t('bestCut.applySecond')).props.accessibilityState.disabled).toBe(true);
+        if (recover) {
+            await act(async () => jest.advanceTimersByTimeAsync(500));
+            expect(activePlayer).toMatchObject({ muted: true, volume: 0, playing: false });
+            await act(async () => activePlayer.emit('readyToPlay'));
+            expect(activePlayer.play).toHaveBeenCalledTimes(playsBefore + 1);
+            expect(activePlayer).toMatchObject({ muted: false, playing: true });
+            // Preserved 16 ms fraction advances frame 0 -> 1 after remaining 18 ms (not full 34 ms).
+            expect(store.get()).toBe(0);
+            await act(async () => jest.advanceTimersByTimeAsync(17));
+            expect(store.get()).toBe(0);
+            await act(async () => jest.advanceTimersByTimeAsync(1));
+            expect(store.get()).toBe(1);
+        } else {
+            await act(async () => jest.advanceTimersByTimeAsync(1500));
+            expect(visible(t('bestCut.stillLoading'))).toBe(true);
+            expect(activePlayer.play).toHaveBeenCalledTimes(playsBefore);
+            await act(async () => jest.advanceTimersByTimeAsync(1500));
+            expect(visible(t(second ? 'bestCut.secondUnavailable' : 'editor.previewunavailable'))).toBe(true);
+            expect(activePlayer.play).toHaveBeenCalledTimes(playsBefore);
+            // Retry recovers cleanly.
+            expect(buttonNode(t('bestCut.retryPreview')).props.accessibilityState.disabled).toBe(false);
+            await pressButton(t('bestCut.retryPreview'));
+            await act(async () => { mockFrames.get(paRetry as never)?.(); mockFrames.get(pbRetry as never)?.(); });
+            expect(visible(t('bestCut.secondUnavailable'))).toBe(false);
+            expect(visible(t('editor.previewunavailable'))).toBe(false);
+        }
+    } finally { spy.mockRestore(); mockQueue.length = 0; jest.useRealTimers(); }
+});
+
+test('Replay from start works on Second during paused established loading state (QA-13-01)', async () => {
+    jest.useFakeTimers();
+    const pa = fakePlayer(0), pb = fakePlayer(2), pa2 = fakePlayer(0), pb2 = fakePlayer(2), pa3 = fakePlayer(0), pb3 = fakePlayer(2);
+    mockQueue.push(pa, pb, pa2, pb2, pa3, pb3);
+    const buttonNode = (label: string) => root.container.queryAll(node => node.props.accessibilityLabel === label)[0];
+    try {
+        const both = webSequenceV3(), base = { ...both.video[0], fadeIn: 0 };
+        both.video = [
+            { ...base, id: 'a', start: 0, in: 0, len: 30 },
+            { ...base, id: 'b', start: 30, in: 60, len: 30 },
+        ];
+        await act(async () => root.render(<OpeningComparison api={{ request: jest.fn(), stream: jest.fn(), getBalance: jest.fn() }}
+            uris={{ m: 'file:///m' }} both={both} shorter={both} first="A" second="B" onClose={jest.fn()} onApply={jest.fn()} />));
+        await layoutCanvas();
+        await act(async () => { mockFrames.get(pa as never)!(); mockFrames.get(pb as never)!(); });
+        await pressButton(t('bestCut.second'));
+        await act(async () => { mockFrames.get(pa2 as never)!(); mockFrames.get(pb2 as never)!(); });
+        await pressButton(t('editor.play'));
+        await act(async () => jest.advanceTimersByTimeAsync(16));
+        pa2.currentTime = 0.016;
+        await pressButton(t('editor.pause'));
+        await act(async () => jest.advanceTimersByTimeAsync(40));
+        await act(async () => pa2.emit('loading'));
+        expect(buttonNode(t('bestCut.replay')).props.accessibilityState.disabled).toBe(false);
+        await pressButton(t('bestCut.replay'));
+        // Fresh replay mounts new players (pa3/pb3) for Second and autoplays once ready.
+        expect(mockFrames.has(pa3 as never)).toBe(true);
+        await act(async () => { mockFrames.get(pa3 as never)!(); mockFrames.get(pb3 as never)!(); });
+        expect(pa3.play).toHaveBeenCalledTimes(1);
+    } finally { mockQueue.length = 0; jest.useRealTimers(); }
+});
+
+test.each([
+    ['backward', 2.020, [2.020, 2.017, 2.014]],
+    ['forward with headroom', 2.000, [2.000, 2.003, 2.006]],
+])('incomplete-join resume rejects compounded ±4 ms drift relative to original pausedAt (%s) (QA-13-02)', async (_label, stopAt, seq) => {
+    jest.useFakeTimers();
+    const store = createFrameStore(60, true), view = preview(), ready = jest.fn(), fail = jest.fn();
+    const player = fakePlayer(2);
+    let reads: number[] = [];
+    let current = 2;
+    Object.defineProperty(player, 'currentTime', {
+        configurable: true,
+        get: () => (reads.length ? reads.shift()! : current),
+        set: (value: number) => { current = value; },
+    });
+    mockQueue.push(player);
+    try {
+        const clip = { ...view.props.clip, start: 60, in: 60, len: 30 };
+        const render = (playing: boolean) => root.render(<EditorMediaPreview {...view.props} playing={playing}
+            standby={false} frameStore={store} clip={clip} onPreviewReady={ready} onPreviewError={fail} />);
+        await act(async () => render(true));
+        await act(async () => { mockFrames.get(player as never)!(); await jest.advanceTimersByTimeAsync(16); });
+        expect(player.play).toHaveBeenCalledTimes(1);
+        await act(async () => jest.advanceTimersByTimeAsync(16));
+        current = stopAt;
+        await act(async () => { store.comparison.pause(); render(false); });
+        await act(async () => jest.advanceTimersByTimeAsync(40));
+        expect(fail).not.toHaveBeenCalled();
+        // valid() sees seq[0], sample sees seq[1], startPlayback final read sees seq[2] (> 4 ms from original pausedAt).
+        reads = [...seq];
+        store.comparison.held = false;
+        await act(async () => render(true));
+        expect(fail).toHaveBeenCalledTimes(1);
+        expect(player.play).toHaveBeenCalledTimes(1);
+        expect(player).toMatchObject({ muted: true, volume: 0, playing: false });
+    } finally { mockQueue.length = 0; jest.useRealTimers(); }
+});

@@ -246,13 +246,14 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         };
         const gain = editorClipGain(clip, clip.start);
         const outputEnabled = () => !player.muted && player.volume > 0;
-        const startPlayback = (expected = target, limit?: number) => {
+        const startPlayback = (expected = target, limit?: number, anchor?: number) => {
             // On iOS even assigning the current positive rate starts AVPlayer.
             // Only promote a visible player, with playback requested and its seek proven.
             if (!permitted()) return;
             const position = player.currentTime;
             if (!Number.isFinite(position) || position < target - .004 || position >= end ||
                 Math.abs(position - expected) > .004 ||
+                (anchor !== undefined && Math.abs(position - anchor) > .004) ||
                 (limit !== undefined && position > limit)) throw Error('Unverified comparison position');
             player.volume = gain;
             if (!permitted()) return;
@@ -319,7 +320,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             }
             if (!started) {
                 silence();
-                if (session.held && !complete && valid()) session.pauseVerified?.(clip.id);
+                if (session.held && owns() && !failed && valid()) session.pauseVerified?.(clip.id);
                 return;
             }
             checking = true;
@@ -347,6 +348,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     const whole = Math.floor(local);
                     if (!Number.isFinite(local) || whole >= clip.len) { reject(); return; }
                     if (complete) session.anchor = { id: clip.id, frame: clip.start + whole, fractionMs: (local - whole) * 1000 / fps };
+                    if (session.held && owns() && !failed) session.pauseVerified?.(clip.id);
                     tick();
                 }, 40);
             } catch { reject(); }
@@ -372,7 +374,8 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 if ((!run || status !== 'readyToPlay') && started) { pause(); return; }
                 if (pausedAt !== undefined) {
                     if (!valid()) return;
-                    if (complete && run && status === 'readyToPlay') {
+                    if (complete && session.held && !run && owns() && !failed) session.pauseVerified?.(clip.id);
+                    if (complete && run && displayed.current && status === 'readyToPlay') {
                         const resumeAt = pausedAt;
                         const limit = pausedLimit;
                         startPlayback(resumeAt, limit);
@@ -405,7 +408,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                             sample < target - .004 || sample >= end ||
                             (pausedLimit !== undefined && sample > pausedLimit)) { reject(); return; }
                         const limit = pausedLimit;
-                        startPlayback(sample, limit);
+                        startPlayback(pausedAt, limit, sample);
                         pausedAt = undefined;
                         pausedLimit = undefined;
                         started = true;
