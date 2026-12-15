@@ -58,6 +58,12 @@ test('validateTurn', () => {
         [{ text: 'hi', idempotency_key: 'has space in it' }, 'idempotency_key_required'], [{ text: 'hi', idempotency_key: 'x'.repeat(129) }, 'idempotency_key_required'],
     ]) assert.deepEqual(validateTurn(b), { ok: false, error }, JSON.stringify(b));
     assert.equal(validateTurn({ text: 'x'.repeat(30000), idempotency_key: SEND_ID }).ok, true, '30,000 is allowed');
+    // Only a client that says it can show Studio cards is offered them. Any other value is not an error: the turn keeps its old shape.
+    const plain = validateTurn({ text: 'hi', idempotency_key: SEND_ID });
+    assert.deepEqual(validateTurn({ text: 'hi', idempotency_key: SEND_ID, studio_cards: true }), { ...plain, studioCards: true });
+    for (const value of [undefined, false, null, 'true', 1, {}, [true]]) {
+        assert.deepEqual(validateTurn({ text: 'hi', idempotency_key: SEND_ID, studio_cards: value }), plain, JSON.stringify(value));
+    }
 });
 
 test('agent execution mode accepts Auto or Confirm and Confirm has a bounded plan-first instruction', () => {
@@ -229,4 +235,12 @@ test('selectChatModels retries without the engine column only when the database 
     await assert.rejects(selectChatModels(async () => { n++; throw missing(); }, { columns: 'id,chat_web_engine' }, {}));
     assert.equal(n, 2);
     assert.deepEqual(await selectChatModels(async () => [{ id: 'ok' }], q, {}), [{ id: 'ok' }], 'the normal case is one call');
+});
+
+test('the Studio offer sits after the platform line and before the person\'s own instructions, and only when given', () => {
+    const one = buildMessages({ systemPrompt: 'Be brief.', history: [], text: 'q', locale: 'de', studioOffer: 'OFFER' })[0].content.split('\n\n');
+    assert.equal(one[0], PLATFORM_INSTRUCTION);
+    assert.match(one[1], /German/);
+    assert.deepEqual(one.slice(2), ['OFFER', 'Be brief.']);
+    assert.equal(buildMessages({ systemPrompt: '', history: [], text: 'q', studioOffer: '' })[0].content, PLATFORM_INSTRUCTION);
 });

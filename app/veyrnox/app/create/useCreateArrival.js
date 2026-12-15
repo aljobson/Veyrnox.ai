@@ -5,7 +5,7 @@ import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
 import { templateModelId } from '../../_lib/tokens';
-import { takeStudioDraft } from '../../_lib/landingDraft';
+import { takeStudioDraft, takeVideoDraft } from '../../_lib/landingDraft';
 import { templateArrival, resolveTemplateDraft } from '../../_lib/templateDraft';
 import { hasTemplateMediaHandoff, templateMediaHandoffMatches, takeTemplateMediaHandoff, clearTemplateMediaHandoff } from '../../_lib/templateMediaHandoff';
 import { takeVideoSoundContinuation } from '../../_lib/resultContinuation';
@@ -22,7 +22,7 @@ import { guidedToolById } from '../../_lib/tools';
 export function useCreateArrival({
     swap, sourceEpoch: sourceEpochRef, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft: incomingDraftRef, arrivalApplied: arrivalAppliedRef,
-    arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
+    setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
     setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq: attachSeqRef,
@@ -51,9 +51,12 @@ export function useCreateArrival({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(readyArrival?.search ?? window.location.search);
+    const strict = params.has('videoFit');
+    if (strict && arrivalApplied.current) return;
+    if (strict) incomingDraft.current = true;
     if (params.has('swap')) { incomingDraft.current = true; return; }
-    const replay = params.get('again') ? readGenerationReplay(params.get('again')) : null;
-    const presetId = params.get('preset') || replay?.preset || null;
+    const replay = !strict && params.get('again') ? readGenerationReplay(params.get('again')) : null;
+    const presetId = strict ? null : params.get('preset') || replay?.preset || null;
     // Reserve the incoming recipe before waiting so recovery cannot replace it.
     if (presetId) incomingDraft.current = true;
     if ((presetId && arrivalApplied.current) || arrivalLoading) return;
@@ -62,14 +65,26 @@ export function useCreateArrival({
       arrivalApplied.current = true;
       const requested = internalModelId(params.get('model')) || replay?.model_id || (preset && templateModelId(preset));
       let storedDraft = null;
-      try { storedDraft = takeStudioDraft(window.sessionStorage, requested, Date.now(), preset?.id); } catch { /* The URL recipe still works. */ }
+      try { storedDraft = strict ? takeVideoDraft(params.get('videoFit'), requested) : takeStudioDraft(window.sessionStorage, requested, Date.now(), preset?.id); } catch { /* The URL recipe still works. */ }
+      if (strict || storedDraft?.videoFit) {
+        const fit = storedDraft?.videoFit;
+        if (!strict || !fit?.key || fit.key !== params.get('videoFit') || fit.id !== requested || preset || replay) {
+          incomingDraft.current = false;
+          setStrictVideo({ expired: true }); return;
+        }
+        incomingDraft.current = storedDraft.current;
+        setStrictVideo(storedDraft);
+        setResolution('');
+        setAspect(storedDraft.aspect || '');
+        setDuration(storedDraft.durationSeconds + 's');
+      }
       const arrival = preset ? templateArrival(preset, arrivalModels || [], params, storedDraft) : null;
       const wanted = arrival ? arrival.modelId : requested;
       const hadTemplateMedia = hasTemplateMediaHandoff(window);
       const matchedTemplateMedia = Boolean(preset && templateMediaHandoffMatches(window, preset.id));
       let takenTemplateMedia = null;
       if (preset) takenTemplateMedia = takeTemplateMediaHandoff(window, preset.id, wanted);
-      else if (hadTemplateMedia) clearTemplateMediaHandoff(window);
+      else if (!strict && hadTemplateMedia) clearTemplateMediaHandoff(window);
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
       if (wanted) {
@@ -79,9 +94,9 @@ export function useCreateArrival({
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
       }
       setTemplateData(preset ?? null);
-      setPresetParam(preset?.id ?? params.get('preset')); // the template's id, from its studio link (an older id resolves to it); sent only while its own model is selected
-      if (/^\d{1,2}s$/.test(params.get('duration') || '')) setDuration(params.get('duration'));
-      const videoSoundDraft = params.get('continue') === 'faceless-sound' && wanted === 'mmaudio-v2-video'
+      setPresetParam(strict ? null : preset?.id ?? params.get('preset')); // the template's id, from its studio link (an older id resolves to it); sent only while its own model is selected
+      if (!strict && /^\d{1,2}s$/.test(params.get('duration') || '')) setDuration(params.get('duration'));
+      const videoSoundDraft = !strict && params.get('continue') === 'faceless-sound' && wanted === 'mmaudio-v2-video'
         ? takeVideoSoundContinuation(window.sessionStorage)
         : null;
       const portrait = oddlingPortrait(params.get('oddlingPhoto'));
@@ -91,7 +106,7 @@ export function useCreateArrival({
         || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null)
         || guidedDraft;
-      incomingDraft.current = Boolean(draft || videoSoundDraft);
+      if (!strict) incomingDraft.current = Boolean(draft || videoSoundDraft);
       if (videoSoundDraft) {
         setPrompt(videoSoundDraft.prompt);
         setSources({ video: { assetId: videoSoundDraft.jobId, previewUrl: videoSoundDraft.assetUrl, label: videoSoundDraft.label } });
@@ -105,7 +120,7 @@ export function useCreateArrival({
       }
       if (matchedTemplateMedia) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
       if (storedDraft?.followup) setPlannedFollowup(storedDraft.followup);
-      if (draft?.aspect) incomingAspect.current = draft.aspect;
+      if (!strict && draft?.aspect) incomingAspect.current = draft.aspect;
       if (draft?.durationSeconds && (preset || !/^\d{1,2}s$/.test(params.get('duration') || ''))) setDuration(`${draft.durationSeconds}s`);
       if (draft?.negativePrompt) setNegative(draft.negativePrompt);
       if (params.get('passport') === '1' && storedDraft?.oddlingPicks) {
@@ -123,7 +138,7 @@ export function useCreateArrival({
           if (!response.ok) throw new Error('portrait_load_failed');
           const blob = await response.blob();
           if (blob.type !== 'image/webp' || !blob.size || blob.size > 5 * 1024 * 1024) throw new Error('portrait_invalid');
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || (strict && !storedDraft.current())) return;
           const file = new File([blob], `${portrait.id}.webp`, { type: 'image/webp' });
           setSources((current) => ({ ...current, image: { file, previewUrl: portrait.image, label: portrait.name } }));
           setPortraitStatus(translation.current('app.create.photoReady',{name:portrait.name}));
@@ -153,6 +168,9 @@ export function useCreateArrival({
       setSources(restoredSources); setConsent(true); setAnimationPortrait(null); setTier(null);
     },
     reset: () => {
+      const privateForm = new URLSearchParams(window.location.search).has('videoFit');
+      setStrictVideo(privateForm ? { expired: true } : null); incomingDraft.current = false;
+      if (privateForm) arrivalApplied.current = true;
       setPrompt(null); setSources(current => { Object.values(current).flatMap(sourceList).forEach(source => { if (source.file) URL.revokeObjectURL(source.previewUrl); }); return {}; });
       setConsent(true); setGoal('image'); chooseModel(starterModel(catalogModels, 'image')?.id || '');
       setDuration('5s'); setAspect('16:9'); setResolution(''); setCount(1); setCharacterOn(false); setCharacter({}); setOddlingTransfer(null);
@@ -180,5 +198,6 @@ export function useCreateArrival({
   }, [models, modelId, catalogLoading, catalogLive, goal, draftRecovery.restoring, templateData]);
 
 
-  return { draftRecovery };
+  const transferCurrent = typeof incomingDraft.current === 'function' ? incomingDraft.current : () => true;
+  return { draftRecovery: { ...draftRecovery, transferCurrent } };
 }

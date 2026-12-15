@@ -5,7 +5,7 @@ import { createActionLabel } from '../../_lib/createModelPicker';
 
 export function CreateAction({
     offerNew, cancel, onSubmit, draftRecovery, sending, attachConverting, sourcesConverting, hasJobs, editedAfterResult,
-    catalogStatus, sourceBlocked, templateBlocked, model, animationMismatch, missingPrompt, promptTooLong, missingVoice,
+    videoBlocked, catalogStatus, sourceBlocked, templateBlocked, model, animationMismatch, missingPrompt, promptTooLong, missingVoice,
     invalidAudioDuration, balance, payable, missingSource, sourceFit, missingConsent, activeBatch, unsupportedSource, t, n,
     locale, cost, number, creditLabel, generationCostLabel, freeLeft
 }) {
@@ -14,7 +14,7 @@ export function CreateAction({
     <div data-assistant-target="create.cost" className="scroll-mt-24">
       <PricedGenerateButton assistantTarget="create.generate" describedBy="vx-generate-why"
         onClick={offerNew ? cancel : onSubmit}
-        disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
+        disabled={videoBlocked || draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
         ariaLabel={catalogStatus !== 'live' && !offerNew ? undefined : sending ? undefined : offerNew ? t("app.create.newGeneration") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
         label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : createActionLabel(model, n, t)}
         price={offerNew ? null : model && catalogStatus === 'live' ? generationCostLabel(cost) : null} />

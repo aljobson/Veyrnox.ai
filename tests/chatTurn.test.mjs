@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runChatTurn, turnCeilingMs, STOPS_BEFORE_TEXT_PER_DAY } from '../lib/chatTurn.js';
 import { ChatProviderError } from '../packages/adapters/openrouterChat.js';
-import { PLATFORM_INSTRUCTION } from '../lib/chat.js';
+import { PLATFORM_INSTRUCTION, STUDIO_OFFER_SHORT, estimateTokens, studioOfferInstruction } from '../lib/chat.js';
 
 const THREAD = '3f2b8c1e-5d4a-4c9b-8e7f-1a2b3c4d5e6f';
 const AUTH = '11111111-1111-4111-8111-111111111111';
@@ -209,7 +209,7 @@ test('success: events in order, one save, charged, no refund; the provider gets 
     const [call] = f.streamCalls;
     assert.equal(call.apiKey, 'sk-test'); assert.equal(call.model, 'vendor/fast'); assert.equal(call.maxTokens, 1024);
     assert.deepEqual(call.messages.map((m) => [m.role, m.content]), [
-        ['system', `${PLATFORM_INSTRUCTION}\n\nBe brief.`], ['user', 'earlier'], ['assistant', 'earlier reply'], ['user', 'Hello there']]);
+        ['system', `${PLATFORM_INSTRUCTION}\n\n${studioOfferInstruction([], { ownMedia: true })}\n\nBe brief.`], ['user', 'earlier'], ['assistant', 'earlier reply'], ['user', 'Hello there']]);
     const sub = called(f, 'job_submitted')[0][1];
     assert.deepEqual(sub, { p_job_id: JOB, p_provider: 'openrouter-chat', p_provider_job_id: JOB });
 });
@@ -505,6 +505,60 @@ test('options: none chosen keeps the base price and sends no web search', async 
     assert.equal(f.streamCalls[0].maxTokens, 4096);
 });
 
+// ADR-0073 amendment 1: a chat with no skill can offer a Studio card.
+const OFFERED = [{ id: 'nano-banana', kind: 'image' }];
+const systemOf = (f) => f.streamCalls[0].messages.find((m) => m.role === 'system').content;
+const oneNormalCharge = (f) => {
+    assert.equal(called(f, 'ledger_debit').length, 1);
+    assert.equal(called(f, 'ledger_debit')[0][1].p_credits, 2);
+    assert.equal(called(f, 'ledger_refund').length, 0);
+    assert.equal(called(f, 'chat_complete_turn').length, 1);
+};
+
+const CARDS = body({ studio_cards: true });
+test('Studio offer: a client that does not say it can show the cards gets a normal reply and the text that points to Create', async () => {
+    for (const extra of [{}, { studio_cards: false }, { studio_cards: 'true' }]) {
+        const f = fakes(); let read = 0;
+        const evs = await events(await run(f, { body: body(extra), deps: { ...f.deps, studioModels: async () => { read += 1; return OFFERED; } } }));
+        assert.equal(evs.at(-1).data.status, 'complete');
+        assert.equal(systemOf(f), `${PLATFORM_INSTRUCTION}\n\n${studioOfferInstruction([], { ownMedia: true })}\n\nBe brief.`);
+        assert.equal(read, 0, 'the models are not read');
+        oneNormalCharge(f);
+    }
+});
+
+test('Studio offer: the model is told what it may offer; one reply, one charge, no generation job', async () => {
+    const f = fakes();
+    await (await run(f, { body: CARDS, deps: { ...f.deps, studioModels: async () => OFFERED } })).text();
+    assert.equal(systemOf(f), `${PLATFORM_INSTRUCTION}\n\n${studioOfferInstruction(OFFERED)}\n\nBe brief.`);
+    oneNormalCharge(f);
+    assert.equal(called(f, 'ledger_debit')[0][1].p_kind ?? 'chat', 'chat');
+});
+
+test('Studio offer: an unreadable or hung model list never breaks, delays or refunds a paid reply', async () => {
+    for (const select of [async () => { throw new Error('down'); }, () => new Promise(() => {})]) {
+        const f = fakes();
+        const deps = { ...f.deps, select: (table, q, cfg) => (String(q.filter).includes('modality=in.') || table.startsWith('fal_') ? select() : f.deps.select(table, q, cfg)) };
+        const started = Date.now();
+        const evs = await events(await run(f, { body: CARDS, deps }));
+        assert.equal(evs.at(-1).data.status, 'complete');
+        assert.ok(Date.now() - started < 1500);
+        assert.ok(systemOf(f).includes(studioOfferInstruction([])));
+        oneNormalCharge(f);
+    }
+});
+
+test('Studio offer: a chosen skill keeps its own instructions only, and long instructions get the short line', async () => {
+    const ctx = (system_prompt) => ({ replies: { chat_turn_context: { ok: true, user_id: 'user-1', model_id: 'chat-fast', system_prompt, history: [] } } });
+    const skill = fakes(ctx('Skill. End with ```studio'));
+    await (await run(skill, { body: CARDS, deps: { ...skill.deps, studioModels: async () => { throw new Error('must not be read'); } } })).text();
+    assert.equal(systemOf(skill), `${PLATFORM_INSTRUCTION}\n\nSkill. End with \`\`\`studio`);
+    const long = fakes(ctx('x'.repeat(4000)));
+    await (await run(long, { body: CARDS, deps: { ...long.deps, studioModels: async () => OFFERED } })).text();
+    assert.ok(systemOf(long).includes(STUDIO_OFFER_SHORT));
+    assert.ok(estimateTokens(systemOf(long)) <= 1000 + 100);
+});
+
 test('Confirm agent mode keeps the price and adds the approval gate to the provider instructions', async () => {
     const f = fakes({ model: OPT_MODEL });
     await (await run(f, { body: body({ options: { agent_mode: 'confirm' } }) })).text();
@@ -556,6 +610,19 @@ const K2 = 'uploads/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222
 const imageOk = (over = {}) => ({ ok: true, field: 'image_url', url: 'https://r2.example/obj?sig=abc', contentType: 'image/png', dimensions: { width: 1600, height: 900 }, seconds: null, ...over });
 const withImages = (f, resolve) => { const seen = []; return { seen, over: (extra = {}) => ({ deps: { ...f.deps, resolveImage: async (a, k) => { seen.push([a, k]); return resolve(k); } }, ...extra }) }; };
 const attach = (...keys) => body({ attachments: keys.map((source_key) => ({ source_key })) });
+
+test('Studio offer: after a photo, in this message or an earlier one, the model is given no id and no block', async () => {
+    for (const [why, stored, sent] of [['this message', async () => [], { ...attach(K1), studio_cards: true }], ['an earlier message', async () => [{ id: JOB }], CARDS], ['not known', async () => { throw new Error('down'); }, CARDS]]) {
+        const f = fakes({ model: IMG_MODEL }); const asked = [];
+        const select = (table, q, cfg) => (table === 'jobs' && String(q.filter).includes('attachments') ? (asked.push(q.filter), stored()) : f.deps.select(table, q, cfg));
+        const evs = await events(await run(f, { body: sent, deps: { ...f.deps, select, studioModels: async () => OFFERED, resolveImage: async () => imageOk() } }));
+        assert.equal(evs.at(-1).data.status, 'complete', why);
+        assert.doesNotMatch(systemOf(f), /```|nano-banana/, why);
+        assert.ok(systemOf(f).includes(studioOfferInstruction([], { ownMedia: why !== 'not known' })), why);
+        assert.deepEqual(asked.map((filter) => filter.includes(`inputs->>thread_id=eq.${THREAD}&`) && filter.startsWith('user_id=eq.user-1&')), why === 'this message' ? [] : [true], why);
+        assert.equal(called(f, 'ledger_refund').length, 0, why);
+    }
+});
 
 test('images: price includes the extra, the job records the keys and sizes, the model gets image parts', async () => {
     const f = fakes({ model: IMG_MODEL });
@@ -1162,7 +1229,7 @@ test('account language is read with the verified auth ID and changes only the mo
     assert.match(f.streamCalls[0].messages[0].content, /Reply in German unless the person writes in another language/);
     const english = fakes({ replies: { get_user_language: new Error('missing RPC') } });
     await events(await run(english));
-    assert.equal(english.streamCalls[0].messages[0].content, 'Write mathematics in plain text. Do not use LaTeX or dollar-sign delimiters.\n\nBe brief.');
+    assert.equal(english.streamCalls[0].messages[0].content, `Write mathematics in plain text. Do not use LaTeX or dollar-sign delimiters.\n\n${studioOfferInstruction([], { ownMedia: true })}\n\nBe brief.`);
 });
 
 test('an editor-only model is refused in Chat before any money moves (ADR-0332)', async () => {

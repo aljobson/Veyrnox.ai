@@ -11,14 +11,19 @@ import { fromFallback } from '../app/veyrnox/_lib/useCatalog.js';
 const CONTROLS = 'app/veyrnox/_components/chat/ComposerControls.js';
 const CARDS = 'app/veyrnox/_components/chat/StudioDraftCards.js';
 
-test('a Studio card never grows with its prompt', async () => {
+test('a Studio card shows its whole prompt and is never wider than the chat', async () => {
   const model = fromFallback().find(item => item.kind === 'image');
-  const prompt = 'A quiet harbour at sunrise, '.repeat(6);
+  const prompt = `${'A quiet harbour at sunrise, '.repeat(60)}\n\n${'x'.repeat(400)}`;
   const { load, render } = fixture('en', '/app/chat', { messages: await appMessagesFor('en') });
   const html = render(React.createElement(load(CARDS).StudioDraftCards, { text: `\`\`\`studio\n${JSON.stringify({ model: model.id, prompt })}\n\`\`\``, models: [model] }));
   // A grid without columns is as wide as its longest line; one column of minmax(0, 1fr) is as wide as the chat.
   assert.match(html, /<ul class="[^"]*\bgrid grid-cols-1\b/);
-  assert.match(html, /class="block truncate[^"]*">A quiet harbour/);
+  // The whole prompt wraps inside that column, also a word that is longer than the line, and keeps its own lines. Nothing is cut.
+  assert.match(html, /<span class="min-w-0 [^"]*">/);
+  const [, style, shown] = /class="([^"]*)">(A quiet harbour[^<]*)</.exec(html);
+  assert.equal(shown, prompt);
+  assert.match(style, /\bwhitespace-pre-wrap wrap-anywhere\b/);
+  assert.doesNotMatch(html, /truncate|line-clamp|overflow-hidden/);
 });
 
 test('in the composer row the two labels give way; @, Send and Stop keep their size', async () => {

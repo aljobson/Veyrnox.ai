@@ -41,6 +41,8 @@ const ownWords = changedSinceWait;
 // `needsReattach`, when the page knows its model, says whether a placeholder sits in a slot that model shows; without
 // it every slot in the draft counts.
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming, needsReattach }) {
+  // A one-use arrival is a separate form, even after rejection, reload or a change of account.
+  const privateForm = typeof location !== 'undefined' && new URLSearchParams(location.search).has('videoFit');
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
@@ -55,6 +57,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
   const [found, setFound] = useState({ restored: false, keepsDraft: false });
   const [retry, setRetry] = useState(0);
   const [released, setReleased] = useState(0);
+  const ordinaryKey = actor && !privateForm ? `${actor}:${retry}:${firstRun ? 1 : 0}` : null;
+  const sessionKey = actor ? (privateForm ? `${actor}:private` : ordinaryKey) : null;
+  const readyKey = useRef(null);
   const saveBlocked = useRef(false);
   const remoteOk = useRef(false);
   const keptHold = useRef(null);
@@ -64,11 +69,12 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
   useEffect(() => { latest.current = { draft, apply, reset }; });
   const release = () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); };
   useEffect(() => {
-    if (!actor) return;
+    if (!actor) { readyKey.current = null; return; }
     let cancelled = false;
     let cancelVisibilityWait = () => {};
     let cancelChoice = () => {};
     const inactive = () => cancelled || actorSnapshot() !== actor;
+    readyKey.current = null;
     saveBlocked.current = false;
     keptHold.current = null; releasedHold.current = null;
     remoteOk.current = false;
@@ -78,6 +84,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
     if (previousActor.current !== actor) follower.current = createDraftFollower();
     previousActor.current = actor;
+    if (privateForm) {
+      setLoaded(sessionKey);
+      return;
+    }
     const restore = async () => {
       const recoverySince = Date.now();
       let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
@@ -279,7 +289,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
       }
       if (!saved) {
         if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
-        setStatus(unread ? 'app.create.draftChoice.waiting' : otherTab ? OTHER_TAB_NOTICE : ''); foundDraft(); setLoaded(actor);
+        setStatus(unread ? 'app.create.draftChoice.waiting' : otherTab ? OTHER_TAB_NOTICE : ''); foundDraft();
+        readyKey.current = ordinaryKey;
+        setLoaded(ordinaryKey);
         return;
       }
       const { restored: reopened, failed } = sources;
@@ -305,13 +317,16 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
         : saved.needsUpload ? 'app.create.draftRecovery.reattachUploads'
         : actor === SIGNED_OUT ? '' : 'app.create.draftRecovery.restored');
       foundDraft();
-      setLoaded(actor);
+      readyKey.current = ordinaryKey;
+      setLoaded(ordinaryKey);
     };
     void restore();
-    return () => { cancelled = true; cancelVisibilityWait(); cancelChoice(); };
-  }, [actor, retry, incoming, firstRun]);
+    return () => { cancelled = true; readyKey.current = null; cancelVisibilityWait(); cancelChoice(); };
+  }, [actor, retry, incoming, firstRun, privateForm, ordinaryKey, sessionKey]);
   useEffect(() => {
-    if (!actor || loaded !== actor) return;
+    if (!ordinaryKey || loaded !== ordinaryKey || readyKey.current !== ordinaryKey || actorSnapshot() !== actor) return;
+    // A one-use video transfer must not displace a saved draft, including on a session change.
+    if (privateForm || typeof incoming.current === 'function') return;
     if (keptHold.current && !keptHold.current.waitsForAccount && draft.prompt !== keptHold.current.prompt) {
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
@@ -328,15 +343,15 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     } catch { setSaved(false); }
     if (!remoteOk.current || supersededAccounts.has(actor) || keptHold.current) return undefined;
     const timer = setTimeout(() => {
-      if (actorSnapshot() !== actor || supersededAccounts.has(actor) || keptHold.current) return;
+      if (readyKey.current !== ordinaryKey || actorSnapshot() !== actor || supersededAccounts.has(actor) || keptHold.current) return;
       void follower.current.follow(toSharedDraft(draft));
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
-  }, [actor, loaded, draft, released, needsReattach]);
+  }, [actor, ordinaryKey, loaded, draft, released, needsReattach, privateForm]);
   // Editing a tab that waits for the other tab's account copy releases the wait only while the account copy is still
   // empty, read fresh now. A copy that has appeared is never overwritten: recovery runs again and asks.
   useEffect(() => {
-    if (!actor || loaded !== actor || !firstRun) return undefined;
+    if (!ordinaryKey || loaded !== ordinaryKey || readyKey.current !== ordinaryKey || !firstRun) return undefined;
     const hold = keptHold.current;
     const live = hold?.waitsForAccount ? cleanCreateDraft(draft) : null;
     const edit = live ? `${actor}:${JSON.stringify(live)}` : null;
@@ -344,7 +359,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     let cancelled = false;
     const timer = setTimeout(async () => {
       const read = await fetchLibrarySyncForHandover(); // the strict reader: only a well-formed empty account counts as empty
-      if (cancelled || actorSnapshot() !== actor || keptHold.current !== hold) return;
+      if (cancelled || readyKey.current !== ordinaryKey || actorSnapshot() !== actor || keptHold.current !== hold) return;
       if (read.kind !== 'ok' || read.draftUnreadable) return;
       if (fromSharedDraft(read.draft)) { askedFor.current = edit; setRetry(value => value + 1); return; }
       releasedHold.current = hold; keptHold.current = null;
@@ -353,7 +368,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
       setReleased(value => value + 1);
     }, RELEASE_READ_MS);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [actor, loaded, firstRun, draft]);
+  }, [actor, ordinaryKey, loaded, firstRun, draft]);
   // The released wait raced: another tab saved between the empty read and this tab's first write, and the server refused
   // the stale write. Put the wait back and run recovery again, so the person is asked and neither copy is overwritten.
   useEffect(() => {
@@ -367,7 +382,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
       setRetry(value => value + 1);
     });
   }, [actor, firstRun]);
-  return { restoring: loaded !== actor || !actor, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
+  return { restoring: !sessionKey || loaded !== sessionKey, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
     status: status.startsWith('app.create.') ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
     sourceEdited: release,

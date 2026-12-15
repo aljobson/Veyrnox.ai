@@ -59,7 +59,7 @@ test('restoration guards submission and catalog normalization and never calls on
   const page = readCreateSource();
   const hook = readFileSync(new URL('../app/veyrnox/_lib/useCreateDraftRecovery.js', import.meta.url), 'utf8');
   assert.match(page, /if \(draftRecovery.restoring \|\| draftRecovery.blocked \|\| attachConverting \|\| sourcesConverting\) return;/);
-  assert.match(page, /disabled=\{draftRecovery.restoring \|\| draftRecovery.blocked/);
+  assert.match(page, /disabled=\{videoBlocked \|\| draftRecovery.restoring \|\| draftRecovery.blocked/);
   assert.match(page, /setSources\(restoredSources\); setConsent\(true\)/);
   assert.match(page, /draftRecovery.restoring \|\| catalogLoading/);
   assert.match(page, /inert=\{draftRecovery.restoring\}/);
@@ -221,3 +221,141 @@ test('the Create upload path skips neutral positions and sends only real sources
   assert.equal(result.references.length, 1);
   assert.deepEqual(sources.image, [{}, { assetId: 'second-photo' }]);
 });
+
+import { setup as recoverySession } from './helpers/firstRunRecoveryHarness.mjs';
+for (const enabled of [true,false]) test('private video navigation leaves saved bytes and references untouched across resets, edits and reloads, sync '+enabled, async t=>{
+  const h = recoverySession(t,{enabled,handover:false});
+  location.search='?model=other&videoFit=used';
+  const keys=['alice','bob','signed-out'];
+  for (const id of keys) writeCreateDraft(h.tab,id,{...draft,prompt:'Older '+id},now);
+  const bytes=()=>keys.map(id=>h.tab.getItem(CREATE_DRAFT_STORAGE+':'+id));
+  const before=bytes();
+  assert.ok(before.every(value=>value?.includes('saved-max-rep')));
+  for (const actor of [...keys,'alice']) {
+    h.actor(actor);
+    for(const prompt of [null,'New text']) {
+      h.draft({modelId:'other',prompt});
+      h.render(); await flush(); h.render(); t.mock.timers.tick(5000); await flush();
+      assert.deepEqual(bytes(),before);
+    }
+  }
+  h.freshDocument(); h.render(); await flush(); h.render(); t.mock.timers.tick(5000);
+  assert.deepEqual(bytes(),before);
+  assert.deepEqual(h.events,[]);
+});
+
+for (const enabled of [false, true]) {
+  test(`same-mounted exit from private videoFit blocks saves until ordinary restore settles (firstRun ${enabled})`, async t => {
+    const h = recoverySession(t, { enabled, handover: false });
+    const key = `${CREATE_DRAFT_STORAGE}:alice`;
+    const prior = {
+      ...draft,
+      modelId: 'kling-2.6-pro-kie',
+      goal: 'video',
+      prompt: 'Prior Alice draft',
+      sources: { image: { assetId: 'ref-A', label: 'Ref A' } },
+    };
+    writeCreateDraft(h.tab, 'alice', prior, now);
+    const beforeRaw = h.tab.getItem(key);
+    const beforeRevision = recovery.readCreateDraftRevision(h.tab, 'alice', now);
+    assert.ok(beforeRaw?.includes('ref-A'));
+    assert.ok(beforeRevision);
+
+    let writes = 0;
+    const realSetItem = h.tab.setItem.bind(h.tab);
+    h.tab.setItem = (k, v) => { if (k === key) writes += 1; return realSetItem(k, v); };
+
+    // Open ?model=<original>&videoFit=bad without a ticket.
+    location.search = '?model=kling-2.6-pro-kie&videoFit=bad';
+    h.remote({ kind: 'ok', draft: null });
+    h.draft({ modelId: 'kling-2.6-pro-kie', goal: 'video', prompt: null, sources: {} });
+    h.render(); await flush();
+    assert.equal(h.render().restoring, false);
+    assert.equal(writes, 0);
+    assert.equal(h.tab.getItem(key), beforeRaw);
+
+    // Keep mounted, clear videoFit with delayed getFreshAccessToken, and force re-renders / edits.
+    let resolveToken;
+    h.token(() => new Promise(resolve => { resolveToken = resolve; }));
+    location.search = '';
+    const exiting = h.render();
+    assert.equal(exiting.restoring, true, 'exiting privateForm enters restoring immediately');
+    assert.equal(writes, 0, 'zero writes during same-mounted privateForm -> ordinary commit');
+    h.draft({ modelId: 'kling-2.6-pro-kie', goal: 'video', prompt: 'Transient edit before restore', sources: {} });
+    assert.equal(h.render().restoring, true);
+    t.mock.timers.tick(5000); await flush();
+    assert.equal(writes, 0, 'zero writes while ordinary restore token is pending');
+    assert.equal(h.tab.getItem(key), beforeRaw);
+    assert.equal(recovery.readCreateDraft(h.tab, 'alice').prompt, 'Prior Alice draft');
+    assert.deepEqual(recovery.readCreateDraft(h.tab, 'alice').sources, { image: { assetId: 'ref-A', label: 'Ref A' } });
+    assert.equal(recovery.readCreateDraftRevision(h.tab, 'alice'), beforeRevision);
+
+    // Dispose / reload before token resolves: prior text, refs, and revision remain intact.
+    h.freshDocument();
+    resolveToken('late-token');
+    await flush();
+    assert.equal(writes, 0, 'cancelled restore after dispose must not write');
+    assert.equal(h.tab.getItem(key), beforeRaw);
+    assert.equal(recovery.readCreateDraftRevision(h.tab, 'alice'), beforeRevision);
+
+    // Re-enter privateForm then exit on the same mount and let restoration complete.
+    location.search = '?model=kling-2.6-pro-kie&videoFit=bad';
+    h.draft({ modelId: 'kling-2.6-pro-kie', goal: 'video', prompt: null, sources: {} });
+    h.reopen(async sources => ({
+      restored: { image: { assetId: sources.image.assetId, previewUrl: 'https://media.invalid/ref-A', label: sources.image.label } },
+      failed: [],
+    }));
+    let resolveSecondToken;
+    h.token(() => new Promise(resolve => { resolveSecondToken = resolve; }));
+    h.render(); await flush();
+    assert.equal(h.render().restoring, false);
+    assert.equal(writes, 0);
+
+    location.search = '';
+    assert.equal(h.render().restoring, true);
+    assert.equal(writes, 0, 'zero writes before restoration completes');
+    assert.equal(h.tab.getItem(key), beforeRaw);
+
+    resolveSecondToken('fresh');
+    await flush(); await flush();
+    const settled = h.render();
+    assert.equal(settled.restoring, false);
+    assert.equal(h.currentDraft().prompt, 'Prior Alice draft');
+    assert.equal(h.currentDraft().sources.image.assetId, 'ref-A');
+    assert.equal(recovery.readCreateDraft(h.tab, 'alice').prompt, 'Prior Alice draft');
+    assert.deepEqual(recovery.readCreateDraft(h.tab, 'alice').sources, { image: { assetId: 'ref-A', label: 'Ref A' } });
+    assert.equal(recovery.readCreateDraftRevision(h.tab, 'alice'), beforeRevision);
+
+    // Normal editing after restoration completes persists locally and remotely.
+    h.draft({ ...h.currentDraft(), prompt: 'Edited after ordinary restore' });
+    h.render(); await flush();
+    t.mock.timers.tick(2000); await flush();
+    const afterEditRaw = h.tab.getItem(key);
+    const afterEditRevision = recovery.readCreateDraftRevision(h.tab, 'alice');
+    assert.equal(recovery.readCreateDraft(h.tab, 'alice').prompt, 'Edited after ordinary restore');
+    assert.deepEqual(recovery.readCreateDraft(h.tab, 'alice').sources, { image: { assetId: 'ref-A', label: 'Ref A' } });
+    assert.notEqual(afterEditRevision, beforeRevision);
+    assert.ok(h.events.some(e => Array.isArray(e) && e[0] === 'PUT' && e[1] === 'Edited after ordinary restore'));
+
+    // Round-trip ordinary -> private -> ordinary on the same mount also blocks saves until re-restored.
+    const writesBeforeRoundTrip = writes;
+    location.search = '?model=kling-2.6-pro-kie&videoFit=bad';
+    h.draft({ modelId: 'kling-2.6-pro-kie', goal: 'video', prompt: null, sources: {} });
+    h.render(); await flush();
+    assert.equal(h.render().restoring, false);
+    assert.equal(writes, writesBeforeRoundTrip);
+
+    let resolveThirdToken;
+    h.token(() => new Promise(resolve => { resolveThirdToken = resolve; }));
+    location.search = '';
+    assert.equal(h.render().restoring, true);
+    assert.equal(writes, writesBeforeRoundTrip);
+    assert.equal(h.tab.getItem(key), afterEditRaw);
+    assert.equal(recovery.readCreateDraftRevision(h.tab, 'alice'), afterEditRevision);
+    resolveThirdToken('fresh');
+    await flush(); await flush();
+    assert.equal(h.render().restoring, false);
+    assert.equal(h.currentDraft().prompt, 'Edited after ordinary restore');
+    assert.equal(recovery.readCreateDraftRevision(h.tab, 'alice'), afterEditRevision);
+  });
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AGENT_COMPOSER_SKILLS, AGENT_COMPOSER_SKILL_IDS, SKILLS, SKILL_GROUPS, MAX_INSTRUCTIONS, MAX_INSTRUCTION_TOKENS, MAX_DRAFTS, MAX_DRAFT_PROMPT, MAX_SKILL_IDEA, MAX_SELECTED_SKILLS, estimateInstructionTokens, fittingSkills, fittingSkillsWithRequired, skillById, skillIdsFromSearch, skillOverview, skillLaunchFromSearch, personalSkillLaunchFromSearch, catalogLines, skillInstructions, skillsInstructions, parseStudioDrafts,
+  AGENT_COMPOSER_SKILLS, AGENT_COMPOSER_SKILL_IDS, SKILLS, SKILL_GROUPS, MAX_INSTRUCTIONS, MAX_INSTRUCTION_TOKENS, MAX_DRAFTS, MAX_DRAFT_PROMPT, MAX_SKILL_IDEA, MAX_SELECTED_SKILLS, estimateInstructionTokens, fittingSkills, fittingSkillsWithRequired, skillById, skillIdsFromSearch, skillOverview, skillLaunchFromSearch, personalSkillLaunchFromSearch, catalogLines, skillInstructions, skillsInstructions, parseStudioDrafts, withoutStudioBlocks, replyText
 } from '../app/veyrnox/_lib/studioSkills.js';
 import { STUDIO_SKILL_ICONS, studioSkillIcon } from '../app/veyrnox/_lib/studioSkillIcons.js';
 import { STUDIO_WORKFLOWS, workflowById, workflowStartHref, workflowSteps } from '../app/veyrnox/_lib/studioWorkflows.js';
@@ -253,4 +253,93 @@ test('drafts: several blocks make several drafts in order, skipping the bad ones
   assert.deepEqual(parseStudioDrafts(text, CATALOG).map((d) => d.prompt), ['one', 'two']);
   const many = Array.from({ length: 10 }, (_, i) => fence({ model: 'flux-2-pro', prompt: `shot ${i}` })).join('\n');
   assert.equal(parseStudioDrafts(many, CATALOG).length, MAX_DRAFTS);
+});
+
+test('a reply is shown without its Studio block, finished or still arriving; other code stays', () => {
+  const block = '```studio\n{"model":"m","prompt":"a fox"}\n```';
+  assert.equal(withoutStudioBlocks(`Here you go.\n\n${block}`), 'Here you go.');
+  assert.equal(withoutStudioBlocks(`One\n\n${block}\n\n${block}\n\nTwo`), 'One\n\nTwo');
+  const whole = `Here you go.\n\n${block}`;
+  for (let n = whole.indexOf('```') + 4; n <= whole.length; n += 1) {
+    assert.equal(withoutStudioBlocks(whole.slice(0, n)), 'Here you go.', `after ${n} characters`);
+  }
+  for (const code of ['```js\nconst a = 1;\n```', '```\nplain\n```', '```sh\nls\n```', '```studio-theme\nx\n```']) assert.equal(withoutStudioBlocks(code), code);
+  assert.equal(withoutStudioBlocks('```studio {"model":"m"}```'), '', 'a block on one line is hidden too');
+  assert.equal(withoutStudioBlocks(null), '');
+});
+
+test('a finished reply that is only a block with no card shows its prompt, never the raw block or nothing', () => {
+  const models = [{ id: 'm', name: 'M', kind: 'image', credits: 3, media: {} }];
+  const only = (id) => `\`\`\`studio\n{"model":"${id}","prompt":"a fox"}\n\`\`\``;
+  assert.equal(replyText(only('m'), models, true), '', 'the card stands alone');
+  assert.equal(replyText(only('gone'), models, true), 'a fox');
+  assert.equal(replyText(only('gone'), models, false), '', 'still arriving');
+  assert.equal(replyText(`Hi\n${only('gone')}`, models, true), 'Hi\n\na fox', 'also next to other words');
+  assert.equal(replyText(`Hi\n${only('m')}`, models, true), 'Hi', 'a card stands for its block');
+  assert.equal(replyText(`Two.\n${only('m')}\n${only('gone')}\nBye.`, models, true), 'Two.\n\na fox\n\nBye.', 'only the block with no card shows its prompt');
+  assert.equal(replyText(`Hi\n${only('gone')}`, models, false), 'Hi', 'nothing shows before the reply is finished');
+  assert.equal(replyText('```studio\nnot json\n```', models, true), 'not json');
+  assert.equal(replyText('```studio {"model":"m","prompt":"a fox"}```', models, true), 'a fox', 'on one line there is no card, so its prompt shows');
+  assert.equal(replyText('```studio\n{"model":"m"}\n```', models, true), '', 'no words at all: the screen says so in one line');
+});
+
+test('a reply keeps every space and blank line outside a removed Studio block', () => {
+  const codes = ['```sql\n\n\nselect 1;\n\n\n\nselect 2;\n```', '```swift\n\tlet a = 1\n\n\n\tlet b = 2\n```', '```sh\n\n\nls\n\n\n```', '```scss\na {\n\n\n}\n```'];
+  const block = '```studio\n{"model":"m","prompt":"a fox"}\n```';
+  for (const code of codes) {
+    const edged = `  \n${code}\n\n\n  `;
+    for (const finished of [true, false]) {
+      assert.equal(withoutStudioBlocks(edged, finished), edged, code);
+      assert.equal(replyText(edged, [], finished), edged, code);
+      assert.equal(withoutStudioBlocks(`  ${code}\n\n\n\nMore.\n\n${block}`, finished), `  ${code}\n\n\n\nMore.`);
+      assert.equal(withoutStudioBlocks(`${block}\n\n    four spaces\n\n\n\n${code}\n`, finished), `    four spaces\n\n\n\n${code}\n`);
+    }
+  }
+});
+
+test('a finished reply with a cut or broken Studio block shows every word that is left', () => {
+  const cases = [
+    ['Hi.\n\n```studio\n{"model":"m","prompt":"a fox"}\n\nHope you like it.', 'Hi.\n\na fox\n\nHope you like it.'],
+    ['```studio\n{"model":"m","prompt":"a fox in the sn', 'a fox in the sn'],
+    ['```studio\n{"model":"m","prompt":"a \\"red\\" fox\\nat night"', 'a "red" fox\nat night'],
+    ['```studio\n{"prompt":"a fox","aspect":"16:9","model":"m",}\n```\nBye.', 'a fox\n\nBye.'],
+    ['```studio\n{"model":"m","prompt":"a fox","asp', 'a fox'],
+    ['```studio\nI can make a fox, "red"', 'I can make a fox, "red"'],
+    ['Hi.\n```studio\n{"model":"m","prompt":"a fox"}\n```sql\n\n\nselect 1;\n```', 'Hi.\n\na fox\n\n```sql\n\n\nselect 1;\n```'],
+    ['Hi.\n```studio\n{"model":"m","prompt":"a fox"}\n```Enjoy it.', 'Hi.\n\na fox\n\nEnjoy it.'],
+    ['Hi.\n\n```stud', 'Hi.'],
+  ];
+  for (const [text, want] of cases) assert.equal(replyText(text, [], true), want, text);
+  for (const text of ['```studio', '```studio\n', '```studio\n{', '```studio\n{"mod', '```studio\n{"model"', '```studio\n{"model":"m', '```studio\n{"model":"m","prompt":"', '```s']) {
+    assert.equal(replyText(text, [], true), '', `${text}: nothing is left, and nothing raw shows`);
+  }
+});
+
+test('a very long broken Studio block is read quickly', () => {
+  const started = performance.now();
+  for (const body of [', '.repeat(30000), ',"a":'.repeat(15000), ' '.repeat(60000), '\n'.repeat(60000)]) replyText(`\`\`\`studio\n{${body}x`, [], true);
+  assert.ok(performance.now() - started < 3000);
+});
+
+test('while a reply arrives, an open or broken Studio block stays hidden', () => {
+  for (const tail of ['{"model":"m","prompt":"a fox', 'not json', 'not json\n```']) {
+    assert.equal(replyText(`Hi.\n\n\`\`\`studio\n${tail}`, [], false), 'Hi.', tail);
+  }
+});
+
+test('while a reply arrives, backticks alone on the last line wait; a code block and a finished reply stay', () => {
+  for (const marks of ['`', '``', '```']) {
+    assert.equal(replyText(`Hi.\n\n${marks}`, [], false), 'Hi.', marks);
+    assert.equal(replyText(marks, [], false), '', `${marks} first`);
+    assert.equal(replyText(`Hi.\n\n${marks}`, [], true), `Hi.\n\n${marks}`, `${marks} finished`);
+    assert.equal(replyText(`Hi.\n\n\`\`\`js\nlet a;\n${marks}`, [], false), `Hi.\n\n\`\`\`js\nlet a;\n${marks}`, `${marks} in a code block`);
+    assert.equal(replyText(`\`\`\`js\nlet a;\n\`\`\`\n${marks}`, [], false), '```js\nlet a;\n```', `${marks} after a code block`);
+  }
+  const block = '```studio\n{"model":"m","prompt":"a fox"}\n```';
+  for (const before of ['Here you go.\n\n', '', 'See:\n\n```js\nlet a;\n```\n\n']) {
+    const whole = before + block;
+    for (let n = before.length + 1; n <= whole.length; n += 1) assert.equal(replyText(whole.slice(0, n), [], false), before.trimEnd(), `after ${n} characters`);
+  }
+  assert.equal(replyText('Use `npm` and ``', [], false), 'Use `npm` and ``', 'marks inside a line stay');
+  assert.equal(replyText('Hi.\n\n```\n', [], false), 'Hi.\n\n```\n', 'a plain code block that has begun');
 });

@@ -7,6 +7,8 @@ import { NEW_CHAT, draftWriteAllowed } from '../../_lib/chatLocal';
 import { getStoredUserId } from '../../../lib/authClient';
 import { loadFailure } from '../../_lib/chatScreen';
 import { ask, forget, land, onScreen, sendHome } from '../../_lib/chatSendHome';
+import { findSavedTurn } from '../../_lib/chatStop';
+import { hasNoSkill } from '../../_lib/studioSkills';
 
 /**
  * Sending one message from the chat screen (ADR-0067), and every way that send can end: a replay, a reply that ran to
@@ -17,10 +19,11 @@ import { ask, forget, land, onScreen, sendHome } from '../../_lib/chatSendHome';
  * last message ended with, beside its draft, and `dropNotice(chatId)` forgets it. `heldWarning(chatId)` is that notice when
  * it warns that Credits were used or still may be (chatLocal.js), else null. `extra` carries the reply's job, the send's
  * key and the text sent, for a warning the screen asks the server about when its chat is next opened (chatWarning.js),
- * and the warning this one takes the place of.
+ * and the warning this one takes the place of. `onNoSkill(chatId, replyId)` is told of each saved reply that this send made without a chosen
+ * skill: the instructions saved with the chat, read here at the send, hold none.
  * @returns {{send: () => Promise<void>, stop: () => void, busy: boolean, stopping: boolean, checking: boolean, progress: object|null}}
  */
-export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked = false, chosen, price, active, setActive, messages, setMessages, setThreads, setError, att, limits, draftModel, folders, folder, instr, requiredInstructions = false, lockedInstructions = '', expectedSystemPrompt = '', onInstructionsReady = () => true, onThreadValidated = () => true, open, refreshThreads, fail, chatView, saveDraft: saveDraftFor, addDraft: addDraftFor, keepNotice: keepNoticeFor, dropNotice: dropNoticeFor, heldWarning, errorCopy = chatErrorCopy, unchargedCopy = chatUnchargedCopy }) {
+export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked = false, chosen, price, active, setActive, messages, setMessages, setThreads, setError, att, limits, draftModel, folders, folder, instr, requiredInstructions = false, lockedInstructions = '', expectedSystemPrompt = '', onInstructionsReady = () => true, onThreadValidated = () => true, open, refreshThreads, fail, chatView, saveDraft: saveDraftFor, addDraft: addDraftFor, keepNotice: keepNoticeFor, dropNotice: dropNoticeFor, heldWarning, onNoSkill = () => {}, errorCopy = chatErrorCopy, unchargedCopy = chatUnchargedCopy }) {
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState(false); // Stop was pressed and the stopped turn is being looked for
   const [checking, setChecking] = useState(false); // the connection dropped mid-reply and the turn is being looked for
@@ -48,6 +51,7 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
     const keepNotice = (chatId, code, extra) => { if (ownsStore()) keepNoticeFor(chatId, code, extra); };
     const dropNotice = (chatId) => { if (ownsStore()) dropNoticeFor(chatId); };
     const knownIds = new Set(messages.map((x) => x.id)); let jobId = null; // to tell this turn from the ones already on screen
+    let withoutSkill = false; // the reply is made without a chosen skill, for certain: set when the chat and its instructions are known
     let key = null; // this send's idempotency key, made below before any request: with no job id (Stop before `start`), the server is asked about the send by it
     // The notice kept for the chat this message is sent from is about the message before it, and goes at the press. Unless it warns
     // that the one before used Credits or still may: that is forgotten only by an ending of this message that accounts for Credits
@@ -80,7 +84,9 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
     // False when the chat was not read: it is gone, it is not on screen, or the read failed. It is also read when the person is
     // on their way back to it: the read that is already out may have been answered before this turn was saved.
     // The chat is read for this message, so this message went out: open() must not show the notice kept for the one before it.
-    const reload = async () => { forgetEarlier(); const { home, here, coming } = at(); return home === thread.id && (here || coming) && open(thread.id); };
+    const noteReply = (replyId) => { if (withoutSkill && replyId && ownsStore()) onNoSkill(thread.id, replyId); };
+    const noteSaved = (saved) => noteReply(findSavedTurn(saved, knownIds, content)?.reply.id);
+    const reload = async () => { forgetEarlier(); const { home, here, coming } = at(); return home === thread.id && (here || coming) && open(thread.id, noteSaved); };
     // The chat list is read again wherever the person is. A read that fails says so only in the send's own chat.
     const relist = async () => { if (at().here) return refreshThreads(); try { setThreads((await chatApi.threads()).threads); } catch { /* the list stays as it was */ } };
     // A closed chat or a signed-out reader is about the whole page. Any other refusal is about this message, and is told as one.
@@ -138,7 +144,8 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
         if (onScreen(v, NEW_CHAT)) { ask(v, thread.id); land(v, thread.id); setActive(thread); }
         setThreads((ts) => [thread, ...ts]);
       }
-      if (at().showing) setMessages((m) => [...m, { id: `u-${pending}`, role: 'user', content, status: 'complete', credits: 0, attachments: att.items.map(() => ({ type: 'image' })) }, { id: pending, role: 'assistant', content: '', status: 'streaming', credits: 0 }]);
+      withoutSkill = hasNoSkill(thread.system_prompt);
+      if (at().showing) setMessages((m) => [...m, { id: `u-${pending}`, role: 'user', content, status: 'complete', credits: 0, attachments: att.items.map(() => ({ type: 'image' })) }, { id: pending, role: 'assistant', content: '', status: 'streaming', credits: 0, withoutSkill }]);
       const ac = new AbortController(); abortRef.current = ac;
       let outcome = null; let streamError = null;
       // The server named the job this send made, and no `start` came with it: the turn is looked for by that job, now. Settled,
@@ -190,6 +197,7 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
         giveBack(true);
         if (streamError) tellUncharged(streamError); else besideWarning('stop_refunded');
       } else {
+        noteReply(outcome?.message_id);              // also when its chat is not the one on screen, so it is not read again now
         att.clear();                                 // sent: the images are spent, so the next reply starts clean
         if (streamError && at().here) setError(errorCopy(streamError)); // on screen only, and not kept: the reload clears it
         await reload();                              // the saved messages, with their real status and price

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addToDraft, readDraft, writeDraft, readStars, toggleStar, readNotice, readCreditsWarning, writeNotice, clearNotice, clearChatLocal, textMark, NEW_CHAT, MAX_DRAFT, MAX_STARS, MAX_NOTICE } from '../app/veyrnox/_lib/chatLocal.js';
+import { addToDraft, readDraft, writeDraft, readStars, toggleStar, readNoSkill, keepNoSkill, readNotice, readCreditsWarning, writeNotice, clearNotice, clearChatLocal, textMark, NEW_CHAT, MAX_DRAFT, MAX_STARS, MAX_NO_SKILL, MAX_NOTICE } from '../app/veyrnox/_lib/chatLocal.js';
 
 const memory = () => {
   const m = new Map();
@@ -91,6 +91,23 @@ test('stars are capped and corrupt storage reads as empty', () => {
   assert.deepEqual(readStars(s, ME, 't9'), []);
 });
 
+test('a reply made without a chosen skill is kept per user and chat, once, the newest 200, and is still there after a reload', () => {
+  const s = memory();
+  keepNoSkill(s, ME, 't1', 'm1'); keepNoSkill(s, ME, 't1', 'm2'); keepNoSkill(s, ME, 't1', 'm1');
+  assert.deepEqual(readNoSkill(s, ME, 't1'), ['m2', 'm1']);
+  assert.deepEqual([readNoSkill(s, ME, 't2'), readNoSkill(s, 'user-b', 't1'), readNoSkill(s, null, 't1')], [[], [], []]);
+  for (const bad of [null, undefined, '', 'not an id', 42]) keepNoSkill(s, ME, 't3', bad);
+  keepNoSkill(s, null, 't3', 'm1');
+  assert.equal(s.size(), 1);
+  for (let i = 0; i < MAX_NO_SKILL + 5; i += 1) keepNoSkill(s, ME, 't1', `n${i}`);
+  assert.equal(readNoSkill(s, ME, 't1').length, MAX_NO_SKILL);
+  assert.equal(readNoSkill(s, ME, 't1')[0], `n${MAX_NO_SKILL + 4}`);
+  s.setItem(s.keys()[0], '{not json');
+  assert.deepEqual(readNoSkill(s, ME, 't1'), []);
+  assert.doesNotThrow(() => keepNoSkill(blocked, ME, 't1', 'm1'));
+  assert.deepEqual([readNoSkill(blocked, ME, 't1'), readNoSkill(null, ME, 't1')], [[], []]);
+});
+
 test('one user\'s drafts, stars and notices are not shown to another user of the browser', () => {
   const s = memory();
   writeDraft(s, 'user-a', NEW_CHAT, 'a private thought');
@@ -121,6 +138,7 @@ test('clearing removes every draft, star and notice, the unscoped v1 keys includ
   writeDraft(s, 'user-a', NEW_CHAT, 'x');
   writeDraft(s, 'user-a', 'thread-1', 'y');
   toggleStar(s, 'user-a', 't1', 'm1');
+  keepNoSkill(s, 'user-a', 't1', 'm1');
   writeNotice(s, 'user-a', 'thread-1', 'stop_unsure');
   writeNotice(s, 'user-b', NEW_CHAT, 'connection_refunded');
   s.setItem('veyrnox_chat_draft_v1:new', 'left by the unscoped version');
@@ -412,8 +430,9 @@ test('the workspace names the stored user on every read and write', () => {
   // Eleven since the send hook asks whether a warning about Credits is kept before a refusal is told.
   // Twelve since a kept warning is settled when its chat is opened (settleKeptWarning, chatWarning.js): it reads and
   // changes the same user's notice and draft, so it is counted here with the store's own functions.
-  const users = [...workspace.matchAll(/\b(?:readDraft|writeDraft|addToDraft|readStars|toggleStar|readNotice|readCreditsWarning|writeNotice|clearNotice|settleKeptWarning)\(store\(\), ([^,]+),/g)].map((m) => m[1]);
-  assert.deepEqual(users, Array(12).fill('getStoredUserId()'));
+  // Fourteen since the replies made without a chosen skill are noted: kept when one is saved, read when the chat is opened.
+  const users = [...workspace.matchAll(/\b(?:readDraft|writeDraft|addToDraft|readStars|toggleStar|readNoSkill|keepNoSkill|readNotice|readCreditsWarning|writeNotice|clearNotice|settleKeptWarning)\(store\(\), ([^,]+),/g)].map((m) => m[1]);
+  assert.deepEqual(users, Array(14).fill('getStoredUserId()'));
 });
 
 test('the workspace turns a stored notice into words itself, each time it is shown', () => {
