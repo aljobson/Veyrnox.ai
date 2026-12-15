@@ -153,7 +153,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
         </View> : showWaiting ? <View key="waiting" pointerEvents="none" style={previewStyles.waitingBadge}>
             <Text variant="footnote" tone="onMedia" style={previewStyles.statusText}>{t('editor.loadingmediapreview')}</Text>
         </View> : approximate ? <View key="approximate" pointerEvents="none" style={styles.previewApproximateBadge}>
-            <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite">{t('editor.previewApproximate')}</Text>
+            <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite" numberOfLines={1} ellipsizeMode="tail">{t('editor.previewApproximate')}</Text>
         </View> : null}
     </View>;
 }
