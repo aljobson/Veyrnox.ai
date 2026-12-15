@@ -4667,6 +4667,8 @@ export default {
   "publishUploads.unavailable": "Эта загрузка больше недоступна. Выберите или загрузите её снова.",
   "publishUploads.uploading": "Загрузка… {percent}%",
   "publishUploads.video": "Видео",
+  "publishWorkflows.accountsUnlimited": "Подключено аккаунтов: {count}",
+  "publishWorkflows.unlimitedAccounts": "Подключайте все поддерживаемые социальные аккаунты",
   "publishWorkflows.accountLimit": "Лимит подключённых аккаунтов: {count}",
   "publishWorkflows.accounts": "Подключённый аккаунт: {account}",
   "publishWorkflows.allAccounts": "Все подключённые аккаунты",

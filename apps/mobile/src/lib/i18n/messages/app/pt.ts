@@ -4591,6 +4591,8 @@ export default {
   "publishUploads.unavailable": "Esse upload não está mais disponível. Escolha-o ou envie novamente.",
   "publishUploads.uploading": "Enviando… {percent}%",
   "publishUploads.video": "Vídeo",
+  "publishWorkflows.accountsUnlimited": "Contas conectadas: {count}",
+  "publishWorkflows.unlimitedAccounts": "Conecte todas as contas sociais compatíveis",
   "publishWorkflows.accountLimit": "Limite de contas conectadas: {count}",
   "publishWorkflows.accounts": "Conta conectada: {account}",
   "publishWorkflows.allAccounts": "Todas as contas conectadas",

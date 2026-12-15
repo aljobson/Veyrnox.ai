@@ -92,7 +92,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
     setLoadError('');
     try {
       const res = await listSocialAccounts();
-      setAccountLimit(res.accountLimit === 5 ? 5 : 1);
+      setAccountLimit(res.accountUnlimited === true || res.accountLimit === null ? null : (res.accountLimit === 5 ? 5 : 1));
       setUploadsEnabled(res.uploadsEnabled === true);
       setCarouselEnabled(res.carouselEnabled === true);
       setYoutubeVisibilityEnabled(res.youtubeVisibilityEnabled === true);
@@ -161,7 +161,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
 
   const active = accounts.filter((a) => a.status === 'active');
   const byNetwork = new Map(active.map((a) => [a.network, a]));
-  const atLimit = active.length >= accountLimit;
+  const atLimit = accountLimit !== null && active.length >= accountLimit;
   const paid = !plansEnabled || planTier === 'publish';
   const canPublish = ['owner', 'manager', 'editor'].includes(brandRole);
   const canReviewDrafts = ['owner', 'manager', 'reviewer'].includes(brandRole);
@@ -186,7 +186,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
         </div>
       </div>
       <p className="text-sm text-vx-fg-muted mb-3">
-        {paid ? t(canManageAccounts ? 'app.publish.connect.yourPlan' : 'app.publish.connect.brandPlan', { count: number(accountLimit) }) : t("app.publish.connect.freeIncluded")}
+        {accountLimit === null ? tOr(t, 'app.publish.connect.unlimited', 'Connect all your supported social accounts.') : paid ? t(canManageAccounts ? 'app.publish.connect.yourPlan' : 'app.publish.connect.brandPlan', { count: number(accountLimit) }) : t("app.publish.connect.freeIncluded")}
       </p>
       {!canManageAccounts && <p role="status" className="mb-3 rounded-xl bg-vx-panel p-3 text-sm">{t('app.publish.connect.roleInfo', { role: tOr(t, `app.publish.role.${brandRole}`, brandRole) })}</p>}
       {accounts === null && !loadError && <p className="text-sm text-vx-fg-muted">{t("cinema.titlePage.loading")}</p>}

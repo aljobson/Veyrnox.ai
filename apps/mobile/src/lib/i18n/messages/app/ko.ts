@@ -4436,6 +4436,8 @@ export default {
   "publishUploads.unavailable": "해당 업로드는 더 이상 사용할 수 없습니다. 다시 선택하거나 업로드하세요.",
   "publishUploads.uploading": "업로드 중… {percent}%",
   "publishUploads.video": "동영상",
+  "publishWorkflows.accountsUnlimited": "연결된 계정: {count}",
+  "publishWorkflows.unlimitedAccounts": "지원되는 모든 소셜 계정 연결",
   "publishWorkflows.accountLimit": "연결 계정 한도: {count}",
   "publishWorkflows.accounts": "연결된 계정: {account}",
   "publishWorkflows.allAccounts": "연결된 모든 계정",

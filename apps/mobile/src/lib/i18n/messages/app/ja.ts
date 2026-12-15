@@ -4436,6 +4436,8 @@ export default {
   "publishUploads.unavailable": "そのアップロードはご利用いただけなくなりました。選び直すか、再アップロードしてください。",
   "publishUploads.uploading": "アップロード中… {percent}%",
   "publishUploads.video": "動画",
+  "publishWorkflows.accountsUnlimited": "接続済みアカウント: {count}",
+  "publishWorkflows.unlimitedAccounts": "対応するすべてのソーシャルアカウントを接続",
   "publishWorkflows.accountLimit": "接続アカウントの上限：{count}",
   "publishWorkflows.accounts": "接続済みアカウント：{account}",
   "publishWorkflows.allAccounts": "連携済みのすべてのアカウント",

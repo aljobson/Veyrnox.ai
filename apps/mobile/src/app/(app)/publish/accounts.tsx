@@ -90,7 +90,7 @@ export default function Accounts() {
                     data={data.accounts}
                     keyExtractor={(a) => a.id}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); }} />}
-                    ListHeaderComponent={<View><Text style={styles.muted}>{t('publish.ofaccounts', { value1: data.accounts.length, value2: data.accountLimit })}</Text>{data.brandRole !== 'owner' ? <ThemedText tone="secondary">{t('publishParity.accounts.ownerOnly')}</ThemedText> : null}{notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}</View>}
+                    ListHeaderComponent={<View><Text style={styles.muted}>{data.accountLimit === null ? t('publishWorkflows.accountsUnlimited', { count: data.accounts.length }) : t('publish.ofaccounts', { value1: data.accounts.length, value2: data.accountLimit })}</Text>{data.brandRole !== 'owner' ? <ThemedText tone="secondary">{t('publishParity.accounts.ownerOnly')}</ThemedText> : null}{notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}</View>}
                     ListEmptyComponent={<Text style={styles.muted}>{t('publish.noaccountsareconnectedyet')}</Text>}
                     ListFooterComponent={data.brandRole === 'owner' ?
                         <View>

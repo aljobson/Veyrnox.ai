@@ -73,7 +73,10 @@ export async function GET(req) {
     return NextResponse.json({
         brand_id: brand.brandId,
         brandRole: brand.role,
-        accountLimit: entitlement?.account_limit || 1,
+        // Keep older mobile clients functional: they interpret null as a one-account limit.
+        // The database imposes no cap; this integer is a legacy compatibility sentinel.
+        accountLimit: entitlement?.account_limit ?? 2147483647,
+        accountUnlimited: !entitlement || entitlement.account_limit === null,
         ...(entitlement ? { planTier: entitlement.tier } : {}),
         accounts: (accounts.accounts || []).map((account) => ({ ...account, publishingEnabled: networkEnabled(account.network)
             || (account.network === 'tiktok' && tiktokReviewAllowed(authId))

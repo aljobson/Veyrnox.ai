@@ -120,7 +120,7 @@ function Plan() {
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("app.publish.plan.current")}</p>
           <h2 id="current-plan" className="mt-2 text-2xl font-black">{paid ? t("publish.plan.colPlan") : t("publish.plan.colFree")}</h2>
-          <p className="mt-2 text-sm text-vx-fg-muted">{paid
+          <p className="mt-2 text-sm text-vx-fg-muted">{entitlement?.account_limit === null ? t('app.publish.plan.unlimited') : paid
             ? t('app.publish.plan.included', { count: locale === 'en' ? entitlement?.account_limit || 5 : (entitlement?.account_limit || 5).toLocaleString(localeTag(locale)) })
             : t("app.publish.plan.freeIncluded")}</p>
         </div>
