@@ -159,3 +159,31 @@ jobs:
 
       - name: Run built Worker and request pages
         run: node scripts/smoke-built-worker.mjs
+
+  # Isolated pinned BLA (Blind LLM Agents) web packaging & plaintext-secret check.
+  # Runs without secrets, signing context, or deploy rights; enforces full per-file
+  # coverage beyond BLA's built-in directory caps and JSX exclusion.
+  bla-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tools/bla/package-lock.json
+
+      - name: Install isolated BLA tool
+        run: npm ci --prefix tools/bla --ignore-scripts --no-audit --no-fund
+
+      - name: Run BLA synthetic wrapper tests
+        run: npm test --prefix tools/bla
+
+      - name: Run BLA web check
+        run: npm run check:bla:web
