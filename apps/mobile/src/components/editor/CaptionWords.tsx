@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import type { TextStyle } from 'react-native';
 import { Platform, Text, View } from 'react-native';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
@@ -48,9 +48,10 @@ export function CanvasText({ item, canvas, style, children, lines }: {
 }) {
     const content = splitRows(children ?? '');
     const rows = lines ?? content;
-    const cache = useContext(LineWidths);
+    const store = useContext(LineWidths);
+    const canvasKey = `${canvas.width}x${canvas.height}`;
     const {scaled,step,geometry} = geometryFor(item,canvas,style);
-    return <>{rows.map((line,index) => !content[index] ? null : <FittedLine key={geometry + ':' + index + ':' + content[index]} plain={content[index]} cache={cache} cacheKey={geometry + content[index]} style={scaled} max={canvas.width * .92}
+    return <>{rows.map((line,index) => !content[index] ? null : <FittedLine key={geometry + ':' + index + ':' + content[index]} store={store} canvasKey={canvasKey} cacheKey={geometry + content[index]} style={scaled} max={canvas.width * .92}
         x={item.x * canvas.width} top={item.y * canvas.height + (index - rows.length / 2) * step}>{line}</FittedLine>)}</>;
 }
 
@@ -66,17 +67,77 @@ function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle) {
 }
 
 // Scoped to one preview. Warm upcoming starts, including word-only changes within a cue.
-const LineWidths = createContext<Map<string,number> | null>(null);
-function rememberWidth(cache: Map<string,number> | null, key: string, width: number) {
-    if (!cache || !(width > 0 && Number.isFinite(width))) return;
-    if (!cache.has(key) && cache.size >= 128) cache.delete(cache.keys().next().value!);
-    cache.set(key, width);
-}
+type WidthStore = {
+    get(key: string): number | undefined;
+    set(key: string, width: number, canvasKey: string): void;
+    hold?(token: string): () => void;
+    fail?(token: string): void;
+};
+const LineWidths = createContext<WidthStore | null>(null);
+const DEFERRED_LAYOUT_TIMEOUT_MS = 1500;
 
-export function PreparedText({timeline,canvas,frame,fontReady,children}: {
-    timeline: Timeline; canvas: Canvas; frame: number; fontReady?(family:string):boolean; children:React.ReactNode;
+export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = true, onPendingChange, onUnavailableChange, children }: {
+    timeline: Timeline; canvas: Canvas; frame: number; fontReady?(family: string): boolean; warmAhead?: boolean;
+    onPendingChange?(pending: boolean): void; onUnavailableChange?(unavailable: boolean): void; children: React.ReactNode;
 }) {
-    const [cache] = useState(()=>new Map<string,number>());
+    const [cache] = useState(() => new Map<string, number>());
+    const canvasKey = `${canvas.width}x${canvas.height}`;
+    const activeCanvas = useRef(canvasKey);
+    // Invalidate previous orientation measurements immediately on canvas size change.
+    if (activeCanvas.current !== canvasKey) {
+        activeCanvas.current = canvasKey;
+        cache.clear();
+    }
+    const callbacks = useRef({ onPendingChange, onUnavailableChange });
+    useLayoutEffect(() => { callbacks.current = { onPendingChange, onUnavailableChange }; });
+    const pending = useRef(new Set<string>());
+    const failed = useRef(new Set<string>());
+    const lastPending = useRef(false);
+    const lastUnavailable = useRef(false);
+    const notify = useCallback(() => {
+        const nextPending = pending.current.size > 0;
+        const nextUnavailable = failed.current.size > 0;
+        if (nextPending !== lastPending.current) {
+            lastPending.current = nextPending;
+            callbacks.current.onPendingChange?.(nextPending);
+        }
+        if (nextUnavailable !== lastUnavailable.current) {
+            lastUnavailable.current = nextUnavailable;
+            callbacks.current.onUnavailableChange?.(nextUnavailable);
+        }
+    }, []);
+    useEffect(() => () => {
+        if (lastPending.current) {
+            lastPending.current = false;
+            callbacks.current.onPendingChange?.(false);
+        }
+        if (lastUnavailable.current) {
+            lastUnavailable.current = false;
+            callbacks.current.onUnavailableChange?.(false);
+        }
+    }, []);
+    const store = useMemo<WidthStore>(() => ({
+        get: (key: string) => cache.get(key),
+        set: (key: string, width: number, forCanvas: string) => {
+            if (activeCanvas.current !== forCanvas || !(width > 0 && Number.isFinite(width))) return;
+            if (!cache.has(key) && cache.size >= 128) cache.delete(cache.keys().next().value!);
+            cache.set(key, width);
+        },
+        hold: (token: string) => {
+            pending.current.add(token);
+            notify();
+            return () => {
+                const hadPending = pending.current.delete(token);
+                const hadFailed = failed.current.delete(token);
+                if (hadPending || hadFailed) notify();
+            };
+        },
+        fail: (token: string) => {
+            pending.current.delete(token);
+            failed.current.add(token);
+            notify();
+        },
+    }), [cache, notify]);
     const starts = useMemo(()=>{
         const byFrame = new Map<number,{item:TextClip;value:string}[]>();
         const hidden = new Set(timeline.tracks.filter(track=>track.hidden).map(track=>track.id));
@@ -94,7 +155,7 @@ export function PreparedText({timeline,canvas,frame,fontReady,children}: {
         return byFrame;
     },[timeline.text,timeline.tracks]);
     const upcoming = new Map<string,{line:string;style:TextStyle}>();
-    if (canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
+    if (warmAhead && canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
         for (const {item,value} of starts.get(frame+ahead) ?? []) {
             const layout = editorTextOverlayStyles(item, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
             const {geometry,scaled}=geometryFor(item,canvas,layout.text);
@@ -104,13 +165,13 @@ export function PreparedText({timeline,canvas,frame,fontReady,children}: {
             }
         }
     }
-    return <LineWidths.Provider value={cache}>
+    return <LineWidths.Provider value={store}>
         {children}
         {upcoming.size>0 && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={{position:'absolute',opacity:0,width:0,height:0,overflow:'hidden'}}>
             {[...upcoming].map(([key,{line,style}])=><View key={key} style={{flexDirection:'row',width:Number(style.fontSize)*2048}}>
                 <Text numberOfLines={1} allowFontScaling={false} style={[style,{flexShrink:0}]} onLayout={({nativeEvent:{layout:{width}}})=>{
-                    rememberWidth(cache, key, width);
+                    store.set(key, width, canvasKey);
                 }}>{line}</Text>
             </View>)}
         </View>}
@@ -118,29 +179,39 @@ export function PreparedText({timeline,canvas,frame,fontReady,children}: {
 }
 
 // On Fabric, offsetWidth reads the shaped, untransformed box synchronously.
-// Measure the actual styled spans on a cold seek, before paint. A later layout
-// event supplies sub-point precision and also warms revisits to this row.
-function FittedLine({ plain, cache, cacheKey, style, max, x, top, children }: {
-    plain: string; cache: Map<string,number> | null; cacheKey: string;
+// If layout is deferred, hold visibility and playback until the real width arrives.
+function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }: {
+    store: WidthStore | null; canvasKey: string; cacheKey: string;
     style: TextStyle; max: number; x: number; top: number; children: React.ReactNode;
 }) {
+    const token = useId();
     const text = useRef<ComponentRef<typeof Text>>(null);
-    const [width, setWidth] = useState(() => cache?.get(cacheKey) ?? 0);
+    const mounted = useRef(true);
+    const [width, setWidth] = useState(() => store?.get(cacheKey) ?? 0);
     useLayoutEffect(() => {
-        if (width) return;
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
+    useLayoutEffect(() => {
+        if (width > 0) return;
         const node = text.current;
-        if (!node || !('offsetWidth' in node)) return;
-        const measured = node.offsetWidth;
-        if (typeof measured === 'number' && Number.isFinite(measured) && measured > 0) {
-            // offsetWidth is rounded to the nearest point.
-            setWidth(measured + .5);
+        if (node && 'offsetWidth' in node) {
+            const measured = node.offsetWidth;
+            if (typeof measured === 'number' && Number.isFinite(measured) && measured > 0) {
+                // offsetWidth is rounded to the nearest point.
+                setWidth(measured + .5);
+                return;
+            }
         }
-    }, [width]);
+        const release = store?.hold?.(token);
+        const timer = store?.fail ? setTimeout(() => store.fail?.(token), DEFERRED_LAYOUT_TIMEOUT_MS) : undefined;
+        return () => {
+            clearTimeout(timer);
+            release?.();
+        };
+    }, [width, store, token]);
     const align = style.textAlign === 'left' ? 0 : style.textAlign === 'right' ? 1 : .5;
-    // Keep the row present if a renderer defers layout. Scale the entire line,
-    // including kern spacing, around its own anchor until the measurement arrives.
-    const provisional = plain.length * (2 * Number(style.fontSize) + Math.max(0, Number(style.letterSpacing ?? 0)));
-    const scaleX = Math.min(1, max / (width || provisional));
+    const scaleX = width > 0 ? Math.min(1, max / width) : 1;
     const extent = Number(style.fontSize) * 2048;
     return <View pointerEvents="none" style={{
         position:'absolute', top, left:x - align * extent, width:extent, flexDirection:'row', direction:'ltr',
@@ -148,11 +219,11 @@ function FittedLine({ plain, cache, cacheKey, style, max, x, top, children }: {
     }}>
         <Text ref={text} allowFontScaling={false} numberOfLines={1}
             onLayout={({nativeEvent:{layout:{width:next}}}) => {
-                if (!(next > 0 && Number.isFinite(next))) return;
-                rememberWidth(cache, cacheKey, next);
+                if (!mounted.current || !(next > 0 && Number.isFinite(next))) return;
+                store?.set(cacheKey, next, canvasKey);
                 setWidth(next);
             }}
-            style={[style, {flexShrink:0, transformOrigin: align === 0 ? 'left center' : align === 1 ? 'right center' : 'center',
+            style={[style, width > 0 ? undefined : { opacity: 0 }, {flexShrink:0, transformOrigin: align === 0 ? 'left center' : align === 1 ? 'right center' : 'center',
                 transform:[{scaleX}]}]}>{children}</Text>
     </View>;
 }

@@ -798,7 +798,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             <View testID="editor-preview-frame" style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
                 <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
-                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} staticPreview
+                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} onTextPending={session.setTextPending} staticPreview
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }}
                         compositionFrame={safeGuideFrame === null}
                         motionHandle={(advanced || panelOpen) && tool === 'motion' ? { selection, actions: motionActions } : undefined} />
@@ -894,7 +894,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             <View style={[styles.fullscreenPreview, { paddingTop: topInset, paddingBottom: insets?.bottom ?? 0 }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFullscreenPreview')} onPress={() => setPreviewFullscreen(false)} style={styles.fullscreenClose}><Icon name="close" size={28} tint={styles.headerButtonIcon.color} /></Pressable>
                 <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
-                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} staticPreview
+                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} onTextPending={session.setTextPending} staticPreview
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} />
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                 </View>
@@ -911,7 +911,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 setAiAnnouncement(t('editorSpeech.applied')); return result; }}
             onClose={() => setSpeechMode(null)} onUnavailable={() => { setSpeechMode(null); setSpeechQuote(null); }} /> : null}
         {(aiEditOpen || retained) && aiQuote ? <EditorAiEditSheet hidden={!aiEditOpen} selection={selection?.track === 'video' || selection?.track === 'audio'
-            ? {kind:selection.track,id:selection.id} : undefined} api={api} quote={aiQuote} snapshot={() => {
+            ? {kind:selection.track,id:selection.id} : undefined} api={api} quote={aiQuote} fontReady={fontActions.has} snapshot={() => {
             const current = currentDocument();
             return { timeline: timelineOf(current?.timeline), canvas: canvasOf(current?.canvas), freshness: editFreshness() };
         }}

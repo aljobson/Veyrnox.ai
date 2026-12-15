@@ -6541,7 +6541,7 @@ export default {
     "editorAi.draftLabel": "Solo borrador local",
     "editorAi.notCharged": "No se te ha cobrado",
     "editorAi.stale": "La línea de tiempo ha cambiado. Vuelve a solicitarlo.",
-    "editorAi.noTitleSpace": "No hay espacio para «{title}». Cambia el momento o cierra y añade el título a mano.",
+    "editorAi.noTitleSpace": "No hay espacio para «{title}». Cierra y añade el título a mano.",
     "editorAi.titleWidth": "«{title}» es demasiado ancho. Acórtalo o añádelo a mano.",
     "editorAi.titleCheck": "No se puede comprobar si el título cabe. Añádelo manualmente.",
     "editorAi.titleTrack": "Para añadir un título, desactiva Ocultar y Bloquear en una pista de texto.",

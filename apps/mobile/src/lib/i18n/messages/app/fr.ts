@@ -6541,7 +6541,7 @@ export default {
     "editorAi.draftLabel": "Brouillon local uniquement",
     "editorAi.notCharged": "Vous n’avez pas été facturé",
     "editorAi.stale": "La timeline a changé. Faites une nouvelle demande.",
-    "editorAi.noTitleSpace": "Pas de place pour « {title} ». Changez le moment ou fermez et ajoutez le titre manuellement.",
+    "editorAi.noTitleSpace": "Pas de place pour « {title} ». Fermez et ajoutez le titre manuellement.",
     "editorAi.titleWidth": "« {title} » est trop large. Raccourcissez le titre ou ajoutez-le manuellement.",
     "editorAi.titleCheck": "Impossible de vérifier si le titre tient ici. Ajoutez-le manuellement.",
     "editorAi.titleTrack": "Pour ajouter un titre, désactivez Masquer et Verrouiller sur une piste de texte.",

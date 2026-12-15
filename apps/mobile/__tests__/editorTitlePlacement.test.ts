@@ -88,7 +88,8 @@ test('width and occupied positions have separate atomic refusals',()=>{
     expect(width.next).toBeUndefined();
     expect(crowded.next).toBeUndefined();
     expect(width.error).toMatch(/shorter/i);
-    expect(crowded.error).toMatch(/timing/i);
+    expect(crowded.error).toMatch(/No clear space/i);
+    expect(crowded.error).not.toMatch(/timing/i);
 });
 
 test.each(['9:16','16:9'] as const)('new titles on %s require measured paint and unrounded scale',aspect=>{

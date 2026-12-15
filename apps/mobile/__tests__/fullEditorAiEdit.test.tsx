@@ -393,3 +393,93 @@ test('Close revokes queued retry and status actions even after return',async()=>
     expect(mockRequest.mock.calls.filter(([path])=>path.includes('/by-key/'))).toHaveLength(0);
     expect(posts()).toHaveLength(1);
 });
+
+test('TitlePositions holds deferred diagram until measured, exposes unavailable state on failure, and shares custom font readiness', async () => {
+    const { EditorAiEditSheet, TitlePositions } = require('../src/components/editor/EditorAiEditSheet');
+    const tlWithCaption = timelineOf(seed());
+    const textTrackId = tlWithCaption.tracks.find(track => track.kind === 'text')!.id;
+    tlWithCaption.text = [{ id: 't1', trackId: textTrackId, start: 0, len: 30, text: 'Existing caption', x: .5, y: .85, size: 6 }];
+    const snapshot = () => ({ timeline: tlWithCaption, canvas: { aspect_ratio: '9:16', frame_rate: 30 }, freshness: { projectId, accountId: mockOwner, editRevision: 1 } });
+    await act(async () => root.render(<EditorAiEditSheet api={mockApi} quote={{ credits: 7 }} snapshot={snapshot}
+        fontReady={() => true} apply={jest.fn()} onClose={jest.fn()} onUnavailable={jest.fn()} />));
+    const input = root.container.queryAll(n => n.props.accessibilityLabel === t('editorAi.instruction') && typeof n.props.onChangeText === 'function')[0];
+    await act(async () => input.props.onChangeText('Add intro title'));
+    mockRequest.mockResolvedValueOnce({ ...aiResult, plan: { commands: [{ op: 'addText', text: 'Intro', start: 0, len: 30 }] } });
+    await press(sendLabel('ai'));
+    const diagram = root.container.queryAll(n => n.props.importantForAccessibility === 'no-hide-descendants' && typeof n.props.onLayout === 'function')[0];
+    await act(async () => diagram.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    const rows = () => root.container.queryAll(n => n.props.numberOfLines === 1 && typeof n.props.onLayout === 'function');
+    expect(rows()).toHaveLength(2);
+    // Before measurement, diagram text rows are hidden while the accessible position description remains visible.
+    expect(visible(t('editorAi.titlePosition', { title: 'Intro', frame: 0, percent: 20 }))).toBe(true);
+    for (const row of rows()) expect(StyleSheet.flatten(row.props.style).opacity).toBe(0);
+    await act(async () => rows().forEach((row, i) => row.props.onLayout({ nativeEvent: { layout: { width: i ? 120 : 280 } } })));
+    for (const row of rows()) expect(StyleSheet.flatten(row.props.style).opacity).not.toBe(0);
+    // On rotation with no layout callback, explicit unavailable state appears after timeout while title text stays readable.
+    await act(async () => diagram.props.onLayout({ nativeEvent: { layout: { width: 288, height: 162 } } }));
+    await act(async () => jest.advanceTimersByTimeAsync(1500));
+    expect(visible(t('editor.previewunavailable'))).toBe(true);
+    expect(visible(t('editorAi.titlePosition', { title: 'Intro', frame: 0, percent: 20 }))).toBe(true);
+    // Delayed custom font readiness propagates into TitlePositions and remeasures with the loaded custom family.
+    const family = 'VXFont_' + 'b'.repeat(64);
+    const customTl = timelineOf(seed());
+    customTl.text = [
+        { id: 't1', trackId: textTrackId, start: 0, len: 30, text: 'Brand caption', x: .5, y: .85, size: 6, caption: true, style: { font: family } },
+        { id: 't2', trackId: textTrackId, start: 0, len: 30, text: 'Intro', x: .5, y: .2, size: 6 },
+    ];
+    const plan = { ok: true, canvasAspect: '9:16' as const, next: customTl, steps: [], skipped: [], before: { clips: 2, end: 360 },
+        placements: [{ id: 't2', title: 'Intro', frame: 0, percent: 20 }] };
+    await act(async () => root.render(<TitlePositions plan={plan} fontReady={() => false} />));
+    const customDiagram = root.container.queryAll(n => n.props.importantForAccessibility === 'no-hide-descendants' && typeof n.props.onLayout === 'function')[0];
+    await act(async () => customDiagram.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    const brandRow = () => rows().find(n => n.children.includes('Brand caption'))!;
+    expect(StyleSheet.flatten(brandRow().props.style).fontFamily).toBeUndefined();
+    await act(async () => rows().forEach(row => row.props.onLayout({ nativeEvent: { layout: { width: 200 } } })));
+    expect(StyleSheet.flatten(brandRow().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 200);
+    await act(async () => root.render(<TitlePositions plan={plan} fontReady={(f: string) => f === family} />));
+    expect(StyleSheet.flatten(brandRow().props.style).fontFamily).toBe(family);
+    expect(StyleSheet.flatten(brandRow().props.style).opacity).toBe(0);
+    await act(async () => brandRow().props.onLayout({ nativeEvent: { layout: { width: 320 } } }));
+    expect(StyleSheet.flatten(brandRow().props.style).opacity).not.toBe(0);
+    expect(StyleSheet.flatten(brandRow().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 320);
+});
+
+test('occupied space refusal omits misleading timing advice (K1) alongside wording lock', async () => {
+    await render();
+    await open('ai');
+    const cmd = { op: 'addText', text: 'Intro', start: 0, len: 30 };
+    mockRequest.mockResolvedValueOnce({ ...aiResult, plan: { commands: [cmd, cmd, cmd, cmd] } });
+    await press(sendLabel('ai'));
+    const refusal = t('editorAi.noTitleSpace', { title: 'Intro' });
+    expect(refusal).not.toContain('timing');
+    expect(visible(refusal + ' ' + t('editorAi.requestCost', { n: 7 }))).toBe(true);
+    expect(visible(t('editorAi.changeWords'))).toBe(true);
+    expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(true);
+});
+
+test('FullEditorScreen holds playback on a cold deferred one-frame cue until measured and never skips it', async () => {
+    const tlCue = timelineOf(seed());
+    const textTrackId = tlCue.tracks.find(track => track.kind === 'text')!.id;
+    const wide = 'W'.repeat(40);
+    tlCue.text = [{ id: 'c1', trackId: textTrackId, start: 6, len: 1, text: wide, x: .5, y: .85, size: 6 }];
+    head.document.timeline = tlCue;
+    await render();
+    const previewHost = root.container.queryAll(n => typeof n.props.onLayout === 'function').find(n => {
+        const s = StyleSheet.flatten(n.props.style);
+        return s?.position === 'absolute' && s?.top === 0 && s?.left === 0 && s?.right === 0 && s?.bottom === 0;
+    })!;
+    await act(async () => previewHost.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    // Direct cold seek straight to frame 6 (bypassing lookahead warm-up) and start playing.
+    await act(async () => { mockSession.setFrame(6); mockSession.setPlaying(true); });
+    const row = () => root.container.queryAll(n => n.children.includes(wide) && typeof n.props.onLayout === 'function')[0];
+    expect(StyleSheet.flatten(row().props.style).opacity).toBe(0);
+    // Playback ticks while layout is deferred must hold frame 6 instead of skipping the one-frame cue.
+    await act(async () => jest.advanceTimersByTimeAsync(100));
+    expect(mockSession.frameStore.get()).toBe(6);
+    await act(async () => row().props.onLayout({ nativeEvent: { layout: { width: 360 } } }));
+    expect(StyleSheet.flatten(row().props.style).opacity).not.toBe(0);
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 360);
+    // Once measured and visible, the next frame tick advances past frame 6.
+    await act(async () => jest.advanceTimersByTimeAsync(40));
+    expect(mockSession.frameStore.get()).toBeGreaterThan(6);
+});

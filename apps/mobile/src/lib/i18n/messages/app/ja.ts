@@ -6372,7 +6372,7 @@ export default {
     "editorAi.draftLabel": "端末内の下書きのみ",
     "editorAi.notCharged": "料金はかかりませんでした",
     "editorAi.stale": "タイムラインが変更されました。もう一度リクエストしてください。",
-    "editorAi.noTitleSpace": "「{title}」の空きがありません。時間を変えるか、閉じて手動で追加してください。",
+    "editorAi.noTitleSpace": "「{title}」の空きがありません。閉じて手動で追加してください。",
     "editorAi.titleWidth": "「{title}」は幅が広すぎます。短くするか手動で追加してください。",
     "editorAi.titleCheck": "タイトルが収まるか確認できません。手動で追加してください。",
     "editorAi.titleTrack": "タイトルを追加するには、テキストトラックの「隠す」と「ロック」をオフにしてください。",

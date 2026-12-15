@@ -6787,7 +6787,7 @@ export default {
     "editorAi.draftLabel": "مسودة محلية فقط",
     "editorAi.notCharged": "لم تُفرض عليك رسوم",
     "editorAi.stale": "تغيّر الخط الزمني. اطلب التعديل مجددًا.",
-    "editorAi.noTitleSpace": "لا توجد مساحة لـ «{title}». غيّر التوقيت أو أغلق النافذة وأضف العنوان يدويًا.",
+    "editorAi.noTitleSpace": "لا توجد مساحة لـ «{title}». أغلق النافذة وأضف العنوان يدويًا.",
     "editorAi.titleWidth": "«{title}» عريض جدًا. اختصر العنوان أو أضفه يدويًا.",
     "editorAi.titleCheck": "تعذر التحقق من ملاءمة العنوان. أضفه يدويًا.",
     "editorAi.titleTrack": "لإضافة عنوان، عطّل «إخفاء» و«قفل» في مسار نصي.",

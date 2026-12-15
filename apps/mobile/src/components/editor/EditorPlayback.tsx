@@ -40,9 +40,9 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     return <EditorTimeline {...props} frame={frame} />;
 }
 export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true,
-    nativeIdentity }: Playback & {
+    nativeIdentity, onTextPending }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string }; onTextPending?(pending: boolean): void;
 }) {
     const frame = useEditorFrame(frameStore);
     const plan = editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES);
@@ -59,6 +59,12 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     const effectiveNative = !playing && nativeDisplay?.frame === frame ? nativeDisplay : null;
     const exactDisplay = effectiveNative ?? effectiveStatic;
     const [canvas,setCanvas] = useState({width:0,height:0});
+    const [textPending, setTextPending] = useState(false);
+    const [textUnavailable, setTextUnavailable] = useState(false);
+    const handleTextPending = useCallback((pending: boolean) => {
+        setTextPending(pending);
+        onTextPending?.(pending);
+    }, [onTextPending]);
     const approximate = exactDisplay ? !exactDisplay.exact : !plan.capabilities.exact;
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
@@ -67,18 +73,20 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
             {active.map(({ clip, media }) => <EditorMediaPreview key={clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
-                fps={timeline.fps} playing={playing} localUri={localMediaUris[media.id]} />)}
+                fps={timeline.fps} playing={playing && !textPending} localUri={localMediaUris[media.id]} />)}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}
             {staticPreview && nativeIdentity ? <EditorNativePreviewSurface enabled={!playing} account={nativeIdentity.account} project={nativeIdentity.project}
                 timeline={timeline} frame={frame} localMediaUris={localMediaUris} onDisplayed={onNativeDisplayed} /> : null}
             {compositionFrame ? <View style={styles.safeFrame} /> : null}
             {!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
-            <PreparedText timeline={timeline} frame={frame} canvas={canvas} fontReady={fontReady}>{!effectiveNative && plan.texts.map(({ item }) =>
+            <PreparedText timeline={timeline} frame={frame} canvas={canvas} fontReady={fontReady} onPendingChange={handleTextPending} onUnavailableChange={setTextUnavailable}>{!effectiveNative && plan.texts.map(({ item }) =>
                 <EditorTextOverlay key={item.id} canvas={canvas} item={item} frame={frame} fontReady={fontReady} />)}</PreparedText>
         </View>
         {motionHandle ? <EditorMotionHandle timeline={timeline} {...motionHandle} /> : null}
-        {approximate ? <View pointerEvents="none" style={styles.previewApproximateBadge}>
+        {textUnavailable && !effectiveNative ? <View pointerEvents="none" style={styles.previewApproximateBadge}>
+            <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite">{t('editor.previewunavailable')}</Text>
+        </View> : approximate ? <View pointerEvents="none" style={styles.previewApproximateBadge}>
             <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite">{t('editor.previewApproximate')}</Text>
         </View> : null}
     </View>;

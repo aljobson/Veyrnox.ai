@@ -6372,7 +6372,7 @@ export default {
     "editorAi.draftLabel": "仅限本地草稿",
     "editorAi.notCharged": "未向您收费",
     "editorAi.stale": "时间线已更改，请重新请求。",
-    "editorAi.noTitleSpace": "没有空间放置“{title}”。请调整时间，或关闭后手动添加。",
+    "editorAi.noTitleSpace": "没有空间放置“{title}”。请关闭后手动添加。",
     "editorAi.titleWidth": "“{title}”太宽。请缩短标题或手动添加。",
     "editorAi.titleCheck": "无法确认标题是否适合画面。请手动添加标题。",
     "editorAi.titleTrack": "要添加标题，请关闭文字轨道的“隐藏”和“锁定”。",

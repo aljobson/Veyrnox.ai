@@ -6456,7 +6456,7 @@ export default {
     "editorAi.draftLabel": "केवल स्थानीय ड्राफ़्ट",
     "editorAi.notCharged": "आपसे शुल्क नहीं लिया गया",
     "editorAi.stale": "टाइमलाइन बदल गई है। फिर से अनुरोध करें।",
-    "editorAi.noTitleSpace": "“{title}” के लिए जगह नहीं है। समय बदलें या बंद करके शीर्षक खुद जोड़ें।",
+    "editorAi.noTitleSpace": "“{title}” के लिए जगह नहीं है। बंद करके शीर्षक खुद जोड़ें।",
     "editorAi.titleWidth": "“{title}” बहुत चौड़ा है। छोटा शीर्षक चुनें या खुद जोड़ें।",
     "editorAi.titleCheck": "शीर्षक का आकार जाँचा नहीं जा सका। इसे मैन्युअल रूप से जोड़ें।",
     "editorAi.titleTrack": "शीर्षक जोड़ने के लिए टेक्स्ट ट्रैक पर “छिपाएँ” और “लॉक करें” बंद करें।",

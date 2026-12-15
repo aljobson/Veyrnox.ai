@@ -57,6 +57,8 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const [history, setHistory] = useState({ canUndo: false, canRedo: false });
     const [frameStore] = useState(createFrameStore);
     const setFrame = frameStore.set;
+    const textPendingRef = useRef(false);
+    const setTextPending = useCallback((pending: boolean) => { textPendingRef.current = pending; }, []);
     const [playing, setPlaying] = useState(false);
     const [projectAssets, setProjectAssets] = useState<Media[]>([]);
     const [replacements, setReplacements] = useState<Record<string, number>>({});
@@ -226,6 +228,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     useEffect(() => {
         if (!playing || playbackTotal <= 0) return;
         const timer = setInterval(() => {
+            if (textPendingRef.current) return;
             const current = frameStore.get();
             if (current >= playbackTotal - 1) {
                 clearInterval(timer);
@@ -281,5 +284,5 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         return documentRef.current;
     };
 
-    return { generation, replacements, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
+    return { generation, replacements, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, setTextPending, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
 }

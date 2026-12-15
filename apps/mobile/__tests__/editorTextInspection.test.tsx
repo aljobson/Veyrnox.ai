@@ -154,9 +154,10 @@ test.each([[288,162],[135,240]])('composition text measures and fits a %i × %i 
     const item={ ...webSequenceV3().text[0], caption:false, style:undefined, text:'Welcome', x:.5,y:.85,size:6 };
     await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}}/>));
     const line=()=>root.container.queryAll(n=>n.children.includes(item.text) && typeof n.props.onLayout==='function')[0];
-    expect(StyleSheet.flatten(line().props.style).opacity).not.toBe(0);
+    expect(StyleSheet.flatten(line().props.style).opacity).toBe(0);
     await act(async()=>line().props.onLayout({nativeEvent:{layout:{width:360}}}));
     const style=StyleSheet.flatten(line().props.style);
+    expect(style.opacity).not.toBe(0);
     expect(style.fontSize).toBeCloseTo(.06*height);
     expect(style.transform[0].scaleX).toBeCloseTo(.92*width/360);
     expect(line().props.allowFontScaling).toBe(false);
@@ -170,6 +171,7 @@ for (const [width,height] of [[135,240],[288,162]]) {
             await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}} frame={frame}/>));
             const rows=root.container.queryAll(n=>n.props.numberOfLines===1 && typeof n.props.onLayout==='function');
             expect(rows).toHaveLength(2);
+            await act(async()=>rows.forEach(row=>row.props.onLayout({nativeEvent:{layout:{width:80}}})));
             for (const row of rows) expect(StyleSheet.flatten(row.props.style).opacity).not.toBe(0);
             const highlighted=root.container.queryAll(n=>n.props.style?.color==='#aaff00').flatMap(n=>n.children);
             expect(highlighted).toEqual(frame===3?['First']:mode==='highlight'?['Second']:['First','Second']);
@@ -280,4 +282,102 @@ test.each([[135,240],[288,162]])('cold Fabric layout fits the complete spaced li
         if(old) Object.defineProperty(prototype,'offsetWidth',old);
         else Reflect.deleteProperty(prototype,'offsetWidth');
     }
+});
+
+test('deferred cold one-frame cue holds playback until measured, then reveals at exact scale without provisional paint', async () => {
+    const timeline = webSequenceV3(), canvas = { width: 135, height: 240 };
+    const wide = 'W'.repeat(48);
+    const item = { ...timeline.text[0], caption: false, text: wide, start: 6, len: 1, size: 6, style: { letterSpacing: 30 } };
+    timeline.text = [item];
+    const onPending = jest.fn(), onUnavailable = jest.fn();
+    await act(async () => root.render(<PreparedText timeline={timeline} canvas={canvas} frame={6}
+        onPendingChange={onPending} onUnavailableChange={onUnavailable}>
+        <EditorTextOverlay item={item} frame={6} canvas={canvas} />
+    </PreparedText>));
+    const row = () => root.container.queryAll(n => n.children.includes(wide) && typeof n.props.onLayout === 'function')[0];
+    expect(onPending).toHaveBeenLastCalledWith(true);
+    expect(onUnavailable).not.toHaveBeenCalledWith(true);
+    expect(StyleSheet.flatten(row().props.style).opacity).toBe(0);
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBe(1);
+    const natural = 600;
+    await act(async () => row().props.onLayout({ nativeEvent: { layout: { width: natural } } }));
+    expect(onPending).toHaveBeenLastCalledWith(false);
+    expect(StyleSheet.flatten(row().props.style).opacity).not.toBe(0);
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / natural);
+});
+
+test('missing deferred layout fails explicitly after timeout and releases playback hold', async () => {
+    jest.useFakeTimers();
+    try {
+        const timeline = webSequenceV3(), canvas = { width: 135, height: 240 };
+        const item = { ...timeline.text[0], caption: false, text: 'Unmeasured', start: 6, len: 1, size: 6 };
+        timeline.text = [item];
+        const onPending = jest.fn(), onUnavailable = jest.fn();
+        await act(async () => root.render(<PreparedText timeline={timeline} canvas={canvas} frame={6}
+            onPendingChange={onPending} onUnavailableChange={onUnavailable}>
+            <EditorTextOverlay item={item} frame={6} canvas={canvas} />
+        </PreparedText>));
+        expect(onPending).toHaveBeenLastCalledWith(true);
+        await act(async () => jest.advanceTimersByTimeAsync(1500));
+        expect(onPending).toHaveBeenLastCalledWith(false);
+        expect(onUnavailable).toHaveBeenLastCalledWith(true);
+        const row = root.container.queryAll(n => n.children.includes('Unmeasured') && typeof n.props.onLayout === 'function')[0];
+        expect(StyleSheet.flatten(row.props.style).opacity).toBe(0);
+    } finally { jest.useRealTimers(); }
+});
+
+test('rotation invalidates cached widths and ignores stale orientation callbacks', async () => {
+    const timeline = webSequenceV3();
+    const item = { ...timeline.text[0], caption: false, text: 'Rotate me', start: 0, len: 30, size: 6 };
+    timeline.text = [item];
+    const onPending = jest.fn();
+    const draw = (canvas: { width: number; height: number }) => act(async () => root.render(
+        <PreparedText timeline={timeline} canvas={canvas} frame={0} onPendingChange={onPending}>
+            <EditorTextOverlay item={item} frame={0} canvas={canvas} />
+        </PreparedText>));
+    const row = () => root.container.queryAll(n => n.children.includes('Rotate me') && typeof n.props.onLayout === 'function')[0];
+    await draw({ width: 135, height: 240 });
+    const portraitLayout = row().props.onLayout;
+    await act(async () => portraitLayout({ nativeEvent: { layout: { width: 360 } } }));
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 360);
+    await draw({ width: 288, height: 162 });
+    expect(onPending).toHaveBeenLastCalledWith(true);
+    expect(StyleSheet.flatten(row().props.style).opacity).toBe(0);
+    await act(async () => portraitLayout({ nativeEvent: { layout: { width: 360 } } }));
+    expect(StyleSheet.flatten(row().props.style).opacity).toBe(0);
+    await act(async () => row().props.onLayout({ nativeEvent: { layout: { width: 400 } } }));
+    expect(onPending).toHaveBeenLastCalledWith(false);
+    expect(StyleSheet.flatten(row().props.style).opacity).not.toBe(0);
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(288 * .92 / 400);
+});
+
+test('delayed custom font readiness invalidates substitute width and remeasures with the custom family', async () => {
+    const family = 'VXFont_' + 'a'.repeat(64);
+    const timeline = webSequenceV3(), canvas = { width: 135, height: 240 };
+    const item = { ...timeline.text[0], caption: false, text: 'Brand Title', start: 0, len: 30, size: 6, style: { font: family } };
+    timeline.text = [item];
+    const onPending = jest.fn();
+    const draw = (ready: boolean) => act(async () => root.render(
+        <PreparedText timeline={timeline} canvas={canvas} frame={0} fontReady={f => ready && f === family} onPendingChange={onPending}>
+            <EditorTextOverlay item={item} frame={0} canvas={canvas} fontReady={f => ready && f === family} />
+        </PreparedText>));
+    const row = () => root.container.queryAll(n => n.children.includes('Brand Title') && typeof n.props.onLayout === 'function')[0];
+    await draw(false);
+    expect(StyleSheet.flatten(row().props.style).fontFamily).toBeUndefined();
+    await act(async () => row().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 200);
+    await draw(true);
+    expect(StyleSheet.flatten(row().props.style).fontFamily).toBe(family);
+    expect(StyleSheet.flatten(row().props.style).opacity).toBe(0);
+    expect(onPending).toHaveBeenLastCalledWith(true);
+    await act(async () => row().props.onLayout({ nativeEvent: { layout: { width: 320 } } }));
+    expect(onPending).toHaveBeenLastCalledWith(false);
+    expect(StyleSheet.flatten(row().props.style).opacity).not.toBe(0);
+    expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 320);
+});
+
+test.each(ACTIVE_LOCALES)('%s editorAi.noTitleSpace keeps {title} and omits misleading timing advice (K1)', locale => {
+    const text = CATALOGS[locale]?.['editorAi.noTitleSpace'] ?? '';
+    expect(text).toContain('{title}');
+    expect(text).not.toMatch(/timing|Zeit|التوقيت|momento|调整时间|समय|moment|время|tempo|시간|時間/i);
 });

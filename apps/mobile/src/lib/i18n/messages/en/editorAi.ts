@@ -33,7 +33,7 @@ export default {
     "editorAi.draftLabel": "Local draft only",
     "editorAi.notCharged": "You were not charged",
     "editorAi.stale": "The timeline changed. Ask again.",
-    "editorAi.noTitleSpace": "No clear space for “{title}”. Change the timing or close and add it manually.",
+    "editorAi.noTitleSpace": "No clear space for “{title}”. Close and add it manually.",
     "editorAi.titleWidth": "“{title}” is too wide. Try a shorter title or close and add it manually.",
     "editorAi.titleCheck": "Title fit cannot be verified here. Add the title manually.",
     "editorAi.titleTrack": "To add a title, turn off Hide and Lock on a text track.",

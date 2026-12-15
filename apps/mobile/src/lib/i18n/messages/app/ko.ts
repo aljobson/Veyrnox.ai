@@ -6372,7 +6372,7 @@ export default {
     "editorAi.draftLabel": "기기 내 초안 전용",
     "editorAi.notCharged": "요금이 청구되지 않았습니다",
     "editorAi.stale": "타임라인이 변경되었습니다. 다시 요청하세요.",
-    "editorAi.noTitleSpace": "‘{title}’을 넣을 공간이 없습니다. 시간을 바꾸거나 닫고 직접 추가하세요.",
+    "editorAi.noTitleSpace": "‘{title}’을 넣을 공간이 없습니다. 닫고 직접 추가하세요.",
     "editorAi.titleWidth": "‘{title}’의 너비가 너무 큽니다. 제목을 줄이거나 직접 추가하세요.",
     "editorAi.titleCheck": "제목이 화면에 맞는지 확인할 수 없습니다. 직접 추가하세요.",
     "editorAi.titleTrack": "제목을 추가하려면 텍스트 트랙의 숨기기와 잠금을 끄세요.",

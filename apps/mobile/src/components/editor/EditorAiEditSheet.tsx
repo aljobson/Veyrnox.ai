@@ -19,12 +19,32 @@ import { Text } from '../ui/Text';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { bottomSheetSafePadding } from '../../lib/modalLayout';
+import { PreparedText } from './CaptionWords';
 import { EditorTextOverlay } from './EditorTextOverlay';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 
-function TitlePositions({ plan }: { plan: PlanResult }) {
-    const [canvas, setCanvas] = useState({width:0,height:0});
+function TitlePositionDiagram({ tl, ratio, frame, fontReady }: { tl: Timeline; ratio: number; frame: number; fontReady?(family: string): boolean }) {
+    const [canvas, setCanvas] = useState({ width: 0, height: 0 });
+    const [pending, setPending] = useState(false);
+    const [unavailable, setUnavailable] = useState(false);
+    return <View pointerEvents="none" accessibilityElementsHidden={!unavailable} importantForAccessibility={unavailable ? 'yes' : 'no-hide-descendants'}
+        onLayout={({ nativeEvent: { layout: { width, height } } }) => setCanvas({ width, height })}
+        style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
+            aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
+        {canvas.width > 0 && canvas.height > 0 && <PreparedText timeline={tl} canvas={canvas} frame={frame} fontReady={fontReady} warmAhead={false}
+            onPendingChange={setPending} onUnavailableChange={setUnavailable}>
+            <View style={[StyleSheet.absoluteFill, (pending || unavailable) && { opacity: 0 }]}>
+                {tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
+                    tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len)
+                        .map(item => <EditorTextOverlay canvas={canvas} key={item.id} item={item} frame={frame} fontReady={fontReady} />))}
+            </View>
+        </PreparedText>}
+        {unavailable && <View style={styles.unavailable}><Text style={styles.muted}>{t('editor.previewunavailable')}</Text></View>}
+    </View>;
+}
+
+export function TitlePositions({ plan, fontReady }: { plan: PlanResult; fontReady?(family: string): boolean }) {
     const tl = plan.next;
     if (!tl || !plan.placements?.length) return null;
     const mediaId = tl.video[0]?.mediaId;
@@ -33,14 +53,7 @@ function TitlePositions({ plan }: { plan: PlanResult }) {
     return <>{plan.placements.map(({ id, frame, percent, title }) =>
         <View key={id}>
             <Text style={styles.text}>{t('editorAi.titlePosition', { title, frame, percent })}</Text>
-            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                onLayout={({nativeEvent:{layout:{width,height}}}) => setCanvas({width,height})}
-                style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
-                aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
-                {canvas.width > 0 && canvas.height > 0 && tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
-                    tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len)
-                        .map(item => <EditorTextOverlay canvas={canvas} key={item.id} item={item} frame={frame} />))}
-            </View>
+            <TitlePositionDiagram tl={tl} ratio={ratio} frame={frame} fontReady={fontReady} />
         </View>)}</>;
 }
 
@@ -57,8 +70,8 @@ function editableClip(timeline: Timeline, selection?: Selection) {
     if (!media || !media.hasAudio) return;
     return clip;
 }
-type Props = { hidden?: boolean; selection?: Selection; api: ApiClient; quote: AiEditQuote; snapshot(): Snapshot; apply(next: Timeline, expected: Freshness): DocumentApplyResult; onClose(keep?: boolean): void; onUnavailable(): void };
-export function EditorAiEditSheet({ hidden = false, selection, api, quote: initialQuote, snapshot, apply, onClose, onUnavailable }: Props) {
+type Props = { hidden?: boolean; selection?: Selection; api: ApiClient; quote: AiEditQuote; fontReady?(family: string): boolean; snapshot(): Snapshot; apply(next: Timeline, expected: Freshness): DocumentApplyResult; onClose(keep?: boolean): void; onUnavailable(): void };
+export function EditorAiEditSheet({ hidden = false, selection, api, quote: initialQuote, fontReady, snapshot, apply, onClose, onUnavailable }: Props) {
     const reduced = useReducedMotion();
     const insets = useOptionalSafeAreaInsets();
     const [quote, setQuote] = useState(initialQuote);
@@ -270,7 +283,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
                 <Text variant="title2" accessibilityRole="header" style={styles.heading}>{t('editorAi.preview')}</Text>
                 <Text style={styles.text}>{planSummary(preview!)}</Text>
                 {preview!.steps.map(step => <Text key={step.index} style={styles.text}>{step.destructive ? `${t('editorAi.destructive')} · ` : ''}{step.text}</Text>)}
-                <TitlePositions plan={preview!} />
+                <TitlePositions plan={preview!} fontReady={fontReady} />
                 <Text style={styles.muted}>{t('editorAi.skipped', { n: skipped })}</Text>
                 {button(t('editorAi.apply'), commit)}
                 {button(t('editorAi.discard'), local ? () => returnToDraft() : () => onClose())}
@@ -290,6 +303,7 @@ const styles = StyleSheet.create({
     input: { minHeight: 110, color: colors.text, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: ds.radius.sm, padding: ds.space.md, ...text.body, textAlignVertical: 'top' },
     button: { minHeight: 52, borderRadius: ds.radius.sm, padding: ds.space.md, alignItems: 'center', backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1 },
     buttonText: { color: colors.accent, ...text.bodyStrong }, disabled: { opacity: .45 },
+    unavailable: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', padding: ds.space.sm },
 });
 
 // Availability is scoped to this editor session; no quoted price or result is persisted.

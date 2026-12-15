@@ -6457,7 +6457,7 @@ export default {
     "editorAi.draftLabel": "Nur lokaler Entwurf",
     "editorAi.notCharged": "Dir wurde nichts berechnet",
     "editorAi.stale": "Die Zeitleiste hat sich geändert. Frage erneut an.",
-    "editorAi.noTitleSpace": "Kein Platz für „{title}“. Ändere die Zeit oder schließe das Fenster und füge den Titel selbst ein.",
+    "editorAi.noTitleSpace": "Kein Platz für „{title}“. Schließe das Fenster und füge den Titel selbst ein.",
     "editorAi.titleWidth": "„{title}“ ist zu breit. Kürze den Titel oder füge ihn selbst ein.",
     "editorAi.titleCheck": "Die Titelgröße lässt sich hier nicht prüfen. Füge den Titel manuell hinzu.",
     "editorAi.titleTrack": "Deaktiviere Verbergen und Sperren auf einer Textspur, um einen Titel hinzuzufügen.",
