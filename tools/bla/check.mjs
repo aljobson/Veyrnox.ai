@@ -58,10 +58,23 @@ const SAFE_EXT_RE = /^(?:\.[a-z0-9_-]{1,16}|<none>)$/;
 const STRICT_UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const GLOB_CHAR_RE = /[*?{}]|\[[^\]]*(?:-|!|\^)[^\]]*\]/;
 
+const PENDING_PREFIX_RE = /^pending/i;
 const PLACEHOLDER_REVIEWER_RE =
-  /^(?:pending(?:[\s_-].*)?|tbd|tba|todo|fixme|wip|draft|none|n\/a|na|unknown|unreviewed|unapproved|placeholder|auto|automated|self|bot|system)$/i;
+  /^(?:pending.*|tbd|tba|todo|fixme|wip|draft|none|n\/a|na|unknown|unreviewed|unapproved|placeholder|auto|automated|self|bot|system)$/i;
 const PLACEHOLDER_REVIEWER_TOKEN_RE =
   /\b(?:pending|tbd|tba|todo|fixme|unreviewed|unapproved|placeholder)\b/i;
+
+export const APPROVED_INDEPENDENT_REVIEWERS = new Set([
+  'Veyrnox Security Engineer',
+  'Veyrnox Security Architect',
+  'Veyrnox QA Engineer',
+  'Veyrnox Verifier',
+]);
+
+export const APPROVED_SHARED_PATH_PREFIXES = {
+  web: new Set([]),
+  mobile: new Set(['app/veyrnox/_lib', 'lib']),
+};
 
 export const KNOWN_PACKAGING_GATES = new Set([
   'seal-commitment',
@@ -115,6 +128,7 @@ const ALLOWED_FAILURE_CODES = new Set([
   'baseline-version-mismatch',
   'baseline-self-approval',
   'placeholder-baseline-reviewer',
+  'unapproved-baseline-reviewer',
   'expired-baseline-entry',
   'baseline-expiry-exceeds-window',
   'duplicate-baseline-entry',
@@ -171,6 +185,9 @@ const ALLOWED_FAILURE_REASONS = new Set([
   'reviewer is required',
   'reviewer must be independent of owner',
   'placeholder or pending reviewer is not allowed in blocking mode',
+  'reviewer is not an approved independent reviewer identity',
+  'web sharedPathsCheckedElsewhere must be empty',
+  'sharedPathsCheckedElsewhere contains an unapproved or untracked directory prefix',
   'expiresAt must be strict UTC ISO-8601 (YYYY-MM-DDTHH:MM:SSZ)',
   'expiresAt is not a valid date',
   'reviewed baseline entry has expired',
@@ -1206,6 +1223,60 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
     errors.push({ code: 'invalid-scope', path: null, rule: null, reason: 'maxReviewWindowDays must be between 1 and 30' });
   }
 
+  if (isPlainObject(scope.targets)) {
+    for (const targetName of ['web', 'mobile']) {
+      const tCfg = scope.targets[targetName];
+      if (!isPlainObject(tCfg) || tCfg.sharedPathsCheckedElsewhere === undefined) continue;
+      if (!Array.isArray(tCfg.sharedPathsCheckedElsewhere)) {
+        errors.push({
+          code: 'invalid-scope',
+          path: null,
+          rule: null,
+          reason:
+            targetName === 'web'
+              ? 'web sharedPathsCheckedElsewhere must be empty'
+              : 'sharedPathsCheckedElsewhere contains an unapproved or untracked directory prefix',
+        });
+        continue;
+      }
+      if (targetName === 'web') {
+        if (tCfg.sharedPathsCheckedElsewhere.length > 0) {
+          errors.push({
+            code: 'invalid-scope',
+            path: null,
+            rule: null,
+            reason: 'web sharedPathsCheckedElsewhere must be empty',
+          });
+        }
+      } else {
+        const allowedSet = APPROVED_SHARED_PATH_PREFIXES[targetName] || new Set();
+        const seenShared = new Set();
+        let invalidMobileShared = false;
+        for (const entryPath of tCfg.sharedPathsCheckedElsewhere) {
+          if (
+            typeof entryPath !== 'string' ||
+            !isSafeRelativePosixPath(entryPath) ||
+            GLOB_CHAR_RE.test(entryPath) ||
+            !allowedSet.has(entryPath) ||
+            seenShared.has(entryPath)
+          ) {
+            invalidMobileShared = true;
+            break;
+          }
+          seenShared.add(entryPath);
+        }
+        if (invalidMobileShared) {
+          errors.push({
+            code: 'invalid-scope',
+            path: null,
+            rule: null,
+            reason: 'sharedPathsCheckedElsewhere contains an unapproved or untracked directory prefix',
+          });
+        }
+      }
+    }
+  }
+
   const maxWindowMs = Math.min(maxDays > 0 && maxDays <= 30 ? maxDays : 30, 30) * 24 * 60 * 60 * 1000;
   const hardFailSet = new Set([
     ...(scope.policy?.hardFailRules?.plaintext || []),
@@ -1325,12 +1396,25 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
       errors.push({ code: 'baseline-self-approval', path: safePath, rule: safeRule, reason: 'reviewer must be independent of owner' });
       continue;
     }
-    if (PLACEHOLDER_REVIEWER_RE.test(trimmedReviewer) || PLACEHOLDER_REVIEWER_TOKEN_RE.test(trimmedReviewer)) {
+    if (
+      PENDING_PREFIX_RE.test(trimmedReviewer) ||
+      PLACEHOLDER_REVIEWER_RE.test(trimmedReviewer) ||
+      PLACEHOLDER_REVIEWER_TOKEN_RE.test(trimmedReviewer)
+    ) {
       errors.push({
         code: 'placeholder-baseline-reviewer',
         path: safePath,
         rule: safeRule,
         reason: 'placeholder or pending reviewer is not allowed in blocking mode',
+      });
+      continue;
+    }
+    if (!APPROVED_INDEPENDENT_REVIEWERS.has(trimmedReviewer)) {
+      errors.push({
+        code: 'unapproved-baseline-reviewer',
+        path: safePath,
+        rule: safeRule,
+        reason: 'reviewer is not an approved independent reviewer identity',
       });
       continue;
     }
@@ -1465,6 +1549,27 @@ function sanitizePath(p, allowedPaths) {
   return p;
 }
 
+function hasTrackedDirectoryPrefix(dirPrefix, allowedPaths) {
+  if (!allowedPaths) return false;
+  const prefixWithSlash = `${dirPrefix}/`;
+  const iter = typeof allowedPaths.keys === 'function' ? allowedPaths.keys() : allowedPaths;
+  for (const relPath of iter) {
+    if (typeof relPath === 'string' && relPath.startsWith(prefixWithSlash)) return true;
+  }
+  return false;
+}
+
+function isApprovedTrackedSharedPrefix(candidate, platform, allowedPaths) {
+  if (typeof candidate !== 'string' || !isSafeRelativePosixPath(candidate) || GLOB_CHAR_RE.test(candidate)) {
+    return false;
+  }
+  const allowedForPlatform = APPROVED_SHARED_PATH_PREFIXES[platform];
+  if (!allowedForPlatform || !allowedForPlatform.has(candidate)) {
+    return false;
+  }
+  return hasTrackedDirectoryPrefix(candidate, allowedPaths);
+}
+
 function sanitizeFailure(item, allowedPaths) {
   if (!isPlainObject(item)) {
     return {
@@ -1549,9 +1654,16 @@ export function sanitizeReport(obj, { allowedPaths = null } = {}) {
         }
       }
     }
-    const sharedPathsCheckedElsewhere = Array.isArray(cov.sharedPathsCheckedElsewhere)
-      ? cov.sharedPathsCheckedElsewhere.filter((p) => typeof p === 'string' && isSafeRelativePosixPath(p) && !GLOB_CHAR_RE.test(p))
-      : [];
+    const seenSharedPaths = new Set();
+    const sharedPathsCheckedElsewhere = [];
+    if (out.platform !== 'web' && Array.isArray(cov.sharedPathsCheckedElsewhere)) {
+      for (const p of cov.sharedPathsCheckedElsewhere) {
+        if (isApprovedTrackedSharedPrefix(p, out.platform, allowedPaths) && !seenSharedPaths.has(p)) {
+          seenSharedPaths.add(p);
+          sharedPathsCheckedElsewhere.push(p);
+        }
+      }
+    }
     const checks = isPlainObject(cov.checks) ? cov.checks : {};
     out.coverage = {
       trackedRepoTotal: sanitizeNonNegInt(cov.trackedRepoTotal),
@@ -1772,6 +1884,32 @@ export function runBlaCheck(options = {}) {
   }
 
   const { isExcluded, isForbiddenSensitive } = buildExclusionMatchers(scope.excludes || {});
+
+  const validatedSharedPathsCheckedElsewhere = [];
+  if (target !== 'web' && Array.isArray(targetCfg.sharedPathsCheckedElsewhere)) {
+    const allowedSet = APPROVED_SHARED_PATH_PREFIXES[target] || new Set();
+    const seenTargetShared = new Set();
+    let untrackedApprovedShared = false;
+    for (const p of targetCfg.sharedPathsCheckedElsewhere) {
+      if (typeof p !== 'string' || !allowedSet.has(p) || seenTargetShared.has(p)) continue;
+      seenTargetShared.add(p);
+      if (hasTrackedDirectoryPrefix(p, trackedMap)) {
+        validatedSharedPathsCheckedElsewhere.push(p);
+      } else {
+        untrackedApprovedShared = true;
+      }
+    }
+    if (untrackedApprovedShared) {
+      failures.push({
+        code: 'invalid-scope',
+        gate: 'scope-policy',
+        rule: null,
+        path: null,
+        severity: 'error',
+        reason: 'sharedPathsCheckedElsewhere contains an unapproved or untracked directory prefix',
+      });
+    }
+  }
 
   // 3. Enumerate & validate tracked regular files at HEAD
   const eligibleFileMap = new Map(); // relPath -> { relPath, absPath, buffer, source, sha256, isJs, isPackaging }
@@ -2517,7 +2655,7 @@ export function runBlaCheck(options = {}) {
         projectedFiles: projectedFiles.length,
         unsupportedFilesByExt,
         surfaces: surfaceCounts,
-        sharedPathsCheckedElsewhere: targetCfg.sharedPathsCheckedElsewhere || [],
+        sharedPathsCheckedElsewhere: validatedSharedPathsCheckedElsewhere,
         checks: {
           blaLintProjection: {
             expected: projectedFiles.length,

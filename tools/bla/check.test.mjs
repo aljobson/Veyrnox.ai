@@ -139,6 +139,7 @@ test('clean web and mobile repos pass, report surfaces/shared paths, and delete 
     {
       'app/page.js': "'use client';\nimport { fmt } from '../lib/shared.js';\nexport default function Page() { return fmt('ok'); }\n",
       'app/api/ping/route.js': "import { fmt } from '../../../lib/shared.js';\nexport function GET() { return fmt('pong'); }\n",
+      'app/veyrnox/_lib/util.js': 'export const util = 1;\n',
       'lib/shared.js': 'export function fmt(x) { return String(x); }\n',
       'apps/mobile/src/index.ts': 'export const ok = true;\n',
     },
@@ -148,10 +149,11 @@ test('clean web and mobile repos pass, report surfaces/shared paths, and delete 
       assert.equal(webRes.exitCode, 0);
       assert.equal(webRes.report.schema, CHECK_REPORT_SCHEMA);
       assert.equal(webRes.report.status, 'pass');
-      assert.equal(webRes.report.coverage.eligibleJsFiles, 3);
-      assert.deepEqual(webRes.report.coverage.surfaces, { client: 1, server: 1, shared: 1 });
-      assert.equal(webRes.report.coverage.checks.plaintextSecret.processed, 3);
-      assert.equal(webRes.report.coverage.checks.laneIndependence.processed, 3);
+      assert.equal(webRes.report.coverage.eligibleJsFiles, 4);
+      assert.deepEqual(webRes.report.coverage.surfaces, { client: 1, server: 2, shared: 1 });
+      assert.equal(webRes.report.coverage.checks.plaintextSecret.processed, 4);
+      assert.equal(webRes.report.coverage.checks.laneIndependence.processed, 4);
+      assert.deepEqual(webRes.report.coverage.sharedPathsCheckedElsewhere, []);
       assert.equal(existsSync(webRes.projectionDir), false, 'disposable projection must be deleted');
 
       const mobRes = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
@@ -350,7 +352,7 @@ test('negative control: same-count byte substitution fails closed even when find
       count: 1,
       rationale: 'Reviewed synthetic public content digest constant.',
       owner: 'veyrnox-web-backend-builder',
-      reviewer: 'security-engineer',
+      reviewer: 'Veyrnox Security Engineer',
       expiresAt: VALID_EXPIRY,
     },
   ]);
@@ -387,7 +389,7 @@ test('negative controls: expired, >30d, self-approved, glob, duplicate, stale, a
         count: 1,
         rationale: 'Expired synthetic baseline entry.',
         owner: 'veyrnox-web-backend-builder',
-        reviewer: 'security-engineer',
+        reviewer: 'Veyrnox Security Engineer',
         expiresAt: EXPIRED_EXPIRY,
       },
     ]);
@@ -408,7 +410,7 @@ test('negative controls: expired, >30d, self-approved, glob, duplicate, stale, a
         count: 1,
         rationale: 'Resolved finding left stale in scope.json.',
         owner: 'veyrnox-web-backend-builder',
-        reviewer: 'security-engineer',
+        reviewer: 'Veyrnox Security Engineer',
         expiresAt: VALID_EXPIRY,
       },
     ]);
@@ -428,7 +430,7 @@ test('negative controls: expired, >30d, self-approved, glob, duplicate, stale, a
       count: 1,
       rationale: 'Expiry beyond 30-day review ceiling.',
       owner: 'builder',
-      reviewer: 'sec-eng',
+      reviewer: 'Veyrnox Security Engineer',
       expiresAt: TOO_FAR_EXPIRY,
     },
     {
@@ -452,7 +454,7 @@ test('negative controls: expired, >30d, self-approved, glob, duplicate, stale, a
       count: 1,
       rationale: 'Glob path should be rejected.',
       owner: 'builder',
-      reviewer: 'sec-eng',
+      reviewer: 'Veyrnox Security Engineer',
       expiresAt: VALID_EXPIRY,
     },
     {
@@ -464,7 +466,7 @@ test('negative controls: expired, >30d, self-approved, glob, duplicate, stale, a
       count: 1,
       rationale: 'Hard-fail rule must never be baselined.',
       owner: 'builder',
-      reviewer: 'sec-eng',
+      reviewer: 'Veyrnox Security Engineer',
       expiresAt: VALID_EXPIRY,
     },
     {
@@ -476,7 +478,7 @@ test('negative controls: expired, >30d, self-approved, glob, duplicate, stale, a
       count: 1,
       rationale: 'Contains forbidden literal field.',
       owner: 'builder',
-      reviewer: 'sec-eng',
+      reviewer: 'Veyrnox Security Engineer',
       expiresAt: VALID_EXPIRY,
       literal: 'nope',
     },
@@ -508,7 +510,7 @@ test('negative control: added high-confidence hit inside licensedMusicCatalog.js
         count: 1,
         rationale: 'Public CC BY 4.0 catalog SHA-256 digest constant.',
         owner: 'veyrnox-web-backend-builder',
-        reviewer: 'security-engineer',
+        reviewer: 'Veyrnox Security Engineer',
         expiresAt: VALID_EXPIRY,
       },
     ]);
@@ -570,7 +572,7 @@ test('negative control: mixed structural packaging refusal fails closed even whe
       count: 1,
       rationale: 'Public CC BY 4.0 catalog SHA-256 digest constant.',
       owner: 'veyrnox-web-backend-builder',
-      reviewer: 'security-engineer',
+      reviewer: 'Veyrnox Security Engineer',
       expiresAt: VALID_EXPIRY,
     },
   ]);
@@ -1118,4 +1120,213 @@ test('PASS 2 hardening: oversized plaintext deduplication uses full-literal iden
     assert.ok(finding, 'expected plaintext-b64-or-hex finding on lib/longLiterals.js');
     assert.equal(finding.actualCount, 2, 'must count 2 distinct >200-char literals sharing a prefix and deduplicate the exact repeat');
   });
+});
+
+test('PASS 3 CWE-345: rejects every case-insensitive pending* prefix and enforces explicit independent reviewer allowlist', () => {
+  const content = `export const digest = '${SYNTH_HEX_A}';\n`;
+  const digest = sha256(content);
+
+  withTempGitRepo({ 'lib/digests.js': content }, (repoRoot) => {
+    // 1. Live negative controls: pendingReview, PENDING123, and padded pending prefix must all fail closed (exit 1)
+    for (const pendingReviewer of ['pendingReview', 'PENDING123', '  PendingSignoff  ', 'pending-security-engineer']) {
+      const scope = makeBaseScope([
+        {
+          platform: 'web',
+          path: 'lib/digests.js',
+          rule: 'plaintext-b64-or-hex',
+          blaVersion: '3.0.1',
+          sha256: digest,
+          count: 1,
+          rationale: 'Pending prefix reviewer negative control.',
+          owner: 'veyrnox-web-backend-builder',
+          reviewer: pendingReviewer,
+          expiresAt: VALID_EXPIRY,
+        },
+      ]);
+      const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: scope, now: FIXED_NOW });
+      assert.equal(res.ok, false, `pending reviewer "${pendingReviewer}" must fail closed`);
+      assert.equal(res.exitCode, 1, `pending reviewer "${pendingReviewer}" must return exit 1`);
+      assert.ok(
+        res.report.failures.some((f) => f.code === 'placeholder-baseline-reviewer' && f.path === 'lib/digests.js'),
+        `pending reviewer "${pendingReviewer}" must report placeholder-baseline-reviewer`,
+      );
+    }
+
+    // 2. Live negative controls: unapproved arbitrary reviewers fail closed (exit 1)
+    for (const arbitraryReviewer of ['External Reviewer', 'security-engineer', 'Alice Example', 'veyrnox security engineer']) {
+      const scope = makeBaseScope([
+        {
+          platform: 'web',
+          path: 'lib/digests.js',
+          rule: 'plaintext-b64-or-hex',
+          blaVersion: '3.0.1',
+          sha256: digest,
+          count: 1,
+          rationale: 'Unapproved reviewer negative control.',
+          owner: 'veyrnox-web-backend-builder',
+          reviewer: arbitraryReviewer,
+          expiresAt: VALID_EXPIRY,
+        },
+      ]);
+      const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: scope, now: FIXED_NOW });
+      assert.equal(res.ok, false, `unapproved reviewer "${arbitraryReviewer}" must fail closed`);
+      assert.equal(res.exitCode, 1, `unapproved reviewer "${arbitraryReviewer}" must return exit 1`);
+      assert.ok(
+        res.report.failures.some((f) => f.code === 'unapproved-baseline-reviewer' && f.path === 'lib/digests.js'),
+        `unapproved reviewer "${arbitraryReviewer}" must report unapproved-baseline-reviewer`,
+      );
+    }
+
+    // 3. Approved allowlist reviewer cannot self-approve when matching owner
+    const selfApprovedScope = makeBaseScope([
+      {
+        platform: 'web',
+        path: 'lib/digests.js',
+        rule: 'plaintext-b64-or-hex',
+        blaVersion: '3.0.1',
+        sha256: digest,
+        count: 1,
+        rationale: 'Self-approval by allowlisted identity must fail closed.',
+        owner: 'Veyrnox Security Engineer',
+        reviewer: 'Veyrnox Security Engineer',
+        expiresAt: VALID_EXPIRY,
+      },
+    ]);
+    const selfRes = runBlaCheck({ target: 'web', repoRoot, scopeConfig: selfApprovedScope, now: FIXED_NOW });
+    assert.equal(selfRes.ok, false);
+    assert.equal(selfRes.exitCode, 1);
+    assert.ok(selfRes.report.failures.some((f) => f.code === 'baseline-self-approval' && f.path === 'lib/digests.js'));
+
+    // 4. All four explicit independent reviewer identities pass when distinct from owner
+    for (const approvedReviewer of [
+      'Veyrnox Security Engineer',
+      'Veyrnox Security Architect',
+      'Veyrnox QA Engineer',
+      'Veyrnox Verifier',
+    ]) {
+      const okScope = makeBaseScope([
+        {
+          platform: 'web',
+          path: 'lib/digests.js',
+          rule: 'plaintext-b64-or-hex',
+          blaVersion: '3.0.1',
+          sha256: digest,
+          count: 1,
+          rationale: 'Approved independent reviewer positive control.',
+          owner: 'veyrnox-web-backend-builder',
+          reviewer: approvedReviewer,
+          expiresAt: VALID_EXPIRY,
+        },
+      ]);
+      const okRes = runBlaCheck({ target: 'web', repoRoot, scopeConfig: okScope, now: FIXED_NOW });
+      assert.equal(okRes.ok, true, `approved reviewer "${approvedReviewer}" should pass`);
+      assert.equal(okRes.exitCode, 0);
+      assert.equal(okRes.report.reviewedBaseline.matchedEntries, 1);
+    }
+  });
+});
+
+test('PASS 3 CWE-532: constrains sharedPathsCheckedElsewhere to empty on web and approved tracked prefixes on mobile across exit 0 and exit 1', () => {
+  const CANARY_WEB_SHARED = 'untracked/CANARY_SHARED_WEB_4019';
+  const CANARY_MOBILE_SHARED = 'untracked/CANARY_SHARED_MOBILE_5028';
+  const CANARY_SANITIZE_EXIT0 = 'untracked/CANARY_SANITIZE_PASS_6037';
+  const CANARY_SANITIZE_EXIT1 = 'untracked/CANARY_SANITIZE_FAIL_7046';
+
+  withTempGitRepo(
+    {
+      'app/clean.js': 'export const ok = 1;\n',
+      'app/veyrnox/_lib/util.js': 'export const u = 1;\n',
+      'lib/shared.js': 'export const s = 1;\n',
+      'apps/mobile/src/index.ts': 'export const mobile = true;\n',
+    },
+    (repoRoot) => {
+      // 1. Web scope with untracked canary in sharedPathsCheckedElsewhere fails closed (exit 1) and never leaks canary
+      const poisonedWebScope = makeBaseScope();
+      poisonedWebScope.targets.web.sharedPathsCheckedElsewhere = [CANARY_WEB_SHARED];
+      const rWebCanary = runBlaCheck({ target: 'web', repoRoot, scopeConfig: poisonedWebScope, now: FIXED_NOW });
+      assert.equal(rWebCanary.ok, false);
+      assert.equal(rWebCanary.exitCode, 1);
+      assert.ok(rWebCanary.report.failures.some((f) => f.code === 'invalid-scope'));
+      assert.deepEqual(rWebCanary.report.coverage.sharedPathsCheckedElsewhere, []);
+      assert.equal(JSON.stringify(rWebCanary.report).includes(CANARY_WEB_SHARED), false);
+
+      // 2. Even a real tracked directory in web sharedPathsCheckedElsewhere fails closed (web must be empty)
+      const nonEmptyWebScope = makeBaseScope();
+      nonEmptyWebScope.targets.web.sharedPathsCheckedElsewhere = ['lib'];
+      const rWebNonEmpty = runBlaCheck({ target: 'web', repoRoot, scopeConfig: nonEmptyWebScope, now: FIXED_NOW });
+      assert.equal(rWebNonEmpty.ok, false);
+      assert.equal(rWebNonEmpty.exitCode, 1);
+      assert.ok(rWebNonEmpty.report.failures.some((f) => f.code === 'invalid-scope'));
+      assert.deepEqual(rWebNonEmpty.report.coverage.sharedPathsCheckedElsewhere, []);
+
+      // 3. Mobile scope with untracked canary in sharedPathsCheckedElsewhere fails closed (exit 1) and never leaks canary
+      const poisonedMobileScope = makeBaseScope();
+      poisonedMobileScope.targets.mobile.sharedPathsCheckedElsewhere = ['lib', CANARY_MOBILE_SHARED];
+      const rMobCanary = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: poisonedMobileScope, now: FIXED_NOW });
+      assert.equal(rMobCanary.ok, false);
+      assert.equal(rMobCanary.exitCode, 1);
+      assert.ok(rMobCanary.report.failures.some((f) => f.code === 'invalid-scope'));
+      assert.equal(JSON.stringify(rMobCanary.report).includes(CANARY_MOBILE_SHARED), false);
+
+      // 4. Clean exit 0 runs emit [] on web and approved tracked prefixes on mobile, never leaking any canary
+      const rWebPass = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(rWebPass.ok, true);
+      assert.equal(rWebPass.exitCode, 0);
+      assert.deepEqual(rWebPass.report.coverage.sharedPathsCheckedElsewhere, []);
+      assert.equal(JSON.stringify(rWebPass.report).includes(CANARY_WEB_SHARED), false);
+
+      const rMobPass = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(rMobPass.ok, true);
+      assert.equal(rMobPass.exitCode, 0);
+      assert.deepEqual(rMobPass.report.coverage.sharedPathsCheckedElsewhere, ['app/veyrnox/_lib', 'lib']);
+      assert.equal(JSON.stringify(rMobPass.report).includes(CANARY_MOBILE_SHARED), false);
+    },
+  );
+
+  // 5. Mobile scope referencing an approved prefix that has NO tracked files in repo fails closed (exit 1)
+  withTempGitRepo(
+    {
+      'lib/shared.js': 'export const s = 1;\n',
+      'apps/mobile/src/index.ts': 'export const mobile = true;\n',
+    },
+    (repoRoot) => {
+      const rMissingDir = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(rMissingDir.ok, false);
+      assert.equal(rMissingDir.exitCode, 1);
+      assert.ok(rMissingDir.report.failures.some((f) => f.code === 'invalid-scope'));
+      assert.deepEqual(rMissingDir.report.coverage.sharedPathsCheckedElsewhere, ['lib']);
+    },
+  );
+
+  // 6. Direct sanitizeReport defense-in-depth strips untracked canaries on BOTH pass (exit 0) and fail (exit 1) reports
+  const allowedSet = new Set(['app/clean.js', 'lib/shared.js', 'apps/mobile/src/index.ts']);
+  for (const [status, canary] of [
+    ['pass', CANARY_SANITIZE_EXIT0],
+    ['fail', CANARY_SANITIZE_EXIT1],
+  ]) {
+    const webSan = sanitizeReport(
+      {
+        status,
+        platform: 'web',
+        coverage: { sharedPathsCheckedElsewhere: [canary, 'lib', 'app/veyrnox/_lib'] },
+        failures: [],
+      },
+      { allowedPaths: allowedSet },
+    );
+    assert.deepEqual(webSan.coverage.sharedPathsCheckedElsewhere, []);
+    assert.equal(JSON.stringify(webSan).includes(canary), false, `web sanitizeReport (${status}) leaked canary`);
+
+    const mobSan = sanitizeReport(
+      {
+        status,
+        platform: 'mobile',
+        coverage: { sharedPathsCheckedElsewhere: ['lib', canary, 'app/veyrnox/_lib'] },
+        failures: [],
+      },
+      { allowedPaths: allowedSet },
+    );
+    // 'lib' is approved + tracked; canary is unapproved; 'app/veyrnox/_lib' is approved but untracked in allowedSet
+    assert.deepEqual(mobSan.coverage.sharedPathsCheckedElsewhere, ['lib']);
+    assert.equal(JSON.stringify(mobSan).includes(canary), false, `mobile sanitizeReport (${status}) leaked canary`);
+  }
 });
