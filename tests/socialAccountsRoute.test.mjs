@@ -171,3 +171,22 @@ test('unlimited accounts remain usable by old clients and are explicit to new cl
         else process.env.PUBLISH_PLANS_ENABLED = previous;
     }
 });
+
+test('plans-off rollout reports the database allowance and fails closed on lookup errors', async () => {
+    const previous = process.env.PUBLISH_PLANS_ENABLED;
+    try {
+        process.env.PUBLISH_PLANS_ENABLED = 'false';
+        stub({ read_social_publish_entitlement: { ok: true, tier: 'free', account_limit: null, analytics_days: 0, best_time_enabled: false, subscription: null } });
+        const unlimited = await (await GET(request())).json();
+        assert.equal(unlimited.accountUnlimited, true);
+        assert.equal(unlimited.accountLimit, 2147483647);
+        assert.equal(unlimited.planTier, undefined);
+        stub({ read_social_publish_entitlement: new Error('offline') });
+        const fallback = await (await GET(request())).json();
+        assert.equal(fallback.accountUnlimited, false);
+        assert.equal(fallback.accountLimit, 1);
+    } finally {
+        if (previous === undefined) delete process.env.PUBLISH_PLANS_ENABLED;
+        else process.env.PUBLISH_PLANS_ENABLED = previous;
+    }
+});
