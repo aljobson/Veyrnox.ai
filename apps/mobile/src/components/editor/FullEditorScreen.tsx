@@ -148,7 +148,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const syncedName = useRef(name);
     useEffect(() => { if (syncedName.current !== name) { syncedName.current = name; setDisplayName(name); setRenameDraft(name); } }, [name]);
     const bestCut = useBestCutEditor(session, projectId, startBestCut); const thumbLinks = useAssetLinks(api);
-    const { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen } = useAiEditAvailability(api, projectId);
+    const { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen, retained, setRetained } = useAiEditAvailability(api, projectId);
     const [aiAnnouncement, setAiAnnouncement] = useState<string | null>(null); useAnnouncement(aiAnnouncement);
     const [sceneAnnouncement, setSceneAnnouncement] = useState<string | null>(null); useAnnouncement(sceneAnnouncement);
     const [clipAnnouncement, setClipAnnouncement] = useState<string | null>(null); useAnnouncement(clipAnnouncement);
@@ -910,7 +910,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 const result = commitTimeline(next); if (result.status !== 'accepted') return result;
                 setAiAnnouncement(t('editorSpeech.applied')); return result; }}
             onClose={() => setSpeechMode(null)} onUnavailable={() => { setSpeechMode(null); setSpeechQuote(null); }} /> : null}
-        {aiEditOpen && aiQuote ? <EditorAiEditSheet selection={selection?.track === 'video' || selection?.track === 'audio'
+        {(aiEditOpen || retained) && aiQuote ? <EditorAiEditSheet hidden={!aiEditOpen} selection={selection?.track === 'video' || selection?.track === 'audio'
             ? {kind:selection.track,id:selection.id} : undefined} api={api} quote={aiQuote} snapshot={() => {
             const current = currentDocument();
             return { timeline: timelineOf(current?.timeline), canvas: canvasOf(current?.canvas), freshness: editFreshness() };
@@ -919,7 +919,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 if (!sameRevision(expected, editFreshness())) return { status: 'stale' };
                 const result = commitTimeline(next); if (result.status !== 'accepted') return result;
                 setAiAnnouncement(t('editorAi.applied')); return result; }}
-            onClose={() => setAiEditOpen(false)} onUnavailable={() => { setAiEditOpen(false); setAiQuote(null); }} /> : null}
+            onClose={(keep = false) => { setRetained(keep); setAiEditOpen(false); }} onUnavailable={() => { setAiEditOpen(false); setAiQuote(null); }} /> : null}
         {sheet === 'ai' ? <SimpleEditorSheet title={t('editorSimple.aiTitle')} rows={aiRows} describe onDescribe={(id, prompt) => {
             if (id === 'make-clip' || id === 'make-audio') { showPanel('generate'); openGenerate(id === 'make-clip' ? 'video' : 'audio', prompt); }
             else aiRows.find(row => row.id === id)?.onPress();

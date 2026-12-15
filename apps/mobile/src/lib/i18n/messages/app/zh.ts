@@ -6366,6 +6366,8 @@ export default {
     "editorAi.destructive": "删除片段",
     "editorAi.skipped": "已跳过的步骤：{n}",
     "editorAi.summary": "{steps}个步骤 · 片段：{before} → {after}",
+    "editorAi.summaryOne": "{steps}个步骤 · 片段：{before} → {after}",
+    "editorAi.draftLabel": "仅限本地草稿",
     "editorAi.notCharged": "未向您收费",
     "editorAi.stale": "时间线已更改，请重新请求。",
     "editorAi.noTitleSpace": "没有空间放置“{title}”。请调整时间，或关闭后手动添加。",

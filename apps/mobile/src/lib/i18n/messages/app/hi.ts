@@ -6450,6 +6450,8 @@ export default {
     "editorAi.destructive": "एक क्लिप हटाता है",
     "editorAi.skipped": "छोड़े गए चरण: {n}",
     "editorAi.summary": "{steps} चरण · क्लिप: {before} → {after}",
+    "editorAi.summaryOne": "{steps} चरण · क्लिप: {before} → {after}",
+    "editorAi.draftLabel": "केवल स्थानीय ड्राफ़्ट",
     "editorAi.notCharged": "आपसे शुल्क नहीं लिया गया",
     "editorAi.stale": "टाइमलाइन बदल गई है। फिर से अनुरोध करें।",
     "editorAi.noTitleSpace": "“{title}” के लिए जगह नहीं है। समय बदलें या बंद करके शीर्षक खुद जोड़ें।",

@@ -6366,6 +6366,8 @@ export default {
     "editorAi.destructive": "クリップを削除",
     "editorAi.skipped": "スキップした手順：{n}",
     "editorAi.summary": "{steps}手順 · クリップ：{before} → {after}",
+    "editorAi.summaryOne": "{steps}手順 · クリップ：{before} → {after}",
+    "editorAi.draftLabel": "端末内の下書きのみ",
     "editorAi.notCharged": "料金はかかりませんでした",
     "editorAi.stale": "タイムラインが変更されました。もう一度リクエストしてください。",
     "editorAi.noTitleSpace": "「{title}」の空きがありません。時間を変えるか、閉じて手動で追加してください。",

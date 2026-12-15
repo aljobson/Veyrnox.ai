@@ -6535,6 +6535,8 @@ export default {
     "editorAi.destructive": "Elimina un clip",
     "editorAi.skipped": "Pasos omitidos: {n}",
     "editorAi.summary": "{steps} pasos · Clips: {before} → {after}",
+    "editorAi.summaryOne": "{steps} paso · Clips: {before} → {after}",
+    "editorAi.draftLabel": "Solo borrador local",
     "editorAi.notCharged": "No se te ha cobrado",
     "editorAi.stale": "La línea de tiempo ha cambiado. Vuelve a solicitarlo.",
     "editorAi.noTitleSpace": "No hay espacio para «{title}». Cambia el momento o cierra y añade el título a mano.",

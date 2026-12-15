@@ -6366,6 +6366,8 @@ export default {
     "editorAi.destructive": "클립 삭제",
     "editorAi.skipped": "건너뛴 단계: {n}",
     "editorAi.summary": "{steps}단계 · 클립: {before} → {after}",
+    "editorAi.summaryOne": "{steps}단계 · 클립: {before} → {after}",
+    "editorAi.draftLabel": "기기 내 초안 전용",
     "editorAi.notCharged": "요금이 청구되지 않았습니다",
     "editorAi.stale": "타임라인이 변경되었습니다. 다시 요청하세요.",
     "editorAi.noTitleSpace": "‘{title}’을 넣을 공간이 없습니다. 시간을 바꾸거나 닫고 직접 추가하세요.",

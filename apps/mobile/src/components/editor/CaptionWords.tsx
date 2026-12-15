@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import type { TextStyle } from 'react-native';
 import { Platform, Text, View } from 'react-native';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
 import { editorTextOverlayStyles } from '../../lib/editorTextPreview';
-import type { TextClip } from '../../lib/nativeEditorModel';
+import type { TextClip, Timeline } from '../../lib/nativeEditorModel';
 import { styles } from './fullEditorStyles';
 const captionStyle = { ...styles.previewCaption, position: undefined, bottom: undefined, maxWidth: undefined, fontSize: undefined };
 export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canvas; item: TextClip; frame: number; fontReady?(family: string): boolean }) {
@@ -47,6 +47,13 @@ export function CanvasText({ item, canvas, style, children, lines }: {
 }) {
     const content = (children ?? '').split('\n');
     const rows = lines ?? content;
+    const cache = useContext(LineWidths);
+    const {scaled,step,geometry} = geometryFor(item,canvas,style);
+    return <>{rows.map((line,index) => <FittedLine key={geometry + ':' + index + ':' + content[index]} plain={content[index]} initial={cache?.get(geometry + content[index])} style={scaled} max={canvas.width * .92}
+        x={item.x * canvas.width} top={item.y * canvas.height + (index - rows.length / 2) * step}>{line}</FittedLine>)}</>;
+}
+
+function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle) {
     const size = item.size * canvas.height / 100;
     const scale = size / Number(style.fontSize);
     const step = Number(style.lineHeight ?? Number(style.fontSize) * 1.2) * scale;
@@ -54,27 +61,72 @@ export function CanvasText({ item, canvas, style, children, lines }: {
         letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0 };
     // A late layout callback belongs to the old row and cannot resize its replacement.
     const geometry = JSON.stringify([canvas.width, canvas.height, scaled, item.x, item.y]);
-    return <>{rows.map((line,index) => <FittedLine key={geometry + ':' + index + ':' + content[index]} style={scaled} max={canvas.width * .92}
-        x={item.x * canvas.width} top={item.y * canvas.height + (index - rows.length / 2) * step}>{line}</FittedLine>)}</>;
+    return { scaled, step, geometry };
 }
 
-// Measure unconstrained, then squeeze only the horizontal axis around the line centre.
-function FittedLine({ style, max, x, top, children }: {
-    style: TextStyle; max: number; x: number; top: number; children: React.ReactNode;
+// Scoped to one preview. Warm upcoming starts, including word-only changes within a cue.
+const LineWidths = createContext<Map<string,number> | null>(null);
+export function PreparedText({timeline,canvas,frame,fontReady,children}: {
+    timeline: Timeline; canvas: Canvas; frame: number; fontReady?(family:string):boolean; children:React.ReactNode;
 }) {
-    const [width, setWidth] = useState(0);
+    const [cache] = useState(()=>new Map<string,number>());
+    const starts = useMemo(()=>{
+        const byFrame = new Map<number,{item:TextClip;value:string}[]>();
+        const hidden = new Set(timeline.tracks.filter(track=>track.hidden).map(track=>track.id));
+        const add = (start:number,item:TextClip,value:string) => {
+            const list=byFrame.get(start) ?? [];
+            if (list.length<24) list.push({item,value});
+            byFrame.set(start,list);
+        };
+        for (const item of timeline.text) {
+            if (item.trackId && hidden.has(item.trackId)) continue;
+            if (item.caption && item.wordStyle?.mode==='word' && item.words?.length) {
+                for (const word of item.words) add(item.start+word.start,item,word.text);
+            } else add(item.start,item,item.text);
+        }
+        return byFrame;
+    },[timeline.text,timeline.tracks]);
+    const upcoming = new Map<string,{line:string;style:TextStyle}>();
+    if (canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
+        for (const {item,value} of starts.get(frame+ahead) ?? []) {
+            const layout = editorTextOverlayStyles(item, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
+            const {geometry,scaled}=geometryFor(item,canvas,layout.text);
+            for (const line of value.split('\\n')) {
+                if (line && !cache.has(geometry+line) && upcoming.size<24) upcoming.set(geometry+line,{line,style:scaled});
+            }
+        }
+    }
+    return <LineWidths.Provider value={cache}>
+        {children}
+        {upcoming.size>0 && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            style={{position:'absolute',opacity:0,width:0,height:0,overflow:'hidden'}}>
+            {[...upcoming].map(([key,{line,style}])=><View key={key} style={{flexDirection:'row',width:Number(style.fontSize)*2048}}>
+                <Text numberOfLines={1} allowFontScaling={false} style={[style,{flexShrink:0}]} onLayout={({nativeEvent:{layout:{width}}})=>{
+                    if (!(width>0 && Number.isFinite(width))) return;
+                    if (cache.size>=128) cache.delete(cache.keys().next().value!);
+                    cache.set(key,width);
+                }}>{line}</Text>
+            </View>)}
+        </View>}
+    </LineWidths.Provider>;
+}
+
+// Cold seeks use native single-line fitting while a separate natural-width probe settles.
+function FittedLine({ plain, initial, style, max, x, top, children }: {
+    plain:string; initial?:number; style: TextStyle; max: number; x: number; top: number; children: React.ReactNode;
+}) {
+    const [width, setWidth] = useState(initial ?? 0);
     const drawn = Math.min(max,width);
-    const center = x + (style.textAlign === 'left' ? drawn/2 : style.textAlign === 'right' ? -drawn/2 : 0);
-    // Center the natural line using flex layout even before its first measurement.
-    const extent = Math.max(max, Number(style.fontSize)*420);
-    const align = style.textAlign === 'left' ? 'flex-start' : style.textAlign === 'right' ? 'flex-end' : 'center';
-    const initialLeft = align === 'flex-start' ? x : align === 'flex-end' ? x - extent : x - extent/2;
-    const origin = align === 'flex-start' ? x : align === 'flex-end' ? x - max : x - max/2;
-    return <View style={{position:'absolute', top, left:origin, width:max, overflow:width ? 'visible' : 'hidden'}}>
-        <View style={{ left:(width ? center-width/2 : initialLeft) - origin, width:extent,
-        justifyContent:width ? 'flex-start' : align, flexDirection:'row', direction:'ltr' }}>
-            <Text allowFontScaling={false} numberOfLines={1} onLayout={event=>setWidth(event.nativeEvent.layout.width)}
-                style={[style,{ flexShrink:0, transform:[{scaleX:width ? drawn/width : 1}] }]}>{children}</Text>
+    const align = style.textAlign==='left' ? 0 : style.textAlign==='right' ? 1 : .5;
+    const left = x - align*drawn - (width-drawn)/2;
+    return <>
+        {!width && <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.01}
+            style={[style,{position:'absolute',top,left:x-align*max,width:max,textAlign:style.textAlign ?? 'center'}]}>{children}</Text>}
+        <View pointerEvents="none" accessibilityElementsHidden={!width} importantForAccessibility={width?'auto':'no-hide-descendants'}
+            style={{position:'absolute',top,left,width:Number(style.fontSize)*2048,flexDirection:'row',direction:'ltr',opacity:width?1:0}}>
+            <Text allowFontScaling={false} numberOfLines={1} onLayout={({nativeEvent:{layout:{width:next}}})=>{
+                if (next>0 && Number.isFinite(next)) setWidth(next);
+            }} style={[style,{flexShrink:0,transform:[{scaleX:width ? drawn/width : 1}]}]}>{width ? children : plain}</Text>
         </View>
-    </View>;
+    </>;
 }

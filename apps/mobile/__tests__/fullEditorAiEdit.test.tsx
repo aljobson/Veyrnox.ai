@@ -223,7 +223,7 @@ test.each([false,true])('AI title diagram or width refusal leaves the original i
     if (wide) {
         expect(nodes(t('editorAi.apply'))).toHaveLength(0);
         expect(visible(t('editorAi.titleWidth',{title:text})+' '+t('editorAi.requestCost',{n:7}))).toBe(true);
-        expect(nodes(t('editorAi.repeat',{price:t('editorAi.price',{n:7})}))).toHaveLength(1);
+        expect(nodes(t('editorAi.repeat',{price:t('editorAi.price',{n:7})}))).toHaveLength(0);
     } else {
         expect(visible(t('editorAi.titlePosition',{title:text,frame:0,percent:85}))).toBe(true);
         expect(root.container.queryAll(n=>n.props.accessibilityElementsHidden && n.props.importantForAccessibility==='no-hide-descendants'
@@ -239,7 +239,7 @@ test.each(['hidden','locked'])('warn before sending a title with a %s lane but a
     await render();
     await open('ai');
     const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
-    expect(visible(t('editorAi.titleTrack'))).toBe(false);
+    expect(visible(t('editorAi.titleTrack'))).toBe(true);
     await act(async()=>input.props.onChangeText('Add a title'));
     expect(visible(t('editorAi.titleTrack'))).toBe(true);
     expect(nodes(sendLabel('ai'))).toHaveLength(0);
@@ -247,6 +247,8 @@ test.each(['hidden','locked'])('warn before sending a title with a %s lane but a
     await act(async()=>input.props.onChangeText('Split and lower volume'));
     expect(nodes(sendLabel('ai'))).toHaveLength(0);
     await press(t('editorAi.clipVolume',{n:50}));
+    expect(root.container.queryAll(n=>n.children.some(c=>typeof c==='string' && c.includes('50%') && c.includes('#1'))).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n=>n.children.some(c=>typeof c==='string' && c.includes('1 step ·'))).length).toBeGreaterThan(0);
     await press(t('editorAi.discard'));
     const draft=()=>root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0].props.value;
     expect(draft()).toBe('Split and lower volume');
@@ -261,7 +263,7 @@ test('missing native metrics block title and mixed requests across languages bef
     const metrics=jest.spyOn(require('../src/lib/editorTitleMetrics'),'canMeasureTitle').mockReturnValue(false);
     await render(); await open('ai');
     const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
-    expect(visible(t('editorAi.titleCheck'))).toBe(false);
+    expect(visible(t('editorAi.titleCheck'))).toBe(true);
     for(const text of ['Add a new title "Welcome"','Add a title: Hello, world!', 'Add a title then fade in','Ajouter un titre “Bienvenue”','Añade un título «Hola»','Füge einen Titel hinzu','Adicione um título','Добавь заголовок','أضف عنوانًا','शीर्षक जोड़ें','添加标题','タイトルを追加','제목 추가']){
         await act(async()=>input.props.onChangeText(text));
         expect(visible(t('editorAi.titleCheck'))).toBe(true);
@@ -300,20 +302,37 @@ test('typing reuses the project snapshot and a changed canvas alone prevents App
     expect(posts()).toHaveLength(1);
 });
 
-test('same request after a rejected title uses its original key, changed words restore Send',async()=>{
+test('completed refusal requires different words even after whitespace edits',async()=>{
     await render(); await open('ai');
-    const result={...aiResult,plan:{commands:[{op:'addText',text:'W'.repeat(150),start:0,len:30}]}};
-    mockRequest.mockResolvedValueOnce(result).mockResolvedValueOnce(result);
+    mockRequest.mockResolvedValueOnce({...aiResult,plan:{commands:[{op:'addText',text:'W'.repeat(150),start:0,len:30}]}});
     await press(sendLabel('ai'));
-    await press(t('editorAi.repeat',{price:t('editorAi.price',{n:7})}));
-    expect(posts()).toHaveLength(2);
-    const keys=posts().map(([,init])=>JSON.parse(init.body).idempotencyKey);
-    expect(keys[0]).toBeTruthy();
-    expect(keys[1]).toBe(keys[0]);
     const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    await act(async()=>input.props.onChangeText(' Split   and lower volume '));
+    expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(true);
     await act(async()=>input.props.onChangeText('Trim the clip'));
-    expect(nodes(sendLabel('ai'))).toHaveLength(1);
-    expect(posts()).toHaveLength(2);
+    expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(false);
+    expect(posts()).toHaveLength(1);
+});
+
+test('missing status and lost capability permit exit and same-key recovery',async()=>{
+    const metrics=jest.spyOn(require('../src/lib/editorTitleMetrics'),'canMeasureTitle').mockReturnValue(true);
+    await render(); await open('ai');
+    mockRequest.mockRejectedValueOnce(new Error('lost')).mockRejectedValueOnce(new ApiError(404,'request_not_found'));
+    await press(sendLabel('ai'));
+    const key=JSON.parse(posts()[0][1].body).idempotencyKey;
+    metrics.mockReturnValue(false);
+    mockRequest.mockRejectedValueOnce(new ApiError(404,'request_not_found'));
+    await press(t('editorAi.checkStatus'));
+    await press(t('editorSimple.close'));
+    expect(nodes(t('editorAi.checkStatus'))).toHaveLength(0);
+    await act(async()=>jest.advanceTimersByTime(65000));
+    await open('ai');
+    expect(nodes(t('editorAi.checkStatus'))).toHaveLength(1);
+    mockRequest.mockResolvedValueOnce(aiResult);
+    await press(t('editorAi.checkStatus'));
+    expect(mockRequest.mock.calls.filter(([path])=>path.endsWith('/by-key/'+key))).toHaveLength(3);
+    expect(posts()).toHaveLength(1);
+    expect(nodes(t('editorAi.apply'))).toHaveLength(1);
 });
 
 test('unknown wording cannot send after capability changes, pending retries keep their key',async()=>{

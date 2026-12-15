@@ -27,6 +27,8 @@ export default {
     "editorAi.destructive": "Removes a clip",
     "editorAi.skipped": "Skipped steps: {n}",
     "editorAi.summary": "{steps} steps · Clips: {before} → {after}",
+    "editorAi.summaryOne": "{steps} step · Clips: {before} → {after}",
+    "editorAi.draftLabel": "Local draft only",
     "editorAi.notCharged": "You were not charged",
     "editorAi.stale": "The timeline changed. Ask again.",
     "editorAi.noTitleSpace": "No clear space for “{title}”. Change the timing or close and add it manually.",

@@ -4,6 +4,7 @@ import { act } from 'react';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
+import { PreparedText } from '../src/components/editor/CaptionWords';
 import { EditorTextOverlay } from '../src/components/editor/EditorTextOverlay';
 import { TextStyleCatalog } from '../src/components/editor/tools/TextStyleCatalog';
 import { AnimationPanel } from '../src/components/editor/tools/AnimationPanel';
@@ -186,5 +187,26 @@ test('a one-frame I ignores a late long-line measurement', async()=>{
     await draw('I',135);
     await act(async()=>old({nativeEvent:{layout:{width:400}}}));
     expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBe(1);
-    expect(root.container.queryAll(n=>n.props.style?.overflow==='hidden' && Math.abs(n.props.style.width-135*.92)<.01).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n=>n.props.adjustsFontSizeToFit).length).toBeGreaterThan(0);
+});
+
+test.each([[135,240,165],[288,162,318]])('premeasures one-frame word before its only presentation at %i',async(width,height,natural)=>{
+    const timeline=webSequenceV3();
+    const wide='W'.repeat(40);
+    const item={...timeline.text[0],caption:true,start:3,len:7,text:'I '+wide+' I',wordStyle:{mode:'word' as const,color:'#aaaaff'},
+        words:[{start:0,len:5,text:'I'},{start:5,len:1,text:wide},{start:6,len:1,text:'I'}]};
+    timeline.text=[item];
+    const canvas={width,height};
+    const draw=(frame:number)=>act(async()=>root.render(<PreparedText {...{timeline,canvas,frame}}>
+        <EditorTextOverlay {...{item,frame,canvas}}/>
+    </PreparedText>));
+    await draw(7);
+    const measure=root.container.queryAll(n=>n.children.includes(wide) && !!n.props.onLayout)[0].props.onLayout;
+    await act(async()=>measure({nativeEvent:{layout:{width:natural}}}));
+    await draw(8);
+    const scale=()=>StyleSheet.flatten(root.container.queryAll(n=>!!n.props.onLayout && StyleSheet.flatten(n.props.style)?.transform)[0].props.style).transform[0].scaleX;
+    expect(scale()).toBeCloseTo(width*.92/natural);
+    await draw(9);
+    await act(async()=>measure({nativeEvent:{layout:{width:400}}}));
+    expect(scale()).toBe(1);
 });

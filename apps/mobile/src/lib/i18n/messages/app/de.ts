@@ -6451,6 +6451,8 @@ export default {
     "editorAi.destructive": "Entfernt einen Clip",
     "editorAi.skipped": "Übersprungene Schritte: {n}",
     "editorAi.summary": "{steps} Schritte · Clips: {before} → {after}",
+    "editorAi.summaryOne": "{steps} Schritt · Clips: {before} → {after}",
+    "editorAi.draftLabel": "Nur lokaler Entwurf",
     "editorAi.notCharged": "Dir wurde nichts berechnet",
     "editorAi.stale": "Die Zeitleiste hat sich geändert. Frage erneut an.",
     "editorAi.noTitleSpace": "Kein Platz für „{title}“. Ändere die Zeit oder schließe das Fenster und füge den Titel selbst ein.",

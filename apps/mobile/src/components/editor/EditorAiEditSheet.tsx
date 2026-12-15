@@ -1,4 +1,4 @@
-import { hasTitleTrack, measuredPlan, mentionsTitle } from '../../lib/editorTitleFit';
+import { hasTitleTrack, measuredPlan } from '../../lib/editorTitleFit';
 import { canMeasureTitle } from '../../lib/editorTitleMetrics';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { EDITOR_AI_EDIT_ENABLED } from '../../lib/editorFlag';
@@ -57,8 +57,8 @@ function editableClip(timeline: Timeline, selection?: Selection) {
     if (!media || !media.hasAudio) return;
     return clip;
 }
-type Props = { selection?: Selection; api: ApiClient; quote: AiEditQuote; snapshot(): Snapshot; apply(next: Timeline, expected: Freshness): DocumentApplyResult; onClose(): void; onUnavailable(): void };
-export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapshot, apply, onClose, onUnavailable }: Props) {
+type Props = { hidden?: boolean; selection?: Selection; api: ApiClient; quote: AiEditQuote; snapshot(): Snapshot; apply(next: Timeline, expected: Freshness): DocumentApplyResult; onClose(keep?: boolean): void; onUnavailable(): void };
+export function EditorAiEditSheet({ hidden = false, selection, api, quote: initialQuote, snapshot, apply, onClose, onUnavailable }: Props) {
     const reduced = useReducedMotion();
     const insets = useOptionalSafeAreaInsets();
     const [quote, setQuote] = useState(initialQuote);
@@ -73,18 +73,17 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
         : !canMeasureTitle() ? t('editorAi.titleCheck') : '';
     // The parent replaces snapshot on document changes. Typing only re-renders this sheet.
     const [refresh, setRefresh] = useState(0);
-    const displayed = useMemo(snapshot, [snapshot, refresh]);
+    const displayed = useMemo(()=>snapshot(), [snapshot, refresh]);
     const [local, setLocal] = useState<{ source: Snapshot; target: Selection } | null>(null);
     const [completed, setCompleted] = useState('');
     const [cost, setCost] = useState('');
     const unavailable = titleWarning(displayed.timeline);
-    const warning = unavailable && mentionsTitle(instruction) ? unavailable : '';
+    const warning = unavailable;
     const clip = unavailable ? editableClip(displayed.timeline, selection) : undefined;
-    const replay = !!completed && completed === cleanInstruction(instruction) &&
-        !!captured.current && unchanged(captured.current,displayed);
-    useAnnouncement(message || warning || null);
+    const refused = !!completed && completed === cleanInstruction(instruction);
+    useAnnouncement(hidden ? null : message || warning || null);
     const unresolved = state === 'sending' || state === 'pending';
-    useAnnouncement(state === 'preview' ? t('editorAi.preview') : state === 'idle' ? t('editorAi.instruction') : null);
+    useAnnouncement(hidden ? null : state === 'preview' ? t('editorAi.preview') : state === 'idle' && !unavailable ? t('editorAi.instruction') : null);
     useEffect(() => {
         live.current = true;
         void fetchAiEditQuote(api).then(value => {
@@ -96,7 +95,7 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
     }, [api]); // An open sheet retains its request snapshot; parent owns account/project lifetime.
     const receive = (result: AiEditOutcome) => {
         if (!live.current) return;
-        if (result.status === 'pending') { setMessage(t('editorAi.pending')); setState('pending'); return; }
+        if (result.status !== 'completed' && result.status !== 'failed') { setMessage(t('editorAi.pending')); setState('pending'); return; }
         if (result.status === 'failed') {
             setRefunded(result.refunded === true);
             if (result.refunded) key.current = null;
@@ -107,12 +106,13 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
         const latest = snapshot();
         const paid = Number.isSafeInteger(result.credits) && result.credits > 0 && !result.refunded
             ? t('editorAi.requestCost', { n: result.credits }) : '';
-        setCompleted(cleanInstruction(instruction));
+
         setRefresh(value => value + 1);
         setCost(paid);
         const checked = measuredPlan(checkPlan(expected.timeline, result.plan, expected.freshness,
             unchanged(expected,latest) ? latest.freshness : undefined, expected.canvas.aspect_ratio));
         if (!checked.ok) {
+            setCompleted(cleanInstruction(instruction));
             setMessage([checked.error, paid].filter(Boolean).join(' '));
             setState('error');
             return;
@@ -150,7 +150,7 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
         setRefresh(value => value + 1);
     };
     const send = async () => {
-        if (!live.current || busy.current || unresolved || preview || !instruction.trim()) return;
+        if (!live.current || busy.current || hidden || unresolved || preview || refused || !cleanInstruction(instruction)) return;
         const current = snapshot();
         const reason = titleWarning(current.timeline);
         if (reason || unavailable || !unchanged(displayed,current)) {
@@ -168,7 +168,7 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
         finally { busy.current = false; }
     };
     const recover = async () => {
-        if (busy.current || !key.current || !captured.current) return;
+        if (hidden || busy.current || !key.current || !captured.current) return;
         busy.current = true;
         try { receive(await recoverAiEdit(api, key.current.key, captured.current.freshness.accountId)); }
         catch (error) {
@@ -195,10 +195,10 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
         } finally { busy.current = false; }
     };
     useEffect(() => {
-        if (state !== 'pending') return;
+        if (hidden || state !== 'pending') return;
         const timer = setInterval(() => void recover(), 5000);
         return () => clearInterval(timer);
-    }, [state]);
+    }, [state, hidden]);
     const commit = () => {
         const expected = local?.source ?? captured.current;
         // Recheck immediately before the editor's one history entry, including account and project.
@@ -222,11 +222,17 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
     const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }} disabled={disabled} onPress={action} style={[styles.button, touchTarget, disabled && styles.disabled]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
     const price = t('editorAi.price', { n: quote.credits });
     const sheetInsets = bottomSheetSafePadding(insets, ds.space.gutter, ds.space.gutter, ds.space.xxxl);
-    return <Modal visible transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={() => { if (!unresolved) onClose(); }} accessibilityViewIsModal>
+    // Keep the original key, price and snapshot in this editor session. Hidden sheets never poll.
+    if (hidden) return null;
+    const close = () => {
+        if (state !== 'sending') onClose(state === 'pending' || refused);
+    };
+    return <Modal visible transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={close} accessibilityViewIsModal>
         <KeyboardScreen><View style={styles.backdrop}><View style={styles.sheet}><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, sheetInsets]}>
             <Text variant="title2" accessibilityRole="header" style={styles.heading}>{t('editorAi.describe')}</Text>
             {state !== 'preview' ? <>
-                <TextInput accessibilityLabel={rawText(t('editorAi.instruction'))} multiline maxLength={500} editable={!unresolved && state !== 'quoting'} value={instruction} onChangeText={value => {
+                {unavailable && <Text style={styles.text}>{t('editorAi.draftLabel')}</Text>}
+                <TextInput accessibilityHint={unavailable ? rawText(t('editorAi.draftLabel')) : undefined} accessibilityLabel={rawText(t('editorAi.instruction'))} multiline maxLength={500} editable={!unresolved && state !== 'quoting'} value={instruction} onChangeText={value => {
                     if (unresolved) return;
                     setInstruction(value); setMessage(''); setRefunded(false);
                 }} style={styles.input} placeholder={rawText(t('editorAi.instruction'))} placeholderTextColor={colors.muted} />
@@ -244,8 +250,8 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
                 {state === 'quoting' || state === 'sending' ? <><ActivityIndicator color={colors.accent} /><Text accessibilityLiveRegion="polite" style={styles.text}>{t(state === 'quoting' ? 'editorAi.quoting' : 'editorAi.sending')}</Text></> : null}
                 {state === 'pending' ? <>{button(t('editorAi.checkStatus'), () => void recover())}
                     {button(t('editorAi.repeat',{price}), () => void retryPending(), !!unavailable)}</>
-                    : unavailable ? null : button(replay ? t('editorAi.repeat',{price}) : t('editorAi.send', {price}), () => void send(),
-                        state === 'quoting' || unresolved || !instruction.trim())}
+                    : unavailable ? null : button(t('editorAi.send', {price}), () => void send(),
+                        state === 'quoting' || unresolved || refused || !cleanInstruction(instruction))}
             </> : <>
                 <Text variant="title2" accessibilityRole="header" style={styles.heading}>{t('editorAi.preview')}</Text>
                 <Text style={styles.text}>{planSummary(preview!)}</Text>
@@ -253,12 +259,12 @@ export function EditorAiEditSheet({ selection, api, quote: initialQuote, snapsho
                 <TitlePositions plan={preview!} />
                 <Text style={styles.muted}>{t('editorAi.skipped', { n: skipped })}</Text>
                 {button(t('editorAi.apply'), commit)}
-                {button(t('editorAi.discard'), local ? () => returnToDraft() : onClose)}
+                {button(t('editorAi.discard'), local ? () => returnToDraft() : () => onClose())}
             </>}
             {message === t('editorAi.stale') && !local && !!cost && <Text style={styles.text}>{cost}</Text>}
             {!!message && <Text accessibilityRole="alert" style={styles.text}>{message}</Text>}
             {refunded && <Text accessibilityLiveRegion="polite" style={styles.text}>{t('editorAi.notCharged')}</Text>}
-            {state !== 'preview' && button(t('editorSimple.close'), onClose, unresolved)}
+            {state !== 'preview' && button(t('editorSimple.close'), close, state === 'sending')}
         </KeyboardFormScrollView></View></View></KeyboardScreen>
     </Modal>;
 }
@@ -275,13 +281,14 @@ const styles = StyleSheet.create({
 // Availability is scoped to this editor session; no quoted price or result is persisted.
 export function useAiEditAvailability(api: ApiClient, projectId: string) {
     const [aiQuote, setAiQuote] = useState<AiEditQuote | null>(null);
+    const [retained, setRetained] = useState(false);
     const [aiEditOpen, setAiEditOpen] = useState(false);
     useEffect(() => {
         let live = true;
-        setAiQuote(null); setAiEditOpen(false);
+        setAiQuote(null); setAiEditOpen(false); setRetained(false);
         if (EDITOR_AI_EDIT_ENABLED) void fetchAiEditQuote(api).then(value => { if (live) setAiQuote(value); }).catch(() => {});
-        const unsubscribe = subscribeCacheUser(() => { live = false; setAiQuote(null); setAiEditOpen(false); });
+        const unsubscribe = subscribeCacheUser(() => { live = false; setAiQuote(null); setAiEditOpen(false); setRetained(false); });
         return () => { live = false; unsubscribe(); };
     }, [api, projectId]);
-    return { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen };
+    return { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen, retained, setRetained };
 }

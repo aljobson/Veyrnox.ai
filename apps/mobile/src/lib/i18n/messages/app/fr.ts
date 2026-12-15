@@ -6535,6 +6535,8 @@ export default {
     "editorAi.destructive": "Supprime un clip",
     "editorAi.skipped": "Étapes ignorées : {n}",
     "editorAi.summary": "{steps} étapes · Clips : {before} → {after}",
+    "editorAi.summaryOne": "{steps} étape · Clips : {before} → {after}",
+    "editorAi.draftLabel": "Brouillon local uniquement",
     "editorAi.notCharged": "Vous n’avez pas été facturé",
     "editorAi.stale": "La timeline a changé. Faites une nouvelle demande.",
     "editorAi.noTitleSpace": "Pas de place pour « {title} ». Changez le moment ou fermez et ajoutez le titre manuellement.",

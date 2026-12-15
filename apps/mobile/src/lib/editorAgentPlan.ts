@@ -95,8 +95,9 @@ export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, cur
         const media = next.media[(command.mediaId ?? (item && 'mediaId' in item ? item.mediaId : '')) as string];
         const label = item && 'text' in item ? clean(item.text).slice(0, 24) : media?.name ? clean(media.name).slice(0, 30) : command.id ?? command.mediaId ?? '';
         const inserted = op === 'insertMedia' ? result[media!.kind as TrackKind].at(-1) : null;
-        const description = t(STEP_KEYS[op], { id: label, frame: command.frame ?? command.start ?? inserted?.start ?? '',
-            value: command.frames ?? command.volume ?? command.rate ?? (typeof command.text === 'string' ? clean(command.text) : ''),
+        const target = item && kind && kind !== 'text' ? label + ' · #' + (next[kind].findIndex(c => c.id === item.id) + 1) + ' @' + item.start : label;
+        const description = t(STEP_KEYS[op], { id: target, frame: command.frame ?? command.start ?? inserted?.start ?? '',
+            value: command.frames ?? (op === 'setVolume' ? Number((Number(command.volume)*100).toFixed(4)) + '%' : undefined) ?? command.rate ?? (typeof command.text === 'string' ? clean(command.text) : ''),
             edge: t(command.edge === 'in' ? 'editorAi.edge.in' : 'editorAi.edge.out'), len: command.len ?? '' });
         steps.push({ index, op, text: description + (op === 'remove' && command.ripple ? ` · ${t('editor.ripple')}` : ''), destructive: op === 'remove' });
         if (op === 'addText' || (kind === 'text' && (op === 'split' || op === 'duplicate') && titles.has(String(command.id)))) {
@@ -113,6 +114,6 @@ export function checkPlan(tl: Timeline, plan: unknown, expected?: Freshness, cur
 }
 export function planSummary(result: PlanResult): string {
     const time = (frames: number) => { const seconds = frames / 30, minutes = Math.floor(seconds / 60); return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, '0')}`; };
-    return result.ok ? t('editorAi.summary', { steps: result.steps.length, before: result.before.clips, after: result.after!.clips }) + ' · ' +
+    return result.ok ? t(result.steps.length === 1 ? 'editorAi.summaryOne' : 'editorAi.summary', { steps: result.steps.length, before: result.before.clips, after: result.after!.clips }) + ' · ' +
         t('editorCore.durationSeconds', { value1: `${time(result.before.end)} → ${time(result.after!.end)}` }) : result.error!;
 }

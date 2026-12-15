@@ -6615,6 +6615,8 @@ export default {
     "editorAi.destructive": "Удаляет клип",
     "editorAi.skipped": "Пропущено шагов: {n}",
     "editorAi.summary": "Шагов: {steps} · Клипы: {before} → {after}",
+    "editorAi.summaryOne": "{steps} шаг · Клипы: {before} → {after}",
+    "editorAi.draftLabel": "Только локальный черновик",
     "editorAi.notCharged": "Плата не взималась",
     "editorAi.stale": "Таймлайн изменился. Отправьте новый запрос.",
     "editorAi.noTitleSpace": "Нет места для «{title}». Измените время или закройте окно и добавьте заголовок вручную.",

@@ -6781,6 +6781,8 @@ export default {
     "editorAi.destructive": "يحذف مقطعًا",
     "editorAi.skipped": "الخطوات المتخطاة: {n}",
     "editorAi.summary": "{steps} خطوات · المقاطع: {before} → {after}",
+    "editorAi.summaryOne": "{steps} خطوة · المقاطع: {before} → {after}",
+    "editorAi.draftLabel": "مسودة محلية فقط",
     "editorAi.notCharged": "لم تُفرض عليك رسوم",
     "editorAi.stale": "تغيّر الخط الزمني. اطلب التعديل مجددًا.",
     "editorAi.noTitleSpace": "لا توجد مساحة لـ «{title}». غيّر التوقيت أو أغلق النافذة وأضف العنوان يدويًا.",

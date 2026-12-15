@@ -13,6 +13,7 @@ import { EditorStaticPreviewSurface, type EditorStaticPreviewDisplay } from './E
 import { EditorTimeline } from './EditorTimeline';
 import { EditorTransport } from './EditorTransport';
 import { useEditorFrame, type FrameStore } from './editorFrameStore';
+import { PreparedText } from './CaptionWords';
 import { EditorTextOverlay } from './EditorTextOverlay';
 import { styles } from './fullEditorStyles';
 
@@ -73,8 +74,8 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
                 timeline={timeline} frame={frame} localMediaUris={localMediaUris} onDisplayed={onNativeDisplayed} /> : null}
             {compositionFrame ? <View style={styles.safeFrame} /> : null}
             {!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
-            {!effectiveNative && plan.texts.map(({ item }) =>
-                <EditorTextOverlay key={item.id} canvas={canvas} item={item} frame={frame} fontReady={fontReady} />)}
+            <PreparedText timeline={timeline} frame={frame} canvas={canvas} fontReady={fontReady}>{!effectiveNative && plan.texts.map(({ item }) =>
+                <EditorTextOverlay key={item.id} canvas={canvas} item={item} frame={frame} fontReady={fontReady} />)}</PreparedText>
         </View>
         {motionHandle ? <EditorMotionHandle timeline={timeline} {...motionHandle} /> : null}
         {approximate ? <View pointerEvents="none" style={styles.previewApproximateBadge}>
