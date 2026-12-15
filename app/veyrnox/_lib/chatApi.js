@@ -135,6 +135,7 @@ export async function sendTurn({ threadId, text, key, options, attachments = [],
       headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: json({
         text, idempotency_key: key, options: turnOptions(options),
+        studio_cards: true, // this page turns a Studio block into a card; without this the server offers none
         ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
         ...(expectedSystemPrompt ? { expected_system_prompt: expectedSystemPrompt } : {}),
         ...(attachments.length ? { attachments: attachments.map((a) => (typeof a === 'string' ? { source_key: a } : a)) } : {}),

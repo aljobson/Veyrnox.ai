@@ -209,6 +209,13 @@ async function retireOnceSafe(draft: CreateDraft, cache: Cache, userId: string, 
     await retireSignupDraft(userId, current);
 }
 
+/** Whether the phone really holds exactly this draft: a failed write is silent, so only reading it back can tell. */
+export async function draftIsOnPhone(draft: CreateDraft, userId: string | undefined = getCacheUser(), cache: Cache = appCache): Promise<boolean> {
+    const phone = await readPhone(cache, userId);
+    if (phone.state !== 'present' || !phone.value || typeof phone.value !== 'object') return false;
+    const { signupConflict: _conflict, ...held } = phone.value as PhoneDraft;
+    return JSON.stringify(held) === JSON.stringify(draft);
+}
 export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner(), form?: DraftForm): Promise<void> {
     if (!userId || !current() || await signupDraftHeld(userId) || !current()) return;
     await retireSignupDraft(userId, current);
@@ -236,6 +243,14 @@ export async function releaseSignupConflict(userId: string, current: () => boole
     }
     return current();
 }
+
+/** The draft on this phone, whatever its model. Null when there is nothing to show. */
+export async function phoneDraft(userId: string | undefined = getCacheUser(), cache: Cache = appCache): Promise<CreateDraft | null> {
+    const phone = userId ? await readPhone(cache, userId) : null;
+    return phone?.state === 'present' ? keptDraft(phone.value, parseDraft) ?? null : null;
+}
+/** Its model, so the Create tab can open on it. */
+export const phoneDraftModel = async (...from: Parameters<typeof phoneDraft>): Promise<string | null> => (await phoneDraft(...from))?.modelId ?? null;
 
 const KEPT_READ_MS = 2000;
 // The draft, null when there is something here that is not one, undefined when there is nothing to keep.

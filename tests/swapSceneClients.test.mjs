@@ -10,9 +10,9 @@ import { capabilityFor, publicCapabilities } from '../lib/modelCapabilities.js';
 import { scenes, catalog } from './fixtures/swapScenes.mjs';
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 function load(path, imports = {}) {
-  const module = { exports: {} }, code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function('require','module','exports', code)(id => imports[id] ?? {}, module, module.exports);
-  return module.exports;
+  const loadedModule = { exports: {} }, code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  new Function('require','module','exports', code)(id => imports[id] ?? {}, loadedModule, loadedModule.exports);
+  return loadedModule.exports;
 }
 const mobileSources = load('apps/mobile/src/lib/sources.ts', { './i18n': { t: k => k } });
 const mobileScenes = load('apps/mobile/src/lib/swapScenes.ts');
@@ -72,7 +72,7 @@ test('mobile wire request carries swap and omits a duration for the scene handof
   assert.equal(wire.swap, scenes[0].id); assert.equal(wire.inputs.duration_seconds, undefined);
 });
 test('Create wiring binds route changes, readiness and pending request identity to the scene', () => {
-  const web = readCreateSource(), phone = read('apps/mobile/src/app/(app)/create/[modelId].tsx');
+  const web = readCreateSource(), phone = read('apps/mobile/src/components/create/CreateForm.tsx');
   assert.match(web, /const formIdentity = useMemo\([^\n]+\[swapId,/);
   assert.match(web, /swap: run.swap/); assert.match(web, /templateImageCount !== swap.scene.people/);
   assert.match(web, /duration_seconds: !model.swap/); assert.match(web, /<SwapSceneEntry onChange=\{setSwap\} accountEpoch=\{accountEpoch\}/);

@@ -300,6 +300,24 @@
     "ratio": 2.1
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "Se conserva",
+    "ratio": 2.75
+  },
+  {
+    "id": "bestCut.result",
+    "english": "AI edit result",
+    "translation": "Resultado de la edición con IA",
+    "ratio": 2.14
+  },
+  {
+    "id": "bestCut.undoEdit",
+    "english": "Undo AI edit",
+    "translation": "Deshacer edición con IA",
+    "ratio": 1.92
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "Ir al inicio",
@@ -3588,12 +3606,6 @@
     "ratio": 1.79
   },
   {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Personalizado",
-    "ratio": 2.17
-  },
-  {
     "id": "music.create.songTitle",
     "english": "Song title",
     "translation": "Título de la canción",
@@ -4462,6 +4474,24 @@
     "english": "Preparing export…",
     "translation": "Cargando herramientas de exportación…",
     "ratio": 2.18
+  },
+  {
+    "id": "beatExport.nextFile",
+    "english": "Share next file",
+    "translation": "Compartir el siguiente archivo",
+    "ratio": 2
+  },
+  {
+    "id": "beatExport.shareAgain",
+    "english": "Share last file again",
+    "translation": "Compartir de nuevo el último archivo",
+    "ratio": 1.71
+  },
+  {
+    "id": "beatExport.stop",
+    "english": "Stop export",
+    "translation": "Detener exportación",
+    "ratio": 1.73
   },
   {
     "id": "beatExport.retryShare",
@@ -5560,5 +5590,29 @@
     "english": "Image motion",
     "translation": "Movimiento de imagen",
     "ratio": 1.67
+  },
+  {
+    "id": "app.create.journey.inputsHelp",
+    "english": "Add required media",
+    "translation": "Añade los archivos necesarios",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.create.journey.createHelp",
+    "english": "Start and track",
+    "translation": "Inicia y sigue el proceso",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.suno.structure",
+    "english": "Song structure",
+    "translation": "Estructura de la canción",
+    "ratio": 1.71
+  },
+  {
+    "id": "app.create.modelPicker.clear",
+    "english": "Clear model search",
+    "translation": "Borrar la búsqueda de modelos",
+    "ratio": 1.61
   }
 ]

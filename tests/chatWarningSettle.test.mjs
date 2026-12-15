@@ -311,7 +311,7 @@ test('a warning kept under New chat goes when its job was refunded, says so when
 // ---- the screen ----
 
 test('opening a chat reads the job of its kept warning before the chat, and settles the store before the notice and the box are read from it', () => {
-    const open = /\n {2}const open = async \(id\) => \{\n([\s\S]*?)\n {2}\};\n/.exec(screen);
+    const open = /\n {2}const open = async \(id, onRead\) => \{\n([\s\S]*?)\n {2}\};\n/.exec(screen);
     assert.ok(open, 'the screen has open()');
     // The job first: the server stores a turn in the same step that ends its job, so a chat read after a finished job
     // shows what that turn left. Read the other way round, the warning could go while the screen showed the chat without the reply.

@@ -82,6 +82,8 @@ test('native results are strictly bounded and native prose never escapes', () =>
     expect(parseError({ ok: false, code: 'invalid-input', reason: 'source-too-large', message: 'private AVFoundation detail' }))
         .toEqual({ ok: false, code: 'invalid-input', reason: 'source-too-large' });
     expect(parseError({ ok: false, code: 'unknown', reason: 'x' })).toBeNull();
+    expect(parseError({ ok: false, code: 'interrupted' })).toEqual({ ok: false, code: 'interrupted' });
+    expect(parseError({ ok: false, code: 'work-limit' })).toEqual({ ok: false, code: 'work-limit' });
     const base = { ok: true, artifactId: 'artifact-1', uri: 'file:///cache/a', size: 1024 };
     const frames = { ...base, kind: 'frames', width: 128, height: 72, stride: 512, pixelFormat: 'rgba8', colorSpace: 'srgb', count: 2,
         timestampsUs: [0, 33333], preferredTransform: [1, 0, 0, 1, 0, 0] };

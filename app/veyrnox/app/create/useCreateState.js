@@ -1,4 +1,5 @@
 'use client';
+import { matchesVideo } from '../../_lib/landingDraft';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../../components/I18nProvider';
 import { useRef, useSyncExternalStore, useState, useMemo, useCallback, useEffect } from 'react';
@@ -53,7 +54,6 @@ import { buildCharacterPrompt } from '../../_lib/character';
 import { withTemplateReferencePriority } from '../../../../lib/templateReferencePriority.js';
 import { useCreateSubmit } from './useCreateSubmit';
 import { hasCreateArtwork } from '../../_components/CreateArtwork';
-
 // Auto Short stays hidden until launch unless this browser opts in
 // (CLAUDE.md "Delivery": new user paths behind localStorage.veyrnox_*).
 const AUTO_SHORT_FLAG = 'veyrnox_auto_short';
@@ -70,17 +70,14 @@ const CREATE_CONTROL_TARGETS = Object.freeze({
   resolution: '[data-assistant-target="create.resolution"]',
   count: '[data-assistant-target="create.count"]',
 });
-
 function readFlag(name) {
   try { return window.localStorage.getItem(name) === '1'; } catch { return false; }
 }
-
 // Off on the server and first paint, then whatever this browser has stored.
 const never = () => () => {};
 const autoShortFlag = () => readFlag(AUTO_SHORT_FLAG);
 const off = () => false;
 const ready = () => true;
-
 export function useCreateState() {
   const router = useRouter();
   const { t, locale } = useI18n();
@@ -94,10 +91,8 @@ export function useCreateState() {
   const catalogModels = useOwnerProofCatalog(publicModels);
   const freeMap = useFreeAllowance(); // ADR-0069: free jobs left today per model; empty while the feature is off
   const autoShortOn = useSyncExternalStore(never, autoShortFlag, off);
-  // The server can show starter text before React attaches. Prevent edits to that
-  // controlled DOM value until hydration, when React would otherwise restore the starter.
+  // Keep starter text read-only until hydration.
   const hydrated = useSyncExternalStore(never, ready, off);
-
   const [modelId, setModelId] = useState(() => starterModel(catalogModels, 'image')?.id || '');
   const [goal, setGoal] = useState('image');
   const [presetParam, setPresetParam] = useState(null);
@@ -155,7 +150,6 @@ export function useCreateState() {
   const [missingModel, setMissingModel] = useState(null);
   // Files the open model has no slot for, and the model that takes them: moved only when the person taps Switch.
   const [switchOffer, setSwitchOffer] = useState(null);
-
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
   const onUnreachable = useCallback(() => setError(LOCAL_ERRORS.poll_unreachable), [setError]);
@@ -174,22 +168,21 @@ export function useCreateState() {
   // fallback after a failed read) resolves the selected model's real capabilities.
   const incomingAspect = useRef('');
   const arrivalApplied = useRef(false);
+  const [strictVideo, setStrictVideo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('videoFit') ? {} : null);
   const [readyArrival, setReadyArrival] = useState(null);
   const [templateEntry] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('preset')));
   // Ordinary studio entries must not restart (or cancel media loads) when the catalog arrives.
   const arrivalModels = templateEntry ? catalogModels : null;
   const arrivalLoading = templateEntry && catalogLoading;
-
   const attachSeq = useRef(0);
   const [addFilesOpen, setAddFilesOpen] = useState(false);
   const [attachConverting, setAttachConverting] = useState(false);
   const [sourcePickerConverting, setSourcesConverting] = useState(false);
   const sourcesConverting = sourcePickerConverting || Object.values(templateSlotsBusy).some(Boolean);
-
   const { draftRecovery } = useCreateArrival({
     swap, sourceEpoch, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft, arrivalApplied,
-    arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
+    setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
     setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq,
@@ -197,7 +190,6 @@ export function useCreateState() {
   });
   const selectedModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
   const model = selectedModel || null;
-
   // The controls describe the next draft, not the already submitted job.
   // Keep the result attached to its own model even while the user browses.
   const resultModel = job ? catalogModels.find((m) => m.id === job.model_id) : null;
@@ -240,7 +232,6 @@ export function useCreateState() {
   const swapPromptKept = !swapId && swapTemplatePromptKept(activeTemplate || keptTemplate, prompt);
   const templateBlocked = imagePhotoUnavailable || photosUnavailable || sourceReferenceBlocked || swapPromptKept || (!swapId && promptNeedsVideo);
   const sourceBlocked = !!activeTemplate && templateSourceUnsupported(activeTemplate) && prompt === activeTemplate.prompt;
-
   // The picked model stays listed even when the tier filter would hide it.
   const goalModels = modelsForGoal(models, goal);
   const listed = filterByTier(goalModels, tier);
@@ -308,12 +299,17 @@ export function useCreateState() {
   const promptTooLong = preparedPromptLength > promptLimit;
   // Only offer aspect ratios explicitly declared by this model's provider contract.
   const aspectOptions = isShort ? [] : modelAspectRatios(model);
-  useFirstRunCreate({ t, blocked: !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
+  useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
   const tierOptions = model?.resolutionTiers?.options || [];
   const activeTier = tierOptions.find((o) => o.id === resolution) || tierOptions.find((o) => o.id === model?.resolutionTiers?.base) || null;
   const tierUnit = model ? Math.max(model.credits, Math.ceil(model.credits * (activeTier?.multiplier ?? 1) - 1e-9)) : 0;
   const unitCost = swap.scene ? swap.scene.credits : model ? (model.kind === 'video' ? clipCredits(tierUnit, Number(duration.replace('s', ''))) : tierUnit) : 0;
+  const videoBlocked = !!strictVideo && (!draftRecovery.transferCurrent() || !catalogLive || !matchesVideo(model, strictVideo)
+    || (strictVideo.aspect && aspect !== strictVideo.aspect) || duration !== strictVideo.durationSeconds + 's'
+    || unitCost !== strictVideo.videoFit.credits);
+  // Only a deliberate settings choice releases the incoming quote.
+  const edit = setter => value => { setStrictVideo(null); setter(value); };
   // Other models always send one; the count control is image-only.
   const n = imageCount(model, count);
   // The server decides what is free; the first `freeLeft` jobs of a batch are, the rest cost the catalog price.
@@ -352,22 +348,19 @@ export function useCreateState() {
   useCreateJourney({ model, models, catalogLive, prompt, characterOn, character, sources, duration, aspect, n, cost, balance,
     missingSource: missingSource || draftRecovery.blocked, missingConsent, missingPrompt, missingVoice, animationMismatch, generating, sending, jobs, error, seed, negative, cinemaOn, cinema,
     setModelId, setPrompt, setSources, setConsent, setDuration, setAnimationPortrait });
-
   // A 10s selection must not survive a switch to a model that only sells 5s:
   // the gateway would reject it and the quoted price would have been double.
   // A restored Film Studio draft can name a model absent from the fallback
   // catalog. Preserve its duration until that model's real lengths arrive.
   useEffect(() => {
-    if (draftRecovery.restoring || catalogLoading || !catalogLive || !model) return;
+    if (strictVideo || draftRecovery.restoring || catalogLoading || !catalogLive || !model) return;
     const available = durationKey.split(',');
     if (!available.includes(duration)) setDuration(available[0]);
-  }, [catalogLoading, catalogLive, model, durationKey, duration, draftRecovery.restoring]);
-
+  }, [strictVideo, catalogLoading, catalogLive, model, durationKey, duration, draftRecovery.restoring]);
   function setAudioDuration(value) {
     if (!model?.id) return;
     setAudioDurations((previous) => ({ ...previous, [model.id]: value }));
   }
-
   const { pickSource, templatesOpen, setTemplatesOpen, templatePicking, templatePickError, setTemplatePickError, applyTemplate, attachFiles, switchForFiles, applyDrawing } = useCreateSources({
     draftRecovery, setAttachNotice, setConsent, setSources, media, router, models, t, attachSeq, setAttachConverting,
     setTemplateData, setPresetParam, setGoal, setTier, chooseModel, setPrompt, setDuration, setNegative, modelId,
@@ -375,9 +368,8 @@ export function useCreateState() {
     setDrawing
   });
   const uploadSource = frameUploader(modelId, frame, uploadSourceFile);
-
   useEffect(() => {
-    if (catalogLoading || !model) return;
+    if (strictVideo || catalogLoading || !model) return;
     const requested = incomingAspect.current;
     if (requested) {
       incomingAspect.current = '';
@@ -387,8 +379,7 @@ export function useCreateState() {
     }
     if (aspectOptions.length && !aspectOptions.includes(aspect)) setAspect(aspectOptions[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogLoading, templateData, model?.id, aspectOptions.join(',')]);
-
+  }, [strictVideo, catalogLoading, templateData, model?.id, aspectOptions.join(',')]);
   // Character traits go first, the camera description last; each keeps the
   // result within the selected model's generation-prompt contract.
   function finalPrompt() {
@@ -400,13 +391,12 @@ export function useCreateState() {
     }
     return text;
   }
-
   // A refusal keeps what this press sent, so the form knows when the same files are still in it.
   const setSubmitError = (next) => setError(next && { ...next, sent: { sources, modelId, frame } });
   const { onSubmit, cancel, continueWithGeneratedSound } = useCreateSubmit({
     setBalance, prompt, fidelity, photoContract, templateImageCount, sources, setAttachNotice, t, cinemaOn, characterOn,
     modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
-    unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
+    unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked: sourceBlocked || videoBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
     duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
@@ -421,12 +411,12 @@ export function useCreateState() {
       if (typeof search !== 'string' || !search.startsWith('?')) return;
       cancelRef.current();
       arrivalApplied.current = false;
+      setStrictVideo(null);
       setReadyArrival({ search, at: Date.now() });
     };
     window.addEventListener('veyrnox:ready-make-another', makeAnother);
     return () => window.removeEventListener('veyrnox:ready-make-another', makeAnother);
   }, []);
-
   function pickGoal(nextGoal) {
     const next = starterModel(models, nextGoal);
     setGoal(nextGoal);
@@ -439,7 +429,6 @@ export function useCreateState() {
     setPresetParam(null);
     chooseModel(next?.id || '');
   }
-
   function focusCreateControl(target) {
     if (target === 'upload' && templateImageCount === 0) {
       setAddFilesOpen(true);
@@ -451,7 +440,6 @@ export function useCreateState() {
     window.dispatchEvent(new CustomEvent('vx:open-create-target', { detail: { target: assistantTarget } }));
     requestAnimationFrame(() => focusVisibleCreateControl(target));
   }
-
   function focusVisibleCreateControl(target) {
     const selector = CREATE_CONTROL_TARGETS[target];
     const section = selector ? document.querySelector(selector) : null;
@@ -473,15 +461,16 @@ export function useCreateState() {
     if (control === section && !section.hasAttribute('tabindex')) section.tabIndex = -1;
     control.focus({ preventScroll: true });
   }
-
   const showArtwork = receiptLayout && !jobs.length && !job && !presetParam && !activeTemplate && !keptTemplate && !openingTemplate && swapId === null && !oddlingTransfer && hasCreateArtwork(model?.kind);
-
   return {
-    prompt, setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptDisplay, activeTemplate,
+    prompt, setPrompt: strictVideo?.expired ? edit(setPrompt) : setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptDisplay, activeTemplate,
     media, photosUnavailable, attachConverting, sourcesConverting, setAddFilesOpen, setTemplatesOpen, draftRecovery, sources,
-    modelId, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration, accountEpoch, aspectOptions, aspect,
-    setAspect, count, setCount, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel,
-    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution, models, frame, setFrame,
+    modelId, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration: edit(setDuration), accountEpoch, aspectOptions, aspect,
+    videoBlocked, videoReason: catalogLoading || arrivalLoading ? null : strictVideo?.expired ? 'expired' : !strictVideo?.videoFit ? 'unavailable'
+      : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'
+      : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
+    setAspect: edit(setAspect), count, setCount, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(chooseModel),
+    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,
     setCinema, jobs, hasJobs, presetParam, keptTemplate, swapId, pickGoal, resultAspect, generating, showArtwork, job,

@@ -15,7 +15,7 @@ import { DrawOnImage } from '../../_components/DrawOnImage';
 import Link from 'next/link';
 
 export function CreateNotices({
-    soundEligible, t, continueWithGeneratedSound, soundRequested, job, continuationError, oddlingTransfer, model,
+    videoBlocked, videoReason, soundEligible, t, continueWithGeneratedSound, soundRequested, job, continuationError, oddlingTransfer, model,
     focusCreateControl, activeTemplate, keptTemplate, keptTemplateModel, media, setAddFilesOpen, prompt, promptDisplay,
     aspectOptions, aspect, templateDuration, templateImageRequired, templateImageSource, templateImageCount, modelId, fidelity,
     templateBlocked, duration, seed, negative, voice, audioDuration, cinemaOn, characterOn, photoContract, boundCount,
@@ -24,7 +24,7 @@ export function CreateNotices({
     templatePickError, setTemplatePickError, setTemplatesOpen, sources, libraryFor, setLibraryFor, pickSource, drawing,
     applyDrawing, setDrawing
 }) {
-  return (<>          {soundEligible && (
+  return (<>          {videoBlocked && videoReason && <p role="alert" className="mt-3 rounded-xl border border-vx-border p-3 text-sm">{t('app.chat.drafts.' + videoReason)}</p>}{soundEligible && (
             <section className="mt-3 rounded-2xl border border-vx-border bg-vx-panel p-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
               <div><p className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t('app.create.soundPassEyebrow')}</p><p className="mt-1 text-sm font-extrabold text-vx-fg">{t('app.create.soundPassTitle')}</p><p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.create.soundPassHelp')}</p></div>
               <button type="button" onClick={continueWithGeneratedSound} className="mt-3 min-h-11 shrink-0 rounded-full bg-vx-accent px-5 py-2.5 text-sm font-extrabold text-vx-accent-ink sm:mt-0">{t('app.create.soundPassAction')}</button>

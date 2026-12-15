@@ -56,8 +56,8 @@ import { EditorSaveSheets } from './EditorSaveSheets';
 import { EditorVersionsSheet } from './EditorVersionsSheet';
 import { Button } from '../ui/Button'; import { AppearanceContext, useAppearance } from '../ui/AppearanceContext';
 import { Icon } from '../ui/Icon';
-import { EditorLoadState } from './EditorLoadState';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { EditorLoadState, useOpening } from './EditorLoadState';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { editorLayoutBudget } from '../../lib/editorLayoutBudget';
 import { editorTopInset } from '../../lib/editorSafeInsets';
@@ -140,7 +140,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const manualCommitEnabled = editorManualCommitEnabled();
     const { getEditRevision, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument, preparePicked, savedDocument, api, router, name, document, dirty, problem, setProblem, tool,
         setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice,
-        history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel } = session;
+        history, frameStore, setFrame, setTextPending, pauseForTextTimeout, playing, setPlaying, projectAssets, localMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel } = session;
+    const inlineTextPending = useCallback((pending: boolean) => setTextPending(pending, 'inline'), [setTextPending]);
+    const fullscreenTextPending = useCallback((pending: boolean) => setTextPending(pending, 'fullscreen'), [setTextPending]);
     const [displayName, setDisplayName] = useState(name);
     const [renameOpen, setRenameOpen] = useState(false);
     const [renameDraft, setRenameDraft] = useState(name);
@@ -148,7 +150,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const syncedName = useRef(name);
     useEffect(() => { if (syncedName.current !== name) { syncedName.current = name; setDisplayName(name); setRenameDraft(name); } }, [name]);
     const bestCut = useBestCutEditor(session, projectId, startBestCut); const thumbLinks = useAssetLinks(api);
-    const { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen } = useAiEditAvailability(api, projectId);
+    const { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen, retained, setRetained } = useAiEditAvailability(api, projectId);
     const [aiAnnouncement, setAiAnnouncement] = useState<string | null>(null); useAnnouncement(aiAnnouncement);
     const [sceneAnnouncement, setSceneAnnouncement] = useState<string | null>(null); useAnnouncement(sceneAnnouncement);
     const [clipAnnouncement, setClipAnnouncement] = useState<string | null>(null); useAnnouncement(clipAnnouncement);
@@ -212,7 +214,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         trackCount: document ? timelineOf(document.timeline).tracks.length : 1 });
     const previewHeight = advanced ? budget.previewHeight : Math.max(72, Math.min(178, Math.round(windowHeight * (panelOpen ? 0.1 : 0.14))));
     const timeline = timelineOf(document?.timeline);
-    const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris);
+    const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
             : markDocument({ ...current, schema_version: 3, timeline: next }); } });
@@ -300,7 +302,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         stopAtEnd(); return frameStore.subscribe(stopAtEnd);
     }, [clipPreview, frameStore, playing, setPlaying]);
     useEffect(() => { setClipPreview(null); }, [clipRunKey, tool]);
-    if (!document) return <EditorLoadState problem={problem} onRetry={session.retryLoad} onBack={() => router.back()} />;
+    const opening = useOpening(!!document && sync.opening);
+    if (!document || opening) return <EditorLoadState problem={problem} onRetry={session.retryLoad} onBack={() => router.back()} />;
     const canvas = canvasOf(document.canvas);
     const safeGuideSize = canvasAspectSize(canvas.aspect_ratio) ?? { width: 16, height: 9 };
     const safeGuideFrame = safeAreaPercentStyle(safeAreaGuideId, safeGuideSize.width, safeGuideSize.height);
@@ -519,7 +522,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const confirmManualCredits = (credits: number, action: 'save' | 'export') => credits === 0 ? Promise.resolve(true) : new Promise<boolean>(resolve => Alert.alert(
         t(action === 'save' ? 'editorManualCommit.saveTitle' : 'editorManualCommit.exportTitle'),
         t('editorManualCommit.body', { credits }), [
-            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('editorScenes.cancel'), style: 'cancel', onPress: () => resolve(false) },
             { text: t('editorManualCommit.continue', { credits }), onPress: () => resolve(true) },
         ], { cancelable: true, onDismiss: () => resolve(false) }));
     const prepareManualEdit = async (action: 'save' | 'export'): Promise<number | null | 'failed'> => {
@@ -688,6 +691,14 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         setLibraryKind, choosePhotos, chooseFiles, filesPending: fileImport.status === 'waiting', openAssetPacks, selections, selectClip, openVoiceover, openGenerate, addTimelineTrack,
         addText, updateSelectedText, addCaption, setFrame, addTimelineMarker, setPlaying, currentDocument, selectedMedia, selectedTrack,
         canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack, };
+    // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
+    // Until something is known to be saved it is a quiet Save, and in its own row it shows the same words as VoiceOver.
+    const nothingToSay = !dirty && saveStatus === '';
+    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus || t('projects.save')} accessibilityLiveRegion={Platform.OS === 'android' && !sync.saveError ? 'polite' : undefined}
+        disabled={nothingToSay} accessibilityState={{ disabled: nothingToSay }} onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
+        <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty || nothingToSay ? t('projects.save') : sync.phoneOnly ? saveStatus : t('editor.saved')}</Text>
+    </Pressable>;
+    if (bestCut.focused && bestCut.result && !bestCut.sheet && ready) return bestCut.result;
     return <View style={[styles.screen, {
         paddingTop: topInset,
         paddingLeft: insets?.left ?? 0,
@@ -697,7 +708,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         <LocalExportSheet visible={localExportVisible} api={api} account={getCacheUser() ?? ''} projectId={projectId} revision={getEditRevision()} timeline={timeline} canvas={canvas} localMediaUris={localMediaUris}
             onClose={() => setLocalExportVisible(false)} onCloud={() => { setLocalExportVisible(false); void openCloudExport(); }}
             onPrepare={() => prepareManualEdit('export')} onCommit={commitPreparedManualEdit}
-            onBeginDelivery={() => sync.beginPaidDelivery()} onFinalize={() => sync.finalizePaid()} onCancel={() => sync.cancelPaid()} />
+            deliveryKey={sync.deliveryKey} onBeginDelivery={() => sync.beginPaidDelivery()}
+            onFinalize={key => key ? sync.finishExport(key) : sync.finalizePaid()} onCancel={key => key ? sync.returnExport(key) : sync.cancelPaid()} />
         <EditorCanvasSheet visible={canvasVisible} canvas={canvas} timeline={timeline} onClose={() => setCanvasVisible(false)} onCanvas={updateCanvas} onTimeline={applyTimeline} />
         <EditorPolishSheet visible={polishVisible} timeline={timeline} onClose={() => setPolishVisible(false)} onApply={applyTimeline} />
         <EditorTrimSheet visible={trimVisible} timeline={timeline} selection={selection} playhead={frameStore.get()} onClose={() => setTrimVisible(false)} onApply={applyTimeline}
@@ -720,16 +732,14 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('projects.rename')} ${displayName}`} onPress={openRename} style={({ pressed }) => [styles.titleGroup, touchTarget, pressed && styles.pressed]}>
                 <View style={styles.titleRow}><Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.title}>{displayName}</Text><Icon name="penNib" size={16} tint={styles.titleEdit.color} /></View>
-                {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
+                {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' && !sync.saveError ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
             </Pressable>
             {advanced ? <Button label={t('editorSave.versions')} variant="tertiary" size="sm" containerStyle={{ marginVertical: -2 }} onPress={sync.openVersions} /> : null}
-            {!advanced ? <Pressable accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
-                onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
-                <Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.simpleSaveText}>{sync.saving ? t('editor.saving') : dirty ? t('projects.save') : t('editor.saved')}</Text>
-            </Pressable> : null}
+            {!advanced && !sync.phoneOnly ? saveButton : null}
             <Pressable accessibilityRole="button" accessibilityLabel={advanced ? t('editor.done') : t('editor.export')} onPress={advanced ? guard.done : openExport}
                 style={({ pressed }) => [styles.headerAction, !advanced && styles.simpleHeaderAction, pressed && styles.pressed]}><Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.headerActionText}>{advanced ? t('editor.done') : t('editor.export')}</Text></Pressable>
         </View>
+        {!advanced && sync.phoneOnly ? <View testID="editor-save-state" style={styles.simpleSaveRow}>{saveButton}</View> : null}
         {problem ? <StatusText key={placement} variant="inherit" accessibilityRole="alert" style={styles.problem}>{problem}</StatusText> : null}
         {fileImport.status !== 'idle' ? <View testID="editor-files-recovery" style={styles.workflowCard}>
             <StatusText variant="inherit" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.body}>{t(fileImport.status === 'waiting' ? 'files.preparing' : 'editor.filesUnavailable')}</StatusText>
@@ -778,7 +788,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </ScrollView> : null}
         <View testID="editor-workspace" style={[styles.editorWorkspace, advanced && budget.wideShort && styles.editorWorkspaceWide]}>
         <View style={[styles.previewArea, !advanced && styles.simplePreviewArea, !advanced && !panelOpen && styles.simpleFill, advanced && budget.wideShort && styles.previewAreaWide]}>
-            {bestCut.result}
+            {bestCut.result ? <Action label={t('bestCut.result')} onPress={bestCut.review} /> : null}
+            {bestCut.refund && bestCut.refund > 0 ? <Text style={styles.optionLabel}>{bestCut.refund === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: bestCut.refund })}</Text> : null}
             {advanced && budget.showPreviewHeading ? <View style={styles.previewHeading}>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewMeta}>{clipCount ? plural('editor.clipsOnTimelineCount', clipCount) : t('editor.emptysequence')}</Text>
@@ -789,17 +800,18 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                     onPress={() => setSafeAreaGuideId(guide.id)} compact />)}
             </ScrollView> : null}
             {safeGuideFrame ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
-            <View testID="editor-preview-frame" style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame]]}>
+            <View testID="editor-preview-frame" style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
                 <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
-                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} staticPreview
+                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing && !previewFullscreen} localMediaUris={localMediaUris} fontReady={fontActions.has}
+                        surfaceActive={!previewFullscreen && !aiEditOpen} onTextPending={inlineTextPending} onTextTimeout={pauseForTextTimeout} staticPreview
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }}
                         compositionFrame={safeGuideFrame === null}
                         motionHandle={(advanced || panelOpen) && tool === 'motion' ? { selection, actions: motionActions } : undefined} />
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                     </View>
                 </View>
-                {!advanced && !panelOpen ? <View testID="editor-preview-quick-actions" style={styles.previewQuickActions}>
+                {!advanced && !panelOpen ? <View testID="editor-preview-quick-actions" style={[styles.previewQuickActions, sync.phoneOnly && styles.previewQuickSnug]}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.rotation')} +90°`} accessibilityState={{ disabled: selection?.track !== 'video' || !selected }} hitSlop={4}
                         disabled={selection?.track !== 'video' || !selected} onPress={() => motionActions.transform('rotation', (((selected as Clip)?.transform?.rotation ?? 0) + 90) % 360)}
                         style={({ pressed }) => [styles.previewQuickButton, (selection?.track !== 'video' || !selected) && styles.disabled, pressed && styles.pressed]}><Icon name="seekForward" size={24} tint={styles.previewQuickIcon.color} /></Pressable>
@@ -815,7 +827,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.shape')} · ${canvas.aspect_ratio}`} onPress={() => setCanvasVisible(true)}
                     style={({ pressed }) => [styles.previewAspect, pressed && styles.pressed]}><Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewAspectText}>{String.fromCodePoint(9635)} {canvas.aspect_ratio}</Text></Pressable>
             </View> : null}
-            <PlaybackTransport frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
+            <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
                 onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
         </View>
         <View testID="editor-timeline-section" style={[styles.timelineSection, !advanced && styles.simpleTimelineSection, advanced && (budget.wideShort ? styles.timelineSectionWide
@@ -888,11 +900,12 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             <View style={[styles.fullscreenPreview, { paddingTop: topInset, paddingBottom: insets?.bottom ?? 0 }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFullscreenPreview')} onPress={() => setPreviewFullscreen(false)} style={styles.fullscreenClose}><Icon name="close" size={28} tint={styles.headerButtonIcon.color} /></Pressable>
                 <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
-                    <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has} staticPreview
-                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} />
+                    {previewFullscreen ? <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has}
+                        surfaceActive={previewFullscreen} onTextPending={fullscreenTextPending} onTextTimeout={pauseForTextTimeout} staticPreview
+                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} /> : null}
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                 </View>
-                <PlaybackTransport frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
+                <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
                     onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
             </View>
         </Modal>
@@ -904,12 +917,16 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 const result = commitTimeline(next); if (result.status !== 'accepted') return result;
                 setAiAnnouncement(t('editorSpeech.applied')); return result; }}
             onClose={() => setSpeechMode(null)} onUnavailable={() => { setSpeechMode(null); setSpeechQuote(null); }} /> : null}
-        {aiEditOpen && aiQuote ? <EditorAiEditSheet api={api} quote={aiQuote} snapshot={() => ({ timeline: timelineOf(currentDocument()?.timeline), freshness: editFreshness() })}
+        {(aiEditOpen || retained) && aiQuote ? <EditorAiEditSheet hidden={!aiEditOpen} selection={selection?.track === 'video' || selection?.track === 'audio'
+            ? {kind:selection.track,id:selection.id} : undefined} api={api} quote={aiQuote} fontReady={fontActions.has} snapshot={() => {
+            const current = currentDocument();
+            return { timeline: timelineOf(current?.timeline), canvas: canvasOf(current?.canvas), freshness: editFreshness() };
+        }}
             apply={(next, expected) => { if (!isReady()) return { status: 'not-live' };
                 if (!sameRevision(expected, editFreshness())) return { status: 'stale' };
                 const result = commitTimeline(next); if (result.status !== 'accepted') return result;
                 setAiAnnouncement(t('editorAi.applied')); return result; }}
-            onClose={() => setAiEditOpen(false)} onUnavailable={() => { setAiEditOpen(false); setAiQuote(null); }} /> : null}
+            onClose={(keep = false) => { setRetained(keep); setAiEditOpen(false); }} onUnavailable={() => { setAiEditOpen(false); setAiQuote(null); }} /> : null}
         {sheet === 'ai' ? <SimpleEditorSheet title={t('editorSimple.aiTitle')} rows={aiRows} describe onDescribe={(id, prompt) => {
             if (id === 'make-clip' || id === 'make-audio') { showPanel('generate'); openGenerate(id === 'make-clip' ? 'video' : 'audio', prompt); }
             else aiRows.find(row => row.id === id)?.onPress();

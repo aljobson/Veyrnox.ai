@@ -1,3 +1,4 @@
+import * as character from '../../app/veyrnox/_lib/character.js';
 import { loadCreateFlow } from './createRuntime.mjs';
 import { readCreateSource } from './createSource.mjs';
 import * as createAttach from '../../lib/createAttach.mjs';
@@ -109,6 +110,7 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     '../../_lib/imageTemplateModels.js': imageTemplateModels,
     '../../_lib/templateMediaHandoff': templateMediaHandoff,
     '../../_lib/landingDraft': landingDraft,
+    '../../_lib/character': character,
     '../../../../lib/publicModelIds.js': publicModelIds,
     '../../_lib/tokens': tokens,
     '../../_lib/generationSettings': generationSettings,

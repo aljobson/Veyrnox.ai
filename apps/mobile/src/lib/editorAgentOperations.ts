@@ -43,11 +43,11 @@ const fades = (c: Item, kind: TrackKind, len: number) => kind !== 'text' ? { fad
 const masks = (c: Item, from: number) => c.maskKeyframes ? { maskKeyframes: shift(c.maskKeyframes, from) } : {};
 
 /** Exact operations used by web AGENT_COMMANDS; existing native manual operations are unchanged. */
-export function runCommand(tl: Timeline, a: Command): Timeline | { error: string } {
+export function runCommand(tl: Timeline, a: Command, visibleTitle = false): Timeline | { error: string } {
     if (a.op === 'insertMedia' || a.op === 'addText') {
         const media = a.mediaId ? tl.media[a.mediaId] : undefined;
         const kind = a.op === 'addText' ? 'text' : media?.kind as TrackKind;
-        const lane = tl.tracks.find(t => t.kind === kind && !t.locked);
+        const lane = tl.tracks.find(t => t.kind === kind && !t.locked && (!visibleTitle || !t.hidden));
         if (!lane) return fail();
         const seq = tl.seq + 1;
         const start = a.start ?? laneEnd(tl, lane.id);

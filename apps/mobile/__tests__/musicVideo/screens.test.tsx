@@ -12,16 +12,19 @@ import { resetVideosState } from '../../src/lib/music/video/videosState';
 import { buildProductionLook } from '../../src/lib/music/video/shared';
 import { MUSIC_VIDEO_TEMPLATES } from '../../../../app/veyrnox/_lib/music/video/templates.mjs';
 import { buildStoryboard as webStoryboard } from '../../../../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { takeRequestedCreateType } from '../../src/lib/createType';
+import { CREATE_LOOK } from '../../src/components/create/createLook';
+import { paletteForScheme } from '../../src/theme';
 import { t } from '../../src/lib/i18n';
 import { credits, plainT, shotName } from '../../src/lib/music/video/text';
 import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
 
-const mockRequest = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn();
+const mockRequest = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn(), mockDismissTo = jest.fn();
 const mockApi = { request: mockRequest, getBalance: async () => ({ balance: 321, free_credits: 0, free_expires_at: null }) };
 let mockParams: Record<string, string> = {};
 const mockKeychain = new Map<string, string>();
 jest.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => ({ push: mockPush, replace: mockReplace }),
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => ({ push: mockPush, replace: mockReplace, dismissTo: mockDismissTo }),
     useLocalSearchParams: () => mockParams, useFocusEffect: (cb: () => void) => require('react').useEffect(() => { mockFocus.add(cb); const stop = cb() as any; mockBlur.set(cb, stop); return () => { mockFocus.delete(cb); stop?.(); }; }, [cb]) }));
 const mockFocus = new Set<() => void>(), mockBlur = new Map<() => void, (() => void) | undefined>();
 // Another screen comes to the front: every focus effect ends, and the screen stays mounted.
@@ -30,7 +33,10 @@ jest.mock('expo-secure-store', () => ({ getItem: (k: string) => mockKeychain.get
 let mockMounts = 0;
 let mockKeys = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockKeys).padStart(12, '0')}` }));
-jest.mock('expo-image', () => ({ Image: () => null }));
+const mockPick = jest.fn(), mockDiscard = jest.fn();
+jest.mock('../../src/lib/chatPhotos', () => ({ pickPhotos: (...args: unknown[]) => mockPick(...args) }));
+jest.mock('../../src/lib/cacheFiles', () => ({ discardCacheCopy: (uri?: string | null) => { if (uri) mockDiscard(uri); } }));
+jest.mock('expo-image', () => ({ Image: (p: any) => p.accessibilityLabel ? require('react').createElement(require('react-native').View, { accessibilityLabel: p.accessibilityLabel }) : null }));
 jest.mock('../../src/components/music/MusicPlayer', () => ({ MusicPlayer: (p: any) => { require('react').useEffect(() => { mockMounts++; }, []); return require('react').createElement(require('react-native').View, { testID: 'player', accessibilityLabel: p.name, ...p }); } }));
 jest.mock('../../src/components/InlineMedia', () => ({ InlineMedia: (p: any) => require('react').createElement(require('react-native').View, { testID: 'clip', accessibilityLabel: p.label }) }));
 jest.mock('../../src/components/library/LibraryMedia', () => ({ LibraryMedia: () => null }));
@@ -120,8 +126,8 @@ const chooseSong = async () => {
     expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
 };
 const QUOTE_KEYS = ['aspect', 'length_seconds', 'look', 'shots', 'start_ms', 'version_id'];
+const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
 describe('making one', () => {
-    const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
     test('the empty look box shows an example look, so the user knows what to write', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
@@ -134,7 +140,7 @@ describe('making one', () => {
         expect(unnamed()).toEqual([]);
         await fill();
         expect(unnamed()).toEqual([]);
-        await click(t('app.music.video.receipt.review'));
+        await click(t('create.oneScreen.getPrice'));
         const body = JSON.parse(posts('quote')[0][1].body);
         expect(body).toMatchObject({ version_id: ID(5), start_ms: 0, length_seconds: 15, aspect: '9:16', look: buildProductionLook({ mode: 'story', character: '', look: t('app.music.video.look.neon.text') }) });
         // Exactly these keys: never a price, never cuts or captions (m3b-1 T2, Security Architect C1; AC3).
@@ -163,11 +169,11 @@ describe('making one', () => {
     ])('changing %s drops the price', async (_name, change) => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
         expect(button(MAKE)).toBeDefined();
         await change();
         expect(button(MAKE)).toBeUndefined();
-        expect(button(t('app.music.video.receipt.review'))).toBeDefined();
+        expect(button(t(_name === 'the song' ? 'create.oneScreen.chooseSong' : 'create.oneScreen.getPrice'))).toBeDefined();
     });
     test('the part moves by its buttons, and only by a sideways drag', async () => {
         const create = jest.spyOn(RN.PanResponder, 'create');
@@ -188,7 +194,7 @@ describe('making one', () => {
         let release: (v: unknown) => void = () => undefined;
         route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('b') }) : path.endsWith('/submit') ? new Promise(r => { release = r; }) : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
+        await fill(); await click(t('create.oneScreen.getPrice')); await click(MAKE);
         await act(async () => leave());
         await act(async () => release({ ...accepted, request_id: ID('c') })); await flush();
         expect(mockReplace).not.toHaveBeenCalled();
@@ -199,7 +205,7 @@ describe('making one', () => {
         let fail: (e: unknown) => void = () => undefined;
         route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('f') }) : path.endsWith('/submit') ? new Promise((_, r) => { fail = r; }) : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
+        await fill(); await click(t('create.oneScreen.getPrice')); await click(MAKE);
         const get = jest.spyOn(mockKeychain, 'get').mockImplementation(() => { throw new Error('locked'); });
         const set = jest.spyOn(mockKeychain, 'set').mockImplementation(() => { throw new Error('locked'); });
         await act(async () => fail(new ApiError(0, 'network'))); await flush();
@@ -207,7 +213,7 @@ describe('making one', () => {
         await openSheet(SHEET.shots);
         const shot2 = () => fields().filter(x => x.props.testID === 'video-shot-2')[0];
         await act(async () => shot2().props.onChangeText('changed')); await flush();
-        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
         get.mockRestore(); set.mockRestore();
         expect(posts('submit')).toHaveLength(1);
     });
@@ -220,14 +226,14 @@ describe('making one', () => {
         await fill();
         // The mirror of this process has no read of this account's slot.
         expect(text()).toContain(t('musicVideo.unreadable'));
-        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
         get.mockRestore();
     });
     test('a form that the phone cannot keep is not sent', async () => {
         const { userDocStorage } = require('../../src/lib/appCache');
         route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('1a') }) : path.endsWith('/submit') ? accepted : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
         const set = jest.spyOn(userDocStorage, 'set').mockRejectedValue(new Error('full'));
         await click(MAKE);
         expect(posts('submit')).toHaveLength(0);
@@ -237,7 +243,7 @@ describe('making one', () => {
     test('failed submit keeps the pressed timestamp and resumes the recent older-song draft on reload', async () => {
         route = songRoute(path => { if (path.endsWith('/quote')) return quote(); if (path.endsWith('/submit')) throw new ApiError(422, 'text_refused'); return undefined; });
         await render(<NewMusicVideo />); await fill();
-        await click(t('app.music.video.receipt.review')); await click(MAKE);
+        await click(t('create.oneScreen.getPrice')); await click(MAKE);
         expect(posts('submit')).toHaveLength(1);
         const saved = readVideoDraft(`screens-${n}`)!;
         expect(saved.savedAt).toBeDefined(); expect(saved.pressed).toBeDefined();
@@ -265,7 +271,7 @@ describe('making one', () => {
     test('two quick presses are one request', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? new Promise(() => undefined) : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
         const make = button(MAKE);
         await act(async () => { make.props.onClick({ nativeEvent: {} }); make.props.onClick({ nativeEvent: {} }); });
         await flush();
@@ -280,7 +286,7 @@ describe('making one', () => {
             return undefined;
         });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
+        await fill(); await click(t('create.oneScreen.getPrice')); await click(MAKE);
         expect(nodes(p => p.testID === 'video-pending')).not.toHaveLength(0);
         expect(text()).not.toContain('Nothing was charged');
         expect(button(MAKE).props.accessibilityState.disabled).toBe(true);
@@ -297,7 +303,7 @@ describe('making one', () => {
             return undefined;
         });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
+        await fill(); await click(t('create.oneScreen.getPrice')); await click(MAKE);
         await click(t('app.music.video.pending.check'));
         expect(text()).toContain(t('app.music.video.pending.missing'));
         await click(t('app.music.video.pending.retry'));
@@ -312,19 +318,19 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         expect(text()).toContain(t('app.music.video.pending.title'));
         await fill();
-        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
     });
     test.each([['shot', { field: 'shot', ordinal: 2 }], ['look', { field: 'look' }]])('refused text is marked at its own box: %s', async (_name, detail) => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', ...detail }); return undefined; });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await openSheet(SHEET.shots);
+        await fill(); await click(t('create.oneScreen.getPrice')); await openSheet(SHEET.shots);
         const marked = fields().filter(f => f.props.accessibilityLabel.includes(t('app.music.video.problem.refused')));
         expect(marked.map(f => f.props.testID)).toEqual([detail.field === 'look' ? 'video-look' : 'video-shot-2']);
     });
     test('a refused shot is named on the form, with a way to its box', async () => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', field: 'shot', ordinal: 2 }); return undefined; });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
         expect(text()).toContain(`${shotName(2)}: ${t('app.music.video.problem.refused')}`);
         const go = nodes(p => p.testID === 'create-status')[0].queryAll(x => x.props.accessibilityRole === 'button' && x.props.accessibilityLabel === SHEET.shots)[0];
         await act(async () => go.props.onClick({ nativeEvent: {} })); await flush();
@@ -334,7 +340,7 @@ describe('making one', () => {
     test('not enough Credits offers Credits, and no press', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote({ affordable: false, balance: 3 }) : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
         expect(button(MAKE)).toBeUndefined();
         expect(button(`${t('app.music.video.receipt.make')} · ${credits(41)}`)).toBeUndefined();
         expect(text()).toContain(t('app.music.video.err.insufficient_balance'));
@@ -355,7 +361,7 @@ describe('making one', () => {
     test('declining the AI question says so and charges nothing', async () => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(400, 'consent_declined'); return undefined; });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
         expect(text()).toContain(t('aiConsent.youneedtoaccepttouseAI'));
     });
     // m3b-1 gap 6: the web's templates, imported, in the same order; a template sets the mode, the look and every shot
@@ -380,7 +386,7 @@ describe('making one', () => {
         await openSheet(SHEET.more);
         await click(t(`app.music.video.template.${id}.name`));
         expect(button(t(`app.music.video.template.${id}.name`)).props.accessibilityState).toMatchObject({ selected: true });
-        await click(t('app.music.video.receipt.review'));
+        await click(t('create.oneScreen.getPrice'));
         const body = JSON.parse(posts('quote')[0][1].body);
         expect(Object.keys(body).sort()).toEqual(QUOTE_KEYS);
         expect(body).not.toHaveProperty('cuts_ms'); expect(body).not.toHaveProperty('captions'); expect(body).not.toHaveProperty('caption_style');
@@ -411,6 +417,111 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         expect(text()).toContain(t('musicVideo.off'));
         expect(fields()).toHaveLength(0);
+    });
+});
+
+describe('the page has the website’s choices, names and order', () => {
+    const roles = (role: string) => nodes(p => p.accessibilityRole === role && typeof p.onClick === 'function');
+    const press = async (role: string, label: string) => { await act(async () => roles(role).find(n => n.props.accessibilityLabel === label)!.props.onClick({ nativeEvent: {} })); await flush(); };
+    const TYPES = ['Image', 'Video', t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
+    const tabs = () => roles('tab').map(n => n.props.accessibilityLabel);
+    beforeEach(() => { takeRequestedCreateType(); mockPick.mockReset(); mockDiscard.mockClear(); });
+
+    test.each(['on', 'off', 'down'] as const)('the four types are there while music video is %s, and Beats beside them', async state => {
+        flag = state; route = songRoute();
+        await render(<NewMusicVideo />);
+        expect(tabs()).toEqual(TYPES);
+        expect(roles('tab').filter(n => n.props.accessibilityState.selected).map(n => n.props.accessibilityLabel)).toEqual([TYPES[2]]);
+        await press('link', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
+    });
+    test('another type takes the place of this page, so pages do not pile up', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await press('tab', TYPES[3]); expect(mockReplace).toHaveBeenCalledWith('/music/create');
+        await press('tab', TYPES[0]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('image');
+        await press('tab', TYPES[1]); expect(takeRequestedCreateType()).toBe('video');
+        await press('tab', TYPES[2]);
+        expect(mockPush).not.toHaveBeenCalled(); expect(mockReplace).toHaveBeenCalledTimes(1); expect(mockDismissTo).toHaveBeenCalledTimes(2);
+    });
+    test.each([[ID(4), 0], ['not-a-song', 4]])('opened with song %s the choice of type has %s tabs', async (song, count) => {
+        mockParams = { song }; route = songRoute();
+        await render(<NewMusicVideo />);
+        expect(tabs()).toHaveLength(count);
+    });
+    test('the box has its title, and the way to all videos is on the page', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        expect(text()).toContain(t('app.music.video.look.label'));
+        await press('link', t('app.music.video.back')); expect(mockPush).toHaveBeenCalledWith('/music/videos');
+    });
+    test('the chips are in the website’s order', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        const order = roles('button').map(n => String(n.props.accessibilityLabel)).filter(l => Object.values(SHEET).some(x => l === x || l.startsWith(`${x}: `)));
+        expect(order.map(l => l.split(': ')[0])).toEqual([SHEET.song, SHEET.part, SHEET.shape, SHEET.look, SHEET.shots, SHEET.more]);
+    });
+    test('without a song the button leads to the songs and the line says that the price comes first', async () => {
+        route = path => path.startsWith('/api/v1/music/songs') ? { songs: [] } : undefined;
+        await render(<NewMusicVideo />);
+        expect(text()).toContain(t('app.music.video.receipt.before'));
+        expect(button(t('create.oneScreen.getPrice'))).toBeUndefined();
+        await click(t('create.oneScreen.chooseSong'));
+        expect(posts('quote')).toHaveLength(0);
+        expect(text()).toContain(t('app.music.video.song.create'));
+    });
+    test('no price is asked for until "Get price" is pressed, and the line above it changes with the form', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        // Both notes of the website: what is missing, and that the price comes first.
+        expect(text()).toContain(t('app.music.video.receipt.incomplete')); expect(text()).toContain(t('app.music.video.receipt.before'));
+        expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
+        await fill();
+        expect(text()).toContain(t('app.music.video.receipt.before'));
+        expect(posts('quote')).toHaveLength(0);
+        await click(t('create.oneScreen.getPrice'));
+        expect(posts('quote')).toHaveLength(1); expect(posts('submit')).toHaveLength(0);
+        expect(button(MAKE)).toBeDefined(); expect(text()).not.toContain(t('app.music.video.receipt.before'));
+    });
+    test('"Get price" and "Choose a song" have the round green button of the other Create forms, also while they wait', async () => {
+        const look = (name: string) => { const s = button(name).props.style; return RN.StyleSheet.flatten(typeof s === 'function' ? s({ pressed: false }) : s) as Record<string, unknown>; };
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        expect(button(t('create.oneScreen.getPrice')).props.accessibilityState.disabled).toBe(true);
+        expect(look(t('create.oneScreen.getPrice'))).toMatchObject({ borderRadius: CREATE_LOOK.pill, backgroundColor: paletteForScheme('light').accent, opacity: 0.4 });
+        route = path => path.startsWith('/api/v1/music/songs') ? { songs: [] } : undefined;
+        await act(async () => root.unmount()); root = createRoot(); mockParams = {};
+        await render(<NewMusicVideo />);
+        expect(look(t('create.oneScreen.chooseSong'))).toMatchObject({ borderRadius: CREATE_LOOK.pill, backgroundColor: paletteForScheme('light').accent });
+    });
+    const picture = (uri: string) => ({ images: [{ id: uri, uri, preview: uri, width: 10, height: 10 }], problem: null });
+    const pictures = () => nodes(p => p.accessibilityLabel === t('musicVideo.visual.yours')).length;
+    test('a visual is shown, replaced and removed on the phone only: the request for the price is the same without it', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        expect(text()).toContain(t('musicVideo.visual.hint'));
+        await fill(); await click(t('create.oneScreen.getPrice'));
+        mockPick.mockResolvedValueOnce(picture('file:///one.jpg')).mockResolvedValueOnce(picture('file:///two.jpg')).mockResolvedValueOnce({ images: [], problem: null });
+        const calls = mockRequest.mock.calls.length;
+        await click(t('musicVideo.visual.attach')); expect(pictures()).toBeGreaterThan(0);
+        // It is no part of the form, so the price that was shown still holds.
+        expect(button(MAKE)).toBeDefined();
+        await click(t('musicVideo.visual.replace')); expect(mockDiscard).toHaveBeenCalledWith('file:///one.jpg');
+        await click(t('musicVideo.visual.replace')); expect(pictures()).toBeGreaterThan(0);
+        expect(mockRequest.mock.calls).toHaveLength(calls);
+        const body = JSON.parse(posts('quote')[0][1].body);
+        expect(Object.keys(body).sort()).toEqual(QUOTE_KEYS);
+        await click(t('musicVideo.visual.remove')); expect(pictures()).toBe(0); expect(mockDiscard).toHaveBeenCalledWith('file:///two.jpg');
+    });
+    test('a picture that cannot be read says so; one picked after the page closed is thrown away', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        mockPick.mockResolvedValueOnce({ images: [], problem: 'failed' });
+        await click(t('musicVideo.visual.attach')); expect(text()).toContain(t('chat.attach.photoFailed'));
+        let done!: (x: unknown) => void; mockPick.mockReturnValueOnce(new Promise(r => { done = r; }));
+        await click(t('musicVideo.visual.attach')); await click(t('musicVideo.visual.attach')); expect(mockPick).toHaveBeenCalledTimes(2);
+        await act(async () => root.unmount()); root = createRoot();
+        await act(async () => { done(picture('file:///late.jpg')); }); await flush();
+        expect(mockDiscard).toHaveBeenCalledWith('file:///late.jpg');
     });
 });
 

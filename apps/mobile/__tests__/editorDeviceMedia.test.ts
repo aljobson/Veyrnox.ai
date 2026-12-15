@@ -21,6 +21,8 @@ const mockCopy = jest.fn(async (): Promise<number | undefined> => undefined);
 const mockDigest = jest.fn(); const mockRead = jest.fn(); const mockOpen = jest.fn(); let mockSpace = 3e9;
 let mockHeader = new Uint8Array(16);
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => '11111111-1111-4111-8111-111111111111', subscribeCacheUser: () => () => {}, userDocStorage: {} }));
+let mockSync: 'on' | 'off' | 'unknown' = 'on'; const mockSyncListeners = new Set<(projectId: string, sync: string) => void>();
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => mockSync, subscribeProjectSync: (fn: () => void) => { mockSyncListeners?.add(fn); return () => {}; } }));
 jest.mock('expo-file-system', () => {
     const join = (parts: (string | { uri: string })[]) => parts.map(x => (typeof x === 'string' ? x : x.uri).replace(/\/+$/, '')).join('/');
     class Entry {
@@ -69,7 +71,7 @@ function setup() {
     return { data, storage, store: createEditorMediaStore(storage) };
 }
 const doc = (include: boolean) => ({ project_id: C, schema_version: 3 as const, timeline: { ...emptyTimeline(), media: include ? { [`l-${D}`]: { id: `l-${D}`, kind: 'video' } } : {} } });
-beforeEach(() => { mockNodes.clear(); mockDeleted.length = 0; mockCopy.mockReset().mockResolvedValue(undefined); mockDigest.mockReset(); mockRead.mockReset(); mockSpace = 3e9;
+beforeEach(() => { mockSync = 'on'; mockNodes.clear(); mockDeleted.length = 0; mockCopy.mockReset().mockResolvedValue(undefined); mockDigest.mockReset(); mockRead.mockReset(); mockSpace = 3e9;
     mockHeader = new Uint8Array(16); mockNodes.set('file://picked', { dir: false, size: 500 }); });
 afterEach(() => { jest.restoreAllMocks(); });
 
@@ -173,4 +175,36 @@ test('verified pack copy rejects a forged fingerprint and remove discards unpubl
         { expectedKind: 'image', expectedSha256: 'a'.repeat(64) });
     expect(file).not.toBeNull(); await s.store.remove(C, `l-${D}`); expect(mockNodes.has(file!.file)).toBe(false);
     expect(JSON.parse(s.data.get(`editor-device-media.${A}.${C}`)!).items).toEqual({});
+});
+
+describe('backup follows the project choice', () => {
+    const grant = (type: string) => ({ asset_id: B, upload_url: 'https://put.test', content_type: type });
+    async function ready(type = 'video/mp4') { const s = setup(); await s.store.setOwner(A); return { store: s.store, file: (await s.store.copy(C, `l-${D}`, 'file://picked', type))! }; }
+    const choose = (sync: typeof mockSync) => { mockSync = sync; mockSyncListeners.forEach(fn => fn(C, sync)); };
+    test.each(['off', 'unknown'] as const)('%s makes no request for a photo, a video, an audio file or a voice recording', async sync => {
+        for (const type of ['image/jpeg', 'video/mp4', 'audio/mpeg', 'audio/wav']) {
+            const { store, file } = await ready(type); const request = jest.fn(), put = jest.fn(); mockSync = sync;
+            expect(await store.backup({ request } as unknown as ApiClient, C, `l-${D}`, file, put)).toBeNull();
+            expect(request).not.toHaveBeenCalled(); expect(put).not.toHaveBeenCalled(); mockSync = 'on';
+        }
+    });
+    test('a change after the first answer sends no file', async () => {
+        const { store, file } = await ready(); const put = jest.fn();
+        const request = jest.fn(async () => { mockSync = 'off'; return grant('video/mp4'); });
+        expect(await store.backup({ request } as unknown as ApiClient, C, `l-${D}`, file, put)).toBeNull();
+        expect(put).not.toHaveBeenCalled(); expect(request).toHaveBeenCalledTimes(1);
+    });
+    test('a change while the file is on its way stops it and returns nothing', async () => {
+        const { store, file } = await ready(); const request = jest.fn().mockResolvedValue(grant('video/mp4')); let signal!: AbortSignal;
+        const put = jest.fn((_url, _headers, _file, _progress, stop) => { signal = stop; return new Promise<void>((_, reject) => stop.addEventListener('abort', () => reject(new Error('stopped')))); });
+        const result = store.backup({ request } as unknown as ApiClient, C, `l-${D}`, file, put as never);
+        for (let i = 0; i < 20 && !signal; i++) await Promise.resolve();
+        mockSyncListeners.forEach(fn => fn(B, 'off')); expect(signal.aborted).toBe(false);
+        choose('off'); expect(signal.aborted).toBe(true); expect(await result).toBeNull(); expect(request).toHaveBeenCalledTimes(1);
+    });
+    test('a change during the last check returns nothing', async () => {
+        const { store, file } = await ready();
+        const request = jest.fn().mockResolvedValueOnce(grant('video/mp4')).mockImplementationOnce(async () => { mockSync = 'unknown'; return { state: 'inspected' }; });
+        expect(await store.backup({ request } as unknown as ApiClient, C, `l-${D}`, file, jest.fn().mockResolvedValue(undefined))).toBeNull();
+    });
 });

@@ -11,7 +11,7 @@ const common: readonly EditorPreviewCapability[] = ['timeline-background', 'imag
     'visual-layering', 'clip-animation', 'audio-mix'];
 const native = () => ({ capabilities: jest.fn(async () => ({ ok: true, platform: 'ios', protocolVersion: 2, features: CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES })), discardFrames: jest.fn(),
     renderFrame: jest.fn(async (_account: string, _project: string, _owner: string, _token: string, _plan: string, _sources: unknown,
-        width: number, height: number, index: number, timestampUs: number) => ({ ok: true, version: 1, uri: `file:///cache/corpus-${index}.rgba`, index, timestampUs,
+        { width, height, index, timestampUs }: { width: number; height: number; index: number; timestampUs: number }) => ({ ok: true, version: 1, uri: `file:///cache/corpus-${index}.rgba`, index, timestampUs,
         byteLength: width * height * 4, width, height, stride: width * 4, pixelFormat: 'rgba8', colorSpace: 'srgb' })) });
 
 function visual(plan: EditorPreviewPlan, id = 'visual') { return plan.visuals.find(layer => layer.clip.id === id)!; }

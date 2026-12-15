@@ -8,7 +8,7 @@ export const files = {
   oddlings: 'app/veyrnox/_components/OddlingStudio.js', editor: 'app/veyrnox/app/editor/page.js', create: 'app/veyrnox/app/create/page.js',
 };
 const at = '2026-10-18T12:00:00Z';
-const post = { id: 'post', scheduled_at: at, status: 'scheduled', global_text: 'User caption unchanged', can_reschedule: true, targets: [{ id: 'target', network: 'tiktok', publish_status: 'delivered' }] };
+const post = { id: 'post', scheduled_at: at, status: 'scheduled', global_text: 'User caption unchanged', can_reschedule: true, can_cancel: true, targets: [{ id: 'target', network: 'tiktok', publish_status: 'delivered' }] };
 export const scenarios = [
   { area: 'developer', name: 'ApiKeys', states: [[{ id: 'key', label: 'User key name', key_prefix: 'fixture', scopes: ['posts:read'], expires_at: '2099-01-01T12:00:00Z', last_used_at: at }]], key: 'app.publish.developer.endpointHelp' },
   { area: 'developer', name: 'ApiLogs', states: [[{ id: 'log', requested_at: at, api_key_label: 'User key name', method: 'GET', route: '/api/publish/v1/posts', response_status: 429, error_code: 'rate_limited' }]], key: 'app.publish.developer.logs' },
@@ -16,7 +16,7 @@ export const scenarios = [
   { area: 'inbox', name: 'Upgrade', key: 'app.publish.inbox.planIncludes' },
   { area: 'inbox', name: 'Conversation', props: { selected: { thread: { id: 'thread', network: 'instagram', kind: 'message', participant_name: 'User name', account_name: 'User account' }, messages: [{ id: 'message', direction: 'inbound', sent_at: at, body: 'User message unchanged' }], notes: [] }, members: [], canTriage: true, canReply: false }, key: 'app.publish.inbox.triageRole' },
   { area: 'calendar', name: 'PostCard', props: { post, canWrite: true }, key: 'app.publish.calendar.delivered' },
-  { area: 'calendar', name: 'CalendarControls', props: { today: '2026-10-18' }, states: ['free'], key: 'app.publish.calendar.planIncludes' },
+  { area: 'calendar', name: 'CalendarControls', props: { today: '2026-10-18', planTier: 'free' }, key: 'app.publish.calendar.planIncludes' },
   { area: 'generation', name: 'GenerationPanel', props: { voiceover: true }, key: 'app.editor.generation.voiceoverIntro' },
   { area: 'generation', name: 'GenerationPanel', props: { avatar: true }, key: 'app.editor.generation.avatarIntro' },
   { area: 'generation', name: 'GenerationPanel', props: { voiceover: true }, states: ['separation'], key: 'app.editor.generation.separationPolicy' },

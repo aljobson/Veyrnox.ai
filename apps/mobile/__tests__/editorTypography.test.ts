@@ -24,8 +24,15 @@ test('all editor component font sizes keep the meaningful-label floor with one d
     const decorativeUsages: string[] = [];
 
     for (const file of componentFiles(editorRoot)) {
-        const source = fs.readFileSync(file, 'utf8');
         const relative = path.relative(editorRoot, file);
+        let source = fs.readFileSync(file, 'utf8');
+        if (relative === 'CaptionWords.tsx') {
+            // Only the authored video content scales with the canvas. Controls still use the label floor.
+            expect(source).toContain('const size = item.size * canvas.height / 100;');
+            const authored = 'const scaled = { ...style, fontSize: size, lineHeight: step,';
+            expect(source).toContain(authored);
+            source = source.replace(authored, '');
+        }
         for (const match of source.matchAll(/fontSize:\s*([^,}\n]+)/g)) {
             const value = match[1].trim();
             if (value === 'EDITOR_DECORATIVE_RULER_FONT_SIZE') continue;

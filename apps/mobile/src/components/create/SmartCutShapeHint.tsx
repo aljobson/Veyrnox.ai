@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button, Card, Text } from '../ui';
+import { View } from 'react-native';
+import { Button, Text } from '../ui';
+import { ds } from '../../theme';
 import { videoShapeLabel } from '../VideoShapeBadge';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { matchingOption, requestedMismatch, requestedShape, type ShapeItem } from '../../lib/videoShape';
@@ -30,10 +32,11 @@ function ShapeHint({ api, video, options, value, onChange, completedJobKey }: Hi
     }, [api, owner, enabled, completedJobKey, cachedVideo]);
     if (!enabled || !previous || !requestedMismatch(previous, value)) return null;
     const match = matchingOption(previous, options), label = videoShapeLabel(previous, true) ?? '';
-    return <Card>
-        <Text>{t('videoShape.hint', { previous: label, chosen: videoShapeLabel({ aspect: requestedShape(value) }) ?? '' })}</Text>
-        {match ? <Button variant="secondary" label={t('videoShape.match', { shape: label })} onPress={() => onChange(match)} /> : <Text>{t('videoShape.unsupported', { shape: label })}</Text>}
-    </Card>;
+    // A full line of its own between the chips, as on the website: plain words and one button, not another chip.
+    return <View testID="create-shape-hint" style={{ width: '100%', gap: ds.space.sm, alignItems: 'flex-start' }}>
+        <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('videoShape.hint', { previous: label, chosen: videoShapeLabel({ aspect: requestedShape(value) }) ?? '' })}</Text>
+        {match ? <Button variant="secondary" size="md" label={t('videoShape.match', { shape: label })} onPress={() => onChange(match)} /> : <Text variant="footnote" tone="secondary">{t('videoShape.unsupported', { shape: label })}</Text>}
+    </View>;
 }
 export function FinishedShapeWarning({ api, id, requested }: { api: ApiClient; id: string; requested: string | null }) {
     const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);

@@ -1,6 +1,7 @@
 import type { OptionValues } from '../components/CreateOptions';
 import type { ApiClient } from './api';
 import { sanitizeCinema, type Cinema } from './cinemaCamera';
+import { draftSavesSettled } from './createDraftTurn';
 import { loadDraft, restoreSignupDraft } from './createDraftStore';
 import { rememberWords, type DraftForm } from './draftWords';
 import { imageCount, optionsFor, type CreateDraft } from './createOptions';
@@ -24,6 +25,8 @@ type Form = {
 export async function recoverCreateDraft(model: CatalogModel, base: OptionValues, handedAspect: string | null,
     context: { userId: string | undefined; current: () => boolean; api: Pick<ApiClient, 'request'>; words?: DraftForm }, form: Form): Promise<boolean> {
     const { userId, current, api, words } = context;
+    await draftSavesSettled();
+    if (!current()) return false;
     const arrival = await restoreSignupDraft(model.id, userId, current, undefined, api).catch(() => null);
     if (!current()) return false;
     const draft = arrival ?? await loadDraft(model.id, undefined, undefined, api);

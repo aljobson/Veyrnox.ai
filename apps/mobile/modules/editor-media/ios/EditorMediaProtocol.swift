@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import Foundation
 
@@ -5,14 +6,34 @@ enum EditorMediaCode: String {
   case unsupportedPlatform = "unsupported-platform", moduleMissing = "module-missing"
   case invalidInput = "invalid-input", unsupportedCodec = "unsupported-codec", corruptMedia = "corrupt-media"
   case cancelled, busy, diskFull = "disk-full", writeFailed = "write-failed"
+  /// Ended without a Cancel of the person, for example after a long wait. And: the limit of our own work files.
+  case interrupted, workLimit = "work-limit"
 }
 
 enum EditorMediaFailure: Error {
-  case result(EditorMediaCode, String? = nil)
+  /// The last value is the number of an Apple error. Its text can name a file, so it is never passed on.
+  case result(EditorMediaCode, String? = nil, Int? = nil)
   var dictionary: [String: Any] {
-    switch self { case .result(let code, let reason):
+    switch self { case .result(let code, let reason, let errorNumber):
       var value: [String: Any] = ["ok": false, "code": code.rawValue]
-      if let reason { value["reason"] = reason }; return value
+      if let reason { value["reason"] = reason }
+      if let errorNumber { value["errorNumber"] = errorNumber }
+      return value
+    }
+  }
+
+  /// A write that failed. Only a really full phone gets the storage code.
+  static func writing(_ error: Error?, _ reason: String? = nil) -> EditorMediaFailure {
+    if let known = error as? EditorMediaFailure { return known }
+    let number = reason == nil ? nil : (error as NSError?)?.code
+    return .result(isFull(error as NSError?) ? .diskFull : .writeFailed, reason, number)
+  }
+  private static func isFull(_ error: NSError?, depth: Int = 0) -> Bool {
+    guard let error, depth < 4 else { return false }
+    switch (error.domain, error.code) {
+    case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError), (NSPOSIXErrorDomain, Int(ENOSPC)), (NSPOSIXErrorDomain, Int(EDQUOT)),
+         (AVFoundationErrorDomain, AVError.Code.diskFull.rawValue): return true
+    default: return isFull(error.userInfo[NSUnderlyingErrorKey] as? NSError, depth: depth + 1)
     }
   }
 }
@@ -85,6 +106,15 @@ struct MotionProcessRequest: Record {
   @Field var toZoom: Double? = nil
 }
 
+/// One value for the bridge: Expo accepts at most ten in one call, the promise included.
+/// Every field is required, because 0 is a valid frame and a valid time.
+struct RenderFrameRequest: Record {
+  @Field(.required) var width: Int = 0
+  @Field(.required) var height: Int = 0
+  @Field(.required) var index: Int = 0
+  @Field(.required) var timestampUs: Int64 = 0
+}
+
 struct FrameRecord: Record {
   @Field var version: Int = 1
   @Field var uri: String = ""
@@ -130,5 +160,5 @@ struct EditorFrameDescriptor {
 func mediaResult(_ work: () throws -> [String: Any]) -> [String: Any] {
   do { return try work() }
   catch let error as EditorMediaFailure { return error.dictionary }
-  catch { return EditorMediaFailure.result(.writeFailed).dictionary }
+  catch { return EditorMediaFailure.writing(error).dictionary }
 }

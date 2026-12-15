@@ -222,7 +222,7 @@ test('builder can carry the locked passport into multi-skill Chat without genera
     assert.match(persona, /disabled=\{manageDisabled\} onClick=\{onManage\}/, 'existing chats can still open persona management');
     assert.match(chat, /data-testid="oddling-canon-banner"/);
     assert.match(chat, /oddlingHandoff=\{oddlingContext\}/);
-    assert.match(cards, /stageChatStudioDraft\(window\.sessionStorage, d, oddlingHandoff\)/);
+    assert.match(cards, /stageChatStudioDraft\(d\.videoFit \? null : window\.sessionStorage, d, oddlingHandoff, Date\.now\(\), origin\)/);
     assert.match(cards, /if \(!destination\)/);
     assert.match(studio, /PORTRAIT_INVALIDATING_KEYS = new Set\(\[\.\.\.CHARACTER_GROUPS\.map\(\(group\) => group\.id\), 'oddling_rule'\]\)/, 'free-form visual canon is a portrait-defining value');
     assert.match(studio, /if \(PORTRAIT_INVALIDATING_KEYS\.has\(key\)\) setPortraitId\(''\)/, 'editing any visual source detaches the preset portrait');

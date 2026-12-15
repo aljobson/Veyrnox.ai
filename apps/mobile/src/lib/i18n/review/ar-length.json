@@ -90,6 +90,24 @@
     "ratio": 1.9
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "تم الاحتفاظ به",
+    "ratio": 3.5
+  },
+  {
+    "id": "bestCut.result",
+    "english": "AI edit result",
+    "translation": "نتيجة تعديل الذكاء الاصطناعي",
+    "ratio": 2
+  },
+  {
+    "id": "bestCut.undoEdit",
+    "english": "Undo AI edit",
+    "translation": "التراجع عن تعديل الذكاء الاصطناعي",
+    "ratio": 2.75
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "العودة إلى الرئيسية",
@@ -2980,5 +2998,11 @@
     "english": "AI character",
     "translation": "شخصية بالذكاء الاصطناعي",
     "ratio": 1.92
+  },
+  {
+    "id": "app.create.workflow.musicVideo.label",
+    "english": "Make an AI Music Video",
+    "translation": "إنشاء فيديو موسيقي بالذكاء الاصطناعي",
+    "ratio": 1.64
   }
 ]

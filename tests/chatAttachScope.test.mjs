@@ -11,7 +11,7 @@ const attachBar = readFileSync(new URL('../app/veyrnox/_components/chat/AttachBa
 const body = (src, start) => { const i = src.indexOf(start); assert.ok(i >= 0, start); return src.slice(i, src.indexOf('\n  };', i) + 1 || undefined); };
 
 test('opening a different chat drops the images picked for the one that was on screen', () => {
-    const open = workspace.slice(workspace.indexOf('const open = async (id) => {'), workspace.indexOf('const settleNew'));
+    const open = workspace.slice(workspace.indexOf('const open = async (id, onRead) => {'), workspace.indexOf('const settleNew'));
     assert.match(open, /const switched = chatView\.current\.shown !== id;/);
     assert.match(open, /if \(switched\) \{ att\.clear\(\);/);
     assert.ok(open.indexOf('const switched') < open.indexOf('land(chatView.current, id)'), 'compared before the new chat lands');
@@ -74,7 +74,7 @@ test('the ?asset handoff and the Library picker both carry the stamp taken befor
 // ATT-REVIEW-02: a Library picker opened for one chat must not hand its pick to another. It closes when the chat changes, and
 // a pick carries the stamp taken when the picker opened, not when the image was chosen.
 test('a Library picker opened for one chat cannot add to another', () => {
-    const open = workspace.slice(workspace.indexOf('const open = async (id) => {'), workspace.indexOf('const settleNew'));
+    const open = workspace.slice(workspace.indexOf('const open = async (id, onRead) => {'), workspace.indexOf('const settleNew'));
     assert.match(open, /if \(switched\) \{ att\.clear\(\); setPickingLibrary\(false\); \}/);
     const line = workspace.split('\n').find((l) => l.trimStart().startsWith('const clear = () =>'));
     assert.match(line, /att\.clear\(\); setPickingLibrary\(false\);/);

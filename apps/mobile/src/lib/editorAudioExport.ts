@@ -1,8 +1,9 @@
+import { editorExportFailureDetail, editorExportUnasked, type EditorExportFailureDetail, type EditorExportStage } from './editorExportFailure';
 import { Directory, File, Paths } from 'expo-file-system';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import type { PcmArtifact } from './editorMedia/protocol';
 
-type NativeResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: string };
+type NativeResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: string; readonly reason?: string; readonly errorNumber?: number };
 
 export type WavArtifact = {
     readonly artifactId: string;
@@ -17,7 +18,7 @@ export type WavArtifact = {
 };
 
 export type EditorAudioExportResult = { readonly ok: true; readonly artifact: WavArtifact }
-    | { readonly ok: false; readonly code: 'cancelled' | 'invalid-timeline' | 'native-media' | 'write-failed'; readonly nativeCode?: string };
+    | { readonly ok: false; readonly code: 'cancelled' | 'invalid-timeline' | 'native-media' | 'write-failed'; readonly nativeCode?: string; readonly detail?: EditorExportFailureDetail };
 
 export type EditorAudioExportDependencies = {
     prepareAudio(timeline: Timeline, signal: AbortSignal, progress: (value: number) => void): Promise<NativeResult<PcmArtifact>>;
@@ -60,22 +61,27 @@ export async function exportEditorWav(request: EditorAudioExportRequest, depende
     if (request.signal?.aborted) return { ok: false, code: 'cancelled' };
     const controller = new AbortController(), abort = () => controller.abort();
     request.signal?.addEventListener('abort', abort, { once: true });
-    let artifact: PcmArtifact | null = null;
+    let artifact: PcmArtifact | null = null, step: EditorExportStage = 'sound';
     try {
         request.onProgress?.(0);
         const prepared = await dependencies.prepareAudio(request.timeline, controller.signal,
             value => request.onProgress?.(Math.max(0, Math.min(.7, value * .7))));
-        if (!prepared.ok) return prepared.code === 'cancelled' ? { ok: false, code: 'cancelled' }
-            : { ok: false, code: 'native-media', nativeCode: prepared.code };
+        if (!prepared.ok) {
+            if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
+            const shown = editorExportUnasked(prepared);
+            return { ok: false, code: 'native-media', nativeCode: shown.code, detail: editorExportFailureDetail('sound', shown) };
+        }
         artifact = prepared.value;
         if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
         const pcm = await dependencies.read(artifact.uri);
         if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
-        if (pcm.byteLength !== artifact.size || artifact.frames * artifact.channels * 4 !== pcm.byteLength) return { ok: false, code: 'write-failed' };
+        if (pcm.byteLength !== artifact.size || artifact.frames * artifact.channels * 4 !== pcm.byteLength) return { ok: false, code: 'write-failed',
+            detail: editorExportFailureDetail('sound', { code: 'corrupt-media', reason: 'invalid-pcm-size' }) };
         request.onProgress?.(.8);
         let wave: Uint8Array;
         try { wave = encodePcm16Wave(pcm, artifact.channels, artifact.sampleRate); }
-        catch { return { ok: false, code: 'write-failed' }; }
+        catch { return { ok: false, code: 'write-failed', detail: editorExportFailureDetail('sound', { code: 'corrupt-media', reason: 'invalid-pcm-size' }) }; }
+        step = 'write';
         const written = await dependencies.write(wave);
         if (controller.signal.aborted) {
             try { new File(written.uri).delete(); } catch { /* Best-effort cancellation cleanup. */ }
@@ -85,8 +91,8 @@ export async function exportEditorWav(request: EditorAudioExportRequest, depende
         return { ok: true, artifact: { artifactId: `wav-${Date.now().toString(36)}`, uri: written.uri, kind: 'wav', size: written.size,
             sampleRate: 48000, channels: artifact.channels, frames: artifact.frames,
             durationUs: Math.round(artifact.frames * 1_000_000 / 48000), audioCodec: 'pcm-s16le' } };
-    } catch {
-        return { ok: false, code: controller.signal.aborted ? 'cancelled' : 'write-failed' };
+    } catch (error) {
+        return controller.signal.aborted ? { ok: false, code: 'cancelled' } : { ok: false, code: 'write-failed', detail: editorExportFailureDetail(step, error) };
     } finally {
         request.signal?.removeEventListener('abort', abort);
         if (artifact) await dependencies.release(artifact.artifactId).catch(() => undefined);

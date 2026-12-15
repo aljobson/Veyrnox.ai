@@ -7,6 +7,7 @@ export const createFormSheets = themedStyles((p) => ({
     mutedInk: { color: p.textTertiary },
 
     screen: { flex: 1, backgroundColor: p.bg },
+    tabs: { paddingHorizontal: ds.space.gutter, paddingTop: ds.space.gutter },
     body: { padding: ds.space.lg, paddingBottom: 48, gap: ds.space.md },
     section: { gap: ds.space.sm },
     settingsSection: { gap: ds.space.md, marginTop: ds.space.xxs },

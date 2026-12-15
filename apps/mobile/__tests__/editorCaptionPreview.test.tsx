@@ -28,6 +28,10 @@ test.each(['highlight', 'karaoke', 'word'] as const)('playback routes %s timing 
     try {
         await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={timeline}
             api={{ request: jest.fn() }} playing={false} localMediaUris={{}} />));
+        const host = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 320, height: 300 } } }));
+        const rows = root.container.queryAll(n => n.props.numberOfLines === 1 && typeof n.props.onLayout === 'function');
+        await act(async () => rows.forEach(row => row.props.onLayout({ nativeEvent: { layout: { width: 120 } } })));
         const highlighted = () => root.container.queryAll(n => n.props.style?.color === '#00ffff')
             .map(n => n.children.join('')).filter(Boolean);
         expect(highlighted()).toEqual(mode === 'karaoke' ? ['Hello', 'world'] : ['world']);
@@ -103,4 +107,23 @@ test('hidden and soloed-away unsupported layers do not make an otherwise exact f
     timeline.text = [{ ...item, start: 0, trackId: 'text-0' }];
     timeline.tracks.find(track => track.id === 'text-0')!.hidden = true;
     expect(isEditorPreviewApproximate(timeline, 15)).toBe(false);
+});
+
+test.each([[135,240],[288,162]])('playing multiline caption keeps both rows at %i by %i',async(width,height)=>{
+    const root=createRoot(), timeline=webSequenceV3(), store=createFrameStore(3);
+    timeline.text=[{...item,text:'First\nSecond',start:3,len:10,trackId:'text-0',wordStyle:{mode:'highlight',color:'#abcdef'},
+        words:[{text:'First',start:0,len:4},{text:'Second',start:4,len:6}]}];
+    try {
+        await act(async()=>root.render(<PlaybackPreview frameStore={store} timeline={timeline}
+            api={{request:jest.fn()}} playing localMediaUris={{}}/>));
+        const canvas=root.container.queryAll(n=>typeof n.props.onLayout==='function')[0];
+        await act(async()=>canvas.props.onLayout({nativeEvent:{layout:{width,height}}}));
+        for(const frame of [3,7]) {
+            await act(async()=>store.set(frame));
+            const rows=root.container.queryAll(n=>n.props.numberOfLines===1 && typeof n.props.onLayout==='function');
+            expect(rows).toHaveLength(2);
+            expect(root.container.queryAll(n=>n.props.style?.color==='#abcdef').flatMap(n=>n.children))
+                .toEqual([frame===3?'First':'Second']);
+        }
+    } finally {await act(async()=>root.unmount());}
 });

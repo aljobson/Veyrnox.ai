@@ -5,6 +5,8 @@ import { historicalCreditFloor } from './lib/historical-credit-floor.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { PLATFORM_INSTRUCTION, SEARCH_STANDING_INSTRUCTION, STUDIO_OFFER_SHORT, agentModeInstruction, estimateTokens } from '../lib/chat.js';
+import { languageInstruction } from '../lib/i18n/accountLocale.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
@@ -22,6 +24,11 @@ const RATE = {
     'chat-deepseek-v4.1-flash': [0.45, 1.8, 9000, 4096, 1300], 'chat-llama-4-maverick': [0.35, 1.15, 9000, 1024, 3000],
     'chat-ministral-14b': [0.22, 0.22, 9000, 1024, 3800], 'chat-mistral-small': [0.165, 0.66, 9000, 1024, 3800],
 };
+// What the platform itself adds to a reply, beyond the priced 9,000 input tokens (6,000 history, 2,000 message, 1,000 instructions).
+// The full Studio offer is not here: it shares those 1,000 (lib/chatStudioOffer.js). Only its one-line form comes on top (ADR-0073 amendment 1).
+const LANGUAGES = ['es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 'de', 'ko'].map((l) => estimateTokens(languageInstruction(l)));
+const PLATFORM_TOKENS = [PLATFORM_INSTRUCTION, SEARCH_STANDING_INSTRUCTION, STUDIO_OFFER_SHORT, agentModeInstruction('confirm')]
+    .reduce((sum, text) => sum + estimateTokens(text) + 1, Math.max(...LANGUAGES));
 const covers = (credits, cost, worst, what) => {
     assert.ok(cost >= worst - 1e-9, `${what}: recorded ${cost} below worst case ${worst}`);
     assert.ok(credits >= Math.ceil(cost / FLOOR - 1e-9), `${what}: ${credits} Credits under the floor for ${cost}`);
@@ -47,6 +54,13 @@ try {
         for (const [credits, cost] of [[r.credits_5s,r.base],[r.tc,r.tcost],[r.wc,r.wcost],[r.ic,r.icost],[r.lc,r.lcost]]) {
             if (credits !== null) assert.ok(credits * 0.003245 >= cost, `${r.id}: current margin floor`);
         }
+    }
+    // The same floor holds with the platform's own text on top of the dearest input and a reply at its cap.
+    assert.ok(LANGUAGES.every((n) => n > 0) && PLATFORM_TOKENS < 400, `the platform adds ${PLATFORM_TOKENS} tokens`);
+    for (const r of current.filter((row) => RATE[row.id])) {
+        const [inRate, outRate, inTok, cap] = RATE[r.id].map((v, k) => (k < 2 ? v / 1e6 : v));
+        const worst = (inTok + PLATFORM_TOKENS) * inRate + cap * outRate;
+        assert.ok(r.credits_5s * 0.003245 >= worst, `${r.id}: ${r.credits_5s} Credits do not cover ${worst} with the platform text`);
     }
     const opus = current.find(r => r.id === 'chat-claude-opus-5.5');
     assert.deepEqual([opus.credits_5s,opus.tc,opus.wc,opus.ic,opus.lc],[41,28,13,32,9]);

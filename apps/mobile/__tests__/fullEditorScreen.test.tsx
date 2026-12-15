@@ -1,24 +1,24 @@
 jest.mock('../src/lib/voiceoverRecorder', () => ({ VOICEOVER_AVAILABLE: false }));
-var mockManualCommitEnabled = true;
+let mockManualCommitEnabled = true;
 jest.mock('../src/lib/editorFlag', () => ({
     ...jest.requireActual('../src/lib/editorFlag'),
     EDITOR_MANUAL_COMMIT_ENABLED: true,
     editorManualCommitEnabled: () => mockManualCommitEnabled,
 }));
-var mockPickNativeColor = jest.fn().mockResolvedValue('#34C759');
+const mockPickNativeColor = jest.fn().mockResolvedValue('#34C759');
 jest.mock('../src/lib/nativeColorPicker', () => ({ nativeColorPickerAvailable: () => true, pickNativeColor: (...args: unknown[]) => mockPickNativeColor(...args) }));
-var mockSafeInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+let mockSafeInsets = { top: 0, bottom: 0, left: 0, right: 0 };
 jest.mock('react-native-safe-area-context', () => {
     const React = require('react');
-    return { SafeAreaInsetsContext: React.createContext(mockSafeInsets), SafeAreaProvider: ({ children }: any) => children, useSafeAreaInsets: () => mockSafeInsets };
+    return { SafeAreaInsetsContext: React.createContext({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaProvider: ({ children }: any) => children, useSafeAreaInsets: () => mockSafeInsets };
 });
-var mockSceneState: any;
+let mockSceneState: any;
 jest.mock('../src/components/editor/tools/useEditorSceneAnalysis', () => ({
     sceneAnalysisBlocker: () => null,
     useEditorSceneAnalysis: ({ runKey }: { runKey: string }) => ({ ...mockSceneState, resultKey: mockSceneState?.status === 'done' ? runKey : undefined }),
 }));
-var mockClipState: any;
-var mockAppendFoundClips = jest.fn();
+let mockClipState: any;
+const mockAppendFoundClips = jest.fn();
 jest.mock('../src/components/editor/tools/useEditorClipFinder', () => ({
     clipFinderBlocker: (media: { width?: number; height?: number } | undefined) => media?.width && media.height
         && (Math.max(media.width, media.height) > 1280 || Math.min(media.width, media.height) > 720) ? 'resolution' : null,
@@ -28,7 +28,7 @@ jest.mock('../src/components/editor/tools/useEditorClipFinder', () => ({
 jest.mock('../src/lib/editorClipAnalysis', () => ({
     appendSelectedClipFinderRows: (...args: unknown[]) => mockAppendFoundClips(...args),
 }));
-var mockFrameStore: any;
+let mockFrameStore: any;
 jest.mock('../src/components/editor/editorFrameStore', () => {
     const actual = jest.requireActual('../src/components/editor/editorFrameStore');
     return { ...actual, createFrameStore: (...args: unknown[]) => (mockFrameStore = actual.createFrameStore(...args)) };
@@ -52,6 +52,7 @@ const mockApi = { request: mockRequest, getBalance: jest.fn().mockResolvedValue(
 const mockScreenRender = jest.fn();
 const mockStackOptions = jest.fn();
 
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn().mockResolvedValue(true), removeDraft: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}), files: jest.fn().mockResolvedValue({}), copy: jest.fn().mockResolvedValue(null), backup: jest.fn().mockResolvedValue(null) } }));
@@ -796,6 +797,18 @@ function playbackDocument() {
         text: [{ id: 't1', text: 'First caption', start: 0, len: 30, trackId: 'text-0' }, { id: 't2', text: 'Second caption', start: 30, len: 30, trackId: 'text-0' }],
     } };
 }
+async function layoutPlaybackCanvas() {
+    const host = root.container.queryAll(n => typeof n.props.onLayout === 'function').find(n => {
+        const style = StyleSheet.flatten(n.props.style);
+        return style?.position === 'absolute' && style.top === 0 && style.left === 0 && style.right === 0 && style.bottom === 0;
+    })!;
+    await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 320, height: 190 } } }));
+    await layoutCaption('First caption');
+}
+async function layoutCaption(text: string) {
+    const rows = root.container.queryAll(n => n.children.includes(text) && typeof n.props.onLayout === 'function');
+    await act(async () => rows.forEach(row => row.props.onLayout({ nativeEvent: { layout: { width: 180 } } })));
+}
 const playhead = () => root.container.queryAll(n => n.props.testID === 'timeline-ruler')[0].props.accessibilityValue.text;
 async function seekTime(text: string) {
     await press('Enter timecode');
@@ -806,11 +819,15 @@ async function seekTime(text: string) {
 
 test('playback updates timecode, caption and media without rendering the screen per frame; pause, seek and end stop still work', async () => {
     playbackDocument(); await render();
+    await layoutPlaybackCanvas();
     expect(playhead()).toBe('00:00:00:00');
     expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Real preview First')).toHaveLength(1);
     await press('Play');
     const renders = mockScreenRender.mock.calls.length;
-    for (let i = 0; i < 31; i++) await act(async () => jest.advanceTimersByTime(33));
+    for (let i = 0; i < 31; i++) {
+        await act(async () => jest.advanceTimersByTime(33));
+        if (i === 29) await layoutCaption('Second caption');
+    }
     expect(playhead()).toBe('00:00:01:01');
     expect(mockScreenRender).toHaveBeenCalledTimes(renders);
     expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Real preview Second')).toHaveLength(1);
@@ -871,6 +888,7 @@ test('a deferred media insertion uses the frame at completion after another seek
 
 test('timeline follow-scroll responds to subscribed playback frames', async () => {
     playbackDocument(); await render();
+    await layoutPlaybackCanvas();
     const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
     try {
         const scroller = root.container.queryAll(n => n.props.scrollEventThrottle === 16 && typeof n.props.onLayout === 'function')[0];

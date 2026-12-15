@@ -8,6 +8,7 @@ import { t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { ConsentDeclinedError } from '../src/lib/aiConsent';
+import { isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(20000);
 
@@ -39,7 +40,7 @@ const texts = () => all().flatMap(n => n.children.filter((c): c is string => typ
 const sample = () => all().some(n => String(n.props.testID).startsWith('create-artwork'));
 const generations = () => mockRequest.mock.calls.filter(([path]) => String(path).includes('/generations'));
 const open = async (modelId: string) => { mockParams = { modelId, prompt: 'A red kite' }; await act(async () => root.render(<Create />)); };
-const generateButton = () => all().find(n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(`${t('slip.generate')}. `))!;
+const generateButton = () => all().find(n => n.props.accessibilityRole === 'button' && isCreateButton(n.props.accessibilityLabel))!;
 const press = async () => { await act(async () => { generateButton().props.onClick({ nativeEvent: {} }); }); };
 
 beforeEach(async () => {

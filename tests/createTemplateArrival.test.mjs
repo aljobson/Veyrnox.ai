@@ -470,3 +470,79 @@ for (const receiptLayout of [false, true]) test(`template arrival prints its tot
     assert.equal(generate(tree).props.disabled, false);
   } finally { h.close(); }
 });
+
+import { keepVideo, videoSession } from '../app/veyrnox/_lib/videoTransfer.js';
+function prepareVideo(saved) {
+  globalThis.localStorage = { getItem:key=>key==='veyrnox_supabase_session'?JSON.stringify({expires_at:1,cookie_session:true,user:{id:'alice'}}):null };
+  if (saved) keepVideo(videoSession(),saved.videoFit.key,JSON.stringify({...saved,at:Date.now()}));
+}
+
+test('strict video arrival keeps portrait and exact option or stops before submission', async () => {
+  const saved = { model: original.id, aspect: '9:16', prompt: 'A blue lake', durationSeconds: 10,
+    videoFit: { key: 'turn', id: original.id, aspect: '9:16', seconds: 10, credits: 34 } };
+  for (const value of [saved, undefined, {...saved, videoFit: {...saved.videoFit, key:'old'}}, {...saved, videoFit: {...saved.videoFit, credits: 1}}]) {
+    prepareVideo(value);
+    const h = harness({ model: original.id, preset: '', videoFit: 'turn', duration: '5s', aspect: '16:9' }, { saved: value, fetchedPreset: null });
+    try {
+      let tree = await h.settle();
+      assert.equal(h.requests.length,0);
+      assert.equal(generate(tree).props.disabled, value !== saved);
+      if (value === saved) {
+        assert.equal(control(tree,'aspect').props.value,'9:16');
+        assert.equal(control(tree,'duration').props.value,'10s');
+      }
+      await generate(tree).props.onClick();
+      if (value === saved) assert.deepEqual(h.requests[0].inputs,{prompt:saved.prompt,aspect_ratio:'9:16',duration_seconds:10});
+      else assert.equal(h.requests.length,0);
+    } finally { h.close(); }
+  }
+});
+
+test('deliberate edits after a matched video handoff are reflected in the new request', async () => {
+  const saved = {model:original.id, prompt:'Clouds', durationSeconds:10, aspect:'9:16',
+    videoFit:{key:'turn',id:original.id,seconds:10,aspect:'9:16',credits:34}};
+  prepareVideo(saved);
+  const h = harness({model:original.id,preset:'',videoFit:'turn'},{saved,fetchedPreset:null});
+  try {
+    let tree = await h.settle();
+    control(tree,'duration').props.onChange('5s');
+    control(tree,'aspect').props.onChange('16:9');
+    tree = await h.settle();
+    await generate(tree).props.onClick();
+    assert.deepEqual(h.requests[0].inputs,{prompt:'Clouds',aspect_ratio:'16:9',duration_seconds:5});
+  } finally { h.close(); }
+});
+
+test('a switch before Create or before submit cannot reuse a private prompt or quote', async()=>{
+  const saved={ model: original.id, aspect:'9:16',prompt:'Private example',durationSeconds:10,oddlingPicks:{color:'blue'},
+    videoFit:{key:'turn',id:original.id,aspect:'9:16',seconds:10,credits:34} };
+  for (const target of [null,'bob']) for (const before of [true,false]) {
+    prepareVideo(saved);
+    const change=()=>{ globalThis.localStorage={getItem:key=>target&&key==='veyrnox_supabase_session'?JSON.stringify({expires_at:1,cookie_session:true,user:{id:target}}):null}; };
+    if (before) change();
+    const h=harness({model:original.id,preset:'',videoFit:'turn',passport:'1'},{fetchedPreset:null});
+    try {
+      const tree=await h.settle();
+      if (before) {
+        assert.notEqual(prompt(tree).props.value,saved.prompt);
+        assert.equal(generate(tree).props.disabled,true);
+      } else change();
+      await generate(tree).props.onClick();
+      assert.equal(h.requests.length,0);
+    } finally { h.close(); }
+  }
+});
+
+test('an expired arrival allows new words but cannot recover a prior prompt',async()=>{
+  prepareVideo();
+  const h=harness({model:original.id,preset:'',videoFit:'expired'},{fetchedPreset:null});
+  try {
+    let tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,true);
+    prompt(tree).props.onChange({target:{value:'A new request'}});
+    tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,false);
+    await generate(tree).props.onClick();
+    assert.equal(h.requests[0].inputs.prompt,'A new request');
+  } finally {h.close();}
+});

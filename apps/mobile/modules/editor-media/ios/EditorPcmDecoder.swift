@@ -37,7 +37,7 @@ enum EditorPcmDecoder {
     } else { decodedChannels = request.channels }
     let reader: AVAssetReader
     do { reader = try AVAssetReader(asset: asset) }
-    catch { throw EditorMediaFailure.result(.corruptMedia) }
+    catch { throw EditorMediaFailure.result(.corruptMedia, "audio-reader-unavailable", (error as NSError).code) }
     var outputSettings: [String: Any] = [
       AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: request.sampleRate,
       AVNumberOfChannelsKey: decodedChannels, AVLinearPCMBitDepthKey: 32,
@@ -52,7 +52,7 @@ enum EditorPcmDecoder {
     }
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: outputSettings)
     output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else { throw EditorMediaFailure.result(.unsupportedCodec) }
+    guard reader.canAdd(output) else { throw EditorMediaFailure.result(.unsupportedCodec, "audio-reader-output-refused") }
     reader.add(output)
     let span = request.toSeconds - request.fromSeconds
     reader.timeRange = CMTimeRange(start: CMTime(seconds: request.fromSeconds, preferredTimescale: 600_000),
@@ -62,14 +62,16 @@ enum EditorPcmDecoder {
     var published = false
     defer { if !published { try? FileManager.default.removeItem(at: folder) } }
     let rawURL = folder.appendingPathComponent("audio.f32le")
-    FileManager.default.createFile(atPath: rawURL.path, contents: nil)
-    guard let handle = try? FileHandle(forWritingTo: rawURL) else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed)
-    }
+    let handle: FileHandle
+    do { try Data().write(to: rawURL); handle = try FileHandle(forWritingTo: rawURL) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     var bytes = 0, frames: Int64 = 0, segments: [[String: Any]] = []
     var previousTimestampUs: Int64?
     defer { try? handle.close() }
-    guard reader.startReading() else { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia) }
+    guard reader.startReading() else {
+      try? FileManager.default.removeItem(at: folder)
+      throw EditorMediaFailure.result(.corruptMedia, "audio-reader-start-failed", (reader.error as NSError?)?.code)
+    }
     while let sample = output.copyNextSampleBuffer() {
       if cancelled() { reader.cancelReading(); try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.cancelled) }
       guard let description = CMSampleBufferGetFormatDescription(sample),
@@ -106,7 +108,10 @@ enum EditorPcmDecoder {
       let copied = data.withUnsafeMutableBytes { raw in
         CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
       }
-      guard copied == noErr else { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia) }
+      guard copied == noErr else {
+        try? FileManager.default.removeItem(at: folder)
+        throw EditorMediaFailure.result(.corruptMedia, "audio-buffer-copy-failed", Int(copied))
+      }
       let outputData = webAverage ? averageChannels(data, frames: sampleFrames, channels: decodedChannels) : data
       let timestamp = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))
       if webAverage {
@@ -124,7 +129,7 @@ enum EditorPcmDecoder {
         previousTimestampUs = timestampUs
       }
       do { try handle.write(contentsOf: outputData) }
-      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
       bytes += outputLength; frames += Int64(sampleFrames)
       if timestamp.isFinite { progress(min(1, max(0, (timestamp - request.fromSeconds) / span))) }
     }
@@ -132,21 +137,22 @@ enum EditorPcmDecoder {
       reader.cancelReading(); try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.cancelled)
     }
     guard reader.status == .completed else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia)
+      try? FileManager.default.removeItem(at: folder)
+      throw EditorMediaFailure.result(.corruptMedia, "audio-reader-ended-early", (reader.error as NSError?)?.code)
     }
     if frames == 0 {
       // A valid video can have an audio track whose samples do not overlap the selected source range. The web accumulator
       // treats that range as zero loudness, so exact mode materializes bounded mono silence instead of reporting corruption.
       guard webAverage, request.fromSeconds <= 9_007_199_254.740_991 else {
-        try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia)
+        try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia, "audio-range-empty")
       }
       let silentFrames = Int64((span * Double(request.sampleRate)).rounded())
       let outputLength = Int(silentFrames) * MemoryLayout<Float>.size
       guard silentFrames > 0, outputLength > 0, outputLength <= EditorMediaPaths.pcmLimit else {
-        try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia)
+        try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.corruptMedia, "audio-range-empty")
       }
       do { try handle.write(contentsOf: Data(count: outputLength)) }
-      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+      catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
       let timestampUs = Int64((request.fromSeconds * 1_000_000).rounded())
       frames = silentFrames; bytes = outputLength
       segments = [["offsetFrames": Int64(0), "timestampUs": timestampUs, "frames": silentFrames]]
@@ -156,7 +162,7 @@ enum EditorPcmDecoder {
     if webAverage { manifest["mixMode"] = "web-average"; manifest["segments"] = segments }
     let manifestURL = folder.appendingPathComponent("pcm.json")
     do { let encoded = try JSONSerialization.data(withJSONObject: manifest); try encoded.write(to: manifestURL, options: .atomic) }
-    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     try paths.markComplete(folder, bytes: bytes, limit: EditorMediaPaths.pcmLimit,
       kind: "pcm", projectGeneration: projectGeneration)
     published = true

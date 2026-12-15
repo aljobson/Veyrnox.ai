@@ -17,6 +17,8 @@ export interface NativeEditorMediaModule {
     release(account: string, project: string, artifactId: string): Promise<void>;
     pickColor?(initialHex: string): Promise<string | null>;
     share?(uri: string, mimeType: string): Promise<Record<string, unknown>>;
+    /** Stops the screen from going dark while an export runs. A dark screen stops the export. */
+    keepAwake?(on: boolean): Promise<void>;
     addListener(event: 'progress', listener: (event: NativeProgressEvent) => void): { remove(): void };
 }
 export function optionalEditorMediaModule(): NativeEditorMediaModule | null {

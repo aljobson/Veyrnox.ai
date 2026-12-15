@@ -94,7 +94,7 @@ enum EditorFrameSampler {
       }
       let name = String(format: "frame-%06d.rgba", records.count), target = folder.appendingPathComponent(name)
       do { try data.write(to: target, options: .atomic) }
-      catch { reader.cancelReading(); try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+      catch { reader.cancelReading(); try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
       bytes += data.count
       records.append(["file": name, "timestampUs": timestamp]); previousTimestamp = timestamp
       progress(min(1, max(0, (seconds - request.fromSeconds) / range)))
@@ -119,7 +119,7 @@ enum EditorFrameSampler {
     }
     let manifestURL = folder.appendingPathComponent("frames.json")
     do { let encoded = try JSONSerialization.data(withJSONObject: manifest); try encoded.write(to: manifestURL, options: .atomic); bytes += encoded.count }
-    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     try paths.markComplete(folder, bytes: bytes, limit: EditorMediaPaths.frameLimit,
       kind: "frames", projectGeneration: projectGeneration)
     published = true

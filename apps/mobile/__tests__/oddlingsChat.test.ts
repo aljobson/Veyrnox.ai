@@ -38,6 +38,16 @@ test('reader handles a catalog header with and without its trailing newline', ()
     expect(parsed?.skillIds).toEqual(SKILLS.map(s => s.id));
     expect(parseOddlingInstructions(oddlingChatInstructions(input, []))).toEqual(parsed);
     expect(parseOddlingInstructions(web.empty)).toEqual(parsed);
+    const legacy = oddlingChatInstructions(input, []).replace(PREAMBLE, [
+        "You are Veyrnox.ai's Studio assistant. Plan ONE image/video/audio job; never generate or spend Credits.",
+        'End with this exact block using a listed model id:',
+        '```studio',
+        '{"model":"<id>","prompt":"<the prompt>"}',
+        '```',
+        'Optional: "aspect":"16:9" (or 9:16, 1:1). Studio confirms listed Credits before charging.',
+        'Be brief. Ask one question only when essential.',
+    ].join('\n')).replace(SKILLS[1].body, 'Skill: Storyboard. If needed, ask for idea, length and platform. Plan 3-6 shots with subject, camera and mood. Keep character and style consistent. Give one ordered draft per shot with the same model; repeat the complete character and style because models have no memory.');
+    expect(parseOddlingInstructions(legacy)).toEqual(parsed);
     expect(selectedSkillIds(oddlingChatInstructions(input, models))).toEqual(['oddling-continuity', 'storyboard', 'prompt-writer', 'bring-to-life']);
 });
 test('old-format skill detection is unchanged for every card and multiple cards', () => {

@@ -104,7 +104,10 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 if (result.refunded) refunds.set(id, identity.paid ?? price.credits);
                 if (result.status === 'failed') throw new ApiError(409, 'request_failed_refunded', { refunded: result.refunded });
                 if (result.speech === false) silent.push(clip.media.id);
-                else if (result.analysis) inputs.push({ mediaId: clip.media.id, analysis: result.analysis });
+                else if (result.analysis) {
+                    const mismatch = identity.source.type === 'job' && identity.source.jobId !== result.analysis.assetId;
+                    inputs.push({ mediaId: clip.media.id, analysis: result.analysis, ...(mismatch ? { comparisonBlocked: true } : {}) });
+                }
                 else throw new ApiError(200, 'bad_response');
             } catch (error) {
                 if (error instanceof ApiError && error.body.refunded === true) {

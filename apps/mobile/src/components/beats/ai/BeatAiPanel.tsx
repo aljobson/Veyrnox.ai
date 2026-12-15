@@ -12,10 +12,12 @@ import { createBeatAiClient } from '../../../lib/beatAi/client';
 import { pendingStore } from '../../../lib/beatAi/pending';
 import { createPartRequest } from '../../../lib/beatAi/useBeatAiRequest';
 import { nativeMetadata } from '../../../lib/beatAi/nativeMetadata';
+import { recordName } from '../../../lib/beatAi/sourceLabels';
 import type { AiDoc, Op } from '../../../lib/beatAi/types';
 import type { ApiClient } from '../../../lib/api';
 import { BeatAiSheet } from './BeatAiSheet';
 import { BeatMagicBar } from './BeatMagicBar';
+import { PriceInViewContext, usePriceInView } from './usePriceInView';
 import { MAGIC_BAR_ON_PHONE } from '../../../lib/beatAi/magicGate';
 import type { MenuIcon } from '../../../lib/menuIcons';
 import { ds } from '../../../theme';
@@ -37,19 +39,20 @@ export function BeatAiPanelLayout({ compact, composerFirst = false, magicExpande
     composer: ReactNode;
     magicBar: ReactNode;
 }) {
-    const s = useThemedStyles(styles);
+    const s = useThemedStyles(styles), { price, scroll, resized, composerMoved } = usePriceInView();
     const chromeSlot = <View key="chrome" testID="music-ai-chrome-slot" style={s.chromeSlot}>{chrome}</View>;
     const contextSlot = <View key="context" testID="music-ai-context-slot" style={[s.contextSlot, compact && s.contextSlotCompact]}>{context}</View>;
-    const composerSlot = <View key="composer" testID="music-ai-composer-slot" style={s.composerSlot}>{composer}</View>;
+    const composerSlot = <View key="composer" testID="music-ai-composer-slot" style={s.composerSlot} onLayout={composerMoved}>{composer}</View>;
     const magicHidden = compact && !magicExpanded;
     const magicSlot = <View key="magic" testID="music-ai-magic-slot" style={[s.magicSlot, magicHidden && s.hidden]}
         accessibilityElementsHidden={magicHidden} importantForAccessibility={magicHidden ? 'no-hide-descendants' : 'auto'}>{magicBar}</View>;
-    return <ScrollView testID="music-ai-editor" style={s.viewport} contentContainerStyle={s.panel}
-        nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    // The keyboard and the tray change the height while a price is shown, so it is kept in view until the person takes over.
+    return <PriceInViewContext value={price}><ScrollView ref={scroll} testID="music-ai-editor" style={s.viewport} contentContainerStyle={s.panel}
+        onLayout={resized} onTouchStart={price.stop} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {composerFirst
             ? [composerSlot, chromeSlot, contextSlot, magicSlot]
             : [chromeSlot, contextSlot, composerSlot, magicSlot]}
-    </ScrollView>;
+    </ScrollView></PriceInViewContext>;
 }
 
 export function BeatAiPanel({ doc, apply, disabled = false, visible = true, compact = false, composerFirst = false, onClose = () => undefined }: { doc: BeatDoc; apply(edit: Edit, label?: string): boolean; disabled?: boolean; visible?: boolean; compact?: boolean; composerFirst?: boolean; onClose?(): void }) {
@@ -135,16 +138,16 @@ function OwnerSession({ api, owner, doc, apply, current, disabled, compact, comp
             ? <Text testID="music-ai-error-context" accessibilityRole="alert" numberOfLines={1}>{t(view.error, view.errorParams)}</Text>
             : null}
         {view.rows.map(row => <Button key={row.key} testID={`music-ai-resume-context-${row.key}`} size="sm" variant="tertiary"
-            label={t('beatAi.resume', { name: row.prompt || t(`beatAi.${row.op}`) })} disabled={disabled || view.busy}
+            label={t('beatAi.resume', { name: recordName(row) })} disabled={disabled || view.busy}
             onPress={() => { setOp(row.op); void request.resume(row); }} style={s.compactContextAction}>
-            <Text variant="footnote" numberOfLines={1}>{t('beatAi.resume', { name: row.prompt || t(`beatAi.${row.op}`) })}</Text>
+            <Text variant="footnote" numberOfLines={1}>{t('beatAi.resume', { name: recordName(row) })}</Text>
         </Button>)}
         {MAGIC_BAR_ON_PHONE ? <Button testID="music-ai-magic-toggle" size="sm" variant={compactMagicOpen ? 'secondary' : 'tertiary'}
             icon="magicWand" iconOnly label={t('beatAi.magic')} accessibilityState={{ expanded: compactMagicOpen }}
             onPress={() => setCompactMagicOpen(value => !value)} /> : null}
     </ScrollView>;
     const context = compact ? compactContext : <>
-        {view.rows.map(row => <Button key={row.key} label={t('beatAi.resume', { name: row.prompt || t(`beatAi.${row.op}`) })} disabled={disabled || view.busy} onPress={() => { setOp(row.op); void request.resume(row); }} />)}
+        {view.rows.map(row => <Button key={row.key} label={t('beatAi.resume', { name: recordName(row) })} disabled={disabled || view.busy} onPress={() => { setOp(row.op); void request.resume(row); }} />)}
         {view.error && !view.open ? <Text accessibilityRole="alert">{t(view.error, view.errorParams)}</Text> : null}
     </>;
     const composer = view.open ? <BeatAiSheet key={`${op}.${view.record?.key ?? 'new'}`} request={request} client={client} doc={doc} op={op} onClose={request.close} embedded disabled={disabled} /> : null;

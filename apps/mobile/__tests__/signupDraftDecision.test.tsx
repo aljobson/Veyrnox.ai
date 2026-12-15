@@ -19,6 +19,7 @@ import { loadVibe } from '../src/lib/creatorProfileStore';
 import { stageCreativeSourceHandoff } from '../src/lib/creativeSourceHandoff';
 import { DEFAULT_CINEMA } from '../src/lib/cinemaCamera';
 import { signupDraftHeld, signupDecisionSettled } from '../src/lib/signupDraft';
+import { isCreateButton } from './fixtures/createButton';
 
 const mockPush = jest.fn(), mockReplace = jest.fn(), mockRequest = jest.fn(), mockRun = jest.fn();
 const mockRouter = { push: mockPush, replace: mockReplace }, mockApi = { request: mockRequest };
@@ -268,7 +269,7 @@ test.each(['keep', 'unreadable'])('submission cleanup captured before %s cannot 
     mockRun.mockImplementationOnce(async (_api, _request, _count, started, job) => {
         await new Promise<void>(resolve => { finish = resolve; }); started(1); job('job', 0);
     });
-    const button = screen.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+    const button = screen.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     let sent!: Promise<void>;
     await act(async () => { sent = button.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
     expect(mockRun).toHaveBeenCalledTimes(1);

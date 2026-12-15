@@ -1,9 +1,19 @@
 import type { FormSnapshot } from './createHandoff';
+import type { FormType } from './createType';
 import { getCacheUser, subscribeCacheUser } from './appCache';
 import type { GenerationReference, SlotName } from './sources';
 
+/** Image and Video open each other with another model. This is what the person had on the side they left. */
+export interface LeftType {
+    readonly owner: string | undefined;
+    readonly type: FormType;
+    readonly modelId: string;
+    /** Only the files the other model did not take. */
+    readonly references: readonly GenerationReference[];
+}
 export interface CreativeSourceHandoff {
     readonly settings?: FormSnapshot;
+    readonly left?: LeftType;
     readonly adjusted?: number;
     readonly recipe: string;
     readonly modelId: string;
@@ -41,6 +51,7 @@ export function stageCreativeSourceHandoff(value: CreativeSourceHandoff, now = D
     const key = token();
     pending.set(key, {
         ...value,
+        left: copyLeft(value.left),
         owner: getCacheUser(),
         picks: value.picks ? { ...value.picks } : undefined,
         uploaded: copySlots(value.uploaded),
@@ -67,6 +78,7 @@ export function readCreativeSourceHandoff(key: string | undefined, recipe: strin
     }
     return {
         settings: item.settings,
+        left: copyLeft(item.left),
         adjusted: item.adjusted,
         recipe: item.recipe,
         modelId: item.modelId,
@@ -80,6 +92,7 @@ export function readCreativeSourceHandoff(key: string | undefined, recipe: strin
     };
 }
 
+const copyLeft = (left: LeftType | undefined) => left && { ...left, references: left.references.map(ref => ({ ...ref })) };
 function copySlots(value: CreativeSourceHandoff["uploaded"]): CreativeSourceHandoff["uploaded"] {
     return Object.fromEntries(Object.entries(value).map(([slot, keys]) => [slot, Array.isArray(keys) ? [...keys] : keys]));
 }

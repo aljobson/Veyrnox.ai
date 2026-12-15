@@ -62,9 +62,12 @@ test('PlaybackPreview renders the active styled clip only inside its timeline ra
     const store = createFrameStore(10);
     try {
         await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={tl} api={{ request: jest.fn() }} playing={false} localMediaUris={{}} fontReady={() => true} />));
+        const host = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 320, height: 300 } } }));
         const textContent = (node: TestNode): string => typeof node === 'string' ? node : node.children.map(textContent).join('');
         const caption = () => root.container.queryAll(n => textContent(n) === 'Hello world' && !!n.props.style,
             { matchDeepestOnly: true })[0];
+        await act(async () => caption().props.onLayout({ nativeEvent: { layout: { width: 120 } } }));
         expect(StyleSheet.flatten(caption().props.style)).toMatchObject(editorTextOverlayStyles(tl.text[0], Platform.OS).text);
         await act(async () => store.set(1000)); expect(caption()).toBeUndefined();
     } finally { await act(async () => root.unmount()); }
@@ -75,8 +78,11 @@ test('PlaybackPreview applies a verified custom family to the text overlay', asy
     tl.text[0] = { ...tl.text[0], style: { ...tl.text[0].style, font: customFamily } };
     try {
         await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={tl} api={{ request: jest.fn() }} playing={false} localMediaUris={{}} fontReady={() => true} />));
+        const host = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 320, height: 300 } } }));
         const textContent = (node: TestNode): string => typeof node === 'string' ? node : node.children.map(textContent).join('');
         const caption = root.container.queryAll(node => textContent(node) === 'Hello world' && !!node.props.style, { matchDeepestOnly: true })[0];
+        await act(async () => caption.props.onLayout({ nativeEvent: { layout: { width: 120 } } }));
         expect(StyleSheet.flatten(caption.props.style).fontFamily).toBe(customFamily);
     } finally { await act(async () => root.unmount()); }
 });

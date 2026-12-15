@@ -96,6 +96,12 @@
     "ratio": 2.25
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "रखा गया",
+    "ratio": 1.75
+  },
+  {
     "id": "acct.mfa.unlock",
     "english": "Unlock",
     "translation": "अनलॉक करें",
@@ -2566,6 +2572,12 @@
     "english": "Preparing export…",
     "translation": "एक्सपोर्ट टूल लोड हो रहे हैं…",
     "ratio": 1.71
+  },
+  {
+    "id": "beatExport.stopping",
+    "english": "Stopping…",
+    "translation": "रोका जा रहा है…",
+    "ratio": 1.67
   },
   {
     "id": "beatExport.saveOpening",

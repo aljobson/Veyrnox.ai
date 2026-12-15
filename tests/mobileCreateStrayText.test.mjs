@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const file = 'apps/mobile/src/app/(app)/create/[modelId].tsx';
+const file = 'apps/mobile/src/components/create/CreateForm.tsx';
 const TEXT_PARENTS = new Set(['Text', 'ThemedText']);
 
 test('the mobile Create form has no stray text between elements', () => {

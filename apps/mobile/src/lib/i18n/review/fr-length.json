@@ -444,6 +444,18 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "Conservé",
+    "ratio": 2
+  },
+  {
+    "id": "bestCut.undoEdit",
+    "english": "Undo AI edit",
+    "translation": "Annuler le montage IA",
+    "ratio": 1.75
+  },
+  {
     "id": "bestCut.tapUndo",
     "english": "Tap Undo to go back.",
     "translation": "Touchez Annuler pour revenir en arrière.",
@@ -5466,6 +5478,12 @@
     "ratio": 1.8
   },
   {
+    "id": "editorAi.draftLabel",
+    "english": "Local draft only",
+    "translation": "Brouillon local uniquement",
+    "ratio": 1.63
+  },
+  {
     "id": "editorAi.subscription",
     "english": "Subscribe to send an AI edit.",
     "translation": "Abonnez-vous pour envoyer une modification par IA.",
@@ -5728,12 +5746,6 @@
     "english": "Saving your change…",
     "translation": "Enregistrement de la modification…",
     "ratio": 1.79
-  },
-  {
-    "id": "music.create.custom",
-    "english": "Custom",
-    "translation": "Personnalisé",
-    "ratio": 2
   },
   {
     "id": "music.create.draftRestored",
@@ -6982,6 +6994,24 @@
     "english": "Preparing export…",
     "translation": "Chargement des outils d’export…",
     "ratio": 1.82
+  },
+  {
+    "id": "beatExport.nextFile",
+    "english": "Share next file",
+    "translation": "Partager le fichier suivant",
+    "ratio": 1.8
+  },
+  {
+    "id": "beatExport.shareAgain",
+    "english": "Share last file again",
+    "translation": "Partager à nouveau le dernier fichier",
+    "ratio": 1.76
+  },
+  {
+    "id": "beatExport.stopping",
+    "english": "Stopping…",
+    "translation": "Arrêt en cours…",
+    "ratio": 1.67
   },
   {
     "id": "beatExport.saveOpening",
@@ -8446,5 +8476,29 @@
     "english": "Remove an overlay from work you own or may alter.",
     "translation": "Retirez une surimpression d’une œuvre qui vous appartient ou que vous pouvez modifier.",
     "ratio": 1.76
+  },
+  {
+    "id": "app.music.suno.structure",
+    "english": "Song structure",
+    "translation": "Structure de la chanson",
+    "ratio": 1.64
+  },
+  {
+    "id": "create.oneScreen.getPrice",
+    "english": "Get price",
+    "translation": "Obtenir le prix",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.create.modelPicker.search",
+    "english": "Search models",
+    "translation": "Rechercher des modèles",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.create.modelPicker.clear",
+    "english": "Clear model search",
+    "translation": "Effacer la recherche de modèles",
+    "ratio": 1.72
   }
 ]

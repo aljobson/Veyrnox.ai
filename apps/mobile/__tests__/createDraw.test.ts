@@ -7,7 +7,7 @@ import type { CatalogModel } from '../src/lib/media';
 
 // Inspect the real JSX prop and evaluate it for catalog/slot combinations without mocking Create's billing hooks.
 test('Create wires drawable only to the eligible image SourcePicker', () => {
-    const source = readFileSync(resolve(__dirname, '../src/app/(app)/create/[modelId].tsx'), 'utf8');
+    const source = readFileSync(resolve(__dirname, '../src/components/create/CreateForm.tsx'), 'utf8');
     const tree = ts.createSourceFile('create.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const expressions: string[] = [];
     function visit(node: ts.Node) {

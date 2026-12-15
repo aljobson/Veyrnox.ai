@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { turnOptions } from '../app/veyrnox/_lib/chatTurnOptions.js';
+import { DONE, START, sent, stream } from './chatSendTurn.harness.mjs';
 
 // Deep research (ADR-0070) was dropped between the UI and the request: the button said 7 Credits, the server never saw `research`.
 
@@ -28,6 +29,14 @@ test('sendTurn builds its body from turnOptions, not from its own thinking/web p
     assert.match(src, /options: turnOptions\(options\)/);
     assert.match(src, /import \{ turnOptions \} from '\.\/chatTurnOptions'/);
     assert.doesNotMatch(src, /options: \{ thinking: options\?\.thinking === true, web: options\?\.web === true \}/);
+});
+
+test('the website says that it can show the Studio cards, with a plain true that the server takes', async () => {
+    const { validateTurn } = await import('../lib/chat.js');
+    const { calls } = await sent(async () => stream([START, DONE]));
+    const request = JSON.parse(calls[0][1].body);
+    assert.equal(request.studio_cards, true);
+    assert.equal(validateTurn(request).studioCards, true);
 });
 
 test('the server accepts exactly the shape the client now sends', async () => {

@@ -8,6 +8,15 @@ export const MAX_SELECTED_SKILLS = 4;
 export const ODDLING_CANON_MAX = 2200;
 interface Skill { readonly id: string; readonly body: string }
 export const PREAMBLE = [
+  "You are Veyrnox.ai's Studio assistant. Plan ONE job unless Storyboard; never generate or spend Credits.",
+  'End with this exact block using a listed model id:',
+  '```studio',
+  '{"model":"<id>","prompt":"<the prompt>"}',
+  '```',
+  'Video: copy requested aspect and durationSeconds (actual output number).',
+  'Be brief. Ask one question only when essential.',
+].join('\n');
+const LEGACY_PREAMBLE = [
   "You are Veyrnox.ai's Studio assistant. Plan ONE image/video/audio job; never generate or spend Credits.",
   'End with this exact block using a listed model id:',
   '```studio',
@@ -19,10 +28,13 @@ export const PREAMBLE = [
 
 export const SKILLS: readonly Skill[] = [
     { id: 'oddling-continuity', body: 'Skill: Oddling continuity. Preserve the locked passport: name, premise, voice, show and visual canon. Develop the scene without identity changes. Every draft repeats the complete character and visual canon; models have no memory. Without a passport, start in Oddling Studio.' },
-    { id: 'storyboard', body: 'Skill: Storyboard. If needed, ask for idea, length and platform. Plan 3-6 shots with subject, camera and mood. Keep character and style consistent. Give one ordered draft per shot with the same model; repeat the complete character and style because models have no memory.' },
+    { id: 'storyboard', body: 'Skill: Storyboard. If needed, ask for idea, length and platform. Plan 3-6 shots with subject, camera and mood. Keep character and style consistent. Override ONE: 3-6 ordered blocks, same model, numeric shot (from 1), shotCount and durationSeconds each; repeat the complete character and style because models have no memory.' },
     { id: 'prompt-writer', body: 'Skill: Prompt writer. If needed, ask for subject, mood and style. Pick a listed image, video or audio model and say why. Write one plain-language prompt with subject, setting, light, composition, style and one clear video action. Offer one variation.' },
     { id: 'bring-to-life', body: 'Skill: Bring it to life. Inspect an attached image; otherwise use the locked passport, or ask for a source. Write simple subject/camera motion, speed and what stays still. Use image-to-video; choose the source in Studio.' },
 ];
+const LEGACY_SKILL_BODIES: Readonly<Record<string, string>> = {
+    storyboard: 'Skill: Storyboard. If needed, ask for idea, length and platform. Plan 3-6 shots with subject, camera and mood. Keep character and style consistent. Give one ordered draft per shot with the same model; repeat the complete character and style because models have no memory.',
+};
 const VISUAL_ALIASES: Record<string, string> = {"character_type": "ty", "exaggeration": "ex", "gender": "g", "ethnicity_origin_base": "or", "age": "ag", "skin_tone": "sk", "eye_color": "ec", "eyes_type": "et", "eye_shape": "es", "eyes_details": "ed", "mouth": "mo", "ears": "ea", "horns": "ho", "skin_conditions": "sc", "head_shape": "hs", "brows": "br", "nose_shape": "no", "cheeks": "ch", "lips": "li", "chin_jaw": "jw", "face_features": "ff", "facial_hair": "fh", "face_skin_material": "fm", "face_surface_pattern": "fp", "body_type": "bo", "height": "he", "proportions": "pr", "torso_size": "to", "neck_size": "ns", "arm_size": "as", "leg_size": "ls", "head_size": "hds", "eye_size": "eys", "mouth_size": "mos", "ear_size": "eas", "nose_size": "nos", "hand_size": "has", "foot_size": "fs", "neck": "nk", "left_arm": "la", "right_arm": "ra", "left_leg": "ll", "right_leg": "rl", "hair": "hr", "hair_color": "hc", "wardrobe_style": "wd", "headwear": "hw", "everyday_accessories": "da", "accessories": "ac", "distinctive_features": "df", "rendering_style": "re"};
 const VISUAL_GROUP_IDS = ["character_type", "exaggeration", "gender", "ethnicity_origin_base", "age", "skin_tone", "eye_color", "eyes_type", "eye_shape", "eyes_details", "mouth", "ears", "horns", "skin_conditions", "head_shape", "brows", "nose_shape", "cheeks", "lips", "chin_jaw", "face_features", "facial_hair", "face_skin_material", "face_surface_pattern", "body_type", "height", "proportions", "torso_size", "neck_size", "arm_size", "leg_size", "head_size", "eye_size", "mouth_size", "ear_size", "nose_size", "hand_size", "foot_size", "neck", "left_arm", "right_arm", "left_leg", "right_leg", "hair", "hair_color", "wardrobe_style", "headwear", "everyday_accessories", "accessories", "distinctive_features", "rendering_style"];
 const oneLine = (value: unknown, max: number): string => String(value || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -166,13 +178,19 @@ export function oddlingChatInstructions(input: CanonInput, models: readonly Cata
     if (!canon) return '';
     return skillsInstructions(fittingSkillsWithRequired(SKILLS, models, canon, 'oddling-continuity'), models, canon);
 }
+const skillIndex = (prompt: string, skill: Skill) => {
+    const at = prompt.indexOf(skill.body);
+    if (at >= 0) return at;
+    const legacy = LEGACY_SKILL_BODIES[skill.id];
+    return legacy ? prompt.indexOf(legacy) : -1;
+};
 export function parseOddlingInstructions(prompt: string | null | undefined): { skillIds: string[]; canon: string } | null {
-    if (!prompt?.startsWith(PREAMBLE) || !prompt.includes(SKILLS[0].body)) return null;
+    if (!prompt || (!prompt.startsWith(PREAMBLE) && !prompt.startsWith(LEGACY_PREAMBLE)) || !prompt.includes(SKILLS[0].body)) return null;
     const start = prompt.indexOf(CONTEXT_HEADER);
     let end = prompt.lastIndexOf(MODELS_HEADER);
     while (end >= 0 && end + MODELS_HEADER.length !== prompt.length && prompt[end + MODELS_HEADER.length] !== '\n') end = prompt.lastIndexOf(MODELS_HEADER, end - 1);
     if (start < 0 || end < start + CONTEXT_HEADER.length) return null;
-    const skillIds = SKILLS.map(skill => ({ id: skill.id, at: prompt.indexOf(skill.body) })).filter(s => s.at >= 0 && s.at < start).sort((a, b) => a.at - b.at).map(s => s.id);
+    const skillIds = SKILLS.map(skill => ({ id: skill.id, at: skillIndex(prompt, skill) })).filter(s => s.at >= 0 && s.at < start).sort((a, b) => a.at - b.at).map(s => s.id);
     return { skillIds, canon: prompt.slice(start + CONTEXT_HEADER.length, end) };
 }
 export function nextOddlingInstructions(prompt: string | null | undefined, skillId: string, models: readonly CatalogModel[]): null | { error: 'locked' | 'tooLong' } | { instructions: string } {

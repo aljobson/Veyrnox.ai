@@ -1,3 +1,5 @@
+import { sameRetainedCaptions } from '../../lib/bestCutCaptions';
+import { OpeningComparison } from './OpeningComparison';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, Switch } from 'react-native';
@@ -40,14 +42,14 @@ import { PlaybackPreview } from './EditorPlayback';
 import { createFrameStore } from './editorFrameStore';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 type Result = { timeline: Timeline; before: Timeline; plan: BestCutPlan | null; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number };
-type Props = { api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
+type Props = { canvasAspect?: Timeline['aspect']; api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
 type LocalVideo = { uri: string; size?: number | null; durationSeconds?: number | null; mimeType?: string | null; name?: string | null; width?: number | null; height?: number | null };
 const messageParameters = (parameters: Readonly<Record<string, unknown>>): Record<string, string | number> => {
     const values: Record<string, string | number> = {};
     for (const [key, value] of Object.entries(parameters)) if (typeof value === 'string' || typeof value === 'number') values[key] = value;
     return values;
 };
-export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
+export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
     const insets = useOptionalSafeAreaInsets();
     const links = useAssetLinks(api);
     const [account] = useState(() => getCacheUser() || '');
@@ -58,6 +60,7 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const [script, setScript] = useState(''), [notes, setNotes] = useState(initialNotes), [preset, setPreset] = useState<BestCutPreset>('balanced');
     const [shape, setShape] = useState<Timeline['aspect']>(timeline?.aspect || '9:16');
     const [musicVideo, setMusicVideo] = useState(false), [multipleReels, setMultipleReels] = useState(false), [outputCount, setOutputCount] = useState(2);
+    const notificationRequested = useRef(false);
     const [notifyWhenReady, setNotifyWhenReady] = useState(false), [notificationMessage, setNotificationMessage] = useState('');
     const [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
     const [settings, setSettings] = useState<Settings>({ captions: true, language: 'auto' });
@@ -65,6 +68,11 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const [interrupted, setInterrupted] = useState<'cancelled' | null>(null);
     const [result, setResult] = useState<Result | null>(null), [applyBlocked, setApplyBlocked] = useState(false);
     const [scriptOpen, setScriptOpen] = useState(false), [notesOpen, setNotesOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
+    const [choice, setChoice] = useState<{ both: Result; shorter: Result; first: string; second: string; valid(): boolean } | null>(null);
+    const selection = JSON.stringify([projectId, clips.map(c => [c.media.id,c.source,c.file?.file,c.duration]), settings, shape, preset, script, notes, musicVideo, multipleReels]);
+    const currentSelection = useRef(selection);
+    useEffect(() => { currentSelection.current = selection; }, [selection]);
+    const committed = useRef(false);
     const [previewStore] = useState(createFrameStore);
     // The app-wide "Before you create" consent, asked inside this sheet: a second sheet would open hidden under this one.
     const [appConsentOpen, setAppConsentOpen] = useState(false), [readingPrivacy, setReadingPrivacy] = useState(false);
@@ -173,12 +181,13 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
         try {
             const permission = await Notifications.requestPermissionsAsync();
             if (!live()) return;
+            notificationRequested.current = permission.granted;
             setNotifyWhenReady(permission.granted);
             setNotificationMessage(t(permission.granted ? 'editorParity.notificationReadyEnabled' : 'editorParity.notificationsOff'));
         } catch { if (live()) setNotificationMessage(t('editorParity.notificationsUnavailable')); }
     };
     const notifyReady = async () => {
-        if (!notifyWhenReady) return;
+        if (!notificationRequested.current || !live()) return;
         await Notifications.scheduleNotificationAsync({ content: { title: t('editorParity.aiEditReady'), body: t('editorParity.aiEditReadyBody'), data: { path: `/editor/${projectId}` } }, trigger: null }).catch(() => undefined);
     };
     const saveAdditionalReels = async (timelines: readonly Timeline[]) => {
@@ -218,7 +227,10 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
                 transcript: '', language: 'und', chunks: [{ start: 0, end: Math.min(.1, clip.duration), text: t('editorParity.music') }],
             } })) : output.inputs;
             const musicPlan = musicVideo ? musicVideoPlan(inputs) : null;
-            const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, effectivePreset());
+            const compare = !musicVideo && !multipleReels && !script.trim() && !notes.trim() && !initialNotes.trim()
+                && preset === 'balanced' && effectivePreset() === 'balanced' && ['auto', 'en'].includes(settings.language)
+                && new Set(clips.map(c => c.media.id)).size === clips.length;
+            const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, effectivePreset(), 30, compare);
             if (!planned.ok) {
                 setMessage(planned.code === 'unit_exceeds_budget'
                     ? t('app.smartCut.error.unitExceedsBudget', messageParameters(planned.parameters))
@@ -235,7 +247,22 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
             await saveAdditionalReels(compiled.slice(1).map(entry => ({ ...entry.value.timeline, aspect: shape })));
             const primary = compiled[0];
             const value = { before: original, timeline: { ...primary.value.timeline, aspect: shape }, plan: primary.plan, uris: uris(), captionsOmitted: primary.value.captionsOmitted, refunded: output.refunded };
+            if (!live() || abort.current.signal.aborted) return;
+            if (compare && currentSelection.current !== selection) { setMessage(t('bestCut.stale')); setApplyBlocked(true); return; }
             void notifyReady();
+            if (compare && 'opening' in planned && planned.opening && !primary.value.captionsOmitted) {
+                const { first, second, plan: shorterPlan } = planned.opening;
+                shorterPlan.droppedClips = output.silent.length;
+                const cut = applyBestCut(original, shorterPlan, inputs, settings.captions);
+                if (cut && !cut.captionsOmitted && sameRetainedCaptions(
+                    value.timeline.text, cut.timeline.text, value.plan.ranges[1].start)) {
+                    const shorter = { ...value, plan: shorterPlan, timeline: { ...cut.timeline, aspect: shape } };
+                    const snapshot = () => JSON.stringify([inputs, value, shorter]);
+                    const captured = snapshot();
+                    setChoice({ both: value, shorter, first, second, valid: () => currentSelection.current === selection && snapshot() === captured });
+                    return;
+                }
+            }
             if (primary.value.captionsOmitted) setMessage(t('bestCut.captionsOmitted'));
             if (primary.plan.warnings.includes('output_limit_reached')) setResult(value);
             else apply(value);
@@ -251,8 +278,11 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     }
     const price = quote ? bestCutPrice(quote, clips.length, balance ?? 0, progress.prices) : { total: 0, remaining: balance ?? 0, maximum: false };
     const apply = (value: Result) => {
+        if (committed.current || !live()) return;
+        committed.current = true;
         const outcome = onApply(value);
         if (outcome.status === 'accepted') { onClose(); return; }
+        committed.current = false;
         setResult(value); setApplyBlocked(true);
         if (outcome.status === 'refused') setMessage(t(`editorEditGate.${outcome.reason}`));
         else if (outcome.status === 'stale') setMessage(t('bestCut.stale'));
@@ -261,6 +291,14 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const contentInsets = { paddingTop: 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 };
     const seconds = Math.round(clips.reduce((n, c) => n + c.duration, 0));
     const closeSheet = () => { abort.current.abort(); onClose(); };
+    if (choice) return <OpeningComparison key={selection} canvasAspect={canvasAspect} refunded={choice.both.refunded} api={api} both={choice.both.timeline} shorter={choice.shorter.timeline}
+        first={choice.first} second={choice.second} uris={{ ...localMediaUris, ...choice.both.uris }} onClose={closeSheet}
+        onApply={shorter => {
+            if (!live() || abort.current.signal.aborted || committed.current) return;
+            setChoice(null);
+            if (!choice.valid()) { setMessage(t('bestCut.stale')); setApplyBlocked(true); return; }
+            apply(shorter ? choice.shorter : choice.both);
+        }} />;
     if (appConsentOpen && readingPrivacy) return <Modal visible animationType="slide" onRequestClose={() => setReadingPrivacy(false)}><LegalSheetContent doc="privacy" onClose={() => setReadingPrivacy(false)} /></Modal>;
     return <Modal visible animationType="slide" onRequestClose={() => { if (appConsentOpen) { answerAppConsent(false); return; } abort.current.abort(); onClose(); }}><View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: 16 }, contentInsets]}>
         <View style={styles.header}>
@@ -334,11 +372,11 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
             <Button variant="tertiary" label={t('bestCut.cancel')} onPress={() => abort.current.abort()} /></View> : null}
         {!busy && interrupted === 'cancelled' ? <View style={styles.interruptedCard}><Text variant="bodyStrong">{t('editorParity.aiEditPaused')}</Text><Text variant="caption" tone="secondary">{t('editorParity.aiEditPausedDescription')}</Text><Button label={t('editorParity.restartAiEdit')} onPress={() => void run()} /><Button variant="secondary" label={t('editorParity.addNotes')} onPress={() => setNotesOpen(true)} /><Button variant="tertiary" label={t('editorParity.discardAttempt')} onPress={() => { setInterrupted(null); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); setMessage(''); }} /></View> : null}
         {notificationMessage ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{notificationMessage}</Text> : null}
-        {progress.refunded > 0 ? <Text>{t('bestCut.refunded', { n: progress.refunded })}</Text> : null}
+        {progress.refunded > 0 ? <Text>{progress.refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: progress.refunded })}</Text> : null}
         {message ? <Text accessibilityLiveRegion="polite">{message}</Text> : null}
         {progress.phase === 'no-speech' && !result ? <><Text>{t('bestCut.noSpeech')}</Text><Button label={t('bestCut.chooseAnother')} onPress={() => editClips([])} /><Button label={t('bestCut.tryAnyway')} onPress={() => {
             const original = before(); if (clips.reduce((n, c) => n + c.duration, 0) > BEST_CUT_MAX_SECONDS || validateAgentTimeline(original)) { setMessage(t('bestCut.tryLimit')); return; }
-            apply({ before: original, timeline: original, plan: null, uris: uris() });
+            apply({ before: original, timeline: original, plan: null, uris: uris(), refunded: progress.refunded });
         }} /></> : result ? <>{result.plan ? <><Text>{t('bestCut.summary', { pauses: result.plan.removedPauses, retakes: result.plan.removedRetakes, matched: result.plan.matchedLines })}</Text>
             {result.plan.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
             {!!result.plan.missingLines.length && <Text>{t('bestCut.missing', { lines: result.plan.missingLines.join(', ') })}</Text>}

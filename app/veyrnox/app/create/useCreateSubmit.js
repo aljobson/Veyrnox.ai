@@ -90,6 +90,8 @@ export function useCreateSubmit({
   // ever retried under a new key.
   async function onSubmit() {
     if (draftRecovery.restoring || draftRecovery.blocked || attachConverting || sourcesConverting) return;
+    const stillCurrent = draftRecovery.transferCurrent || (() => true);
+    if (!stillCurrent()) return;
     if (inFlight.current || sending || generating || !model || balance == null || payable > balance) return;
     if (unsupportedSource) { setError(LOCAL_ERRORS.source_type_unsupported); return; }
     if (catalogStatus !== 'live' || sourceBlocked) return;
@@ -139,12 +141,16 @@ export function useCreateSubmit({
       if (!run.inputs && templateData) run.templateId = await prepareTemplateRun(inputs);
       // Only the slots this model takes; a leftover upload from another model stays local.
       // Each file is uploaded once and its key reused by every request.
+      if (!stillCurrent()) return;
       run.sources ??= await mediaGenerationSources(model, sources, uploadSource, { strict: strictOwnerProofSources });
       run.inputs ??= inputs;
       const { references, source_keys, source_assets } = run.sources;
       const anySource = source_keys.length + source_assets.length > 0;
       const { started, error: failure } = await sendInOrder(n, async (i) => {
+        const requireCurrent = () => { if (!stillCurrent()) throw new Error('account_changed'); };
+        requireCurrent();
         const submitted = await gatewayFetch('/generations', {
+          beforeSend: requireCurrent,
           method: 'POST',
           body: JSON.stringify({
             model_id: modelId, swap: run.swap, idempotency_key: keys[i], inputs: inputsForIndex(run.inputs, i, n),
