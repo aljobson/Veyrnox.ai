@@ -29,7 +29,7 @@ jest.mock('expo-file-system', () => {
 });
 import { bindCacheUser, resetCacheUser, wipeCache } from '../src/lib/appCache';
 import { beatStore } from '../src/lib/beatNative/store';
-import { hydrateBeatTakes, loadBeatTake, pendingBeatTakes, putBeatTake } from '../src/lib/beatNative/takeShared';
+import { hydrateBeatTakes, loadBeatTake, pendingBeatTakes, putBeatTake, removeUnusedTake } from '../src/lib/beatNative/takeShared';
 import { setTempo } from '../src/lib/beatNative/doc';
 import { eraseLocalBeats } from '../src/lib/beatNative/eraseLocal';
 import { takeRow } from './beatNativeTakeFixtures';
@@ -118,4 +118,35 @@ test('the save check reads the signed-in account only', async () => {
     expect((await beatStore.readSavedDoc(beat.id))?.title).toBe('Saved');
     await signOut(); await signIn(BOB); await beatStore.hydrateBeats();
     expect(await beatStore.readSavedDoc(beat.id)).toBeUndefined();
+});
+
+test('a take write queued under A is refused after an A -> B -> A switch', async () => {
+    await signIn(ALICE); await hydrateBeatTakes();
+    const write = putBeatTake(takeRow('aba-take', 'aba-beat'));
+    await signIn(BOB);
+    await signIn(ALICE);
+    await expect(write).rejects.toThrow('account_changed');
+    expect([...mockDisk.keys()].some(path => path.includes('aba-take'))).toBe(false);
+});
+
+test('owner-bound removeUnusedTake deletes only the origin owner take and never touches the active account', async () => {
+    await signIn(ALICE); await beatStore.hydrateBeats(); await hydrateBeatTakes();
+    const aliceBeat = beatStore.newBeat('Alice song');
+    const aliceTake = { ...takeRow('rollback-take', aliceBeat.id), state: 'committed' as const };
+    await putBeatTake(aliceTake);
+
+    await signOut(); await signIn(BOB); await beatStore.hydrateBeats(); await hydrateBeatTakes();
+    const bobBeat = beatStore.newBeat('Bob song');
+    const bobTake = { ...takeRow('rollback-take', bobBeat.id), samples: new Float32Array(1000).fill(0.75), state: 'committed' as const };
+    await putBeatTake(bobTake);
+
+    await removeUnusedTake('rollback-take', aliceBeat.id, undefined, ALICE);
+
+    // Alice's uncommitted take is gone; Bob's active take is untouched.
+    expect([...mockDisk.keys()].some(path => path.includes(`accounts/${ALICE}/rollback-take`))).toBe(false);
+    expect([...mockDisk.keys()].some(path => path.includes(`accounts/${BOB}/rollback-take`))).toBe(true);
+    expect((await loadBeatTake('rollback-take'))?.samples).toEqual(bobTake.samples);
+
+    await signOut(); await signIn(ALICE); await hydrateBeatTakes();
+    expect(await loadBeatTake('rollback-take')).toBeNull();
 });

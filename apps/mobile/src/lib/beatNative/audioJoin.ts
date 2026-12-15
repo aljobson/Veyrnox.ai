@@ -13,15 +13,15 @@ export type TimedSegment = { offsetFrames: number; timestampUs: number; frames: 
 const GAP = 960;
 
 /**
- * A piece cut where its sound is interrupted, each part at its own time. `startSec` is where the sound starts in the file.
+ * A piece cut where its sound is interrupted, each part at its own integer frame relative to `originFrame`.
  * Buffers that follow each other stay one part, so that rounded times never shift the sound inside it.
  */
-export function timedParts(samples: Float32Array, segments: readonly TimedSegment[], startSec: number, sampleRate: number): TimedPiece[] {
+export function timedParts(samples: Float32Array, segments: readonly TimedSegment[], originFrame: number, sampleRate: number): TimedPiece[] {
     const parts: TimedPiece[] = [];
     let first = 0, startFrame = 0;
     const close = (offset: number) => { if (offset > first) parts.push({ samples: samples.subarray(first, offset), startFrame }); };
     for (const segment of segments) {
-        const reported = Math.round((segment.timestampUs / 1_000_000 - startSec) * sampleRate);
+        const reported = Math.round((segment.timestampUs * sampleRate) / 1_000_000) - originFrame;
         if (segment.offsetFrames && Math.abs(reported - (startFrame + segment.offsetFrames - first)) <= GAP) continue;
         close(segment.offsetFrames);
         first = segment.offsetFrames; startFrame = reported;
@@ -87,11 +87,12 @@ export function createAudioJoin(totalFrames: number) {
         add(piece: TimedPiece) {
             const start = piece.startFrame + (end ? shiftOf(joined, end, piece) : 0);
             const overlapFrom = Math.max(start, 0);
-            const overlap = end - overlapFrom;
+            const stop = Math.min(totalFrames, start + piece.samples.length);
+            if (stop <= overlapFrom || stop <= end) return;
+            const overlap = Math.min(end, stop) - overlapFrom;
             const faded = overlap > EDGE * 2 + FADE;
             // The middle of the overlap is the farthest from both edges.
             const seam = end && overlap > 0 ? overlapFrom + Math.floor((overlap - (faded ? FADE : 0)) / 2) : overlapFrom;
-            const stop = Math.min(totalFrames, start + piece.samples.length);
             if (stop <= seam) return;
             let copyFrom = seam;
             if (faded) {
@@ -107,22 +108,4 @@ export function createAudioJoin(totalFrames: number) {
         /** The sound at its right length, or as far as the file really reached. */
         finish: () => totalFrames - end <= END_SLACK ? joined : joined.subarray(0, end),
     };
-}
-
-/** Where the first sound is in these samples, or -1. A plain loop, because it can pass over minutes of silence. */
-function soundAt(samples: Float32Array) {
-    for (let index = 0; index < samples.length; index++) if (Math.abs(samples[index]) > 1e-4) return index;
-    return -1;
-}
-
-/** False when a file gave only silence, such as a broken download. */
-export const hasSound = (samples: Float32Array) => soundAt(samples) >= 0;
-
-/** The frame of the first sound in these parts, or null when they are silent. */
-export function firstSound(parts: readonly TimedPiece[]) {
-    for (const part of parts) {
-        const index = soundAt(part.samples);
-        if (index >= 0) return part.startFrame + index;
-    }
-    return null;
 }

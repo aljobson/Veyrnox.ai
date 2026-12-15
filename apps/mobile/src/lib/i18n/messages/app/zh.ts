@@ -7253,6 +7253,8 @@ export default {
     "beat.track.deviceInvalid": "无法读取该音频文件。请选择 MP3、WAV、M4A 或 AAC 文件。",
     "beat.track.deviceStorage": "无法将此声音保存到手机。请释放一些空间或选择较小的文件，然后重试。",
     "beat.track.deviceCut": "{name} 超过 10 分钟。仅添加了前 10 分钟。",
+    "beat.track.deviceSkippedLead": "{name} 前 10 分钟内没有音频，因此已从音频开始处导入。",
+    "beat.track.deviceCutTail": "仅添加了从该处起的前 10 分钟音频。",
     "beat.track.deviceReplaced": "{name} 取代了另一个片段。使用“撤销”可恢复该片段。",
     "beat.track.deviceUnavailable": "此设备不支持导入音频文件。",
     "beat.track.deviceAccountChanged": "导入期间账户发生了变化。请重新选择音频文件。",

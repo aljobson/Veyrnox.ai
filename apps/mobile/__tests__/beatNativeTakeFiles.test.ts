@@ -73,3 +73,14 @@ test('part of a larger array is written as exactly that part', async () => {
     await adapter.put({ ...takeRow('part'), samples: all.subarray(1, 4), length: 3 });
     expect([...(await adapter.get('part'))!.samples]).toEqual([1, 2, 3]);
 });
+
+test('aborted manifest publish removes temporary and orphan audio files', async () => {
+    const io = takeIO();
+    const remove = async (name: string) => { io.data.delete(name); };
+    const adapter = createTakeFiles({ ...io, remove }, 'account-a');
+    let checks = 0;
+    await expect(adapter.put(takeRow('aborted'), () => {
+        if (++checks >= 3) throw new Error('account_changed');
+    })).rejects.toThrow('account_changed');
+    expect([...io.data.keys()]).toEqual([]);
+});

@@ -152,6 +152,8 @@ export default {
     'beat.track.deviceInvalid': 'That audio file could not be read. Choose an MP3, WAV, M4A or AAC file.',
     'beat.track.deviceStorage': 'This sound could not be saved on your phone. Free some space or choose a smaller file, then try again.',
     'beat.track.deviceCut': '{name} is longer than 10 minutes. Only the first 10 minutes were added.',
+    'beat.track.deviceSkippedLead': '{name} had no audio in the first 10 minutes, so import started where the audio begins.',
+    'beat.track.deviceCutTail': 'Only the first 10 minutes of audio from that point were added.',
     'beat.track.deviceReplaced': '{name} took the place of another part. Use Undo to bring that part back.',
     'beat.track.deviceUnavailable': 'Audio file import is unavailable on this device.',
     'beat.track.deviceAccountChanged': 'The account changed during import. Choose the audio file again.',

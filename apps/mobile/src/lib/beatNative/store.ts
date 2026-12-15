@@ -101,6 +101,8 @@ export function createBeatStore(source: BeatFiles | AccountBeatFiles = migratedB
         },
         subscribeBeats(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
         saveState: (id: string): SaveState => barriers.has(id) ? 'busy' : errors.has(id) ? 'error' : dirty.has(id) ? 'saving' : 'saved',
+        getOwner: () => owner,
+        ownerEpoch: () => epoch,
         hydrationState: () => hydrationState,
         hydrateBeats(): Promise<void> {
             if (hydration) return hydration;

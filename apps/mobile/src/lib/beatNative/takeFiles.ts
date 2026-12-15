@@ -80,8 +80,14 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
     async function publish(name: string, bytes: Uint8Array, check: () => void) {
         validName(name); check();
         await io.write(name + '.tmp', bytes);
-        check(); await io.move(name + '.tmp', name + '.pending');
-        await io.move(name + '.pending', name);
+        try {
+            check();
+            await io.move(name + '.tmp', name + '.pending');
+            await io.move(name + '.pending', name);
+        } catch (error) {
+            await io.remove?.(name + '.tmp').catch(() => undefined);
+            throw error;
+        }
     }
     async function readRow(name: string): Promise<TakeRow | null> {
         const bytes = await io.read(name);
@@ -104,8 +110,14 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
         const audioVersion = crypto.randomUUID();
         // Audio must be durable before publishing its manifest. A previous manifest stays usable
         // if a new write dies before .pending; incomplete .tmp files are never promoted.
-        await publish(audioName(stem, audioVersion), bytes, check);
-        await publish(stem + '.json', jsonBytes(stamped({ ...meta, length: samples.length, audioVersion })), check);
+        const versionedAudio = audioName(stem, audioVersion);
+        await publish(versionedAudio, bytes, check);
+        try {
+            await publish(stem + '.json', jsonBytes(stamped({ ...meta, length: samples.length, audioVersion })), check);
+        } catch (error) {
+            await io.remove?.(versionedAudio).catch(() => undefined);
+            throw error;
+        }
         if (previous) await io.remove?.(audioName(stem, previous));
         return true;
     }

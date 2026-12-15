@@ -101,6 +101,7 @@ export const addAudioTrack = beatOps.addAudioTrack as (doc: BeatDoc) => BeatDoc;
 // call is fenced to the account it started under. Its memory is rebuilt once the old account's work has settled.
 let configured = false;
 let takeOwner: string | null = null;
+let takeOwnerEpoch = 0;
 const inFlight = new Set<Promise<unknown>>();
 const tracked = <T>(work: Promise<T>) => {
     inFlight.add(work);
@@ -109,8 +110,8 @@ const tracked = <T>(work: Promise<T>) => {
     return work;
 };
 const fenced = (check?: () => void) => {
-    const owner = takeOwner;
-    return () => { if (owner !== takeOwner) throw new Error('account_changed'); check?.(); };
+    const owner = takeOwner, epoch = takeOwnerEpoch;
+    return () => { if (owner !== takeOwner || epoch !== takeOwnerEpoch) throw new Error('account_changed'); check?.(); };
 };
 const installTakes = (owner: string | null) => {
     configureBeatTakeStorage(owner ? createTakeFiles(migratedTakeIO(owner), owner) : createTakeFiles(noAccountTakeIO));
@@ -118,22 +119,32 @@ const installTakes = (owner: string | null) => {
 function switchTakeOwner(next: string | null) {
     if (next === takeOwner) return;
     takeOwner = next;
+    const epoch = ++takeOwnerEpoch;
     installTakes(next);
     const stale = [...inFlight];
-    if (stale.length) void Promise.allSettled(stale).then(() => { if (takeOwner === next) installTakes(next); });
+    if (stale.length) void Promise.allSettled(stale).then(() => { if (takeOwner === next && takeOwnerEpoch === epoch) installTakes(next); });
 }
 export const putBeatTake = (row: AudioTake, check?: () => void) => tracked(putShared(row, fenced(check)));
 export const appendBeatTake = (row: AudioTake, offset: number, check?: () => void) => tracked(appendShared(row, offset, fenced(check)));
 export const reconcileBeatTakes = (doc: BeatDoc) => tracked(reconcileShared(doc));
 export const discardBeatTakes = (ids: string[]) => tracked(discardShared(ids));
-/** Deletes a new sound that its song refused. A sound in the song stays. */
-export const removeUnusedTake = async (id: string, beatId: string, song: BeatDoc | undefined) => {
+/** Deletes a new sound that its song refused, strictly bound to its originating owner so another account's store is never touched. */
+export const removeUnusedTake = async (id: string, beatId: string, song: BeatDoc | undefined, owner?: string | null) => {
     if (song && documentHasTake(song, { id, beatId } as TakeRow)) return;
+    if (owner !== undefined) {
+        if (!owner) return;
+        if (takeOwner === owner) {
+            await tracked(removeShared(id));
+            return;
+        }
+        await tracked(createTakeFiles(migratedTakeIO(owner), owner).remove?.(id) ?? Promise.resolve());
+        return;
+    }
     await tracked(removeShared(id));
 };
 export async function loadBeatTake(id: string): Promise<AudioTake | null> {
-    const owner = takeOwner, row = await tracked(loadShared(id));
-    return owner === takeOwner ? row : null;
+    const owner = takeOwner, epoch = takeOwnerEpoch, row = await tracked(loadShared(id));
+    return owner === takeOwner && epoch === takeOwnerEpoch ? row : null;
 }
 /** Account deletion only: nothing may be writing when the folder goes. */
 export async function eraseBeatTakes(owner: string) {

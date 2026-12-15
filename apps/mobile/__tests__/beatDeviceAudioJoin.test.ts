@@ -1,4 +1,11 @@
 import { pickDeviceAudio } from '../src/lib/beatNative/deviceAudioImport';
+import {
+    IMPORT_MAX_FRAMES,
+    isSynthesizedEmptyWindow,
+    planTrackBounds,
+    resolveStructuralOrigin,
+    validateTimingSegments,
+} from '../src/lib/beatNative/deviceAudioTiming';
 
 // The real media client checks every piece here, with a stand-in for the phone's reader behind it. The stand-in has the
 // edges that were measured with the real reader: at 44.1 kHz a piece starts with 52 silent samples and misses 51 at its
@@ -188,42 +195,152 @@ describe('sound that does not start with the file keeps its pause', () => {
     });
 
     test('silence that is really in the file stays, however long', async () => {
-        // The reader gives this silence as ordinary buffers of zeros.
-        reader(60, none, TONE, frame => frame < 40 * RATE);
-        expect(await pickDeviceAudio(song)).toMatchObject({ cut: false, asset: { durationSec: 60 } });
+        // Real encoded audio delivers multiple sample buffers of zeros from t=0.
+        const BUFFER = 8192;
+        const { decodePcm } = reader(60, none);
+        decodePcm.mockImplementation(async (_account, _project, _owner, _token, raw) => {
+            const request = raw as { fromSeconds: number; toSeconds: number };
+            const fromFrame = Math.round(request.fromSeconds * RATE);
+            const toFrame = Math.round(request.toSeconds * RATE);
+            const frames = toFrame - fromFrame;
+            const samples = new Float32Array(frames);
+            for (let frame = 0; frame < frames; frame++) {
+                const abs = fromFrame + frame;
+                samples[frame] = abs < 40 * RATE ? 0 : at(TONE, abs);
+            }
+            const segments = [];
+            for (let offset = 0; offset < frames; offset += BUFFER) {
+                const count = Math.min(BUFFER, frames - offset);
+                segments.push({ offsetFrames: offset, timestampUs: Math.round((fromFrame + offset) / RATE * 1e6), frames: count });
+            }
+            const artifactId = `enc-${fromFrame}`, uri = `file:///cache/${artifactId}.f32`;
+            mockDisk.set(uri, new Uint8Array(samples.buffer));
+            return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+        });
+        expect(await pickDeviceAudio(song)).toMatchObject({ cut: false, skippedLead: false, asset: { durationSec: 60 } });
         expect(worst(mockRows[0].samples, TONE, frame => frame < 40 * RATE)).toBeLessThan(0.002);
     });
 });
 
-describe('the first 10 minutes decide', () => {
-    test.each([['empty', false], ['zeros', true]])('sound just before 10 minutes keeps its place (%s in front)', async (_name, zeros) => {
+describe('structural timing rules at the 600s boundary (no loudness-threshold stripping)', () => {
+    const encodedSilenceReader = (totalSeconds: number, soundStartSeconds: number, loop = TONE) => {
+        const BUFFER = 8192;
+        const { decodePcm } = reader(totalSeconds, none);
+        let pieces = 0;
+        decodePcm.mockImplementation(async (_account, _project, _owner, _token, raw) => {
+            const request = raw as { fromSeconds: number; toSeconds: number };
+            const fromFrame = Math.round(request.fromSeconds * RATE);
+            const toFrame = Math.round(request.toSeconds * RATE);
+            const frames = toFrame - fromFrame;
+            const samples = new Float32Array(frames);
+            const soundStartFrame = Math.round(soundStartSeconds * RATE);
+            for (let frame = 0; frame < frames; frame++) {
+                const abs = fromFrame + frame;
+                samples[frame] = abs < soundStartFrame ? 0 : at(loop, abs);
+            }
+            const segments = [];
+            for (let offset = 0; offset < frames; offset += BUFFER) {
+                const count = Math.min(BUFFER, frames - offset);
+                segments.push({ offsetFrames: offset, timestampUs: Math.round((fromFrame + offset) / RATE * 1e6), frames: count });
+            }
+            const artifactId = `enc-${++pieces}`, uri = `file:///cache/${artifactId}.f32`;
+            mockDisk.set(uri, new Uint8Array(samples.buffer));
+            return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+        });
+        return { decodePcm };
+    };
+
+    test.each([['structural empty lead', false], ['encoded zeros', true]])('sound at 599s preserves time zero and reports cut only (%s)', async (_name, encoded) => {
         const spans: [number, number][] = [[599, 630]];
-        if (zeros) reader(630, none, TONE, frame => frame < 599 * RATE); else timedReader(spans, { start: 0, length: 630 }, 630);
-        expect(await pickDeviceAudio(song)).toMatchObject({ cut: true, asset: { durationSec: 600 } });
+        if (encoded) encodedSilenceReader(630, 599); else timedReader(spans, { start: 0, length: 630 }, 630);
+        expect(await pickDeviceAudio(song)).toMatchObject({ cut: true, skippedLead: false, asset: { durationSec: 600 } });
         expect(follows(mockRows[0].samples, 0, spans)).toBeLessThan(0.002);
     });
 
-    test.each([['empty', false], ['zeros', true]])('nothing before 10 minutes: the take starts at the sound (%s in front)', async (_name, zeros) => {
-        const spans: [number, number][] = [[600.5, 630]];
-        if (zeros) reader(630, none, TONE, frame => frame < 600.5 * RATE); else timedReader(spans, { start: 0, length: 630 }, 630);
+    test.each([
+        ['structural track start at exact 600s', { start: 600, length: 20 }, [[600, 620]] as [number, number][], 620, 600, 20, false],
+        ['empty edit lead ending at 600.5s', { start: 0, length: 630 }, [[600.5, 630]] as [number, number][], 630, 600.5, 29.5, false],
+        ['structural 1-hour empty track start (3600s)', { start: 3600, length: 20 }, [[3600, 3620]] as [number, number][], 3620, 3600, 20, false],
+        ['1-hour empty edit lead inside 0-based track (3600s)', { start: 0, length: 3620 }, [[3600, 3620]] as [number, number][], 3620, 3600, 20, false],
+        ['structural 1-hour lead + 620s audio reports both skippedLead and cut', { start: 3600, length: 620 }, [[3600, 4220]] as [number, number][], 4220, 3600, 600, true],
+    ])('%s', async (_name, info, spans, fileSeconds, expectedOrigin, expectedDuration, expectedCut) => {
+        const { decodePcm } = timedReader(spans, info, fileSeconds);
         const result = await pickDeviceAudio(song);
-        expect(result?.cut).toBe(false);
-        // The tone passes zero, so its first sample that can be heard is the next one or the one after that.
-        const start = 630 - result!.asset.durationSec;
-        expect(start - 600.5).toBeGreaterThanOrEqual(0); expect(start - 600.5).toBeLessThan(0.001);
-        expect(follows(mockRows[0].samples, start, spans)).toBeLessThan(0.002);
-        expect(Math.abs(mockRows[0].samples[0])).toBeGreaterThan(1e-4);
+        expect(result).toMatchObject({ skippedLead: true, cut: expectedCut, asset: { durationSec: expectedDuration } });
+        expect(follows(mockRows[0].samples, expectedOrigin, spans)).toBeLessThan(0.002);
+        // When the track metadata itself declares audioStartUs >= 600s, never scan empty lead before it.
+        if (info.start >= 600) {
+            expect((decodePcm.mock.calls[0][4] as { fromSeconds: number }).fromSeconds).toBe(info.start);
+        }
+    });
+
+    test('intentional encoded silence past 600s is NEVER stripped by amplitude threshold or saved empty', async () => {
+        encodedSilenceReader(630, 600.5);
+        await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_invalid');
+        expect(mockRows).toHaveLength(0);
+    });
+
+    test('quiet fade-in below old 1e-4 threshold is preserved at 0s and when rebased at 600s', async () => {
+        // Peak 5e-5 (~ -86 dB), strictly below the retired 1e-4 amplitude threshold.
+        const quietFade = loopOf(frame => 5e-5 * Math.sin(frame * 2 * Math.PI * 441 / RATE));
+        timedReader([[0, 10]], { start: 0, length: 10 }, 10, quietFade);
+        const fromZero = await pickDeviceAudio(song);
+        expect(fromZero).toMatchObject({ skippedLead: false, cut: false, asset: { durationSec: 10 } });
+        expect(follows(mockRows[0].samples, 0, [[0, 10]], quietFade)).toBeLessThan(1e-6);
+
+        mockRows.length = 0;
+        timedReader([[600, 620]], { start: 600, length: 20 }, 620, quietFade);
+        const rebased = await pickDeviceAudio(song);
+        expect(rebased).toMatchObject({ skippedLead: true, cut: false, asset: { durationSec: 20 } });
+        expect(mockRows[0].samples).toHaveLength(20 * RATE);
+        expect(follows(mockRows[0].samples, 600, [[600, 620]], quietFade)).toBeLessThan(1e-6);
+    });
+
+    test('exact ±1 frame boundary and pure structural timing helpers', () => {
+        expect(resolveStructuralOrigin(IMPORT_MAX_FRAMES - 1, IMPORT_MAX_FRAMES + 48_000)).toEqual({
+            originFrame: 0,
+            windowEndFrame: IMPORT_MAX_FRAMES,
+            totalFrames: IMPORT_MAX_FRAMES,
+            skippedLead: false,
+            cut: true,
+        });
+        expect(resolveStructuralOrigin(IMPORT_MAX_FRAMES, IMPORT_MAX_FRAMES + 20 * RATE)).toEqual({
+            originFrame: IMPORT_MAX_FRAMES,
+            windowEndFrame: IMPORT_MAX_FRAMES + 20 * RATE,
+            totalFrames: 20 * RATE,
+            skippedLead: true,
+            cut: false,
+        });
+        expect(planTrackBounds({ durationUs: 25_000_000, audioStartUs: 5_000_000, audioDurationUs: 20_000_000 })).toEqual({
+            trackStartFrame: 5 * RATE,
+            fileEndFrame: 25 * RATE,
+        });
+        expect(planTrackBounds({ durationUs: 0 })).toBeNull();
+        expect(validateTimingSegments([{ offsetFrames: 0, timestampUs: 0, frames: 100 }], 100)).toBe(true);
+        expect(validateTimingSegments([{ offsetFrames: 5, timestampUs: 0, frames: 95 }], 100)).toBe(false);
+        expect(validateTimingSegments(undefined, 100)).toBe(false);
+        const zeros = new Float32Array(RATE);
+        expect(isSynthesizedEmptyWindow(zeros, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, RATE)).toBe(true);
+        // Multi-buffer encoded silence is never treated as a synthesized empty window.
+        expect(isSynthesizedEmptyWindow(zeros, [
+            { offsetFrames: 0, timestampUs: 0, frames: RATE / 2 },
+            { offsetFrames: RATE / 2, timestampUs: 500_000, frames: RATE / 2 },
+        ], 0, 1, RATE)).toBe(false);
+        // A quiet non-zero sample is never treated as a synthesized empty window.
+        const quiet = new Float32Array(RATE); quiet[100] = 1e-6;
+        expect(isSynthesizedEmptyWindow(quiet, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, RATE)).toBe(false);
     });
 });
 
 describe('a gap in the sound keeps its place and length', () => {
     test.each<[string, [number, number][], number]>([
         ['inside a piece', [[0, 6], [9, 20]], 20],
+        ['discontinuous after late track start (5s start, gap 8..12s, ends 25s)', [[5, 8], [12, 25]], 25],
         ['inside a later piece', [[0, 33], [35, 65]], 65],
         ['where two pieces meet', [[0, 28.4], [28.7, 65]], 65],
         ['longer than a piece', [[0, 10], [75, 90]], 90],
     ])('%s', async (_name, spans, length) => {
-        timedReader(spans, { start: 0, length }, length);
+        timedReader(spans, { start: spans[0][0], length: length - spans[0][0] }, length);
         await pickDeviceAudio(song);
         expect(mockRows[0].samples).toHaveLength(length * RATE);
         expect(follows(mockRows[0].samples, 0, spans)).toBeLessThan(0.002);

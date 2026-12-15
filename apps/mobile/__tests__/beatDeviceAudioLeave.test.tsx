@@ -16,17 +16,33 @@ jest.mock('../src/components/beats/ai/BeatAiPanel', () => ({ BeatAiPanel: () => 
 jest.mock('../src/components/beats/BeatExportSheet', () => ({ BeatExportSheet: () => null }));
 jest.mock('../src/lib/beatNative/useLocalBeatLifecycle', () => ({ useLocalBeatLifecycle: () => {} }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {}, generation: 0, beginSessionTask: () => ({}) }) }));
+let mockAuthGeneration = 0;
+jest.mock('../src/auth/AuthProvider', () => ({
+    useAuth: () => ({
+        api: {},
+        generation: mockAuthGeneration,
+        sessionGeneration: () => mockAuthGeneration,
+        beginSessionTask: () => {
+            const gen = mockAuthGeneration;
+            return { gen, user: null, current: () => mockAuthGeneration === gen };
+        },
+    }),
+}));
 jest.mock('../src/lib/beatNative/audio', () => ({ createBeatAudio: () => ({ stop: () => {}, close: async () => {} }) }));
 let mockId = '';
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: { children: unknown }) => children, useLocalSearchParams: () => ({ id: mockId }) }));
 let mockFinish: (value: unknown) => void, mockFail: (error: Error) => void;
+const mockPickSession: unknown[] = [];
 jest.mock('../src/lib/beatNative/deviceAudioImport', () => ({
-    pickDeviceAudio: () => new Promise((resolve, reject) => { mockFinish = resolve; mockFail = reject; }),
+    pickDeviceAudio: (_beatId: string, session?: unknown) => {
+        mockPickSession.push(session);
+        return new Promise((resolve, reject) => { mockFinish = resolve; mockFail = reject; });
+    },
 }));
-const mockRemove = jest.fn(async (_id: string) => undefined);
+const mockRemove = jest.fn(async (_id: string, _beatId?: string, _song?: unknown, _owner?: string | null) => undefined);
 jest.mock('../src/lib/beatNative/takeShared', () => ({
-    ...jest.requireActual('../src/lib/beatNative/takeShared'), removeUnusedTake: (id: string) => mockRemove(id),
+    ...jest.requireActual('../src/lib/beatNative/takeShared'),
+    removeUnusedTake: (id: string, beatId: string, song: unknown, owner?: string | null) => mockRemove(id, beatId, song, owner),
 }));
 
 let root: Root, alert: jest.SpyInstance;
@@ -48,13 +64,13 @@ const edit = (operation: Edit) => act(async () => { expect(putBeat(operation(son
 const row = (id: string, label: string) => ({ id, beatId: mockId, label, sampleRate: 48000, samples: new Float32Array(48000), length: 48000, createdAt: 1, state: 'committed' as const });
 const asset = takeAsset(row('33333333-3333-4333-8333-333333333333', 'My song'));
 const newerPart = takeAsset(row('44444444-4444-4444-8444-444444444444', 'Newer part'));
-const end = (extra = {}) => act(async () => { mockFinish({ takeId: asset.ref, asset, cut: false, ...extra }); });
+const end = (extra = {}) => act(async () => { mockFinish({ takeId: asset.ref, asset, cut: false, skippedLead: false, owner: 'test-owner', ...extra }); });
 const faster: Edit = doc => setTempo(doc, 99);
 
 beforeAll(() => beatStore.setOwner('test-owner'));
 beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    jest.useFakeTimers(); mockRemove.mockClear(); setLocaleFromDevice(['en']); resetBeats(); root = createRoot();
+    jest.useFakeTimers(); mockAuthGeneration = 0; mockPickSession.length = 0; mockRemove.mockClear(); setLocaleFromDevice(['en']); beatStore.setOwner('test-owner'); resetBeats(); root = createRoot();
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); resetBeats(); jest.useRealTimers(); });
@@ -107,13 +123,13 @@ test('a part placed on the chosen track meanwhile is not cut away', async () => 
 });
 
 const refusedWith = (reason: string) => {
-    expect(sounds()).toHaveLength(0); expect(mockRemove).toHaveBeenCalledWith(asset.ref);
+    expect(sounds()).toHaveLength(0); expect(mockRemove).toHaveBeenCalledWith(asset.ref, mockId, expect.anything(), 'test-owner');
     expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason }));
 };
 
 test('a song deleted meanwhile does not come back', async () => {
     await open(); await startImport(); await leave(); dropBeat(mockId); await end();
-    expect(getBeat(mockId)).toBeUndefined(); expect(mockRemove).toHaveBeenCalledWith(asset.ref);
+    expect(getBeat(mockId)).toBeUndefined(); expect(mockRemove).toHaveBeenCalledWith(asset.ref, mockId, undefined, 'test-owner');
     expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason: t('beat.missing') }));
 });
 
@@ -236,9 +252,73 @@ test('the person leaves and the song has all its tracks by then: nothing changes
     const before = song(); await end();
     expect(before.tracks).toHaveLength(MAX_TRACKS);
     expect(song()).toBe(before);
-    expect(mockRemove).toHaveBeenCalledWith(asset.ref);
+    expect(mockRemove).toHaveBeenCalledWith(asset.ref, mockId, before, 'test-owner');
     expect(alert).toHaveBeenCalledTimes(1);
     const reason = tryOp(before, doc => addSound(doc, asset)).refused!;
     expect(reason).toBeTruthy();
     expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.refused', { reason }));
+});
+
+test('origin session is captured before picker and A -> B -> A switch never commits, cleans only origin owner, and notifies once without filenames', async () => {
+    await open();
+    const before = song();
+    await startImport();
+    expect(mockPickSession).toHaveLength(1);
+    const session = mockPickSession[0] as { owner: string; isCurrent: () => boolean; signal: AbortSignal };
+    expect(session.owner).toBe('test-owner');
+    expect(session.isCurrent()).toBe(true);
+
+    // Account switches A -> B -> A while import is running.
+    await act(async () => {
+        mockAuthGeneration = 1;
+        beatStore.setOwner('account-b');
+        mockAuthGeneration = 2;
+        beatStore.setOwner('test-owner');
+        expect(beatStore.addBeatFromDocument(before, 'test-owner')).toBe(true);
+    });
+    expect(session.isCurrent()).toBe(false);
+
+    await end();
+    expect(sounds()).toHaveLength(0);
+    expect(mockRemove).toHaveBeenCalledWith(asset.ref, mockId, undefined, 'test-owner');
+    expect(visible()).toContain(t('beat.track.deviceAccountChanged'));
+    expect(visible()).not.toContain(asset.name);
+    expect(alert).not.toHaveBeenCalled();
+});
+
+test('account switch takes priority over stale decode errors without showing filenames or stale error alerts', async () => {
+    await open();
+    await startImport();
+    await leave();
+    await act(async () => {
+        mockAuthGeneration = 1;
+        beatStore.setOwner('account-b');
+    });
+    await act(async () => { mockFail(new Error('device_audio_invalid')); });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(t('beat.track.device'), t('beat.track.deviceAccountChanged'));
+});
+
+test('skipped-lead and cut-tail notices are distinct and localized across all 11 languages', async () => {
+    await open(); await startImport(); await end({ skippedLead: true, cut: false });
+    expect(visible()).toContain(t('beat.track.deviceSkippedLead', { name: 'My song' }));
+    expect(visible()).not.toContain('Only the first 10 minutes were added.');
+    expect(visible()).not.toContain(t('beat.track.deviceCutTail'));
+
+    await startImport(); await end({ skippedLead: true, cut: true });
+    expect(visible()).toContain(t('beat.track.deviceSkippedLead', { name: 'My song' }));
+    expect(visible()).toContain(t('beat.track.deviceCutTail'));
+
+    const locales = ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'];
+    for (const locale of locales) {
+        setLocaleFromDevice([locale]);
+        const skipped = t('beat.track.deviceSkippedLead', { name: 'Demo' });
+        const cutTail = t('beat.track.deviceCutTail');
+        const cut = t('beat.track.deviceCut', { name: 'Demo' });
+        expect(skipped).not.toBe('beat.track.deviceSkippedLead');
+        expect(skipped).toContain('Demo');
+        expect(cutTail).not.toBe('beat.track.deviceCutTail');
+        expect(skipped).not.toBe(cut);
+        expect(cutTail).not.toBe(cut);
+    }
 });

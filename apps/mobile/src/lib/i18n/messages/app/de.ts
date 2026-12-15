@@ -7345,6 +7345,8 @@ export default {
     "beat.track.deviceInvalid": "Diese Audiodatei konnte nicht gelesen werden. Wähle eine MP3-, WAV-, M4A- oder AAC-Datei.",
     "beat.track.deviceStorage": "Dieser Ton konnte nicht auf deinem Telefon gespeichert werden. Gib Speicherplatz frei oder wähle eine kleinere Datei und versuche es erneut.",
     "beat.track.deviceCut": "{name} ist länger als 10 Minuten. Nur die ersten 10 Minuten wurden hinzugefügt.",
+    "beat.track.deviceSkippedLead": "{name} enthielt in den ersten 10 Minuten kein Audio, daher begann der Import dort, wo das Audio startet.",
+    "beat.track.deviceCutTail": "Ab diesem Punkt wurden nur die ersten 10 Minuten Audio hinzugefügt.",
     "beat.track.deviceReplaced": "{name} hat einen anderen Teil ersetzt. Mit „Rückgängig“ holst du diesen Teil zurück.",
     "beat.track.deviceUnavailable": "Der Import von Audiodateien ist auf diesem Gerät nicht verfügbar.",
     "beat.track.deviceAccountChanged": "Das Konto hat sich während des Imports geändert. Wähle die Audiodatei erneut aus.",

@@ -9,8 +9,15 @@ const IMPORT_FILE = /^beat-import-[\da-f-]{36}\.(mp3|wav|m4a|mp4|aac)$/;
 
 const mockDisk = new Map<string, Uint8Array>();
 const mockRows: { label: string; length: number; beatId: string; samples: Float32Array }[] = [];
+const mockRemoved: { id: string; beatId: string; owner?: string | null }[] = [];
+const mockUserListeners = new Set<(user?: string | null) => void>();
 let mockOwner: string | null = owner;
+const switchMockOwner = (next: string | null) => {
+    mockOwner = next;
+    mockUserListeners.forEach(listener => listener(next));
+};
 let mockPicked: unknown;
+let mockPickerSpy: jest.Mock;
 let mockMoveFails = false, mockSaveFails = false;
 let mockMedia: Record<string, jest.Mock>;
 
@@ -19,12 +26,23 @@ const mockUriOf = (parts: unknown[]) => parts.map((part, index) => {
     return index ? value.replace(/^\/+|\/+$/g, '') : value.replace(/\/+$/g, '');
 }).join('/');
 
-jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner }));
+jest.mock('../src/lib/appCache', () => ({
+    getCacheUser: () => mockOwner,
+    subscribeCacheUser: (listener: (user?: string | null) => void) => {
+        mockUserListeners.add(listener);
+        return () => { mockUserListeners.delete(listener); };
+    },
+}));
 const mockTypes: string[][] = [];
-jest.mock('expo-document-picker', () => ({ getDocumentAsync: async (options: { type: string[] }) => { mockTypes.push(options.type); return mockPicked; } }));
+jest.mock('expo-document-picker', () => ({
+    getDocumentAsync: (options: { type: string[] }) => mockPickerSpy(options),
+}));
 jest.mock('../src/lib/editorMedia', () => ({ createEditorMediaClient: () => mockMedia }));
 jest.mock('../src/lib/beatNative/takeShared', () => ({
     putBeatTake: async (row: never, check: () => void) => { check(); if (mockSaveFails) throw new Error('take_storage_full'); mockRows.push(row); return row; },
+    removeUnusedTake: async (id: string, beatId: string, _song: unknown, takeOwner?: string | null) => {
+        mockRemoved.push({ id, beatId, owner: takeOwner });
+    },
     takeAsset: (row: { id: string; label: string; length: number; sampleRate: number }) => ({
         source: 'take', ref: row.id, name: row.label, durationSec: row.length / row.sampleRate,
     }),
@@ -75,7 +93,15 @@ function reader(seconds: number) {
             const frames = Math.round((request.toSeconds - request.fromSeconds) * RATE), part = ++count;
             const uri = `${folder}/vx-pcm-${part}/audio.f32le`;
             mockDisk.set(uri, new Uint8Array(new Float32Array(frames).fill(part / 10).buffer));
-            return { ok: true, value: { uri, frames, artifactId: `vx-pcm-${part}` } };
+            return {
+                ok: true,
+                value: {
+                    uri,
+                    frames,
+                    artifactId: `vx-pcm-${part}`,
+                    segments: [{ offsetFrames: 0, timestampUs: Math.round(request.fromSeconds * 1e6), frames }],
+                },
+            };
         }),
         release: jest.fn(async (_song: string, id: string) => { mockDisk.delete(`${folder}/${id}/audio.f32le`); }),
         close: jest.fn(),
@@ -88,8 +114,10 @@ const pick = (name: string, mimeType?: string) => {
 const files = () => [...mockDisk.keys()];
 
 beforeEach(() => {
-    mockDisk.clear(); mockRows.length = seen.length = ranges.length = 0;
+    mockDisk.clear(); mockRows.length = mockRemoved.length = seen.length = ranges.length = 0;
+    mockUserListeners.clear();
     mockMoveFails = mockSaveFails = false; mockOwner = owner; mockMedia = reader(1); pick('Morning tone.wav', 'audio/wav');
+    mockPickerSpy = jest.fn(async (options: { type: string[] }) => { mockTypes.push(options.type); return mockPicked; });
 });
 
 test.each([['Morning tone.mp3', 'audio/mpeg', 'mp3'], ['Morning tone.wav', 'audio/wav', 'wav'], ['Morning tone.M4A', 'audio/mp4', 'm4a']])(
@@ -189,9 +217,79 @@ describe('the copy is removed', () => {
         await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_unavailable'); onlyOthers();
     });
 
-    test('when nobody is signed in', async () => {
+    test('when nobody is signed in before picking, the picker is never opened', async () => {
+        mockDisk.delete(pickedUri);
         mockOwner = null;
-        await expect(pickDeviceAudio(song)).rejects.toThrow('account_required'); onlyOthers();
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_required');
+        expect(mockPickerSpy).not.toHaveBeenCalled();
+        onlyOthers();
+    });
+
+    test('when signing out while the picker is open, the picked copy is removed', async () => {
+        mockPickerSpy.mockImplementationOnce(async (options: { type: string[] }) => {
+            mockTypes.push(options.type);
+            switchMockOwner(null);
+            return mockPicked;
+        });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');
+        expect(mockMedia.setOwner).not.toHaveBeenCalled();
+        expect(mockRows).toHaveLength(0);
+        onlyOthers();
+    });
+
+    test('A -> B -> A account switch during picker rejects without saving or leaking temp files', async () => {
+        mockPickerSpy.mockImplementationOnce(async (options: { type: string[] }) => {
+            mockTypes.push(options.type);
+            switchMockOwner('other-account');
+            switchMockOwner(owner);
+            return mockPicked;
+        });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');
+        expect(mockMedia.setOwner).not.toHaveBeenCalled();
+        expect(mockRows).toHaveLength(0);
+        onlyOthers();
+    });
+
+    test('A -> B -> A account switch during decode rejects even though account A is active again', async () => {
+        const decode = mockMedia.decodePcm;
+        mockMedia.decodePcm = jest.fn(async (...args) => {
+            const value = await decode(...args);
+            switchMockOwner('other-account');
+            switchMockOwner(owner);
+            return value;
+        });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');
+        expect(mockRows).toHaveLength(0);
+        onlyOthers();
+    });
+
+    test('account switch right after save triggers owner-bound cleanup and rejects', async () => {
+        const takeSharedMock = jest.requireMock('../src/lib/beatNative/takeShared') as { putBeatTake: (row: never, check: () => void) => Promise<unknown> };
+        const originalPut = takeSharedMock.putBeatTake;
+        takeSharedMock.putBeatTake = async (row: never, check: () => void) => {
+            const saved = await originalPut(row, check);
+            switchMockOwner('other-account');
+            return saved;
+        };
+        try {
+            await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');
+            expect(mockRemoved).toHaveLength(1);
+            expect(mockRemoved[0]).toMatchObject({ beatId: song, owner });
+            onlyOthers();
+        } finally {
+            takeSharedMock.putBeatTake = originalPut;
+        }
+    });
+
+    test('missing or malformed timing segments are rejected instead of assuming timing', async () => {
+        const decode = mockMedia.decodePcm;
+        mockMedia.decodePcm = jest.fn(async (...args) => {
+            const result = await decode(...args);
+            return { ...result, value: { ...result.value, segments: undefined } };
+        });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_invalid');
+        expect(mockRows).toHaveLength(0);
+        onlyOthers();
     });
 
     test('at the next import, when the last one was stopped halfway', async () => {
@@ -218,7 +316,30 @@ describe('no room on the phone is not the fault of the file', () => {
 test.each([[600, false], [601, true]])('a %s second file: cut is %s', async (seconds, cut) => {
     mockMedia = reader(seconds);
     const result = await pickDeviceAudio(song);
-    expect(result).toMatchObject({ cut, asset: { durationSec: 600 } });
+    expect(result).toMatchObject({ cut, skippedLead: false, owner, asset: { durationSec: 600 } });
+});
+
+test('a structural track start at 3600s reports skippedLead without cut', async () => {
+    mockMedia = reader(20);
+    mockMedia.inspect = jest.fn(async (_song: string, uri: string) => ({
+        ok: true,
+        value: { hasAudio: true, durationUs: 3620 * 1e6, audioStartUs: 3600 * 1e6, audioDurationUs: 20 * 1e6 },
+    }));
+    const result = await pickDeviceAudio(song);
+    expect(ranges).toEqual([[3600, 3620]]);
+    expect(result).toMatchObject({ skippedLead: true, cut: false, owner, asset: { durationSec: 20 } });
+});
+
+test('a structural track start at 3600s with 620s audio reports both skippedLead and cut', async () => {
+    mockMedia = reader(620);
+    mockMedia.inspect = jest.fn(async () => ({
+        ok: true,
+        value: { hasAudio: true, durationUs: 4220 * 1e6, audioStartUs: 3600 * 1e6, audioDurationUs: 620 * 1e6 },
+    }));
+    const result = await pickDeviceAudio(song);
+    expect(ranges[0]).toEqual([3600, 3629]);
+    expect(ranges.at(-1)?.[1]).toBe(4200);
+    expect(result).toMatchObject({ skippedLead: true, cut: true, owner, asset: { durationSec: 600 } });
 });
 
 test.each(['constructor', 'toString', '__proto__'])('the file type %s is only an unknown type', async type => {
