@@ -10,6 +10,7 @@ export function createFrameStore(initial = 0, keepBoth = false) {
         // A stationary sample supersedes any time accrued during a media stall.
         anchor: null as null | { id: string; frame: number; fractionMs: number },
         finishedJoin: null as null | ((id: string) => boolean),
+        pauseVerified: null as null | ((id: string) => void),
         keepBoth, live: true, held: false, players,
         retire() {
             comparison.live = false;

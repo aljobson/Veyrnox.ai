@@ -36,6 +36,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const [failure, setFailure] = useState('');
     const [joining,setJoining] = useState(false);
     const [ready, setReady] = useState(false);
+    const [pauseVerified, setPauseVerified] = useState(false);
     const insets = useOptionalSafeAreaInsets();
     const { short, id } = version;
     const timeline = short ? shorter : both;
@@ -59,6 +60,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         freezeClock.current?.();
         remainder.current = 0;
         setJoining(false);
+        setPauseVerified(false);
         guard.expected = (next ? shorter : both).video.find(c => c.start === 0)?.id;
         guard.proof = undefined;
         guard.ready = false;
@@ -97,7 +99,10 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             guard.replay = false;
             setPlaying(true);
         }
-        if (value) setJoining(false);
+        if (value) {
+            setJoining(false);
+            setPauseVerified(false);
+        }
         guard.ready = value;
         setReady(value);
     }, [id]);
@@ -106,6 +111,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         if (!guard.live || guard.id !== id || guard.failed) return;
         guard.replay = false;
         setJoining(false);
+        setPauseVerified(false);
         guard.failed = !short;
         store.comparison.retire();
         setRetired(!short);
@@ -117,34 +123,46 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         if (short) select(false);
     }, [id, readiness, select, short, store]);
     useAnnouncement(failure, { everywhere: true });
-    // One deadline per selection or join, including missing media and missing first frames.
+    // One deadline per selection or active join, including missing media and missing first frames.
     const [cut, setCut] = useState(0);
-    const checking = store.comparison.held && !ready && !retired;
+    const pausedHold = !playing && store.comparison.held;
+    const checking = store.comparison.held && !ready && !pauseVerified && !retired;
     const noticeId = id + '/' + cut;
-    const delayed = slow === noticeId && !ready && !retired && !checking && !blocked;
+    const delayed = slow === noticeId && !ready && !retired && !checking && !blocked && !pausedHold;
     const loading = delayed ? t('bestCut.stillLoading') : t('editor.loadingmediapreview');
     useAnnouncement(delayed && !failure ? loading : null, { everywhere: true, eventKey: noticeId });
     const reason = blocked ? t('bestCut.holdLimit') : !playable ? t('bestCut.tiny') : checking ? t('bestCut.checkPosition') :
-        failure || (!ready ? loading : undefined);
+        failure || (!ready && !pausedHold ? loading : undefined);
+    useLayoutEffect(() => {
+        const guard = current.current;
+        guard.store.comparison.pauseVerified = clipId => {
+            if (!guard.live || guard.id !== id || guard.failed || !guard.store.comparison.live ||
+                !guard.store.comparison.held || clipId !== guard.expected) return;
+            setPauseVerified(true);
+        };
+        return () => { guard.store.comparison.pauseVerified = null; };
+    }, [store, id]);
     useEffect(() => {
         setSlow(null);
-        if (ready || retired || blocked) return;
+        if (ready || retired || blocked || pausedHold) return;
         const notice = setTimeout(() => {
             const guard = current.current;
             if (guard.live && guard.id === id && !guard.ready && store.comparison.live && !store.comparison.held)
                 setSlow(noticeId);
         }, 1500);
         const timer = setTimeout(() => {
-            if (current.current.id === id && !current.current.ready && store.comparison.live) fail();
+            const guard = current.current;
+            if (guard.live && guard.id === id && !guard.ready && store.comparison.live && !store.comparison.held) fail();
         }, 3000);
         return () => { clearTimeout(notice); clearTimeout(timer); };
-    }, [ready, retired, id, noticeId, store, fail, blocked]);
+    }, [ready, retired, id, noticeId, store, fail, blocked, pausedHold]);
     const advance = useCallback((boundary: number) => {
         if (!current.current.live || !store.comparison.live || store.comparison.held || id !== current.current.id) return;
         const guard = current.current;
         freezeClock.current?.();
         remainder.current = 0;
         guard.store.comparison.anchor = null;
+        setPauseVerified(false);
         if (boundary >= framesIn(timeline)) { select(short, false, true); return; }
         const incoming = timeline.video.find(clip => clip.start === boundary);
         if (!incoming) { fail(); return; }
@@ -236,10 +254,12 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
                 if (playing) {
                     freezeClock.current?.();
                     const still = !short && ready && timeline.video.some(clip => clip.id === current.current.expected && clip.len <= 3);
+                    setPauseVerified(false);
                     if (!still) readiness(false);
                     store.comparison.pause();
                 } else {
                     if (!store.comparison.valid()) return;
+                    setPauseVerified(false);
                     store.comparison.held = false;
                 }
                 setPlaying(!playing);

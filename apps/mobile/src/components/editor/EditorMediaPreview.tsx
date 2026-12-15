@@ -246,13 +246,14 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         };
         const gain = editorClipGain(clip, clip.start);
         const outputEnabled = () => !player.muted && player.volume > 0;
-        const startPlayback = (expected = target) => {
+        const startPlayback = (expected = target, limit?: number) => {
             // On iOS even assigning the current positive rate starts AVPlayer.
             // Only promote a visible player, with playback requested and its seek proven.
             if (!permitted()) return;
             const position = player.currentTime;
             if (!Number.isFinite(position) || position < target - .004 || position >= end ||
-                Math.abs(position - expected) > .004) throw Error('Unverified comparison position');
+                Math.abs(position - expected) > .004 ||
+                (limit !== undefined && position > limit)) throw Error('Unverified comparison position');
             player.volume = gain;
             if (!permitted()) return;
             player.muted = false;
@@ -316,7 +317,11 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 reject();
                 return;
             }
-            if (!started) { silence(); return; }
+            if (!started) {
+                silence();
+                if (session.held && !complete && valid()) session.pauseVerified?.(clip.id);
+                return;
+            }
             checking = true;
             clearInterval(boundary);
             clearInterval(timer);
@@ -368,7 +373,9 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 if (pausedAt !== undefined) {
                     if (!valid()) return;
                     if (complete && run && status === 'readyToPlay') {
-                        startPlayback(pausedAt);
+                        const resumeAt = pausedAt;
+                        const limit = pausedLimit;
+                        startPlayback(resumeAt, limit);
                         pausedAt = undefined;
                         pausedLimit = undefined;
                         started = true;
@@ -381,6 +388,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     deadline = 0;
                     started = false;
                     landed = false;
+                    if (session.held && owns() && !failed) session.pauseVerified?.(clip.id);
                     return;
                 }
                 if (clip.len <= 3) { reject(); return; }
@@ -396,10 +404,11 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         if (!Number.isFinite(pausedAt) || Math.abs(sample - pausedAt) > .004 ||
                             sample < target - .004 || sample >= end ||
                             (pausedLimit !== undefined && sample > pausedLimit)) { reject(); return; }
+                        const limit = pausedLimit;
+                        startPlayback(sample, limit);
                         pausedAt = undefined;
                         pausedLimit = undefined;
                         started = true;
-                        startPlayback(sample);
                         return;
                     }
                     if (!started) {
@@ -471,6 +480,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         return () => {
             active = false;
             session.players.delete(control);
+            if (session.anchor?.id === clip.id) session.anchor = null;
             clearInterval(timer);
             subscription.remove();
             if (comparison) stop();

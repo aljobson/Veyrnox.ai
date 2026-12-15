@@ -1,5 +1,9 @@
 import { BestCutResult } from '../src/components/editor/BestCutResult';
+import { useBestCutEditor } from '../src/components/editor/useBestCutEditor';
 jest.mock('../src/components/editor/EditorPlayback', () => ({ PlaybackPreview: () => null, PlaybackTransport: () => null }));
+jest.mock('../src/components/editor/useBestCutAvailability', () => ({ useBestCutAvailability: () => ({ quote: { credits: 1, max_seconds: 60, languages: ['en'] } }) }));
+let mockBestCutApply: ((value: any) => any) | undefined;
+jest.mock('../src/components/editor/BestCutSheet', () => ({ BestCutSheet: ({ onApply, onClose }: any) => { mockBestCutApply = (value: any) => { const res = onApply(value); if (res?.status === 'accepted') onClose(); return res; }; return null; } }));
 import type { ProjectDocument } from '../src/lib/editorBridge';
 import { nearLimit } from './fixtures/editorNearLimit';
 import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
@@ -552,4 +556,38 @@ test('a deliberate Save joining the background retry announces saving and its ou
     expect(spoken).toHaveBeenCalledWith(t('editor.saving'));
     await act(async()=>retry.reject(new ApiError(0,'network')));
     expect(spoken.mock.calls.filter(([text])=>text===session.sync.saveError)).toHaveLength(1);
+});
+
+test('BestCutResult Undo AI edit restores pre-edit timeline once and blocks with changedUndo after a later edit', async () => {
+    let bestCut!: ReturnType<typeof useBestCutEditor>;
+    function BestCutHarness() {
+        session = useFullEditorSession({ projectId: id, onOwnerChange: mockOwnerChange, onCopy: mockCopy });
+        bestCut = useBestCutEditor(session, id, false);
+        return <>{bestCut.sheet}{bestCut.result}</>;
+    }
+    const beforeTl = webSequenceV3();
+    const afterTl = { ...beforeTl, video: [beforeTl.video[0]] };
+    head = { revision: 4, document: { schema_version: 3, project_id: id, timeline: beforeTl } };
+    await act(async () => root.render(<BestCutHarness />));
+    await act(async () => bestCut.launch());
+    await act(async () => {
+        const res = mockBestCutApply!({ before: beforeTl, timeline: afterTl, uris: {}, plan: null });
+        expect(res.status).toBe('accepted');
+    });
+    expect(timelineOf(session.document?.timeline).video).toHaveLength(1);
+    const undoBtn = () => root.container.queryAll(n => n.props.accessibilityLabel === t('bestCut.undoEdit') && typeof n.props.onClick === 'function');
+    expect(undoBtn()).toHaveLength(1);
+    // Tap Undo AI edit -> restores pre-edit timeline and clears result card.
+    await act(async () => undoBtn()[0].props.onClick({ nativeEvent: {} }));
+    expect(timelineOf(session.document?.timeline).video).toEqual(beforeTl.video);
+    expect(undoBtn()).toHaveLength(0);
+    // Re-apply then make a later edit -> captured undo is invalidated and reports bestCut.changedUndo.
+    await act(async () => bestCut.launch());
+    await act(async () => { expect(mockBestCutApply!({ before: beforeTl, timeline: afterTl, uris: {}, plan: null }).status).toBe('accepted'); });
+    const capturedUndo = bestCut.result!.props.onUndo;
+    await edit('later manual edit');
+    expect(undoBtn()).toHaveLength(0);
+    await act(async () => capturedUndo());
+    expect(session.problem).toBe(t('bestCut.changedUndo'));
+    expect(session.document?.brief).toBe('later manual edit');
 });
