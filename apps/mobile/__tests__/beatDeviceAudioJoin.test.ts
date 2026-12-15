@@ -60,7 +60,10 @@ const silentPart = (frame: number) => frame > 20 * RATE && frame < 40 * RATE;
 function reader(seconds: number, edges: Edges, loop = TONE, quiet: (frame: number) => boolean = () => false) {
     let pieces = 0;
     const release = jest.fn(async (_account: string, _project: string, id: string) => { mockDisk.delete(`file:///cache/${id}.f32`); });
-    const decodePcm = jest.fn(async (_account: string, _project: string, _owner: string, _token: string, raw: unknown) => {
+    const decodePcm = jest.fn(async (_account: string, _project: string, _owner: string, _token: string, raw: unknown): Promise<{
+        ok: boolean; artifactId: string; uri: string; kind: string; size: number; sampleRate: number; channels: number; frames: number;
+        encoding: string; mixMode: string; synthesizedSilence?: boolean; segments: { offsetFrames: number; timestampUs: number; frames: number }[];
+    }> => {
         const request = raw as { fromSeconds: number; toSeconds: number };
         const late = pieces++ >= (seconds === 190 ? 1 : 3) ? edges.late : 0;
         const asked = Math.round(request.fromSeconds * RATE), start = Math.max(0, asked - edges.early);
@@ -70,7 +73,7 @@ function reader(seconds: number, edges: Edges, loop = TONE, quiet: (frame: numbe
         const artifactId = `pcm-${pieces}`, uri = `file:///cache/${artifactId}.f32`;
         mockDisk.set(uri, new Uint8Array(samples.buffer));
         return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved',
-            mixMode: 'web-average', segments: [{ offsetFrames: 0, timestampUs: Math.round(start / RATE * 1e6), frames }] };
+            mixMode: 'web-average', synthesizedSilence: false, segments: [{ offsetFrames: 0, timestampUs: Math.round(start / RATE * 1e6), frames }] };
     });
     const duration = { ok: true, duration: seconds, durationUs: seconds * 1e6, hasVideo: false, hasAudio: true, audioCodec: 'mp4a',
         audioStartUs: 0, audioDurationUs: seconds * 1e6, sampleRate: RATE, channels: 2, audioSampleRate: RATE, audioChannels: 2, size: 1000 };
@@ -155,7 +158,7 @@ function timedReader(spans: [number, number][], info: { start: number; length: n
         });
         const artifactId = `timed-${++pieces}`, uri = `file:///cache/${artifactId}.f32`;
         mockDisk.set(uri, new Uint8Array(samples.buffer));
-        return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+        return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', synthesizedSilence: empty, segments };
     });
     return { decodePcm };
 }
@@ -215,7 +218,7 @@ describe('sound that does not start with the file keeps its pause', () => {
             }
             const artifactId = `enc-${fromFrame}`, uri = `file:///cache/${artifactId}.f32`;
             mockDisk.set(uri, new Uint8Array(samples.buffer));
-            return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+            return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', synthesizedSilence: false, segments };
         });
         expect(await pickDeviceAudio(song)).toMatchObject({ cut: false, skippedLead: false, asset: { durationSec: 60 } });
         expect(worst(mockRows[0].samples, TONE, frame => frame < 40 * RATE)).toBeLessThan(0.002);
@@ -223,7 +226,7 @@ describe('sound that does not start with the file keeps its pause', () => {
 });
 
 describe('structural timing rules at the 600s boundary (no loudness-threshold stripping)', () => {
-    const encodedSilenceReader = (totalSeconds: number, soundStartSeconds: number, loop = TONE) => {
+    const encodedSilenceReader = (totalSeconds: number, soundStartSeconds: number, loop = TONE, options: { singleSegment?: boolean; synthesizedSilence?: boolean | undefined } = {}) => {
         const BUFFER = 8192;
         const { decodePcm } = reader(totalSeconds, none);
         let pieces = 0;
@@ -238,14 +241,22 @@ describe('structural timing rules at the 600s boundary (no loudness-threshold st
                 const abs = fromFrame + frame;
                 samples[frame] = abs < soundStartFrame ? 0 : at(loop, abs);
             }
-            const segments = [];
-            for (let offset = 0; offset < frames; offset += BUFFER) {
-                const count = Math.min(BUFFER, frames - offset);
-                segments.push({ offsetFrames: offset, timestampUs: Math.round((fromFrame + offset) / RATE * 1e6), frames: count });
-            }
+            const segments = options.singleSegment
+                ? [{ offsetFrames: 0, timestampUs: Math.round(fromFrame / RATE * 1e6), frames }]
+                : (() => {
+                    const built = [];
+                    for (let offset = 0; offset < frames; offset += BUFFER) {
+                        const count = Math.min(BUFFER, frames - offset);
+                        built.push({ offsetFrames: offset, timestampUs: Math.round((fromFrame + offset) / RATE * 1e6), frames: count });
+                    }
+                    return built;
+                })();
             const artifactId = `enc-${++pieces}`, uri = `file:///cache/${artifactId}.f32`;
             mockDisk.set(uri, new Uint8Array(samples.buffer));
-            return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments };
+            const synthesizedField = 'synthesizedSilence' in options
+                ? (options.synthesizedSilence === undefined ? {} : { synthesizedSilence: options.synthesizedSilence })
+                : { synthesizedSilence: false };
+            return { ok: true, artifactId, uri, kind: 'pcm', size: frames * 4, sampleRate: RATE, channels: 1, frames, encoding: 'f32le-interleaved', mixMode: 'web-average', ...synthesizedField, segments };
         });
         return { decodePcm };
     };
@@ -278,6 +289,30 @@ describe('structural timing rules at the 600s boundary (no loudness-threshold st
         encodedSilenceReader(630, 600.5);
         await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_invalid');
         expect(mockRows).toHaveLength(0);
+    });
+
+    test.each<[string, boolean | undefined]>([
+        ['explicit synthesizedSilence: false', false],
+        ['omitted synthesizedSilence (fail closed)', undefined],
+    ])('630s single-segment encoded silence across 600s boundary (%s) never skips real media or pulls 616s music forward', async (_label, synthesizedSilence) => {
+        const { decodePcm } = encodedSilenceReader(630, 616, TONE, { singleSegment: true, synthesizedSilence });
+        await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_invalid');
+        expect(mockRows).toHaveLength(0);
+        // Must stop at the 600s window boundary rather than scanning past 600s to 616s.
+        const maxTo = Math.max(...decodePcm.mock.calls.map(call => (call[4] as { toSeconds: number }).toSeconds));
+        expect(maxTo).toBe(600);
+    });
+
+    test('630s single-segment encoded silence for 599s preserves time zero and keeps 599..600s music', async () => {
+        encodedSilenceReader(630, 599, TONE, { singleSegment: true, synthesizedSilence: false });
+        expect(await pickDeviceAudio(song)).toMatchObject({ cut: true, skippedLead: false, asset: { durationSec: 600 } });
+        expect(follows(mockRows[0].samples, 0, [[599, 630]])).toBeLessThan(0.002);
+    });
+
+    test('630s true container empty-edit lead ending at 616s (synthesizedSilence: true) rebases to 616s with 14s take', async () => {
+        timedReader([[616, 630]], { start: 0, length: 630 }, 630);
+        expect(await pickDeviceAudio(song)).toMatchObject({ skippedLead: true, cut: false, asset: { durationSec: 14 } });
+        expect(follows(mockRows[0].samples, 616, [[616, 630]])).toBeLessThan(0.002);
     });
 
     test('quiet fade-in below old 1e-4 threshold is preserved at 0s and when rebased at 600s', async () => {
@@ -320,15 +355,18 @@ describe('structural timing rules at the 600s boundary (no loudness-threshold st
         expect(validateTimingSegments([{ offsetFrames: 5, timestampUs: 0, frames: 95 }], 100)).toBe(false);
         expect(validateTimingSegments(undefined, 100)).toBe(false);
         const zeros = new Float32Array(RATE);
-        expect(isSynthesizedEmptyWindow(zeros, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, RATE)).toBe(true);
-        // Multi-buffer encoded silence is never treated as a synthesized empty window.
+        expect(isSynthesizedEmptyWindow(zeros, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, true, RATE)).toBe(true);
+        // Genuine single-segment encoded silence (synthesizedSilence false or omitted) is NEVER treated as a synthesized gap.
+        expect(isSynthesizedEmptyWindow(zeros, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, false, RATE)).toBe(false);
+        expect(isSynthesizedEmptyWindow(zeros, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, undefined, RATE)).toBe(false);
+        // Multi-buffer encoded silence is never treated as a synthesized empty window even if flagged.
         expect(isSynthesizedEmptyWindow(zeros, [
             { offsetFrames: 0, timestampUs: 0, frames: RATE / 2 },
             { offsetFrames: RATE / 2, timestampUs: 500_000, frames: RATE / 2 },
-        ], 0, 1, RATE)).toBe(false);
-        // A quiet non-zero sample is never treated as a synthesized empty window.
+        ], 0, 1, true, RATE)).toBe(false);
+        // A quiet non-zero sample is never treated as a synthesized empty window even if flagged.
         const quiet = new Float32Array(RATE); quiet[100] = 1e-6;
-        expect(isSynthesizedEmptyWindow(quiet, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, RATE)).toBe(false);
+        expect(isSynthesizedEmptyWindow(quiet, [{ offsetFrames: 0, timestampUs: 0, frames: RATE }], 0, 1, true, RATE)).toBe(false);
     });
 });
 

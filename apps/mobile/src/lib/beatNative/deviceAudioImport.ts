@@ -190,7 +190,7 @@ export async function pickDeviceAudio(beatId: string, session?: DeviceAudioImpor
                 const segments = decoded.value.segments;
                 if (!validateTimingSegments(segments, samples.length)) throw new Error('device_audio_invalid');
                 if (!origin) {
-                    if (isSynthesizedEmptyWindow(samples, segments, from, to, IMPORT_SAMPLE_RATE)) {
+                    if (isSynthesizedEmptyWindow(samples, segments, from, to, decoded.value.synthesizedSilence, IMPORT_SAMPLE_RATE)) {
                         if (to >= limitSec) break;
                         from = from >= IMPORT_MAX_SECONDS ? to : Math.max(from + 1, to - IMPORT_OVERLAP_SECONDS);
                         continue;

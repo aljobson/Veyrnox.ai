@@ -81,18 +81,23 @@ export function hasNonZeroSample(samples: Float32Array): boolean {
 }
 
 /**
- * Matches the exact structural signature of EditorPcmDecoder.swift's synthesized empty-range window
- * (one single all-zero segment spanning the exact requested [fromSec, toSec] interval when AVAssetReader
- * produced zero sample buffers). Real encoded audio buffers — including intentional encoded silence split
- * across decoded buffers, segments starting after fromSec, or quiet non-zero fades — return false.
+ * True ONLY when the native decoder explicitly reports (`synthesizedSilence === true`) that AVAssetReader
+ * produced zero sample buffers in `[fromSec, toSec]` and materialized bounded silence, matching the single
+ * all-zero segment contract.
+ *
+ * Fails closed when `synthesizedSilence` is `false` or absent: genuine encoded silence — even a single
+ * all-zero decoded buffer spanning the entire window — returns `false` so intentional silence is never
+ * misclassified as a container empty-lead gap across the 600s boundary.
  */
 export function isSynthesizedEmptyWindow(
     samples: Float32Array,
     segments: readonly TimedSegment[],
     fromSec: number,
     toSec: number,
+    synthesizedSilence?: boolean,
     sampleRate = IMPORT_SAMPLE_RATE,
 ): boolean {
+    if (synthesizedSilence !== true) return false;
     if (segments.length !== 1) return false;
     const only = segments[0];
     const expectedStartUs = Math.round(fromSec * 1_000_000);
