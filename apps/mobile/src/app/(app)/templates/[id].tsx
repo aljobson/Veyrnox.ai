@@ -127,12 +127,15 @@ export default function TemplatePage() {
         revealResult.current = false;
         requestAnimationFrame(() => revealNode(resultTarget.current));
     }, [generation.run, generation.error]);
-    return <KeyboardScreen><KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
+    return <KeyboardScreen>
         <Stack.Screen options={{ title: t('presets.templates') }} />
+        {swapOffer ? <View testID="swap-pinned-preview" style={styles.pinnedPreview}>
+            {preset && <Text variant="title2" accessibilityRole="header" numberOfLines={1}>{preset.title}</Text>}
+            <SwapTemplatePreview id={id} title={preset?.title} previewUrl={preset?.previewUrl} pinned />
+        </View> : null}
+        <KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
         {TEMPLATE_SWAP_RUNTIME && !swapOffer && <SwapAttemptStatus templateId={id} />}
         {swapOffer ? <>
-            {preset && <Text variant="title1" accessibilityRole="header">{preset.title}</Text>}
-            <SwapTemplatePreview id={id} title={preset?.title} />
             <SwapComposer offer={{ ...swapOffer, name: catalog?.find(m => m.id === swapOffer.model)?.name }} revealAttempt={revealAttempt} onReveal={revealNode} />
             {TEMPLATE_SWAP_RUNTIME && <SwapAttemptStatus templateId={id} revealAttempt={revealAttempt} onReveal={revealNode} />}
         </> : loading ? <LoadingSkeleton label={t('common.loading')} variant="detail" /> : failed ? <><Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={() => setAttempt(n => n + 1)} /></> : !preset ? <><Text>{t('presets.thattemplateisnotavailablerightnow')}</Text><Button label={t('presets.templates')} onPress={() => router.push('/create/presets')} /></> : <>
@@ -191,4 +194,4 @@ export default function TemplatePage() {
         </>}
     </KeyboardFormScrollView></KeyboardScreen>;
 }
-const sheets = themedStyles(p => ({ screen: { padding: 20, paddingBottom: 80, gap: 12, backgroundColor: p.bg }, row: { flexDirection: 'row', gap: 8 }, promptBox: { maxHeight: 180 }, choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }));
+const sheets = themedStyles(p => ({ screen: { padding: 20, paddingBottom: 80, gap: 12, backgroundColor: p.bg }, pinnedPreview: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 8, backgroundColor: p.bg, borderBottomWidth: 1, borderBottomColor: p.borderSubtle }, row: { flexDirection: 'row', gap: 8 }, promptBox: { maxHeight: 180 }, choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }));

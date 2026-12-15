@@ -11,6 +11,7 @@ import { dateText, number, phaseText, shapeName } from '../../../lib/music/video
 import type { MusicVideo, VideoError as VideoErrorValue } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
 import { useVideoPress } from '../../../lib/music/video/useVideoPress';
+import { JobThumb, useAssetLinks, type AssetLinks } from '../../JobThumb';
 import { VideoPending } from './VideoPending';
 import { VideoError, videoSheets } from './VideoParts';
 
@@ -18,15 +19,26 @@ const PAGE = 10, REFRESH_MS = 10_000;
 interface State { readonly videos: readonly MusicVideo[]; readonly next: string | null; readonly loading: boolean; readonly more: boolean; readonly ready: boolean; readonly error: VideoErrorValue | null; readonly failedBefore: string | null }
 const START: State = { videos: [], next: null, loading: true, more: false, ready: false, error: null, failedBefore: null };
 
-function Row({ video }: { video: MusicVideo }) {
+export function previewJobIdForVideo(video: MusicVideo): string | null {
+    if (video.join?.state === 'succeeded' && video.join.job_id) return video.join.job_id;
+    return video.shots.find(shot => shot.state === 'succeeded' && shot.job_id)?.job_id ?? null;
+}
+
+function Row({ video, links }: { video: MusicVideo; links: AssetLinks }) {
     const s = useThemedStyles(videoSheets);
     const router = useRouter();
     const d = describeVideo(video);
     const title = video.song_title || dateText(video.created_at), state = phaseText(d);
     const facts = `${video.song_title ? `${dateText(video.created_at)} · ` : ''}${t('app.music.video.home.facts', { seconds: number(video.length_seconds), shape: shapeName(video.aspect) })}`;
+    const previewJobId = previewJobIdForVideo(video);
     return <Card accessibilityRole="button" accessibilityLabel={rawText(`${title}, ${state}, ${facts}`)} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: video.id } })}>
-        <View style={s.line}><Text variant="bodyStrong" style={s.grow}>{title}</Text><Text tone={d.phase === 'failed' ? 'danger' : 'secondary'}>{state}</Text></View>
-        <Text variant="footnote" tone="secondary">{facts}</Text>
+        <View style={s.mediaRow}>
+            {previewJobId ? <View testID="music-video-thumb"><JobThumb links={links} jobId={previewJobId} size={64} /></View> : null}
+            <View style={s.mediaCopy}>
+                <View style={s.line}><Text variant="bodyStrong" style={s.grow}>{title}</Text><Text tone={d.phase === 'failed' ? 'danger' : 'secondary'}>{state}</Text></View>
+                <Text variant="footnote" tone="secondary">{facts}</Text>
+            </View>
+        </View>
     </Card>;
 }
 
@@ -34,7 +46,8 @@ function Row({ video }: { video: MusicVideo }) {
 export function VideoList({ who, enabled, off }: { who: VideoAccount; enabled: boolean; off: boolean }) {
     const s = useThemedStyles(videoSheets);
     const router = useRouter();
-    const { gateway } = who;
+    const { gateway, api } = who;
+    const links = useAssetLinks(api);
     const [state, setState] = useState<State>(START);
     const shown = useRef<readonly MusicVideo[]>([]);
     const ticket = useRef(0);
@@ -75,14 +88,14 @@ export function VideoList({ who, enabled, off }: { who: VideoAccount; enabled: b
     return <View style={s.content}>
         <VideoPending press={press} />
         {off ? <Text tone="secondary">{t('musicVideo.off')}</Text> : null}
-        {enabled && !empty ? <Button testID="video-new" label={t('app.music.video.home.make')} onPress={make} /> : null}
+        {enabled && !empty ? <Button testID="video-new" label={t('music.video.home.create')} onPress={make} /> : null}
         <VideoError error={state.error} onRetry={() => void load(state.failedBefore)} />
         {!state.ready && state.loading ? <LoadingSkeleton label={t('app.music.video.loading')} variant="list" rows={3} /> : null}
         {empty ? <>
             <EmptyState title={t('app.music.video.home.emptyTitle')} body={off ? undefined : t('app.music.video.home.emptyHelp')} />
-            {enabled ? <Button testID="video-new" label={t('app.music.video.home.make')} onPress={make} /> : null}
+            {enabled ? <Button testID="video-new" label={t('music.video.home.create')} onPress={make} /> : null}
         </> : null}
-        {state.videos.map(video => <Row key={video.id} video={video} />)}
+        {state.videos.map(video => <Row key={video.id} video={video} links={links} />)}
         {state.next ? <Button variant="secondary" disabled={state.more} loading={state.more} label={t('app.music.video.home.older')} onPress={() => void load(state.next)} /> : null}
     </View>;
 }

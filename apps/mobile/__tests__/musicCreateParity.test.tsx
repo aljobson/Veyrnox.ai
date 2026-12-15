@@ -46,7 +46,7 @@ const prompt = () => String(root.container.queryAll(n => n.props.accessibilityLa
 const shows = (value: string) => root.container.queryAll(n => n.children.includes(value)).length > 0;
 // Confirm counts only when the price has been on screen for a moment.
 const pause = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 800)); });
-const TYPES = ['Image', 'Video', t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
+const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.song')];
 const sent = (end: string) => mockApi.request.mock.calls.filter(([path]) => String(path).endsWith(end));
 
 test('the four Create choices are above the form, with Song selected, and the Music Studio beside them', async () => {

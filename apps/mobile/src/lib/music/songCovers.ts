@@ -1,5 +1,5 @@
 import type { ApiClient } from '../api';
-import { getLibraryTab } from './client';
+import { getLibraryTab, listSongs } from './client';
 import type { MusicRow } from './types';
 
 // The asset link limit is 120 a minute per person, shared with every other picture and player, so one screen load
@@ -57,6 +57,24 @@ export async function loadSongCovers(api: ApiClient, songIds: readonly string[],
         });
     }
     return images;
+}
+
+/** Cover art indexed by audio creation job_id for the Library Audio tab. Returns an empty map if Music is unavailable. */
+export async function loadJobSongCovers(api: ApiClient, now = Date.now()): Promise<ReadonlyMap<string, string>> {
+    try {
+        const songs = await listSongs(api, { limit: 50 });
+        const songIds = songs.map(row => row.id);
+        if (!songIds.length) return new Map();
+        const bySong = await loadSongCovers(api, songIds, now);
+        const byJob = new Map<string, string>();
+        for (const row of songs) {
+            const cover = bySong.get(row.id);
+            if (cover && typeof row.job_id === 'string' && UUID.test(row.job_id)) byJob.set(row.job_id, cover);
+        }
+        return byJob;
+    } catch {
+        return new Map();
+    }
 }
 
 /** Test seam: forget every kept link. */

@@ -4,7 +4,7 @@ const cache = new Map<string, VideoThumbnail>();
 const pending = new Map<string, Promise<VideoThumbnail | null>>();
 let active = 0, epoch = 0;
 const queue: (() => void)[] = [];
-function drain() { while (active < 2 && queue.length) { active++; queue.shift()!(); } }
+function drain() { while (active < 3 && queue.length) { active++; queue.shift()!(); } }
 export function clearPosters() { epoch++; cache.clear(); pending.clear(); }
 export function posterFor(jobId: string, url: string, deps?: Pick<FrameDeps, 'createPlayer'>, timeSeconds?: number): Promise<VideoThumbnail | null> {
     const key = timeSeconds === undefined ? jobId : `${jobId}@${Math.max(0, timeSeconds).toFixed(3)}`;

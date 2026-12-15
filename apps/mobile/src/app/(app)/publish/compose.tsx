@@ -40,7 +40,8 @@ export default function Compose() {
     const api = usePublishApi();
     const router = useRouter();
     const role = usePublishRole(api);
-    const { jobId: presetJob } = useLocalSearchParams<{ jobId?: string }>();
+    const { jobId: rawPresetJob } = useLocalSearchParams<{ jobId?: string | string[] }>();
+    const presetJob = Array.isArray(rawPresetJob) ? rawPresetJob[0] : rawPresetJob;
     const [picks, setPicks] = useState<CreationPick[] | null>(null);
     const [accounts, setAccounts] = useState<PublishAccount[] | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -92,21 +93,25 @@ export default function Compose() {
             .then(async ([page, catalog, acc]) => {
                 if (!valid()) return;
                 const nextGates = composeGates(acc);
-                setGates(nextGates); setFreePlan(acc.plansEnabled && acc.planTier === 'free');
-                if (!nextGates.schedule) setMode('now');
                 const list = page.jobs.map(job => publishPick(job, catalog)).filter((pick): pick is CreationPick => pick !== null);
-                setPicks(list.slice(0, 24));
-                setAccounts(acc.accounts);
-                setUploadsEnabled(acc.uploadsEnabled);
-
-                setCarouselEnabled(acc.carouselEnabled === true);
+                // Resolve a "Publish this" handoff before clearing loading so the creation is already selected on first paint.
+                let preselected: CreationPick | null = null;
+                let preselectProblem: string | null = null;
                 if (presetJob && prefillAllowed.current) {
                     const result = await resolvePublishPick(api, presetJob, page.jobs, catalog, valid);
                     if (!valid()) return;
                     prefillAllowed.current = false;
-                    if (result?.pick) setChoices([result.pick]);
-                    else if (result?.error) setProblem(t(result.error));
+                    if (result?.pick) preselected = result.pick;
+                    else if (result?.error) preselectProblem = t(result.error);
                 }
+                setGates(nextGates); setFreePlan(acc.plansEnabled && acc.planTier === 'free');
+                if (!nextGates.schedule) setMode('now');
+                setPicks(list.slice(0, 24));
+                setAccounts(acc.accounts);
+                setUploadsEnabled(acc.uploadsEnabled);
+                setCarouselEnabled(acc.carouselEnabled === true);
+                if (preselected) setChoices([preselected]);
+                else if (preselectProblem) setProblem(preselectProblem);
                 if (nextGates.queues) { const queueList = await fetchQueues(api).catch(() => [] as PublishQueue[]); if (valid()) setQueues(queueList.filter(q => q.enabled)); }
             })
             .catch((err) => valid() && setError(publishErrorMessage(err)));
@@ -219,9 +224,9 @@ export default function Compose() {
             <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
                 {scopeNote ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{t('publishDepth.presets.scopeCleared')}</StatusText> : null}
                 <Text style={styles.heading} accessibilityRole="header">{t('publish.1Creation')}</Text>
+                <ChosenMediaPreview api={api} choice={chosen} />
                 {picks.length === 0 ? <><Text style={styles.muted}>{t('publish.nofinishedimagesorvideosyetMake')}</Text><Button variant="secondary" label={t('empty.library.action')} onPress={() => router.push('/create')} /></> : null}
                 <MediaLibraryGrid api={api} picks={picks} choices={choices} max={maxMedia} disabled={preparing || busy} onToggle={p => { if (preparingRef.current) return; setChoices(old => toggleChoice(old, p, maxMedia)); if (maxMedia === 1) setAccountIds([]); }} />
-                <ChosenMediaPreview api={api} choice={chosen} />
                 <PublishMediaSelection items={choices} max={maxMedia} onChange={setChoices} disabled={preparing || busy} />
                 {blocker ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{blocker}</StatusText> : null}
                 <PublishUploadPanel api={api} enabled={uploadsEnabled} max={maxMedia} nonUploadCount={choices.filter(item => item.kind === 'job').length}

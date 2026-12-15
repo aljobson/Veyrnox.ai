@@ -56,6 +56,23 @@ const NOUN = { image: 'image', video: 'video', audio: 'audio file' } as const;
 // A held file with no picture of its own (a draft or a model switch kept the upload, not the local copy) shows its kind, never a blank box.
 const KIND_ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
 
+// In-memory local preview URIs for uploaded files in the current account session so main Create tiles show real thumbnails.
+const uploadPreviews = new Map<string, string>();
+let uploadPreviewOwner: string | undefined = getCacheUser();
+subscribeCacheUser(() => {
+    uploadPreviews.clear();
+    uploadPreviewOwner = getCacheUser();
+});
+export function rememberUploadPreview(key: string, uri: string | null): void {
+    const owner = getCacheUser();
+    if (owner !== uploadPreviewOwner) { uploadPreviews.clear(); uploadPreviewOwner = owner; }
+    if (uri) uploadPreviews.set(key, uri); else uploadPreviews.delete(key);
+}
+export function getUploadPreview(key: string): string | null {
+    if (getCacheUser() !== uploadPreviewOwner) { uploadPreviews.clear(); uploadPreviewOwner = getCacheUser(); return null; }
+    return uploadPreviews.get(key) ?? null;
+}
+
 export async function choose(kind: Slot['kind'], onConverting?: () => void): Promise<PickedFile | null> {
     if (kind === 'audio') {
         const res = await DocumentPicker.getDocumentAsync({ type: ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/wave'], copyToCacheDirectory: true });
@@ -249,6 +266,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             if (sent !== file) setPreview(sent.uri);
             const key = await uploadSource(api, sent, sent === file ? checked.contentType : 'image/jpeg', (fraction) => { if (!current.signal.aborted) setStatus({ step: 'uploading', fraction }); }, current.signal);
             if (current.signal.aborted || !mounted.current) return;
+            if (slot.kind === 'image') rememberUploadPreview(key, sent.uri);
             setStatus({ step: 'ready' });
             onChange(key);
             uploading.current = false;

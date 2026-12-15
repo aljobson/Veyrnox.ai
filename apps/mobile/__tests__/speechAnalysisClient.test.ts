@@ -52,6 +52,24 @@ test('lost reply recovers by key without another POST; confirmed refund remains 
     request.mockReset().mockRejectedValue(new ApiError(502, 'provider_rejected', { refunded: true }));
     await expect(startSpeech(api(request), args())).rejects.toMatchObject({ body: { refunded: true } }); expect(request).toHaveBeenCalledTimes(1);
 });
+test('structured 503 JSON error with confirmed 404 by-key fails fast instead of hanging in outcome_pending', async () => {
+    const structured = jest.fn()
+        .mockRejectedValueOnce(new ApiError(503, 'request_unavailable', { error: 'request_unavailable' }))
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'));
+    await expect(startSpeech(api(structured), args())).rejects.toMatchObject({ status: 503, code: 'request_unavailable' });
+    expect(structured).toHaveBeenCalledTimes(2);
+
+    // Unstructured gateway 502/504 (code 'unknown') and network timeouts (status 0) keep idempotent outcome_pending recovery
+    const gateway = jest.fn()
+        .mockRejectedValueOnce(new ApiError(502, 'unknown'))
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'));
+    await expect(startSpeech(api(gateway), args())).rejects.toMatchObject({ status: 503, code: 'outcome_pending' });
+
+    const dropped = jest.fn()
+        .mockRejectedValueOnce(new ApiError(0, 'network'))
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'));
+    await expect(startSpeech(api(dropped), args())).rejects.toMatchObject({ status: 503, code: 'outcome_pending' });
+});
 test('ambiguous POST recovery preserves the durable 0455 credit evidence', async () => {
     const analysis = { version: 1, assetId: args().jobId, duration: 12, provider: 'fal-scribe-v2', transcript: 'hello', language: 'en', timingQuality: 'word', chunks: [{ start: 1, end: 2, text: 'hello' }] };
     const request = jest.fn().mockRejectedValueOnce(new ApiError(0, 'network')).mockResolvedValueOnce({ id: 'job', status: 'completed', credits: 7, analysis });

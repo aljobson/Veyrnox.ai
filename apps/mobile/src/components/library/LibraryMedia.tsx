@@ -15,13 +15,15 @@ import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 export interface LibraryMediaProps {
     job: Job; kind?: Kind; link?: AssetLink; poster?: VideoThumbnail | null;
+    coverUri?: string | null;
+    title?: string;
     audio?: { playing: boolean; toggle(): void };
     /** A thumbnail too small for the label: the row prints it beside the title instead. */
     labelOutside?: boolean;
     /** On screen now: a video plays silently. */
     moving?: boolean;
 }
-export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = false, moving = false }: LibraryMediaProps) {
+export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, labelOutside = false, moving = false }: LibraryMediaProps) {
     const styles = useThemedStyles(sheets);
     const still = useReducedMotion();
     const paused = usePreviewsPaused();
@@ -33,7 +35,7 @@ export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = fa
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
             : file?.mime.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} accessibilityLabel={t('job.title')} />
             : file?.mime.startsWith('video/') ? <>{poster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} /> : <VideoCover />}{moving && !still && !paused ? <LibraryVideoPreview url={file.url} /> : null}<View style={styles.play}><Icon name="video" size={16} /></View></>
-            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongCover />
+            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongCover uri={coverUri} seed={job.job_id} title={title ?? job.label} />
                 {file && audio ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t(audio.playing ? 'cinemaUpload.pause' : 'cinemaBrowse.play'))} style={styles.control}
                     onPress={event => { event.stopPropagation(); audio.toggle(); }}><View style={styles.dot}><Icon name={audio.playing ? 'pauseCircle' : 'play'} size={16} tint={styles.dotInk.color} /></View></Pressable> : null}</>
             : status === 'ready' && kind === 'video' ? <VideoCover />

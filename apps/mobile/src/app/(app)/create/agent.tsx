@@ -3,7 +3,7 @@ import { getCacheUser } from '../../../lib/appCache';
 import { markSpend, publishBalance } from '../../../lib/balanceEvents';
 import { observe } from '../../../lib/network';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
-import { HeaderCredits } from '../../../components/HeaderChips';
+import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip';
 import { OptionSheet } from '../../../components/create/OptionSheet';
@@ -143,7 +143,7 @@ export default function Agent() {
         {showLibrary ? libraryButton : null}
     </View> } : null;
     return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={ds.space.gutter} footer={footer} keyboardShouldPersistTaps="handled">
-        <Stack.Screen options={{ title: t('agent.videoAgent'), headerRight: () => <HeaderCredits /> }} />
+        <Stack.Screen options={{ title: t('agent.videoAgent'), ...headerCreditsOptions() }} />
         <PromptBox value={brief} onChangeText={changeBrief} placeholder={t('videoAgent.briefPlaceholder')} maxLength={MAX_BRIEF}
             editable={!formDisabled} accessibilityLabel={t('videoAgent.briefLabel')} counter={`${brief.length}/${MAX_BRIEF}`} />
         {/* The whole plan and narration show before a paid approval; the body scrolls and the button stays pinned. */}

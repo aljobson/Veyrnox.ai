@@ -267,4 +267,16 @@ export default [
     "team.revokeLabel", "team.revoked", "team.err.gone", "team.err.cannot", "team.err.invalid", "create.short.one",
     "create.short.other", "toolsDir.entry", "toolsDir.entryHint", "toolsDir.title", "toolsDir.lead", "toolsDir.needs",
     "toolsDir.empty",
+    "music.video.home.create",
+    "music.video.receipt.create",
+    "bestCut.stagePreparing",
+    "bestCut.stageCreating",
+    "bestCut.stageFinishing",
+    "bestCut.elapsed",
+    "bestCut.backgroundSafe",
+    "bestCut.tipLabel",
+    "bestCut.tip1",
+    "bestCut.tip2",
+    "bestCut.tip3",
+    "bestCut.tip4"
 ] as const;

@@ -2,7 +2,7 @@ import { ds } from '../../theme';
 import { useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { HeaderCredits } from '../HeaderChips';
+import { headerCreditsOptions } from '../HeaderChips';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { themedStyles, useThemedStyles } from '../ui';
@@ -32,8 +32,8 @@ export function CreateComposer({ children, footer, attach, attachOpen = false, r
         {/* The attach panel is not a native modal, so while it is open the header offers nothing to press: no back or credits.
             The tab keeps its own header: the panel covers the form only. */}
         <Stack.Screen options={inTab ? { title: t('label.Create') } : attachOpen
-            ? { title: t('label.Create'), headerLeft: () => null, headerBackVisible: false, gestureEnabled: false, headerRight: () => null }
-            : { title: t('label.Create'), headerLeft: undefined, headerBackVisible: true, gestureEnabled: true, headerRight: () => <HeaderCredits /> }} />
+            ? { title: t('label.Create'), headerLeft: () => null, headerBackVisible: false, gestureEnabled: false, headerRight: () => null, unstable_headerRightItems: () => [] }
+            : { title: t('label.Create'), headerLeft: undefined, headerBackVisible: true, gestureEnabled: true, ...headerCreditsOptions() }} />
         <KeyboardScreen style={s.screen}>
             <KeyboardFormScrollView ref={scrollRef} style={s.form} contentContainerStyle={[s.body, side]} keyboardShouldPersistTaps="handled">{children}</KeyboardFormScrollView>
             <View testID="create-action" style={[s.action, side]}>{footer}</View>

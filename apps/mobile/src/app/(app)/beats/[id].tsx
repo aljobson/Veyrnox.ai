@@ -54,6 +54,8 @@ import { addAudioRegion as addAudioAssetRegion, soundAsset, type AudioAsset, typ
 import { pickDeviceAudio } from '../../../lib/beatNative/deviceAudioImport';
 import { position } from '../../../lib/beatNative/regionActions';
 import { HeaderAction } from '../../../components/HeaderAction';
+import { headerCreditsOptions } from '../../../components/HeaderChips';
+import { studioColors } from '../../../theme';
 
 const clampBpm = (n: number) => Math.min(MAX_BPM, Math.max(MIN_BPM, n));
 type BottomTool = 'tracks' | 'library' | 'instruments' | 'sounds' | 'ai' | 'mix' | 'save' | null;
@@ -885,8 +887,10 @@ export default function BeatEditor() {
                 headerStyle: { backgroundColor: '#0a0a0b' },
                 headerTintColor: '#f2f2f3',
                 headerTitle: () => <Text variant="title3" style={s.headerTitle}>{doc.title}</Text>,
-                headerRight: () => <HeaderAction testID="beat-editor-export" label={t('beatExport.title')} icon="arrowUp" iconOnly
-                    onPress={() => setExporting(true)} />,
+                ...headerCreditsOptions({
+                    lead: <HeaderAction testID="beat-editor-export" label={t('beatExport.title')} icon="arrowUp" iconOnly onPress={() => setExporting(true)} />,
+                    palette: studioColors,
+                }),
                 contentStyle: { backgroundColor: '#0a0a0b' },
             }} />
             <KeyboardScreen onViewportHeightChange={next => setEditorViewportHeight(value => value === next ? value : next)}><KeyboardFormScrollView ref={workspace} testID="beat-editor-workspace" scrollEnabled={!held} style={s.workspaceScroll}

@@ -299,4 +299,6 @@ export default {
     "music.dailyChallenge.prompt.gravity-in-reverse.prompt": "Begin with a heavy half-time pulse, then make the arrangement feel lighter every eight bars until the final section seems to float.",
     "music.dailyChallenge.prompt.copper-sunrise.title": "Copper sunrise",
     "music.dailyChallenge.prompt.copper-sunrise.prompt": "Warm acoustic-electronic instrumental with hand percussion, coppery synth tones and a melody that grows from quiet dawn into forward motion.",
+    "music.video.home.create": "Create a music video",
+    "music.video.receipt.create": "Create the video",
 } as const;

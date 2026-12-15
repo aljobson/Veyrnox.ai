@@ -49,7 +49,24 @@ export async function startSpeech(api: ApiClient, input: { account: string; jobI
     } catch (error) {
         if (signal?.aborted) throw error;
         if (error instanceof ApiError && (error.body.refunded === true || (error.status > 0 && error.status < 500 && error.code !== 'bad_response'))) throw error;
-        try { return await recoverSpeech(api, input.key, input.account, signal); } catch { throw new ApiError(503, 'outcome_pending'); }
+        // True transport uncertainty (network drop/timeout status 0, bad_response, or unstructured gateway 502/504
+        // whose code is 'unknown') keeps outcome_pending recovery. An explicit structured server JSON 5xx (such as
+        // 503 request_unavailable) still checks by-key once so any committed job recovers, but if the server confirms
+        // 404 request_not_found it fails fast with the real error instead of looping 3+ minutes at 0%.
+        const structuredServerError = error instanceof ApiError
+            && error.status >= 500
+            && error.code !== 'unknown'
+            && error.code !== 'bad_response'
+            && error.code !== 'network'
+            && error.code !== 'outcome_pending';
+        try {
+            return await recoverSpeech(api, input.key, input.account, signal);
+        } catch (recoveryError) {
+            if (structuredServerError && recoveryError instanceof ApiError && recoveryError.code === 'request_not_found') {
+                throw error;
+            }
+            throw new ApiError(503, 'outcome_pending');
+        }
     }
 }
 export async function pollSpeech(api: ApiClient, key: string, account: string, signal: AbortSignal, progress: (value: 'queued' | 'transcribing' | 'retrying') => void,

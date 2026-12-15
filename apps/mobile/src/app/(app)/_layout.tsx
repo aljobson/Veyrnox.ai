@@ -96,7 +96,7 @@ export default function AppLayout() {
                     <Stack.Screen name="legal/[doc]" options={{ title: t('label.Terms') }} />
                     <Stack.Screen name="model/[id]" options={{ title: t('mdl.title') }} />
                     <Stack.Screen name="model/compare" options={{ title: t('modelCompare.title') }} />
-                    <Stack.Screen name="music/create" options={{ title: t('app.create.workflow.song.label') }} />
+                    <Stack.Screen name="music/create" options={{ title: t('create.goal.song') }} />
                     <Stack.Screen name="music/track/[slug]" options={{ title: t('musicPublic.track') }} />
                     <Stack.Screen name="music/creator/[handle]" options={{ title: t('musicPublic.creator') }} />
                     <Stack.Screen name="music/album/[slug]" options={{ title: t('musicAlbums.publicTitle') }} />
@@ -104,7 +104,7 @@ export default function AppLayout() {
                     <Stack.Screen name="music/playlists/[id]" options={{ title: t('musicPlaylists.title') }} />
                     <Stack.Screen name="music/[id]" options={{ title: t('music.title') }} />
                     <Stack.Screen name="music/videos/index" options={{ title: t('app.music.video.home.title') }} />
-                    <Stack.Screen name="music/videos/new" options={{ title: t('app.music.video.new.title') }} />
+                    <Stack.Screen name="music/videos/new" options={{ title: t('create.goal.musicVideo') }} />
                     <Stack.Screen name="music/videos/[id]" options={{ title: t('app.music.video.title') }} />
                     <Stack.Screen name="beats/[id]" options={{ title: t('beat.title') }} />
                     <Stack.Screen name="beats/piano/[id]" options={{ title: t('beatPiano.title') }} />

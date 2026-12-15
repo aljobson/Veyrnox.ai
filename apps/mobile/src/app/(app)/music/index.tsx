@@ -121,10 +121,10 @@ export default function MusicLibrary() {
                 {!applied || searchRejected ? <Button variant="secondary" label={t('music.refresh')} onPress={() => void load()} /> : null}
             </View> : null}
             {currentTab === 'hooks' ? (rows as readonly MusicHook[]).map(row => <View key={row.id} style={s.search}>
-                <ListRow title={row.title} leading={<View style={s.tape}><SongCover /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
+                <ListRow title={row.title} leading={<View style={s.tape}><SongCover uri={covers.get(row.song_id)} seed={row.id} title={row.title} /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
                     onPress={() => setHook(row)} />
                 {hook?.id === row.id ? <MusicPlayer key={row.id} input={hookPlayback(row)} /> : null}
-            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongCover uri={covers.get(row.id)} /></View>}
+            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongCover uri={covers.get(row.id)} seed={row.id} title={row.title} /></View>}
                 subtitle={trackAboutLine(row.about, t) ?? row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
         </>}
     </SafeKeyboardFormScrollView>;

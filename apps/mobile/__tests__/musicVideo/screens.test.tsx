@@ -86,12 +86,12 @@ describe('the list', () => {
         await render(<MusicVideos />);
         expect(text()).toContain('Salt');
         expect(text()).toContain(t('musicVideo.off'));
-        expect(button(t('app.music.video.home.make'))).toBeUndefined();
+        expect(button(t('music.video.home.create'))).toBeUndefined();
     });
     test('while the switch is not known no way to make one is offered', async () => {
         flag = 'down'; route = () => ({ videos: [], next_before: null });
         await render(<MusicVideos />);
-        expect(button(t('app.music.video.home.make'))).toBeUndefined();
+        expect(button(t('music.video.home.create'))).toBeUndefined();
         expect(text()).toContain(t('app.music.video.home.emptyTitle'));
     });
     test('a failed read says so and can be tried again', async () => {
@@ -116,7 +116,7 @@ const chip = (setting: string) => nodes(p => p.accessibilityRole === 'button' &&
 const openSheet = async (setting: string) => { await act(async () => chip(setting).props.onClick({ nativeEvent: {} })); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
 const inScroll = (node: { type: unknown; parent: unknown } | null) => { for (let x = node; x; x = x.parent as typeof x) if (/ScrollView/.test(String(x.type))) return true; return false; };
 // The pinned footer button carries the server's total once a fresh quote is in.
-const MAKE = `${t('app.music.video.receipt.make')} · ${credits(41)}`;
+const MAKE = `${t('music.video.receipt.create')} · ${credits(41)}`;
 // The newest ready song is chosen on arrival: the Song chip names it, and its sheet shows Change, not the picker.
 const chooseSong = async () => {
     expect(chip(SHEET.song).props.accessibilityLabel).toBe(`${SHEET.song}: Salt`);
@@ -342,7 +342,7 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         await fill(); await click(t('create.oneScreen.getPrice'));
         expect(button(MAKE)).toBeUndefined();
-        expect(button(`${t('app.music.video.receipt.make')} · ${credits(41)}`)).toBeUndefined();
+        expect(button(`${t('music.video.receipt.create')} · ${credits(41)}`)).toBeUndefined();
         expect(text()).toContain(t('app.music.video.err.insufficient_balance'));
         expect(button(t('app.music.video.receipt.again'))).toBeDefined();
         await click(t('app.music.video.receipt.buyCredits'));
@@ -423,7 +423,7 @@ describe('making one', () => {
 describe('the page has the website’s choices, names and order', () => {
     const roles = (role: string) => nodes(p => p.accessibilityRole === role && typeof p.onClick === 'function');
     const press = async (role: string, label: string) => { await act(async () => roles(role).find(n => n.props.accessibilityLabel === label)!.props.onClick({ nativeEvent: {} })); await flush(); };
-    const TYPES = ['Image', 'Video', t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')];
+    const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.song')];
     const tabs = () => roles('tab').map(n => n.props.accessibilityLabel);
     beforeEach(() => { takeRequestedCreateType(); mockPick.mockReset(); mockDiscard.mockClear(); });
 

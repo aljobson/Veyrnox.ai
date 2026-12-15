@@ -24,7 +24,7 @@ export function MusicSongActions({ song }: { song: MusicSongDetail }) {
     const has = (name: string) => song.actions.includes(name as never) && capability(capabilities, name as keyof MusicVersionCapabilities);
     const id = { id: song.id };
     const actions: Action[] = [];
-    if (videosOn) actions.push({ key: 'video', short: t('app.music.songTool.video'), icon: 'video', label: t('app.music.video.home.make'), href: { pathname: '/music/videos/new', params: { song: song.id } } });
+    if (videosOn) actions.push({ key: 'video', short: t('app.music.songTool.video'), icon: 'video', label: t('music.video.home.create'), href: { pathname: '/music/videos/new', params: { song: song.id } } });
     if (render.editing && has('render')) actions.push({ key: 'render', short: t('app.music.songTool.render'), icon: 'sliders', label: t('musicRender.title'), href: { pathname: '/music/render', params: id } });
     if (!exportOff && song.actions.includes('download_mp3')) actions.push({ key: 'export', short: t('app.music.songTool.export'), icon: 'download', label: t('musicExport.title'), href: { pathname: '/music/export', params: id } });
     if (!trackAddOff && has('add_track') && capability(capabilities, 'track_add')) actions.push({ key: 'track-add', short: t('app.music.songTool.trackAdd'), icon: 'microphone', label: t('musicTrackAdd.title'), href: { pathname: '/music/track-add', params: id } });

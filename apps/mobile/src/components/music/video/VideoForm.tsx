@@ -82,7 +82,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
     const now = form.draft();
     const action = videoReceiptAction({ quote, quoting, quoteError, press, canQuote: complete,
         boughtAs: now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null,
-        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('app.music.video.receipt.make'), quoteLabel: t('create.oneScreen.getPrice') }, {
+        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('music.video.receipt.create'), quoteLabel: t('create.oneScreen.getPrice') }, {
         open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: () => router.push('/credits'),
     });
     // Nothing can be priced without a song, so the button leads to it. A press that is still open keeps its own button.

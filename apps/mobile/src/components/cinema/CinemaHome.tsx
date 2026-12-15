@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { t } from '../../lib/i18n';
 import { MIN_TARGET } from '../../lib/a11y';
 import { MENU_ICONS, type MenuIcon } from '../../lib/menuIcons';
@@ -44,7 +44,7 @@ export function CinemaHome({ requestedSection = null }: { requestedSection?: Sec
     const browsing = section === 'watch' || section === 'series' || section === 'vote';
     return (
         <View style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-            <View style={styles.streamRow} accessibilityRole="tablist">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.streamScroll} contentContainerStyle={styles.streamRow} accessibilityRole="tablist">
                 {STREAMS.map(item => {
                     const on = stream === item.key;
                     return <Pressable key={item.key} accessibilityRole="tab" accessibilityLabel={t(item.label)} accessibilityState={{ selected: on }} style={[styles.streamTab, on && styles.streamTabOn]} onPress={() => setStream(item.key)}>
@@ -52,7 +52,7 @@ export function CinemaHome({ requestedSection = null }: { requestedSection?: Sec
                         <Text style={on ? styles.streamTextOn : styles.streamText} numberOfLines={1}>{t(item.label)}</Text>
                     </Pressable>;
                 })}
-            </View>
+            </ScrollView>
             {stream === 'cinema' ? <><View style={styles.tabRow} accessibilityRole="tablist">
                 {SECTIONS.map((s) => {
                     const on = section === s.key;
@@ -89,10 +89,11 @@ export function CinemaHome({ requestedSection = null }: { requestedSection?: Sec
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    streamRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
-    streamTab: { minHeight: MIN_TARGET, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 8 },
+    streamScroll: { flexGrow: 0 },
+    streamRow: { flexGrow: 1, flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 10 },
+    streamTab: { minHeight: MIN_TARGET, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 10, overflow: 'hidden' },
     streamTabOn: { borderColor: colors.accent, backgroundColor: colors.surface },
-    streamIcon: { width: 20, height: 20 },
+    streamIcon: { width: 18, height: 18 },
     streamText: { color: colors.muted, fontWeight: '600', fontSize: 13 },
     streamTextOn: { color: colors.accent, fontWeight: '700', fontSize: 13 },
     tabRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 },

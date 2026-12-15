@@ -26,11 +26,11 @@ test('the Song switch has the website\'s two sides, in its order, with its words
     await act(async () => root.unmount());
 });
 
-test('the Song screen has the website\'s title, and the switch stands above both boxes', () => {
-    expect(t('app.create.workflow.song.label')).toBe(controls.song.title);
+test('the Song screen has the mobile Create a Song title, and the switch stands above both boxes', () => {
+    expect(t('create.goal.song')).toBe('Create a Song');
     const screen = read('app/(app)/music/create.tsx');
-    expect(screen).toContain("title: t('app.create.workflow.song.label')");
-    expect(read('app/(app)/_layout.tsx')).toContain("name=\"music/create\" options={{ title: t('app.create.workflow.song.label') }}");
+    expect(screen).toContain("title: t('create.goal.song')");
+    expect(read('app/(app)/_layout.tsx')).toContain("name=\"music/create\" options={{ title: t('create.goal.song') }}");
     expect(screen.split('<MusicModeSwitch')).toHaveLength(2);
     expect(screen.indexOf('<MusicModeSwitch')).toBeLessThan(screen.indexOf('<PromptBox'));
 });

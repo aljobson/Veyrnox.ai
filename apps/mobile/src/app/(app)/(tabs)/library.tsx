@@ -4,6 +4,7 @@ import { SHAPE_FILTERS, shapeMeasurementIds, type ShapeFilter } from '../../../l
 import { collapseMusicVideos, jobHref } from '../../../lib/music/video/library';
 import { MusicVideoFacts } from '../../../components/music/video/MusicVideoFacts';
 import { useMusicAvailable } from '../../../lib/music/useMusicAvailable';
+import { loadJobSongCovers } from '../../../lib/music/songCovers';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
 import { createAssetLinks, type AssetLink } from '../../../lib/libraryMedia';
@@ -89,6 +90,7 @@ export default function Library() {
     const [unreachable, setUnreachable] = useState(false);
     const [olderFailed, setOlderFailed] = useState(false);
     const [media, setMedia] = useState<Record<string, { link: AssetLink; poster?: VideoThumbnail | null }>>({});
+    const [songCovers, setSongCovers] = useState<ReadonlyMap<string, string>>(new Map());
     const links = useMemo(() => createAssetLinks({ getAsset: mediaApi(api).getAsset }), [api]);
     const retentionPending = useRef(new Set<string>());
     const unresolved = useRef(new Map<string, number>());
@@ -103,7 +105,7 @@ export default function Library() {
         return () => sub.remove();
     }, []);
     useEffect(() => {
-        const clear = () => { version.current++; links.clear(); clearPosters(); void Image.clearMemoryCache?.().catch(() => {}); unresolved.current.clear(); retentionPending.current.clear(); setMedia({}); setFavourites([]); setSaved(null); setJobs(null); setNext(null); setFocused(false); setDeletingId(null); setDeleteNote(null); };
+        const clear = () => { version.current++; links.clear(); clearPosters(); void Image.clearMemoryCache?.().catch(() => {}); unresolved.current.clear(); retentionPending.current.clear(); setMedia({}); setSongCovers(new Map()); setFavourites([]); setSaved(null); setJobs(null); setNext(null); setFocused(false); setDeletingId(null); setDeleteNote(null); };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); version.current++; links.clear(); clearPosters(); };
     }, [links]);
@@ -297,8 +299,9 @@ export default function Library() {
             // The model list only names and sorts what the server returned; a failed read leaves them unfiltered by type.
             fetchCatalogCached((list) => setModels(list)).catch(() => undefined);
             fetchAllCatalog().then((list) => setOffers(list.filter((m) => m.id === 'seedance-2.5-edit' || m.id === 'seedance-2.5-extend'))).catch(() => undefined);
+            if (musicAvailable) void loadJobSongCovers(api).then(found => { if (generation === version.current && getCacheUser() === owner) setSongCovers(found); }, () => undefined);
             return () => { setFocused(false); };
-        }, [reload, api]),
+        }, [reload, api, musicAvailable]),
     );
 
     async function more() {
@@ -399,7 +402,7 @@ export default function Library() {
                             facts={video && focused && active && visibleShapeIds.includes(item.job_id) ? <MusicVideoFacts id={video.id} done={video.part === 'join' && item.state === 'succeeded'} /> : undefined}
                             retentionKnown={!retentionPending.current.has(item.job_id)}
                             now={now}
-                            media={{ ...(video?.part === 'shot' ? {} : media[item.job_id]), moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
+                            media={{ ...(video?.part === 'shot' ? {} : media[item.job_id]), coverUri: songCovers.get(item.job_id), title: name, moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
                             audioSeek={audio.loaded === item.job_id ? { position: audio.position, duration: audio.duration, onSeek: audio.seek } : undefined}
                             name={name}
                             kind={kind}

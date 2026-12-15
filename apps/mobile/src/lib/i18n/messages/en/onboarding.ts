@@ -1,6 +1,6 @@
 // English strings for the signed-out, value-first onboarding.
 export default {
-    'onboarding.kicker': 'MADE FOR WHAT YOU WANT TO MAKE',
+    'onboarding.kicker': 'MADE FOR WHAT YOU WANT TO CREATE',
     'onboarding.title': 'Let\'s shape your creative studio.',
     'onboarding.body': 'Answer three quick questions. We\'ll turn them into a starter setup before asking you to make an account.',
     'onboarding.start': 'Personalise my studio',
@@ -9,7 +9,7 @@ export default {
     'onboarding.why': 'No account is needed to look around. You only need one when you want to save a setup, create with paid AI models, sync work or restore purchases.',
     'onboarding.progress': 'Question {current} of {total}',
     'onboarding.role.title': 'Which sounds most like you?',
-    'onboarding.goal.title': 'What do you want to make first?',
+    'onboarding.goal.title': 'What do you want to create first?',
     'onboarding.destination.title': 'Where will your work live?',
     'onboarding.back': 'Back',
     'onboarding.result.kicker': 'YOUR STARTER SETUP',
