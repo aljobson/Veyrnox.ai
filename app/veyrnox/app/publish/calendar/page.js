@@ -334,7 +334,8 @@ function ScheduleDialog({client,valid,mode,post,value,timezone,onAttemptStart,on
         finally{if(valid()){submitted.current=false;setBusy(false);}}
     }
     const restoring=mode==='restore';
-    return <Modal onCancel={()=>{if(!busy)onClose(needsRefresh);}} initialFocusRef={needsRefresh?refreshRef:inputRef} restoreFocusRef={restoreFocusRef} className="items-center justify-center p-4" aria-labelledby="schedule-title">
+    const dismiss=()=>onClose(needsRefresh);
+    return <Modal onCancel={()=>{if(!busy)dismiss();}} initialFocusRef={needsRefresh?refreshRef:inputRef} restoreFocusRef={restoreFocusRef} className="items-center justify-center p-4" aria-labelledby="schedule-title">
         <form onSubmit={save} className="w-full max-w-lg rounded-2xl border border-vx-border bg-vx-base p-5 space-y-4">
             <h2 id="schedule-title" className="font-bold text-lg">{restoring?t("app.publish.calendar.restorePost"):t("app.publish.calendar.reschedulePost")}</h2>
             <p className="text-sm wrap-break-word line-clamp-3">{post.global_text||t("app.publish.calendar.mediaPost")}</p>
@@ -342,7 +343,7 @@ function ScheduleDialog({client,valid,mode,post,value,timezone,onAttemptStart,on
             <label className="block text-sm font-bold">{t("app.publish.calendar.newDate")}<input ref={inputRef} type="datetime-local" required className={`${input} mt-2 block w-full`} value={when} disabled={busy||needsRefresh} onChange={e=>setWhen(e.target.value)}/></label>
             {proposed&&<p className="text-xs text-vx-fg-muted">{t('app.publish.calendar.utcTime',{time:proposed})}</p>}
             {error&&<p id={alertId} role="alert" className="text-sm text-vx-danger">{error}</p>}
-            <div className="flex flex-wrap gap-3">{needsRefresh?<button ref={refreshRef} type="button" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy} aria-describedby={error?alertId:undefined} onClick={()=>{restoreFocusRef.current=false;onRefresh();}}>{t("app.publish.developer.refresh")}</button>:<button type="submit" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy} aria-describedby={error?alertId:undefined}>{busy?t("social.saving"):restoring?t("app.publish.calendar.restorePost"):t("app.publish.calendar.confirmTime")}</button>}<button type="button" className={button} disabled={busy} onClick={()=>onClose(needsRefresh)}>{t("authGate.close")}</button></div>
+            <div className="flex flex-wrap gap-3">{needsRefresh?<button ref={refreshRef} type="button" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy} aria-describedby={error?alertId:undefined} onClick={()=>{restoreFocusRef.current=false;onRefresh();}}>{t("app.publish.developer.refresh")}</button>:<button type="submit" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy} aria-describedby={error?alertId:undefined}>{busy?t("social.saving"):restoring?t("app.publish.calendar.restorePost"):t("app.publish.calendar.confirmTime")}</button>}<button type="button" className={button} disabled={busy} onClick={dismiss}>{t("authGate.close")}</button></div>
         </form>
     </Modal>;
 }
@@ -378,13 +379,14 @@ function CancelDialog({client,valid,post,onAttemptStart,onRequireRefresh,onClose
             }
             setError(alertText);
         }finally{if(valid()){submitted.current=false;setBusy(false);}}}
-    return <Modal onCancel={()=>{if(!busy)onClose(needsRefresh);}} initialFocusRef={needsRefresh?refreshRef:confirmRef} restoreFocusRef={restoreFocusRef} className="items-center justify-center p-4" aria-labelledby="cancel-post-title">
+    const dismiss=()=>onClose(needsRefresh);
+    return <Modal onCancel={()=>{if(!busy)dismiss();}} initialFocusRef={needsRefresh?refreshRef:confirmRef} restoreFocusRef={restoreFocusRef} className="items-center justify-center p-4" aria-labelledby="cancel-post-title">
         <section className="w-full max-w-lg rounded-2xl border border-vx-border bg-vx-base p-5 space-y-4">
             <h2 id="cancel-post-title" className="font-bold text-lg">{t("app.publish.calendar.cancelQuestion")}</h2>
             <p className="text-sm wrap-break-word line-clamp-3">{post.global_text||t("app.publish.calendar.mediaPost")}</p>
             <p className="text-xs text-vx-fg-muted">{t("app.publish.calendar.cancelHelp")}</p>
             {error&&<p id={alertId} role="alert" className="text-sm text-vx-danger">{error}</p>}
-            <div className="flex flex-wrap gap-3">{needsRefresh?<button ref={refreshRef} type="button" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy} aria-describedby={error?alertId:undefined} onClick={()=>{restoreFocusRef.current=false;onRefresh();}}>{t("app.publish.developer.refresh")}</button>:<button ref={confirmRef} type="button" className={`${button} border-vx-danger text-vx-danger`} disabled={busy} aria-describedby={error?alertId:undefined} onClick={cancel}>{busy?t("app.publish.calendar.canceling"):t("app.publish.calendar.cancelPost")}</button>}<button type="button" className={button} disabled={busy} onClick={()=>onClose(needsRefresh)}>{needsRefresh||error?t("authGate.close"):t("app.publish.calendar.keepScheduled")}</button></div>
+            <div className="flex flex-wrap gap-3">{needsRefresh?<button ref={refreshRef} type="button" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy} aria-describedby={error?alertId:undefined} onClick={()=>{restoreFocusRef.current=false;onRefresh();}}>{t("app.publish.developer.refresh")}</button>:<button ref={confirmRef} type="button" className={`${button} border-vx-danger text-vx-danger`} disabled={busy} aria-describedby={error?alertId:undefined} onClick={cancel}>{busy?t("app.publish.calendar.canceling"):t("app.publish.calendar.cancelPost")}</button>}{needsRefresh||error?<button type="button" className={button} disabled={busy} onClick={dismiss}>{t("authGate.close")}</button>:<button type="button" className={button} disabled={busy} onClick={dismiss}>{t("app.publish.calendar.keepScheduled")}</button>}</div>
         </section>
     </Modal>;
 }
