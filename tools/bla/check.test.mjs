@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   CHECK_REPORT_SCHEMA,
   extractOversizedLiteralChunks,
+  parseJsonc,
   runBlaCheck,
+  sanitizeReport,
   validateScopeConfig,
 } from './check.mjs';
+
+const CHECK_SCRIPT_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check.mjs');
 
 const FIXED_NOW = '2026-12-15T18:00:00Z';
 const VALID_EXPIRY = '2027-01-10T18:00:00Z';
@@ -585,4 +590,532 @@ test('negative control: mixed structural packaging refusal fails closed even whe
       );
     },
   );
+});
+
+test('PASS 2 CWE-754: rejects primitive JSON and incomplete/inconsistent scanner results on both exit 0 and exit 2', () => {
+  const cleanFile = 'export const ok = 1;\n';
+  const hexFile = `export const digest = '${SYNTH_HEX_A}';\n`;
+
+  // 1. Primitive JSON values & arrays on BOTH exit 0 and exit 2 must fail closed
+  withTempGitRepo({ 'app/clean.js': cleanFile }, (repoRoot) => {
+    for (const primitivePayload of ['null', 'true', 'false', '0', '42', '"ok"', '[]']) {
+      for (const exitCode of [0, 2]) {
+        const fakeBin = makeFakeBlaBin(
+          repoRoot,
+          `process.stdout.write(${JSON.stringify(primitivePayload)}); process.exit(${exitCode});`,
+        );
+        const res = runBlaCheck({
+          target: 'web',
+          repoRoot,
+          scopeConfig: makeBaseScope(),
+          now: FIXED_NOW,
+          blaBinPath: fakeBin,
+        });
+        assert.equal(res.ok, false, `payload ${primitivePayload} on exit ${exitCode} must fail`);
+        assert.ok(
+          res.report.failures.some((f) => f.code === 'invalid-bla-report-schema'),
+          `payload ${primitivePayload} on exit ${exitCode} must emit invalid-bla-report-schema`,
+        );
+      }
+    }
+
+    // 2. Incomplete / invalid members in findings[] on exit 0
+    for (const badFindings of [
+      [null],
+      [{ gate: 'plaintext-secret' }],
+      [{ gate: 'unknown-gate', path: '/tmp/app/clean.js', relativePath: 'app/clean.js', shouldRefuseBankrupt: false, findingCount: 1 }],
+      [{ gate: 'plaintext-secret', path: '/tmp/app/clean.js', relativePath: '../escape.js', shouldRefuseBankrupt: false, findingCount: 1 }],
+    ]) {
+      const fakeBin = makeFakeBlaBin(
+        repoRoot,
+        `console.log(JSON.stringify(${JSON.stringify({
+          schema: 'bla-packaging-gates/v1',
+          intensity: 'bankrupt',
+          shouldRefuseBankrupt: false,
+          blocking: [],
+          findings: badFindings,
+        })})); process.exit(0);`,
+      );
+      const res = runBlaCheck({
+        target: 'web',
+        repoRoot,
+        scopeConfig: makeBaseScope(),
+        now: FIXED_NOW,
+        blaBinPath: fakeBin,
+      });
+      assert.equal(res.ok, false);
+      assert.ok(res.report.failures.some((f) => f.code === 'invalid-bla-report-schema'));
+    }
+
+    // 3. Refusing finding omitted from blocking[] on exit 0
+    const omittedOnZeroBin = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: 'bla-packaging-gates/v1',
+        intensity: 'bankrupt',
+        shouldRefuseBankrupt: false,
+        blocking: [],
+        findings: [
+          {
+            gate: 'plaintext-secret',
+            path: '/tmp/app/clean.js',
+            relativePath: 'app/clean.js',
+            shouldRefuseBankrupt: true,
+            findingCount: 1,
+          },
+        ],
+      })})); process.exit(0);`,
+    );
+    const rOmitted0 = runBlaCheck({
+      target: 'web',
+      repoRoot,
+      scopeConfig: makeBaseScope(),
+      now: FIXED_NOW,
+      blaBinPath: omittedOnZeroBin,
+    });
+    assert.equal(rOmitted0.ok, false);
+    assert.ok(rOmitted0.report.failures.some((f) => f.code === 'inconsistent-bla-report'));
+  });
+
+  // 4. Exit 2 malformed blocking members & bidirectional correspondence failures
+  const reviewedScope = makeBaseScope([
+    {
+      platform: 'web',
+      path: 'lib/licensedMusicCatalog.js',
+      rule: 'plaintext-b64-or-hex',
+      blaVersion: '3.0.1',
+      sha256: sha256(hexFile),
+      count: 1,
+      rationale: 'Reviewed synthetic digest constant for exit 2 tests.',
+      owner: 'veyrnox-web-backend-builder',
+      reviewer: 'Veyrnox Security Engineer',
+      expiresAt: VALID_EXPIRY,
+    },
+  ]);
+
+  withTempGitRepo({ 'lib/licensedMusicCatalog.js': hexFile }, (repoRoot) => {
+    const validItem = {
+      gate: 'plaintext-secret',
+      path: '/tmp/lib/licensedMusicCatalog.js',
+      relativePath: 'lib/licensedMusicCatalog.js',
+      shouldRefuseBankrupt: true,
+      findingCount: 1,
+    };
+
+    // 4a. Non-positive findingCount (0) in blocking on exit 2
+    const zeroCountBin = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: 'bla-packaging-gates/v1',
+        intensity: 'bankrupt',
+        shouldRefuseBankrupt: true,
+        blocking: [{ ...validItem, findingCount: 0 }],
+        findings: [{ ...validItem, findingCount: 0 }],
+      })})); process.exit(2);`,
+    );
+    const rZero = runBlaCheck({ target: 'web', repoRoot, scopeConfig: reviewedScope, now: FIXED_NOW, blaBinPath: zeroCountBin });
+    assert.equal(rZero.ok, false);
+    assert.ok(rZero.report.failures.some((f) => f.code === 'invalid-bla-report-schema'));
+
+    // 4b. blocking item with shouldRefuseBankrupt=false on exit 2
+    const nonRefuseBlockerBin = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: 'bla-packaging-gates/v1',
+        intensity: 'bankrupt',
+        shouldRefuseBankrupt: true,
+        blocking: [{ ...validItem, shouldRefuseBankrupt: false }],
+        findings: [{ ...validItem, shouldRefuseBankrupt: false }],
+      })})); process.exit(2);`,
+    );
+    const rNonRefuse = runBlaCheck({ target: 'web', repoRoot, scopeConfig: reviewedScope, now: FIXED_NOW, blaBinPath: nonRefuseBlockerBin });
+    assert.equal(rNonRefuse.ok, false);
+    assert.ok(rNonRefuse.report.failures.some((f) => f.code === 'invalid-bla-report-schema'));
+
+    // 4c. Backward correspondence: blocker present in blocking[] but missing from findings[]
+    const missingFromFindingsBin = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: 'bla-packaging-gates/v1',
+        intensity: 'bankrupt',
+        shouldRefuseBankrupt: true,
+        blocking: [validItem],
+        findings: [],
+      })})); process.exit(2);`,
+    );
+    const rMissingFinding = runBlaCheck({
+      target: 'web',
+      repoRoot,
+      scopeConfig: reviewedScope,
+      now: FIXED_NOW,
+      blaBinPath: missingFromFindingsBin,
+    });
+    assert.equal(rMissingFinding.ok, false);
+    assert.ok(rMissingFinding.report.failures.some((f) => f.code === 'inconsistent-bla-report'));
+
+    // 4d. Count disagreement between blocking[] and findings[] on exit 2
+    const countDisagreeBin = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: 'bla-packaging-gates/v1',
+        intensity: 'bankrupt',
+        shouldRefuseBankrupt: true,
+        blocking: [validItem],
+        findings: [{ ...validItem, findingCount: 2 }],
+      })})); process.exit(2);`,
+    );
+    const rCountDisagree = runBlaCheck({
+      target: 'web',
+      repoRoot,
+      scopeConfig: reviewedScope,
+      now: FIXED_NOW,
+      blaBinPath: countDisagreeBin,
+    });
+    assert.equal(rCountDisagree.ok, false);
+    assert.ok(rCountDisagree.report.failures.some((f) => f.code === 'inconsistent-bla-report'));
+  });
+});
+
+test('PASS 2 CWE-345: rejects pending and placeholder reviewers in blocking mode while accepting named independent reviewer', () => {
+  const nowMs = Date.parse(FIXED_NOW);
+  const content = `export const digest = '${SYNTH_HEX_A}';\n`;
+  const digest = sha256(content);
+
+  // Live run fails closed when reviewer is pending-security-engineer
+  withTempGitRepo({ 'lib/digests.js': content }, (repoRoot) => {
+    const pendingScope = makeBaseScope([
+      {
+        platform: 'web',
+        path: 'lib/digests.js',
+        rule: 'plaintext-b64-or-hex',
+        blaVersion: '3.0.1',
+        sha256: digest,
+        count: 1,
+        rationale: 'Reviewed synthetic public content digest constant.',
+        owner: 'veyrnox-web-backend-builder',
+        reviewer: 'pending-security-engineer',
+        expiresAt: VALID_EXPIRY,
+      },
+    ]);
+    const badRes = runBlaCheck({ target: 'web', repoRoot, scopeConfig: pendingScope, now: FIXED_NOW });
+    assert.equal(badRes.ok, false);
+    assert.ok(badRes.report.failures.some((f) => f.code === 'placeholder-baseline-reviewer' && f.path === 'lib/digests.js'));
+
+    // Independent named reviewer passes
+    const approvedScope = makeBaseScope([
+      {
+        platform: 'web',
+        path: 'lib/digests.js',
+        rule: 'plaintext-b64-or-hex',
+        blaVersion: '3.0.1',
+        sha256: digest,
+        count: 1,
+        rationale: 'Reviewed synthetic public content digest constant.',
+        owner: 'veyrnox-web-backend-builder',
+        reviewer: 'Veyrnox Security Engineer',
+        expiresAt: VALID_EXPIRY,
+      },
+    ]);
+    const okRes = runBlaCheck({ target: 'web', repoRoot, scopeConfig: approvedScope, now: FIXED_NOW });
+    assert.equal(okRes.ok, true);
+    assert.equal(okRes.report.reviewedBaseline.matchedEntries, 1);
+  });
+
+  // Additional placeholder variants rejected by validateScopeConfig
+  for (const placeholder of ['pending', 'pending_review', 'TBD', 'todo', 'unreviewed', 'placeholder', 'security-review-pending', 'auto', 'bot']) {
+    const { errors } = validateScopeConfig(
+      makeBaseScope([
+        {
+          platform: 'web',
+          path: 'lib/digests.js',
+          rule: 'plaintext-b64-or-hex',
+          blaVersion: '3.0.1',
+          sha256: digest,
+          count: 1,
+          rationale: 'Placeholder reviewer negative control.',
+          owner: 'builder',
+          reviewer: placeholder,
+          expiresAt: VALID_EXPIRY,
+        },
+      ]),
+      '3.0.1',
+      nowMs,
+    );
+    assert.ok(
+      errors.some((e) => e.code === 'placeholder-baseline-reviewer'),
+      `placeholder reviewer "${placeholder}" must be rejected`,
+    );
+  }
+});
+
+test('PASS 2 CWE-20: resolves jsconfig.json local aliases (@/*, exact aliases, baseUrl) before exclusion and containment checks', () => {
+  const jsconfigWithComments = `{
+  // JSONC comment should not mangle "@/*"
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"],
+      "custom-extra": ["./extra-shared/entry.js"],
+    }
+  }
+}
+`;
+  const parsedCfg = parseJsonc(jsconfigWithComments);
+  assert.deepEqual(parsedCfg.compilerOptions.paths['@/*'], ['./*']);
+
+  // Negative control 1: shipped file imports excluded test file via @/tests/...
+  withTempGitRepo(
+    {
+      'jsconfig.json': jsconfigWithComments,
+      'app/page.js': "import { helper } from '@/tests/helper';\nexport default function Page() { return helper(); }\n",
+      'tests/helper.js': `export function helper() { return '${SYNTH_FLAG}'; }\n`,
+    },
+    (repoRoot) => {
+      const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(res.ok, false);
+      assert.ok(res.report.failures.some((f) => f.code === 'excluded-test-imported' && f.path === 'app/page.js'));
+    },
+  );
+
+  // Negative control 2: shipped file imports excluded test file via baseUrl bare path
+  withTempGitRepo(
+    {
+      'jsconfig.json': jsconfigWithComments,
+      'app/page.js': "import { helper } from 'tests/helper';\nexport default function Page() { return helper(); }\n",
+      'tests/helper.js': 'export function helper() { return 1; }\n',
+    },
+    (repoRoot) => {
+      const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(res.ok, false);
+      assert.ok(res.report.failures.some((f) => f.code === 'excluded-test-imported' && f.path === 'app/page.js'));
+    },
+  );
+
+  // Negative control 3: aliased path attempting repository escape fails closed
+  withTempGitRepo(
+    {
+      'jsconfig.json': jsconfigWithComments,
+      'app/page.js': "import x from '@/../../etc/passwd';\nexport const v = x;\n",
+    },
+    (repoRoot) => {
+      const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(res.ok, false);
+      assert.ok(res.report.failures.some((f) => f.code === 'escaping-import' && f.path === 'app/page.js'));
+    },
+  );
+
+  // Positive control: aliased local modules outside web roots are discovered, classified, and scanned
+  withTempGitRepo(
+    {
+      'jsconfig.json': jsconfigWithComments,
+      'app/page.js': "'use client';\nimport { a } from '@/lib/shared';\nimport { b } from 'custom-extra';\nexport default () => a + b;\n",
+      'app/api/ping/route.js': "import { a } from '@/lib/shared';\nexport function GET() { return a; }\n",
+      'lib/shared.js': 'export const a = 1;\n',
+      'extra-shared/entry.js': 'export const b = 2;\n',
+    },
+    (repoRoot) => {
+      const okRes = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(okRes.ok, true);
+      assert.equal(okRes.report.coverage.eligibleJsFiles, 4);
+      assert.deepEqual(okRes.report.coverage.surfaces, { client: 2, server: 1, shared: 1 });
+    },
+  );
+
+  // Negative control 4: secret in aliased local module outside web roots is caught
+  withTempGitRepo(
+    {
+      'jsconfig.json': jsconfigWithComments,
+      'app/page.js': "import { b } from 'custom-extra';\nexport default () => b;\n",
+      'extra-shared/entry.js': `export const b = '${SYNTH_FLAG}';\n`,
+    },
+    (repoRoot) => {
+      const badRes = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(badRes.ok, false);
+      assert.ok(
+        badRes.report.failures.some((f) => f.code === 'hard-fail-rule' && f.rule === 'plaintext-flag-literal' && f.path === 'extra-shared/entry.js'),
+      );
+    },
+  );
+});
+
+test('PASS 2 CWE-532: complete failure redaction strips canaries from malformed scope, hostile tool output, and thrown errors', () => {
+  const CANARY_SCOPE_JSON = 'INERT_CANARY_SCOPE_JSON_7193';
+  const CANARY_SCOPE_FIELD = 'INERT_CANARY_SCOPE_FIELD_8241';
+  const CANARY_TOOL_SCHEMA = 'INERT_CANARY_TOOL_SCHEMA_3391';
+  const CANARY_TOOL_GATE = 'INERT_CANARY_TOOL_GATE_4412';
+  const CANARY_TOOL_PATH = 'INERT_CANARY_TOOL_PATH_5589';
+  const CANARY_TOOL_REASON = 'INERT_CANARY_TOOL_REASON_6674';
+  const CANARY_THROWN_ARG = 'INERT_CANARY_THROWN_ARG_9920';
+  const CANARY_OVERSIZED = 'INERT_CANARY_OVERSIZED_8831';
+
+  withTempGitRepo({ 'app/clean.js': 'export const ok = 1;\n' }, (repoRoot) => {
+    // 1. Malformed scope.json with canary inside broken JSON syntax
+    const badScopePath = path.join(repoRoot, 'bad-scope.json');
+    writeFileSync(badScopePath, `{ "schema": "${CANARY_SCOPE_JSON}", broken_token }`, 'utf8');
+    const rBadScopeJson = runBlaCheck({ target: 'web', repoRoot, scopePath: badScopePath, now: FIXED_NOW });
+    assert.equal(rBadScopeJson.ok, false);
+    assert.ok(rBadScopeJson.report.failures.some((f) => f.code === 'invalid-scope-json'));
+    assert.equal(JSON.stringify(rBadScopeJson.report).includes(CANARY_SCOPE_JSON), false);
+
+    // 2. Malformed scope entries with canaries in blaVersion, path, rule, expiresAt, extra key & value
+    const poisonedScope = makeBaseScope([
+      {
+        platform: 'web',
+        path: `lib/${CANARY_SCOPE_FIELD}.js`,
+        rule: CANARY_SCOPE_FIELD,
+        blaVersion: CANARY_SCOPE_FIELD,
+        sha256: 'not-a-sha',
+        count: 1,
+        rationale: CANARY_SCOPE_FIELD,
+        owner: 'builder',
+        reviewer: CANARY_SCOPE_FIELD,
+        expiresAt: CANARY_SCOPE_FIELD,
+        [CANARY_SCOPE_FIELD]: CANARY_SCOPE_FIELD,
+      },
+    ]);
+    poisonedScope.blaVersion = CANARY_SCOPE_FIELD;
+    const rBadScope = runBlaCheck({ target: 'web', repoRoot, scopeConfig: poisonedScope, now: FIXED_NOW });
+    assert.equal(rBadScope.ok, false);
+    assert.equal(JSON.stringify(rBadScope.report).includes(CANARY_SCOPE_FIELD), false);
+
+    // 3. Hostile tool response with canaries in schema, intensity, gate, relativePath, reason, refuseMessage
+    const hostileBin1 = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: CANARY_TOOL_SCHEMA,
+        intensity: CANARY_TOOL_GATE,
+        shouldRefuseBankrupt: true,
+        blocking: [
+          {
+            gate: CANARY_TOOL_GATE,
+            path: `/tmp/${CANARY_TOOL_PATH}`,
+            relativePath: CANARY_TOOL_PATH,
+            shouldRefuseBankrupt: true,
+            findingCount: 1,
+            reason: CANARY_TOOL_REASON,
+            refuseMessage: CANARY_TOOL_REASON,
+          },
+        ],
+        findings: [],
+      })})); process.exit(2);`,
+    );
+    const rHostile1 = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW, blaBinPath: hostileBin1 });
+    assert.equal(rHostile1.ok, false);
+    const serialized1 = JSON.stringify(rHostile1.report);
+    for (const c of [CANARY_TOOL_SCHEMA, CANARY_TOOL_GATE, CANARY_TOOL_PATH, CANARY_TOOL_REASON]) {
+      assert.equal(serialized1.includes(c), false, `hostile tool report leaked canary ${c}`);
+    }
+
+    // 4. Valid schema but untrusted/non-inventory relativePath in structural blocker must not leak path canary
+    const hostileBin2 = makeFakeBlaBin(
+      repoRoot,
+      `console.log(JSON.stringify(${JSON.stringify({
+        schema: 'bla-packaging-gates/v1',
+        intensity: 'bankrupt',
+        shouldRefuseBankrupt: true,
+        blocking: [
+          {
+            gate: 'seal-commitment',
+            path: `/tmp/${CANARY_TOOL_PATH}`,
+            relativePath: `app/${CANARY_TOOL_PATH}.json`,
+            shouldRefuseBankrupt: true,
+            findingCount: 1,
+            reason: CANARY_TOOL_REASON,
+          },
+        ],
+        findings: [
+          {
+            gate: 'seal-commitment',
+            path: `/tmp/${CANARY_TOOL_PATH}`,
+            relativePath: `app/${CANARY_TOOL_PATH}.json`,
+            shouldRefuseBankrupt: true,
+            findingCount: 1,
+            reason: CANARY_TOOL_REASON,
+          },
+        ],
+      })})); process.exit(2);`,
+    );
+    const rHostile2 = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW, blaBinPath: hostileBin2 });
+    assert.equal(rHostile2.ok, false);
+    const serialized2 = JSON.stringify(rHostile2.report);
+    assert.equal(serialized2.includes(CANARY_TOOL_PATH), false);
+    assert.equal(serialized2.includes(CANARY_TOOL_REASON), false);
+  });
+
+  // 5. Direct sanitizeReport allowlist check strips arbitrary values even on retained keys
+  const sanitized = sanitizeReport(
+    {
+      schema: CANARY_TOOL_SCHEMA,
+      status: 'fail',
+      platform: CANARY_THROWN_ARG,
+      blaLint: {
+        schema: CANARY_TOOL_SCHEMA,
+        intensity: CANARY_TOOL_GATE,
+        exitCode: 2,
+        shouldRefuseBankrupt: true,
+        rawBlockingCount: 1,
+        reconciledBlockingCount: 0,
+        unreconciledBlockers: [{ gate: CANARY_TOOL_GATE, path: CANARY_TOOL_PATH, findingCount: 1, reason: CANARY_TOOL_REASON }],
+      },
+      failures: [
+        {
+          code: CANARY_TOOL_GATE,
+          gate: CANARY_TOOL_GATE,
+          rule: CANARY_TOOL_GATE,
+          path: CANARY_TOOL_PATH,
+          severity: 'error',
+          reason: CANARY_TOOL_REASON,
+        },
+      ],
+    },
+    { allowedPaths: new Set(['app/clean.js']) },
+  );
+  const sanitizedStr = JSON.stringify(sanitized);
+  for (const c of [CANARY_TOOL_SCHEMA, CANARY_TOOL_GATE, CANARY_TOOL_PATH, CANARY_TOOL_REASON, CANARY_THROWN_ARG]) {
+    assert.equal(sanitizedStr.includes(c), false, `sanitizeReport leaked canary ${c}`);
+  }
+
+  // 6. CLI catch block redacts thrown errors and untrusted argv target
+  const cliRun = spawnSync(process.execPath, [CHECK_SCRIPT_PATH, CANARY_THROWN_ARG], { encoding: 'utf8' });
+  assert.equal(cliRun.status, 1);
+  assert.equal(cliRun.stdout.includes(CANARY_THROWN_ARG), false);
+  assert.equal(cliRun.stderr.includes(CANARY_THROWN_ARG), false);
+  const cliReport = JSON.parse(cliRun.stdout);
+  assert.equal(cliReport.failures[0].code, 'runner-error');
+  assert.equal(cliReport.failures[0].reason, 'runner failed closed');
+
+  // 7. Oversized >800k file throwing lexer error does not leak internal message or source canary
+  const padLine = 'export const x = "ok";\n';
+  const brokenBig = `${padLine.repeat(37_000)}\nexport const bad = "${CANARY_OVERSIZED}\n`;
+  withTempGitRepo({ 'lib/brokenBig.js': brokenBig }, (repoRoot) => {
+    const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+    assert.equal(res.ok, false);
+    assert.ok(res.report.failures.some((f) => f.code === 'unhandled-oversized-input' && f.path === 'lib/brokenBig.js'));
+    const out = JSON.stringify(res.report);
+    assert.equal(out.includes(CANARY_OVERSIZED), false);
+    assert.equal(out.includes('unclosed-string-literal@'), false);
+  });
+});
+
+test('PASS 2 hardening: oversized plaintext deduplication uses full-literal identity beyond 200-char display truncation', () => {
+  const sharedPrefix = 'a1b2c3d4e5'.repeat(21); // 210 hex chars (> BLA 200-char display truncation)
+  const longHexA = `${sharedPrefix}${'1111222233334444'.repeat(2)}`; // 242 hex chars
+  const longHexB = `${sharedPrefix}${'9999888877776666'.repeat(2)}`; // 242 hex chars, same first 210 chars!
+  const padLine = 'export const pad = "ok";\n';
+  // Put longHexA early, pad past 800k so chunks split, then put longHexB AND an exact duplicate of longHexA
+  const oversizedSrc = [
+    `export const first = '${longHexA}';`,
+    padLine.repeat(35_000),
+    `export const second = '${longHexB}';`,
+    `export const duplicateOfFirst = '${longHexA}';`,
+  ].join('\n');
+  assert.ok(oversizedSrc.length > 800_000);
+
+  withTempGitRepo({ 'lib/longLiterals.js': oversizedSrc }, (repoRoot) => {
+    const res = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+    assert.equal(res.ok, false);
+    const finding = res.report.failures.find((f) => f.rule === 'plaintext-b64-or-hex' && f.path === 'lib/longLiterals.js');
+    assert.ok(finding, 'expected plaintext-b64-or-hex finding on lib/longLiterals.js');
+    assert.equal(finding.actualCount, 2, 'must count 2 distinct >200-char literals sharing a prefix and deduplicate the exact repeat');
+  });
 });

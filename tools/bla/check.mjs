@@ -52,8 +52,171 @@ const JS_FAMILY_RE = /\.(?:[cm]?[jt]sx?)$/i;
 const DECLARATION_RE = /\.d\.[cm]?ts$/i;
 const PACKAGING_EXTRA_RE = /\.(?:html?|json|wasm)$/i;
 const SHA256_RE = /^[0-9a-f]{64}$/;
+const GIT_SHA_RE = /^[0-9a-f]{40}$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const SAFE_EXT_RE = /^(?:\.[a-z0-9_-]{1,16}|<none>)$/;
 const STRICT_UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const GLOB_CHAR_RE = /[*?{}]|\[[^\]]*(?:-|!|\^)[^\]]*\]/;
+
+const PLACEHOLDER_REVIEWER_RE =
+  /^(?:pending(?:[\s_-].*)?|tbd|tba|todo|fixme|wip|draft|none|n\/a|na|unknown|unreviewed|unapproved|placeholder|auto|automated|self|bot|system)$/i;
+const PLACEHOLDER_REVIEWER_TOKEN_RE =
+  /\b(?:pending|tbd|tba|todo|fixme|unreviewed|unapproved|placeholder)\b/i;
+
+export const KNOWN_PACKAGING_GATES = new Set([
+  'seal-commitment',
+  'wasm-param-carrier',
+  'js-aes-unwrap',
+  'js-wasm-hydrate-dump',
+  'wasm-xor-mask-sidecar',
+  'wasm-seal-xor-known-plaintext',
+  'lane-independence',
+  'panel-derive',
+  'plaintext-secret',
+  'integrity-coverage',
+  'bind-scope',
+]);
+
+export const KNOWN_BLA_RULES = new Set([
+  // Plaintext secret rules
+  'plaintext-flag-literal',
+  'plaintext-pem-header',
+  'plaintext-derive-keyname',
+  'plaintext-b64-or-hex',
+  'plaintext-high-entropy',
+  'plaintext-url-endpoint',
+  // Lane-independence rules
+  'indexed-lane-oracle-loop',
+  'per-byte-wasm-lane-oracle',
+  'chained-per-index-compare',
+  'split-segment-lane-compare',
+  'per-lane-byte-compare-array',
+  'independent-lane-and-reduce',
+  // Packaging gate IDs (used as rule on structural refusals)
+  ...KNOWN_PACKAGING_GATES,
+]);
+
+const ALLOWED_REPORT_GATES = new Set([
+  'scope-policy',
+  'inventory',
+  'import-graph',
+  'bla-lint',
+  'runner',
+  ...KNOWN_PACKAGING_GATES,
+]);
+
+const ALLOWED_FAILURE_CODES = new Set([
+  'invalid-scope',
+  'invalid-scope-json',
+  'bla-version-mismatch',
+  'malformed-baseline-entry',
+  'disallowed-baseline-rule',
+  'disallowed-baseline-path',
+  'baseline-version-mismatch',
+  'baseline-self-approval',
+  'placeholder-baseline-reviewer',
+  'expired-baseline-entry',
+  'baseline-expiry-exceeds-window',
+  'duplicate-baseline-entry',
+  'stale-baseline-entry',
+  'escaping-path',
+  'symlink-rejected',
+  'submodule-in-scope',
+  'forbidden-sensitive-file',
+  'unreadable-file',
+  'non-regular-file',
+  'invalid-alias-config',
+  'escaping-alias-config',
+  'escaping-import',
+  'excluded-test-imported',
+  'empty-target-set',
+  'hard-fail-rule',
+  'unreviewed-finding',
+  'baseline-sha256-mismatch',
+  'baseline-count-mismatch',
+  'unknown-rule',
+  'unhandled-oversized-input',
+  'lane-scan-error',
+  'incomplete-coverage',
+  'tool-execution-error',
+  'invalid-json-output',
+  'invalid-bla-report-schema',
+  'inconsistent-cli-exit',
+  'inconsistent-bla-report',
+  'structural-packaging-refusal',
+  'unreconciled-bla-blocker',
+  'runner-error',
+]);
+
+const ALLOWED_FAILURE_REASONS = new Set([
+  'scope configuration must be an object',
+  'scope configuration could not be parsed as valid JSON',
+  'unexpected scope schema',
+  'scope blaVersion does not match installed bla-agents',
+  'maxReviewWindowDays must be between 1 and 30',
+  'reviewedFindings must be an array',
+  'reviewed baseline entry must be an object',
+  'reviewed baseline entry has missing or disallowed keys',
+  'invalid platform',
+  'path must be normalized relative path without globs',
+  'hard-fail rule cannot be baselined',
+  'advisory rule does not belong in reviewedFindings',
+  'rule is not baseline-eligible for platform',
+  'path is not eligible for rule baseline',
+  'blaVersion does not match installed version',
+  'sha256 must be 64 lowercase hex characters',
+  'count must be a positive integer',
+  'rationale must be a concise non-empty explanation',
+  'owner is required',
+  'reviewer is required',
+  'reviewer must be independent of owner',
+  'placeholder or pending reviewer is not allowed in blocking mode',
+  'expiresAt must be strict UTC ISO-8601 (YYYY-MM-DDTHH:MM:SSZ)',
+  'expiresAt is not a valid date',
+  'reviewed baseline entry has expired',
+  'reviewed baseline expiresAt exceeds maximum review window',
+  'duplicate (platform, path, rule) entry',
+  'reviewed baseline entry no longer matches any finding in scope; remove resolved entry',
+  'target configuration is missing or invalid',
+  'unsafe relative path in git tree',
+  'git symlink in shipping scope',
+  'git submodule in shipping scope',
+  'dotenv, archive, credentials, or signing file inside shipping scope',
+  'tracked file missing or unreadable on disk',
+  'filesystem symlink in shipping scope',
+  'non-regular file in shipping scope',
+  'resolved realpath escapes repository root',
+  'failed to read file bytes',
+  'alias configuration file is invalid or unreadable',
+  'alias configuration baseUrl or path target escapes repository root',
+  'local import escapes repository root',
+  'shipped module imports excluded path',
+  'no eligible JS/TS/JSX files found for target',
+  'hard-fail rule triggered',
+  'unreviewed finding requires removal or independent security review',
+  'file bytes changed since reviewed sha256 (even if finding count is unchanged)',
+  'finding count does not match reviewed baseline count',
+  'unclassified scanner rule failed closed',
+  'per-file plaintext scan failed',
+  'per-file lane scan failed',
+  'per-file scan coverage incomplete',
+  'failed to spawn bla CLI binary',
+  'bla CLI terminated by signal',
+  'bla lint exited with unexpected status',
+  'bla lint stdout is not valid JSON',
+  'bla lint report failed schema, intensity, or finding validation',
+  'bla lint exit code disagrees with refusal state or blocking count',
+  'bla lint findings and blocking arrays are inconsistent',
+  'bla lint structural packaging refusal',
+  'blocker path missing from reconciled per-file inventory',
+  'projected file bytes differ from per-file scanned sha256',
+  'bla lint findingCount mismatches per-file count',
+  'constituent finding failed per-file policy (hard-fail, unreviewed, or baseline mismatch)',
+  'runner failed closed',
+  'policy check failed',
+]);
+
+const ALLOWED_SURFACES = new Set(['client', 'server', 'shared', 'mobile-client']);
 
 const ALLOWED_BASELINE_KEYS = new Set([
   'platform',
@@ -68,19 +231,9 @@ const ALLOWED_BASELINE_KEYS = new Set([
   'expiresAt',
 ]);
 
-const FORBIDDEN_OUTPUT_KEYS = new Set([
-  'literal',
-  'evidence',
-  'excerpt',
-  'snippet',
-  'source',
-  'refuseMessage',
-  'oneLineAdvice',
-  'remediationRecipe',
-  'sourceRefactorRecipe',
-  'rawStdout',
-  'rawStderr',
-]);
+function isPlainObject(val) {
+  return val !== null && typeof val === 'object' && !Array.isArray(val);
+}
 
 const RESOLVE_SUFFIXES = [
   '',
@@ -188,7 +341,7 @@ function matchesTargetRoot(relPath, targetCfg) {
 export function lexJsSource(source, { extractLiterals = false, extractImports = false } = {}) {
   const len = source.length;
   const literals = [];
-  const relativeImports = [];
+  const imports = [];
   let firstStringDirective = null;
   let sawAnyToken = false;
   let i = 0;
@@ -268,7 +421,7 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
         if (extractLiterals) literals.push(raw);
         if (extractImports && (importExpect === 'spec' || importExpect === 'callSpec')) {
           const val = unquoteSimpleString(raw);
-          if (val.startsWith('.')) relativeImports.push(val);
+          if (val.length > 0) imports.push(val);
         }
       }
       sawAnyToken = true;
@@ -483,21 +636,43 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     i += 1;
   }
 
+  const uniqueImports = [...new Set(imports)];
   return {
     literals,
-    relativeImports: [...new Set(relativeImports)],
+    imports: uniqueImports,
+    relativeImports: uniqueImports.filter((s) => s.startsWith('.')),
     isUseClient: firstStringDirective === 'use client',
   };
+}
+
+function unescapePlaintextLiteral(raw) {
+  let inner = raw.slice(1, -1);
+  try {
+    inner = inner
+      .replace(/\\n/g, '\n')
+      .replace(/\\r/g, '\r')
+      .replace(/\\t/g, '\t')
+      .replace(/\\'/g, "'")
+      .replace(/\\"/g, '"')
+      .replace(/\\`/g, '`')
+      .replace(/\\\\/g, '\\');
+  } catch {
+    /* keep raw inner */
+  }
+  return inner;
 }
 
 /**
  * Partition an oversized (>800k char) JS/TS/JSX source into syntax-aware chunks
  * of complete string/template literals, each <= maxChunkChars.
+ * Deduplicates by full-literal SHA-256 identity before chunking so >200-char
+ * literals sharing a prefix are never collapsed by scanner display truncation.
  * Throws if any single literal exceeds maxChunkChars or syntax cannot be closed.
  */
 export function extractOversizedLiteralChunks(source, maxChunkChars = PLAINTEXT_CHUNK_MAX_CHARS) {
   const { literals } = lexJsSource(source, { extractLiterals: true });
   const chunks = [];
+  const seenFullLiterals = new Set();
   let current = [];
   let currentLen = 0;
 
@@ -505,6 +680,10 @@ export function extractOversizedLiteralChunks(source, maxChunkChars = PLAINTEXT_
     if (lit.length > maxChunkChars) {
       throw new Error(`oversized-single-literal:${lit.length}`);
     }
+    const fullIdentity = sha256Hex(unescapePlaintextLiteral(lit));
+    if (seenFullLiterals.has(fullIdentity)) continue;
+    seenFullLiterals.add(fullIdentity);
+
     const added = lit.length + (current.length > 0 ? 1 : 0);
     if (currentLen + added > maxChunkChars) {
       chunks.push(current.join('\n'));
@@ -525,15 +704,392 @@ function inspectModuleSyntax(source) {
   return lexJsSource(source, { extractImports: true });
 }
 
-function resolveRelativeTracked(fromRelPath, specifier, trackedMap) {
-  const joined = path.posix.normalize(path.posix.join(path.posix.dirname(fromRelPath), specifier));
-  if (!isSafeRelativePosixPath(joined)) return { escaping: true, resolved: joined };
+/**
+ * String-aware JSONC parser (strips // and /* comments outside quoted strings
+ * and trailing commas before } or ]).
+ */
+export function parseJsonc(raw) {
+  let out = '';
+  let i = 0;
+  const len = raw.length;
+  while (i < len) {
+    const ch = raw[i];
+    const next = i + 1 < len ? raw[i + 1] : '';
+    if (ch === '"') {
+      out += ch;
+      i += 1;
+      while (i < len) {
+        const c = raw[i];
+        out += c;
+        if (c === '\\' && i + 1 < len) {
+          out += raw[i + 1];
+          i += 2;
+          continue;
+        }
+        i += 1;
+        if (c === '"') break;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < len && raw[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      let closed = false;
+      while (i + 1 < len) {
+        if (raw[i] === '*' && raw[i + 1] === '/') {
+          i += 2;
+          closed = true;
+          break;
+        }
+        i += 1;
+      }
+      if (!closed) throw new Error('unclosed-jsonc-comment');
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+
+  // Strip trailing commas outside strings
+  let cleaned = '';
+  i = 0;
+  while (i < out.length) {
+    const ch = out[i];
+    if (ch === '"') {
+      cleaned += ch;
+      i += 1;
+      while (i < out.length) {
+        const c = out[i];
+        cleaned += c;
+        if (c === '\\' && i + 1 < out.length) {
+          cleaned += out[i + 1];
+          i += 2;
+          continue;
+        }
+        i += 1;
+        if (c === '"') break;
+      }
+      continue;
+    }
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < out.length && /\s/.test(out[j])) j += 1;
+      if (j < out.length && (out[j] === '}' || out[j] === ']')) {
+        i += 1;
+        continue;
+      }
+    }
+    cleaned += ch;
+    i += 1;
+  }
+
+  return JSON.parse(cleaned);
+}
+
+function loadLocalAliasConfigs(repoRoot, repoRealRoot, target, trackedMap, failures) {
+  const candidateConfigs =
+    target === 'mobile'
+      ? ['apps/mobile/tsconfig.json', 'apps/mobile/jsconfig.json']
+      : ['tsconfig.json', 'jsconfig.json'];
+
+  const configs = [];
+
+  for (const configRelPath of candidateConfigs) {
+    const entry = trackedMap.get(configRelPath);
+    if (!entry) continue;
+
+    if (entry.mode === '120000' || entry.mode === '160000') {
+      failures.push({
+        code: 'invalid-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration file is invalid or unreadable',
+      });
+      continue;
+    }
+
+    const absPath = path.resolve(repoRoot, configRelPath);
+    let st;
+    try {
+      st = lstatSync(absPath);
+    } catch {
+      failures.push({
+        code: 'invalid-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration file is invalid or unreadable',
+      });
+      continue;
+    }
+    if (st.isSymbolicLink() || !st.isFile()) {
+      failures.push({
+        code: 'invalid-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration file is invalid or unreadable',
+      });
+      continue;
+    }
+    const realAbs = realpathSync(absPath);
+    if (realAbs !== repoRealRoot && !realAbs.startsWith(`${repoRealRoot}${path.sep}`)) {
+      failures.push({
+        code: 'escaping-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration baseUrl or path target escapes repository root',
+      });
+      continue;
+    }
+
+    let parsed;
+    try {
+      parsed = parseJsonc(readFileSync(absPath, 'utf8'));
+    } catch {
+      failures.push({
+        code: 'invalid-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration file is invalid or unreadable',
+      });
+      continue;
+    }
+
+    if (!isPlainObject(parsed)) {
+      failures.push({
+        code: 'invalid-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration file is invalid or unreadable',
+      });
+      continue;
+    }
+
+    const compilerOptions = parsed.compilerOptions;
+    if (compilerOptions === undefined) continue;
+    if (!isPlainObject(compilerOptions)) {
+      failures.push({
+        code: 'invalid-alias-config',
+        gate: 'import-graph',
+        rule: null,
+        path: configRelPath,
+        severity: 'error',
+        reason: 'alias configuration file is invalid or unreadable',
+      });
+      continue;
+    }
+
+    const configDirRaw = path.posix.dirname(configRelPath);
+    const configDir = configDirRaw === '.' ? '' : configDirRaw;
+    let baseDir = configDir;
+    let hasBaseUrl = false;
+
+    if (compilerOptions.baseUrl !== undefined) {
+      if (typeof compilerOptions.baseUrl !== 'string' || compilerOptions.baseUrl.trim().length === 0) {
+        failures.push({
+          code: 'invalid-alias-config',
+          gate: 'import-graph',
+          rule: null,
+          path: configRelPath,
+          severity: 'error',
+          reason: 'alias configuration file is invalid or unreadable',
+        });
+        continue;
+      }
+      const rawBaseUrl = compilerOptions.baseUrl.trim();
+      if (rawBaseUrl.includes('\\') || rawBaseUrl.startsWith('/') || rawBaseUrl.includes('\0')) {
+        failures.push({
+          code: 'escaping-alias-config',
+          gate: 'import-graph',
+          rule: null,
+          path: configRelPath,
+          severity: 'error',
+          reason: 'alias configuration baseUrl or path target escapes repository root',
+        });
+        continue;
+      }
+      const joinedBase = path.posix.normalize(configDir ? path.posix.join(configDir, rawBaseUrl) : rawBaseUrl);
+      if (joinedBase === '.') {
+        baseDir = '';
+      } else if (!isSafeRelativePosixPath(joinedBase)) {
+        failures.push({
+          code: 'escaping-alias-config',
+          gate: 'import-graph',
+          rule: null,
+          path: configRelPath,
+          severity: 'error',
+          reason: 'alias configuration baseUrl or path target escapes repository root',
+        });
+        continue;
+      } else {
+        baseDir = joinedBase;
+      }
+      hasBaseUrl = true;
+    }
+
+    const pathRules = [];
+    if (compilerOptions.paths !== undefined) {
+      if (!isPlainObject(compilerOptions.paths)) {
+        failures.push({
+          code: 'invalid-alias-config',
+          gate: 'import-graph',
+          rule: null,
+          path: configRelPath,
+          severity: 'error',
+          reason: 'alias configuration file is invalid or unreadable',
+        });
+        continue;
+      }
+      let badPaths = false;
+      for (const [pattern, targetList] of Object.entries(compilerOptions.paths)) {
+        if (typeof pattern !== 'string' || pattern.length === 0 || !Array.isArray(targetList)) {
+          badPaths = true;
+          break;
+        }
+        const starParts = pattern.split('*');
+        if (starParts.length > 2) {
+          badPaths = true;
+          break;
+        }
+        const targets = [];
+        for (const t of targetList) {
+          if (typeof t !== 'string' || t.length === 0 || t.includes('\0')) {
+            badPaths = true;
+            break;
+          }
+          targets.push(t);
+        }
+        if (badPaths) break;
+        pathRules.push({
+          pattern,
+          isWildcard: starParts.length === 2,
+          prefix: starParts[0],
+          suffix: starParts.length === 2 ? starParts[1] : '',
+          targets,
+        });
+      }
+      if (badPaths) {
+        failures.push({
+          code: 'invalid-alias-config',
+          gate: 'import-graph',
+          rule: null,
+          path: configRelPath,
+          severity: 'error',
+          reason: 'alias configuration file is invalid or unreadable',
+        });
+        continue;
+      }
+    }
+
+    // Exact matches first, then longest wildcard prefix/suffix (TypeScript resolution order)
+    pathRules.sort((a, b) => {
+      if (a.isWildcard !== b.isWildcard) return a.isWildcard ? 1 : -1;
+      if (a.prefix.length !== b.prefix.length) return b.prefix.length - a.prefix.length;
+      return b.suffix.length - a.suffix.length;
+    });
+
+    configs.push({ configRelPath, baseDir, hasBaseUrl, pathRules });
+  }
+
+  return configs;
+}
+
+function resolveTrackedCandidate(joined, trackedMap) {
   for (const suffix of RESOLVE_SUFFIXES) {
     const candidate = `${joined}${suffix}`;
     if (trackedMap.has(candidate)) {
-      return { escaping: false, resolved: candidate };
+      return candidate;
     }
   }
+  // TypeScript ESM extension remapping (.js -> .ts/.tsx/.jsx, .mjs -> .mts, .cjs -> .cts)
+  if (/\.js$/i.test(joined)) {
+    const stem = joined.slice(0, -3);
+    for (const ext of ['.ts', '.tsx', '.jsx']) {
+      if (trackedMap.has(`${stem}${ext}`)) return `${stem}${ext}`;
+    }
+  } else if (/\.mjs$/i.test(joined)) {
+    const candidate = `${joined.slice(0, -4)}.mts`;
+    if (trackedMap.has(candidate)) return candidate;
+  } else if (/\.cjs$/i.test(joined)) {
+    const candidate = `${joined.slice(0, -4)}.cts`;
+    if (trackedMap.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+function resolveLocalImport(fromRelPath, rawSpecifier, trackedMap, aliasConfigs) {
+  const specifier = rawSpecifier.split(/[?#]/, 1)[0];
+  if (!specifier || specifier.includes('\0')) return { escaping: false, resolved: null };
+
+  // 1. Relative imports (./ or ../ or . or ..)
+  if (specifier === '.' || specifier === '..' || specifier.startsWith('./') || specifier.startsWith('../')) {
+    if (specifier.includes('\\')) return { escaping: true, resolved: null };
+    const joined = path.posix.normalize(path.posix.join(path.posix.dirname(fromRelPath), specifier));
+    if (!isSafeRelativePosixPath(joined)) return { escaping: true, resolved: null };
+    return { escaping: false, resolved: resolveTrackedCandidate(joined, trackedMap) };
+  }
+
+  // 2. Configured jsconfig/tsconfig paths aliases & baseUrl
+  for (const cfg of aliasConfigs) {
+    let matchedPathRule = false;
+    for (const rule of cfg.pathRules) {
+      let matched = false;
+      let wildcard = '';
+      if (!rule.isWildcard) {
+        matched = specifier === rule.pattern;
+      } else if (
+        specifier.startsWith(rule.prefix) &&
+        specifier.endsWith(rule.suffix) &&
+        specifier.length >= rule.prefix.length + rule.suffix.length
+      ) {
+        matched = true;
+        wildcard = specifier.slice(rule.prefix.length, specifier.length - rule.suffix.length);
+      }
+      if (!matched) continue;
+      matchedPathRule = true;
+
+      for (const targetPattern of rule.targets) {
+        const substituted = rule.isWildcard && targetPattern.includes('*')
+          ? targetPattern.replace('*', wildcard)
+          : targetPattern;
+        if (substituted.includes('\\') || substituted.startsWith('/') || substituted.includes('\0')) {
+          return { escaping: true, resolved: null };
+        }
+        const joined = path.posix.normalize(cfg.baseDir ? path.posix.join(cfg.baseDir, substituted) : substituted);
+        if (!isSafeRelativePosixPath(joined)) {
+          return { escaping: true, resolved: null };
+        }
+        const hit = resolveTrackedCandidate(joined, trackedMap);
+        if (hit) return { escaping: false, resolved: hit };
+      }
+    }
+
+    if (!matchedPathRule && cfg.hasBaseUrl && !specifier.startsWith('/')) {
+      if (specifier.includes('\\')) return { escaping: true, resolved: null };
+      const joined = path.posix.normalize(cfg.baseDir ? path.posix.join(cfg.baseDir, specifier) : specifier);
+      if (!isSafeRelativePosixPath(joined)) {
+        return { escaping: true, resolved: null };
+      }
+      const hit = resolveTrackedCandidate(joined, trackedMap);
+      if (hit) return { escaping: false, resolved: hit };
+    }
+  }
+
   return { escaping: false, resolved: null };
 }
 
@@ -553,9 +1109,10 @@ function runPlaintextCheckOnFile(absPath, source) {
     };
   }
 
-  // >800,000 chars: syntax-aware complete literal chunking using exported lintPlaintextSecretsSource
+  // >800,000 chars: syntax-aware complete literal chunking using exported lintPlaintextSecretsSource.
+  // Chunks are already deduplicated by full-literal SHA-256 identity prior to scanning so
+  // distinct >200-char literals sharing a prefix are never collapsed by truncated display strings.
   const chunks = extractOversizedLiteralChunks(source, PLAINTEXT_CHUNK_MAX_CHARS);
-  const seenKeys = new Set();
   const byRule = {};
   const originalSeverityByRule = {};
   let totalFindings = 0;
@@ -563,9 +1120,6 @@ function runPlaintextCheckOnFile(absPath, source) {
   for (const chunk of chunks) {
     const rep = lintPlaintextSecretsSource(chunk, { path: absPath });
     for (const f of rep.findings) {
-      const dedupKey = `${f.id}:${sha256Hex(String(f.literal ?? f.evidence ?? ''))}`;
-      if (seenKeys.has(dedupKey)) continue;
-      seenKeys.add(dedupKey);
       byRule[f.id] = (byRule[f.id] || 0) + 1;
       originalSeverityByRule[f.id] = f.severity;
       totalFindings += 1;
@@ -627,26 +1181,32 @@ function runLaneCheckOnFile(absPath, source) {
   };
 }
 
-export function validateScopeConfig(scope, installedBlaVersion, nowMs) {
+export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMap = null) {
   const errors = [];
-  if (!scope || typeof scope !== 'object') {
-    return { errors: [{ code: 'invalid-scope', reason: 'scope.json must be an object' }], activeEntries: new Map() };
+  const entriesByPlatform = { web: new Map(), mobile: new Map() };
+  if (!isPlainObject(scope)) {
+    return {
+      errors: [{ code: 'invalid-scope', path: null, rule: null, reason: 'scope configuration must be an object' }],
+      entriesByPlatform,
+    };
   }
   if (scope.schema !== 'veyrnox-bla-scope/v1') {
-    errors.push({ code: 'invalid-scope', reason: 'unexpected scope schema' });
+    errors.push({ code: 'invalid-scope', path: null, rule: null, reason: 'unexpected scope schema' });
   }
   if (scope.blaVersion !== installedBlaVersion) {
     errors.push({
       code: 'bla-version-mismatch',
-      reason: `scope blaVersion (${scope.blaVersion}) does not match installed bla-agents (${installedBlaVersion})`,
+      path: null,
+      rule: null,
+      reason: 'scope blaVersion does not match installed bla-agents',
     });
   }
   const maxDays = Number(scope.maxReviewWindowDays);
   if (!Number.isFinite(maxDays) || maxDays <= 0 || maxDays > 30) {
-    errors.push({ code: 'invalid-scope', reason: 'maxReviewWindowDays must be between 1 and 30' });
+    errors.push({ code: 'invalid-scope', path: null, rule: null, reason: 'maxReviewWindowDays must be between 1 and 30' });
   }
 
-  const maxWindowMs = Math.min(maxDays || 30, 30) * 24 * 60 * 60 * 1000;
+  const maxWindowMs = Math.min(maxDays > 0 && maxDays <= 30 ? maxDays : 30, 30) * 24 * 60 * 60 * 1000;
   const hardFailSet = new Set([
     ...(scope.policy?.hardFailRules?.plaintext || []),
     ...(scope.policy?.hardFailRules?.lane || []),
@@ -656,20 +1216,33 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs) {
     web: new Set(scope.policy?.baselineEligibleRules?.web || []),
     mobile: new Set(scope.policy?.baselineEligibleRules?.mobile || []),
   };
-  const pathRestrictions = scope.policy?.baselinePathRestrictions || {};
+  const pathRestrictions = isPlainObject(scope.policy?.baselinePathRestrictions)
+    ? scope.policy.baselinePathRestrictions
+    : {};
+
+  function safeErrorPath(candidate) {
+    if (typeof candidate !== 'string' || !isSafeRelativePosixPath(candidate) || GLOB_CHAR_RE.test(candidate)) {
+      return null;
+    }
+    if (trackedMap && !trackedMap.has(candidate)) return null;
+    return candidate;
+  }
+
+  function safeErrorRule(candidate) {
+    return typeof candidate === 'string' && KNOWN_BLA_RULES.has(candidate) ? candidate : null;
+  }
 
   const seenKeys = new Set();
-  const entriesByPlatform = { web: new Map(), mobile: new Map() };
 
   if (!Array.isArray(scope.reviewedFindings)) {
-    errors.push({ code: 'invalid-scope', reason: 'reviewedFindings must be an array' });
+    errors.push({ code: 'invalid-scope', path: null, rule: null, reason: 'reviewedFindings must be an array' });
     return { errors, entriesByPlatform };
   }
 
   for (let idx = 0; idx < scope.reviewedFindings.length; idx += 1) {
     const entry = scope.reviewedFindings[idx];
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-      errors.push({ code: 'malformed-baseline-entry', reason: `reviewedFindings[${idx}] is not an object` });
+    if (!isPlainObject(entry)) {
+      errors.push({ code: 'malformed-baseline-entry', path: null, rule: null, reason: 'reviewed baseline entry must be an object' });
       continue;
     }
 
@@ -679,27 +1252,30 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs) {
     if (missingKeys.length > 0 || extraKeys.length > 0) {
       errors.push({
         code: 'malformed-baseline-entry',
-        path: typeof entry.path === 'string' ? entry.path : undefined,
-        rule: typeof entry.rule === 'string' ? entry.rule : undefined,
-        reason: `invalid keys (missing: ${missingKeys.join(',') || 'none'}; extra: ${extraKeys.join(',') || 'none'})`,
+        path: safeErrorPath(entry.path),
+        rule: safeErrorRule(entry.rule),
+        reason: 'reviewed baseline entry has missing or disallowed keys',
       });
       continue;
     }
 
     const { platform, path: relPath, rule, blaVersion, sha256, count, rationale, owner, reviewer, expiresAt } = entry;
+    const safePath = safeErrorPath(relPath);
+    const safeRule = safeErrorRule(rule);
+
     if (platform !== 'web' && platform !== 'mobile') {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'invalid platform' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'invalid platform' });
       continue;
     }
     if (!isSafeRelativePosixPath(relPath) || GLOB_CHAR_RE.test(relPath)) {
-      errors.push({ code: 'malformed-baseline-entry', path: String(relPath), rule, reason: 'path must be normalized relative path without globs' });
+      errors.push({ code: 'malformed-baseline-entry', path: null, rule: safeRule, reason: 'path must be normalized relative path without globs' });
       continue;
     }
     if (typeof rule !== 'string' || !eligibleByPlatform[platform].has(rule)) {
       errors.push({
         code: 'disallowed-baseline-rule',
-        path: relPath,
-        rule: String(rule),
+        path: safePath,
+        rule: safeRule,
         reason: hardFailSet.has(rule)
           ? 'hard-fail rule cannot be baselined'
           : advisorySet.has(rule)
@@ -713,62 +1289,72 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs) {
     if (Array.isArray(pathRestrictions[restrictionKey]) && !pathRestrictions[restrictionKey].includes(relPath)) {
       errors.push({
         code: 'disallowed-baseline-path',
-        path: relPath,
-        rule,
-        reason: `path is not eligible for ${restrictionKey} baseline`,
+        path: safePath,
+        rule: safeRule,
+        reason: 'path is not eligible for rule baseline',
       });
       continue;
     }
 
     if (blaVersion !== installedBlaVersion) {
-      errors.push({ code: 'baseline-version-mismatch', path: relPath, rule, reason: 'blaVersion does not match installed version' });
+      errors.push({ code: 'baseline-version-mismatch', path: safePath, rule: safeRule, reason: 'blaVersion does not match installed version' });
       continue;
     }
     if (typeof sha256 !== 'string' || !SHA256_RE.test(sha256)) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'sha256 must be 64 lowercase hex characters' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'sha256 must be 64 lowercase hex characters' });
       continue;
     }
     if (!Number.isInteger(count) || count < 1) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'count must be a positive integer' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'count must be a positive integer' });
       continue;
     }
     if (typeof rationale !== 'string' || rationale.trim().length < 10) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'rationale must be a concise non-empty explanation' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'rationale must be a concise non-empty explanation' });
       continue;
     }
     if (typeof owner !== 'string' || owner.trim().length === 0) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'owner is required' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'owner is required' });
       continue;
     }
-    if (typeof reviewer !== 'string' || reviewer.trim().length === 0) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'reviewer is required' });
+    if (typeof reviewer !== 'string' || reviewer.trim().length < 2) {
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'reviewer is required' });
       continue;
     }
-    if (reviewer.trim().toLowerCase() === owner.trim().toLowerCase()) {
-      errors.push({ code: 'baseline-self-approval', path: relPath, rule, reason: 'reviewer must be independent of owner' });
+    const trimmedReviewer = reviewer.trim();
+    if (trimmedReviewer.toLowerCase() === owner.trim().toLowerCase()) {
+      errors.push({ code: 'baseline-self-approval', path: safePath, rule: safeRule, reason: 'reviewer must be independent of owner' });
+      continue;
+    }
+    if (PLACEHOLDER_REVIEWER_RE.test(trimmedReviewer) || PLACEHOLDER_REVIEWER_TOKEN_RE.test(trimmedReviewer)) {
+      errors.push({
+        code: 'placeholder-baseline-reviewer',
+        path: safePath,
+        rule: safeRule,
+        reason: 'placeholder or pending reviewer is not allowed in blocking mode',
+      });
       continue;
     }
     if (typeof expiresAt !== 'string' || !STRICT_UTC_ISO_RE.test(expiresAt)) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'expiresAt must be strict UTC ISO-8601 (YYYY-MM-DDTHH:MM:SSZ)' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'expiresAt must be strict UTC ISO-8601 (YYYY-MM-DDTHH:MM:SSZ)' });
       continue;
     }
     const expMs = Date.parse(expiresAt);
     if (!Number.isFinite(expMs)) {
-      errors.push({ code: 'malformed-baseline-entry', path: relPath, rule, reason: 'expiresAt is not a valid date' });
+      errors.push({ code: 'malformed-baseline-entry', path: safePath, rule: safeRule, reason: 'expiresAt is not a valid date' });
       continue;
     }
     if (expMs <= nowMs) {
-      errors.push({ code: 'expired-baseline-entry', path: relPath, rule, reason: `baseline expired at ${expiresAt}` });
+      errors.push({ code: 'expired-baseline-entry', path: safePath, rule: safeRule, reason: 'reviewed baseline entry has expired' });
       continue;
     }
     if (expMs > nowMs + maxWindowMs) {
-      errors.push({ code: 'baseline-expiry-exceeds-window', path: relPath, rule, reason: `expiresAt exceeds ${maxDays}-day ceiling` });
+      errors.push({ code: 'baseline-expiry-exceeds-window', path: safePath, rule: safeRule, reason: 'reviewed baseline expiresAt exceeds maximum review window' });
       continue;
     }
 
     const dedupKey = `${platform}|${relPath}|${rule}`;
     if (seenKeys.has(dedupKey)) {
-      errors.push({ code: 'duplicate-baseline-entry', path: relPath, rule, reason: 'duplicate (platform, path, rule) entry' });
+      errors.push({ code: 'duplicate-baseline-entry', path: safePath, rule: safeRule, reason: 'duplicate (platform, path, rule) entry' });
       continue;
     }
     seenKeys.add(dedupKey);
@@ -873,20 +1459,207 @@ function classifyWebSurfaces(jsFiles, fileMap, importEdges, useClientSet) {
   return { surfaceByFile, counts };
 }
 
-export function sanitizeReport(obj) {
-  function walk(val) {
-    if (Array.isArray(val)) return val.map(walk);
-    if (val && typeof val === 'object') {
-      const out = {};
-      for (const [k, v] of Object.entries(val)) {
-        if (FORBIDDEN_OUTPUT_KEYS.has(k)) continue;
-        out[k] = walk(v);
-      }
-      return out;
-    }
-    return val;
+function sanitizePath(p, allowedPaths) {
+  if (typeof p !== 'string' || !isSafeRelativePosixPath(p)) return null;
+  if (allowedPaths && !allowedPaths.has(p)) return null;
+  return p;
+}
+
+function sanitizeFailure(item, allowedPaths) {
+  if (!isPlainObject(item)) {
+    return {
+      code: 'runner-error',
+      gate: 'runner',
+      rule: null,
+      path: null,
+      severity: 'error',
+      reason: 'policy check failed',
+    };
   }
-  return walk(obj);
+  const out = {
+    code: typeof item.code === 'string' && ALLOWED_FAILURE_CODES.has(item.code) ? item.code : 'runner-error',
+    gate: typeof item.gate === 'string' && ALLOWED_REPORT_GATES.has(item.gate) ? item.gate : 'runner',
+    rule: typeof item.rule === 'string' && KNOWN_BLA_RULES.has(item.rule) ? item.rule : null,
+    path: sanitizePath(item.path, allowedPaths),
+    severity: item.severity === 'warning' ? 'warning' : 'error',
+    reason: typeof item.reason === 'string' && ALLOWED_FAILURE_REASONS.has(item.reason)
+      ? item.reason
+      : 'policy check failed',
+  };
+  if (typeof item.surface === 'string' && ALLOWED_SURFACES.has(item.surface)) {
+    out.surface = item.surface;
+  } else if (item.surface === null) {
+    out.surface = null;
+  }
+  if (Number.isInteger(item.expectedCount) && item.expectedCount >= 0) {
+    out.expectedCount = item.expectedCount;
+  }
+  if (Number.isInteger(item.actualCount) && item.actualCount >= 0) {
+    out.actualCount = item.actualCount;
+  }
+  return out;
+}
+
+function sanitizeNonNegInt(val) {
+  return Number.isInteger(val) && val >= 0 ? val : 0;
+}
+
+/**
+ * Strict allowlist report sanitizer: never passes through raw exception messages,
+ * JSON parse excerpts, unknown keys, untrusted report strings, or unvalidated paths.
+ */
+export function sanitizeReport(obj, { allowedPaths = null } = {}) {
+  const src = isPlainObject(obj) ? obj : {};
+  const out = {
+    schema: CHECK_REPORT_SCHEMA,
+    status: src.status === 'pass' ? 'pass' : 'fail',
+    platform: src.platform === 'web' || src.platform === 'mobile' ? src.platform : null,
+  };
+
+  if (typeof src.commit === 'string' && GIT_SHA_RE.test(src.commit)) {
+    out.commit = src.commit;
+  }
+  if (typeof src.checkedAtUtc === 'string' && STRICT_UTC_ISO_RE.test(src.checkedAtUtc)) {
+    out.checkedAtUtc = src.checkedAtUtc;
+  }
+  if (typeof src.blaVersion === 'string' && SEMVER_RE.test(src.blaVersion)) {
+    out.blaVersion = src.blaVersion;
+  }
+  if (typeof src.lockDigest === 'string' && SHA256_RE.test(src.lockDigest)) {
+    out.lockDigest = src.lockDigest;
+  }
+  if (typeof src.scopeDigest === 'string' && SHA256_RE.test(src.scopeDigest)) {
+    out.scopeDigest = src.scopeDigest;
+  }
+
+  if (isPlainObject(src.coverage)) {
+    const cov = src.coverage;
+    const unsupportedFilesByExt = {};
+    if (isPlainObject(cov.unsupportedFilesByExt)) {
+      for (const [ext, count] of Object.entries(cov.unsupportedFilesByExt)) {
+        const safeExt = SAFE_EXT_RE.test(ext) ? ext : '<other>';
+        unsupportedFilesByExt[safeExt] = (unsupportedFilesByExt[safeExt] || 0) + sanitizeNonNegInt(count);
+      }
+    }
+    const surfaces = {};
+    if (isPlainObject(cov.surfaces)) {
+      for (const [surface, count] of Object.entries(cov.surfaces)) {
+        if (ALLOWED_SURFACES.has(surface)) {
+          surfaces[surface] = sanitizeNonNegInt(count);
+        }
+      }
+    }
+    const sharedPathsCheckedElsewhere = Array.isArray(cov.sharedPathsCheckedElsewhere)
+      ? cov.sharedPathsCheckedElsewhere.filter((p) => typeof p === 'string' && isSafeRelativePosixPath(p) && !GLOB_CHAR_RE.test(p))
+      : [];
+    const checks = isPlainObject(cov.checks) ? cov.checks : {};
+    out.coverage = {
+      trackedRepoTotal: sanitizeNonNegInt(cov.trackedRepoTotal),
+      excludedInRoots: sanitizeNonNegInt(cov.excludedInRoots),
+      eligibleFiles: sanitizeNonNegInt(cov.eligibleFiles),
+      eligibleJsFiles: sanitizeNonNegInt(cov.eligibleJsFiles),
+      projectedFiles: sanitizeNonNegInt(cov.projectedFiles),
+      unsupportedFilesByExt,
+      surfaces,
+      sharedPathsCheckedElsewhere,
+      checks: {
+        blaLintProjection: {
+          expected: sanitizeNonNegInt(checks.blaLintProjection?.expected),
+          processed: sanitizeNonNegInt(checks.blaLintProjection?.processed),
+        },
+        plaintextSecret: {
+          expected: sanitizeNonNegInt(checks.plaintextSecret?.expected),
+          processed: sanitizeNonNegInt(checks.plaintextSecret?.processed),
+          oversizedSyntaxAware: sanitizeNonNegInt(checks.plaintextSecret?.oversizedSyntaxAware),
+        },
+        laneIndependence: {
+          expected: sanitizeNonNegInt(checks.laneIndependence?.expected),
+          processed: sanitizeNonNegInt(checks.laneIndependence?.processed),
+          oversizedWindowed: sanitizeNonNegInt(checks.laneIndependence?.oversizedWindowed),
+        },
+      },
+    };
+  }
+
+  if (isPlainObject(src.blaLint)) {
+    const bl = src.blaLint;
+    const unreconciledBlockers = Array.isArray(bl.unreconciledBlockers)
+      ? bl.unreconciledBlockers
+          .filter(isPlainObject)
+          .map((u) => ({
+            gate: typeof u.gate === 'string' && ALLOWED_REPORT_GATES.has(u.gate) ? u.gate : 'bla-lint',
+            path: sanitizePath(u.path, allowedPaths),
+            findingCount: Number.isInteger(u.findingCount) && u.findingCount >= 0 ? u.findingCount : null,
+            code: typeof u.code === 'string' && ALLOWED_FAILURE_CODES.has(u.code) ? u.code : 'unreconciled-bla-blocker',
+          }))
+      : [];
+    out.blaLint = {
+      schema: bl.schema === BLA_PACKAGING_SCHEMA ? BLA_PACKAGING_SCHEMA : null,
+      intensity: bl.intensity === 'bankrupt' ? 'bankrupt' : null,
+      exitCode: Number.isInteger(bl.exitCode) ? bl.exitCode : null,
+      shouldRefuseBankrupt: typeof bl.shouldRefuseBankrupt === 'boolean' ? bl.shouldRefuseBankrupt : null,
+      rawBlockingCount: sanitizeNonNegInt(bl.rawBlockingCount),
+      reconciledBlockingCount: sanitizeNonNegInt(bl.reconciledBlockingCount),
+      unreconciledBlockers,
+    };
+  }
+
+  if (isPlainObject(src.advisory)) {
+    const byRule = {};
+    if (isPlainObject(src.advisory.byRule)) {
+      for (const [rule, stats] of Object.entries(src.advisory.byRule)) {
+        if (!KNOWN_BLA_RULES.has(rule) || !isPlainObject(stats)) continue;
+        byRule[rule] = {
+          originalSeverity:
+            stats.originalSeverity === 'error' || stats.originalSeverity === 'warning'
+              ? stats.originalSeverity
+              : null,
+          findings: sanitizeNonNegInt(stats.findings),
+          files: sanitizeNonNegInt(stats.files),
+        };
+      }
+    }
+    out.advisory = {
+      totalFindings: sanitizeNonNegInt(src.advisory.totalFindings),
+      byRule,
+    };
+  }
+
+  if (isPlainObject(src.reviewedBaseline)) {
+    const rb = src.reviewedBaseline;
+    out.reviewedBaseline = {
+      activeEntries: sanitizeNonNegInt(rb.activeEntries),
+      matchedEntries: sanitizeNonNegInt(rb.matchedEntries),
+      mismatchedEntries: sanitizeNonNegInt(rb.mismatchedEntries),
+      staleEntries: sanitizeNonNegInt(rb.staleEntries),
+      scopeValidationErrors: sanitizeNonNegInt(rb.scopeValidationErrors),
+    };
+  }
+
+  out.failures = Array.isArray(src.failures)
+    ? src.failures.map((f) => sanitizeFailure(f, allowedPaths))
+    : [];
+
+  return out;
+}
+
+function validatePackagingFinding(item, { requireRefuse }) {
+  if (!isPlainObject(item)) return null;
+  if (typeof item.gate !== 'string' || !KNOWN_PACKAGING_GATES.has(item.gate)) return null;
+  if (typeof item.relativePath !== 'string' || item.relativePath.length === 0) return null;
+  const relPath = normalizePosix(item.relativePath);
+  if (!isSafeRelativePosixPath(relPath)) return null;
+  if (typeof item.path !== 'string' || item.path.length === 0) return null;
+  if (typeof item.shouldRefuseBankrupt !== 'boolean') return null;
+  if (requireRefuse && item.shouldRefuseBankrupt !== true) return null;
+  const minCount = requireRefuse || item.shouldRefuseBankrupt ? 1 : 0;
+  if (!Number.isInteger(item.findingCount) || item.findingCount < minCount) return null;
+  return {
+    gate: item.gate,
+    relPath,
+    shouldRefuseBankrupt: item.shouldRefuseBankrupt,
+    findingCount: item.findingCount,
+  };
 }
 
 export function runBlaCheck(options = {}) {
@@ -912,19 +1685,54 @@ export function runBlaCheck(options = {}) {
     throw new Error('tools/bla/package-lock.json is missing');
   }
   if (!existsSync(blaBinPath)) {
-    throw new Error(`BLA binary not found at ${blaBinPath}`);
+    throw new Error('BLA binary not found');
   }
 
   const blaPkg = JSON.parse(readFileSync(BLA_PKG_PATH, 'utf8'));
   const installedBlaVersion = String(blaPkg.version || '');
   const lockDigest = sha256Hex(readFileSync(LOCK_PATH));
-  const scopeRaw = options.scopeConfig ? JSON.stringify(options.scopeConfig) : readFileSync(scopePath, 'utf8');
-  const scopeDigest = sha256Hex(scopeRaw);
-  const scope = options.scopeConfig || JSON.parse(scopeRaw);
   const commit = resolveGitCommit(repoRoot);
+  const repoRealRoot = realpathSync(repoRoot);
+  const trackedMap = enumerateTrackedAtHead(repoRoot);
+  const checkedAtUtc = nowDate.toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+  let scopeRaw;
+  let scope;
+  try {
+    scopeRaw = options.scopeConfig !== undefined ? JSON.stringify(options.scopeConfig) : readFileSync(scopePath, 'utf8');
+    scope = options.scopeConfig !== undefined ? options.scopeConfig : JSON.parse(scopeRaw);
+  } catch {
+    const scopeDigest = typeof scopeRaw === 'string' ? sha256Hex(scopeRaw) : null;
+    const report = sanitizeReport(
+      {
+        schema: CHECK_REPORT_SCHEMA,
+        status: 'fail',
+        platform: target,
+        commit,
+        checkedAtUtc,
+        blaVersion: installedBlaVersion,
+        lockDigest,
+        scopeDigest,
+        failures: [
+          {
+            code: 'invalid-scope-json',
+            gate: 'scope-policy',
+            rule: null,
+            path: null,
+            severity: 'error',
+            reason: 'scope configuration could not be parsed as valid JSON',
+          },
+        ],
+      },
+      { allowedPaths: trackedMap },
+    );
+    return { ok: false, exitCode: 1, projectionDir: null, report };
+  }
+
+  const scopeDigest = sha256Hex(scopeRaw);
 
   // 2. Validate scope & reviewed baseline schema/expiry/integrity
-  const { errors: scopeErrors, entriesByPlatform } = validateScopeConfig(scope, installedBlaVersion, nowMs);
+  const { errors: scopeErrors, entriesByPlatform } = validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMap);
   for (const err of scopeErrors) {
     failures.push({
       code: err.code,
@@ -936,14 +1744,34 @@ export function runBlaCheck(options = {}) {
     });
   }
 
-  const targetCfg = scope.targets?.[target];
-  if (!targetCfg) {
-    throw new Error(`Target "${target}" is not defined in scope.json`);
+  const targetCfg = isPlainObject(scope) && isPlainObject(scope.targets) ? scope.targets[target] : null;
+  if (!isPlainObject(targetCfg)) {
+    failures.push({
+      code: 'invalid-scope',
+      gate: 'scope-policy',
+      rule: null,
+      path: null,
+      severity: 'error',
+      reason: 'target configuration is missing or invalid',
+    });
+    const report = sanitizeReport(
+      {
+        schema: CHECK_REPORT_SCHEMA,
+        status: 'fail',
+        platform: target,
+        commit,
+        checkedAtUtc,
+        blaVersion: installedBlaVersion,
+        lockDigest,
+        scopeDigest,
+        failures,
+      },
+      { allowedPaths: trackedMap },
+    );
+    return { ok: false, exitCode: 1, projectionDir: null, report };
   }
 
   const { isExcluded, isForbiddenSensitive } = buildExclusionMatchers(scope.excludes || {});
-  const repoRealRoot = realpathSync(repoRoot);
-  const trackedMap = enumerateTrackedAtHead(repoRoot);
 
   // 3. Enumerate & validate tracked regular files at HEAD
   const eligibleFileMap = new Map(); // relPath -> { relPath, absPath, buffer, source, sha256, isJs, isPackaging }
@@ -956,7 +1784,7 @@ export function runBlaCheck(options = {}) {
     if (!entry) return false;
 
     if (!isSafeRelativePosixPath(relPath)) {
-      failures.push({ code: 'escaping-path', gate: 'inventory', rule: null, path: relPath, severity: 'error', reason: 'unsafe relative path in git tree' });
+      failures.push({ code: 'escaping-path', gate: 'inventory', rule: null, path: null, severity: 'error', reason: 'unsafe relative path in git tree' });
       return false;
     }
     if (entry.mode === '120000') {
@@ -1031,9 +1859,10 @@ export function runBlaCheck(options = {}) {
     inspectAndAddFile(relPath);
   }
 
-  // 4. Follow local imports from JS/TS/JSX files:
+  // 4. Follow local imports (relative + configured jsconfig/tsconfig paths & baseUrl):
   //    - Fail if any shipped file imports an excluded test/fixture/mock file.
   //    - If followLocalImports=true, pull in shipped local source modules outside roots.
+  const aliasConfigs = loadLocalAliasConfigs(repoRoot, repoRealRoot, target, trackedMap, failures);
   const importEdges = new Map();
   const useClientSet = new Set();
   const importQueue = [...eligibleFileMap.values()]
@@ -1046,11 +1875,11 @@ export function runBlaCheck(options = {}) {
     const fileObj = eligibleFileMap.get(curPath);
     if (!fileObj || !fileObj.isJs || DECLARATION_RE.test(curPath)) continue;
 
-    const { relativeImports: specs, isUseClient } = inspectModuleSyntax(fileObj.source);
+    const { imports: specs, isUseClient } = inspectModuleSyntax(fileObj.source);
     if (isUseClient) useClientSet.add(curPath);
     const edges = [];
     for (const spec of specs) {
-      const { escaping, resolved } = resolveRelativeTracked(curPath, spec, trackedMap);
+      const { escaping, resolved } = resolveLocalImport(curPath, spec, trackedMap, aliasConfigs);
       if (escaping) {
         failures.push({
           code: 'escaping-import',
@@ -1058,7 +1887,7 @@ export function runBlaCheck(options = {}) {
           rule: null,
           path: curPath,
           severity: 'error',
-          reason: 'relative import escapes repository root',
+          reason: 'local import escapes repository root',
         });
         continue;
       }
@@ -1070,7 +1899,7 @@ export function runBlaCheck(options = {}) {
           rule: null,
           path: curPath,
           severity: 'error',
-          reason: `shipped module imports excluded path ${resolved}`,
+          reason: 'shipped module imports excluded path',
         });
         continue;
       }
@@ -1102,7 +1931,7 @@ export function runBlaCheck(options = {}) {
       rule: null,
       path: null,
       severity: 'error',
-      reason: `no eligible JS/TS/JSX files found for target "${target}"`,
+      reason: 'no eligible JS/TS/JSX files found for target',
     });
   }
 
@@ -1131,7 +1960,9 @@ export function runBlaCheck(options = {}) {
   const matchedBaselineKeys = new Set();
   const advisoryStats = {};
   for (const r of advisoryRules) {
-    advisoryStats[r] = { originalSeverity: null, findings: 0, files: 0 };
+    if (KNOWN_BLA_RULES.has(r)) {
+      advisoryStats[r] = { originalSeverity: null, findings: 0, files: 0 };
+    }
   }
 
   let plaintextProcessed = 0;
@@ -1147,28 +1978,28 @@ export function runBlaCheck(options = {}) {
 
   function evaluateRuleMap(relPath, sha256, gateName, ruleMap, originalSeverityByRule, hardFailSet) {
     for (const [rule, actualCount] of Object.entries(ruleMap)) {
-      const origSev = originalSeverityByRule[rule] || 'error';
+      const origSev = originalSeverityByRule[rule] === 'warning' ? 'warning' : 'error';
 
-      if (hardFailSet.has(rule)) {
+      if (hardFailSet.has(rule) && KNOWN_BLA_RULES.has(rule)) {
         recordFileFailure(relPath, {
           code: 'hard-fail-rule',
           gate: gateName,
           rule,
           severity: origSev,
           actualCount,
-          reason: `hard-fail rule ${rule} triggered`,
+          reason: 'hard-fail rule triggered',
         });
         continue;
       }
 
-      if (advisoryRules.has(rule)) {
+      if (advisoryRules.has(rule) && KNOWN_BLA_RULES.has(rule)) {
         advisoryStats[rule].originalSeverity = advisoryStats[rule].originalSeverity || origSev;
         advisoryStats[rule].findings += actualCount;
         advisoryStats[rule].files += 1;
         continue;
       }
 
-      if (baselineEligible.has(rule)) {
+      if (baselineEligible.has(rule) && KNOWN_BLA_RULES.has(rule)) {
         const key = `${relPath}|${rule}`;
         const entry = activeBaseline.get(key);
         if (!entry) {
@@ -1178,7 +2009,7 @@ export function runBlaCheck(options = {}) {
             rule,
             severity: origSev,
             actualCount,
-            reason: `unreviewed ${rule} finding requires removal or independent Security Engineer review`,
+            reason: 'unreviewed finding requires removal or independent security review',
           });
           continue;
         }
@@ -1206,7 +2037,7 @@ export function runBlaCheck(options = {}) {
             severity: origSev,
             expectedCount: entry.count,
             actualCount,
-            reason: `finding count (${actualCount}) does not match reviewed count (${entry.count})`,
+            reason: 'finding count does not match reviewed baseline count',
           });
           continue;
         }
@@ -1214,14 +2045,14 @@ export function runBlaCheck(options = {}) {
         continue;
       }
 
-      // Unknown rule -> fail closed
+      // Unknown rule -> fail closed without echoing unknown rule name
       recordFileFailure(relPath, {
         code: 'unknown-rule',
         gate: gateName,
-        rule,
+        rule: KNOWN_BLA_RULES.has(rule) ? rule : null,
         severity: origSev,
         actualCount,
-        reason: `unclassified BLA rule ${rule} failed closed`,
+        reason: 'unclassified scanner rule failed closed',
       });
     }
   }
@@ -1234,13 +2065,13 @@ export function runBlaCheck(options = {}) {
       plaintextProcessed += 1;
       if (ptRes.oversized) plaintextOversizedCount += 1;
       evaluateRuleMap(relPath, fileObj.sha256, 'plaintext-secret', ptRes.byRule, ptRes.originalSeverityByRule, hardFailPlaintext);
-    } catch (err) {
+    } catch {
       recordFileFailure(relPath, {
         code: 'unhandled-oversized-input',
         gate: 'plaintext-secret',
         rule: null,
         severity: 'error',
-        reason: `per-file plaintext scan failed: ${err.message}`,
+        reason: 'per-file plaintext scan failed',
       });
     }
 
@@ -1250,13 +2081,13 @@ export function runBlaCheck(options = {}) {
       laneProcessed += 1;
       if (lnRes.oversized) laneOversizedCount += 1;
       evaluateRuleMap(relPath, fileObj.sha256, 'lane-independence', lnRes.byRule, lnRes.originalSeverityByRule, hardFailLane);
-    } catch (err) {
+    } catch {
       recordFileFailure(relPath, {
         code: 'lane-scan-error',
         gate: 'lane-independence',
         rule: null,
         severity: 'error',
-        reason: `per-file lane scan failed: ${err.message}`,
+        reason: 'per-file lane scan failed',
       });
     }
   }
@@ -1268,7 +2099,7 @@ export function runBlaCheck(options = {}) {
       rule: null,
       path: null,
       severity: 'error',
-      reason: `processed ${plaintextProcessed} of ${eligibleJsFiles.length} files`,
+      reason: 'per-file scan coverage incomplete',
     });
   }
   if (laneProcessed !== eligibleJsFiles.length) {
@@ -1278,7 +2109,7 @@ export function runBlaCheck(options = {}) {
       rule: null,
       path: null,
       severity: 'error',
-      reason: `processed ${laneProcessed} of ${eligibleJsFiles.length} files`,
+      reason: 'per-file scan coverage incomplete',
     });
   }
 
@@ -1290,8 +2121,8 @@ export function runBlaCheck(options = {}) {
       failures.push({
         code: 'stale-baseline-entry',
         gate: 'scope-policy',
-        rule: entry.rule,
-        path: entry.path,
+        rule: KNOWN_BLA_RULES.has(entry.rule) ? entry.rule : null,
+        path: trackedMap.has(entry.path) ? entry.path : null,
         severity: 'error',
         reason: 'reviewed baseline entry no longer matches any finding in scope; remove resolved entry',
       });
@@ -1304,6 +2135,7 @@ export function runBlaCheck(options = {}) {
     .sort((a, b) => a.relPath.localeCompare(b.relPath));
 
   const projectionDir = mkdtempSync(path.join(tmpdir(), 'veyrnox-bla-proj-'));
+  const projectionRealRoot = realpathSync(projectionDir);
   const blaLintSummary = {
     schema: null,
     intensity: null,
@@ -1335,7 +2167,7 @@ export function runBlaCheck(options = {}) {
         rule: null,
         path: null,
         severity: 'error',
-        reason: cliRun.error ? 'failed to spawn bla CLI binary' : `bla CLI terminated by signal ${cliRun.signal}`,
+        reason: cliRun.error ? 'failed to spawn bla CLI binary' : 'bla CLI terminated by signal',
       });
     } else if (cliRun.status !== 0 && cliRun.status !== 2) {
       blaLintSummary.exitCode = cliRun.status;
@@ -1345,13 +2177,15 @@ export function runBlaCheck(options = {}) {
         rule: null,
         path: null,
         severity: 'error',
-        reason: `bla lint exited with unexpected status ${cliRun.status}`,
+        reason: 'bla lint exited with unexpected status',
       });
     } else {
       blaLintSummary.exitCode = cliRun.status;
-      let parsed = null;
+      let parsed;
+      let parsedOk = false;
       try {
         parsed = JSON.parse(cliRun.stdout);
+        parsedOk = true;
       } catch {
         failures.push({
           code: 'invalid-json-output',
@@ -1363,157 +2197,298 @@ export function runBlaCheck(options = {}) {
         });
       }
 
-      if (parsed && typeof parsed === 'object') {
-        blaLintSummary.schema = typeof parsed.schema === 'string' ? parsed.schema : null;
-        blaLintSummary.intensity = typeof parsed.intensity === 'string' ? parsed.intensity : null;
-        blaLintSummary.shouldRefuseBankrupt = typeof parsed.shouldRefuseBankrupt === 'boolean' ? parsed.shouldRefuseBankrupt : null;
-
-        const validShape =
-          parsed.schema === BLA_PACKAGING_SCHEMA &&
-          parsed.intensity === 'bankrupt' &&
-          typeof parsed.shouldRefuseBankrupt === 'boolean' &&
-          Array.isArray(parsed.blocking) &&
-          Array.isArray(parsed.findings);
-
-        if (!validShape) {
+      if (parsedOk) {
+        if (!isPlainObject(parsed)) {
           failures.push({
             code: 'invalid-bla-report-schema',
             gate: 'bla-lint',
             rule: null,
             path: null,
             severity: 'error',
-            reason: 'bla lint report failed schema, intensity, or blocking-array validation',
+            reason: 'bla lint report failed schema, intensity, or finding validation',
           });
         } else {
-          blaLintSummary.rawBlockingCount = parsed.blocking.length;
+          // Never copy untrusted strings; only emit known validated schema/intensity tokens
+          blaLintSummary.schema = parsed.schema === BLA_PACKAGING_SCHEMA ? BLA_PACKAGING_SCHEMA : null;
+          blaLintSummary.intensity = parsed.intensity === 'bankrupt' ? 'bankrupt' : null;
+          blaLintSummary.shouldRefuseBankrupt =
+            typeof parsed.shouldRefuseBankrupt === 'boolean' ? parsed.shouldRefuseBankrupt : null;
 
-          const exitMatchesRefusal =
-            (cliRun.status === 0 && parsed.shouldRefuseBankrupt === false && parsed.blocking.length === 0) ||
-            (cliRun.status === 2 && parsed.shouldRefuseBankrupt === true && parsed.blocking.length > 0);
+          const validTopLevel =
+            parsed.schema === BLA_PACKAGING_SCHEMA &&
+            parsed.intensity === 'bankrupt' &&
+            typeof parsed.shouldRefuseBankrupt === 'boolean' &&
+            Array.isArray(parsed.blocking) &&
+            Array.isArray(parsed.findings);
 
-          if (!exitMatchesRefusal) {
+          if (!validTopLevel) {
             failures.push({
-              code: 'inconsistent-cli-exit',
+              code: 'invalid-bla-report-schema',
               gate: 'bla-lint',
               rule: null,
               path: null,
               severity: 'error',
-              reason: `exit code ${cliRun.status} disagrees with shouldRefuseBankrupt=${parsed.shouldRefuseBankrupt} and blocking=${parsed.blocking.length}`,
+              reason: 'bla lint report failed schema, intensity, or finding validation',
             });
-          }
+          } else {
+            // Strictly validate every member of findings[] and blocking[]
+            const validatedFindings = [];
+            const validatedBlocking = [];
+            let membersValid = true;
 
-          // Cross-check findings: any refusing finding under bankrupt must be present in blocking
-          const blockingKeySet = new Set(
-            parsed.blocking.map((b) => `${b?.gate || ''}|${normalizePosix(b?.relativePath || '')}`),
-          );
-          for (const f of parsed.findings) {
-            if (f?.shouldRefuseBankrupt === true) {
-              const fKey = `${f?.gate || ''}|${normalizePosix(f?.relativePath || '')}`;
-              if (!blockingKeySet.has(fKey)) {
-                failures.push({
-                  code: 'inconsistent-bla-report',
-                  gate: typeof f?.gate === 'string' ? f.gate : 'bla-lint',
-                  rule: null,
-                  path: typeof f?.relativePath === 'string' ? normalizePosix(f.relativePath) : null,
-                  severity: 'error',
-                  reason: 'finding marked shouldRefuseBankrupt=true was omitted from blocking array',
-                });
+            for (const item of parsed.findings) {
+              const v = validatePackagingFinding(item, { requireRefuse: false });
+              if (!v) {
+                membersValid = false;
+                break;
+              }
+              validatedFindings.push(v);
+            }
+
+            if (membersValid) {
+              for (const item of parsed.blocking) {
+                const v = validatePackagingFinding(item, { requireRefuse: true });
+                if (!v) {
+                  membersValid = false;
+                  break;
+                }
+                validatedBlocking.push(v);
               }
             }
-          }
 
-          // Reconcile every blocker in `bla lint` against complete per-file results
-          for (const blocker of parsed.blocking) {
-            const gate = typeof blocker?.gate === 'string' ? blocker.gate : 'unknown';
-            const relPath = typeof blocker?.relativePath === 'string' ? normalizePosix(blocker.relativePath) : '';
-            const findingCount = Number.isInteger(blocker?.findingCount) ? blocker.findingCount : -1;
-
-            if (gate !== 'plaintext-secret' && gate !== 'lane-independence') {
-              const entry = { gate, path: relPath || null, findingCount, reason: 'structural packaging refusal cannot be reconciled' };
-              blaLintSummary.unreconciledBlockers.push(entry);
+            if (!membersValid) {
               failures.push({
-                code: 'structural-packaging-refusal',
-                gate,
-                rule: gate,
-                path: relPath || null,
-                severity: 'error',
-                actualCount: findingCount >= 0 ? findingCount : undefined,
-                reason: `bla lint structural refusal on gate ${gate}`,
-              });
-              continue;
-            }
-
-            const fileObj = eligibleFileMap.get(relPath);
-            const projFilePath = path.join(projectionDir, relPath);
-            if (!fileObj || !existsSync(projFilePath)) {
-              const entry = { gate, path: relPath || null, findingCount, reason: 'blocker path missing from reconciled per-file inventory' };
-              blaLintSummary.unreconciledBlockers.push(entry);
-              failures.push({
-                code: 'unreconciled-bla-blocker',
-                gate,
+                code: 'invalid-bla-report-schema',
+                gate: 'bla-lint',
                 rule: null,
-                path: relPath || null,
+                path: null,
                 severity: 'error',
-                reason: entry.reason,
+                reason: 'bla lint report failed schema, intensity, or finding validation',
               });
-              continue;
+            } else {
+              blaLintSummary.rawBlockingCount = validatedBlocking.length;
+
+              const exitMatchesRefusal =
+                (cliRun.status === 0 && parsed.shouldRefuseBankrupt === false && validatedBlocking.length === 0) ||
+                (cliRun.status === 2 && parsed.shouldRefuseBankrupt === true && validatedBlocking.length > 0);
+
+              if (!exitMatchesRefusal) {
+                failures.push({
+                  code: 'inconsistent-cli-exit',
+                  gate: 'bla-lint',
+                  rule: null,
+                  path: null,
+                  severity: 'error',
+                  reason: 'bla lint exit code disagrees with refusal state or blocking count',
+                });
+              }
+
+              // Build unique key maps & enforce exact bidirectional refusal/blocking correspondence
+              const findingsMap = new Map();
+              const blockingMap = new Map();
+              let duplicateFound = false;
+
+              for (const f of validatedFindings) {
+                const k = `${f.gate}|${f.relPath}`;
+                if (findingsMap.has(k)) {
+                  duplicateFound = true;
+                  break;
+                }
+                findingsMap.set(k, f);
+              }
+              if (!duplicateFound) {
+                for (const b of validatedBlocking) {
+                  const k = `${b.gate}|${b.relPath}`;
+                  if (blockingMap.has(k)) {
+                    duplicateFound = true;
+                    break;
+                  }
+                  blockingMap.set(k, b);
+                }
+              }
+
+              if (duplicateFound) {
+                failures.push({
+                  code: 'inconsistent-bla-report',
+                  gate: 'bla-lint',
+                  rule: null,
+                  path: null,
+                  severity: 'error',
+                  reason: 'bla lint findings and blocking arrays are inconsistent',
+                });
+              }
+
+              // Forward: every refusing finding in findings[] must match blocking[] with exact findingCount
+              let refusingFindingsCount = 0;
+              for (const [k, f] of findingsMap.entries()) {
+                if (!f.shouldRefuseBankrupt) continue;
+                refusingFindingsCount += 1;
+                const b = blockingMap.get(k);
+                if (!b || b.findingCount !== f.findingCount) {
+                  failures.push({
+                    code: 'inconsistent-bla-report',
+                    gate: f.gate,
+                    rule: null,
+                    path: trackedMap.has(f.relPath) ? f.relPath : null,
+                    severity: 'error',
+                    reason: 'bla lint findings and blocking arrays are inconsistent',
+                  });
+                }
+              }
+
+              // Backward: every blocker in blocking[] must exist in findings[] with shouldRefuseBankrupt=true and exact findingCount
+              for (const [k, b] of blockingMap.entries()) {
+                const f = findingsMap.get(k);
+                if (!f || f.shouldRefuseBankrupt !== true || f.findingCount !== b.findingCount) {
+                  failures.push({
+                    code: 'inconsistent-bla-report',
+                    gate: b.gate,
+                    rule: null,
+                    path: trackedMap.has(b.relPath) ? b.relPath : null,
+                    severity: 'error',
+                    reason: 'bla lint findings and blocking arrays are inconsistent',
+                  });
+                }
+              }
+
+              if (refusingFindingsCount !== validatedBlocking.length) {
+                failures.push({
+                  code: 'inconsistent-bla-report',
+                  gate: 'bla-lint',
+                  rule: null,
+                  path: null,
+                  severity: 'error',
+                  reason: 'bla lint findings and blocking arrays are inconsistent',
+                });
+              }
+
+              // Reconcile every validated blocker against complete per-file results
+              for (const blocker of validatedBlocking) {
+                const { gate, relPath, findingCount } = blocker;
+                const safeInventoryPath = trackedMap.has(relPath) ? relPath : null;
+
+                if (gate !== 'plaintext-secret' && gate !== 'lane-independence') {
+                  blaLintSummary.unreconciledBlockers.push({
+                    gate,
+                    path: safeInventoryPath,
+                    findingCount,
+                    code: 'structural-packaging-refusal',
+                  });
+                  failures.push({
+                    code: 'structural-packaging-refusal',
+                    gate,
+                    rule: gate,
+                    path: safeInventoryPath,
+                    severity: 'error',
+                    actualCount: findingCount,
+                    reason: 'bla lint structural packaging refusal',
+                  });
+                  continue;
+                }
+
+                const fileObj = eligibleFileMap.get(relPath);
+                const projFilePath = path.join(projectionDir, relPath);
+                let projInsideRoot = false;
+                if (fileObj && existsSync(projFilePath)) {
+                  try {
+                    const realProjFile = realpathSync(projFilePath);
+                    projInsideRoot =
+                      realProjFile !== projectionRealRoot &&
+                      realProjFile.startsWith(`${projectionRealRoot}${path.sep}`);
+                  } catch {
+                    projInsideRoot = false;
+                  }
+                }
+
+                if (!fileObj || !projInsideRoot) {
+                  blaLintSummary.unreconciledBlockers.push({
+                    gate,
+                    path: safeInventoryPath,
+                    findingCount,
+                    code: 'unreconciled-bla-blocker',
+                  });
+                  failures.push({
+                    code: 'unreconciled-bla-blocker',
+                    gate,
+                    rule: null,
+                    path: safeInventoryPath,
+                    severity: 'error',
+                    reason: 'blocker path missing from reconciled per-file inventory',
+                  });
+                  continue;
+                }
+
+                const projSha256 = sha256Hex(readFileSync(projFilePath));
+                if (projSha256 !== fileObj.sha256) {
+                  blaLintSummary.unreconciledBlockers.push({
+                    gate,
+                    path: relPath,
+                    findingCount,
+                    code: 'unreconciled-bla-blocker',
+                  });
+                  failures.push({
+                    code: 'unreconciled-bla-blocker',
+                    gate,
+                    rule: null,
+                    path: relPath,
+                    severity: 'error',
+                    reason: 'projected file bytes differ from per-file scanned sha256',
+                  });
+                  continue;
+                }
+
+                const perFileRes = gate === 'plaintext-secret' ? perFilePlaintext.get(relPath) : perFileLane.get(relPath);
+                const expectedCountForBla = perFileRes ? perFileRes.firstWindowFindings : -1;
+                const countMatches =
+                  perFileRes &&
+                  findingCount >= 1 &&
+                  expectedCountForBla >= 1 &&
+                  findingCount === expectedCountForBla &&
+                  findingCount <= perFileRes.totalFindings;
+
+                if (!countMatches) {
+                  blaLintSummary.unreconciledBlockers.push({
+                    gate,
+                    path: relPath,
+                    findingCount,
+                    code: 'unreconciled-bla-blocker',
+                  });
+                  failures.push({
+                    code: 'unreconciled-bla-blocker',
+                    gate,
+                    rule: null,
+                    path: relPath,
+                    severity: 'error',
+                    expectedCount: expectedCountForBla >= 0 ? expectedCountForBla : undefined,
+                    actualCount: findingCount,
+                    reason: 'bla lint findingCount mismatches per-file count',
+                  });
+                  continue;
+                }
+
+                // Every constituent finding in this file must have passed policy (advisory or exact current reviewed match)
+                if ((filePolicyFailures.get(relPath) || 0) > 0) {
+                  blaLintSummary.unreconciledBlockers.push({
+                    gate,
+                    path: relPath,
+                    findingCount,
+                    code: 'unreconciled-bla-blocker',
+                  });
+                  failures.push({
+                    code: 'unreconciled-bla-blocker',
+                    gate,
+                    rule: null,
+                    path: relPath,
+                    severity: 'error',
+                    actualCount: findingCount,
+                    reason: 'constituent finding failed per-file policy (hard-fail, unreviewed, or baseline mismatch)',
+                  });
+                  continue;
+                }
+
+                blaLintSummary.reconciledBlockingCount += 1;
+              }
             }
-
-            const projSha256 = sha256Hex(readFileSync(projFilePath));
-            if (projSha256 !== fileObj.sha256) {
-              const entry = { gate, path: relPath, findingCount, reason: 'projected file bytes differ from per-file scanned sha256' };
-              blaLintSummary.unreconciledBlockers.push(entry);
-              failures.push({
-                code: 'unreconciled-bla-blocker',
-                gate,
-                rule: null,
-                path: relPath,
-                severity: 'error',
-                reason: entry.reason,
-              });
-              continue;
-            }
-
-            const perFileRes = gate === 'plaintext-secret' ? perFilePlaintext.get(relPath) : perFileLane.get(relPath);
-            const expectedCountForBla = perFileRes ? perFileRes.firstWindowFindings : -1;
-            const countMatches =
-              perFileRes &&
-              findingCount === expectedCountForBla &&
-              findingCount <= perFileRes.totalFindings;
-
-            if (!countMatches) {
-              const entry = { gate, path: relPath, findingCount, reason: `bla lint findingCount (${findingCount}) mismatches per-file count (${expectedCountForBla})` };
-              blaLintSummary.unreconciledBlockers.push(entry);
-              failures.push({
-                code: 'unreconciled-bla-blocker',
-                gate,
-                rule: null,
-                path: relPath,
-                severity: 'error',
-                expectedCount: expectedCountForBla >= 0 ? expectedCountForBla : undefined,
-                actualCount: findingCount >= 0 ? findingCount : undefined,
-                reason: entry.reason,
-              });
-              continue;
-            }
-
-            // Every constituent finding in this file must have passed policy (advisory or exact current reviewed match)
-            if ((filePolicyFailures.get(relPath) || 0) > 0) {
-              const entry = { gate, path: relPath, findingCount, reason: 'constituent finding failed per-file policy (hard-fail, unreviewed, or baseline mismatch)' };
-              blaLintSummary.unreconciledBlockers.push(entry);
-              failures.push({
-                code: 'unreconciled-bla-blocker',
-                gate,
-                rule: null,
-                path: relPath,
-                severity: 'error',
-                actualCount: findingCount,
-                reason: entry.reason,
-              });
-              continue;
-            }
-
-            blaLintSummary.reconciledBlockingCount += 1;
           }
         }
       }
@@ -1524,55 +2499,58 @@ export function runBlaCheck(options = {}) {
 
   const totalAdvisoryFindings = Object.values(advisoryStats).reduce((sum, s) => sum + s.findings, 0);
 
-  const report = sanitizeReport({
-    schema: CHECK_REPORT_SCHEMA,
-    status: failures.length === 0 ? 'pass' : 'fail',
-    platform: target,
-    commit,
-    checkedAtUtc: nowDate.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    blaVersion: installedBlaVersion,
-    lockDigest,
-    scopeDigest,
-    coverage: {
-      trackedRepoTotal: trackedMap.size,
-      excludedInRoots: excludedTrackedInRoots.length,
-      eligibleFiles: eligibleFileMap.size,
-      eligibleJsFiles: eligibleJsFiles.length,
-      projectedFiles: projectedFiles.length,
-      unsupportedFilesByExt,
-      surfaces: surfaceCounts,
-      sharedPathsCheckedElsewhere: targetCfg.sharedPathsCheckedElsewhere || [],
-      checks: {
-        blaLintProjection: {
-          expected: projectedFiles.length,
-          processed: projectedFiles.length,
-        },
-        plaintextSecret: {
-          expected: eligibleJsFiles.length,
-          processed: plaintextProcessed,
-          oversizedSyntaxAware: plaintextOversizedCount,
-        },
-        laneIndependence: {
-          expected: eligibleJsFiles.length,
-          processed: laneProcessed,
-          oversizedWindowed: laneOversizedCount,
+  const report = sanitizeReport(
+    {
+      schema: CHECK_REPORT_SCHEMA,
+      status: failures.length === 0 ? 'pass' : 'fail',
+      platform: target,
+      commit,
+      checkedAtUtc,
+      blaVersion: installedBlaVersion,
+      lockDigest,
+      scopeDigest,
+      coverage: {
+        trackedRepoTotal: trackedMap.size,
+        excludedInRoots: excludedTrackedInRoots.length,
+        eligibleFiles: eligibleFileMap.size,
+        eligibleJsFiles: eligibleJsFiles.length,
+        projectedFiles: projectedFiles.length,
+        unsupportedFilesByExt,
+        surfaces: surfaceCounts,
+        sharedPathsCheckedElsewhere: targetCfg.sharedPathsCheckedElsewhere || [],
+        checks: {
+          blaLintProjection: {
+            expected: projectedFiles.length,
+            processed: projectedFiles.length,
+          },
+          plaintextSecret: {
+            expected: eligibleJsFiles.length,
+            processed: plaintextProcessed,
+            oversizedSyntaxAware: plaintextOversizedCount,
+          },
+          laneIndependence: {
+            expected: eligibleJsFiles.length,
+            processed: laneProcessed,
+            oversizedWindowed: laneOversizedCount,
+          },
         },
       },
+      blaLint: blaLintSummary,
+      advisory: {
+        totalFindings: totalAdvisoryFindings,
+        byRule: advisoryStats,
+      },
+      reviewedBaseline: {
+        activeEntries: activeBaseline.size,
+        matchedEntries: matchedBaselineKeys.size - baselineMismatched,
+        mismatchedEntries: baselineMismatched,
+        staleEntries: staleCount,
+        scopeValidationErrors: scopeErrors.length,
+      },
+      failures,
     },
-    blaLint: blaLintSummary,
-    advisory: {
-      totalFindings: totalAdvisoryFindings,
-      byRule: advisoryStats,
-    },
-    reviewedBaseline: {
-      activeEntries: activeBaseline.size,
-      matchedEntries: matchedBaselineKeys.size - baselineMismatched,
-      mismatchedEntries: baselineMismatched,
-      staleEntries: staleCount,
-      scopeValidationErrors: scopeErrors.length,
-    },
-    failures,
-  });
+    { allowedPaths: trackedMap },
+  );
 
   return {
     ok: failures.length === 0,
@@ -1583,16 +2561,17 @@ export function runBlaCheck(options = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const target = process.argv[2];
+  const rawTarget = process.argv[2];
+  const safeTarget = rawTarget === 'web' || rawTarget === 'mobile' ? rawTarget : null;
   try {
-    const result = runBlaCheck({ target });
+    const result = runBlaCheck({ target: rawTarget });
     process.stdout.write(`${JSON.stringify(result.report, null, 2)}\n`);
     process.exit(result.exitCode);
-  } catch (err) {
+  } catch {
     const safeError = sanitizeReport({
       schema: CHECK_REPORT_SCHEMA,
       status: 'fail',
-      platform: target || null,
+      platform: safeTarget,
       failures: [
         {
           code: 'runner-error',
@@ -1600,7 +2579,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           rule: null,
           path: null,
           severity: 'error',
-          reason: err instanceof Error ? err.message : 'unexpected runner failure',
+          reason: 'runner failed closed',
         },
       ],
     });
