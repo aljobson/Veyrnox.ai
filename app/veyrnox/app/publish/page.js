@@ -186,7 +186,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
         </div>
       </div>
       <p className="text-sm text-vx-fg-muted mb-3">
-        {accountLimit === null ? tOr(t, 'app.publish.connect.unlimited', 'Connect all your supported social accounts.') : paid ? t(canManageAccounts ? 'app.publish.connect.yourPlan' : 'app.publish.connect.brandPlan', { count: number(accountLimit) }) : t("app.publish.connect.freeIncluded")}
+        {accountLimit === null ? t('app.publish.connect.unlimited') : paid ? t(canManageAccounts ? 'app.publish.connect.yourPlan' : 'app.publish.connect.brandPlan', { count: number(accountLimit) }) : t("app.publish.connect.freeIncluded")}
       </p>
       {!canManageAccounts && <p role="status" className="mb-3 rounded-xl bg-vx-panel p-3 text-sm">{t('app.publish.connect.roleInfo', { role: tOr(t, `app.publish.role.${brandRole}`, brandRole) })}</p>}
       {accounts === null && !loadError && <p className="text-sm text-vx-fg-muted">{t("cinema.titlePage.loading")}</p>}

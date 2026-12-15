@@ -10,7 +10,7 @@ export const canReview = (role: PublishRole): boolean => ['owner', 'manager', 'r
 export const canManageBrand = (role: PublishRole): boolean => ['owner', 'manager'].includes(role);
 export const hasPublishPlan = (state: PublishAccountsState): boolean => !state.plansEnabled || state.planTier === 'publish';
 export const canConnectAccounts = (state: PublishAccountsState, selectedBrand: string | null): boolean =>
-    state.brandRole === 'owner' && selectedBrand === null && (state.accountLimit === null || state.accounts.filter((account) => account.status === 'active').length < state.accountLimit);
+    state.brandRole === 'owner' && selectedBrand === null && (state.accountLimit === null || state.accounts.length < state.accountLimit);
 
 // Mirrors the authenticated website's capability, entitlement and role gates. The server still enforces every route;
 // this keeps the mobile dashboard honest by not advertising controls a person cannot use.
