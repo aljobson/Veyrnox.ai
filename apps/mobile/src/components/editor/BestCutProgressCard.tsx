@@ -31,12 +31,20 @@ function formatElapsed(seconds: number): string {
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 }
 
+export function bestCutRingAngles(fraction: number): { rightDegrees: number; leftDegrees: number } {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+    return {
+        rightDegrees: Math.min(180, clamped * 360) - 135,
+        leftDegrees: Math.max(0, clamped * 360 - 180) - 135,
+    };
+}
+
 export function BestCutProgressCard({
     progress, timeline, api, frameStore, localMediaUris,
     notifyWhenReady, onEnableNotifications, onPauseAddNotes, onCancel,
 }: Props) {
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
-    const [displayFraction, setDisplayFraction] = useState(() => Math.max(0.01, Math.min(1, progress.fraction || 0.01)));
+    const [displayFraction, setDisplayFraction] = useState(() => Math.max(0, Math.min(1, progress.fraction)));
     const phaseRef = useRef(progress.phase);
     phaseRef.current = progress.phase;
 
@@ -60,8 +68,7 @@ export function BestCutProgressCard({
     }, []);
 
     const percent = Math.max(0, Math.min(99, Math.round(displayFraction * 100)));
-    const rightDegrees = Math.min(180, displayFraction * 360) - 180;
-    const leftDegrees = Math.max(0, displayFraction * 360 - 180) - 180;
+    const { rightDegrees, leftDegrees } = bestCutRingAngles(displayFraction);
     const stageKey = percent >= 85
         ? 'bestCut.stageFinishing'
         : progress.phase === 'transcribing'
@@ -74,10 +81,10 @@ export function BestCutProgressCard({
             <View style={styles.ringWrap}>
                 <View style={styles.ringTrack} />
                 <View style={[styles.halfClip, styles.rightClip]}>
-                    <View style={[styles.halfArc, styles.rightArc, { transform: [{ rotate: `${rightDegrees}deg` }] }]} />
+                    <View testID="best-cut-ring-right-arc" style={[styles.halfArc, styles.rightArc, { transform: [{ rotate: `${rightDegrees}deg` }] }]} />
                 </View>
                 <View style={[styles.halfClip, styles.leftClip]}>
-                    <View style={[styles.halfArc, styles.leftArc, { transform: [{ rotate: `${leftDegrees}deg` }] }]} />
+                    <View testID="best-cut-ring-left-arc" style={[styles.halfArc, styles.leftArc, { transform: [{ rotate: `${leftDegrees}deg` }] }]} />
                 </View>
                 <View style={styles.innerCircle}>
                     {timeline?.video.length ? (

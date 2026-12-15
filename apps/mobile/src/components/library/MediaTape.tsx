@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { VIVID_HUES, vividHue } from '../../theme';
@@ -18,13 +19,18 @@ const BAR_HEIGHTS = [0.28, 0.56, 0.84, 0.44, 0.72, 0.36, 0.62] as const;
 export function SongCover({ uri, seed, title }: { uri?: string | null; seed?: string | null; title?: string | null }) {
     const styles = useThemedStyles(sheets);
     const { scheme } = useAppearance();
+    const [failedUri, setFailedUri] = useState<string | null>(null);
+    useEffect(() => {
+        setFailedUri(null);
+    }, [uri]);
+    const showImage = Boolean(uri) && failedUri !== uri;
     const key = (seed || title || 'veyrnox-audio').trim();
     const hash = coverHash(key);
     const hue = VIVID_HUES[hash % VIVID_HUES.length];
     const tone = vividHue(hue, scheme);
     const initial = (title?.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? '').toUpperCase();
-    return <View testID="song-cover" style={[styles.cover, !uri && { backgroundColor: tone.fill }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        {uri ? <Image source={{ uri }} cachePolicy="memory" contentFit="cover" style={styles.fill} /> : <>
+    return <View testID="song-cover" style={[styles.cover, !showImage && { backgroundColor: tone.fill }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+        {showImage ? <Image source={{ uri: uri! }} cachePolicy="memory" contentFit="cover" style={styles.fill} onError={() => setFailedUri(uri ?? null)} /> : <>
             <View testID="song-cover-artwork" style={styles.artLayer}>
                 <View style={[styles.glowLarge, { backgroundColor: tone.glow }]} />
                 <View style={[styles.glowSmall, { backgroundColor: tone.iconSurface }]} />

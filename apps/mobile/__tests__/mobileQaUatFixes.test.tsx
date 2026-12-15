@@ -1,7 +1,7 @@
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
-import { t, setLocaleFromDevice } from '../src/lib/i18n';
+import { plural, t, setLocaleFromDevice } from '../src/lib/i18n';
 import { activeTemplate, templateParams } from '../src/lib/templateHandoff';
 import { SourceTiles } from '../src/components/create/AttachSheet';
 import { rememberUploadPreview } from '../src/components/SourcePicker';
@@ -16,7 +16,8 @@ import { MusicAddTrackTray } from '../src/components/beats/MusicAddTrackSheet';
 import { CreateTypeTabs } from '../src/components/create/CreateTypeTabs';
 import { headerCreditsOptions, HeaderCredits } from '../src/components/HeaderChips';
 import { bestCutVideoMime } from '../src/components/editor/BestCutSheet';
-import { BestCutProgressCard } from '../src/components/editor/BestCutProgressCard';
+import { BestCutProgressCard, bestCutRingAngles } from '../src/components/editor/BestCutProgressCard';
+import { ChatComposerDeck } from '../src/components/chat/ChatComposerDeck';
 import { bestCutProgressFraction, speechUploadContentType } from '../src/lib/bestCutFlow';
 import { bestCutProjectClips } from '../src/lib/bestCutProjectClips';
 import { bestCutBefore } from '../src/lib/applyBestCut';
@@ -288,4 +289,104 @@ test('MOB-BESTCUT-PROGRESS-UX-01: progress fraction advances smoothly and BestCu
     expect(laterPercent).toBeGreaterThan(42);
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-elapsed')[0])).toBe('0:06 elapsed');
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-tip')[0])).toContain(t('bestCut.tip2'));
+});
+
+test('QA-FIX-01: BestCutProgressCard rightArc and leftArc rotation transforms align cleanly at 0%, 25%, 50%, 75%, and 100%', async () => {
+    const mockApi = { request: jest.fn(), getBalance: jest.fn() } as unknown as ApiClient;
+    const cases: readonly [number, number, number][] = [
+        [0, -135, -135],
+        [0.25, -45, -135],
+        [0.5, 45, -135],
+        [0.75, 45, -45],
+        [1, 45, 45],
+    ];
+    for (const [fraction, expectedRight, expectedLeft] of cases) {
+        expect(bestCutRingAngles(fraction)).toEqual({ rightDegrees: expectedRight, leftDegrees: expectedLeft });
+        const cardRoot = createRoot();
+        try {
+            await act(async () => cardRoot.render(
+                <BestCutProgressCard
+                    progress={{ phase: fraction === 1 ? 'complete' : 'transcribing', index: 0, fraction, refunded: 0 }}
+                    api={mockApi}
+                    frameStore={createFrameStore()}
+                    localMediaUris={{}}
+                    notifyWhenReady={false}
+                    onEnableNotifications={jest.fn()}
+                    onPauseAddNotes={jest.fn()}
+                    onCancel={jest.fn()}
+                />,
+            ));
+            const rightArc = cardRoot.container.queryAll(n => n.props.testID === 'best-cut-ring-right-arc')[0];
+            const leftArc = cardRoot.container.queryAll(n => n.props.testID === 'best-cut-ring-left-arc')[0];
+            expect(RN.StyleSheet.flatten(rightArc.props.style).transform).toEqual([{ rotate: `${expectedRight}deg` }]);
+            expect(RN.StyleSheet.flatten(leftArc.props.style).transform).toEqual([{ rotate: `${expectedLeft}deg` }]);
+        } finally {
+            await act(async () => cardRoot.unmount());
+        }
+    }
+});
+
+test('QA-FIX-02: ChatComposerDeck tightens icon-only button chrome and compact chips so Prompt writer fits cleanly on 402pt width', async () => {
+    await act(async () => root.render(
+        <ChatComposerDeck
+            model={{ id: 'gpt-6-luna', name: 'GPT-6 Luna', maker_label: 'OpenAI', credits_per_reply: 2, gated: false, options: {} }}
+            options={{ thinking: false, web: false }}
+            draft=""
+            price={2}
+            canSend={false}
+            sending={false}
+            stopping={false}
+            images={[]}
+            imageExtra={1}
+            maxImages={4}
+            placeholder="Describe what you want to create"
+            agentMode="auto"
+            skillName="Prompt writer"
+            onDraft={jest.fn()}
+            onModel={jest.fn()}
+            onOptions={jest.fn()}
+            onLibrary={jest.fn()}
+            onPhotos={jest.fn()}
+            onRemoveImage={jest.fn()}
+            onAgentMode={jest.fn()}
+            onSkills={jest.fn()}
+            onSubject={jest.fn()}
+            onMake={jest.fn()}
+            onSend={jest.fn()}
+            onStop={jest.fn()}
+        />,
+    ));
+    const plusButton = root.container.queryAll(n => n.props.accessibilityLabel === t('chat.make.title'))[0];
+    const sendButton = root.container.queryAll(n => n.props.accessibilityLabel === plural('chat.sendPrice', 2))[0];
+    expect(RN.StyleSheet.flatten(plusButton.props.style)).toMatchObject({ width: 44, paddingHorizontal: 0 });
+    expect(RN.StyleSheet.flatten(sendButton.props.style)).toMatchObject({ width: 44, paddingHorizontal: 0 });
+    const skillChip = root.container.queryAll(n => n.props.testID === 'chat-composer-skill-chip')[0];
+    expect(textOf(skillChip)).toBe('Prompt writer');
+    const chipPill = skillChip.children[0] as TestInstance;
+    expect(RN.StyleSheet.flatten(chipPill.props.style)).toMatchObject({ paddingHorizontal: 6, gap: 2 });
+});
+
+test('QA-FIX-04: Vibe Check English strings use Create wording consistently', () => {
+    expect(t('vibe.goal.title')).toBe('What do you want to create first?');
+    expect(t('vibe.goal.music_video')).toBe('Create a music video');
+    expect(t('vibe.goal.meme')).toBe('Create a social ad');
+    expect(t('vibe.goal.bedtime')).toBe('Create a bedtime tale');
+    expect(t('vibe.audience.title')).toBe('Finish the sentence: I create things for ...');
+    expect(t('vibe.card.first')).toBe('Create my first one');
+});
+
+test('QA-FIX-05: SongCover falls back to deterministic album artwork when its cover URI fails to load', async () => {
+    await act(async () => root.render(<SongCover uri="https://files.test/broken-cover.jpg" seed="song-paper-lanterns" title="Paper Lanterns" />));
+    const img = root.container.queryAll(n => n.props.source?.uri === 'https://files.test/broken-cover.jpg')[0];
+    expect(img).toBeDefined();
+    expect(root.container.queryAll(n => n.props.testID === 'song-cover-artwork')).toHaveLength(0);
+
+    await act(async () => img.props.onError());
+    expect(root.container.queryAll(n => n.props.source?.uri)).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.testID === 'song-cover-artwork')).toHaveLength(1);
+    expect(textOf(root.container)).toContain('P');
+
+    await act(async () => root.render(<SongCover uri="https://files.test/fresh-cover.jpg" seed="song-paper-lanterns" title="Paper Lanterns" />));
+    expect(root.container.queryAll(n => n.props.source?.uri === 'https://files.test/fresh-cover.jpg')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.testID === 'song-cover-artwork')).toHaveLength(0);
 });
