@@ -1,10 +1,27 @@
 import { useSyncExternalStore } from 'react';
 
 // Created once per editor session. A tick only notifies playback consumers.
-export function createFrameStore(initial = 0) {
+export function createFrameStore(initial = 0, keepBoth = false) {
     let frame = initial;
     const listeners = new Set<() => void>();
+    // One lifetime for each opening choice. Revocation cannot wait for React cleanup.
+    const players = new Set<{ stop(): void; pause(): void; valid(): boolean }>();
+    const comparison = {
+        keepBoth, live: true, held: false, players,
+        retire() {
+            comparison.live = false;
+            for (const player of players) player.stop();
+        },
+        pause() {
+            comparison.held = true;
+            for (const player of players) player.pause();
+        },
+        valid() {
+            return comparison.live && [...players].every(player => player.valid());
+        },
+    };
     return {
+        comparison,
         get: () => frame,
         set: (next: number) => {
             if (next === frame) return;

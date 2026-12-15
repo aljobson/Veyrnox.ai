@@ -135,6 +135,15 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         previousClip.current = clip.id;
         const target = editorSourceTimeSeconds(clip, clip.start, fps);
         const rate = editorPlaybackRate(clip, clip.start);
+        const session = frameStore.comparison;
+        const end = target + clip.len * rate / fps;
+        const owns = () => active && session.live && !latest.current.standby &&
+            frameStore.get() >= clip.start && frameStore.get() < clip.start + clip.len;
+        const permitted = () => owns() && !failed && !session.held && latest.current.playing;
+        let verify: ReturnType<typeof setTimeout> | undefined;
+        let boundary: ReturnType<typeof setInterval> | undefined;
+        let checking = false;
+        let ended = false;
         let pausedAt: number | undefined;
         let progressFrom = target;
         let landed = false, started = false, complete = false;
@@ -144,6 +153,9 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             try { player.volume = 0; } catch { /* retired player */ }
         };
         const stop = () => {
+            clearTimeout(verify);
+            clearInterval(boundary);
+            clearInterval(timer);
             silence();
             try { player.pause(); } catch { /* the failed surface is removed */ }
         };
@@ -152,14 +164,33 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         const startPlayback = () => {
             // On iOS even assigning the current positive rate starts AVPlayer.
             // Only promote a visible player, with playback requested and its seek proven.
+            if (!permitted()) return;
             player.volume = gain;
+            if (!permitted()) return;
             player.muted = false;
             if (!outputEnabled()) throw Error('Comparison audio unavailable');
+            if (!permitted()) return;
             player.playbackRate = rate;
+            if (!permitted()) return;
             player.play();
+            // Stop at the source boundary even if the editor frame clock falls behind.
+            if (standby !== undefined) {
+                clearInterval(boundary);
+                boundary = setInterval(() => {
+                    if (!permitted() || !complete || ended) return;
+                    try {
+                        const sample = player.currentTime;
+                        if (!Number.isFinite(sample)) { reject(); return; }
+                        if (sample >= end) {
+                            ended = true;
+                            stop();
+                        }
+                    } catch { reject(); }
+                }, 16);
+            }
         };
         const reject = () => {
-            if (!active || reported) return;
+            if (!active || reported || !session.live) return;
             const callbacks = latest.current;
             reported = !callbacks.standby;
             failed = true;
@@ -171,18 +202,68 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             onFailure(true);
             callbacks.onPreviewError?.();
         };
+        const valid = () => {
+            if (!owns()) return true;
+            if (failed || checking) return false;
+            if (ended) return session.keepBoth;
+            if (pausedAt === undefined && !started) return true;
+            try {
+                const now = player.currentTime;
+                if (now >= target - .004 && now < end &&
+                    (pausedAt === undefined || (!player.playing && Math.abs(now - pausedAt) <= .004))) return true;
+            } catch { /* reject a lost player */ }
+            reject();
+            return false;
+        };
+        const pause = () => {
+            if (!owns() || failed || checking) return;
+            if (ended) {
+                if (session.keepBoth) latest.current.onPreviewReady?.(true);
+                else reject();
+                return;
+            }
+            silence();
+            if (!started) return;
+            checking = true;
+            clearInterval(boundary);
+            clearInterval(timer);
+            timer = undefined;
+            deadline = 0;
+            latest.current.onPreviewReady?.(false);
+            try {
+                player.pause();
+                pausedAt = player.currentTime;
+                started = false;
+                verify = setTimeout(() => {
+                    checking = false;
+                    if (!owns() || !valid()) return;
+                    tick();
+                }, 40);
+            } catch { reject(); }
+        };
+        const control = { stop, pause, valid };
         const tick = () => {
-            if (!active) return;
+            if (!active || (comparison && (!session.live || ended))) return;
             if (!comparison) { onFailure(status === 'error'); return; }
             if (latest.current.standby === false &&
                 (frameStore.get() < clip.start || frameStore.get() >= clip.start + clip.len)) return;
             if (failed || status === 'error') { reject(); return; }
-            const { playing: run, standby: hidden, onPreviewReady: ready } = latest.current;
+            const { standby: hidden, onPreviewReady: ready } = latest.current;
+            const run = latest.current.playing && !session.held;
             try {
-                if (hidden) return;
+                if (hidden || checking) return;
+                if (!run && started) { pause(); return; }
+                if (pausedAt !== undefined) {
+                    if (!valid()) return;
+                    if (complete && run) pausedAt = undefined;
+                }
+                if (clip.len <= 3 && session.keepBoth) {
+                    // Keep the original timeline. Hold this frame silently instead of overrunning it.
+                    if (displayed.current && status === 'readyToPlay') ready?.(true);
+                    return;
+                }
                 if (join && !complete && !run) {
-                    if (deadline || started) player.pause();
-                    if (started) pausedAt = player.currentTime;
+                    if (deadline) player.pause();
                     clearInterval(timer);
                     timer = undefined;
                     deadline = 0;
@@ -223,10 +304,18 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                         if (!run) return;
                         if (!outputEnabled()) { reject(); return; }
                         if (sample <= progressFrom + .004) return;
-                        if (sample >= target + clip.len * rate / fps) { reject(); return; }
+                        if (sample >= end) {
+                            if (!session.keepBoth) { reject(); return; }
+                            // Delayed observation can miss an entire short shot. Silence it
+                            // immediately and let Both finish its original frame interval.
+                            ended = true;
+                            stop();
+                            if (owns()) ready?.(true);
+                            return;
+                        }
                         if (standby !== undefined) {
                             const offset = Math.floor((sample - target) * fps / rate);
-                            if (offset && frameStore.get() === clip.start) frameStore.set(clip.start + offset);
+                            if (offset && permitted() && frameStore.get() === clip.start) frameStore.set(clip.start + offset);
                         }
                     }
                     complete = true;
@@ -240,11 +329,12 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     player.pause();
                     started = false;
                 }
-                ready?.(loaded);
+                if (active && session.live) ready?.(loaded);
             } catch { reject(); }
         };
         refresh.current = tick;
         if (comparison) {
+            session.players.add(control);
             if (!standby) latest.current.onPreviewReady?.(false);
             try {
                 player.muted = true;
@@ -258,6 +348,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         tick();
         return () => {
             active = false;
+            session.players.delete(control);
             clearInterval(timer);
             subscription.remove();
             if (comparison) stop();

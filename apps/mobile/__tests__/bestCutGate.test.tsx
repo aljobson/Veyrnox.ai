@@ -51,6 +51,7 @@ jest.mock('../src/components/editor/BestCutSettings', () => ({
     }),
 }));
 let mockMounted = 0;
+let mockStore: ReturnType<typeof import('../src/components/editor/editorFrameStore').createFrameStore>;
 let mockReady: (value: boolean, clip?:string) => void, mockFailure: () => void;
 jest.mock('../src/components/editor/BestCutCanvas', () => ({
     BestCutCanvas: ({children}: any) => children, PreviewPosition: () => null,
@@ -61,6 +62,7 @@ jest.mock('../src/components/editor/EditorPlayback', () => ({
             mockMounted++;
             return () => { mockMounted--; };
         }, []);
+        mockStore = props.frameStore;
         mockReady = (value, clip = props.timeline.video[0]?.id) => props.onPreviewReady(value, clip);
         mockFailure = props.onPreviewError;
         return null;
@@ -297,7 +299,12 @@ test.each([1,2,3,4])('protect a later %i-frame successor and reject the outgoing
             first="A" second="B" onClose={jest.fn()} onApply={apply}/>));
         await act(async()=>mockReady(true,'first'));
         expect(nodes(t('bestCut.second'))[0].props.accessibilityState.disabled).toBe(len<=3);
-        if(len<=3) return;
+        if(len<=3) {
+            expect(visible(t('bestCut.listen'))).toBe(false);
+            expect(visible(t('bestCut.tiny'))).toBe(true);
+            expect(nodes(t('bestCut.second'))[0].props.accessibilityHint).toBe(t('bestCut.tiny'));
+            return;
+        }
         await press(t('bestCut.second'));
         await act(async()=>mockReady(true,'first'));
         await press(t('editor.play'));
@@ -325,7 +332,24 @@ test('failed Both removes the player until deliberate replay',async()=>{
     expect(mockMounted).toBe(0);
     expect(nodes(t('editor.play'))[0].props.accessibilityState.disabled).toBe(true);
     expect(visible(t('editor.previewunavailable'))).toBe(true);
-    await press(t('bestCut.replay'));
+    await press(t('bestCut.retryPreview'));
     expect(mockMounted).toBe(1);
     expect(mockReady).not.toBe(old);
+});
+
+test('Close retires both decks before the modal owner unmounts',async()=>{
+    const both=webSequenceV3(), close=jest.fn(), apply=jest.fn();
+    await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
+        first="A" second="B" onClose={close} onApply={apply}/>));
+    const deferredClose=nodes(t('bestCut.close'))[0].props.onClick;
+    await act(async()=>mockReady(true));
+    await press(t('bestCut.second'));
+    const stop=jest.fn(()=>expect(mockStore.comparison.live).toBe(false));
+    for(let i=0;i<2;i++) mockStore.comparison.players.add({stop,pause:jest.fn(),valid:()=>true});
+    close.mockImplementation(()=>expect(stop).toHaveBeenCalledTimes(2));
+    await act(async()=>deferredClose({nativeEvent:{}}));
+    expect(close).toHaveBeenCalledTimes(1);
+    await act(async()=>mockReady(true));
+    await press(t('bestCut.applySecond'));
+    expect(apply).not.toHaveBeenCalled();
 });
