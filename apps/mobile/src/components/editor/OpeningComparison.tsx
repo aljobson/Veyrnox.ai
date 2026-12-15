@@ -144,6 +144,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         const guard = current.current;
         freezeClock.current?.();
         remainder.current = 0;
+        guard.store.comparison.anchor = null;
         if (boundary >= framesIn(timeline)) { select(short, false, true); return; }
         const incoming = timeline.video.find(clip => clip.start === boundary);
         if (!incoming) { fail(); return; }

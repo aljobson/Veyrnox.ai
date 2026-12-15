@@ -220,10 +220,16 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
         let checking = false;
         let ended = false;
         let pausedAt: number | undefined;
+        let pausedLimit: number | undefined;
         let startedAt = 0;
         let progressFrom = target;
         let landed = false, started = false, complete = false;
         let deadline = 0, timer: ReturnType<typeof setInterval> | undefined;
+        const inBudget = (sample: number, elapsed: number) =>
+            Number.isFinite(elapsed) && elapsed >= 0 &&
+            Number.isFinite(sample) && sample >= target - .004 && sample < end &&
+            sample >= progressFrom - .004 &&
+            sample <= progressFrom + (elapsed + .004) * rate;
         const silence = () => {
             try { player.muted = true; } catch { /* retired player */ }
             try { player.volume = 0; } catch { /* retired player */ }
@@ -280,6 +286,8 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             reported = !callbacks.standby;
             failed = true;
             pausedAt = undefined;
+            pausedLimit = undefined;
+            if (session.anchor?.id === clip.id) session.anchor = null;
             clearInterval(timer);
             stop();
             if (!reported) return;
@@ -296,7 +304,8 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 const now = player.currentTime;
                 if (Number.isFinite(now) && now >= target - .004 && now < end &&
                     (started || pausedAt !== undefined || Math.abs(now - target) <= .004) &&
-                    (pausedAt === undefined || (!player.playing && Math.abs(now - pausedAt) <= .004))) return true;
+                    (pausedAt === undefined || (!player.playing && Math.abs(now - pausedAt) <= .004 &&
+                        (pausedLimit === undefined || now <= pausedLimit)))) return true;
             } catch { /* reject a lost player */ }
             reject();
             return false;
@@ -313,15 +322,18 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             clearInterval(timer);
             timer = undefined;
             deadline = 0;
+            if (session.anchor?.id === clip.id) session.anchor = null;
             latest.current.onPreviewReady?.(false);
             try {
+                const elapsed = (performance.now() - startedAt) / 1000;
                 pausedAt = player.currentTime;
                 silence();
-                if (!Number.isFinite(pausedAt) || pausedAt < target - .004 || pausedAt >= end) { reject(); return; }
+                if (!inBudget(pausedAt, elapsed)) { reject(); return; }
                 player.pause();
+                const stopElapsed = (performance.now() - startedAt) / 1000;
                 const stopped = player.currentTime;
-                if (!Number.isFinite(stopped) || Math.abs(stopped - pausedAt) > .004 ||
-                    stopped < target - .004 || stopped >= end) { reject(); return; }
+                if (!inBudget(stopped, stopElapsed) || Math.abs(stopped - pausedAt) > .004) { reject(); return; }
+                pausedLimit = progressFrom + (stopElapsed + .004) * rate;
                 started = false;
                 verify = setTimeout(() => {
                     checking = false;
@@ -358,6 +370,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     if (complete && run && status === 'readyToPlay') {
                         startPlayback(pausedAt);
                         pausedAt = undefined;
+                        pausedLimit = undefined;
                         started = true;
                     }
                 }
@@ -381,8 +394,10 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     if (!Number.isFinite(sample)) { reject(); return; }
                     if (pausedAt !== undefined) {
                         if (!Number.isFinite(pausedAt) || Math.abs(sample - pausedAt) > .004 ||
-                            sample < target - .004 || sample >= target + clip.len * rate / fps) { reject(); return; }
+                            sample < target - .004 || sample >= end ||
+                            (pausedLimit !== undefined && sample > pausedLimit)) { reject(); return; }
                         pausedAt = undefined;
+                        pausedLimit = undefined;
                         started = true;
                         startPlayback(sample);
                         return;
@@ -417,9 +432,12 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                             if (!session.finishedJoin(clip.id)) reject();
                             return;
                         }
-                        if (standby !== undefined) {
-                            const offset = Math.floor((sample - target) * fps / rate);
-                            if (offset && permitted() && frameStore.get() === clip.start) frameStore.set(clip.start + offset);
+                        const local = Math.max(0, (sample - target) * fps / rate);
+                        const whole = Math.floor(local);
+                        if (!Number.isFinite(local) || whole >= clip.len) { reject(); return; }
+                        if (permitted() && frameStore.get() === clip.start) {
+                            session.anchor = { id: clip.id, frame: clip.start + whole, fractionMs: (local - whole) * 1000 / fps };
+                            if (standby !== undefined && whole) frameStore.set(clip.start + whole);
                         }
                     }
                     complete = true;
