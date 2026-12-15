@@ -450,6 +450,8 @@ export default {
   "bestCut.notNow": "Ahora no",
   "bestCut.kept": "Se conserva",
   "bestCut.stillLoading": "La vista previa sigue cargando…",
+  "bestCut.secondPauseFailed": "No se pudo confirmar la pausa. Ambos inicios están seleccionados. Al reintentar se reproducen ambos. Vuelve a elegir el segundo para oírlo solo.",
+  "bestCut.holdLimit": "Estos clips cortos dejarían un silencio demasiado largo en la vista previa. Se conservan ambos inicios.",
   "bestCut.pauseFailed": "No se pudo verificar la posición de pausa. Reintenta la vista previa.",
   "bestCut.checkPosition": "Comprobando la posición de pausa…",
   "bestCut.silentStill": "Los clips muy cortos se muestran como imágenes fijas sin sonido en esta vista previa.",

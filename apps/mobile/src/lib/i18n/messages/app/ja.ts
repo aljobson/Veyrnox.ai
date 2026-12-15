@@ -437,6 +437,8 @@ export default {
   "bestCut.notNow": "今はしない",
   "bestCut.kept": "残す部分",
   "bestCut.stillLoading": "まだプレビューを読み込んでいます…",
+  "bestCut.secondPauseFailed": "一時停止位置を確認できませんでした。両方の冒頭が選択され、再試行すると両方が再生されます。2つ目だけを聞くには選び直してください。",
+  "bestCut.holdLimit": "短いクリップのためプレビューの無音時間が長くなりすぎます。両方の冒頭を残します。",
   "bestCut.pauseFailed": "一時停止位置を確認できませんでした。もう一度プレビューしてください。",
   "bestCut.checkPosition": "一時停止位置を確認中…",
   "bestCut.silentStill": "このプレビューでは、ごく短いクリップは音声のない静止画として表示されます。",

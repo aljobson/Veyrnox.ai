@@ -437,6 +437,8 @@ export default {
   "bestCut.notNow": "나중에",
   "bestCut.kept": "유지됨",
   "bestCut.stillLoading": "아직 미리보기를 불러오는 중입니다…",
+  "bestCut.secondPauseFailed": "일시 정지 위치를 확인할 수 없습니다. 두 도입부가 모두 선택되었습니다. 다시 시도하면 둘 다 재생됩니다. 두 번째만 들으려면 다시 선택하세요.",
+  "bestCut.holdLimit": "짧은 클립으로 인해 미리보기의 무음 구간이 너무 길어집니다. 두 도입부가 모두 유지됩니다.",
   "bestCut.pauseFailed": "일시 정지 위치를 확인할 수 없습니다. 미리보기를 다시 시도하세요.",
   "bestCut.checkPosition": "일시 정지 위치 확인 중…",
   "bestCut.silentStill": "이 미리보기에서 매우 짧은 클립은 소리 없는 정지 이미지로 표시됩니다.",

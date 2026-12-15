@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { t } from '../../lib/i18n';
@@ -18,6 +18,16 @@ type Props = {
     first: string; second: string; onClose(): void; onApply(shorter: boolean): void;
 };
 
+function exceedsHoldBudget(timeline: Timeline) {
+    let end = -1, frames = 0;
+    for (const clip of [...timeline.video].sort((a, b) => a.start - b.start)) {
+        frames = clip.len <= 3 ? (clip.start === end ? frames : 0) + clip.len : 0;
+        if (frames * 10 > timeline.fps) return true;
+        end = clip.start + clip.len;
+    }
+    return false;
+}
+
 export function OpeningComparison({ api, uris, both, shorter, first, second, onClose, onApply, canvasAspect, refunded }: Props) {
     const [store, setStore] = useState(() => createFrameStore(0, true));
     const [version, setVersion] = useState({ short: false, id: 0 });
@@ -29,9 +39,10 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     const insets = useOptionalSafeAreaInsets();
     const { short, id } = version;
     const timeline = short ? shorter : both;
-    const playable = shorter.video.length > 0 && shorter.video.every(clip => clip.len > 3);
+    const blocked = useMemo(() => exceedsHoldBudget(both), [both]);
+    const playable = !blocked && shorter.video.length > 0 && shorter.video.every(clip => clip.len > 3);
     const [clockRevision, setClockRevision] = useState(0);
-    const [slow, setSlow] = useState(false);
+    const [slow, setSlow] = useState<string | null>(null);
     const freezeClock = useRef<(() => void) | null>(null);
     const remainder = useRef(0);
     const [retired, setRetired] = useState(false);
@@ -75,6 +86,12 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             // Loading and ready may be delivered in the same React batch.
             setClockRevision(revision => revision + 1);
         }
+        const anchor = guard.store.comparison.anchor;
+        if (value && anchor && anchor.id === clipId) {
+            guard.store.comparison.anchor = null;
+            remainder.current = anchor.fractionMs;
+            guard.store.set(anchor.frame);
+        }
         guard.proof = value ? clipId : undefined;
         if (value && guard.replay) {
             guard.replay = false;
@@ -95,7 +112,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
         readiness(false);
         setPlaying(false);
         setFallback(short);
-        setFailure(store.comparison.held ? t('bestCut.pauseFailed') :
+        setFailure(store.comparison.held ? (short ? t('bestCut.secondPauseFailed') : t('bestCut.pauseFailed')) :
             short ? t('bestCut.secondUnavailable') : t('editor.previewunavailable'));
         if (short) select(false);
     }, [id, readiness, select, short, store]);
@@ -103,18 +120,25 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
     // One deadline per selection or join, including missing media and missing first frames.
     const [cut, setCut] = useState(0);
     const checking = store.comparison.held && !ready && !retired;
-    const loading = slow ? t('bestCut.stillLoading') : t('editor.loadingmediapreview');
-    const reason = !playable ? t('bestCut.tiny') : checking ? t('bestCut.checkPosition') :
+    const noticeId = id + '/' + cut;
+    const delayed = slow === noticeId && !ready && !retired && !checking && !blocked;
+    const loading = delayed ? t('bestCut.stillLoading') : t('editor.loadingmediapreview');
+    useAnnouncement(delayed && !failure ? loading : null, { everywhere: true, eventKey: noticeId });
+    const reason = blocked ? t('bestCut.holdLimit') : !playable ? t('bestCut.tiny') : checking ? t('bestCut.checkPosition') :
         failure || (!ready ? loading : undefined);
     useEffect(() => {
-        setSlow(false);
-        if (ready || retired) return;
-        const notice = setTimeout(() => setSlow(true), 1500);
+        setSlow(null);
+        if (ready || retired || blocked) return;
+        const notice = setTimeout(() => {
+            const guard = current.current;
+            if (guard.live && guard.id === id && !guard.ready && store.comparison.live && !store.comparison.held)
+                setSlow(noticeId);
+        }, 1500);
         const timer = setTimeout(() => {
             if (current.current.id === id && !current.current.ready && store.comparison.live) fail();
         }, 3000);
         return () => { clearTimeout(notice); clearTimeout(timer); };
-    }, [ready, retired, id, cut, store, fail]);
+    }, [ready, retired, id, noticeId, store, fail, blocked]);
     const advance = useCallback((boundary: number) => {
         if (!current.current.live || !store.comparison.live || store.comparison.held || id !== current.current.id) return;
         const guard = current.current;
@@ -188,22 +212,23 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
             <Button variant="tertiary" label={t('bestCut.close')} onPress={close} />
             <Text variant="title3">{t('bestCut.openings')}</Text>
             {refunded && refunded > 0 ? <Text variant="bodyStrong">{refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: refunded })}</Text> : null}
-            {timeline.video.some(clip => clip.len <= 3) ? <Text>{t('bestCut.silentStill')}</Text> : null}
+            {!blocked && timeline.video.some(clip => clip.len <= 3) ? <Text>{t('bestCut.silentStill')}</Text> : null}
             {playable ? <Text>{t('bestCut.listen')}</Text> : null}
             <Chip selected={!short} label={t('bestCut.both')} onPress={() => select(false)} />
             <Chip accessibilityHint={reason} selected={short} disabled={!playable || !!failure || !ready} label={t('bestCut.second')} onPress={() => select(true)} />
             <Text>{short ? t('bestCut.skipped') : t('bestCut.kept')}. {first}</Text>
             <Text>{t('bestCut.kept')}. {second}</Text>
-            {!playable ? <Text>{t('bestCut.tiny')}</Text> : null}
+            {!playable ? <Text>{reason}</Text> : null}
             {failure ? <Text>{failure}</Text> : null}
+            {!blocked && <>
             <View style={{ height: 190 }}>
                 <BestCutCanvas aspect={timeline.aspect === 'source' ? canvasAspect ?? '16:9' : timeline.aspect}>
                     {retired ? <View style={{flex:1, backgroundColor:'#000000'}} /> : <PlaybackPreview key={id} frameStore={store} timeline={timeline} api={api} prepareCuts playing={playing && (ready || joining)}
                         onPreviewReady={readiness} onPreviewError={fail} localMediaUris={uris} />}
                 </BestCutCanvas>
             </View>
-            {checking ? <Text accessibilityLiveRegion="polite">{t('bestCut.checkPosition')}</Text> : !ready && !joining && (!failure || fallback)
-                ? <Text variant="caption" accessibilityLiveRegion={playing ? 'none' : 'polite'}>{loading}</Text>
+            {checking ? <Text accessibilityLiveRegion="polite">{t('bestCut.checkPosition')}</Text> : !ready && (!joining || delayed) && (!failure || fallback)
+                ? <Text variant="caption" accessibilityLiveRegion={playing || delayed ? 'none' : 'polite'}>{loading}</Text>
                 : <PreviewPosition store={store} fps={timeline.fps} total={framesIn(timeline)} />}
             <Button variant="secondary" disabled={!ready && !joining} label={playing ? t('editor.pause') : t('editor.play')} onPress={() => {
                 if (!store.comparison.live) return;
@@ -219,6 +244,7 @@ export function OpeningComparison({ api, uris, both, shorter, first, second, onC
                 setPlaying(!playing);
             }} />
             <Button variant="tertiary" disabled={!ready && !joining && !failure} label={failure ? t('bestCut.retryPreview') : t('bestCut.replay')} onPress={() => select(short, true)} />
+            </>}
             <Button disabled={short && !ready} label={short ? t('bestCut.applySecond') : t('bestCut.applyBoth')} onPress={() => {
                 const guard = current.current;
                 if (!guard.live || guard.id !== id || (short && (!playable || !store.comparison.valid() || guard.proof !== guard.expected || !guard.ready || guard.failed))) return;

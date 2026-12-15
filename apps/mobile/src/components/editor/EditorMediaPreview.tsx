@@ -252,6 +252,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             player.muted = false;
             if (!outputEnabled()) throw Error('Comparison audio unavailable');
             if (!permitted()) return;
+            progressFrom = position;
             startedAt = performance.now();
             player.playbackRate = rate;
             if (!permitted()) return;
@@ -324,7 +325,11 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                 started = false;
                 verify = setTimeout(() => {
                     checking = false;
-                    if (!owns() || !valid()) return;
+                    if (!owns() || !valid() || pausedAt === undefined) return;
+                    const local = Math.max(0, (pausedAt - target) * fps / rate);
+                    const whole = Math.floor(local);
+                    if (!Number.isFinite(local) || whole >= clip.len) { reject(); return; }
+                    if (complete) session.anchor = { id: clip.id, frame: clip.start + whole, fractionMs: (local - whole) * 1000 / fps };
                     tick();
                 }, 40);
             } catch { reject(); }
@@ -347,7 +352,7 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
             const run = latest.current.playing && !session.held;
             try {
                 if (hidden || checking) return;
-                if (!run && started) { pause(); return; }
+                if ((!run || status !== 'readyToPlay') && started) { pause(); return; }
                 if (pausedAt !== undefined) {
                     if (!valid()) return;
                     if (complete && run && status === 'readyToPlay') {
@@ -377,7 +382,6 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     if (pausedAt !== undefined) {
                         if (!Number.isFinite(pausedAt) || Math.abs(sample - pausedAt) > .004 ||
                             sample < target - .004 || sample >= target + clip.len * rate / fps) { reject(); return; }
-                        progressFrom = sample;
                         pausedAt = undefined;
                         started = true;
                         startPlayback(sample);
@@ -397,13 +401,15 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
                     } else {
                         if (!run) return;
                         if (!outputEnabled()) { reject(); return; }
+                        const elapsed = (performance.now() - startedAt) / 1000;
+                        if (!Number.isFinite(elapsed) || elapsed < 0 ||
+                            sample > progressFrom + (elapsed + .004) * rate) { reject(); return; }
                         if (sample <= progressFrom + .004) return;
                         if (sample >= end) {
-                            const elapsed = (performance.now() - startedAt) / 1000;
                             const duration = (end - progressFrom) / rate;
                             // A clock jump alone cannot establish a fully elapsed shot.
                             if (clip.len < 4 || clip.len > 6 || !permitted() ||
-                                elapsed + 1e-9 < duration || sample > progressFrom + (elapsed + .004) * rate ||
+                                elapsed + 1e-9 < duration ||
                                 !session.finishedJoin) { reject(); return; }
                             ended = true;
                             if (!stop()) { reject(); return; }

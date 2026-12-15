@@ -66,6 +66,8 @@ export default {
     "bestCut.notNow": "Not Now",
   "bestCut.kept": "Kept",
   "bestCut.stillLoading": "Still loading the preview…",
+  "bestCut.secondPauseFailed": "Could not confirm the paused position. Both openings are selected. Retry plays both. Choose the second opening again to hear it alone.",
+  "bestCut.holdLimit": "These short clips would leave too long a gap in the preview. Both openings are kept.",
   "bestCut.pauseFailed": "Could not confirm the paused position. Try the preview again.",
   "bestCut.checkPosition": "Checking paused position…",
   "bestCut.silentStill": "Very short clips appear as silent stills in this preview.",

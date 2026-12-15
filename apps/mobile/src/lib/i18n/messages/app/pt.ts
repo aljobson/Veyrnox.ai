@@ -448,6 +448,8 @@ export default {
   "bestCut.notNow": "Agora não",
   "bestCut.kept": "Mantido",
   "bestCut.stillLoading": "A prévia ainda está carregando…",
+  "bestCut.secondPauseFailed": "Não foi possível confirmar a pausa. Os dois inícios estão selecionados. Tentar novamente reproduz os dois. Selecione o segundo de novo para ouvir só ele.",
+  "bestCut.holdLimit": "Estes clipes curtos deixariam uma pausa longa demais na prévia. Os dois inícios serão mantidos.",
   "bestCut.pauseFailed": "Não foi possível confirmar a posição da pausa. Tente a prévia novamente.",
   "bestCut.checkPosition": "Verificando a posição da pausa…",
   "bestCut.silentStill": "Clipes muito curtos aparecem como imagens estáticas sem som nesta prévia.",

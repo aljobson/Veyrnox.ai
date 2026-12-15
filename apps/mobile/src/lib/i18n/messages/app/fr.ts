@@ -450,6 +450,8 @@ export default {
   "bestCut.notNow": "Pas maintenant",
   "bestCut.kept": "Conservé",
   "bestCut.stillLoading": "Chargement de l’aperçu en cours…",
+  "bestCut.secondPauseFailed": "Pause non confirmée. Les deux débuts sont sélectionnés. Réessayer lit les deux. Sélectionnez à nouveau le second pour l’écouter seul.",
+  "bestCut.holdLimit": "Ces courts extraits laisseraient un silence trop long dans l’aperçu. Les deux débuts sont conservés.",
   "bestCut.pauseFailed": "Impossible de vérifier la position de pause. Relancez l’aperçu.",
   "bestCut.checkPosition": "Vérification de la position de pause…",
   "bestCut.silentStill": "Les clips très courts apparaissent sous forme d’images fixes sans son dans cet aperçu.",

@@ -444,6 +444,8 @@ export default {
   "bestCut.notNow": "Nicht jetzt",
   "bestCut.kept": "Beibehalten",
   "bestCut.stillLoading": "Die Vorschau lädt noch…",
+  "bestCut.secondPauseFailed": "Pausenposition unbestätigt. Beide Anfänge sind ausgewählt. Ein neuer Versuch spielt beide ab. Wähle den zweiten erneut, um ihn allein zu hören.",
+  "bestCut.holdLimit": "Diese kurzen Clips würden in der Vorschau eine zu lange Pause erzeugen. Beide Anfänge bleiben erhalten.",
   "bestCut.pauseFailed": "Die Pausenposition konnte nicht bestätigt werden. Starte die Vorschau erneut.",
   "bestCut.checkPosition": "Pausenposition wird geprüft…",
   "bestCut.silentStill": "Sehr kurze Clips erscheinen in dieser Vorschau als Standbilder ohne Ton.",

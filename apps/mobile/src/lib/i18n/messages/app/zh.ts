@@ -437,6 +437,8 @@ export default {
   "bestCut.notNow": "暂不",
   "bestCut.kept": "保留",
   "bestCut.stillLoading": "仍在加载预览…",
+  "bestCut.secondPauseFailed": "无法确认暂停位置。已选择两个开头。重试会播放两个开头。如需单独收听第二个开头，请重新选择它。",
+  "bestCut.holdLimit": "这些短片段会使预览中的静音时间过长。两个开头均保留。",
   "bestCut.pauseFailed": "无法确认暂停位置。请重试预览。",
   "bestCut.checkPosition": "正在检查暂停位置…",
   "bestCut.silentStill": "在此预览中，极短的片段会显示为无声静止画面。",

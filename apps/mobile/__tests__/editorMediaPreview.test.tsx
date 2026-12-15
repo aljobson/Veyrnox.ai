@@ -204,6 +204,7 @@ test.each(['timeout','read','status','pause throws','crossing','late','tiny'])('
         }
         expect(ready).not.toHaveBeenCalledWith(true);
         if(mode==='late'){
+            await act(async()=>jest.advanceTimersByTimeAsync(200));
             time=target+.2;
             await act(async()=>jest.advanceTimersByTimeAsync(16));
             expect(ready).toHaveBeenLastCalledWith(true);
@@ -270,6 +271,7 @@ test.each([0,70,90,200])('a prepared cut waits for its own player and tolerates 
         expect(next.play).toHaveBeenCalledTimes(1);
         expect(moving).toBe(true);
         expect(next).toMatchObject({muted:false});
+        await act(async()=>jest.advanceTimersByTimeAsync(delay));
         next.currentTime+=delay/1000;
         await act(async()=>jest.advanceTimersByTimeAsync(16));
         expect(ready).toHaveBeenLastCalledWith(true,'next');
@@ -326,6 +328,8 @@ test.each(['stopped','drift','jump','running','closed'])('comparison holds a ver
         if(mode==='drift') player.currentTime=1.24;
         await act(async()=>{mockStatus({status:'readyToPlay'});await jest.advanceTimersByTimeAsync(80);});
         if(mode==='stopped'){
+            expect(store.comparison.anchor?.frame).toBe(7);
+            expect(store.comparison.anchor?.fractionMs).toBeCloseTo(1000/60);
             expect(ready).toHaveBeenLastCalledWith(true);
             await act(async()=>render(true));
             expect(player.play).toHaveBeenCalledTimes(2);
@@ -352,7 +356,7 @@ test('Both holds a three-frame shot silently without failing or changing the edi
     expect(fail).not.toHaveBeenCalled();
 });
 
-test.each([4,5,6])('Both silences an overrun of a %i-frame join on the first sample after a stall',async len=>{
+test.each([[4,2.12],[5,2.15],[6,2.19],[4,2.21],[5,2.21],[6,2.21]])('Both rejects a premature %i-frame join sample at %f',async (len,sample)=>{
     jest.useFakeTimers();
     const store=createFrameStore(60,true), view=preview(), ready=jest.fn(), fail=jest.fn();
     const player={...mockPlayer,currentTime:0,play:jest.fn(),pause:jest.fn()};
@@ -362,7 +366,7 @@ test.each([4,5,6])('Both silences an overrun of a %i-frame join on the first sam
             clip={{...view.props.clip,start:60,in:60,len}} onPreviewReady={ready} onPreviewError={fail}/>));
         await act(async()=>{mockFrame();await jest.advanceTimersByTimeAsync(16);});
         expect(player.play).toHaveBeenCalledTimes(1);
-        player.currentTime=2.21;
+        player.currentTime=sample;
         await act(async()=>jest.advanceTimersByTimeAsync(16));
         expect(player).toMatchObject({muted:true,volume:0});
         expect(ready).toHaveBeenLastCalledWith(false);

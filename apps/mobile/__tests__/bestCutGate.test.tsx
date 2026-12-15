@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { OpeningComparison } from '../src/components/editor/OpeningComparison';
 import { webSequenceV3 } from './fixtures/webSequenceV3';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -355,13 +355,20 @@ test('Close retires both decks before the modal owner unmounts',async()=>{
     expect(apply).not.toHaveBeenCalled();
 });
 
-test('a delayed tick stops at each unseen cut and excludes loading',async()=>{
+test.each([2,3,4])('a delayed tick protects %i still frames and excludes loading',async total=>{
     jest.useFakeTimers();
     try {
         const both=webSequenceV3(), base=both.video[0];
         both.video=[{...base,id:'a',start:0,len:6},{...base,id:'b',start:6,len:2},{...base,id:'c',start:8,len:30}];
+        if(total>2) both.video.splice(2,1,{...base,id:'extra',start:8,len:total-2},{...base,id:'c',start:6+total,len:30});
         await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
             first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
+        if(total>2){
+            expect(visible(t('bestCut.holdLimit'))).toBe(total===4);
+            expect(mockMounted).toBe(total===4?0:1);
+            expect(nodes(t('bestCut.applyBoth'))).toHaveLength(1);
+            return;
+        }
         await act(async()=>mockReady(true,'a'));
         let now=0;
         const clock=jest.spyOn(performance,'now').mockImplementation(()=>now);
@@ -447,8 +454,9 @@ test('a player that did not stop prevents promotion',async()=>{
     } finally {jest.useRealTimers();}
 });
 
-test.each(['pause','loading'])('four 130 ms bursts preserve fractions across %s',async mode=>{
+test.each(['pause','loading','media stall'])('four 130 ms bursts preserve fractions across %s',async mode=>{
     jest.useFakeTimers();
+    const spoken=jest.spyOn(AccessibilityInfo,'announceForAccessibility').mockImplementation(()=>{});
     try {
         const both=webSequenceV3();
         both.video=[{...both.video[0],id:'a',start:0,len:120}];
@@ -457,10 +465,21 @@ test.each(['pause','loading'])('four 130 ms bursts preserve fractions across %s'
         await act(async()=>jest.advanceTimersByTimeAsync(1600));
         expect(visible(t('bestCut.stillLoading'))).toBe(true);
         await act(async()=>mockReady(true,'a'));
+        expect(spoken.mock.calls.filter(([text])=>text===t('bestCut.stillLoading'))).toHaveLength(1);
         await press(t('editor.play'));
         for(let i=1;i<=4;i++){
             await act(async()=>jest.advanceTimersByTimeAsync(130));
             expect(mockStore.get()).toBe(Math.floor(3.9*i));
+            if(mode==='media stall'){
+                await press(t('editor.pause'));
+                mockStore.comparison.anchor={id:'a',frame:1,fractionMs:10};
+                await act(async()=>mockReady(true,'a'));
+                expect(mockStore.get()).toBe(1);
+                await press(t('editor.play'));
+                await act(async()=>jest.advanceTimersByTimeAsync(25));
+                expect(mockStore.get()).toBe(2);
+                return;
+            }
             if(mode==='pause'){
                 await press(t('editor.pause'));
                 expect(nodes(t('bestCut.second'))[0].props.accessibilityHint).toBe(t('bestCut.checkPosition'));
@@ -469,10 +488,10 @@ test.each(['pause','loading'])('four 130 ms bursts preserve fractions across %s'
             await act(async()=>mockReady(true,'a'));
             if(mode==='pause') await press(t('editor.play'));
         }
-    } finally {jest.useRealTimers();}
+    } finally {spoken.mockRestore();jest.useRealTimers();}
 });
 
-test('late join completion stops before the next clip and cannot advance it twice',async()=>{
+test.each([false,true])('late join completion stops before the next clip and cannot advance it twice, Second %s',async second=>{
     jest.useFakeTimers();
     try {
         const both=webSequenceV3(), base=both.video[0];
@@ -480,6 +499,7 @@ test('late join completion stops before the next clip and cannot advance it twic
         await act(async()=>root.render(<OpeningComparison api={{request:jest.fn(),stream:jest.fn(),getBalance:jest.fn()}} uris={{}} both={both} shorter={both}
             first="A" second="B" onClose={jest.fn()} onApply={jest.fn()}/>));
         await act(async()=>mockReady(true,'a'));
+        if(second){ await press(t('bestCut.second')); await act(async()=>mockReady(true,'a')); }
         await press(t('editor.play'));
         await act(async()=>jest.advanceTimersByTimeAsync(270));
         const finish=mockStore.comparison.finishedJoin!;
@@ -495,7 +515,7 @@ test('late join completion stops before the next clip and cannot advance it twic
         await act(async()=>mockReady(true,'c'));
         await press(t('editor.pause'));
         await act(async()=>mockFailure());
-        expect(visible(t('bestCut.pauseFailed'))).toBe(true);
+        expect(visible(second ? t('bestCut.secondPauseFailed') : t('bestCut.pauseFailed'))).toBe(true);
         expect(nodes(t('bestCut.retryPreview'))[0].props.accessibilityState.disabled).toBe(false);
     } finally {jest.useRealTimers();}
 });
