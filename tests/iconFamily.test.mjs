@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transformSync } from 'esbuild';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { PHOSPHOR } from '../app/veyrnox/_components/phosphorIcons.mjs';
 
@@ -113,4 +116,87 @@ test('favourites and the home FAQ never regain retired text icons in any locale'
     assert.doesNotMatch(home['home.faq.1.a'], /[★◆]/u, code);
   }
   assert.match(readFileSync('app/veyrnox/app/library/page.js', 'utf8'), /<Icon name="star"[^>]*\/>\{t\("app.library.favourites"\)\}/);
+});
+
+async function loadSharedIcon() {
+  const source = readFileSync(join(ROOT, 'app/veyrnox/_components/Icon.js'), 'utf8');
+  const { code } = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'esm' });
+  const wired = code
+    .replace('"react/jsx-runtime"', `"${import.meta.resolve('react/jsx-runtime')}"`)
+    .replace('"./phosphorIcons.mjs"', `"${new URL('../app/veyrnox/_components/phosphorIcons.mjs', import.meta.url).href}"`);
+  return (await import(`data:text/javascript,${encodeURIComponent(wired)}`)).Icon;
+}
+
+function staticNameLiterals(node, out = []) {
+  if (!node) return out;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    out.push(node.text);
+  } else if (ts.isConditionalExpression(node)) {
+    staticNameLiterals(node.whenTrue, out);
+    staticNameLiterals(node.whenFalse, out);
+  } else if (ts.isParenthesizedExpression(node)) {
+    staticNameLiterals(node.expression, out);
+  }
+  return out;
+}
+
+test('Icon renders a valid non-empty Phosphor SVG for "slate"', async () => {
+  assert.equal(typeof PHOSPHOR.slate, 'string');
+  assert.ok(PHOSPHOR.slate.length > 0, 'PHOSPHOR.slate must be a non-empty SVG path');
+  const Icon = await loadSharedIcon();
+  const markup = renderToStaticMarkup(React.createElement(Icon, { name: 'slate', size: 20 }));
+  assert.match(markup, /^<svg[^>]*viewBox="0 0 256 256"[^>]*width="20"[^>]*height="20"[^>]*><path d="M[^"]+"><\/path><\/svg>$/);
+  assert.ok(markup.includes(`d="${PHOSPHOR.slate}"`));
+});
+
+test('every static <Icon name="..." /> usage in app/veyrnox/ maps to a defined PHOSPHOR icon', () => {
+  const files = sourceFiles(join(ROOT, 'app/veyrnox'));
+  const missing = [];
+  let checked = 0;
+
+  for (const filePath of files) {
+    const source = readFileSync(filePath, 'utf8');
+    if (!source.includes('Icon')) continue;
+    const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    let localIconName = null;
+
+    for (const stmt of sf.statements) {
+      if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+      const spec = stmt.moduleSpecifier.text;
+      if (!/(?:^|\/)Icon(?:\.js)?$/.test(spec)) continue;
+      const bindings = stmt.importClause?.namedBindings;
+      if (!bindings || !ts.isNamedImports(bindings)) continue;
+      for (const el of bindings.elements) {
+        const imported = el.propertyName ? el.propertyName.text : el.name.text;
+        if (imported === 'Icon') localIconName = el.name.text;
+      }
+    }
+    if (!localIconName) continue;
+
+    (function visit(node) {
+      if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node))
+        && ts.isIdentifier(node.tagName)
+        && node.tagName.text === localIconName) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+        const nameAttr = node.attributes.properties.find(
+          (prop) => ts.isJsxAttribute(prop) && prop.name.text === 'name',
+        );
+        if (nameAttr?.initializer && ts.isStringLiteral(nameAttr.initializer)) {
+          checked++;
+          const name = nameAttr.initializer.text;
+          if (!PHOSPHOR[name]) missing.push(`${relative(ROOT, filePath)}:${line} name="${name}"`);
+        } else if (nameAttr?.initializer && ts.isJsxExpression(nameAttr.initializer)) {
+          const literals = staticNameLiterals(nameAttr.initializer.expression);
+          for (const name of literals) {
+            checked++;
+            if (!PHOSPHOR[name]) missing.push(`${relative(ROOT, filePath)}:${line} name="${name}"`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    })(sf);
+  }
+
+  assert.ok(checked >= 150, `expected to audit >=150 static Icon usages, audited ${checked}`);
+  assert.deepEqual(missing, []);
 });
