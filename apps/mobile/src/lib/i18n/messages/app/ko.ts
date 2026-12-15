@@ -6367,6 +6367,8 @@ export default {
     "editorAi.skipped": "건너뛴 단계: {n}",
     "editorAi.summary": "{steps}단계 · 클립: {before} → {after}",
     "editorAi.summaryOne": "{steps}단계 · 클립: {before} → {after}",
+    "editorAi.changeWords": "다시 보내려면 요청 문구를 변경하세요.",
+    "editorAi.pendingReturn": "요청이 아직 처리되지 않았습니다. ‘{action}’을 다시 열어 상태를 확인하세요.",
     "editorAi.draftLabel": "기기 내 초안 전용",
     "editorAi.notCharged": "요금이 청구되지 않았습니다",
     "editorAi.stale": "타임라인이 변경되었습니다. 다시 요청하세요.",

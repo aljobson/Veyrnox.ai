@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act } from 'react';
+import { act, createRef, type ComponentRef } from 'react';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
@@ -169,7 +169,7 @@ for (const [width,height] of [[135,240],[288,162]]) {
         for (const frame of [3,7]) {
             await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}} frame={frame}/>));
             const rows=root.container.queryAll(n=>n.props.numberOfLines===1 && typeof n.props.onLayout==='function');
-            expect(rows).toHaveLength(3);
+            expect(rows).toHaveLength(2);
             for (const row of rows) expect(StyleSheet.flatten(row.props.style).opacity).not.toBe(0);
             const highlighted=root.container.queryAll(n=>n.props.style?.color==='#aaff00').flatMap(n=>n.children);
             expect(highlighted).toEqual(frame===3?['First']:mode==='highlight'?['Second']:['First','Second']);
@@ -187,7 +187,7 @@ test('a one-frame I ignores a late long-line measurement', async()=>{
     await draw('I',135);
     await act(async()=>old({nativeEvent:{layout:{width:400}}}));
     expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBe(1);
-    expect(root.container.queryAll(n=>n.props.adjustsFontSizeToFit).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n=>n.props.adjustsFontSizeToFit)).toHaveLength(0);
 });
 
 test.each([[135,240,165],[288,162,318]])('premeasures one-frame word before its only presentation at %i',async(width,height,natural)=>{
@@ -209,4 +209,75 @@ test.each([[135,240,165],[288,162,318]])('premeasures one-frame word before its 
     await draw(9);
     await act(async()=>measure({nativeEvent:{layout:{width:400}}}));
     expect(scale()).toBe(1);
+});
+
+test.each([[135,240],[288,162]])('warms two lines, retains a blank row and fits spaced text at %i',async(width,height)=>{
+    const timeline=webSequenceV3(), canvas={width,height};
+    const wide='W'.repeat(48);
+    const item={...timeline.text[0],caption:false,text:wide+'\n\nI',start:6,len:1,size:6,style:{letterSpacing:30}};
+    timeline.text=[item];
+    const draw=(frame:number)=>act(async()=>root.render(<PreparedText {...{timeline,canvas,frame}}>
+        {frame===6 && <EditorTextOverlay {...{item,frame,canvas}}/>}
+    </PreparedText>));
+    const probes=()=>root.container.queryAll(n=>typeof n.props.onLayout==='function' && n.props.numberOfLines===1);
+    await draw(5);
+    expect(probes().map(n=>n.children[0])).toEqual([wide,'I']);
+    const natural=47*30*height/720+48*.06*height;
+    await act(async()=>probes().forEach((n,i)=>n.props.onLayout({nativeEvent:{layout:{width:i?8:natural}}})));
+    await draw(6);
+    expect(StyleSheet.flatten(probes()[0].props.style).transform[0].scaleX).toBeCloseTo(width*.92/natural);
+    const rows=root.container.queryAll(n=>typeof StyleSheet.flatten(n.props.style)?.top==='number');
+    const top=rows.map(n=>StyleSheet.flatten(n.props.style).top);
+    expect(top[1]-top[0]).toBeCloseTo(2*StyleSheet.flatten(probes()[0].props.style).lineHeight);
+    await draw(30);
+    await draw(6);
+    expect(StyleSheet.flatten(probes()[0].props.style).transform[0].scaleX).toBeCloseTo(width*.92/natural);
+});
+
+test('34 two-line starts and 40 seeks use measured widths before any visible layout callback',async()=>{
+    const timeline=webSequenceV3(), canvas={width:135,height:240};
+    timeline.text=Array.from({length:34},(_,i)=>({
+        ...timeline.text[0],id:String(i),caption:false,text:'first '+i+'\nsecond '+i,start:1+i*12,len:1,size:6,
+    }));
+    const draw=(frame:number)=>act(async()=>root.render(<PreparedText {...{timeline,canvas,frame}}>
+        {timeline.text.filter(item=>item.start===frame).map(item=><EditorTextOverlay key={item.id} {...{item,frame,canvas}}/>)}
+    </PreparedText>));
+    const rows=()=>root.container.queryAll(n=>typeof n.props.onLayout==='function' && n.props.numberOfLines===1);
+    function verify() {
+        expect(rows()).toHaveLength(2);
+        rows().forEach((n,i)=>expect(StyleSheet.flatten(n.props.style).transform[0].scaleX).toBeCloseTo(124.2/(300+i*100)));
+    }
+    for(const item of timeline.text){
+        await draw(item.start-1);
+        await act(async()=>rows().forEach((n,i)=>n.props.onLayout({nativeEvent:{layout:{width:300+i*100}}})));
+        await draw(item.start);
+        verify();
+    }
+    for(let i=0;i<40;i++){
+        await draw(timeline.text[i*13%34].start);
+        verify();
+    }
+});
+
+test.each([[135,240],[288,162]])('cold Fabric layout fits the complete spaced line at %i before onLayout',async(width,height)=>{
+    const item={...webSequenceV3().text[0],caption:false,text:'W'.repeat(48),size:6,style:{letterSpacing:30}};
+    const natural=Math.round((47*30/720+48*.06)*height);
+    const host=createRef<ComponentRef<typeof Text>>();
+    await act(async()=>root.render(<Text ref={host}>probe</Text>));
+    const prototype=Object.getPrototypeOf(host.current!);
+    const old=Object.getOwnPropertyDescriptor(prototype,'offsetWidth');
+    const read=jest.fn(()=>natural);
+    Object.defineProperty(prototype,'offsetWidth',{configurable:true,get:read});
+    try {
+        await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}}/>));
+        const row=root.container.queryAll(n=>n.children.includes(item.text) && typeof n.props.onLayout==='function')[0];
+        const style=StyleSheet.flatten(row.props.style);
+        expect(read).toHaveBeenCalled();
+        expect(style.transform[0].scaleX).toBeCloseTo(width*.92/(natural+.5),5);
+        expect(style.fontSize).toBeCloseTo(.06*height);
+        expect(style.letterSpacing).toBeCloseTo(30*height/720);
+    } finally {
+        if(old) Object.defineProperty(prototype,'offsetWidth',old);
+        else Reflect.deleteProperty(prototype,'offsetWidth');
+    }
 });

@@ -6616,6 +6616,8 @@ export default {
     "editorAi.skipped": "Пропущено шагов: {n}",
     "editorAi.summary": "Шагов: {steps} · Клипы: {before} → {after}",
     "editorAi.summaryOne": "{steps} шаг · Клипы: {before} → {after}",
+    "editorAi.changeWords": "Измените текст запроса для повторной отправки.",
+    "editorAi.pendingReturn": "Запрос ещё не завершён. Снова откройте «{action}», чтобы проверить статус.",
     "editorAi.draftLabel": "Только локальный черновик",
     "editorAi.notCharged": "Плата не взималась",
     "editorAi.stale": "Таймлайн изменился. Отправьте новый запрос.",

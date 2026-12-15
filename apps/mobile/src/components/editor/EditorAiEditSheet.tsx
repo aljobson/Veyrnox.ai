@@ -3,7 +3,7 @@ import { canMeasureTitle } from '../../lib/editorTitleMetrics';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { EDITOR_AI_EDIT_ENABLED } from '../../lib/editorFlag';
 import { subscribeCacheUser } from '../../lib/appCache';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { ApiError, type ApiClient } from '../../lib/api';
@@ -37,7 +37,7 @@ function TitlePositions({ plan }: { plan: PlanResult }) {
                 onLayout={({nativeEvent:{layout:{width,height}}}) => setCanvas({width,height})}
                 style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
                 aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
-                {tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
+                {canvas.width > 0 && canvas.height > 0 && tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
                     tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len)
                         .map(item => <EditorTextOverlay canvas={canvas} key={item.id} item={item} frame={frame} />))}
             </View>
@@ -81,7 +81,17 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
     const warning = unavailable;
     const clip = unavailable ? editableClip(displayed.timeline, selection) : undefined;
     const refused = !!completed && completed === cleanInstruction(instruction);
-    useAnnouncement(hidden ? null : message || warning || null);
+    const returnHint = hidden && state === 'pending' ? t('editorAi.pendingReturn',{action:t('editorAi.describe')}) : null;
+    const changeWords = refused ? t('editorAi.changeWords') : '';
+    const feedback = [message || (state === 'preview' ? '' : warning), changeWords].filter(Boolean).join(' ');
+    useAnnouncement(hidden ? returnHint : feedback);
+    // A queued tap must belong to this presentation and request state, even after reopening.
+    const presentation = useMemo(() => ({ hidden, state }), [hidden, state]);
+    const active = useRef<typeof presentation | null>(null);
+    useLayoutEffect(() => {
+        active.current = hidden ? null : presentation;
+        return () => { active.current = null; };
+    }, [hidden, presentation]);
     const unresolved = state === 'sending' || state === 'pending';
     useAnnouncement(hidden ? null : state === 'preview' ? t('editorAi.preview') : state === 'idle' && !unavailable ? t('editorAi.instruction') : null);
     useEffect(() => {
@@ -117,6 +127,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
             setState('error');
             return;
         }
+        setMessage(''); setRefunded(false);
         setPreview(checked); setSkipped(result.skipped?.length ?? 0); setState('preview');
     };
     const failed = (error: unknown) => {
@@ -150,7 +161,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
         setRefresh(value => value + 1);
     };
     const send = async () => {
-        if (!live.current || busy.current || hidden || unresolved || preview || refused || !cleanInstruction(instruction)) return;
+        if (active.current !== presentation || !live.current || busy.current || hidden || unresolved || preview || refused || !cleanInstruction(instruction)) return;
         const current = snapshot();
         const reason = titleWarning(current.timeline);
         if (reason || unavailable || !unchanged(displayed,current)) {
@@ -168,7 +179,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
         finally { busy.current = false; }
     };
     const recover = async () => {
-        if (hidden || busy.current || !key.current || !captured.current) return;
+        if (active.current !== presentation || hidden || busy.current || !key.current || !captured.current) return;
         busy.current = true;
         try { receive(await recoverAiEdit(api, key.current.key, captured.current.freshness.accountId)); }
         catch (error) {
@@ -177,7 +188,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
         } finally { busy.current = false; }
     };
     const retryPending = async () => {
-        if (!live.current || busy.current || state !== 'pending' || !key.current || !captured.current) return;
+        if (active.current !== presentation || !live.current || busy.current || state !== 'pending' || !key.current || !captured.current) return;
         const latest = snapshot();
         const reason = titleWarning(latest.timeline);
         if (!unchanged(captured.current,latest) || reason || unavailable) {
@@ -223,9 +234,11 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
     const price = t('editorAi.price', { n: quote.credits });
     const sheetInsets = bottomSheetSafePadding(insets, ds.space.gutter, ds.space.gutter, ds.space.xxxl);
     // Keep the original key, price and snapshot in this editor session. Hidden sheets never poll.
-    if (hidden) return null;
+    if (hidden) return returnHint ? <Text style={styles.muted} accessibilityLiveRegion="polite">{returnHint}</Text> : null;
     const close = () => {
-        if (state !== 'sending') onClose(state === 'pending' || refused);
+        if (active.current !== presentation || state === 'sending') return;
+        active.current = null;
+        onClose(state === 'pending' || refused);
     };
     return <Modal visible transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={close} accessibilityViewIsModal>
         <KeyboardScreen><View style={styles.backdrop}><View style={styles.sheet}><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, sheetInsets]}>
@@ -246,6 +259,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
                     <Text style={[styles.text, { color: colors.money }]}>{price}</Text>
                     <Text style={styles.muted}>{t('editorAi.privacy')}</Text>
                 </>}
+                {!!changeWords && <Text style={styles.text} accessibilityLiveRegion="polite">{changeWords}</Text>}
                 {warning && !unresolved && !message.includes(warning) ? <Text accessibilityLiveRegion="polite" style={styles.text}>{warning}</Text> : null}
                 {state === 'quoting' || state === 'sending' ? <><ActivityIndicator color={colors.accent} /><Text accessibilityLiveRegion="polite" style={styles.text}>{t(state === 'quoting' ? 'editorAi.quoting' : 'editorAi.sending')}</Text></> : null}
                 {state === 'pending' ? <>{button(t('editorAi.checkStatus'), () => void recover())}

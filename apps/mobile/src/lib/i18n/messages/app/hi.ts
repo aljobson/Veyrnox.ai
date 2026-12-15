@@ -6451,6 +6451,8 @@ export default {
     "editorAi.skipped": "छोड़े गए चरण: {n}",
     "editorAi.summary": "{steps} चरण · क्लिप: {before} → {after}",
     "editorAi.summaryOne": "{steps} चरण · क्लिप: {before} → {after}",
+    "editorAi.changeWords": "दोबारा भेजने के लिए अनुरोध के शब्द बदलें।",
+    "editorAi.pendingReturn": "अनुरोध लंबित है। स्थिति जाँचने के लिए “{action}” फिर से खोलें।",
     "editorAi.draftLabel": "केवल स्थानीय ड्राफ़्ट",
     "editorAi.notCharged": "आपसे शुल्क नहीं लिया गया",
     "editorAi.stale": "टाइमलाइन बदल गई है। फिर से अनुरोध करें।",

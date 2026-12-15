@@ -6367,6 +6367,8 @@ export default {
     "editorAi.skipped": "スキップした手順：{n}",
     "editorAi.summary": "{steps}手順 · クリップ：{before} → {after}",
     "editorAi.summaryOne": "{steps}手順 · クリップ：{before} → {after}",
+    "editorAi.changeWords": "リクエストの文面を変更してから再送してください。",
+    "editorAi.pendingReturn": "リクエストは保留中です。「{action}」を開き直して状況を確認してください。",
     "editorAi.draftLabel": "端末内の下書きのみ",
     "editorAi.notCharged": "料金はかかりませんでした",
     "editorAi.stale": "タイムラインが変更されました。もう一度リクエストしてください。",

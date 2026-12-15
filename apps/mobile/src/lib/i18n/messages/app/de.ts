@@ -6452,6 +6452,8 @@ export default {
     "editorAi.skipped": "Übersprungene Schritte: {n}",
     "editorAi.summary": "{steps} Schritte · Clips: {before} → {after}",
     "editorAi.summaryOne": "{steps} Schritt · Clips: {before} → {after}",
+    "editorAi.changeWords": "Formuliere deine Anfrage um, um sie erneut zu senden.",
+    "editorAi.pendingReturn": "Anfrage noch offen. Öffne „{action}“ erneut, um den Status zu prüfen.",
     "editorAi.draftLabel": "Nur lokaler Entwurf",
     "editorAi.notCharged": "Dir wurde nichts berechnet",
     "editorAi.stale": "Die Zeitleiste hat sich geändert. Frage erneut an.",

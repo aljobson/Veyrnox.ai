@@ -6536,6 +6536,8 @@ export default {
     "editorAi.skipped": "Étapes ignorées : {n}",
     "editorAi.summary": "{steps} étapes · Clips : {before} → {after}",
     "editorAi.summaryOne": "{steps} étape · Clips : {before} → {after}",
+    "editorAi.changeWords": "Reformulez votre demande pour la renvoyer.",
+    "editorAi.pendingReturn": "Demande en attente. Rouvrez « {action} » pour vérifier son état.",
     "editorAi.draftLabel": "Brouillon local uniquement",
     "editorAi.notCharged": "Vous n’avez pas été facturé",
     "editorAi.stale": "La timeline a changé. Faites une nouvelle demande.",

@@ -6367,6 +6367,8 @@ export default {
     "editorAi.skipped": "已跳过的步骤：{n}",
     "editorAi.summary": "{steps}个步骤 · 片段：{before} → {after}",
     "editorAi.summaryOne": "{steps}个步骤 · 片段：{before} → {after}",
+    "editorAi.changeWords": "请修改请求内容后重新发送。",
+    "editorAi.pendingReturn": "请求尚未解决。重新打开“{action}”以查看状态。",
     "editorAi.draftLabel": "仅限本地草稿",
     "editorAi.notCharged": "未向您收费",
     "editorAi.stale": "时间线已更改，请重新请求。",

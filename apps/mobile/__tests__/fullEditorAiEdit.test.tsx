@@ -309,7 +309,9 @@ test('completed refusal requires different words even after whitespace edits',as
     const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
     await act(async()=>input.props.onChangeText(' Split   and lower volume '));
     expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(true);
+    expect(visible(t('editorAi.changeWords'))).toBe(true);
     await act(async()=>input.props.onChangeText('Trim the clip'));
+    expect(visible(t('editorAi.changeWords'))).toBe(false);
     expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(false);
     expect(posts()).toHaveLength(1);
 });
@@ -325,6 +327,7 @@ test('missing status and lost capability permit exit and same-key recovery',asyn
     await press(t('editorAi.checkStatus'));
     await press(t('editorSimple.close'));
     expect(nodes(t('editorAi.checkStatus'))).toHaveLength(0);
+    expect(visible(t('editorAi.pendingReturn',{action:t('editorAi.describe')}))).toBe(true);
     await act(async()=>jest.advanceTimersByTime(65000));
     await open('ai');
     expect(nodes(t('editorAi.checkStatus'))).toHaveLength(1);
@@ -333,6 +336,8 @@ test('missing status and lost capability permit exit and same-key recovery',asyn
     expect(mockRequest.mock.calls.filter(([path])=>path.endsWith('/by-key/'+key))).toHaveLength(3);
     expect(posts()).toHaveLength(1);
     expect(nodes(t('editorAi.apply'))).toHaveLength(1);
+    expect(visible(t('editorAi.pending'))).toBe(false);
+    expect(visible(t('editorAi.notCharged'))).toBe(false);
 });
 
 test('unknown wording cannot send after capability changes, pending retries keep their key',async()=>{
@@ -371,4 +376,20 @@ test('local choices cannot modify a locked video or forward an indirect draft', 
     expect(nodes(sendLabel('ai'))).toHaveLength(0);
     expect(posts()).toHaveLength(0);
     expect(tl().video[0].volume).toBe(1);
+});
+
+test('Close revokes queued retry and status actions even after return',async()=>{
+    await render(); await open('ai');
+    mockRequest.mockResolvedValueOnce({status:'pending'});
+    await press(sendLabel('ai'));
+    const event={nativeEvent:{},currentTarget:1,target:1};
+    const retry=nodes(t('editorAi.repeat',{price:t('editorAi.price',{n:7})}))[0].props.onClick;
+    const check=nodes(t('editorAi.checkStatus'))[0].props.onClick;
+    const close=nodes(t('editorSimple.close'))[0].props.onClick;
+    await act(async()=>{close(event);retry(event);check(event);});
+    expect(posts()).toHaveLength(1);
+    await open('ai');
+    await act(async()=>{check(event);retry(event);});
+    expect(mockRequest.mock.calls.filter(([path])=>path.includes('/by-key/'))).toHaveLength(0);
+    expect(posts()).toHaveLength(1);
 });

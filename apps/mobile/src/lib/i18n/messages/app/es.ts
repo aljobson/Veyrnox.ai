@@ -6536,6 +6536,8 @@ export default {
     "editorAi.skipped": "Pasos omitidos: {n}",
     "editorAi.summary": "{steps} pasos · Clips: {before} → {after}",
     "editorAi.summaryOne": "{steps} paso · Clips: {before} → {after}",
+    "editorAi.changeWords": "Cambia el texto de la solicitud para volver a enviarla.",
+    "editorAi.pendingReturn": "Solicitud pendiente. Vuelve a abrir «{action}» para consultar su estado.",
     "editorAi.draftLabel": "Solo borrador local",
     "editorAi.notCharged": "No se te ha cobrado",
     "editorAi.stale": "La línea de tiempo ha cambiado. Vuelve a solicitarlo.",

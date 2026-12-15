@@ -28,6 +28,8 @@ export default {
     "editorAi.skipped": "Skipped steps: {n}",
     "editorAi.summary": "{steps} steps · Clips: {before} → {after}",
     "editorAi.summaryOne": "{steps} step · Clips: {before} → {after}",
+    "editorAi.changeWords": "Change the wording of your request to send it again.",
+    "editorAi.pendingReturn": "Request unresolved. Reopen “{action}” to check its status.",
     "editorAi.draftLabel": "Local draft only",
     "editorAi.notCharged": "You were not charged",
     "editorAi.stale": "The timeline changed. Ask again.",

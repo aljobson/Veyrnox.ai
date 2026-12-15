@@ -6534,6 +6534,8 @@ export default {
     "editorAi.skipped": "Passos ignorados: {n}",
     "editorAi.summary": "{steps} passos · Clipes: {before} → {after}",
     "editorAi.summaryOne": "{steps} passo · Clipes: {before} → {after}",
+    "editorAi.changeWords": "Altere o texto do pedido para enviá-lo novamente.",
+    "editorAi.pendingReturn": "Pedido pendente. Abra “{action}” novamente para verificar o status.",
     "editorAi.draftLabel": "Apenas rascunho local",
     "editorAi.notCharged": "Não lhe foi cobrado nada",
     "editorAi.stale": "A linha temporal mudou. Faça um novo pedido.",
