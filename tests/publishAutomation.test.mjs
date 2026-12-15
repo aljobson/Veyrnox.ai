@@ -37,11 +37,11 @@ function stub(overrides = {}, tier = 'publish') {
             get_or_create_default_social_brand: { ok: true, brand_id: brand, label: 'Veyrnox' },
             read_social_publish_entitlement: { ok: true, tier, analytics_days: 366, best_time_enabled: true },
             list_social_accounts: { ok: true, accounts: [{ id: account, network: 'youtube', display_name: 'Chan', status: 'active', connected_at: '2026-10-01T00:00:00Z', access_token_enc: 'SECRET' }] },
-            list_social_calendar: { ok: true, posts: [{ id: post, status: 'scheduled', scheduled_at: future(), updated_at: '2026-10-18T00:00:00+00:00', can_cancel: true }], next: null },
+            list_social_calendar_v2: { ok: true, brand_id: brand, role: 'owner', posts: [{ id: post, status: 'scheduled', scheduled_at: future(), updated_at: '2026-10-18T00:00:00+00:00', can_cancel: true }], next: null },
             create_social_post: { ok: true, post_id: post, idempotent: false, target_count: 1 },
             social_brand_contains_post: { ok: true },
-            cancel_social_post: { ok: true, updated_at: '2026-10-18T01:00:00+00:00', idempotent: false },
-            reschedule_social_post: { ok: true, scheduled_at: future(), idempotent: false },
+            cancel_social_post_v2: { ok: true, updated_at: '2026-10-18T01:00:00+00:00', idempotent: false },
+            reschedule_social_post_v2: { ok: true, scheduled_at: future(), idempotent: false },
             get_social_analytics: { ok: true, account: { id: account }, sync: { failing: false }, evolution: [{ date: '2026-10-01', metrics: { views: 1 } }, { date: '2026-10-02', metrics: { views: 5 } }], posts: [{ id: 'p1' }] },
         };
         return Response.json(overrides[name] ?? defaults[name] ?? { ok: true });
@@ -82,7 +82,7 @@ test('scheduled posts come with the version stamp cancel needs', async () => {
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.posts[0].updated_at, '2026-10-18T00:00:00+00:00');
-    assert.equal(calls.find((c) => c.name === 'list_social_calendar').args.p_status, 'scheduled');
+    assert.equal(calls.find((c) => c.name === 'list_social_calendar_v2').args.p_status, 'scheduled');
 });
 
 test('the free tier cannot read the calendar: Publish Plan is enforced server side', async () => {
@@ -129,12 +129,12 @@ test('cancel and reschedule need the version the caller last read', async () => 
     stub();
     const cancel = await post_(`/posts/${post}/cancel`, { expected_updated_at: '2026-10-18T00:00:00+00:00' });
     assert.equal(cancel.status, 200);
-    assert.equal(calls.find((c) => c.name === 'cancel_social_post').args.p_expected_updated_at, '2026-10-18T00:00:00+00:00');
+    assert.equal(calls.find((c) => c.name === 'cancel_social_post_v2').args.p_expected_updated_at, '2026-10-18T00:00:00+00:00');
     const missing = await post_(`/posts/${post}/cancel`, {});
     assert.equal((await missing.json()).error, 'invalid_body');
     const moved = await post_(`/posts/${post}/reschedule`, { scheduled_at: future(), expected_at: future() });
     assert.equal(moved.status, 200);
-    stub({ cancel_social_post: { ok: false, code: 'POST_CHANGED' } });
+    stub({ cancel_social_post_v2: { ok: false, code: 'POST_CHANGED' } });
     const stale = await post_(`/posts/${post}/cancel`, { expected_updated_at: '2026-10-18T00:00:00+00:00' });
     assert.deepEqual([stale.status, (await stale.json()).error], [409, 'POST_CHANGED']);
 });

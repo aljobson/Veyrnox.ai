@@ -25,8 +25,12 @@ test('Publish failures lead to recovery and calendar loading has a ceiling', () 
   const analytics = read('app/veyrnox/app/publish/analytics/page.js');
   assert.match(analytics, /data-testid="publish-analytics-reconnect" href="\/app\/publish"/);
   const calendar = read('app/veyrnox/app/publish/calendar/page.js');
-  assert.match(calendar, /window\.setTimeout\([\s\S]*app\.publish\.calendar\.timeout[\s\S]*,8000\)/);
-  assert.match(calendar, /return\(\)=>\{active=false;window\.clearTimeout\(timeout\);\}/);
+  const calendarClient = read('app/lib/calendarClient.js');
+  assert.match(calendarClient, /CALENDAR_REQUEST_TIMEOUT_MS\s*=\s*8000/);
+  assert.match(calendarClient, /setTimeout\([\s\S]*controller\.abort\(\)[\s\S]*timedOutError\(\)[\s\S]*budget\)/);
+  assert.match(calendarClient, /clearTimeout\(timer\)/);
+  assert.match(calendar, /err\?\.code==='request_timeout'\?t\("app\.publish\.calendar\.timeout"\)/);
+  assert.match(calendar, /return\(\)=>\{active=false;loadController\.abort\(\);moreController\.current\?\.abort\(\);moreController\.current=null;\};/);
 });
 
 test('Video Agent owns descriptive no-index metadata', async () => {
