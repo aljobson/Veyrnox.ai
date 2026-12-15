@@ -41,10 +41,10 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     const frame = useEditorFrame(frameStore);
     return <EditorTimeline {...props} frame={frame} />;
 }
-export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true,
+export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true, showApproximateBadge = true,
     nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout, prepareCuts, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; showApproximateBadge?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
     surfaceActive?: boolean; onTextPending?(pending: boolean): void; onTextTimeout?(): void;
 }) {
     const frame = useEditorFrame(frameStore);
@@ -152,7 +152,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             </Pressable>
         </View> : showWaiting ? <View key="waiting" pointerEvents="none" style={previewStyles.waitingBadge}>
             <Text variant="footnote" tone="onMedia" style={previewStyles.statusText}>{t('editor.loadingmediapreview')}</Text>
-        </View> : approximate ? <View key="approximate" pointerEvents="none" style={styles.previewApproximateBadge}>
+        </View> : showApproximateBadge && approximate ? <View key="approximate" pointerEvents="none" style={styles.previewApproximateBadge}>
             <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite" numberOfLines={1} ellipsizeMode="tail">{t('editor.previewApproximate')}</Text>
         </View> : null}
     </View>;

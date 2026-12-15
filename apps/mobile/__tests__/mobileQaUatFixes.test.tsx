@@ -4,11 +4,14 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { plural, t, setLocaleFromDevice } from '../src/lib/i18n';
 import { activeTemplate, templateParams } from '../src/lib/templateHandoff';
 import { SourceTiles } from '../src/components/create/AttachSheet';
-import { rememberUploadPreview } from '../src/components/SourcePicker';
+import { SourcePicker, rememberUploadPreview } from '../src/components/SourcePicker';
 import { UploadLimitNote } from '../src/components/create/AttachMore';
 import { parseSwapPreview } from '../src/lib/templateSwap/preview';
 import { SongCover } from '../src/components/library/MediaTape';
+import { LibraryMedia } from '../src/components/library/LibraryMedia';
 import { LibraryVideoPreview } from '../src/components/library/LibraryVideoPreview';
+import { clearPosters, posterCandidateTimes, posterFor } from '../src/lib/videoPoster';
+import { modelChoices } from '../src/lib/createOptions';
 import { previewJobIdForVideo } from '../src/components/music/video/VideoList';
 import { activeDialogueModel, buildDialogueFallbackRequest } from '../src/lib/speech/dialogue';
 import { MusicPlayer } from '../src/components/music/MusicPlayer';
@@ -30,7 +33,8 @@ import type { CatalogModel } from '../src/lib/media';
 
 let mockPlayerState = { state: 'playing' as const, position: 1, duration: 0, retryAt: undefined };
 let mockBalance: number | null = 4326;
-const mockVideoPlayer = { muted: false, loop: false, audioMixingMode: '', play: jest.fn(), addListener: jest.fn(() => ({ remove: jest.fn() })) };
+const mockVideoPlayer = { muted: false, loop: false, audioMixingMode: '', currentTime: 0, play: jest.fn(), addListener: jest.fn(() => ({ remove: jest.fn() })) };
+const mockPlaybackPreviewProps = jest.fn();
 
 jest.mock('../src/lib/crash', () => ({ reportError: jest.fn(), reportMessage: jest.fn() }));
 jest.mock('../src/auth/AuthProvider', () => ({
@@ -51,7 +55,8 @@ jest.mock('expo-video', () => ({
     },
 }));
 jest.mock('../src/components/editor/EditorPlayback', () => ({
-    PlaybackPreview: () => {
+    PlaybackPreview: (props: Record<string, unknown>) => {
+        mockPlaybackPreviewProps(props);
         const { View } = require('react-native');
         return <View testID="mock-best-cut-preview" />;
     },
@@ -76,6 +81,9 @@ beforeEach(() => {
     mockPlayerState = { state: 'playing', position: 1, duration: 0, retryAt: undefined };
     mockBalance = 4326;
     mockVideoPlayer.play.mockClear();
+    mockVideoPlayer.currentTime = 0;
+    mockPlaybackPreviewProps.mockClear();
+    clearPosters();
     root = createRoot();
 });
 afterEach(async () => {
@@ -389,4 +397,133 @@ test('QA-FIX-05: SongCover falls back to deterministic album artwork when its co
     await act(async () => root.render(<SongCover uri="https://files.test/fresh-cover.jpg" seed="song-paper-lanterns" title="Paper Lanterns" />));
     expect(root.container.queryAll(n => n.props.source?.uri === 'https://files.test/fresh-cover.jpg')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.testID === 'song-cover-artwork')).toHaveLength(0);
+});
+
+test('UAT-P4-01 & MOB-CREATE-REF-BG-01 (PASS 3): multi-image SourceTiles and SourcePicker render real thumbnails for every attached upload and Library photo', async () => {
+    rememberUploadPreview('uploads/p1.jpg', 'file:///tmp/p1.jpg');
+    rememberUploadPreview('uploads/p2.jpg', 'file:///tmp/p2.jpg');
+    const mockApi = { request: jest.fn(async () => ({ url: 'https://files.test/lib-3.jpg', mime_type: 'image/jpeg' })) } as unknown as ApiClient;
+    try {
+        await act(async () => root.render(
+            <SourceTiles
+                api={mockApi}
+                onPick={jest.fn()}
+                items={[
+                    {
+                        key: 'image',
+                        label: 'Image',
+                        filled: true,
+                        maxFiles: 8,
+                        references: [
+                            { slot: 'image', origin: 'upload', key: 'uploads/p1.jpg' },
+                            { slot: 'image', origin: 'upload', key: 'uploads/p2.jpg' },
+                            { slot: 'image', origin: 'asset', asset_id: 'asset-3' },
+                        ],
+                        content: null,
+                    },
+                ]}
+            />,
+        ));
+        expect(root.container.queryAll(n => n.props.testID === 'source-tile-thumb')).toHaveLength(3);
+        expect(root.container.queryAll(n => n.props.source?.uri === 'file:///tmp/p1.jpg')).toHaveLength(1);
+        expect(root.container.queryAll(n => n.props.source?.uri === 'file:///tmp/p2.jpg')).toHaveLength(1);
+
+        // References sheet (SourcePicker) also displays real local thumbnail for handed-off upload references (never bare icon:image)
+        await act(async () => root.render(
+            <SourcePicker
+                slot={{ slot: 'image', kind: 'image', label: 'Image', required: true, maxFiles: 8 }}
+                api={mockApi}
+                references={[{ slot: 'image', origin: 'upload', key: 'uploads/p1.jpg' }]}
+                onReferences={jest.fn()}
+                onChange={jest.fn()}
+                onLibrary={jest.fn()}
+                onBusy={jest.fn()}
+            />,
+        ));
+        expect(root.container.queryAll(n => n.props.source?.uri === 'file:///tmp/p1.jpg')).toHaveLength(1);
+    } finally {
+        rememberUploadPreview('uploads/p1.jpg', null);
+        rememberUploadPreview('uploads/p2.jpg', null);
+    }
+});
+
+test('MOB-CREATE-REF-BG-01 (PASS 3): modelChoices keeps standard Create Image models reachable when on Background Removal or an Edit tool', () => {
+    const nano: CatalogModel = { id: 'nano-banana-kie', name: 'Nano Banana', modality: 'text-to-image', credits: 5, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 500 } }, media: {} } };
+    const seedream: CatalogModel = { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 6, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 500 } }, media: {} } };
+    const bgRemove: CatalogModel = { id: 'background-remove-fast', name: 'Background Removal Fast', modality: 'image-to-image', credits: 1, gated: false, durations: [], capabilities: { inputs: {}, media: { image: { required: true } } } };
+    const nanoEdit: CatalogModel = { id: 'nano-banana-pro-edit-grsai', name: 'Nano Banana Pro Edit Lite', modality: 'image-to-image', credits: 12, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 500 } }, media: { image: { required: true } } } };
+    const catalog = [nano, seedream, bgRemove, nanoEdit];
+    expect(modelChoices(catalog, bgRemove, true).map(m => m.id)).toEqual(expect.arrayContaining(['nano-banana-kie', 'seedream-4', 'nano-banana-pro-edit-grsai']));
+    expect(modelChoices(catalog, nanoEdit, true).map(m => m.id)).toEqual(expect.arrayContaining(['nano-banana-kie', 'seedream-4', 'nano-banana-pro-edit-grsai']));
+});
+
+test('MOB-04-01 (PASS 3): posterFor skips black opening frames, rejects all-black posters, and LibraryMedia never mounts black VideoView without a valid poster', async () => {
+    expect(posterCandidateTimes(0.4)).toEqual([0.2]);
+    expect(posterCandidateTimes(8)).toEqual([1.5, 4, 6]);
+
+    const blackFrame = { width: 480, height: 480, requestedTime: 1.5, actualTime: 1.5 } as any;
+    const brightFrame = { width: 480, height: 480, requestedTime: 4, actualTime: 4 } as any;
+    const generate = jest.fn()
+        .mockResolvedValueOnce([blackFrame])
+        .mockResolvedValueOnce([brightFrame]);
+    const release = jest.fn();
+    const deps = {
+        createPlayer: jest.fn(() => ({ status: 'readyToPlay', duration: 8, addListener: () => ({ remove: jest.fn() }), generateThumbnailsAsync: generate, release })),
+        isDarkFrame: (frame: any) => frame === blackFrame,
+    } as any;
+    const picked = await posterFor('video-fade-in', 'https://files.test/fade.mp4', deps);
+    expect(picked).toBe(brightFrame);
+    expect(generate.mock.calls.map(c => c[0])).toEqual([[1.5], [4]]);
+
+    const allBlackGenerate = jest.fn().mockResolvedValue([blackFrame]);
+    const allBlackDeps = {
+        createPlayer: jest.fn(() => ({ status: 'readyToPlay', duration: 8, addListener: () => ({ remove: jest.fn() }), generateThumbnailsAsync: allBlackGenerate, release: jest.fn() })),
+        isDarkFrame: () => true,
+    } as any;
+    expect(await posterFor('video-all-black', 'https://files.test/black.mp4', allBlackDeps)).toBeNull();
+
+    // LibraryMedia with null poster renders VideoCover and does not mount LibraryVideoPreview on top of it
+    const videoJob = { job_id: 'v1', state: 'succeeded' as const, credits: 23, model_id: 'veo-3.1-lite', created_at: '2026-12-15', has_asset: true };
+    const link = { kind: 'file' as const, url: 'https://files.test/fade.mp4', mime: 'video/mp4', expiresAt: '2099-01-01' };
+    await act(async () => root.render(<LibraryMedia job={videoJob} kind="video" link={link} poster={null} moving />));
+    expect(root.container.queryAll(n => n.props.testID === 'video-cover')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.testID === 'library-video-preview')).toHaveLength(0);
+
+    // Once a bright interior poster (actualTime=4) is ready, LibraryMedia mounts LibraryVideoPreview seeking to 4s
+    await act(async () => root.render(<LibraryMedia job={videoJob} kind="video" link={link} poster={brightFrame} moving />));
+    expect(root.container.queryAll(n => n.props.testID === 'library-video-preview')).toHaveLength(1);
+    expect(mockVideoPlayer.currentTime).toBe(4);
+});
+
+test('PASS 3 P3 polish: BestCutProgressCard hides Approximate preview badge inside circle and secondary Make copy uses Create', async () => {
+    const mockApi = { request: jest.fn(), getBalance: jest.fn() } as unknown as ApiClient;
+    const tl = emptyTimeline();
+    tl.media['l-1'] = { id: 'l-1', kind: 'video', name: 'IMG_0203.mov', frames: 420, hasAudio: true, width: 1080, height: 1920 };
+    tl.video.push({ id: 'v1', mediaId: 'l-1', start: 0, len: 420, in: 0, trackId: 'video-0', volume: 1, rate: 1, transition: 0 });
+    await act(async () => root.render(
+        <BestCutProgressCard
+            progress={{ phase: 'transcribing', index: 0, fraction: 0.3, refunded: 0 }}
+            timeline={tl}
+            api={mockApi}
+            frameStore={createFrameStore()}
+            localMediaUris={{ 'l-1': 'file:///IMG_0203.mov' }}
+            notifyWhenReady={false}
+            onEnableNotifications={jest.fn()}
+            onPauseAddNotes={jest.fn()}
+            onCancel={jest.fn()}
+        />,
+    ));
+    expect(mockPlaybackPreviewProps).toHaveBeenCalledWith(expect.objectContaining({ showApproximateBadge: false }));
+
+    expect(t('job.next.makeAnother')).toBe('Create another');
+    expect(t('chat.make.title')).toBe('Create something');
+    expect(t('chat.make.kind')).toBe('What to create');
+    expect(t('chat.make.promptLabel')).toBe('What to create');
+    expect(t('chat.make.button')).toBe('Create');
+    expect(plural('chat.make.buttonLabel', 5)).toBe('Create it. Costs 5 credits.');
+    expect(t('dialogue.adjust')).toBe('Adjust and create another');
+    expect(t('speech.adjust')).toBe('Adjust and create another');
+    expect(t('features.maketheexactthingyouneed')).toBe('Create the exact thing you need');
+    expect(t('create.goalLabel')).toBe('What to create');
+    expect(t('empty.library.action')).toBe('Create something');
 });

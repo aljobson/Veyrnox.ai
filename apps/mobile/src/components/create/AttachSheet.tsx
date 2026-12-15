@@ -16,6 +16,8 @@ export type AttachItem = {
     content: ReactNode;
     /** A file is in it. */
     filled?: boolean;
+    /** Maximum number of files this slot can hold, so multi-file slots keep an add tile visible beside thumbnails. */
+    maxFiles?: number;
     /** Attached references in this slot so main Create tiles render real thumbnails. */
     references?: readonly GenerationReference[];
 };
@@ -40,20 +42,38 @@ function SourceTilesWithApi({ items, onPick, api }: { items: readonly AttachItem
 }
 function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[]; onPick: (key: string) => void; links: AssetLinks | null }) {
     const s = useThemedStyles(sheets);
+    const hasTilePreview = (reference: GenerationReference) => (reference.origin === 'asset' && !!links) || (reference.origin === 'upload' && !!lookupUploadPreview(reference.key));
     return <ScrollView horizontal contentContainerStyle={s.row}>
-        {items.map(item => {
-            const first = item.references?.[0];
-            const count = item.references?.length ?? 0;
-            const hasPreview = !!item.filled && !!first && ((first.origin === 'asset' && !!links) || (first.origin === 'upload' && !!lookupUploadPreview(first.key)));
-            return <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: !!item.filled }}
-                onPress={() => onPick(item.key)} style={[s.tile, item.filled && s.filled]}>
-                {hasPreview && first ? <>
-                    <TilePreview reference={first} links={links} label={item.label} />
-                    <View style={s.badge} pointerEvents="none">
-                        {count > 1 ? <Text variant="caption" style={s.badgeText}>{`+${count - 1}`}</Text> : <Icon name="check" size={16} tone="accent" />}
-                    </View>
-                </> : <><Icon name={item.filled ? 'check' : 'paperclip'} size={22} {...(item.filled ? { tone: 'accent' as const } : {})} /><Text variant="caption" numberOfLines={1}>{item.label}</Text></>}
-            </Pressable>;
+        {items.flatMap(item => {
+            const refs = item.filled && item.references?.length ? item.references : [];
+            if (!refs.length) {
+                return [<Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: !!item.filled }}
+                    onPress={() => onPick(item.key)} style={[s.tile, item.filled && s.filled]}>
+                    <Icon name={item.filled ? 'check' : 'paperclip'} size={22} {...(item.filled ? { tone: 'accent' as const } : {})} /><Text variant="caption" numberOfLines={1}>{item.label}</Text>
+                </Pressable>];
+            }
+            const refTiles = refs.map((ref, index) => {
+                const refKey = ref.origin === 'asset' ? `a:${ref.asset_id}` : `u:${ref.key}`;
+                const previewable = hasTilePreview(ref);
+                return <Pressable key={`${item.key}:${refKey}:${index}`} accessibilityRole="button"
+                    accessibilityLabel={refs.length > 1 ? `${item.label} ${index + 1}` : item.label}
+                    accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: true }}
+                    onPress={() => onPick(item.key)} style={[s.tile, s.filled]}>
+                    {previewable ? <>
+                        <TilePreview reference={ref} links={links} label={item.label} />
+                        <View style={s.badge} pointerEvents="none">
+                            <Icon name="check" size={16} tone="accent" />
+                        </View>
+                    </> : <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{item.label}</Text></>}
+                </Pressable>;
+            });
+            if (item.maxFiles && item.maxFiles > refs.length) {
+                refTiles.push(<Pressable key={`${item.key}:add`} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: false }}
+                    onPress={() => onPick(item.key)} style={s.tile}>
+                    <Icon name="plus" size={20} /><Text variant="caption" numberOfLines={1}>{item.label}</Text>
+                </Pressable>);
+            }
+            return refTiles;
         })}
     </ScrollView>;
 }

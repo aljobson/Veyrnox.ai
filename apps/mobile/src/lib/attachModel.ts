@@ -1,5 +1,6 @@
 import { isSupported, kindOf, textInput, type CatalogModel } from './media';
 import { SLOT_ORDER, kindCap, slotsFor, type SlotKind, type SlotName } from './sources';
+import { AUTO_ATTACH_EXCLUDED_IDS } from './toolDirectory';
 
 export interface AttachItem {
     readonly kind: SlotKind;
@@ -30,12 +31,13 @@ function assign<T extends AttachItem>(model: CatalogModel, items: readonly T[]):
 }
 
 // The model that places the most attached files wins; a tie keeps the current model, then the same
-// media kind, then the same prompt intent, then the cheapest. Gated and unsupported models never qualify.
+// media kind, then the same prompt intent, then the cheapest. Gated, unsupported, and single-purpose
+// utility models (background removal, upscaling, expand) never qualify unless explicitly selected.
 export function planAttachments<T extends AttachItem>(models: readonly CatalogModel[], current: CatalogModel | null, items: readonly T[]): AttachPlan<T> | null {
     const currentKind = current ? kindOf(current.modality) : null;
-    const promptLed = current ? textInput(current) !== null : false;
+    const promptLed = current ? textInput(current) !== null : true;
     const candidates = models
-        .filter(isSupported)
+        .filter((model) => isSupported(model) && (model.id === current?.id || !AUTO_ATTACH_EXCLUDED_IDS.has(model.id)))
         .map((model) => ({ model, assignments: assign(model, items) }))
         .filter((c): c is { model: CatalogModel; assignments: { slot: SlotName; item: T }[] } => c.assignments !== null && c.assignments.length > 0)
         .sort((a, b) =>

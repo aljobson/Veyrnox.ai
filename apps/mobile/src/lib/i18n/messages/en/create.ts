@@ -63,7 +63,7 @@ export default {
     'create.tier.medium': 'Medium',
     'create.tier.high': 'High',
     'create.tierLabel': 'Price range',
-    'create.goalLabel': 'What to make',
+    'create.goalLabel': 'What to create',
     'create.freeLeft.one': 'Free, {count} left',
     'create.freeLeft.other': 'Free, {count} left',
     'create.freeLeftLabel': '{name}: free today, {count} left',

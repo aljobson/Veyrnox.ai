@@ -403,7 +403,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${action}. ${costLine(price, n, freeLeft, unit)}`;
     const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => {
         const slotRefs = references.filter(ref => ref.slot === s.slot);
-        return { key: s.slot, label: s.label, filled: slotRefs.length > 0, references: slotRefs, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
+        return { key: s.slot, label: s.label, filled: slotRefs.length > 0, maxFiles: s.maxFiles ?? 1, references: slotRefs, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
                             <SourcePicker
                                 key={s.slot}
                                 slot={s}

@@ -27,6 +27,19 @@ describe('planAttachments', () => {
         const textImage = model('text-image', 'text-to-image', 2);
         expect(planAttachments([textImage, backgroundFast, referenceEdit], textImage, [item('image', 'a')])?.model.id).toBe('reference-edit');
     });
+    it('MOB-CREATE-REF-BG-01: never auto-selects background removal, upscalers, or expand in Create Image (including with no current model)', () => {
+        const textImage = model('nano-banana-kie', 'text-to-image', 5);
+        const briaRemove: CatalogModel = { ...backgroundFast, id: 'bria-bg-remove', credits: 2 };
+        const upscale: CatalogModel = { ...backgroundFast, id: 'topaz-upscale', credits: 2 };
+        const expand = model('bria-expand', 'image-to-image', 2, { image: { required: true } });
+        const nanoEdit = model('nano-banana-pro-edit-grsai', 'image-to-image', 12, { image: { required: true } });
+        expect(planAttachments([textImage, backgroundFast, briaRemove, upscale, expand, nanoEdit], textImage, [item('image', 'a')])?.model.id).toBe('nano-banana-pro-edit-grsai');
+        expect(planAttachments([textImage, backgroundFast, briaRemove, upscale, expand, nanoEdit], null, [item('image', 'a')])?.model.id).toBe('nano-banana-pro-edit-grsai');
+        // Without a prompt-capable edit model, returns null rather than trapping the user in Background Removal.
+        expect(planAttachments([textImage, backgroundFast, briaRemove, upscale, expand], textImage, [item('image', 'a')])).toBeNull();
+        // Explicitly opening Background Removal still keeps it eligible for its own form.
+        expect(planAttachments([backgroundFast, nanoEdit], backgroundFast, [item('image', 'a')])?.model.id).toBe('background-remove-fast');
+    });
     it('two pictures go to a model with a start and an end frame', () => {
         const plan = planAttachments([text, i2v, frames], text, [item('image', 'a'), item('image', 'b')]);
         expect(plan?.model.id).toBe('frames');

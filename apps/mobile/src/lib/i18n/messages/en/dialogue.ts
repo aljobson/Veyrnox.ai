@@ -19,7 +19,7 @@ export default {
     "dialogue.modelGone": "This dialogue model is unavailable.",
     "dialogue.back": "Back to Audio",
     "dialogue.accepted": "Your dialogue is in Library.",
-    "dialogue.adjust": "Adjust and make another",
+    "dialogue.adjust": "Adjust and create another",
     "dialogue.noVoice": "Choose a speaker",
     "dialogue.turnLimit": "Use 2 to 12 turns.",
     "dialogue.wordsRequired": "Write words for every turn.",

@@ -1,4 +1,5 @@
 import { SwapComposer } from '../../../components/templates/SwapComposer';
+import { swapOfferName } from '../../../../../../app/veyrnox/_lib/templateSwapOffer.js';
 import { SwapTemplatePreview } from '../../../components/templates/SwapTemplatePreview';
 import { SwapAttemptStatus } from '../../../components/templates/SwapAttemptStatus';
 import { useSwapAvailability } from '../../../lib/templateSwap/availability';
@@ -136,7 +137,7 @@ export default function TemplatePage() {
         <KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
         {TEMPLATE_SWAP_RUNTIME && !swapOffer && <SwapAttemptStatus templateId={id} />}
         {swapOffer ? <>
-            <SwapComposer offer={{ ...swapOffer, name: catalog?.find(m => m.id === swapOffer.model)?.name }} revealAttempt={revealAttempt} onReveal={revealNode} />
+            <SwapComposer offer={{ ...swapOffer, name: swapOfferName(swapOffer.model, catalog, swapOffer.name) }} revealAttempt={revealAttempt} onReveal={revealNode} />
             {TEMPLATE_SWAP_RUNTIME && <SwapAttemptStatus templateId={id} revealAttempt={revealAttempt} onReveal={revealNode} />}
         </> : loading ? <LoadingSkeleton label={t('common.loading')} variant="detail" /> : failed ? <><Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={() => setAttempt(n => n + 1)} /></> : !preset ? <><Text>{t('presets.thattemplateisnotavailablerightnow')}</Text><Button label={t('presets.templates')} onPress={() => router.push('/create/presets')} /></> : <>
             <View style={styles.row}><Text variant="caption">{themeTitle(preset.category)}</Text>{preset.isNew ? <Text variant="caption">{t('explore.new')}</Text> : null}</View>

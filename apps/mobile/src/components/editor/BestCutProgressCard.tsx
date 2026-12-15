@@ -97,6 +97,7 @@ export function BestCutProgressCard({
                                 localMediaUris={localMediaUris}
                                 staticPreview
                                 compositionFrame={false}
+                                showApproximateBadge={false}
                             />
                         </View>
                     ) : null}

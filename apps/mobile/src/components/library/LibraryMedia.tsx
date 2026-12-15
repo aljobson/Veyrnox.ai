@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
@@ -27,6 +28,9 @@ export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, 
     const styles = useThemedStyles(sheets);
     const still = useReducedMotion();
     const paused = usePreviewsPaused();
+    const [failedPoster, setFailedPoster] = useState<VideoThumbnail | null>(null);
+    const showPoster = !!poster && failedPoster !== poster;
+    const posterStart = showPoster && typeof poster.actualTime === 'number' && poster.actualTime > 0.5 ? poster.actualTime : undefined;
     const status = rowStatus(job);
     const held = status === 'held' || link?.kind === 'held';
     const file = shownFile(job, link);
@@ -34,7 +38,7 @@ export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, 
         {held ? <><Text variant="caption" tone="secondary">{t('library.status.held')}</Text><Text variant="caption" tone="tertiary">{t('libraryCreate.heldBody')}</Text></>
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
             : file?.mime.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} accessibilityLabel={t('job.title')} />
-            : file?.mime.startsWith('video/') ? <>{poster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} /> : <VideoCover />}{moving && !still && !paused ? <LibraryVideoPreview url={file.url} /> : null}<View style={styles.play}><Icon name="video" size={16} /></View></>
+            : file?.mime.startsWith('video/') ? <>{showPoster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} onError={() => setFailedPoster(poster ?? null)} /> : <VideoCover />}{showPoster && moving && !still && !paused ? <LibraryVideoPreview url={file.url} startTime={posterStart} /> : null}<View style={styles.play}><Icon name="video" size={16} /></View></>
             : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongCover uri={coverUri} seed={job.job_id} title={title ?? job.label} />
                 {file && audio ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t(audio.playing ? 'cinemaUpload.pause' : 'cinemaBrowse.play'))} style={styles.control}
                     onPress={event => { event.stopPropagation(); audio.toggle(); }}><View style={styles.dot}><Icon name={audio.playing ? 'pauseCircle' : 'play'} size={16} tint={styles.dotInk.color} /></View></Pressable> : null}</>
