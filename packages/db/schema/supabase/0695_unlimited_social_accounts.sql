@@ -24,13 +24,19 @@ BEGIN
     IF p_auth_id IS NULL OR p_auth_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'USER_NOT_FOUND');
     END IF;
+    -- 0649 locks this row before revoking credentials. Recheck the live
+    -- identity after any wait and hold it through the connection audit.
     SELECT u.id INTO v_user FROM public.users u
     JOIN auth.users a ON a.id = p_auth_id::UUID
-    WHERE u.auth_id = p_auth_id;
+    WHERE u.auth_id = p_auth_id AND u.deleted_at IS NULL AND a.is_anonymous IS FALSE
+    FOR SHARE OF u;
     IF v_user IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'USER_NOT_FOUND');
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.social_brands b WHERE b.id = p_brand_id AND b.owner_user_id = v_user) THEN
+    PERFORM 1 FROM public.social_brands b
+    WHERE b.id = p_brand_id AND b.owner_user_id = v_user
+    FOR SHARE OF b;
+    IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'BRAND_NOT_FOUND');
     END IF;
     PERFORM pg_advisory_xact_lock(169, hashtext(v_user::text));
@@ -91,13 +97,19 @@ BEGIN
     IF p_auth_id IS NULL OR p_auth_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'USER_NOT_FOUND');
     END IF;
+    -- 0649 locks this row before revoking credentials. Recheck the live
+    -- identity after any wait and hold it through the connection audit.
     SELECT u.id INTO v_user FROM public.users u
     JOIN auth.users a ON a.id = p_auth_id::UUID
-    WHERE u.auth_id = p_auth_id;
+    WHERE u.auth_id = p_auth_id AND u.deleted_at IS NULL AND a.is_anonymous IS FALSE
+    FOR SHARE OF u;
     IF v_user IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'USER_NOT_FOUND');
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.social_brands b WHERE b.id = p_brand_id AND b.owner_user_id = v_user) THEN
+    PERFORM 1 FROM public.social_brands b
+    WHERE b.id = p_brand_id AND b.owner_user_id = v_user
+    FOR SHARE OF b;
+    IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'BRAND_NOT_FOUND');
     END IF;
     PERFORM pg_advisory_xact_lock(169, hashtext(v_user::text));

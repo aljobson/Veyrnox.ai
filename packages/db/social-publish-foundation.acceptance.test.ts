@@ -9,7 +9,7 @@ import pg from 'pg';
 // accounts, the append-only audit log, and the four narrow RPCs. Applies the
 // migration twice to prove idempotency, the same discipline as the other
 // acceptance tests in this package. 0169 adds the Free tier's one-account
-// cap to record_social_account_connection.
+// cap to record_social_account_connection. Full replay removes it in 0695.
 describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE_URL }, () => {
     let pool: pg.Pool;
     let fullReplay = false;
@@ -168,7 +168,7 @@ describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE
         );
     });
 
-    // ── 0169: Free tier, one connected account ───────────────────────────
+    // ── Connection allowances by schema version ───────────────────────────
     const activeCount = async (userId: string) => Number((await one(
         `SELECT count(*) FROM public.social_accounts a JOIN public.social_brands b ON b.id = a.brand_id
          WHERE b.owner_user_id = $1 AND a.status = 'active'`, [userId])).count);
@@ -185,7 +185,7 @@ describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE
         assert.equal(await activeCount(u.id), fullReplay ? 3 : 1);
     });
 
-    it('reconnecting the same account still works at the limit', async () => {
+    it('reconnecting the same account preserves its identity', async () => {
         const u = await user();
         const brand = await getOrCreateBrand(u.auth);
         const first = await connect(u.auth, brand.brand_id);
@@ -193,11 +193,12 @@ describe('social publish foundation (0154, 0169)', { skip: !process.env.DATABASE
         assert.deepEqual([again.ok, again.idempotent, again.account_id], [true, true, first.account_id]);
     });
 
-    it('a disconnected account frees the slot', async () => {
+    it('a disconnected account is excluded from the active count', async () => {
         const u = await user();
         const brand = await getOrCreateBrand(u.auth);
         const first = await connect(u.auth, brand.brand_id);
         assert.equal((await disconnect(u.auth, first.account_id)).ok, true);
+        assert.equal(await activeCount(u.id), 0);
         const next = await connect(u.auth, brand.brand_id, { network: 'twitter', externalId: 'x-1' });
         assert.equal(next.ok, true);
         assert.equal(await activeCount(u.id), 1);
