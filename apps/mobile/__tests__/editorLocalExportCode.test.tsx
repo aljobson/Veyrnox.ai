@@ -128,11 +128,16 @@ test('a share that did not work says that the file is still here, and it is', as
 });
 
 test('a paid share that did not work keeps the file and says so', async () => {
-    mockNativeShare.mockResolvedValue({ ok: false, code: 'write-failed' });
+    mockNativeShare.mockResolvedValueOnce({ ok: false, code: 'write-failed' });
     await show(jest.fn().mockResolvedValue(5));
     await withoutPhotos(); await startLocalExport(); await press('Share export');
     expect(all()).toContain('Sharing did not work. Your file is still here.');
     expect(mockRelease).not.toHaveBeenCalled(); expect(labelled('Share export')).toHaveLength(1);
+    await act(async () => root.unmount()); root = createRoot();
+    await show(); await press('Share export');
+    expect(mockNativeShare).toHaveBeenCalledTimes(2);
+    expect(mockNativeShare.mock.calls[1]).toEqual(mockNativeShare.mock.calls[0]);
+    expect(mockExportMp4).toHaveBeenCalledTimes(1);
 });
 
 test('a source step that stopped without a Cancel says so', async () => {

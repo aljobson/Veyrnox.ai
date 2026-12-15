@@ -96,6 +96,12 @@
     "ratio": 2.25
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "रखा गया",
+    "ratio": 1.75
+  },
+  {
     "id": "acct.mfa.unlock",
     "english": "Unlock",
     "translation": "अनलॉक करें",

@@ -204,6 +204,18 @@
     "ratio": 1.8
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "Beibehalten",
+    "ratio": 2.75
+  },
+  {
+    "id": "bestCut.result",
+    "english": "AI edit result",
+    "translation": "Ergebnis des KI-Schnitts",
+    "ratio": 1.71
+  },
+  {
     "id": "bestCut.warning.sections",
     "english": "Some short pauses were kept to fit 10 sections.",
     "translation": "Einige kurze Pausen bleiben erhalten, damit es höchstens 10 Abschnitte sind.",
@@ -214,6 +226,12 @@
     "english": "Apply best cut",
     "translation": "Besten Schnitt anwenden",
     "ratio": 1.64
+  },
+  {
+    "id": "bestCut.undoEdit",
+    "english": "Undo AI edit",
+    "translation": "KI-Schnitt rückgängig machen",
+    "ratio": 2.33
   },
   {
     "id": "bestCut.tapUndo",

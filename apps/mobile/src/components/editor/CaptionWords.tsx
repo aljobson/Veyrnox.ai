@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import type { TextStyle } from 'react-native';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Text, useWindowDimensions, View } from 'react-native';
+import { BODY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
 import { editorTextOverlayStyles } from '../../lib/editorTextPreview';
 import type { TextClip, Timeline } from '../../lib/nativeEditorModel';
@@ -50,21 +51,23 @@ export function CanvasText({ item, canvas, style, children, lines }: {
     const content = splitRows(children ?? '');
     const rows = lines ?? content;
     const store = useContext(LineWidths);
-    const canvasKey = `${canvas.width}x${canvas.height}`;
-    const {scaled,step,geometry} = geometryFor(item,canvas,style);
+    const fontScale = Math.min(useWindowDimensions().fontScale || 1, BODY_MAX_FONT_SCALE);
+    const canvasKey = `${canvas.width}x${canvas.height}@${fontScale}`;
+    const {scaled,step,geometry} = geometryFor(item,canvas,style,fontScale);
     return <>{rows.map((line,index) => !content[index] ? null : <FittedLine key={geometry + ':' + index + ':' + content[index]} store={store} canvasKey={canvasKey} cacheKey={geometry + content[index]} style={scaled} max={canvas.width * .92}
         x={item.x * canvas.width} top={item.y * canvas.height + (index - rows.length / 2) * step}>{line}</FittedLine>)}</>;
 }
 
-function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle) {
+function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle, fontScale: number) {
     const size = item.size * canvas.height / 100;
     const scale = size / Number(style.fontSize);
     const step = Number(style.lineHeight ?? Number(style.fontSize) * 1.2) * scale;
     const scaled = { ...style, fontSize: size, lineHeight: step,
         letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0 };
     // A late layout callback belongs to the old row and cannot resize its replacement.
-    const geometry = JSON.stringify([canvas.width, canvas.height, scaled, item.x, item.y]);
-    return { scaled, step, geometry };
+    const geometry = JSON.stringify([canvas.width, canvas.height, fontScale, scaled, item.x, item.y]);
+    // Text scales the line height natively. Match the distance between separate rows.
+    return { scaled, step: step * fontScale, geometry };
 }
 
 // Scoped to one preview. Warm upcoming starts, including word-only changes within a cue.
@@ -88,7 +91,8 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
     children: React.ReactNode;
 }) {
     const [cache] = useState(() => new Map<string, number>());
-    const canvasKey = `${canvas.width}x${canvas.height}`;
+    const fontScale = Math.min(useWindowDimensions().fontScale || 1, BODY_MAX_FONT_SCALE);
+    const canvasKey = `${canvas.width}x${canvas.height}@${fontScale}`;
     const activeCanvas = useRef(canvasKey);
     const lastRetryKey = useRef(retryKey);
     const callbacks = useRef({ onPendingChange, onUnavailableChange, onTimeout });
@@ -307,7 +311,7 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
     if (warmAhead && canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
         for (const {item,value} of starts.get(frame+ahead) ?? []) {
             const layout = editorTextOverlayStyles(item, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
-            const {geometry,scaled}=geometryFor(item,canvas,layout.text);
+            const {geometry,scaled}=geometryFor(item,canvas,layout.text,fontScale);
             for (const line of splitRows(value)) {
                 if (upcoming.size >= 24) break;
                 if (line && !cache.has(geometry+line)) upcoming.set(geometry+line,{line,style:scaled});
@@ -319,7 +323,7 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
         {upcoming.size>0 && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
             style={{position:'absolute',opacity:0,width:0,height:0,overflow:'hidden'}}>
             {[...upcoming].map(([key,{line,style}])=><View key={key} style={{flexDirection:'row',width:Number(style.fontSize)*2048}}>
-                <Text numberOfLines={1} allowFontScaling={false} style={[style,{flexShrink:0}]} onLayout={({nativeEvent:{layout:{width}}})=>{
+                <Text numberOfLines={1} maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={[style,{flexShrink:0}]} onLayout={({nativeEvent:{layout:{width}}})=>{
                     store.set(key, width, canvasKey);
                 }}>{line}</Text>
             </View>)}
@@ -368,7 +372,7 @@ function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }
         position:'absolute', top, left:x - align * extent, width:extent, flexDirection:'row', direction:'ltr',
         justifyContent: align === 0 ? 'flex-start' : align === 1 ? 'flex-end' : 'center',
     }}>
-        <Text ref={text} allowFontScaling={false} numberOfLines={1}
+        <Text ref={text} maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} numberOfLines={1}
             onLayout={({nativeEvent:{layout:{width:next}}}) => {
                 if (!mounted.current || !(next > 0 && Number.isFinite(next))) return;
                 measured.current = true;

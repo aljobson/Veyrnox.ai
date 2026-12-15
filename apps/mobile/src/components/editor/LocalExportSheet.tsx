@@ -26,13 +26,18 @@ import { holdEditorWorker } from '../../lib/editorMedia/turns';
 
 type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; revision: number; timeline: Timeline; canvas: Canvas;
     localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(): void; onPrepare(): Promise<number | null | 'failed'>;
-    onCommit(credits: number): Promise<number | null>; onBeginDelivery?(): Promise<number | null>; onFinalize(): Promise<number | null>; onCancel(): Promise<boolean> };
+    onCommit(credits: number): Promise<number | null>; onBeginDelivery?(): Promise<number | null>; deliveryKey?(): string | undefined; onFinalize(key?: string): Promise<number | null>; onCancel(key?: string): Promise<boolean> };
 type Phase = 'idle' | 'exporting' | 'verifying' | 'done' | 'error';
 type Output = 'video' | 'audio';
 // Where the fee of a paid export is. A file goes to Photos or the share sheet only when it is 'none' (nothing to pay) or 'settled'.
-// Until 'begun' the server can still return it; after that the file stays, and it can be saved and shared again at no new cost.
+// Once authorization starts, only the server can confirm whether the fee is still refundable.
 type Fee = 'none' | 'reserved' | 'asking' | 'begun' | 'settled';
 type ExportArtifact = Extract<EditorLocalExportResult, { ok: true }>['artifact'] | Extract<EditorAudioExportResult, { ok: true }>['artifact'];
+// Only the original account and project can reclaim a detached export. No UI,
+// session tokens or editor callbacks are needed once the in-flight work ends.
+type Delivery = { file: ExportArtifact; key?: string; credits: number; hand: 'save' | 'share';
+    state: 'reserved' | 'asking' | 'unknown' | 'reconciling' | 'refunded' | 'begun' | 'settled'; delivered: boolean; flight?: Promise<void> };
+const detached = new Map<string, Promise<Delivery | null>>();
 type ExportError = EditorExportSourceFailureCode | 'invalid-timeline' | 'unsupported-frame' | ReturnType<typeof editorExportMessage> | 'save-permission' | 'save-failed' | 'share-unavailable' | 'share-failed' | 'share-removed' | 'credit-check-failed' | 'credit-failed';
 export const localExportDimensions = (canvas: Canvas) => canvasPixelSize(canvas.aspect_ratio, canvas.aspect_ratio === '1:1' ? 960 : 1280,
     canvas.aspect_ratio === '1:1' ? 960 : 1280);
@@ -92,8 +97,12 @@ export function keepScreenAwake(on: boolean, module = optionalEditorMediaModule(
 }
 export const localExportInterruptedState = (taskCurrent: boolean, aborted: boolean): { phase: Phase; error: ExportError | null } =>
     !taskCurrent ? { phase: 'error', error: 'stale' } : aborted ? { phase: 'idle', error: null } : { phase: 'error', error: 'picture-failed' };
-export function LocalExportSheet({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPrepare, onCommit,
-    onBeginDelivery = async () => revision, onFinalize, onCancel }: Props) {
+export function LocalExportSheet(props: Props) {
+    return <ExportSession key={JSON.stringify([props.account, props.projectId])} {...props} />;
+}
+
+function ExportSession({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPrepare, onCommit,
+    onBeginDelivery = async () => revision, deliveryKey, onFinalize, onCancel }: Props) {
     const insets = useOptionalSafeAreaInsets();
     const beginSessionTask = useSessionTask();
     const [phase, setPhase] = useState<Phase>('idle'), [error, setError] = useState<ExportError | null>(null);
@@ -120,19 +129,69 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         lastContentIdentity = useRef(contentIdentity), saveToken = useRef(0), fee = useRef<Fee>('none'), wanted = useRef<'save' | 'share'>('save'), content = useRef({ timeline, canvas }); latestArtifact.current = artifact; content.current = { timeline, canvas };
     const releaseArtifact = (value: ExportArtifact) => value.kind === 'wav' ? Promise.resolve(releaseWavArtifact(value))
         : editorMediaArtifacts.release(projectId, value.artifactId).then(() => undefined);
-    const returnable = () => fee.current === 'reserved' || fee.current === 'asking';
-    useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); if (returnable()) { fee.current = 'none'; void onCancel().catch(() => false); } const value = latestArtifact.current;
-        latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined); }; }, [projectId]);
+    const scope = JSON.stringify([account, projectId]);
+    const delivery = useRef<Delivery | null>(null);
+    const returnable = () => fee.current === 'reserved';
+    const detach = (job: Delivery) => {
+        delivery.current = null;
+        const pending = (async () => {
+            await job.flight;
+            if (job.state === 'unknown') {
+                const refunded = await onCancel(job.key).catch(() => null);
+                if (refunded === null) { job.state = 'reconciling'; return job; }
+                if (!refunded) { job.state = 'begun'; return job; }
+            } else if (!job.delivered && job.state !== 'refunded') return job;
+            await releaseArtifact(job.file).catch(() => undefined);
+            return null;
+        })();
+        detached.set(scope, pending);
+        void pending.then(result => { if (!result && detached.get(scope) === pending) detached.delete(scope); });
+    };
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false; controller.current?.abort();
+            const value = latestArtifact.current; latestArtifact.current = null;
+            if (delivery.current && delivery.current.state !== 'reserved') detach(delivery.current);
+            else {
+                if (returnable()) void onCancel().catch(() => false);
+                if (value) void releaseArtifact(value).catch(() => undefined);
+            }
+            fee.current = 'none';
+        };
+    }, [scope]);
+    useEffect(() => {
+        const pending = detached.get(scope);
+        if (!visible || !pending) return;
+        let active = true;
+        setPhase('verifying'); setConfirming(true);
+        void pending.then(job => {
+            if (!active) return;
+            setConfirming(false);
+            if (!job || detached.get(scope) !== pending) { setPhase('idle'); return; }
+            detached.delete(scope);
+            delivery.current = job; latestArtifact.current = job.file; setArtifact(job.file);
+            wanted.current = job.hand; setOutput(job.file.kind === 'wav' ? 'audio' : 'video');
+            fee.current = job.state === 'settled' ? 'settled' : 'begun';
+            const ready = job.state === 'settled';
+            setError(ready ? null : 'credit-failed'); setPendingCredits(ready ? null : job.credits);
+            setPhase(ready ? 'done' : 'error');
+        });
+        return () => { active = false; };
+    }, [scope, visible]);
     useEffect(() => {
         const identityChanged = lastIdentity.current !== exportIdentity, contentChanged = lastContentIdentity.current !== contentIdentity;
         if (!identityChanged && !contentChanged) return;
         const sameProject = lastIdentity.current.startsWith(`${projectId}:`);
         // A file that is being settled, or is settled, stays until the person closes the sheet.
-        if (sameProject && visible && latestArtifact.current && ['asking', 'begun', 'settled'].includes(fee.current)) return;
+        if (sameProject && (visible || delivery.current?.flight) && latestArtifact.current && ['asking', 'begun', 'settled'].includes(fee.current)) return;
         lastIdentity.current = exportIdentity; lastContentIdentity.current = contentIdentity;
         if (sameProject && !contentChanged && latestArtifact.current && fee.current !== 'none') return;
         controller.current?.abort(); controller.current = null;
-        if (returnable()) void onCancel().catch(() => false);
+        if (delivery.current?.state === 'unknown' || delivery.current?.state === 'reconciling' || delivery.current?.state === 'begun') {
+            detach(delivery.current); latestArtifact.current = null;
+        } else if (returnable()) void onCancel().catch(() => false);
+        delivery.current = null;
         fee.current = 'none'; saveToken.current += 1;
         const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined);
         setArtifact(null); setError(null); setFailureCode(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setPhase('idle');
@@ -148,6 +207,11 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     // Leaving before the file was handed over returns the fee, so the file goes too.
     const dropUnsettled = () => {
         if (!returnable()) return;
+        if (delivery.current?.state === 'unknown') {
+            detach(delivery.current); latestArtifact.current = null; fee.current = 'none';
+            setArtifact(null); setError(null); setPendingCredits(null); setPhase('idle'); return;
+        }
+        delivery.current = null;
         const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined);
         setArtifact(null); setError(null); setPhase('idle'); void cancelReservation();
     };
@@ -160,29 +224,44 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         if (latestArtifact.current?.artifactId !== target.artifactId) return false;
         if (fee.current === 'none' || fee.current === 'settled') return true;
         if (fee.current === 'asking') return false;
+        const job = delivery.current;
+        if (!job) return false;
         setConfirming(true); setError(null); setPhase('verifying');
         const ask = async (step: () => Promise<number | null>) => await step().catch(() => null) !== null;
-        const holdsFile = () => mounted.current && latestArtifact.current?.artifactId === target.artifactId;
-        let yes = fee.current === 'begun';
-        if (!yes) {
-            fee.current = 'asking'; yes = await ask(onBeginDelivery);
-            if (!holdsFile()) { if (mounted.current) setConfirming(false); return false; }
-            fee.current = yes ? 'begun' : 'reserved';
+        const owns = () => mounted.current && delivery.current === job;
+        if (job.state === 'reconciling') {
+            // A lost PATCH followed by a lost cancellation. Only retry the original
+            // cancellation. Never authorize a new payment to recover an old file.
+            const refunded = await onCancel(job.key).catch(() => null);
+            if (refunded === true) {
+                job.state = 'refunded';
+                if (owns()) {
+                    delivery.current = null; latestArtifact.current = null; fee.current = 'none';
+                    setArtifact(null); setPendingCredits(null); setConfirming(false); setPhase('idle');
+                    await releaseArtifact(target).catch(() => undefined);
+                }
+                return false;
+            }
+            if (refunded === false) job.state = 'begun';
+        } else if (job.state !== 'begun') {
+            fee.current = 'asking'; job.state = 'asking';
+            job.state = await ask(onBeginDelivery) ? 'begun' : 'unknown';
         }
-        if (yes && sessionCurrent()) yes = await ask(onFinalize);
-        if (mounted.current) setConfirming(false);
-        if (!holdsFile()) return false;
-        if (!sessionCurrent()) {
-            await releaseArtifact(target).catch(() => undefined); latestArtifact.current = null; setArtifact(null); setPendingCredits(null);
-            setError('stale'); setPhase('error'); return false;
-        }
+        const yes = job.state === 'begun' && sessionCurrent() && await ask(() => onFinalize(job.key));
+        if (yes) job.state = 'settled';
+        if (!owns()) return false;
+        setConfirming(false);
+        fee.current = job.state === 'unknown' ? 'reserved' : 'begun';
+        if (!sessionCurrent()) { setError('stale'); setPhase('error'); return false; }
         if (!yes) { setError('credit-failed'); setPhase('error'); return false; }
         fee.current = 'settled'; setPendingCredits(null); setPhase('done'); return true;
     };
     const saveFile = async (target: ExportArtifact, sessionCurrent: () => boolean) => {
         const token = ++saveToken.current; setSaving(true);
         const stillCurrent = () => mounted.current && sessionCurrent() && latestArtifact.current?.artifactId === target.artifactId;
+        const job = delivery.current;
         const outcome = await saveLocalExportToPhotos(target.uri, stillCurrent);
+        if (job && outcome === 'saved') job.delivered = true;
         if (!mounted.current || saveToken.current !== token) return;
         if (stillCurrent()) {
             if (outcome === 'saved') setSaved(true);
@@ -196,7 +275,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         const mimeType = target.kind === 'wav' ? 'audio/wav' : 'video/mp4';
         if (fee.current === 'settled') {
             const token = ++saveToken.current; setSaving(true);
+            const job = delivery.current;
             const outcome = await shareLocalExportWithCompletion(target.uri, mimeType);
+            if (job && outcome === 'completed') job.delivered = true;
             if (!mounted.current || saveToken.current !== token) return;
             setSaving(false);
             if (outcome !== 'completed' && outcome !== 'canceled') setError(outcome === 'unavailable' ? 'share-unavailable' : 'share-failed');
@@ -207,10 +288,17 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             await Sharing.shareAsync(target.uri, { mimeType });
         } catch { setError('share-failed'); }
     };
-    const deliver = async (target: ExportArtifact, hand: 'save' | 'share', sessionCurrent: () => boolean = () => true) => {
+    const deliver = async (target: ExportArtifact, hand: 'save' | 'share', sessionCurrent = beginSessionTask().current) => {
+        if (!mounted.current || latestArtifact.current !== target || delivery.current?.flight || !sessionCurrent()) return;
         wanted.current = hand;
-        if (!await settle(target, sessionCurrent)) return;
-        await (hand === 'save' ? saveFile(target, sessionCurrent) : shareFile(target));
+        const job = delivery.current;
+        const run = async () => {
+            if (!await settle(target, sessionCurrent) || !mounted.current || latestArtifact.current !== target || !sessionCurrent()) return;
+            await (hand === 'save' ? saveFile(target, sessionCurrent) : shareFile(target));
+        };
+        if (!job) return run();
+        job.hand = hand; job.flight = run();
+        try { await job.flight; } finally { job.flight = undefined; }
     };
     const reserve = async () => {
         setConfirming(true); setFailureCode(null);
@@ -227,13 +315,14 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         setConfirming(false);
         if (reservedRevision === null) { setError('credit-failed'); setPhase('error'); return null; }
         const requiresSettlement = expectedCredits > 0;
+        delivery.current = null;
         fee.current = requiresSettlement ? 'reserved' : 'none'; setPendingCredits(requiresSettlement ? expectedCredits : null);
         const abort = new AbortController(), task = beginSessionTask(); controller.current = abort;
         setArtifact(null); setError(null); setProgress(null); setSaved(false); setSaving(false); setPhase('exporting');
-        return { ...frozen, abort, task };
+        return { ...frozen, abort, task, expectedCredits, key: deliveryKey?.() };
     };
     const start = async () => {
-        if (controller.current || starting.current || confirming) return;
+        if (controller.current || starting.current || confirming || detached.has(scope)) return;
         // The native frame protocol is deliberately bounded to 720p. Route
         // larger selections to the server encoder instead of silently writing
         // a 720p file while the sheet still says 1080p or 4K.
@@ -307,6 +396,8 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             // Paid credits are reserved before rendering. Only a paid export is
             // settled before it is handed over; covered and rollout-disabled
             // exports retain the ordinary Photos/share behavior.
+            if (run.expectedCredits > 0) delivery.current = { file: result.artifact, credits: run.expectedCredits,
+                key: run.key, state: 'reserved', hand: 'save', delivered: false };
             latestArtifact.current = result.artifact; setArtifact(result.artifact);
             setPhase('done'); setProgress(null);
             if (autoSave && result.artifact.kind === 'mp4') await deliver(result.artifact, 'save', task.current);

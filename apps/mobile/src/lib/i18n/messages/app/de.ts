@@ -6462,7 +6462,7 @@ export default {
   "editorSimple.exportOff": "Export gibt es in der App noch nicht. Dein Schnitt ist gespeichert: Öffne ihn im Editor auf veyrnox.ai, um ihn zu exportieren. Clips aus Fotos oder Dateien musst du dort neu hinzufügen.",
     "editorAi.describe": "Bearbeitung beschreiben",
     "editorAi.instruction": "Was möchtest du ändern?",
-    "editorAi.price": "Credits: {n}",
+    "editorAi.price": "{n} Credits",
     "editorAi.send": "Senden · {price}",
     "editorAi.privacy": "Deine Anweisung, die Zeitleistenstruktur und Mediennamen (je bis zu 60 Zeichen) werden an ein KI-Modell gesendet. Mediendateien werden nicht gesendet.",
     "editorAi.counter": "{n}/500",

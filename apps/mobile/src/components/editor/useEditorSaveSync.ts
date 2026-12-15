@@ -601,6 +601,24 @@ export function useEditorSaveSync(options: Options) {
                 return run.then(result => result.clean);
             },
             savePaid, cancelPaid,
+            // The editor can detach before PATCH answers. Never resolve a late callback
+            // against a newer reservation, or treat an inactive session as proof of payment.
+            deliveryKey: () => paidDelivery?.key,
+            async finishExport(key: string) {
+                if (!owner || owner !== getCacheUser() || !session.current()) return null;
+                const revision = await finalizeManualEditorCommit(o().api, options.projectId, key);
+                if (revision !== null && paidDelivery?.key === key) paidDelivery = null;
+                return revision;
+            },
+            async returnExport(key: string) {
+                if (!owner || owner !== getCacheUser() || !session.current()) throw new Error('stale');
+                if (live() && paidDelivery?.key === key) return cancelPaid();
+                try { await cancelManualEditorCommit(o().api, options.projectId, key); return true; }
+                catch (error) {
+                    if (['already_committed', 'delivery_already_acknowledged'].includes(paidCode(error))) return false;
+                    throw error;
+                }
+            },
             beginPaidDelivery: async (): Promise<number | null> => {
                 const op = paidDelivery;
                 if (!live()) return null;

@@ -310,6 +310,9 @@ describe('a saved export is always settled first', () => {
         const props = { ...paid(), revision: 2 }; mockCreateAsset.mockRejectedValueOnce(new Error('full'));
         await deliver(props, true, null);
         expect(mockRelease).not.toHaveBeenCalled(); expect(labelled('Save to photo library')).toHaveLength(1);
+        await act(async () => root.unmount()); root = createRoot();
+        await open(props); await press('Save to photo library');
+        expect(mockCreateAsset).toHaveBeenCalledTimes(2); expect(props.onCommit).toHaveBeenCalledTimes(1);
     });
 
     const changed = { timeline: { ...(timeline as object), background: '#ffffff' } as never, revision: 8 };
@@ -335,15 +338,52 @@ describe('a saved export is always settled first', () => {
         expect(labelled('Export on this device')).toHaveLength(1);
     });
 
-    test('leaving the screen while the server is asked hands nothing over; after the answer nothing is cancelled', async () => {
-        const props = paid(), settle = deferred<number | null>(); props.onBeginDelivery.mockReturnValueOnce(settle.promise);
+    test.each(['authorization', 'finalization'])('leaving during %s retains the paid file for the same owner and project', async step => {
+        const props = paid(), answer = deferred<number | null>();
+        (step === 'authorization' ? props.onBeginDelivery : props.onFinalize).mockReturnValueOnce(answer.promise);
         await deliver(props, true, null);
         await act(async () => root.unmount()); root = createRoot();
-        await act(async () => settle.resolve(7));
-        expect(mockCreateAsset).not.toHaveBeenCalled(); expect(props.onCancel).toHaveBeenCalledTimes(1);
-        const later = paid(); await deliver(later, true, null);
+        expect(props.onCancel).not.toHaveBeenCalled(); expect(mockRelease).not.toHaveBeenCalled();
+        await open(props, { account: 'other' });
+        await act(async () => answer.resolve(7));
+        expect(labelled('Save to photo library')).toHaveLength(0);
+        expect(mockCreateAsset).not.toHaveBeenCalled(); expect(mockRelease).not.toHaveBeenCalled();
         await act(async () => root.unmount()); root = createRoot();
-        expect(later.onCancel).not.toHaveBeenCalled();
+        const next = paid(); await open(next);
+        await press('Save to photo library');
+        expect(mockCreateAsset.mock.calls).toEqual([[artifact.uri]]);
+        expect(next.onCommit).not.toHaveBeenCalled(); expect(next.onBeginDelivery).not.toHaveBeenCalled();
+        expect(props.onCancel).not.toHaveBeenCalled(); expect(props.onFinalize).toHaveBeenCalledTimes(1);
+        expect(mockExportMp4).toHaveBeenCalledTimes(1);
+    });
+
+    test('a failed authorization after leaving releases only after the refund is confirmed', async () => {
+        const props = paid(), answer = deferred<number | null>(), refund = deferred<boolean>();
+        props.onBeginDelivery.mockReturnValueOnce(answer.promise); props.onCancel.mockReturnValueOnce(refund.promise);
+        await deliver(props, true, null);
+        await act(async () => root.unmount()); root = createRoot();
+        expect(props.onCancel).not.toHaveBeenCalled(); expect(mockRelease).not.toHaveBeenCalled();
+        await act(async () => answer.resolve(null));
+        expect(props.onCancel).toHaveBeenCalledTimes(1); expect(mockRelease).not.toHaveBeenCalled();
+        await act(async () => refund.resolve(true));
+        expect(mockRelease).toHaveBeenCalledTimes(1); expect(mockCreateAsset).not.toHaveBeenCalled();
+    });
+
+    test('a lost authorization response and refused refund recover only the original key on immediate reopen', async () => {
+        const answer = deferred<number | null>(), props = { ...paid(), deliveryKey: () => 'original-key' };
+        props.onBeginDelivery.mockReturnValueOnce(answer.promise); props.onCancel.mockResolvedValueOnce(false);
+        await deliver(props, false, 'Share export');
+        await act(async () => root.unmount()); root = createRoot();
+        const next = paid(); await open(next);
+        expect(labelled('Export on this device')).toHaveLength(0);
+        expect(props.onCancel).not.toHaveBeenCalled();
+        await act(async () => answer.resolve(null));
+        expect(props.onCancel).toHaveBeenCalledWith('original-key');
+        expect(mockRelease).not.toHaveBeenCalled(); expect(mockNativeShare).not.toHaveBeenCalled();
+        await press('Try again');
+        expect(next.onFinalize).toHaveBeenCalledWith('original-key');
+        expect(next.onCommit).not.toHaveBeenCalled(); expect(next.onBeginDelivery).not.toHaveBeenCalled();
+        expect(mockNativeShare.mock.calls).toEqual([[artifact.uri, 'video/mp4']]);
     });
 
     test('a finished file that was not handed over is dropped with its fee on Close', async () => {

@@ -300,6 +300,24 @@
     "ratio": 2.1
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "Se conserva",
+    "ratio": 2.75
+  },
+  {
+    "id": "bestCut.result",
+    "english": "AI edit result",
+    "translation": "Resultado de la edición con IA",
+    "ratio": 2.14
+  },
+  {
+    "id": "bestCut.undoEdit",
+    "english": "Undo AI edit",
+    "translation": "Deshacer edición con IA",
+    "ratio": 1.92
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "Ir al inicio",

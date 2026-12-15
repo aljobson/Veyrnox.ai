@@ -3,7 +3,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { BeatExportSheet } from '../src/components/beats/BeatExportSheet';
 import * as shared from '../src/lib/beatNative/exportShared';
-import { addHitToPattern, addKitTrack, DRUM_PADS, renameTrack, selectPattern, type BeatDoc, type PatternSlot } from '../src/lib/beatNative/doc';
+import { addHitToPattern, addKitTrack, DRUM_PADS, renameTrack, resizeRegion, selectPattern, STEP_TICKS, type BeatDoc, type PatternSlot } from '../src/lib/beatNative/doc';
 import * as native from '../src/lib/beatNative/nativeContext';
 import { createNativeHeldAssets } from '../src/lib/beatNative/nativeHeldAssets';
 import { createTakeFiles } from '../src/lib/beatNative/takeFiles';
@@ -36,7 +36,11 @@ const mount = async (doc: BeatDoc) => { await act(async () => { root.render(<Bea
 const choice = (slot: PatternSlot) => `${t('beat.patterns')}: ${t('beat.pattern.named', { pattern: slot })}`;
 const filled = () => addHitToPattern(fixedDoc(), 'A', DRUM_PADS[0].id, 0);
 const threeTracks = () => {
-    const doc = addKitTrack(addKitTrack(filled()));
+    // One bar exercises the same real WAV writer and three handoffs without
+    // encoding four repeated bars per stem on every retry.
+    const beat = filled();
+    const loop = resizeRegion(beat, beat.tracks[0].regions[0].id, beat.steps * STEP_TICKS);
+    const doc = addKitTrack(addKitTrack(loop));
     return doc.tracks.reduce((next, track, index) => renameTrack(next, track.id, ['Drums', 'Bass', 'Lead'][index]), doc);
 };
 beforeEach(() => {

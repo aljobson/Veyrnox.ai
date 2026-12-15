@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, createRef, type ComponentRef } from 'react';
-import { I18nManager, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, I18nManager, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
+import { BODY_MAX_FONT_SCALE } from '../src/lib/a11y';
 import { PreparedText } from '../src/components/editor/CaptionWords';
 import { PlaybackPreview } from '../src/components/editor/EditorPlayback';
 import { EditorTextOverlay } from '../src/components/editor/EditorTextOverlay';
@@ -164,7 +165,8 @@ test.each([[288,162],[135,240]])('composition text measures and fits a %i × %i 
     expect(style.opacity).not.toBe(0);
     expect(style.fontSize).toBeCloseTo(.06*height);
     expect(style.transform[0].scaleX).toBeCloseTo(.92*width/360);
-    expect(line().props.allowFontScaling).toBe(false);
+    expect(line().props.allowFontScaling).not.toBe(false);
+    expect(line().props.maxFontSizeMultiplier).toBe(BODY_MAX_FONT_SCALE);
 });
 
 for (const [width,height] of [[135,240],[288,162]]) {
@@ -228,13 +230,15 @@ test.each([[135,240],[288,162]])('warms two lines, retains a blank row and fits 
     const probes=()=>root.container.queryAll(n=>typeof n.props.onLayout==='function' && n.props.numberOfLines===1);
     await draw(5);
     expect(probes().map(n=>n.children[0])).toEqual([wide,'I']);
+    for (const probe of probes()) expect(probe.props.maxFontSizeMultiplier).toBe(BODY_MAX_FONT_SCALE);
     const natural=47*30*height/720+48*.06*height;
     await act(async()=>probes().forEach((n,i)=>n.props.onLayout({nativeEvent:{layout:{width:i?8:natural}}})));
     await draw(6);
     expect(StyleSheet.flatten(probes()[0].props.style).transform[0].scaleX).toBeCloseTo(width*.92/natural);
     const rows=root.container.queryAll(n=>typeof StyleSheet.flatten(n.props.style)?.top==='number');
     const top=rows.map(n=>StyleSheet.flatten(n.props.style).top);
-    expect(top[1]-top[0]).toBeCloseTo(2*StyleSheet.flatten(probes()[0].props.style).lineHeight);
+    const fontScale = Math.min(Dimensions.get('window').fontScale, BODY_MAX_FONT_SCALE);
+    expect(top[1]-top[0]).toBeCloseTo(2*fontScale*StyleSheet.flatten(probes()[0].props.style).lineHeight);
     await draw(30);
     await draw(6);
     expect(StyleSheet.flatten(probes()[0].props.style).transform[0].scaleX).toBeCloseTo(width*.92/natural);
