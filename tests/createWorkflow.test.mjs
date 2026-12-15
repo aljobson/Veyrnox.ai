@@ -80,13 +80,14 @@ test('the signed-in Tools surface accepts one explicit media source', () => {
 test('mobile Create mirrors the workflow with compact icon surfaces', () => {
   const create = read('apps/mobile/src/app/(app)/(tabs)/create.tsx');
   const tools = read('apps/mobile/src/app/(app)/create/tools.tsx');
-  assert.match(create, /layout = 'compact'/);
-  assert.match(create, /minHeight: 64/);
-  for (const key of ['create.goal.image', 'create.goal.video', 'create.goal.musicVideo', 'create.goal.song']) assert.match(create, new RegExp(key.replaceAll('.', '\\.')));
-  const mobileEnglish = read('apps/mobile/src/lib/i18n/messages/en/create.ts');
-  assert.match(mobileEnglish, /'create\.goal\.musicVideo': 'Make an AI Music Video'/);
-  assert.match(mobileEnglish, /'create\.goal\.song': 'Make a Song'/);
-  for (const destination of ["router.push('/music/videos/new')", "router.push('/music/create')"]) assert.match(create, new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), destination);
+  const tabs = read('apps/mobile/src/components/create/CreateTypeTabs.tsx');
+  assert.match(create, /<CreateTypeTabs value=\{type\}/);
+  assert.match(tabs, /minHeight: MIN_TARGET/);
+  assert.deepEqual([...tabs.matchAll(/type: '(\w+)', icon: '\w+'/g)].map(match => match[1]), ['image', 'video', 'musicVideo', 'song']);
+  const mobileEnglish = read('apps/mobile/src/lib/i18n/messages/en/app.ts');
+  assert.match(mobileEnglish, /'app\.create\.workflow\.musicVideo\.label': 'Make an AI Music Video'/);
+  assert.match(mobileEnglish, /'app\.create\.workflow\.song\.label': 'Make a Song'/);
+  for (const destination of ['/music/videos/new', '/music/create']) assert.ok(create.includes(`'${destination}'`), destination);
   assert.doesNotMatch(create, /pathname: '\/create\/tools'|router\.push\('\/instruments'\)/);
   assert.match(read('apps/mobile/src/lib/featureRegistry.ts'), /id: 'tools'[^\n]*menu: \{ section: 'tools', order: 0\.5/);
   assert.match(tools, /params\.source === 'audio'/);

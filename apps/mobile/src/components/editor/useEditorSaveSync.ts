@@ -21,6 +21,7 @@ type Options = {
     api: ApiClient; projectId: string; name: string;
     documentRef: Ref<ProjectDocument | null>; revisionRef: Ref<number>; dirtyRef: Ref<boolean>;
     baseline(head: DocumentHead): void; saved(doc: ProjectDocument): void; markDocument(doc: ProjectDocument, record?: boolean): DocumentCommitResult;
+    reconcileBackup?(base: ProjectDocument): DocumentCommitResult;
     mergeBackups(doc: ProjectDocument): ProjectDocument; problem: string | null; setProblem(message: string | null): void;
     onOwnerChange(): void; onCopy(id: string): void; clearDocument(): void; entryImport(): Promise<void>;
 };
@@ -46,6 +47,7 @@ export function useEditorSaveSync(options: Options) {
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
         // Edits stay on this device: account saving is off, or the choice could not be read.
         const phoneOnly = () => gate !== 'loading' && choice !== 'on';
+        let manualAttempt = 0, manualInFlight = false;
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
         const nothingKept = () => ({ identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' });
         let draftState = nothingKept(), draftWrites = 0;
@@ -117,7 +119,7 @@ export function useEditorSaveSync(options: Options) {
             if (!live() || sheet || replacing || restoreOp || gate !== 'open' || !current) return false;
             const merged = o().mergeBackups(current);
             if (documentIdentity(merged) === documentIdentity(current) || documentProblem(merged)) return false;
-            return o().markDocument(merged, false).status === 'accepted';
+            return (o().reconcileBackup?.(current) ?? o().markDocument(merged, false)).status === 'accepted';
         }
         async function fetchConflict(op: Operation) {
             if (!holds(op)) return;
@@ -139,7 +141,7 @@ export function useEditorSaveSync(options: Options) {
             if (current) {
                 const merged = o().mergeBackups(current);
                 if (documentIdentity(merged) !== identity()) {
-                    if (!documentProblem(merged)) { o().markDocument(merged, false); await flushDraft(); }
+                    if (!documentProblem(merged)) { (o().reconcileBackup?.(current) ?? o().markDocument(merged, false)); await flushDraft(); }
                 }
                 else if (o().dirtyRef.current) changed();
             }
@@ -224,6 +226,7 @@ export function useEditorSaveSync(options: Options) {
                     }
                     finally {
                         if (saving === op) saving = null;
+                        if (manualInFlight) { manualAttempt++; manualInFlight = false; }
                         saveRun = null; watchGen++;
                         if (live()) notify();
                     }
@@ -315,6 +318,7 @@ export function useEditorSaveSync(options: Options) {
                     return { committed: false, clean: false, revision: null, credits: null };
                 } finally {
                     if (saving === op) saving = null;
+                    if (manualInFlight) { manualAttempt++; manualInFlight = false; }
                     saveRun = null; watchGen++;
                     if (live()) {
                         notify();
@@ -587,7 +591,16 @@ export function useEditorSaveSync(options: Options) {
             return { committed, revision, credits: charged };
         }
         return {
-            live, changed, loaded, beginImport, flushDraft, save: () => runSave().then(result => result.clean), savePaid, cancelPaid,
+            live, changed, loaded, beginImport, flushDraft, get manualAttempt() { return manualAttempt; }, get savingManually() { return manualInFlight; },
+            save: () => {
+                const run = runSave();
+                if (saving && !manualInFlight) {
+                    manualInFlight = true;
+                    notify();
+                }
+                return run.then(result => result.clean);
+            },
+            savePaid, cancelPaid,
             beginPaidDelivery: async (): Promise<number | null> => {
                 const op = paidDelivery;
                 if (!live()) return null;
@@ -637,6 +650,7 @@ export function useEditorSaveSync(options: Options) {
             get saveStatus() {
                 return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : !knownSaved() ? '' : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
+            get saveError() { return failure === null ? null : t(editorErrorKey(failure)); },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {
                 mounted = true; stopped = false;
@@ -654,7 +668,10 @@ export function useEditorSaveSync(options: Options) {
         };
     });
     useEffect(() => sync.attach(), [sync]);
-    useAnnouncement(sync.saveStatus);
+    // Keep the error announcement in the session so opening Review cannot repeat it.
+    useAnnouncement(sync.savingManually ? t('editor.saving') : sync.saveError ?? sync.saveStatus, {
+        everywhere: !!sync.saveError, eventKey: sync.saveError ? sync.manualAttempt : undefined,
+    });
     return sync;
 }
 export type EditorSaveSync = ReturnType<typeof useEditorSaveSync>;

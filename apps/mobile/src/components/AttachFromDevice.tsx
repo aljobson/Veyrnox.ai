@@ -75,10 +75,12 @@ interface Props {
     // True while a source upload on the form is in flight: attaching waits so nothing is replaced under it.
     readonly blocked?: boolean;
     readonly onBusy?: (busy: boolean) => void;
+    // The Create tab shows the other model in place; without this the route is replaced.
+    readonly onOpen?: (route: ReturnType<typeof createHandoff>) => void;
 }
 
 // Always shown: pick several pictures, videos and audio files, and files are placed on this form and the model never changes. Only with no open model does the app choose one.
-export function AttachFromDevice({ api, current, carry, settings, references = [], previous, onPlaced, blocked = false, onBusy }: Props) {
+export function AttachFromDevice({ api, current, carry, settings, references = [], previous, onPlaced, blocked = false, onBusy, onOpen }: Props) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const begin = useHandoffScope();
@@ -195,7 +197,8 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             return;
         }
         const moved = plan.assignments.filter(a => 'ref' in a.item && a.slot !== a.item.ref.slot).length;
-        router.replace(createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length + moved, !!current && plan.model.id !== current.id));
+        const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length + moved, !!current && plan.model.id !== current.id);
+        if (onOpen) onOpen(route); else router.replace(route);
     }
 
     return (

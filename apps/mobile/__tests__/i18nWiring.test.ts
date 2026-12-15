@@ -22,7 +22,8 @@ function readModule(path: string): Record<string, string> {
     const names: string[] = [];
     const values: unknown[] = [];
     // A whole catalog imported for spreading (`import en from '../en/smart-cut.mjs';` then `...en,`).
-    const source = readFileSync(path, 'utf8').replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, name: string, spec: string) => {
+    // Some catalogs end `}; export default messages;` on one line.
+    const source = readFileSync(path, 'utf8').replace(/\};[ \t]+(export default \w+;\s*)$/, '};\n$1').replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, name: string, spec: string) => {
         names.push(name);
         values.push(readModule(join(dirname(path), spec)));
         return '';
@@ -38,17 +39,22 @@ function readModule(path: string): Record<string, string> {
         }
         return '';
     });
-    return new Function(...names, source.replace(/^export default\s+/m, 'return '))(...values) as Record<string, string>;
+    return new Function(...names, source.replace(/^export (?:default\s+|const STUDIO_THREEDOT_APP = )/m, 'return '))(...values) as Record<string, string>;
 }
 function readWebCatalog(code: string): Record<string, string> {
     return {
         ...readModule(join(repo, 'lib', 'i18n', 'messages', `${code}.mjs`)),
+        ...(code === 'en' ? readModule(join(repo, 'lib', 'i18n', 'messages', 'app', 'studiothreedot.mjs')) : {}),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-studio.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-one-screen.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-character.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish-composer.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create-sources.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'data-errors.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account-mfa.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-video.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-suno.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish.mjs')),
         // Smart Cut locale modules spread the English-first catalog and override what they translate.
@@ -63,7 +69,7 @@ const SCOPE = [
     'src/app/email.tsx',
     'src/app/(app)/(tabs)/index.tsx',
     'src/app/(app)/(tabs)/create.tsx',
-    'src/app/(app)/create/[modelId].tsx',
+    'src/components/create/CreateForm.tsx',
     'src/app/(app)/job/[id].tsx',
     'src/app/(app)/(tabs)/library.tsx',
     'src/app/(app)/account.tsx',

@@ -27,10 +27,13 @@ test('the web goal picker offers a music video next to image and video', () => {
 });
 
 test('mobile Create exposes exactly four native outcomes', () => {
-  const source = read('../apps/mobile/src/app/(app)/(tabs)/create.tsx');
-  for (const key of ['create.goal.image', 'create.goal.video', 'create.goal.musicVideo', 'create.goal.song']) assert.match(source, new RegExp(key.replaceAll('.', '\\.')));
-  assert.match(source, /icon="audio" label=\{t\('create\.goal\.song'\)\} onPress=\{\(\) => router\.push\('\/music\/create'\)\}/);
-  assert.match(source, /icon="filmReel" label=\{t\('create\.goal\.musicVideo'\)\} onPress=\{\(\) => router\.push\('\/music\/videos\/new'\)\}/);
+  const screen = read('../apps/mobile/src/app/(app)/(tabs)/create.tsx');
+  const tabs = read('../apps/mobile/src/components/create/CreateTypeTabs.tsx');
+  const source = screen + read('../apps/mobile/src/components/create/CreateMoreWays.tsx');
+  assert.deepEqual([...tabs.matchAll(/\{ type: '(\w+)'/g)].map(match => match[1]), ['image', 'video', 'musicVideo', 'song']);
+  assert.match(tabs, /type: 'musicVideo'.*app\.create\.workflow\.musicVideo\.label/);
+  assert.match(tabs, /type: 'song'.*app\.create\.workflow\.song\.label/);
+  assert.match(screen, /router\.push\(next === 'song' \? '\/music\/create' : '\/music\/videos\/new'\)/);
   assert.doesNotMatch(source, /router\.push\('\/instruments'\)/);
   assert.doesNotMatch(source, /router\.push\('\/music'\)/);
 });

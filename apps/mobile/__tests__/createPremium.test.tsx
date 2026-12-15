@@ -24,9 +24,15 @@ jest.mock('react-native/Libraries/Lists/FlatList', () => ({ __esModule: true, de
     const React = require('react'); const { View } = require('react-native');
     return React.createElement(View, null, props.ListHeaderComponent, ...props.data.map((item: any) => React.createElement(View, { key: item.id }, props.renderItem({ item }))), props.ListFooterComponent);
 } }));
+// The form has its own tests; here it only says what the tab asked it to show.
+jest.mock('../src/components/create/CreateForm', () => ({ CreateForm: ({ entry, host }: any) => {
+    const { createElement: h } = require('react'); const { View } = require('react-native');
+    return h(View, { testID: 'form', accessibilityValue: { text: JSON.stringify(entry) } }, host.question, host.below);
+} }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator];
 let root: Root;
 const controls = () => root.container.queryAll(n => n.props.accessibilityRole === 'button');
+const opened = () => { const form = root.container.queryAll(n => n.props.testID === 'form')[0]; return form && JSON.parse(form.props.accessibilityValue.text); };
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,16 +40,11 @@ beforeEach(() => {
     jest.mocked(fetchPremiumModels).mockReset().mockResolvedValue([mockPremium]);
 });
 afterEach(async () => { await act(async () => root.unmount()); });
-test('Create lists no models: a goal card opens the form with its starter model', async () => {
+test('Create opens on the form with the starter model, never on a tool that needs a file', async () => {
     await act(async () => root.render(<Create />));
-    for (const model of [mockOpen, mockPrompt, mockPremium]) {
-        expect(root.container.queryAll(n => n.children.includes(model.name))).toHaveLength(0);
-    }
-    const image = controls().find(n => n.props.accessibilityLabel === t('create.goal.image'))!;
-    await act(async () => image.props.onClick(event));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: mockPrompt.id } });
-    // No prompt-only video or audio model in this catalog, so those goals are not offered.
-    expect(controls().find(n => n.props.accessibilityLabel === t('create.goal.video'))).toBeUndefined();
+    expect(opened()).toEqual({ modelId: mockPrompt.id });
+    for (const model of [mockOpen, mockPrompt, mockPremium]) expect(root.container.queryAll(n => n.children.includes(model.name))).toHaveLength(0);
+    expect(mockPush).not.toHaveBeenCalled();
 });
 test('Models groups open and premium models together and every row opens details', async () => {
     await act(async () => root.render(<Models />));

@@ -10,4 +10,9 @@ export default {
     'musicVideo.leave': 'You can leave this screen. The work carries on and you can find it in Library.',
     'musicVideo.less': '{name}: less',
     'musicVideo.more': '{name}: more',
+    'musicVideo.visual.attach': 'Attach your visual',
+    'musicVideo.visual.replace': 'Replace your visual',
+    'musicVideo.visual.remove': 'Remove your visual',
+    'musicVideo.visual.yours': 'Your visual',
+    'musicVideo.visual.hint': 'Attach an image you own or may use, to look at while you write. It stays on this phone until you close this page and is not sent. The video follows your words and your song.',
 } as const;

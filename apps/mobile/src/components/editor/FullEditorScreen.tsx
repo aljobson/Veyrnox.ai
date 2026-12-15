@@ -694,10 +694,11 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
     // Until something is known to be saved it is a quiet Save, and in its own row it shows the same words as VoiceOver.
     const nothingToSay = !dirty && saveStatus === '';
-    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus || t('projects.save')} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+    const saveButton = <Pressable testID={sync.phoneOnly ? undefined : 'editor-save-state'} accessibilityRole="button" accessibilityLabel={dirty ? t('projects.save') : saveStatus || t('projects.save')} accessibilityLiveRegion={Platform.OS === 'android' && !sync.saveError ? 'polite' : undefined}
         disabled={nothingToSay} accessibilityState={{ disabled: nothingToSay }} onPress={() => void (manualCommitEnabled ? commitManualEdit('save') : save())} style={({ pressed }) => [styles.simpleSaveButton, sync.phoneOnly && styles.simpleSaveWide, !dirty && !sync.saving && styles.simpleSaveIdle, pressed && styles.pressed]}>
         <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty || nothingToSay ? t('projects.save') : sync.phoneOnly ? saveStatus : t('editor.saved')}</Text>
     </Pressable>;
+    if (bestCut.focused && bestCut.result && !bestCut.sheet && ready) return bestCut.result;
     return <View style={[styles.screen, {
         paddingTop: topInset,
         paddingLeft: insets?.left ?? 0,
@@ -730,7 +731,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('projects.rename')} ${displayName}`} onPress={openRename} style={({ pressed }) => [styles.titleGroup, touchTarget, pressed && styles.pressed]}>
                 <View style={styles.titleRow}><Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.title}>{displayName}</Text><Icon name="penNib" size={16} tint={styles.titleEdit.color} /></View>
-                {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
+                {advanced ? <StatusText variant="inherit" maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} accessibilityLiveRegion={Platform.OS === 'android' && !sync.saveError ? 'polite' : undefined} style={styles.status}>{saveStatus}</StatusText> : null}
             </Pressable>
             {advanced ? <Button label={t('editorSave.versions')} variant="tertiary" size="sm" containerStyle={{ marginVertical: -2 }} onPress={sync.openVersions} /> : null}
             {!advanced && !sync.phoneOnly ? saveButton : null}
@@ -786,7 +787,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </ScrollView> : null}
         <View testID="editor-workspace" style={[styles.editorWorkspace, advanced && budget.wideShort && styles.editorWorkspaceWide]}>
         <View style={[styles.previewArea, !advanced && styles.simplePreviewArea, !advanced && !panelOpen && styles.simpleFill, advanced && budget.wideShort && styles.previewAreaWide]}>
-            {bestCut.result}
+            {bestCut.result ? <Action label={t('bestCut.result')} onPress={bestCut.review} /> : null}
+            {bestCut.refund && bestCut.refund > 0 ? <Text style={styles.optionLabel}>{bestCut.refund === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: bestCut.refund })}</Text> : null}
             {advanced && budget.showPreviewHeading ? <View style={styles.previewHeading}>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewMeta}>{clipCount ? plural('editor.clipsOnTimelineCount', clipCount) : t('editor.emptysequence')}</Text>
@@ -824,7 +826,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.shape')} · ${canvas.aspect_ratio}`} onPress={() => setCanvasVisible(true)}
                     style={({ pressed }) => [styles.previewAspect, pressed && styles.pressed]}><Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewAspectText}>{String.fromCodePoint(9635)} {canvas.aspect_ratio}</Text></Pressable>
             </View> : null}
-            <PlaybackTransport frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
+            <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
                 onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
         </View>
         <View testID="editor-timeline-section" style={[styles.timelineSection, !advanced && styles.simpleTimelineSection, advanced && (budget.wideShort ? styles.timelineSectionWide
@@ -902,7 +904,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} /> : null}
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                 </View>
-                <PlaybackTransport frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
+                <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
                     onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
             </View>
         </Modal>

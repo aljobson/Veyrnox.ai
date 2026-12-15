@@ -12,15 +12,21 @@ jest.mock('../src/lib/montage', () => ({ fetchAgentListing: async () => null }))
 jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => 'skipped', writeFirstGoal: async () => undefined, homeStartRecorded: () => false })); // the first-goal question is already answered
 jest.mock('../src/auth/AuthProvider', () => { const api = {}; return { useAuth: () => ({ api }) }; }); // a stable client, so the first-goal effect runs once
 jest.mock('../src/lib/firstGoalSync', () => ({ fetchRemoteFirstGoal: async () => ({ kind: 'unavailable' }), pushFirstGoal: jest.fn(async () => undefined) })); // the server is not asked here
+// The form has its own tests; here it only says what the tab asked it to show.
+jest.mock('../src/components/create/CreateForm', () => ({ CreateForm: ({ entry, host }: any) => {
+    const { createElement: h } = require('react'); const { View } = require('react-native');
+    return h(View, { testID: 'form', accessibilityValue: { text: JSON.stringify(entry) } }, host.question, host.below);
+} }));
 
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 const buttons = () => root.container.queryAll(n => n.props.accessibilityRole === 'button');
+const opened = () => { const form = root.container.queryAll(n => n.props.testID === 'form')[0]; return form && JSON.parse(form.props.accessibilityValue.text); };
 const hasText = (text: string) => root.container.queryAll(n => n.children.includes(text)).length > 0;
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.mocked(fetchCatalogCached).mockReset(); });
 afterEach(async () => { await act(async () => root.unmount()); });
 
-test('a failed catalog load shows the error with a Retry that loads the goals', async () => {
+test('a failed catalog load shows the error with a Retry that opens the form', async () => {
     jest.mocked(fetchCatalogCached)
         .mockRejectedValueOnce(new Error('offline'))
         .mockImplementationOnce(async (onData?: (models: CatalogModel[], meta: CacheMeta) => void) => {
@@ -32,11 +38,13 @@ test('a failed catalog load shows the error with a Retry that loads the goals', 
     expect(hasText(t('create.loadError'))).toBe(true);
     const retry = buttons().find(n => n.props.accessibilityLabel === t('recovery.retry'));
     expect(retry).toBeDefined();
-    expect(buttons().find(n => n.props.accessibilityLabel === t('create.goal.image'))).toBeUndefined();
+    expect(opened()).toBeUndefined();
+    // The other ways to start never wait for the model list.
+    for (const way of ['label.Templates', 'beat.title', 'musicLicensed.entry', 'create.more'] as const) expect(buttons().find(n => n.props.accessibilityLabel === t(way))).toBeDefined();
     await act(async () => { retry!.props.onClick(event); });
     expect(fetchCatalogCached).toHaveBeenCalledTimes(2);
     expect(hasText(t('create.loadError'))).toBe(false);
-    expect(buttons().find(n => n.props.accessibilityLabel === t('create.goal.image'))).toBeDefined();
+    expect(opened()).toEqual({ modelId: mockPrompt.id });
 });
 
 test('a second failure keeps the error and the Retry', async () => {
@@ -63,7 +71,7 @@ test('with the first-run switch on, Create never asks the goal question again (A
         });
         await act(async () => root.render(<Create />));
         expect(hasText(t('create.firstGoal.title'))).toBe(false);
-        expect(buttons().find(n => n.props.accessibilityLabel === t('create.goal.image'))).toBeDefined();
+        expect(opened()).toEqual({ modelId: mockPrompt.id });
         expect(remote).not.toHaveBeenCalled();
         expect(write).not.toHaveBeenCalled();
     } finally { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; remote.mockRestore(); write.mockRestore(); }

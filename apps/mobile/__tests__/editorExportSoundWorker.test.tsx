@@ -59,7 +59,7 @@ function mockCreatePhone(): MockPhone {
                     frames: count, durationUs: Math.round(count * 1_000_000 / rate), videoCodec: 'avc1', audioCodec: 'mp4a', audioSampleRate: 48000, audioChannels: 2 };
             },
             cancel: (_account: string, _project: string, _owner: string, token: string) => { if (phone.job?.token === token) phone.job.stop(); },
-            cancelProject: async () => undefined, 
+            cancelProject: async () => undefined,
             // A cancel and a release go through one queue on the phone, so the release answers after the cancel is done.
             release: async (_account: string, _project: string, artifactId: string) => { await new Promise(done => setTimeout(done, 20)); phone.released.push(artifactId); },
             addListener: () => ({ remove: () => undefined }), keepAwake: async () => undefined,

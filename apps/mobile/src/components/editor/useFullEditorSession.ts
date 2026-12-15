@@ -34,9 +34,11 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const documentRef = useRef<ProjectDocument | null>(null);
     const revisionRef = useRef(0);
     // Local monotonic freshness, independent of save revisions and timeline.seq.
+    const backupCount = useRef(0);
     const editRevisionRef = useRef(0);
     const dirtyRef = useRef(false);
     const syncRef = useRef<EditorSaveSync | null>(null);
+    const lastEntry = useRef<{ token: symbol; revision: number; base: ProjectDocument } | null>(null);
     const pastRef = useRef<ProjectDocument[]>([]);
     const futureRef = useRef<ProjectDocument[]>([]);
     const baselineSnapshots = useRef(new WeakSet<ProjectDocument>());
@@ -162,7 +164,9 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         if (record && documentRef.current) {
             // A failing base is allowed only when derived from an already-invalid live document.
             if (historyBase && historyProblem) baselineSnapshots.current.add(historyBase);
-            pastRef.current.push(historyBase ?? documentRef.current);
+            const base = historyBase ?? documentRef.current;
+            pastRef.current.push(base);
+            lastEntry.current = { token: Symbol(), revision: editRevisionRef.current + 1, base };
             if (pastRef.current.length > 30) pastRef.current.shift();
             futureRef.current = [];
             setHistory({ canUndo: true, canRedo: false });
@@ -176,6 +180,19 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         setProblem(null);
         return { status: 'accepted' };
     }, [mergeBackups]);
+    // Only the save coordinator may carry a still-current handle over its own metadata merge.
+    const reconcileBackup = useCallback((base: ProjectDocument) => {
+        if (documentRef.current !== base) return { status: 'not-live' } as const;
+        const entry = lastEntry.current;
+        const current = entry && entry.revision === editRevisionRef.current && entry.base === pastRef.current.at(-1);
+        const before = editRevisionRef.current;
+        const result = commitDocument(mergeBackups(base), false);
+        if (result.status === 'accepted' && editRevisionRef.current === before + 1) backupCount.current++;
+        if (result.status === 'accepted' && current && entry.revision + 1 === editRevisionRef.current) {
+            entry.revision = editRevisionRef.current;
+        }
+        return result;
+    }, [commitDocument, mergeBackups]);
     const markDocument = useCallback((next: ProjectDocument, record = true, historyBase?: ProjectDocument) =>
         commitDocument(next, record, historyBase), [commitDocument]);
 
@@ -192,7 +209,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         void editorMedia.bumpProjectGeneration(projectId).catch(() => undefined);
         editRevisionRef.current++;
         documentRef.current = head.document; revisionRef.current = head.revision; dirtyRef.current = false;
-        pastRef.current = []; futureRef.current = [];
+        lastEntry.current = null; pastRef.current = []; futureRef.current = [];
         baselineSnapshots.current = new WeakSet([head.document]);
         setSelection(null); setSelections([]); setClipboard(null);
         setHistory({ canUndo: false, canRedo: false }); setDocument(head.document);
@@ -258,7 +275,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         } catch (error) { if (isAccountChanged(error)) syncRef.current?.accountChanged(); else if (token.valid()) setProblem(t('editorCore.lengthUnknown')); }
         finally { token.end(); }
     }, [api, jobId, cuts, markDocument]);
-    const sync = useEditorSaveSync({ api, projectId, name, documentRef, revisionRef, dirtyRef, baseline, saved, markDocument, mergeBackups, problem, setProblem, onOwnerChange, onCopy, entryImport,
+    const sync = useEditorSaveSync({ api, projectId, name, documentRef, revisionRef, dirtyRef, baseline, saved, markDocument, reconcileBackup, mergeBackups, problem, setProblem, onOwnerChange, onCopy, entryImport,
         clearDocument: () => { editRevisionRef.current++; documentRef.current = null; setDocument(null); setPlaying(false); },
     });
     syncRef.current = sync;
@@ -311,7 +328,14 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         setPrivacyNotice(false);
         SecureStore.setItemAsync('veyrnox.editorPrivacyNotice.v1', 'seen').catch(() => {});
     }, []);
-    const travel = useCallback((direction: 'undo' | 'redo') => {
+    const undoToken = useCallback(() => {
+        const entry = lastEntry.current;
+        return entry && mounted.current && entry.revision === editRevisionRef.current &&
+            entry.base === pastRef.current.at(-1) && documentRef.current?.project_id === projectId
+            ? entry.token : null;
+    }, [projectId]);
+    const travel = useCallback((direction: 'undo' | 'redo', expected?: symbol) => {
+        if (expected && (direction !== 'undo' || undoToken() !== expected || syncRef.current?.replacing)) return;
         const source = direction === 'undo' ? pastRef.current : futureRef.current;
         const destination = direction === 'undo' ? futureRef.current : pastRef.current;
         const next = source.at(-1), current = documentRef.current;
@@ -321,7 +345,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         setSelection(null);
         setSelections([]);
         setHistory({ canUndo: pastRef.current.length > 0, canRedo: futureRef.current.length > 0 });
-    }, [commitDocument]);
+    }, [commitDocument, undoToken]);
 
     const preparePicked = async (asset: { uri: string; mimeType?: string | null; duration?: number | null }, mediaId: string, kind: string,
         policy: boolean | { requireCopy?: boolean; backup?: boolean; expectedSha256?: string; expectedKind?: 'image' | 'video' | 'audio';
@@ -352,5 +376,5 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         return documentRef.current;
     };
 
-    return { generation, replacements, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, setTextPending, pauseForTextTimeout, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
+    return { generation, replacements, undoToken, getEditRevision: (excludeBackups = false) => editRevisionRef.current - (excludeBackups ? backupCount.current : 0), beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, setTextPending, pauseForTextTimeout, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
 }

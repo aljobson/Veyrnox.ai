@@ -8,6 +8,7 @@ import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { ApiError } from '../src/lib/api';
+import { createButtonText, isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(20000);
 
@@ -48,7 +49,7 @@ const press = async (node: TestInstance | undefined) => { expect(node).toBeDefin
 const openSheets = () => all().filter(n => n.props.presentationStyle === 'pageSheet' && n.props.visible === true);
 const inScroll = (node: TestInstance) => { for (let p = node.parent; p; p = p.parent) if (String(p.type).includes('ScrollView')) return true; return false; };
 const open = async (modelId: string, prompt = 'A red kite') => { mockParams = { modelId, prompt }; await act(async () => root.render(<Create />)); };
-const generateButton = () => button(label => label.startsWith(`${t('slip.generate')}. `));
+const generateButton = () => button(isCreateButton);
 
 beforeEach(async () => {
     resetCacheUser(); const storage = createMemoryStorage(); await bindCacheUser('one-screen-owner', createCache(storage), storage, createMemoryStorage());
@@ -63,7 +64,7 @@ test('the primary button sits in the pinned footer, outside the scroll content, 
     expect(primary).toBeDefined();
     expect(inScroll(primary)).toBe(false);
     expect(primary.props.accessibilityLabel).toContain(plural('form.costs', 338));
-    expect(texts()).toContain(t('create.workspace.generate', { credits: '338' }));
+    expect(texts()).toContain(createButtonText('image', 338));
     // The prompt itself is inside the scrolling form, so the check above is not vacuous.
     const prompt = all().find(n => n.props.accessibilityLabel === t('mobile.prompt') && n.props.onChangeText)!;
     expect(inScroll(prompt)).toBe(true);
@@ -93,8 +94,8 @@ test('every chip in the row is labelled and each pressable chip opens its own sh
     const chips = row.queryAll(n => typeof n.props.accessibilityLabel === 'string');
     expect(chips.map(c => c.props.accessibilityLabel)).toEqual([
         `${t('create.model')}: Veo 3.1 Fast`,
-        `${t('opt.aspect')}: ${chips[1].props.accessibilityLabel.split(': ')[1]}`,
         `${t('chat.make.length')}: ${plural('form.seconds', 5)}`,
+        `${t('opt.aspect')}: ${chips[2].props.accessibilityLabel.split(': ')[1]}`,
         t('create.composer.more'),
     ]);
     for (const chip of chips) {
@@ -116,21 +117,24 @@ test('the Duration sheet lists each length with its catalog figure', async () =>
     expect(texts()).toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
 });
 
-test('icon buttons have a label and draw their icon at 22 pt', async () => {
+test('icon buttons have a label and draw their icon at 20 pt, chip arrows at 16', async () => {
     await open('edit');
     const attach = button(label => label === t('create.workspace.references'));
     const enhance = button(label => label === t('create.workspace.promptWriter'));
-    for (const [node, icon] of [[attach, 'icon:paperclip'], [enhance, 'icon:magicWand']] as const) {
+    for (const [node, icon] of [[attach, 'icon:paperclip'], [enhance, 'icon:sparkle']] as const) {
         expect(node).toBeDefined();
         expect(String(node!.props.accessibilityLabel).trim()).not.toBe('');
         const [drawn] = node!.queryAll(n => n.props.testID === icon);
         expect(drawn).toBeDefined();
-        expect(RN.StyleSheet.flatten(drawn.props.style)).toMatchObject({ width: 22, height: 22 });
+        expect(RN.StyleSheet.flatten(drawn.props.style)).toMatchObject({ width: 20, height: 20 });
     }
     const [row] = byTestID('create-option-chips');
     const icons = row.queryAll(n => String(n.props.testID).startsWith('icon:'));
     expect(icons.length).toBeGreaterThan(0);
-    for (const icon of icons) expect(RN.StyleSheet.flatten(icon.props.style)).toMatchObject({ width: 22, height: 22 });
+    for (const icon of icons) {
+        const size = icon.props.testID === 'icon:caretDown' ? 16 : 20;
+        expect(RN.StyleSheet.flatten(icon.props.style)).toMatchObject({ width: size, height: size });
+    }
 });
 
 test('the status line is absent with nothing to say and appears once with an error', async () => {

@@ -9,6 +9,7 @@ import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { ApiError } from '../src/lib/api';
+import { createButtonText, isCreateButton } from './fixtures/createButton';
 
 jest.setTimeout(20000);
 
@@ -52,22 +53,22 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); });
 
 // One-screen Create (PLAN.md): the empty-stage artwork and the receipt card are gone; the price is said once, on the
-// pinned Generate button, and the refund line moved into the More sheet.
-test.each([['nano-banana', 338], ['clip', 7]])('%s says its price once, on the Generate button', async (id, credits) => {
+// pinned button, with the refund line under it as on the website.
+test.each([['nano-banana', 338, 'image'], ['clip', 7, 'video']] as const)('%s says its price once, on the Generate button', async (id, credits, action) => {
     await open(id);
     expect(all().some(n => String(n.props.testID).startsWith('create-artwork'))).toBe(false);
     expect(has('create-receipt')).toBe(false);
-    expect(texts().filter(s => s === t('create.workspace.generate', { credits: String(credits) }))).toHaveLength(1);
+    expect(texts().filter(s => s === createButtonText(action, credits))).toHaveLength(1);
     expect(texts()).not.toContain(plural('library.cost', credits));
-    expect(texts()).not.toContain(t('create.workspace.refund'));
     expect(texts()).not.toContain(t('create.receipt.refund'));
+    expect(texts().filter(s => s === t('create.workspace.refund'))).toHaveLength(1);
     await pressButton(label => label === t('create.composer.more'));
-    expect(texts()).toContain(t('create.workspace.refund'));
+    expect(texts().filter(s => s === t('create.workspace.refund'))).toHaveLength(1);
 });
 
 test('Generate keeps the price in its accessible name', async () => {
     await open('nano-banana');
-    const button = all().find(n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(`${t('slip.generate')}. `))!;
+    const button = all().find(n => n.props.accessibilityRole === 'button' && isCreateButton(n.props.accessibilityLabel))!;
     expect(button.props.accessibilityLabel).toContain(plural('form.costs', 338));
 });
 
@@ -92,7 +93,7 @@ test('with the switch off the form is the earlier one', async () => {
     expect(has('create-artwork-image')).toBe(false);
     // The separate cost card was removed with the one-screen layout; the button still carries the price.
     expect(texts()).not.toContain(t('create.workspace.cost', { credits: '338' }));
-    expect(texts()).toContain(t('create.workspace.generate', { credits: '338' }));
+    expect(texts()).toContain(createButtonText('image', 338));
 });
 
 test('a free run promises no refund', async () => {
@@ -110,7 +111,7 @@ test.each(['price_changed', 'credit_confirmation_mismatch'])('%s: the button sho
         throw new ApiError(409, code, { expected_credits: 900 });
     });
     await open('nano-banana');
-    await pressButton(label => label.startsWith(`${t('slip.generate')}. `));
+    await pressButton(isCreateButton);
     expect(texts().filter(s => s === t('app.create.confirmPrice', { credits: '900' }))).toHaveLength(1);
     expect(texts().some(s => s.includes('338'))).toBe(false);
     mockRequest.mockClear();
@@ -123,7 +124,7 @@ test('credit_confirmation_mismatch without a quote re-reads the catalog and show
     mockRequest.mockImplementation(async (path: string) => { if (!path.includes('/generations')) return {}; throw new ApiError(409, 'credit_confirmation_mismatch', {}); });
     await open('nano-banana');
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...image, credits: 500 }, video, speech]);
-    await pressButton(label => label.startsWith(`${t('slip.generate')}. `));
+    await pressButton(isCreateButton);
     expect(texts().filter(s => s === t('app.create.confirmPrice', { credits: '500' }))).toHaveLength(1);
     expect(texts().some(s => s.includes('338'))).toBe(false);
     mockRequest.mockClear();

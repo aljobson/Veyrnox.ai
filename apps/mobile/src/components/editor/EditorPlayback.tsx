@@ -42,9 +42,9 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     return <EditorTimeline {...props} frame={frame} />;
 }
 export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true,
-    nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout }: Playback & {
+    nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout, prepareCuts, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
     surfaceActive?: boolean; onTextPending?(pending: boolean): void; onTextTimeout?(): void;
 }) {
     const frame = useEditorFrame(frameStore);
@@ -54,6 +54,9 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     const onStaticDisplayed = useCallback((display: EditorStaticPreviewDisplay | null) => setStaticDisplay(display), []);
     const onNativeDisplayed = useCallback((display: EditorNativePreviewDisplay | null) => setNativeDisplay(display), []);
     const active = plan.visuals.filter((visual): visual is typeof visual & { media: NonNullable<typeof visual.media> } => Boolean(visual.media));
+    // A single paused successor has an independent clock and one target.
+    const following = prepareCuts && active.length===1 ? timeline.video.find(next =>
+        next.start === active[0].clip.start + active[0].clip.len && next.mediaId && timeline.media[next.mediaId]?.kind==='video') : undefined;
     const effectiveStatic = staticPreview && !playing ? staticDisplay : null;
     // Native compositor snapshots are useful while scrubbing, but they must
     // never sit above the live expo-video surface during playback. Rendering a
@@ -114,7 +117,18 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             importantForAccessibility={exactDisplay ? 'no-hide-descendants' : 'auto'}
             style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
-            {active.map(({ clip, media }) => <EditorMediaPreview key={clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
+            {prepareCuts ? [...active.map(({clip})=>clip), ...(following?[following]:[])].map(clip=>{
+                if (!clip.mediaId || !timeline.media[clip.mediaId]) return null;
+                const standby=clip===following;
+                return <View key={clip.id} style={[StyleSheet.absoluteFill,{opacity:standby?0:1}]}
+                    accessibilityElementsHidden={standby} importantForAccessibility={standby?'no-hide-descendants':'auto'}>
+                    <EditorMediaPreview standby={standby}
+                        onPreviewReady={onPreviewReady && (value => value ? onPreviewReady(true, clip.id) : onPreviewReady(false))}
+                        onPreviewError={onPreviewError}
+                        api={api} clip={clip} media={timeline.media[clip.mediaId]} frameStore={frameStore}
+                        fps={timeline.fps} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
+                </View>;
+            }) : active.map(({ clip, media }) => <EditorMediaPreview onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
                 fps={timeline.fps} playing={playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />)}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}

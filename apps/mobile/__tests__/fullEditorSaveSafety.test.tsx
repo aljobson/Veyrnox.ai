@@ -1,9 +1,15 @@
+import { BestCutResult } from '../src/components/editor/BestCutResult';
+import { useBestCutEditor } from '../src/components/editor/useBestCutEditor';
+jest.mock('../src/components/editor/EditorPlayback', () => ({ PlaybackPreview: () => null, PlaybackTransport: () => null }));
+jest.mock('../src/components/editor/useBestCutAvailability', () => ({ useBestCutAvailability: () => ({ quote: { credits: 1, max_seconds: 60, languages: ['en'] } }) }));
+let mockBestCutApply: ((value: any) => any) | undefined;
+jest.mock('../src/components/editor/BestCutSheet', () => ({ BestCutSheet: ({ onApply, onClose }: any) => { mockBestCutApply = (value: any) => { const res = onApply(value); if (res?.status === 'accepted') onClose(); return res; }; return null; } }));
 import type { ProjectDocument } from '../src/lib/editorBridge';
 import { nearLimit } from './fixtures/editorNearLimit';
 import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
 import { documentProblem } from '../src/lib/editorDocumentGate';
 import { act } from 'react';
-import { Alert, AppState, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 import { ApiError } from '../src/lib/api';
@@ -33,7 +39,13 @@ jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
 let root: Root, session: ReturnType<typeof useFullEditorSession>, stored: EditorDraft | null;
 let background: (state: AppStateStatus) => void, head: { revision: number; document: ProjectDocument };
-function Harness({ jobId }: { jobId?: string }) { session = useFullEditorSession({ projectId: id, jobId, onOwnerChange: mockOwnerChange, onCopy: mockCopy }); return null; }
+function Harness({ jobId, result }: { jobId?: string; result?: boolean }) { session = useFullEditorSession({ projectId: id, jobId, onOwnerChange: mockOwnerChange, onCopy: mockCopy });
+    if (!result || !session.document) return null;
+    const timeline = webSequenceV3();
+    return <BestCutResult problem={session.problem} saveError={session.sync.saveError}
+        onBack={jest.fn()} onUndo={jest.fn()} onOpen={jest.fn()} onCreateAnother={jest.fn()}
+        before={timeline} after={timeline} plan={null} api={session.api} uris={{}} />;
+}
 function deferred<T>() { let resolve!: (value: T) => void, reject!: (error: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const tick = async (ms: number) => { await act(async () => jest.advanceTimersByTimeAsync(ms)); };
 const edit = async (brief = 'edit') => { await act(async () => session.markDocument({ ...session.currentDocument()!, brief })); };
@@ -114,9 +126,13 @@ test('a PUT that times out is retried with the same key, expected revision and b
 });
 test('status 0 retries after 5 s then 10 s; 403 pauses autosave even after an edit', async () => {
     await open(); await edit();
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    spoken.mockClear();
     mockRequest.mockImplementation(async () => { throw new ApiError(0, 'network'); });
     await act(async () => session.save()); await tick(4999); expect(puts()).toHaveLength(1);
     await tick(1); expect(puts()).toHaveLength(2); await tick(9999); expect(puts()).toHaveLength(2);
+    expect(spoken.mock.calls.filter(([line]) => line === session.sync.saveError)).toHaveLength(1);
+    spoken.mockRestore();
     mockRequest.mockImplementation(async () => { throw new ApiError(403, 'forbidden'); });
     await tick(1); expect(puts()).toHaveLength(3); await edit('later'); await tick(60000);
     expect(puts()).toHaveLength(3); expect(session.saveStatus).toBe(t('editor.unavailable'));
@@ -576,4 +592,71 @@ describe('the project choice', () => {
         mockSync = 'off'; jest.mocked(writeDraft).mockResolvedValue(false); await open(); await edit('only here'); mockSync = 'on'; await tick(60000);
         expect(session.document?.brief).toBe('only here'); expect(session.dirty).toBe(true); expect(sends()).toHaveLength(0);
     });
+});
+
+test('result and Review have one save announcement owner, manual retry reports a new failure', async () => {
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await act(async () => root.render(<Harness result />));
+    await edit();
+    mockRequest.mockImplementation(async () => { throw new ApiError(0, 'network'); });
+    const errors = () => spoken.mock.calls.filter(([line]) => line === session.sync.saveError).length;
+    await act(async () => session.save());
+    expect(errors()).toBe(1);
+    await tick(5000);
+    const button = root.container.queryAll(n => n.props.accessibilityLabel === t('editorParity.reviewAiEdit') && typeof n.props.onClick === 'function')[0];
+    await act(async () => button.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(errors()).toBe(1);
+    await act(async () => session.save());
+    expect(errors()).toBe(2);
+});
+
+test('a deliberate Save joining the background retry announces saving and its outcome once',async()=>{
+    const spoken=jest.spyOn(AccessibilityInfo,'announceForAccessibility').mockImplementation(()=>{});
+    await act(async()=>root.render(<Harness result/>));
+    await edit();
+    mockRequest.mockImplementationOnce(async()=>{throw new ApiError(0,'network');});
+    await act(async()=>session.save());
+    const retry=deferred<{revision:number}>();
+    mockRequest.mockImplementationOnce(()=>retry.promise);
+    await tick(5000);
+    expect(session.sync.saving).toBe(true);
+    spoken.mockClear();
+    await act(async()=>{void session.save();});
+    expect(spoken).toHaveBeenCalledWith(t('editor.saving'));
+    await act(async()=>retry.reject(new ApiError(0,'network')));
+    expect(spoken.mock.calls.filter(([text])=>text===session.sync.saveError)).toHaveLength(1);
+});
+
+test('BestCutResult Undo AI edit restores pre-edit timeline once and blocks with changedUndo after a later edit', async () => {
+    let bestCut!: ReturnType<typeof useBestCutEditor>;
+    function BestCutHarness() {
+        session = useFullEditorSession({ projectId: id, onOwnerChange: mockOwnerChange, onCopy: mockCopy });
+        bestCut = useBestCutEditor(session, id, false);
+        return <>{bestCut.sheet}{bestCut.result}</>;
+    }
+    const beforeTl = webSequenceV3();
+    const afterTl = { ...beforeTl, video: [beforeTl.video[0]] };
+    head = { revision: 4, document: { schema_version: 3, project_id: id, timeline: beforeTl } };
+    await act(async () => root.render(<BestCutHarness />));
+    await act(async () => bestCut.launch());
+    await act(async () => {
+        const res = mockBestCutApply!({ before: beforeTl, timeline: afterTl, uris: {}, plan: null });
+        expect(res.status).toBe('accepted');
+    });
+    expect(timelineOf(session.document?.timeline).video).toHaveLength(1);
+    const undoBtn = () => root.container.queryAll(n => n.props.accessibilityLabel === t('bestCut.undoEdit') && typeof n.props.onClick === 'function');
+    expect(undoBtn()).toHaveLength(1);
+    // Tap Undo AI edit -> restores pre-edit timeline and clears result card.
+    await act(async () => undoBtn()[0].props.onClick({ nativeEvent: {} }));
+    expect(timelineOf(session.document?.timeline).video).toEqual(beforeTl.video);
+    expect(undoBtn()).toHaveLength(0);
+    // Re-apply then make a later edit -> captured undo is invalidated and reports bestCut.changedUndo.
+    await act(async () => bestCut.launch());
+    await act(async () => { expect(mockBestCutApply!({ before: beforeTl, timeline: afterTl, uris: {}, plan: null }).status).toBe('accepted'); });
+    const capturedUndo = bestCut.result!.props.onUndo;
+    await edit('later manual edit');
+    expect(undoBtn()).toHaveLength(0);
+    await act(async () => capturedUndo());
+    expect(session.problem).toBe(t('bestCut.changedUndo'));
+    expect(session.document?.brief).toBe('later manual edit');
 });

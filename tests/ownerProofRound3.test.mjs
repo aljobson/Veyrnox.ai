@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import ts from 'typescript';
 import { ownerProofExposure, hasOwnerProofExposure } from '../lib/ownerProofOverlay.mjs';
-const phone=readFileSync('apps/mobile/src/app/(app)/create/[modelId].tsx','utf8');
+const phone=readFileSync('apps/mobile/src/components/create/CreateForm.tsx','utf8');
 // The owner-proof logic lives in the phone hook; the screen keeps the submit guard and the disabled state.
 const phoneHook=readFileSync('apps/mobile/src/lib/useOwnerProofCreate.ts','utf8');
 const ast=ts.createSourceFile('phone.tsx',phone,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);

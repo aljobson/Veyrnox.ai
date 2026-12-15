@@ -65,14 +65,14 @@ export function createMetadataPort(client: Pick<BeatAiClient, 'sign'>, files: Au
 }
 export async function loadResults(record: Pending, status: Status, doc: AiDoc, port: AssetMetadataPort, signal?: AbortSignal) {
     const results: Result[] = [], messages: string[] = [];
-    if (['failed', 'refunded'].includes(status.state)) return { results, messages: ['beatAi.failed'] };
+    if (['failed', 'refunded'].includes(status.state)) return { results, messages: [`beatAi.${status.state}`] };
     const pair = !['stems', 'targetStems'].includes(record.op);
     if (pair && !status.candidates?.length) return { results, messages: ['beatAi.library'] };
     const candidates = pair ? status.candidates ?? [] : [{ ordinal: 1, state: 'ready' }, { ordinal: 2, state: 'ready' }];
     for (const c of candidates) {
         if (signal?.aborted) throw new Error('aborted');
         const ordinal = c.ordinal - 1, label = ordinal === 0 ? 'A' : 'B';
-        if (['failed', 'refunded'].includes(c.state)) { messages.push(ordinal === 0 ? 'beatAi.failedA' : 'beatAi.failedB'); continue; }
+        if (['failed', 'refunded'].includes(c.state)) { messages.push(`beatAi.${c.state}${label}`); continue; }
         if (!['ready', 'succeeded', 'stored'].includes(c.state.toLowerCase())) continue;
         const name = record.op === 'stems' ? (ordinal === 0 ? 'Vocals' : 'Instrumental')
             : pair ? `${record.prompt.slice(0, 24)} ${label}` : ordinal === 0 ? record.instrument! : `Without ${record.instrument}`;

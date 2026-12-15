@@ -1,3 +1,5 @@
+import { fittedCanvas } from '../src/components/editor/BestCutCanvas';
+import { OpeningComparison } from '../src/components/editor/OpeningComparison';
 import { act, type ReactElement } from 'react';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
@@ -72,8 +74,11 @@ const versions = (patch: object, list: object[], then?: () => Promise<void>) => 
     show: () => <EditorVersionsSheet sync={sync({ sheet: 'versions', ...patch })} api={history(list)} projectId="11111111-1111-4111-8111-111111111111" /> });
 const cover = (text: string) => ({ file: 'EditorCoverSheet.tsx', show: () => <EditorCoverSheet initial={{ frame: 0, text, text_color: '#FFFFFF' }} frameStore={createFrameStore()} total={180} timeline={timeline} aspectRatio={16 / 9} api={api}
     localMediaUris={{}} onFrame={fn} onCancel={fn} onSave={fn} /> });
-const result = (label: () => string) => ({ file: 'BestCutResult.tsx', then: () => press(label()),
-    show: () => <BestCutResult before={timeline} after={timeline} plan={plan} api={api} uris={{}} onOpen={fn} onCreateAnother={fn} captionsOmitted refunded={2} /> });
+const result = (label: () => string) => ({ file: 'BestCutResult.tsx', then: async () => {
+        await press(t('editorParity.reviewAiEdit'));
+        if (label() === t('bestCut.before')) await press(label());
+    },
+    show: () => <BestCutResult onBack={fn} onUndo={fn} before={timeline} after={timeline} plan={plan} api={api} uris={{}} onOpen={fn} onCreateAnother={fn} captionsOmitted refunded={2} /> });
 const places: Record<string, Place> = {
     'server export, choosing': server({ phase: 'quoted', quote: { credits: 17 }, files: [{ size: 2e6 }], message: problem }),
     'server export, files missing': server({ phase: 'error', blocked: [{ id: 'm', name: 'Take', reason: 'notOnPhone' }], needsCredits: true, unavailable: true }),
@@ -104,6 +109,8 @@ const places: Record<string, Place> = {
     'clean voice': { file: 'EditorCleanVoiceSheet.tsx', show: () => <EditorCleanVoiceSheet visible available clip={{ ...clip, audioProcessing: { noiseReduction: .5 } }} actions={{ patch: fn } as any} onClose={fn} /> },
     'clean voice, nothing selected': { file: 'EditorCleanVoiceSheet.tsx', show: () => <EditorCleanVoiceSheet visible available={false} clip={null} actions={{ patch: fn } as any} onClose={fn} /> },
     'tool list': { file: 'SimpleEditorChrome.tsx', show: () => <SimpleEditorSheet title="Tools" describe onDescribe={fn} onClose={fn} rows={[{ id: 'a', icon: 'scissors', label: 'Split', hint: 'Cut the clip in two', onPress: fn }]} /> },
+    'Best Cut openings': { file: 'OpeningComparison.tsx', show: () => <OpeningComparison api={api} uris={{}}
+        first="First opening." second="Second opening." both={timeline} shorter={timeline} onClose={fn} onApply={fn} /> },
     'Best Cut result': result(() => t('editorParity.reviewAiEdit')),
     'Best Cut, before': result(() => t('bestCut.before')),
     // This one opens from the project list, so it follows the look of the phone and not the dark look of the editor.
@@ -128,4 +135,10 @@ test('no editor sheet is left out of the reading test', () => {
     const inTheEditor = ['BestCutSheet.tsx', 'EditorAiEditSheet.tsx', 'EditorCanvasSheet.tsx', 'EditorClipAudioSheet.tsx', 'EditorFiltersSheet.tsx', 'EditorPolishSheet.tsx', 'EditorSpeechCutSheet.tsx', 'FullEditorScreen.tsx', 'LocalExportSheet.tsx'];
     const files = (path: string): string[] => readdirSync(path, { withFileTypes: true }).flatMap(entry => { const file = join(path, entry.name); return entry.isDirectory() ? files(file) : entry.name.endsWith('.tsx') && /<Modal\b/.test(readFileSync(file, 'utf8')) ? [entry.name] : []; });
     expect(files(join(__dirname, '../src/components/editor')).sort()).toEqual([...new Set([...inTheEditor, ...Object.values(places).map(place => place.file)])].sort());
+});
+
+test('letterboxes the whole composition inside both dimensions', () => {
+    expect(fittedCanvas(320, 180, '9:16')).toEqual({ width:101.25, height:180 });
+    expect(fittedCanvas(320, 180, '16:9')).toEqual({ width:320, height:180 });
+    expect(fittedCanvas(180, 320, '16:9')).toEqual({ width:180, height:101.25 });
 });

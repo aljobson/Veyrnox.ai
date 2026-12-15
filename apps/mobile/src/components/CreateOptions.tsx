@@ -25,7 +25,8 @@ export interface OptionValues {
 }
 
 interface Props {
-    readonly only?: 'aspect' | 'rest';
+    /** One part of the list: the shape, the number of images, or everything else (with the count only when asked for). */
+    readonly only?: 'aspect' | 'count' | 'rest';
     readonly options: ModelOptions;
     readonly values: OptionValues;
     // True for image models: they can make one to four images in one go.
@@ -51,14 +52,14 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
 
     return (
         <View style={styles.wrap}>
-            {only !== 'rest' && options.aspects.length > 0 ? (
+            {(!only || only === 'aspect') && options.aspects.length > 0 ? (
                 <Group label={t('opt.aspect')}>
                     {options.aspects.map((a) => (
                         <Chip key={a} label={aspectLabel(a)} accessibilityLabel={rawText(a)} selected={values.aspect === a} onPress={() => set({ aspect: a })} />
                     ))}
                 </Group>
             ) : null}
-            {only !== 'aspect' && <>
+            {(!only || only === 'rest') && <>
             {options.resolutions.length > 0 ? (
                 <Group label={t('opt.resolution')}>
                     {options.resolutions.map((r) => (
@@ -125,13 +126,15 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
                     </Text>
                 </View>
             ) : null}
-            {showCount ? (
+            </>}
+            {showCount && only !== 'aspect' ? (
                 <Group label={t('opt.count')}>
                     {IMAGE_COUNTS.map((n) => (
                         <Chip key={n} label={String(n)} accessibilityLabel={rawText(String(n))} selected={values.count === n} onPress={() => set({ count: n })} />
                     ))}
                 </Group>
             ) : null}
+            {(!only || only === 'rest') && <>
             {settings ? (
                 <View style={styles.settings}>
                     <Button variant="tertiary" label={t('opt.settings')} accessibilityRole="button" accessibilityLabel={rawText(open ? t('opt.settingsHide') : t('opt.settingsShow'))} accessibilityState={{ expanded: open }} icon={open ? 'caretDown' : 'caretRight'} onPress={() => setOpen(!open)} />

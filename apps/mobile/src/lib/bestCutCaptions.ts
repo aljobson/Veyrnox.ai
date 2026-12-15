@@ -42,3 +42,13 @@ export function bestCutCaptions(plan: BestCutPlan, inputs: BestCutInput[], track
     }
     return { items: [], seq, omitted: true };
 }
+
+// Keep every remaining cue intact, even when the shorter cut would change the grouping budget.
+export function sameRetainedCaptions(both: TextClip[], shorter: TextClip[], offset: number) {
+    if (!Number.isInteger(offset) || offset <= 0 || both.some(c => c.start < offset && c.start + c.len > offset)) return false;
+    const retained = both.filter(c => c.start >= offset);
+    return retained.length === shorter.length && retained.every((cue, i) => {
+        const other = shorter[i];
+        return cue.text === other.text && cue.start - offset === other.start && cue.len === other.len && cue.trackId === other.trackId;
+    });
+}

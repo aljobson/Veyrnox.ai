@@ -18,4 +18,6 @@ export default {
     'public.TemplateRecipe.sourcePromptDuplicate': 'The source published this same exact prompt for another video. It is retained unchanged and identified as a source duplicate.',
     'public.TemplateRecipe.generationPrompt': 'GENERATION PROMPT',
     'public.TemplateRecipe.sourceVideoUnsupported': "This template needs the original source video, which Veyrnox.ai can't supply yet, so it can't reproduce the preview. Use the prompt as inspiration, or pick a template that only needs your photo.",
+    'public.library.image': 'image',
+    'public.library.video': 'video',
 } as const;

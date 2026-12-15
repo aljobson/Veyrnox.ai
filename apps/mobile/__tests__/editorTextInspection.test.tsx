@@ -148,7 +148,9 @@ test.each(['style', 'typography', 'applyAnimation', 'resetAnimation'] as const)(
 
 test('playback retains the original unrelated media and empty-state lines', () => {
     const source = readFileSync(join(__dirname, '../src/components/editor/EditorPlayback.tsx'), 'utf8').split('\n');
-    expect(source.join('\n')).toContain('active.map(({ clip, media }) => <EditorMediaPreview key={clip.id}');
+    const ordinary = source.find(line => line.includes('active.map(({ clip, media }) => <EditorMediaPreview'));
+    expect(ordinary).toContain("key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id}");
+    expect(ordinary).toContain('clip={clip} media={media} frameStore={frameStore}');
     expect(source.map(line => line.trim())).toContain("{!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}");
 });
 

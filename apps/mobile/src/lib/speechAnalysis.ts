@@ -1,3 +1,4 @@
+import { checkOpeningResponse } from './bestCutOpening';
 import { uploadMessage } from './uploads';
 import { ApiError, type ApiClient } from './api';
 import { getCacheUser, subscribeCacheUser } from './appCache';
@@ -32,6 +33,7 @@ function outcome(value: SpeechOutcome): SpeechOutcome {
     if (value.status === 'completed' && value.speech === false) return value;
     if (value.status === 'completed') {
         const parsed = parseSmartCutAnalysis(value.analysis); if (!parsed.ok) throw new ApiError(200, 'bad_response');
+        if (value.analysis) checkOpeningResponse(value.analysis, parsed.analysis);
         return { ...value, analysis: parsed.analysis };
     }
     return value;

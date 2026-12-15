@@ -61,19 +61,34 @@ export function audioFamily(m: CatalogModel): AudioFamily {
     return 'music';
 }
 
-// What the Create form's model row offers: open models of the same kind that do the same job, cheapest catalog price
-// first. A form that starts from words lists only models that start from words: tools that need a picture (retouch,
-// background removal, upscale, edit) belong to their own pages, and appear here only once a file is already attached
-// (`hasInput`). A tool's own form lists its siblings. The current model is always listed.
+// Same rule as the website's Create list (createPromptModelAvailable in templateDraft.js): Auto Short takes a topic, so it
+// is not offered beside models that take a prompt.
+const listedForGoal = (models: readonly CatalogModel[], kind: Kind): CatalogModel[] => modelsForGoal(models, kind).filter((m) => textInput(m)?.key !== 'topic');
+const byShortestRun = (a: CatalogModel, b: CatalogModel): number => {
+    const from = (m: CatalogModel) => estimateCredits(m, m.durations[0] ?? null);
+    return from(a) - from(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+};
+
+// What the Create form's model row offers, cheapest first. Image and video list every open model the website lists, also the
+// ones that start from a photo: the form asks for the photo once such a model is picked. Tools that belong to their own
+// pages stay out, and a tool's own form lists its siblings. Audio stays within one job. The current model is always listed.
 export function modelChoices(models: readonly CatalogModel[], current: CatalogModel, hasInput = false): CatalogModel[] {
     const kind = kindOf(current.modality);
+    const open = models.filter((m) => !m.gated);
+    const tool = DEFAULT_CREATE_EXCLUDED_IDS.has(current.id);
+    const sameStart = (m: CatalogModel) => (needsUpload(current) ? needsUpload(m) : hasInput || !needsUpload(m));
     const family = kind === 'audio' ? audioFamily(current) : null;
-    const from = (m: CatalogModel) => estimateCredits(m, m.durations[0] ?? null);
-    const sameJob = (m: CatalogModel) => (needsUpload(current) ? needsUpload(m) : hasInput || !needsUpload(m)) && (family === null || audioFamily(m) === family);
-    const utilityFlow = DEFAULT_CREATE_EXCLUDED_IDS.has(current.id);
-    return models.filter((m) => m.id === current.id || (!m.gated && kindOf(m.modality) === kind && sameJob(m)
-        && (utilityFlow || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id))))
-        .sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    const offered = new Set((kind === 'audio' || tool || kind === null
+        ? open.filter((m) => kindOf(m.modality) === kind && sameStart(m) && (family === null || audioFamily(m) === family) && (tool || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id)))
+        : listedForGoal(open, kind)).map((m) => m.id));
+    return models.filter((m) => m.id === current.id || offered.has(m.id)).sort(byShortestRun);
+}
+
+// The picker's rows: the open choices plus Premium models that are not open yet, which the website also shows with a tag.
+export function withPremium(choices: readonly CatalogModel[], premium: readonly CatalogModel[], currentId: string): CatalogModel[] {
+    const current = choices.find((m) => m.id === currentId), kind = current ? kindOf(current.modality) : null;
+    if (!current || kind === null || kind === 'audio' || DEFAULT_CREATE_EXCLUDED_IDS.has(current.id)) return [...choices];
+    return [...choices, ...listedForGoal(premium, kind).filter((m) => !choices.some((c) => c.id === m.id))].sort(byShortestRun);
 }
 
 export type Tier = 'low' | 'medium' | 'high';
