@@ -221,3 +221,25 @@ test('the Create upload path skips neutral positions and sends only real sources
   assert.equal(result.references.length, 1);
   assert.deepEqual(sources.image, [{}, { assetId: 'second-photo' }]);
 });
+
+import { setup as recoverySession } from './helpers/firstRunRecoveryHarness.mjs';
+for (const enabled of [true,false]) test('private video navigation leaves saved bytes and references untouched across resets, edits and reloads, sync '+enabled, async t=>{
+  const h = recoverySession(t,{enabled,handover:false});
+  location.search='?model=other&videoFit=used';
+  const keys=['alice','bob','signed-out'];
+  for (const id of keys) writeCreateDraft(h.tab,id,{...draft,prompt:'Older '+id},now);
+  const bytes=()=>keys.map(id=>h.tab.getItem(CREATE_DRAFT_STORAGE+':'+id));
+  const before=bytes();
+  assert.ok(before.every(value=>value?.includes('saved-max-rep')));
+  for (const actor of [...keys,'alice']) {
+    h.actor(actor);
+    for(const prompt of [null,'New text']) {
+      h.draft({modelId:'other',prompt});
+      h.render(); await flush(); h.render(); t.mock.timers.tick(5000); await flush();
+      assert.deepEqual(bytes(),before);
+    }
+  }
+  h.freshDocument(); h.render(); await flush(); h.render(); t.mock.timers.tick(5000);
+  assert.deepEqual(bytes(),before);
+  assert.deepEqual(h.events,[]);
+});

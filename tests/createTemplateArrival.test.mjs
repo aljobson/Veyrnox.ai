@@ -532,3 +532,17 @@ test('a switch before Create or before submit cannot reuse a private prompt or q
     } finally { h.close(); }
   }
 });
+
+test('an expired arrival allows new words but cannot recover a prior prompt',async()=>{
+  prepareVideo();
+  const h=harness({model:original.id,preset:'',videoFit:'expired'},{fetchedPreset:null});
+  try {
+    let tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,true);
+    prompt(tree).props.onChange({target:{value:'A new request'}});
+    tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,false);
+    await generate(tree).props.onClick();
+    assert.equal(h.requests[0].inputs.prompt,'A new request');
+  } finally {h.close();}
+});

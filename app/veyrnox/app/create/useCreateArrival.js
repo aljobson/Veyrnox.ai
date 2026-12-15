@@ -70,7 +70,7 @@ export function useCreateArrival({
         const fit = storedDraft?.videoFit;
         if (!strict || !fit?.key || fit.key !== params.get('videoFit') || fit.id !== requested || preset || replay) {
           incomingDraft.current = false;
-          setStrictVideo({}); return;
+          setStrictVideo({ expired: true }); return;
         }
         incomingDraft.current = storedDraft.current;
         setStrictVideo(storedDraft);
@@ -168,7 +168,9 @@ export function useCreateArrival({
       setSources(restoredSources); setConsent(true); setAnimationPortrait(null); setTier(null);
     },
     reset: () => {
-      setStrictVideo(null); incomingDraft.current = false;
+      const privateForm = new URLSearchParams(window.location.search).has('videoFit');
+      setStrictVideo(privateForm ? { expired: true } : null); incomingDraft.current = false;
+      if (privateForm) arrivalApplied.current = true;
       setPrompt(null); setSources(current => { Object.values(current).flatMap(sourceList).forEach(source => { if (source.file) URL.revokeObjectURL(source.previewUrl); }); return {}; });
       setConsent(true); setGoal('image'); chooseModel(starterModel(catalogModels, 'image')?.id || '');
       setDuration('5s'); setAspect('16:9'); setResolution(''); setCount(1); setCharacterOn(false); setCharacter({}); setOddlingTransfer(null);

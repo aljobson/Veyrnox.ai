@@ -60,7 +60,7 @@ test('localized output lengths and elapsed time never fall back to a shorter cli
   }
   for(const request of ['lasting 00:10','١٠ ثوان','१० सेकंड','10秒間','10초']) assert.equal(plan(request,block()).cards[0]?.durationSeconds,10,request);
   assert.ok(plan('twelve second clip',block()).issue);
-  assert.equal(plan('video at 00:10 in format 9:16',block()).cards[0]?.aspect,'9:16');
+  assert.equal(plan('video at 00:10 in format 9:16',block()).issue,'clarify');
 });
 test('visible promises, direction and authorization for separate clips',()=>{
   for(const request of ['format 9:16','video at 9:16','Make a vertical video','portrait video']) {
@@ -89,4 +89,51 @@ test('private transfer rejects switches, sign-out, replay and future records wit
   }
   const url=stageChatStudioDraft(store,card,null,100,videoSession());
   assert.equal(takeVideoDraft(url.split('videoFit=')[1],'v',99),null);
+});
+
+test('ratios and timestamps do not count clips, elapsed duration is consumed once',()=>{
+  for(const request of ['Make a 9:16 video lasting 00:10','Make a 9:16 video lasting 10 seconds','Make a video lasting 00:10 seconds in portrait','9:16 video of a landscape, 10 Sek.','10-sekündiges Video 9:16','9:16 clip 10 seg']) {
+    const card=plan(request,'Here is your 9:16 video.\n'+block({aspect:'16:9'})).cards[0];
+    assert.deepEqual([card?.aspect,card?.durationSeconds],['9:16',10],request);
+  }
+  for(const cue of ['15 seg','15 sek','1 минуту','دقيقة واحدة','1分','1분','एक मिनट','un minuto','at 00:10']) assert.ok(plan(cue,block()).issue,cue);
+  for(const cue of ['초원의 동영상','秒表','seconds before sunrise','16:9 video','Make a 5 second 9:16 clip']) assert.equal(plan(cue,block()).cards.length,1,cue);
+  for(const prose of ['It takes about 2 minutes to render.', 'You can also make it 10 seconds.', 'I can also split this into three shots.', 'The camera moves for the first 2 seconds, then holds.']) assert.equal(plan('5s',prose+'\n'+block()).cards.length,1,prose);
+});
+test('one requested output and explicit totals cannot be changed by scene descriptions',()=>{
+  const board=[1,2,3].map(shot=>block({shot,shotCount:3,durationSeconds:5})).join('\n');
+  for(const request of ['Make one 15s video in three shots','Make a 15-second video in three shots','Three shots, 5 seconds total, each with a different animal','Three shots, 5 seconds each, 10 seconds total']) assert.ok(plan(request,board).issue,request);
+  assert.equal(plan('Three shots, 5 seconds each, 15 seconds total',board).cards.length,3);
+});
+
+test('price check ignores repeated presses, retries in place and requires review before navigation',async t=>{
+  const {hookHarness,nodes}=await import('./helpers/editorRoundHarness.mjs');
+  const h=hookHarness(), pushes=[], session={};
+  const {StudioDraftCards}=h.load('app/veyrnox/_components/chat/StudioDraftCards.js',{
+    '../../../../components/I18nProvider':{useI18n:()=>({locale:'en',t:k=>k})},
+    '../../../../lib/i18n/translate.mjs':{pluralKey:()=>''},
+    'next/navigation':{useRouter:()=>({push:path=>pushes.push(path)})},
+    '../../_lib/studioSkills':await import('../app/veyrnox/_lib/studioSkills.js'),
+    '../../_lib/useCatalog':{fromApi:x=>x},
+    '../../_lib/videoTransfer':{videoSession:()=>session},
+    '../../_lib/chatStudioDraft':{stageChatStudioDraft:()=>'/app/create'},
+  });
+  const props={models:[m],request:'9:16 video lasting 10 seconds',text:block(),live:true};
+  const render=()=>nodes(h.render(StudioDraftCards,props)).find(n=>n.type==='button').props;
+  const currentTarget={isConnected:true};
+  let finish;
+  const fetcher=t.mock.method(globalThis,'fetch',()=>new Promise(resolve=>{finish=resolve;}));
+  const click=()=>render().onClick({currentTarget});
+  const wait=click(); await click();
+  assert.equal(fetcher.mock.callCount(),1);
+  assert.equal(render()['aria-disabled'],true);
+  finish({ok:false}); await wait;
+  assert.equal(render().children,'app.chat.drafts.retry');
+  for(const price of [8,8]){
+    const checking=click();
+    assert.equal(pushes.length,0);
+    finish(Response.json({models:[{...m,credits:price}]})); await checking;
+  }
+  assert.deepEqual(pushes,['/app/create']);
+  h.dispose();
 });

@@ -41,6 +41,8 @@ const ownWords = changedSinceWait;
 // `needsReattach`, when the page knows its model, says whether a placeholder sits in a slot that model shows; without
 // it every slot in the draft counts.
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming, needsReattach }) {
+  // A one-use arrival is a separate form, even after rejection, reload or a change of account.
+  const privateForm = typeof location !== 'undefined' && new URLSearchParams(location.search).has('videoFit');
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
@@ -78,6 +80,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
     if (previousActor.current !== actor) follower.current = createDraftFollower();
     previousActor.current = actor;
+    if (privateForm) {
+      setLoaded(actor);
+      return;
+    }
     const restore = async () => {
       const recoverySince = Date.now();
       let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
@@ -309,11 +315,11 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     };
     void restore();
     return () => { cancelled = true; cancelVisibilityWait(); cancelChoice(); };
-  }, [actor, retry, incoming, firstRun]);
+  }, [actor, retry, incoming, firstRun, privateForm]);
   useEffect(() => {
     if (!actor || loaded !== actor || actorSnapshot() !== actor) return;
     // A one-use video transfer must not displace a saved draft, including on a session change.
-    if (typeof incoming.current === 'function') return;
+    if (privateForm || typeof incoming.current === 'function') return;
     if (keptHold.current && !keptHold.current.waitsForAccount && draft.prompt !== keptHold.current.prompt) {
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
@@ -334,7 +340,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
       void follower.current.follow(toSharedDraft(draft));
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
-  }, [actor, loaded, draft, released, needsReattach]);
+  }, [actor, loaded, draft, released, needsReattach, privateForm]);
   // Editing a tab that waits for the other tab's account copy releases the wait only while the account copy is still
   // empty, read fresh now. A copy that has appeared is never overwritten: recovery runs again and asks.
   useEffect(() => {

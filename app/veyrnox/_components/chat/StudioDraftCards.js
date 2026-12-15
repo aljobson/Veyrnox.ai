@@ -27,14 +27,16 @@ export function StudioDraftCards({ text, models, request, live, loading = false,
   const credits = count => t(pluralKey(t, locale, 'app.chat.price', count), { count: locale === 'en' ? count : count.toLocaleString(localeTag(locale)) });
   const router = useRouter();
   const [failedDraft, setFailedDraft] = useState(-1);
+  const [busy, setBusy] = useState(-1);
+  const [retry, setRetry] = useState(-1);
   const checking = useRef(false);
   const [review, setReview] = useState(null);
   const [origin] = useState(videoSession);
   const update = review?.text === text && review.models === models ? review : null;
-  const plan = videoPlan(text, update?.fresh || models, rules, request, live && !loading && !update?.unavailable);
+  const plan = videoPlan(text, update?.fresh || models, rules, request, live && !loading);
   const drafts = plan.cards;
   if (plan.issue) return loading ? null : (
-    <div className="mt-3 text-sm wrap-anywhere">
+    <div className="mt-3 space-y-2 text-sm wrap-anywhere">
       {plan.prompts.map((prompt, i) => <p key={i} dir="auto" className="whitespace-pre-wrap">{prompt}</p>)}
       <p role="status">
       {t('app.chat.drafts.' + plan.issue)} <bdi>{plan.requested}</bdi>
@@ -52,20 +54,22 @@ export function StudioDraftCards({ text, models, request, live, loading = false,
   if (drafts.length === 0) return noCard || null;
   const open = async (d, index, button) => {
     if (d.videoFit) {
-      if (checking.current || !origin || origin !== videoSession()) { setFailedDraft(index); return; }
-      checking.current = true;
+      if (checking.current) return;
+      if (!origin || origin !== videoSession()) { setFailedDraft(index); return; }
+      checking.current = true; setBusy(index); setFailedDraft(-1); setRetry(-1);
       try {
         const res = await fetch('/api/catalog', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         const fresh = res.ok ? fromApi((await res.json()).models) : [];
         const checked = videoPlan(text, fresh, rules, request, live && !loading).cards[index];
-        if (!button.isConnected || origin !== videoSession()) return;
-        if (!checked) { setReview({ text, models, unavailable: true }); return; }
+        if (!button.isConnected) return;
+        if (origin !== videoSession()) { setFailedDraft(index); return; }
+        if (!checked) { setRetry(index); return; }
         if (JSON.stringify(checked) !== JSON.stringify(d)) {
           setReview({ text, models, fresh });
           return;
         }
-      } catch { setReview({ text, models, unavailable: true }); return; }
-      finally { checking.current = false; }
+      } catch { setRetry(index); return; }
+      finally { checking.current = false; setBusy(-1); }
     }
     const destination = stageChatStudioDraft(d.videoFit ? null : window.sessionStorage, d, oddlingHandoff, Date.now(), origin);
     if (!destination) { setFailedDraft(index); return; }
@@ -85,10 +89,11 @@ export function StudioDraftCards({ text, models, request, live, loading = false,
             {d.needs.length > 0 && <span className="block text-xs text-vx-fg-muted">{t('app.chat.drafts.needs', { needs: d.needs.map(slot => tOr(t, `public.library.${slot}`, slot)).join(t('app.chat.drafts.and')) })}</span>}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-2">
-            <button type="button" onClick={event => open(d, i, event.currentTarget)} className="rounded-full bg-vx-accent px-4 py-2 text-sm font-semibold text-vx-accent-ink">{t("app.film.output.open")}</button>
+            <button type="button" aria-disabled={d.videoFit ? busy >= 0 : undefined} aria-busy={busy === i} onClick={event => open(d, i, event.currentTarget)} className="rounded-full bg-vx-accent px-4 py-2 text-sm font-semibold text-vx-accent-ink">{t(busy === i ? 'app.chat.workspace.checking' : retry === i ? 'app.chat.drafts.retry' : 'app.film.output.open')}</button>
+            {retry === i && <span role="status" className="max-w-64 text-xs">{t('app.chat.drafts.unavailable')} <Link className="underline" href="/app/create">{t('public.vey.action.open_create')}</Link></span>}
             {failedDraft === i && (
               <span role="alert" className="max-w-64 text-end text-xs leading-5 text-vx-danger">
-                {t(d.videoFit ? 'app.chat.drafts.videoMismatch' : 'app.chat.drafts.handoffFailed')}{' '}
+                {t(d.videoFit ? 'app.chat.drafts.expired' : 'app.chat.drafts.handoffFailed')}{' '}
                 <CopyButton value={d.prompt} label={t('app.chat.drafts.copyPrompt')} className="ms-1" />
               </span>
             )}
