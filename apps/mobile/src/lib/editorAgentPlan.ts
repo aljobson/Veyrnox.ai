@@ -57,11 +57,6 @@ function placeTitles(tl: Timeline, ids: Set<string>, placements: TitlePlacement[
         if (index < 0) continue;
         const item = text[index], half = halfBand(item);
         if (!ratio || hidden.has(item.trackId ?? '')) return t('editorAi.noTitleSpace', { title: item.text });
-        // Native fits each explicit line horizontally. Reserve up to threefold
-        // compression before the title would become too narrow to read.
-        if (item.text.split('\n').some(line => Array.from(line).length * item.size / 100 > 3 * .92 * ratio)) {
-            return t('editorAi.titleWidth', { title: item.text });
-        }
         const y = [.85, .20, .50].find(center => center - half >= .05 && center + half <= .95 &&
             occupied.every(other => other.start >= item.start + item.len || item.start >= other.start + other.len ||
                 Math.abs(other.y - center) >= half + halfBand(other) + .02 * Math.min(1, ratio)));

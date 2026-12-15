@@ -1,3 +1,5 @@
+import { hasTitleTrack, measuredPlan, titleOnly } from '../../lib/editorTitleFit';
+import { canMeasureTitle } from '../../lib/editorTitleMetrics';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { EDITOR_AI_EDIT_ENABLED } from '../../lib/editorFlag';
 import { subscribeCacheUser } from '../../lib/appCache';
@@ -55,6 +57,9 @@ export function EditorAiEditSheet({ api, quote: initialQuote, snapshot, apply, o
     const [preview, setPreview] = useState<PlanResult | null>(null);
     const [skipped, setSkipped] = useState(0);
     const key = useRef<PendingSend | null>(null), captured = useRef<Snapshot | null>(null), busy = useRef(false), live = useRef(true);
+    const titleWarning = (timeline: Timeline) => !hasTitleTrack(timeline) ? t('editorAi.titleTrack')
+        : !canMeasureTitle() ? t('editorAi.titleCheck') : '';
+    const warning = titleWarning(snapshot().timeline);
     const unresolved = state === 'sending' || state === 'pending';
     useAnnouncement(state === 'preview' ? t('editorAi.preview') : state === 'idle' ? t('editorAi.instruction') : null);
     useEffect(() => {
@@ -76,7 +81,7 @@ export function EditorAiEditSheet({ api, quote: initialQuote, snapshot, apply, o
         }
         const expected = captured.current;
         if (!expected) return;
-        const checked = checkPlan(expected.timeline, result.plan, expected.freshness, snapshot().freshness);
+        const checked = measuredPlan(checkPlan(expected.timeline, result.plan, expected.freshness, snapshot().freshness));
         if (!checked.ok) {
             const cost = Number.isSafeInteger(result.credits) && result.credits > 0 && !result.refunded
                 ? t('editorAi.requestCost', { n: result.credits }) : '';
@@ -99,8 +104,13 @@ export function EditorAiEditSheet({ api, quote: initialQuote, snapshot, apply, o
     };
     const send = async () => {
         if (busy.current || unresolved || !instruction.trim()) return;
+        const current = snapshot();
+        if (titleOnly(instruction) && titleWarning(current.timeline)) {
+            setMessage(titleWarning(current.timeline));
+            return;
+        }
         busy.current = true; setState('sending'); setMessage(''); setRefunded(false); setPreview(null);
-        captured.current = snapshot();
+        captured.current = current;
         key.current = aiEditKeyFor(key.current, instruction, captured.current.timeline, randomUUID);
         try { receive(await runAiEdit(api, { instruction, timeline: captured.current.timeline, key: key.current.key, expectedCredits: quote.credits, accountId: captured.current.freshness.accountId })); }
         catch (error) { failed(error); }
@@ -154,8 +164,9 @@ export function EditorAiEditSheet({ api, quote: initialQuote, snapshot, apply, o
                 <Text style={styles.muted}>{t('editorAi.counter', { n: instruction.length })}</Text>
                 <Text style={[styles.text, { color: colors.money }]}>{price}</Text>
                 <Text style={styles.muted}>{t('editorAi.privacy')}</Text>
+                {warning && !unresolved && !message.includes(warning) ? <Text accessibilityLiveRegion="polite" style={styles.text}>{warning}</Text> : null}
                 {state === 'quoting' || state === 'sending' ? <><ActivityIndicator color={colors.accent} /><Text accessibilityLiveRegion="polite" style={styles.text}>{t(state === 'quoting' ? 'editorAi.quoting' : 'editorAi.sending')}</Text></> : null}
-                {state === 'pending' ? <>{button(t('editorAi.checkStatus'), () => void recover())}{button(`${t('recovery.retry')} · ${price}`, () => void retryPending())}</> : button(t('editorAi.send', { price }), () => void send(), state === 'quoting' || unresolved || !instruction.trim())}
+                {state === 'pending' ? <>{button(t('editorAi.checkStatus'), () => void recover())}{button(`${t('recovery.retry')} · ${price}`, () => void retryPending())}</> : button(t('editorAi.send', { price }), () => void send(), state === 'quoting' || unresolved || !instruction.trim() || (!!warning && titleOnly(instruction)))}
             </> : <>
                 <Text variant="title2" accessibilityRole="header" style={styles.heading}>{t('editorAi.preview')}</Text>
                 <Text style={styles.text}>{planSummary(preview!)}</Text>

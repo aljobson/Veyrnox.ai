@@ -1,3 +1,4 @@
+import { measuredPlan, titleOnly } from '../src/lib/editorTitleFit';
 import { checkPlan } from '../src/lib/editorAgentPlan';
 import { emptyTimeline } from '../src/lib/nativeEditorModel';
 import { bestCutCaptions } from '../src/lib/bestCutCaptions';
@@ -81,10 +82,28 @@ test.each([true,false])('AI titles choose visible unlocked lanes, hidden first =
 test('width and occupied positions have separate atomic refusals',()=>{
     const doc=emptyTimeline();
     doc.aspect='9:16';
-    const width=checkPlan(doc,{commands:[title,{...title,text:'W'.repeat(150)}]});
+    const width=measuredPlan(checkPlan(doc,{commands:[title,{...title,text:'W'.repeat(150)}]}),
+        text=>({scale:text.startsWith('W')?.79:1,left:-.4,right:.4,top:-.04,bottom:.04}));
     const crowded=checkPlan(doc,{commands:[title,title,title,title]});
     expect(width.next).toBeUndefined();
     expect(crowded.next).toBeUndefined();
     expect(width.error).toMatch(/shorter/i);
     expect(crowded.error).toMatch(/timing/i);
+});
+
+test.each(['9:16','16:9'] as const)('new titles on %s require measured paint and unrounded scale',aspect=>{
+    const doc=emptyTimeline(); doc.aspect=aspect;
+    const bounds={scale:.8,left:-.45,right:.45,top:-.04,bottom:.04};
+    for(const text of ['i'.repeat(90),'مرحبا بكم في قناتي','こんにちは世界','森'.repeat(24)]) {
+        const plan=checkPlan(doc,{commands:[{...title,text}]});
+        expect(measuredPlan(plan,()=>bounds).ok).toBe(true);
+        for(const bad of [{scale:.79999},{left:-.45001},{right:.451},{bottom:.11},{scale:NaN}])
+            expect(measuredPlan(plan,()=>({...bounds,...bad})).next).toBeUndefined();
+        expect(measuredPlan(plan,()=>null).next).toBeUndefined();
+    }
+    expect(doc.text).toEqual([]);
+});
+test('only clear standalone title requests can be stopped before Send',()=>{
+    for(const s of ['Add a title','Add title “Sunset”','Title: Morning','Add a title Welcome to my channel','タイトルを追加']) expect(titleOnly(s)).toBe(true);
+    for(const s of ['Split and lower volume','Remove the title','Add a title and split the clip','Move title up','Text color','Add a title then trim the clip']) expect(titleOnly(s)).toBe(false);
 });

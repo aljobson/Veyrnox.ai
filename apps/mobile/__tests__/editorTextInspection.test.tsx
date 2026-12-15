@@ -153,9 +153,25 @@ test.each([[288,162],[135,240]])('composition text measures and fits a %i × %i 
     const item={ ...webSequenceV3().text[0], caption:false, style:undefined, text:'Welcome', x:.5,y:.85,size:6 };
     await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}}/>));
     const line=()=>root.container.queryAll(n=>n.children.includes(item.text) && typeof n.props.onLayout==='function')[0];
+    expect(StyleSheet.flatten(line().props.style).opacity).not.toBe(0);
     await act(async()=>line().props.onLayout({nativeEvent:{layout:{width:360}}}));
     const style=StyleSheet.flatten(line().props.style);
     expect(style.fontSize).toBeCloseTo(.06*height);
     expect(style.transform[0].scaleX).toBeCloseTo(.92*width/360);
     expect(line().props.allowFontScaling).toBe(false);
 });
+
+for (const [width,height] of [[135,240],[288,162]]) {
+    test.each(['highlight','karaoke'] as const)('timed %s retains separate lines at '+width,async mode=>{
+        const item={...webSequenceV3().text[0],start:3,len:10,text:'First\n\nSecond',wordStyle:{mode,color:'#aaff00'},
+            words:[{text:'First',start:0,len:4},{text:'Second',start:4,len:6}]};
+        for (const frame of [3,7]) {
+            await act(async()=>root.render(<EditorTextOverlay item={item} canvas={{width,height}} frame={frame}/>));
+            const rows=root.container.queryAll(n=>n.props.numberOfLines===1 && typeof n.props.onLayout==='function');
+            expect(rows).toHaveLength(3);
+            for (const row of rows) expect(StyleSheet.flatten(row.props.style).opacity).not.toBe(0);
+            const highlighted=root.container.queryAll(n=>n.props.style?.color==='#aaff00').flatMap(n=>n.children);
+            expect(highlighted).toEqual(frame===3?['First']:mode==='highlight'?['Second']:['First','Second']);
+        }
+    });
+}

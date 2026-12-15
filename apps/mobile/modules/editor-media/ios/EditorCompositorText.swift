@@ -50,6 +50,33 @@ extension EditorCompositor {
     }
     else if let chosen = UIFont(name: family, size: size) { base = chosen }
     else { throw EditorMediaFailure.result(.invalidInput, "custom-font-unavailable") }
+    let (lines, lineHeight, y0, alignment, revealBounds, _) = textLayout(
+      base: base, size: size, style: style, item: item, text: text, presentation: presentation,
+      width: width, height: height)
+    context.saveGState(); defer { context.restoreGState() }
+    let itemX = number(item["x"]) ?? 0.5, itemY = number(item["y"]) ?? 0.85
+    context.translateBy(x: CGFloat(itemX + x - 0.5) * CGFloat(width), y: CGFloat(itemY + y - 0.5) * CGFloat(height)); context.rotate(by: CGFloat(rotation * .pi / 180)); context.scaleBy(x: CGFloat(scale), y: CGFloat(scale)); context.setAlpha(CGFloat(opacity))
+    if let reveal = layer["reveal"] as? [String: Any] { clipReveal(reveal, rect: revealBounds, context: context) }
+    UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
+    let backgroundOpacity = CGFloat(number(style["backgroundOpacity"]) ?? 0)
+    for (index, entry) in lines.enumerated() {
+      let (line, drawnWidth, squeeze) = entry, lineY = y0 + CGFloat(index) * lineHeight
+      let left = alignment == "left" ? 0 : alignment == "right" ? -drawnWidth : -drawnWidth / 2
+      if backgroundOpacity > 0 {
+        context.setFillColor(color(style["background"] as? String ?? "#000000").withAlphaComponent(backgroundOpacity).cgColor)
+        context.fill(CGRect(x: left - 8, y: lineY - lineHeight / 2, width: drawnWidth + 16, height: lineHeight))
+      }
+      context.saveGState(); context.translateBy(x: left, y: lineY - lineHeight / 2); context.scaleBy(x: squeeze, y: 1)
+      line.draw(at: .zero)
+      context.restoreGState()
+    }
+  }
+
+  // Measure exactly the lines used by the painter, including fallback fonts and kerning.
+  private static func textLayout(base: UIFont, size: CGFloat, style: [String: Any], item: [String: Any],
+                                 text: String, presentation: [String: Any], width: Int, height: Int)
+    -> (lines: [(NSMutableAttributedString, CGFloat, CGFloat)], step: CGFloat, y0: CGFloat,
+        alignment: String, reveal: CGRect, paint: CGRect) {
     var traits = base.fontDescriptor.symbolicTraits
     if style["italic"] as? Bool == true { traits.insert(.traitItalic) }
     if style["weight"] as? String != "normal" { traits.insert(.traitBold) }
@@ -67,9 +94,6 @@ extension EditorCompositor {
       let highlight = color((item["wordStyle"] as? [String: Any])?["color"] as? String ?? "#00e5ff")
       for range in ranges { if let from = range["from"] as? Int, let to = range["to"] as? Int, from >= 0, to > from, to <= attributed.length { attributed.addAttribute(.foregroundColor, value: highlight, range: NSRange(location: from, length: to - from)) } }
     }
-    context.saveGState(); defer { context.restoreGState() }
-    let itemX = number(item["x"]) ?? 0.5, itemY = number(item["y"]) ?? 0.85
-    context.translateBy(x: CGFloat(itemX + x - 0.5) * CGFloat(width), y: CGFloat(itemY + y - 0.5) * CGFloat(height)); context.rotate(by: CGFloat(rotation * .pi / 180)); context.scaleBy(x: CGFloat(scale), y: CGFloat(scale)); context.setAlpha(CGFloat(opacity))
     let lineHeight = size * CGFloat(number(style["lineHeight"]) ?? 1.2), maxWidth = CGFloat(width) * 0.92
     let rawLines = text.components(separatedBy: "\n")
     var offset = 0, lines: [(NSMutableAttributedString, CGFloat, CGFloat)] = []
@@ -88,7 +112,8 @@ extension EditorCompositor {
     let padX = halo + abs(shadow.shadowOffset.width) + 3 * shadow.shadowBlurRadius
     let padY = halo + abs(shadow.shadowOffset.height) + 3 * shadow.shadowBlurRadius
     let alignment = style["align"] as? String ?? "center"
-    var revealBounds = CGRect.null
+    var revealBounds = CGRect.null, paintBounds = CGRect.null
+    let shadowVisible = (number(style["shadowOpacity"]) ?? 0) > 0
     for (index, entry) in lines.enumerated() {
       let (line, drawnWidth, squeeze) = entry
       let left = alignment == "left" ? 0 : alignment == "right" ? -drawnWidth : -drawnWidth / 2
@@ -99,21 +124,26 @@ extension EditorCompositor {
       let box = ink.union(CGRect(origin: .zero, size: typographic))
       let painted = CGRect(x: left + box.minX * squeeze, y: top + box.minY,
                            width: box.width * squeeze, height: box.height)
-      revealBounds = revealBounds.union(painted.insetBy(dx: -padX, dy: -padY))
-    }
-    if let reveal = layer["reveal"] as? [String: Any] { clipReveal(reveal, rect: revealBounds, context: context) }
-    UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
-    let backgroundOpacity = CGFloat(number(style["backgroundOpacity"]) ?? 0)
-    for (index, entry) in lines.enumerated() {
-      let (line, drawnWidth, squeeze) = entry, lineY = y0 + CGFloat(index) * lineHeight
-      let left = alignment == "left" ? 0 : alignment == "right" ? -drawnWidth : -drawnWidth / 2
-      if backgroundOpacity > 0 {
-        context.setFillColor(color(style["background"] as? String ?? "#000000").withAlphaComponent(backgroundOpacity).cgColor)
-        context.fill(CGRect(x: left - 8, y: lineY - lineHeight / 2, width: drawnWidth + 16, height: lineHeight))
+      let padded = painted.insetBy(dx: -padX, dy: -padY)
+      revealBounds = revealBounds.union(padded)
+      paintBounds = paintBounds.union(shadowVisible ? padded : painted.insetBy(dx: -halo, dy: -halo))
+      if (number(style["backgroundOpacity"]) ?? 0) > 0 {
+        paintBounds = paintBounds.union(CGRect(x: left - 8, y: top, width: drawnWidth + 16, height: lineHeight))
       }
-      context.saveGState(); context.translateBy(x: left, y: lineY - lineHeight / 2); context.scaleBy(x: squeeze, y: 1)
-      line.draw(at: .zero)
-      context.restoreGState()
     }
+    return (lines, lineHeight, y0, alignment, revealBounds, paintBounds)
+  }
+
+  // addText creates a centered, size-6 system title with no custom style.
+  static func measureTitle(_ text: String, width: Int, height: Int) -> [String: Double] {
+    guard !text.isEmpty, text.utf8.count <= 800, (2...16384).contains(width),
+          (2...16384).contains(height) else { return [:] }
+    let w = CGFloat(width), h = CGFloat(height), size = max(8, h * 6 / 100)
+    let layout = textLayout(base: UIFont.systemFont(ofSize: size, weight: .bold), size: size,
+                            style: [:], item: [:], text: text, presentation: [:], width: width, height: height)
+    let box = layout.paint
+    guard !box.isNull, !box.isInfinite, let scale = layout.lines.map({ $0.2 }).min() else { return [:] }
+    return ["scale": Double(scale), "left": Double(box.minX / w), "right": Double(box.maxX / w),
+            "top": Double(box.minY / h), "bottom": Double(box.maxY / h)]
   }
 }

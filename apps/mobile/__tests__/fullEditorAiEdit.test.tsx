@@ -207,6 +207,11 @@ test('unmounting the open speech consent resolves it as declined', async () => {
     expect(posts()).toHaveLength(0);
 });
 
+jest.mock('../src/lib/editorTitleMetrics',()=>({
+    canMeasureTitle:()=>true,
+    measureTitle:(text:string)=>({scale:text === 'W'.repeat(150) ? .7 : 1,left:-.3,right:.3,top:-.04,bottom:.04}),
+}));
+
 test.each([false,true])('AI title diagram or width refusal leaves the original intact, wide = %s',async wide=>{
     await render();
     const before=tl();
@@ -225,4 +230,18 @@ test.each([false,true])('AI title diagram or width refusal leaves the original i
     }
     expect(posts()).toHaveLength(1);
     expect(tl()).toEqual(before);
+});
+
+test.each(['hidden','locked'])('warn before sending a title with a %s lane but allow other edits',async reason=>{
+    head.document.timeline.tracks.find((track: {kind:string})=>track.kind==='text')[reason]=true;
+    await render();
+    await open('ai');
+    const input=root.container.queryAll(n=>n.props.accessibilityLabel===t('editorAi.instruction') && typeof n.props.onChangeText==='function')[0];
+    expect(visible(t('editorAi.titleTrack'))).toBe(true);
+    await act(async()=>input.props.onChangeText('Add a title'));
+    expect(nodes(sendLabel('ai'))[0].props.accessibilityState.disabled).toBe(true);
+    expect(posts()).toHaveLength(0);
+    await act(async()=>input.props.onChangeText('Split and lower volume'));
+    await press(sendLabel('ai'));
+    expect(posts()).toHaveLength(1);
 });

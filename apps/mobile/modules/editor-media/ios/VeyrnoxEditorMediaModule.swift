@@ -205,6 +205,9 @@ private extension UIColor {
 public final class VeyrnoxEditorCompositorModule: Module {
   public func definition() -> ModuleDefinition {
     Name("VeyrnoxEditorCompositor")
+    Function("measureTitle") { (text: String, width: Int, height: Int) -> [String: Double] in
+      EditorCompositor.measureTitle(text, width: width, height: height)
+    }
     AsyncFunction("capabilities") { (promise: Promise) in
       promise.resolve(["ok": true, "platform": "ios", "minimumIos": "16.4", "protocolVersion": 2,
         "features": ["timeline-background", "image-source", "graphic-source", "video-source", "fit", "crop", "transform",
