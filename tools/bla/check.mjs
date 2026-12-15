@@ -1258,7 +1258,8 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
             !isSafeRelativePosixPath(entryPath) ||
             GLOB_CHAR_RE.test(entryPath) ||
             !allowedSet.has(entryPath) ||
-            seenShared.has(entryPath)
+            seenShared.has(entryPath) ||
+            (trackedMap && !hasTrackedDirectoryPrefix(entryPath, trackedMap))
           ) {
             invalidMobileShared = true;
             break;

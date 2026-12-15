@@ -34,7 +34,7 @@ function sha256(str) {
   return createHash('sha256').update(Buffer.from(str, 'utf8')).digest('hex');
 }
 
-function makeBaseScope(reviewedFindings = []) {
+function makeBaseScope(reviewedFindings = [], { mobileSharedPaths = [] } = {}) {
   return {
     schema: 'veyrnox-bla-scope/v1',
     blaVersion: '3.0.1',
@@ -72,7 +72,7 @@ function makeBaseScope(reviewedFindings = []) {
         roots: ['apps/mobile/src'],
         rootFiles: [],
         followLocalImports: false,
-        sharedPathsCheckedElsewhere: ['app/veyrnox/_lib', 'lib'],
+        sharedPathsCheckedElsewhere: mobileSharedPaths,
       },
     },
     policy: {
@@ -156,7 +156,8 @@ test('clean web and mobile repos pass, report surfaces/shared paths, and delete 
       assert.deepEqual(webRes.report.coverage.sharedPathsCheckedElsewhere, []);
       assert.equal(existsSync(webRes.projectionDir), false, 'disposable projection must be deleted');
 
-      const mobRes = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      const mobScope = makeBaseScope([], { mobileSharedPaths: ['app/veyrnox/_lib', 'lib'] });
+      const mobRes = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: mobScope, now: FIXED_NOW });
       assert.equal(mobRes.ok, true);
       assert.equal(mobRes.report.coverage.eligibleJsFiles, 1);
       assert.deepEqual(mobRes.report.coverage.sharedPathsCheckedElsewhere, ['app/veyrnox/_lib', 'lib']);
@@ -1275,7 +1276,12 @@ test('PASS 3 CWE-532: constrains sharedPathsCheckedElsewhere to empty on web and
       assert.deepEqual(rWebPass.report.coverage.sharedPathsCheckedElsewhere, []);
       assert.equal(JSON.stringify(rWebPass.report).includes(CANARY_WEB_SHARED), false);
 
-      const rMobPass = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      const rMobPass = runBlaCheck({
+        target: 'mobile',
+        repoRoot,
+        scopeConfig: makeBaseScope([], { mobileSharedPaths: ['app/veyrnox/_lib', 'lib'] }),
+        now: FIXED_NOW,
+      });
       assert.equal(rMobPass.ok, true);
       assert.equal(rMobPass.exitCode, 0);
       assert.deepEqual(rMobPass.report.coverage.sharedPathsCheckedElsewhere, ['app/veyrnox/_lib', 'lib']);
@@ -1290,7 +1296,12 @@ test('PASS 3 CWE-532: constrains sharedPathsCheckedElsewhere to empty on web and
       'apps/mobile/src/index.ts': 'export const mobile = true;\n',
     },
     (repoRoot) => {
-      const rMissingDir = runBlaCheck({ target: 'mobile', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      const rMissingDir = runBlaCheck({
+        target: 'mobile',
+        repoRoot,
+        scopeConfig: makeBaseScope([], { mobileSharedPaths: ['app/veyrnox/_lib', 'lib'] }),
+        now: FIXED_NOW,
+      });
       assert.equal(rMissingDir.ok, false);
       assert.equal(rMissingDir.exitCode, 1);
       assert.ok(rMissingDir.report.failures.some((f) => f.code === 'invalid-scope'));
@@ -1329,4 +1340,33 @@ test('PASS 3 CWE-532: constrains sharedPathsCheckedElsewhere to empty on web and
     assert.deepEqual(mobSan.coverage.sharedPathsCheckedElsewhere, ['lib']);
     assert.equal(JSON.stringify(mobSan).includes(canary), false, `mobile sanitizeReport (${status}) leaked canary`);
   }
+});
+
+test('PASS 4 CWE-20: standalone validateScopeConfig rejects approved mobile sharedPathsCheckedElsewhere absent from trackedMap', () => {
+  const nowMs = Date.parse(FIXED_NOW);
+  const scopeWithAppLibOnly = makeBaseScope([], { mobileSharedPaths: ['app/veyrnox/_lib'] });
+
+  // Negative control: trackedMap has only lib/mfaRecovery.js (no app/veyrnox/_lib/*) -> MUST reject with invalid-scope
+  const partialTrackedMap = new Map([['lib/mfaRecovery.js', { mode: '100644', relPath: 'lib/mfaRecovery.js' }]]);
+  const missingRes = validateScopeConfig(scopeWithAppLibOnly, '3.0.1', nowMs, partialTrackedMap);
+  assert.ok(
+    missingRes.errors.some(
+      (e) =>
+        e.code === 'invalid-scope' &&
+        e.reason === 'sharedPathsCheckedElsewhere contains an unapproved or untracked directory prefix',
+    ),
+    'validateScopeConfig must reject approved mobile prefix absent from trackedMap',
+  );
+
+  // Also works when trackedMap is passed as a Set
+  const missingSetRes = validateScopeConfig(scopeWithAppLibOnly, '3.0.1', nowMs, new Set(['lib/mfaRecovery.js']));
+  assert.ok(missingSetRes.errors.some((e) => e.code === 'invalid-scope'));
+
+  // Positive control: trackedMap contains a child under app/veyrnox/_lib/ -> zero errors
+  const completeTrackedMap = new Map([
+    ['lib/mfaRecovery.js', { mode: '100644', relPath: 'lib/mfaRecovery.js' }],
+    ['app/veyrnox/_lib/account.js', { mode: '100644', relPath: 'app/veyrnox/_lib/account.js' }],
+  ]);
+  const okRes = validateScopeConfig(scopeWithAppLibOnly, '3.0.1', nowMs, completeTrackedMap);
+  assert.deepEqual(okRes.errors, []);
 });
