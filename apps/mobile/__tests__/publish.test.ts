@@ -51,6 +51,10 @@ describe('parseAccounts', () => {
     test('an unusable body gives an empty list and a limit of one', () => {
         expect(parseAccounts(null)).toMatchObject({ accountLimit: 1, accounts: [], uploadsEnabled: false, brandId: null, brandRole: 'viewer', planTier: 'free' });
     });
+    test('treats explicit unlimited flags or null limits as unlimited', () => {
+        expect(parseAccounts({ accountUnlimited: true, accountLimit: 2147483647, accounts: [account] }).accountLimit).toBeNull();
+        expect(parseAccounts({ accountLimit: null, accounts: [account] }).accountLimit).toBeNull();
+    });
 });
 
 describe('parsePosts', () => {

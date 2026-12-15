@@ -43,6 +43,20 @@ describe('Publish dashboard visibility', () => {
         expect(canConnectAccounts(state({ accounts: [] }), '22222222-2222-4222-8222-222222222222')).toBe(false);
         expect(canConnectAccounts(state({ accountLimit: 1, accounts: [{ id: 'a1', network: 'instagram', status: 'expired' }] }), null)).toBe(false);
     });
+
+    test('unlimited accounts still allow own-brand owners to connect another X account beyond five destinations', () => {
+        const fiveWithX = [
+            { id: 'a1', network: 'twitter', status: 'active' },
+            { id: 'a2', network: 'instagram', status: 'active' },
+            { id: 'a3', network: 'youtube', status: 'active' },
+            { id: 'a4', network: 'linkedin', status: 'active' },
+            { id: 'a5', network: 'tiktok', status: 'active' },
+        ];
+        expect(canConnectAccounts(state({ accountUnlimited: true, accountLimit: 2147483647, accounts: fiveWithX }), null)).toBe(true);
+        expect(canConnectAccounts(state({ accountLimit: null, accounts: fiveWithX }), null)).toBe(true);
+        expect(canConnectAccounts(state({ accountUnlimited: true, accountLimit: 2147483647, brandRole: 'editor', accounts: fiveWithX }), null)).toBe(false);
+        expect(canConnectAccounts(state({ accountUnlimited: true, accountLimit: 2147483647, accounts: fiveWithX }), '22222222-2222-4222-8222-222222222222')).toBe(false);
+    });
 });
 
 test('Publish home advertises every destination that passes the capability and role gates', () => {

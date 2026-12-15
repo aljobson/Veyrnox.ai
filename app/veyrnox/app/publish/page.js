@@ -160,7 +160,8 @@ function PublishControls({ initialJobId, initialUploadId }) {
   </div>;
 
   const active = accounts.filter((a) => a.status === 'active');
-  const byNetwork = new Map(active.map((a) => [a.network, a]));
+  const connectedByNetwork = new Map();
+  for (const a of active) connectedByNetwork.set(a.network, (connectedByNetwork.get(a.network) || 0) + 1);
   const atLimit = accountLimit !== null && active.length >= accountLimit;
   const paid = !plansEnabled || planTier === 'publish';
   const canPublish = ['owner', 'manager', 'editor'].includes(brandRole);
@@ -236,18 +237,20 @@ function PublishControls({ initialJobId, initialUploadId }) {
       </p>}
       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {CATALOGUE_NETWORKS.map((n) => {
-          const connected = byNetwork.get(n.key);
+          const connectedCount = connectedByNetwork.get(n.key) || 0;
           const readiness = networks.find((item) => item.key === n.key);
+          const showConnect = !connectedCount || !atLimit;
           return (
-            <li key={n.key} className="flex items-center justify-between gap-3 rounded-xl border border-vx-border p-3">
+            <li key={n.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-border p-3">
               <div><span className="inline-flex items-center gap-3 text-sm font-bold text-vx-fg"><NetworkLogo network={n.key} className="h-6 w-6" />{tOr(t, `app.publish.network.${n.key}`, n.label)}</span>
                 {n.note && <p className="mt-1 text-xs text-vx-fg-muted">{tOr(t, `app.publish.networkNote.${n.key}`, n.note)}</p>}</div>
               {n.live ? (
-                connected
-                  ? <span className="text-xs font-bold text-vx-accent">{t("app.publish.connect.connected")}</span>
-                  : <button type="button" data-testid={`social-connect-${n.key}`} disabled={connecting != null || atLimit || readiness?.available !== true} className={button} onClick={() => onConnect(n.key)}>
-                      {connecting === n.key ? t("oauth.connecting") : !readiness ? t("cinema.titlePage.loading") : readiness.status === 'not_released' ? t("app.publish.connect.soon") : readiness.status === 'setup_required' ? t("app.publish.connect.required") : readiness.status === 'testing_disabled' ? t("app.publish.connect.testing") : t("app.publish.connect.connect")}
-                    </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {connectedCount > 0 && <span className="text-xs font-bold text-vx-accent">{t("app.publish.connect.connected")}</span>}
+                  {showConnect && <button type="button" data-testid={`social-connect-${n.key}`} disabled={connecting != null || atLimit || readiness?.available !== true} className={button} onClick={() => onConnect(n.key)}>
+                    {connecting === n.key ? t("oauth.connecting") : !readiness ? t("cinema.titlePage.loading") : readiness.status === 'not_released' ? t("app.publish.connect.soon") : readiness.status === 'setup_required' ? t("app.publish.connect.required") : readiness.status === 'testing_disabled' ? t("app.publish.connect.testing") : connectedCount > 0 ? t("app.publish.connect.connectAnother") : t("app.publish.connect.connect")}
+                  </button>}
+                </div>
               ) : (
                 <span className="text-xs font-semibold text-vx-fg-muted rounded-full border border-vx-border px-3 py-1">{t("app.publish.connect.soon")}</span>
               )}
