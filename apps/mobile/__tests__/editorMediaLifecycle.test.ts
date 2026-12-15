@@ -89,10 +89,10 @@ test('project cancellation fences an open encode and purges its native scope', a
     expect(await client.release('project-1', 'vx-pcm-cancel')).toEqual({ ok: true, value: null }); client.close();
 });
 
-test('native idle-timeout cancellation terminates the JS session and a retry can begin', async () => {
-    const { native } = nativeHarness(); jest.mocked(native.appendFrameBatch).mockResolvedValueOnce({ ok: false, code: 'cancelled', reason: 'idle-timeout' });
+test('native idle timeout says interrupted and terminates the JS session and a retry can begin', async () => {
+    const { native } = nativeHarness(); jest.mocked(native.appendFrameBatch).mockResolvedValueOnce({ ok: false, code: 'interrupted' });
     const client = createEditorMediaClient(native); await client.setOwner('account-1'); const begun = await client.beginEncode('project-1', encode);
-    if (!begun.ok) throw Error('begin failed'); expect(await client.appendFrameBatch(begun.value, [frame(0)])).toMatchObject({ ok: false, code: 'cancelled' });
+    if (!begun.ok) throw Error('begin failed'); expect(await client.appendFrameBatch(begun.value, [frame(0)])).toEqual({ ok: false, code: 'interrupted' });
     expect(await client.appendFrameBatch(begun.value, [frame(0)])).toEqual({ ok: false, code: 'cancelled' });
     expect((await client.beginEncode('project-1', encode)).ok).toBe(true); client.close();
 });
@@ -110,9 +110,19 @@ test('abandoned encode expires locally so bound PCM can be released', async () =
         expect(progress).toEqual([]);
         expect(await client.release('project-1', 'vx-pcm-idle')).toEqual({ ok: true, value: null });
         expect(harness.native.release).toHaveBeenCalledWith('account-1', 'project-1', 'vx-pcm-idle');
-        expect(await client.appendFrameBatch(begun.value, [frame(0)])).toEqual({ ok: false, code: 'cancelled' });
-        expect(await client.finishEncode(begun.value)).toEqual({ ok: false, code: 'cancelled' });
+        expect(await client.appendFrameBatch(begun.value, [frame(0)])).toEqual({ ok: false, code: 'interrupted' });
+        expect(await client.finishEncode(begun.value)).toEqual({ ok: false, code: 'interrupted' });
         expect(harness.native.appendFrameBatch).not.toHaveBeenCalled(); expect(harness.native.finishEncode).not.toHaveBeenCalled(); client.close();
+    } finally { jest.useRealTimers(); }
+});
+
+test('a person’s own cancel stays cancelled, also after the time limit would have passed', async () => {
+    jest.useFakeTimers();
+    try {
+        const { native } = nativeHarness(), client = createEditorMediaClient(native); await client.setOwner('account-1');
+        const begun = await client.beginEncode('project-1', encode); if (!begun.ok) throw Error('begin failed');
+        client.cancel(begun.value); jest.advanceTimersByTime(30_001);
+        expect(await client.finishEncode(begun.value)).toEqual({ ok: false, code: 'cancelled' }); client.close();
     } finally { jest.useRealTimers(); }
 });
 
@@ -126,7 +136,7 @@ test('successful append resets the local idle timeout', async () => {
         expect(await client.release('project-1', 'vx-pcm-active')).toEqual({ ok: false, code: 'busy' });
         jest.advanceTimersByTime(10_001);
         expect(await client.release('project-1', 'vx-pcm-active')).toEqual({ ok: true, value: null });
-        expect(await client.finishEncode(appended.value)).toEqual({ ok: false, code: 'cancelled' }); client.close();
+        expect(await client.finishEncode(appended.value)).toEqual({ ok: false, code: 'interrupted' }); client.close();
     } finally { jest.useRealTimers(); }
 });
 
@@ -147,7 +157,7 @@ test('an in-flight append suspends idle expiry until native work settles', async
     } finally { jest.useRealTimers(); }
 });
 
-test.each(['cancelled', 'disk-full', 'write-failed'] as const)('%s append failure terminally fences the encode session', async code => {
+test.each(['cancelled', 'interrupted', 'disk-full', 'work-limit', 'write-failed'] as const)('%s append failure terminally fences the encode session', async code => {
     const { native } = nativeHarness(); jest.mocked(native.appendFrameBatch).mockResolvedValueOnce({ ok: false, code });
     const client = createEditorMediaClient(native); await client.setOwner('account-1'); const begun = await client.beginEncode('project-1', encode);
     if (!begun.ok) throw Error('begin failed');

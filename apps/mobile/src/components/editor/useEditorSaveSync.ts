@@ -21,6 +21,7 @@ type Options = {
     api: ApiClient; projectId: string; name: string;
     documentRef: Ref<ProjectDocument | null>; revisionRef: Ref<number>; dirtyRef: Ref<boolean>;
     baseline(head: DocumentHead): void; saved(doc: ProjectDocument): void; markDocument(doc: ProjectDocument, record?: boolean): DocumentCommitResult;
+    reconcileBackup?(base: ProjectDocument): DocumentCommitResult;
     mergeBackups(doc: ProjectDocument): ProjectDocument; problem: string | null; setProblem(message: string | null): void;
     onOwnerChange(): void; onCopy(id: string): void; clearDocument(): void; entryImport(): Promise<void>;
 };
@@ -46,12 +47,14 @@ export function useEditorSaveSync(options: Options) {
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
         // Edits stay on this device: account saving is off, or the choice could not be read.
         const phoneOnly = () => gate !== 'loading' && choice !== 'on';
+        let manualAttempt = 0, manualInFlight = false;
         let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
         const nothingKept = () => ({ identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' });
         let draftState = nothingKept(), draftWrites = 0;
         // Set when the draft on this device could not be read, so nobody knows yet whether it holds later edits.
         let draftUnread = false;
-        let saveRun: Promise<SaveOutcome> | null = null;
+        // paidEnded: the last reservation is gone, so nothing can be settled until the next paid action.
+        let saveRun: Promise<SaveOutcome> | null = null, paidCancel: Promise<boolean> | null = null, paidEnded = false;
         const timers: Partial<Record<'auto' | 'retry' | 'draft' | 'watch', ReturnType<typeof setTimeout>>> = {};
         const o = () => latest.current;
         const live = () => mounted && !stopped && owner === getCacheUser() && session.current();
@@ -116,7 +119,7 @@ export function useEditorSaveSync(options: Options) {
             if (!live() || sheet || replacing || restoreOp || gate !== 'open' || !current) return false;
             const merged = o().mergeBackups(current);
             if (documentIdentity(merged) === documentIdentity(current) || documentProblem(merged)) return false;
-            return o().markDocument(merged, false).status === 'accepted';
+            return (o().reconcileBackup?.(current) ?? o().markDocument(merged, false)).status === 'accepted';
         }
         async function fetchConflict(op: Operation) {
             if (!holds(op)) return;
@@ -138,7 +141,7 @@ export function useEditorSaveSync(options: Options) {
             if (current) {
                 const merged = o().mergeBackups(current);
                 if (documentIdentity(merged) !== identity()) {
-                    if (!documentProblem(merged)) { o().markDocument(merged, false); await flushDraft(); }
+                    if (!documentProblem(merged)) { (o().reconcileBackup?.(current) ?? o().markDocument(merged, false)); await flushDraft(); }
                 }
                 else if (o().dirtyRef.current) changed();
             }
@@ -194,11 +197,6 @@ export function useEditorSaveSync(options: Options) {
                     ? { committed: false, clean: false, revision: null, credits: null }
                     : runSave(expectedCredits));
             }
-            if (expectedCredits !== undefined && paidDelivery) {
-                return Promise.resolve(paidDelivery.expectedCredits === expectedCredits
-                    ? { committed: true, clean: !o().dirtyRef.current, revision: o().revisionRef.current, credits: expectedCredits }
-                    : { committed: false, clean: false, revision: null, credits: null });
-            }
             if (expectedCredits !== undefined && paidReconcile) {
                 const op = paidReconcile;
                 if (op.expectedCredits !== expectedCredits || !canRetry(locks(), op))
@@ -228,6 +226,7 @@ export function useEditorSaveSync(options: Options) {
                     }
                     finally {
                         if (saving === op) saving = null;
+                        if (manualInFlight) { manualAttempt++; manualInFlight = false; }
                         saveRun = null; watchGen++;
                         if (live()) notify();
                     }
@@ -319,6 +318,7 @@ export function useEditorSaveSync(options: Options) {
                     return { committed: false, clean: false, revision: null, credits: null };
                 } finally {
                     if (saving === op) saving = null;
+                    if (manualInFlight) { manualAttempt++; manualInFlight = false; }
                     saveRun = null; watchGen++;
                     if (live()) {
                         notify();
@@ -560,41 +560,87 @@ export function useEditorSaveSync(options: Options) {
                 { text: t('editor.leave'), style: 'destructive', onPress: () => resolve(live()) },
             ], { cancelable: true, onDismiss: () => resolve(false) }));
         }
+        const paidCode = (error: unknown) => error instanceof ApiError ? error.code.toLowerCase() : '';
+        function endPaid(op: Save) { if (paidDelivery === op) { paidDelivery = null; paidEnded = true; } }
+        // True when the reservation is gone. False when the server had already settled it: that is a finished export, not a refund.
+        async function cancelReservation(op: Save) {
+            try { await cancelManualEditorCommit(o().api, o().projectId, op.key); endPaid(op); return true; }
+            catch (error) {
+                if (!['already_committed', 'delivery_already_acknowledged'].includes(paidCode(error))) throw error;
+                endPaid(op); return false;
+            }
+        }
+        function cancelPaid(): Promise<boolean> {
+            if (!live()) return Promise.resolve(false);
+            if (paidCancel) return paidCancel;
+            if (!paidDelivery) return Promise.resolve(true);
+            const run = cancelReservation(paidDelivery).finally(() => { if (paidCancel === run) paidCancel = null; });
+            paidCancel = run; return run;
+        }
+        async function savePaid(credits: number): Promise<PaidSaveResult> {
+            // An earlier one can still be open, when its cancel is on its way or never got an answer. Close it first,
+            // so that each paid action has its own reservation and its own price.
+            if (paidDelivery || paidCancel) {
+                try { await cancelPaid(); }
+                catch (error) { failureCode = paidCode(error) || null; return { committed: false, revision: null, credits: null }; }
+            }
+            // Until this one is reserved, nothing is open to settle.
+            paidEnded = true;
+            const { committed, revision, credits: charged } = await runSave(credits);
+            if (committed) paidEnded = false;
+            return { committed, revision, credits: charged };
+        }
         return {
-            live, changed, loaded, beginImport, flushDraft, save: () => runSave().then(result => result.clean),
-            savePaid: (credits: number): Promise<PaidSaveResult> => runSave(credits).then(({ committed, revision, credits: charged }) => ({ committed, revision, credits: charged })),
+            live, changed, loaded, beginImport, flushDraft, get manualAttempt() { return manualAttempt; }, get savingManually() { return manualInFlight; },
+            save: () => {
+                const run = runSave();
+                if (saving && !manualInFlight) {
+                    manualInFlight = true;
+                    notify();
+                }
+                return run.then(result => result.clean);
+            },
+            savePaid, cancelPaid,
+            // The editor can detach before PATCH answers. Never resolve a late callback
+            // against a newer reservation, or treat an inactive session as proof of payment.
+            deliveryKey: () => paidDelivery?.key,
+            async finishExport(key: string) {
+                if (!owner || owner !== getCacheUser() || !session.current()) return null;
+                const revision = await finalizeManualEditorCommit(o().api, options.projectId, key);
+                if (revision !== null && paidDelivery?.key === key) paidDelivery = null;
+                return revision;
+            },
+            async returnExport(key: string) {
+                if (!owner || owner !== getCacheUser() || !session.current()) throw new Error('stale');
+                if (live() && paidDelivery?.key === key) return cancelPaid();
+                try { await cancelManualEditorCommit(o().api, options.projectId, key); return true; }
+                catch (error) {
+                    if (['already_committed', 'delivery_already_acknowledged'].includes(paidCode(error))) return false;
+                    throw error;
+                }
+            },
             beginPaidDelivery: async (): Promise<number | null> => {
                 const op = paidDelivery;
                 if (!live()) return null;
-                if (!op) return o().revisionRef.current;
+                if (!op) return paidEnded ? null : o().revisionRef.current;
                 try { return await beginManualEditorDelivery(o().api, o().projectId, op.key); }
                 catch (error) {
-                    if (error instanceof ApiError && ['commit_canceled', 'commit_not_found'].includes(error.code.toLowerCase()) && paidDelivery === op)
-                        paidDelivery = null;
+                    if (['commit_canceled', 'commit_not_found'].includes(paidCode(error))) endPaid(op);
                     throw error;
                 }
             },
             finalizePaid: async (): Promise<number | null> => {
                 const op = paidDelivery;
                 if (!live()) return null;
-                if (!op) return o().revisionRef.current;
+                if (!op) return paidEnded ? null : o().revisionRef.current;
                 try {
                     const revision = await finalizeManualEditorCommit(o().api, o().projectId, op.key);
                     if (paidDelivery === op) paidDelivery = null;
                     return revision;
                 } catch (error) {
-                    if (error instanceof ApiError && ['commit_canceled', 'commit_not_found'].includes(error.code.toLowerCase()) && paidDelivery === op)
-                        paidDelivery = null;
+                    if (['commit_canceled', 'commit_not_found'].includes(paidCode(error))) endPaid(op);
                     throw error;
                 }
-            },
-            cancelPaid: async (): Promise<boolean> => {
-                const op = paidDelivery;
-                if (!live()) return false;
-                if (!op) return true;
-                await cancelManualEditorCommit(o().api, o().projectId, op.key);
-                if (paidDelivery === op) paidDelivery = null;
-                return true;
             },
             quotePaid: async () => {
                 const on = await syncOn();
@@ -622,6 +668,7 @@ export function useEditorSaveSync(options: Options) {
             get saveStatus() {
                 return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : !knownSaved() ? '' : phoneOnly() ? t('editorSave.onPhone') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
+            get saveError() { return failure === null ? null : t(editorErrorKey(failure)); },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {
                 mounted = true; stopped = false;
@@ -639,7 +686,10 @@ export function useEditorSaveSync(options: Options) {
         };
     });
     useEffect(() => sync.attach(), [sync]);
-    useAnnouncement(sync.saveStatus);
+    // Keep the error announcement in the session so opening Review cannot repeat it.
+    useAnnouncement(sync.savingManually ? t('editor.saving') : sync.saveError ?? sync.saveStatus, {
+        everywhere: !!sync.saveError, eventKey: sync.saveError ? sync.manualAttempt : undefined,
+    });
     return sync;
 }
 export type EditorSaveSync = ReturnType<typeof useEditorSaveSync>;

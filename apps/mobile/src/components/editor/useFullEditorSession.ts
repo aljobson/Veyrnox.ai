@@ -7,7 +7,7 @@ import { isAccountChanged } from '../../auth/sessionTask';
 import { useEditorSaveSync, type EditorSaveSync } from './useEditorSaveSync';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from 'react';
 
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -28,15 +28,17 @@ type Ripple = 'none' | 'lane' | 'all';
 const EDITOR_LOAD_TIMEOUT_MS = 15000;
 
 export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = () => {}, onCopy = () => {} }: { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; onOwnerChange?: () => void; onCopy?: (id: string) => void }) {
-    const { api, beginSessionTask } = useAuth();
+    const { api, beginSessionTask, generation } = useAuth();
     const router = useRouter();
     const mounted = useRef(true);
     const documentRef = useRef<ProjectDocument | null>(null);
     const revisionRef = useRef(0);
     // Local monotonic freshness, independent of save revisions and timeline.seq.
+    const backupCount = useRef(0);
     const editRevisionRef = useRef(0);
     const dirtyRef = useRef(false);
     const syncRef = useRef<EditorSaveSync | null>(null);
+    const lastEntry = useRef<{ token: symbol; revision: number; base: ProjectDocument } | null>(null);
     const pastRef = useRef<ProjectDocument[]>([]);
     const futureRef = useRef<ProjectDocument[]>([]);
     const baselineSnapshots = useRef(new WeakSet<ProjectDocument>());
@@ -56,9 +58,76 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const [privacyNotice, setPrivacyNotice] = useState(false);
     const [history, setHistory] = useState({ canUndo: false, canRedo: false });
     const [frameStore] = useState(createFrameStore);
-    const setFrame = frameStore.set;
-    const [playing, setPlaying] = useState(false);
+    const pendingTextSourcesRef = useRef(new Set<string>());
+    const playingRef = useRef(false);
+    const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const playbackGenRef = useRef(0);
+    const playbackConfigRef = useRef({ total: 0, periodMs: 33 });
+    const [playing, setPlayingRaw] = useState(false);
+    const cancelPlaybackTimer = useCallback(() => {
+        playbackGenRef.current += 1;
+        if (playbackTimerRef.current !== null) {
+            clearTimeout(playbackTimerRef.current);
+            playbackTimerRef.current = null;
+        }
+    }, []);
+    const setPlaying = useCallback((next: SetStateAction<boolean>) => {
+        setPlayingRaw(prev => {
+            const resolved = typeof next === 'function' ? next(prev) : next;
+            playingRef.current = resolved;
+            if (!resolved) cancelPlaybackTimer();
+            return resolved;
+        });
+    }, [cancelPlaybackTimer]);
+    const scheduleNextTick = useCallback(() => {
+        cancelPlaybackTimer();
+        const { total, periodMs } = playbackConfigRef.current;
+        if (!playingRef.current || total <= 0 || pendingTextSourcesRef.current.size > 0) return;
+        const gen = playbackGenRef.current;
+        playbackTimerRef.current = setTimeout(() => {
+            if (gen !== playbackGenRef.current || !playingRef.current || pendingTextSourcesRef.current.size > 0) return;
+            playbackTimerRef.current = null;
+            const current = frameStore.get();
+            const { total: latestTotal } = playbackConfigRef.current;
+            if (current >= latestTotal - 1) {
+                playingRef.current = false;
+                setPlayingRaw(false);
+                frameStore.set(0);
+                return;
+            }
+            frameStore.set(current + 1);
+            if (gen === playbackGenRef.current && playingRef.current && pendingTextSourcesRef.current.size === 0) {
+                scheduleNextTick();
+            }
+        }, periodMs);
+    }, [cancelPlaybackTimer, frameStore]);
+    const setFrame = useCallback((next: number) => {
+        frameStore.set(next);
+        if (playingRef.current) {
+            if (pendingTextSourcesRef.current.size > 0) cancelPlaybackTimer();
+            else scheduleNextTick();
+        }
+    }, [frameStore, cancelPlaybackTimer, scheduleNextTick]);
+    const setTextPending = useCallback((pending: boolean, source = 'default') => {
+        const sources = pendingTextSourcesRef.current;
+        const wasPending = sources.size > 0;
+        if (pending) {
+            sources.add(source);
+            cancelPlaybackTimer();
+            return;
+        }
+        if (!sources.delete(source)) return;
+        if (wasPending && sources.size === 0 && playingRef.current) {
+            scheduleNextTick();
+        }
+    }, [cancelPlaybackTimer, scheduleNextTick]);
+    const pauseForTextTimeout = useCallback(() => {
+        playingRef.current = false;
+        cancelPlaybackTimer();
+        setPlayingRaw(false);
+    }, [cancelPlaybackTimer]);
     const [projectAssets, setProjectAssets] = useState<Media[]>([]);
+    const [replacements, setReplacements] = useState<Record<string, number>>({});
     const [localMediaUris, setLocalMediaUris] = useState<Record<string, string>>({});
     const [libraryKind, setLibraryKind] = useState<SlotKind | null>(null);
     const initialImport = useRef(false);
@@ -95,7 +164,9 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         if (record && documentRef.current) {
             // A failing base is allowed only when derived from an already-invalid live document.
             if (historyBase && historyProblem) baselineSnapshots.current.add(historyBase);
-            pastRef.current.push(historyBase ?? documentRef.current);
+            const base = historyBase ?? documentRef.current;
+            pastRef.current.push(base);
+            lastEntry.current = { token: Symbol(), revision: editRevisionRef.current + 1, base };
             if (pastRef.current.length > 30) pastRef.current.shift();
             futureRef.current = [];
             setHistory({ canUndo: true, canRedo: false });
@@ -109,6 +180,19 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         setProblem(null);
         return { status: 'accepted' };
     }, [mergeBackups]);
+    // Only the save coordinator may carry a still-current handle over its own metadata merge.
+    const reconcileBackup = useCallback((base: ProjectDocument) => {
+        if (documentRef.current !== base) return { status: 'not-live' } as const;
+        const entry = lastEntry.current;
+        const current = entry && entry.revision === editRevisionRef.current && entry.base === pastRef.current.at(-1);
+        const before = editRevisionRef.current;
+        const result = commitDocument(mergeBackups(base), false);
+        if (result.status === 'accepted' && editRevisionRef.current === before + 1) backupCount.current++;
+        if (result.status === 'accepted' && current && entry.revision + 1 === editRevisionRef.current) {
+            entry.revision = editRevisionRef.current;
+        }
+        return result;
+    }, [commitDocument, mergeBackups]);
     const markDocument = useCallback((next: ProjectDocument, record = true, historyBase?: ProjectDocument) =>
         commitDocument(next, record, historyBase), [commitDocument]);
 
@@ -125,7 +209,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         void editorMedia.bumpProjectGeneration(projectId).catch(() => undefined);
         editRevisionRef.current++;
         documentRef.current = head.document; revisionRef.current = head.revision; dirtyRef.current = false;
-        pastRef.current = []; futureRef.current = [];
+        lastEntry.current = null; pastRef.current = []; futureRef.current = [];
         baselineSnapshots.current = new WeakSet([head.document]);
         setSelection(null); setSelections([]); setClipboard(null);
         setHistory({ canUndo: false, canRedo: false }); setDocument(head.document);
@@ -191,7 +275,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         } catch (error) { if (isAccountChanged(error)) syncRef.current?.accountChanged(); else if (token.valid()) setProblem(t('editorCore.lengthUnknown')); }
         finally { token.end(); }
     }, [api, jobId, cuts, markDocument]);
-    const sync = useEditorSaveSync({ api, projectId, name, documentRef, revisionRef, dirtyRef, baseline, saved, markDocument, mergeBackups, problem, setProblem, onOwnerChange, onCopy, entryImport,
+    const sync = useEditorSaveSync({ api, projectId, name, documentRef, revisionRef, dirtyRef, baseline, saved, markDocument, reconcileBackup, mergeBackups, problem, setProblem, onOwnerChange, onCopy, entryImport,
         clearDocument: () => { editRevisionRef.current++; documentRef.current = null; setDocument(null); setPlaying(false); },
     });
     syncRef.current = sync;
@@ -222,24 +306,36 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     }, [api, baseline, projectId, sync, attempt]);
     const retryLoad = useCallback(() => { setProblem(null); setAttempt(count => count + 1); }, []);
 
-    useEffect(() => {
-        if (!playing || playbackTotal <= 0) return;
-        const timer = setInterval(() => {
-            const current = frameStore.get();
-            if (current >= playbackTotal - 1) {
-                clearInterval(timer);
-                setPlaying(false);
-                frameStore.set(0);
-            } else frameStore.set(current + 1);
-        }, Math.max(16, Math.round(1000 / playbackTimeline.fps)));
-        return () => clearInterval(timer);
-    }, [playing, playbackTimeline.fps, playbackTotal, frameStore]);
+    useLayoutEffect(() => {
+        playbackConfigRef.current = { total: playbackTotal, periodMs: Math.max(16, Math.round(1000 / playbackTimeline.fps)) };
+        playingRef.current = playing;
+        if (!playing || playbackTotal <= 0) {
+            cancelPlaybackTimer();
+            return;
+        }
+        if (pendingTextSourcesRef.current.size === 0) scheduleNextTick();
+        else cancelPlaybackTimer();
+        return () => cancelPlaybackTimer();
+    }, [playing, playbackTimeline.fps, playbackTotal, cancelPlaybackTimer, scheduleNextTick]);
+
+    useEffect(() => () => {
+        playingRef.current = false;
+        pendingTextSourcesRef.current.clear();
+        cancelPlaybackTimer();
+    }, [projectId, cancelPlaybackTimer]);
 
     const acknowledgePrivacy = useCallback(() => {
         setPrivacyNotice(false);
         SecureStore.setItemAsync('veyrnox.editorPrivacyNotice.v1', 'seen').catch(() => {});
     }, []);
-    const travel = useCallback((direction: 'undo' | 'redo') => {
+    const undoToken = useCallback(() => {
+        const entry = lastEntry.current;
+        return entry && mounted.current && entry.revision === editRevisionRef.current &&
+            entry.base === pastRef.current.at(-1) && documentRef.current?.project_id === projectId
+            ? entry.token : null;
+    }, [projectId]);
+    const travel = useCallback((direction: 'undo' | 'redo', expected?: symbol) => {
+        if (expected && (direction !== 'undo' || undoToken() !== expected || syncRef.current?.replacing)) return;
         const source = direction === 'undo' ? pastRef.current : futureRef.current;
         const destination = direction === 'undo' ? futureRef.current : pastRef.current;
         const next = source.at(-1), current = documentRef.current;
@@ -249,7 +345,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         setSelection(null);
         setSelections([]);
         setHistory({ canUndo: pastRef.current.length > 0, canRedo: futureRef.current.length > 0 });
-    }, [commitDocument]);
+    }, [commitDocument, undoToken]);
 
     const preparePicked = async (asset: { uri: string; mimeType?: string | null; duration?: number | null }, mediaId: string, kind: string,
         policy: boolean | { requireCopy?: boolean; backup?: boolean; expectedSha256?: string; expectedKind?: 'image' | 'video' | 'audio';
@@ -266,6 +362,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
                 : await editorDeviceMedia.copy(projectId, mediaId, asset.uri, asset.mimeType || '', seconds);
             if (!token.valid()) { if (file) await editorDeviceMedia.remove(projectId, mediaId); return null; }
             if (options.requireCopy && !file) return null;
+            setReplacements(old => ({ ...old, [mediaId]: (old[mediaId] ?? 0) + 1 }));
             setLocalMediaUris(current => ({ ...current, [mediaId]: file?.file || asset.uri }));
             if (file && options.backup !== false) void editorDeviceMedia.backup(api, projectId, mediaId, file).then(source => {
                 if (source && sync.live() && task.current()) applyBackup(mediaId, source);
@@ -279,5 +376,5 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         return documentRef.current;
     };
 
-    return { getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
+    return { generation, replacements, undoToken, getEditRevision: (excludeBackups = false) => editRevisionRef.current - (excludeBackups ? backupCount.current : 0), beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, setTextPending, pauseForTextTimeout, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
 }

@@ -350,7 +350,7 @@ test('returned Lyricist proposal requires review, resets rights, and never quote
     stageMusicLyricProposal(token, 'thread-one', 'assistant-one', `${MUSIC_LYRIC_BEGIN}\nNew words\n${MUSIC_LYRIC_END}`);
     mockApi.request.mockClear(); mockParams = { lyricHandoff: token };
     await act(async () => root.render(<MusicCreate />));
-    expect(button(t('music.lyricAssistant.apply'))).toBeUndefined(); await click(t('music.lyricAssistant.reviewInMusic')); 
+    expect(button(t('music.lyricAssistant.apply'))).toBeUndefined(); await click(t('music.lyricAssistant.reviewInMusic'));
     expect(button(t('music.lyricAssistant.apply'))).toBeDefined();
     expect(flow.snapshot().input.lyrics).toBe('Old words');
     await click(t('music.lyricAssistant.apply'));
@@ -390,7 +390,7 @@ test('a returned proposal is withdrawn if the active lyric limit shrinks before 
     selectMusicLyricPersona(token, 'p'); bindMusicLyricThread(token, 'p', 't');
     stageMusicLyricProposal(token, 't', 'a', `${MUSIC_LYRIC_BEGIN}\nLong proposal\n${MUSIC_LYRIC_END}`);
     mockParams = { lyricHandoff: token }; await act(async () => root.render(<MusicCreate />));
-    expect(button(t('music.lyricAssistant.apply'))).toBeUndefined(); await click(t('music.lyricAssistant.reviewInMusic')); 
+    expect(button(t('music.lyricAssistant.apply'))).toBeUndefined(); await click(t('music.lyricAssistant.reviewInMusic'));
     expect(button(t('music.lyricAssistant.apply'))).toBeDefined();
     const smaller = { ...entitlements, custom_drafts: { ...entitlements.custom_drafts, lyrics_max: 3 } };
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? smaller : baseResponse(path, init));

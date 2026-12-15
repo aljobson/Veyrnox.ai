@@ -444,6 +444,18 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "Conservé",
+    "ratio": 2
+  },
+  {
+    "id": "bestCut.undoEdit",
+    "english": "Undo AI edit",
+    "translation": "Annuler le montage IA",
+    "ratio": 1.75
+  },
+  {
     "id": "bestCut.tapUndo",
     "english": "Tap Undo to go back.",
     "translation": "Touchez Annuler pour revenir en arrière.",
@@ -5464,6 +5476,12 @@
     "english": "Apply",
     "translation": "Appliquer",
     "ratio": 1.8
+  },
+  {
+    "id": "editorAi.draftLabel",
+    "english": "Local draft only",
+    "translation": "Brouillon local uniquement",
+    "ratio": 1.63
   },
   {
     "id": "editorAi.subscription",

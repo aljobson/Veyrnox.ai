@@ -59,7 +59,7 @@ export const styles = StyleSheet.create({
     safeFrame: { position: 'absolute', inset: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.16)' },
     platformSafeArea: { position: 'absolute', borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.88)', backgroundColor: 'transparent' },
     // A small corner note: the preview itself must stay visible behind it.
-    previewApproximateBadge: { position: 'absolute', bottom: 8, start: 8, maxWidth: '60%', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999,
+    previewApproximateBadge: { position: 'absolute', top: 8, start: 8, maxWidth: '90%', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999,
         backgroundColor: 'rgba(0,0,0,0.55)' },
     previewMark: { color: '#3ee6c4', fontFamily: fonts.displayHeavy, fontSize: 52, opacity: 0.18 }, previewLabel: { color: '#b9b9c0', fontSize: 12, fontWeight: '600' },
     previewCaption: { position: 'absolute', bottom: 17, maxWidth: '84%', color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'center', textShadowColor: '#000', textShadowRadius: 5 },

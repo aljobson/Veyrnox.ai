@@ -59,7 +59,7 @@ final class EditorMediaPaths {
       try JSONSerialization.data(withJSONObject: value)
         .write(to: folder.appendingPathComponent(marker), options: .atomic)
       return (id, folder)
-    } catch { try? fm.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    } catch { try? fm.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
   }
   func release(_ account: String, project: String, artifactId: String) throws {
     let identity = try EditorMediaIdentity(account, project, "release", "release")
@@ -157,19 +157,19 @@ final class EditorMediaPaths {
         if used + Int64(expected) <= Int64(Self.quota) { break }
       }
     }
-    let available = (try? cacheRoot.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+    try Self.checkRoom(used: used + Int64(expected), available: availableBytes(), needed: Int64(expected + 16 * 1024 * 1024))
+  }
+  /// The phone comes first: only a full phone asks the person to free space. Our own limit has its own code.
+  static func checkRoom(used: Int64, available: Int64, needed: Int64) throws {
+    guard available >= needed else { throw EditorMediaFailure.result(.diskFull) }
+    guard used <= Int64(quota) else { throw EditorMediaFailure.result(.workLimit) }
+  }
+  private func availableBytes() -> Int64 {
+    (try? cacheRoot.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
       .volumeAvailableCapacityForImportantUsage) ?? Int64.max
-    guard used + Int64(expected) <= Int64(Self.quota), available >= Int64(expected + 16 * 1024 * 1024) else {
-      throw EditorMediaFailure.result(.diskFull)
-    }
   }
   func ensureHardQuota() throws {
-    let used = cacheBytes()
-    let available = (try? cacheRoot.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-      .volumeAvailableCapacityForImportantUsage) ?? Int64.max
-    guard used <= Int64(Self.quota), available >= Int64(16 * 1024 * 1024) else {
-      throw EditorMediaFailure.result(.diskFull)
-    }
+    try Self.checkRoom(used: cacheBytes(), available: availableBytes(), needed: 16 * 1024 * 1024)
   }
   func markComplete(_ folder: URL, bytes: Int, limit: Int, kind: String,
                     projectGeneration: Int) throws {
@@ -181,7 +181,7 @@ final class EditorMediaPaths {
         "processGeneration": processGeneration, "projectGeneration": projectGeneration, "kind": kind]
       try JSONSerialization.data(withJSONObject: record)
         .write(to: folder.appendingPathComponent("artifact.json"), options: .atomic)
-    } catch { try? fm.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    } catch { try? fm.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
   }
   private func contains(_ root: URL, _ child: URL) -> Bool {
     let prefix = root.path.hasSuffix("/") ? root.path : root.path + "/"

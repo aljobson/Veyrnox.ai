@@ -18,10 +18,10 @@ import * as convert from '../app/veyrnox/_lib/uploadConvert.mjs';
 const read = path => (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const require = createRequire(import.meta.url);
 function load(path, imports = {}) {
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   const code = ts.transpileModule((path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path)), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  new Function('require', 'module', 'exports', code)(id => imports[id] ?? {}, module, module.exports);
-  return module.exports;
+  new Function('require', 'module', 'exports', code)(id => imports[id] ?? {}, loadedModule, loadedModule.exports);
+  return loadedModule.exports;
 }
 const records = ['fal-ai/minimax-h3-max-recast', 'crun:wan/2-2-animate-replace'].map(capabilityFor);
 const caps = records.map(publicCapabilities);

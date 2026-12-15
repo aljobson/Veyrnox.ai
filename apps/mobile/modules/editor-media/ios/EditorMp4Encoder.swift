@@ -4,6 +4,7 @@ import Foundation
 
 final class EditorMp4Encoder {
   let identity: EditorMediaIdentity, sessionId: String, artifactId: String, folder: URL
+  private let convertTimelineRGB: Bool
   private let paths: EditorMediaPaths, writer: AVAssetWriter, video: AVAssetWriterInput
   private let audio: AVAssetWriterInput?, audioData: Data?, audioFormat: CMAudioFormatDescription?
   private let audioArtifactId: String?, audioFolder: URL?
@@ -18,7 +19,8 @@ final class EditorMp4Encoder {
   private var audioFramesWritten: Int64 = 0, audioMarkedFinished = false
 
   init(identity: EditorMediaIdentity, projectGeneration: Int,
-       request: BeginEncodeRequest, paths: EditorMediaPaths) throws {
+       request: BeginEncodeRequest, paths: EditorMediaPaths, timelineSRGB: Bool = false) throws {
+    convertTimelineRGB = timelineSRGB && request.alpha != true
     let hasAudio = request.audioArtifactId != nil
     let audioBitRate = hasAudio ? request.audioBitRate ?? 192_000 : 0
     guard (100_000...50_000_000).contains(request.videoBitRate),
@@ -53,7 +55,7 @@ final class EditorMp4Encoder {
     partial = folder.appendingPathComponent(alpha ? "render.mov.partial" : "render.mp4.partial")
     output = folder.appendingPathComponent(alpha ? "render.mov" : "render.mp4")
     do { writer = try AVAssetWriter(outputURL: partial, fileType: alpha ? .mov : .mp4) }
-    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed) }
+    catch { try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.writing(error) }
     var compression: [String: Any] = [AVVideoAverageBitRateKey: request.videoBitRate,
       AVVideoExpectedSourceFrameRateKey: request.fps, AVVideoMaxKeyFrameIntervalKey: request.fps * 2]
     if !alpha && codec == "h264" { compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }
@@ -73,11 +75,12 @@ final class EditorMp4Encoder {
       kCVPixelBufferWidthKey as String: request.width, kCVPixelBufferHeightKey as String: request.height,
       kCVPixelBufferIOSurfacePropertiesKey as String: [:]])
     guard writer.canAdd(video), audio.map(writer.canAdd) ?? true else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.unsupportedCodec)
+      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.unsupportedCodec, "writer-input-refused")
     }
     writer.add(video); if let audio { writer.add(audio) }
     guard writer.startWriting() else {
-      try? FileManager.default.removeItem(at: folder); throw EditorMediaFailure.result(.writeFailed)
+      try? FileManager.default.removeItem(at: folder)
+      throw EditorMediaFailure.writing(writer.error, "writer-start-failed")
     }
     writer.startSession(atSourceTime: .zero)
   }
@@ -112,7 +115,7 @@ final class EditorMp4Encoder {
       try fill(buffer, rgba: data)
       let time = CMTime(value: frame.timestampUs, timescale: 1_000_000)
       guard adaptor.append(buffer, withPresentationTime: time) else {
-        throw EditorMediaFailure.result(.writeFailed, "video-append-failed")
+        throw EditorMediaFailure.writing(writer.error, "video-append-failed")
       }
       framesWritten += 1; lastTimestamp = frame.timestampUs; lastActivity = Date()
       // AVAssetWriter needs bounded look-ahead on the other track before it drains its video
@@ -153,14 +156,17 @@ final class EditorMp4Encoder {
     let deadline = Date().addingTimeInterval(90)
     while done.wait(timeout: .now() + 0.1) != .success {
       if cancelledExternally() { cancel(); throw EditorMediaFailure.result(.cancelled) }
-      if Date() >= deadline { cancel(); throw EditorMediaFailure.result(.writeFailed) }
+      if Date() >= deadline { cancel(); throw EditorMediaFailure.result(.writeFailed, "writer-finish-timeout") }
     }
-    guard writer.status == .completed else { cancel(); throw EditorMediaFailure.result(.writeFailed) }
+    guard writer.status == .completed else {
+      let failure = EditorMediaFailure.writing(writer.error, "writer-finish-failed")
+      cancel(); throw failure
+    }
     guard validBeforePublish(), !cancelledExternally() else {
       cancel(); throw EditorMediaFailure.result(.cancelled)
     }
     do { try FileManager.default.moveItem(at: partial, to: output) }
-    catch { cancel(); throw EditorMediaFailure.result(.writeFailed) }
+    catch { cancel(); throw EditorMediaFailure.writing(error) }
     let actualCodec: String
     do { actualCodec = try inspectVideoCodec() }
     catch { cancel(); throw error }
@@ -214,6 +220,16 @@ final class EditorMp4Encoder {
     throw EditorMediaFailure.result(.unsupportedCodec, "unexpected-video-codec")
   }
 
+  // The compositor supplies sRGB bytes. The writer consumes Rec.709 nonlinear
+  // RGB before the YCbCr matrix. Both use the same primaries and white point.
+  private static let transfer: [UInt8] = (0...255).map { code in
+    let v = Double(code) / 255
+    let light = v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+    let video = light < 0.018 ? 4.5 * light : 1.099 * pow(light, 0.45) - 0.099
+    return UInt8(clamping: Int((video * 255).rounded()))
+  }
+  private static let identityTable = (0...255).map { UInt8($0) }
+
   private func fill(_ pixel: CVPixelBuffer, rgba: Data) throws {
     CVPixelBufferLockBaseAddress(pixel, [])
     defer { CVPixelBufferUnlockBaseAddress(pixel, []) }
@@ -226,9 +242,17 @@ final class EditorMp4Encoder {
       var destinationBuffer = vImage_Buffer(data: base, height: vImagePixelCount(height),
         width: vImagePixelCount(width), rowBytes: destinationStride)
       let map: [UInt8] = [2, 1, 0, 3]
-      return map.withUnsafeBufferPointer {
+      let result = map.withUnsafeBufferPointer {
         vImagePermuteChannels_ARGB8888(&sourceBuffer, &destinationBuffer, $0.baseAddress!,
           vImage_Flags(kvImageNoFlags))
+      }
+      guard result == kvImageNoError, convertTimelineRGB else { return result }
+      var bgra = destinationBuffer
+      return Self.transfer.withUnsafeBufferPointer { table in
+        Self.identityTable.withUnsafeBufferPointer { alpha in
+          vImageTableLookUp_ARGB8888(&bgra, &destinationBuffer, table.baseAddress!, table.baseAddress!,
+            table.baseAddress!, alpha.baseAddress!, vImage_Flags(kvImageNoFlags))
+        }
       }
     }
     guard error == kvImageNoError else { throw EditorMediaFailure.result(.writeFailed) }
@@ -240,7 +264,7 @@ final class EditorMp4Encoder {
     while !input.isReadyForMoreMediaData {
       if cancelled || cancelledExternally() { throw EditorMediaFailure.result(.cancelled) }
       if writer.status == .failed || writer.status == .cancelled {
-        throw EditorMediaFailure.result(.writeFailed, "writer-failed-\(stage)")
+        throw EditorMediaFailure.writing(writer.error, "writer-failed-\(stage)")
       }
       if Date() >= deadline {
         throw EditorMediaFailure.result(.writeFailed, "\(stage)-backpressure-timeout")
@@ -315,9 +339,8 @@ final class EditorMp4Encoder {
       guard CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: block,
         formatDescription: format, sampleCount: sampleCount, sampleTimingEntryCount: 1,
         sampleTimingArray: &timing, sampleSizeEntryCount: 1, sampleSizeArray: &sampleSize,
-        sampleBufferOut: &sample) == noErr, let sample, audio.append(sample) else {
-        throw EditorMediaFailure.result(.writeFailed)
-      }
+        sampleBufferOut: &sample) == noErr, let sample else { throw EditorMediaFailure.result(.writeFailed) }
+      guard audio.append(sample) else { throw EditorMediaFailure.writing(writer.error, "audio-append-failed") }
       audioOffset += length; audioFramesWritten += Int64(sampleCount)
     }
     if audioFramesWritten == totalFrames {

@@ -56,3 +56,11 @@ test('rejects corrupt PCM and honours cancellation without retaining the spool',
     expect(dependencies.write).not.toHaveBeenCalled();
     expect(released).toEqual(['mixed-audio']);
 });
+
+test('a stop that nobody asked for is not called a cancel', async () => {
+    const dependencies: EditorAudioExportDependencies = {
+        prepareAudio: jest.fn(async () => ({ ok: false as const, code: 'cancelled' })), read: jest.fn(), write: jest.fn(), release: jest.fn(),
+    };
+    await expect(exportEditorWav({ timeline: webSequenceV3() }, dependencies)).resolves
+        .toEqual({ ok: false, code: 'native-media', nativeCode: 'interrupted', detail: { stage: 'sound', code: 'interrupted' } });
+});

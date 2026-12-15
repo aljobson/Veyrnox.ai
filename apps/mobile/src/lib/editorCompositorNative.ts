@@ -1,8 +1,10 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { EditorFrameError } from './editorExportFailure';
 import type { FrameDescriptor } from './editorMedia/protocol';
 import { CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorCompositorFrame } from './editorLocalExport';
 import { advancedAudioMixClips } from '../../../../app/veyrnox/_lib/editorAdvancedAudioContract.mjs';
 import { editorMedia } from './editorMedia';
+import { whenEditorWorkerIsFree } from './editorMedia/turns';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import type { EditorLocalExportDependencies } from './editorLocalExport';
 import { createAudioExportFileDependencies, type EditorAudioExportDependencies } from './editorAudioExport';
@@ -10,7 +12,7 @@ import { createAudioExportFileDependencies, type EditorAudioExportDependencies }
 type NativeCompositor = {
     capabilities(): Promise<Record<string, unknown>>;
     renderFrame(account: string, project: string, owner: string, token: string, planJSON: string,
-        sources: Readonly<Record<string, string>>, width: number, height: number, index: number, timestampUs: number): Promise<Record<string, unknown>>;
+        sources: Readonly<Record<string, string>>, request: { width: number; height: number; index: number; timestampUs: number }): Promise<Record<string, unknown>>;
     discardFrames(account: string, project: string, owner: string, token: string, uris: readonly string[]): void;
 };
 export type EditorCompositorSourceMap = Readonly<Record<string, string>>;
@@ -30,26 +32,29 @@ export function createNativeEditorCompositor(account: string, project: string, s
     native: NativeCompositor | null = loadNative()) {
     const owner = id('compositor');
     const render = async (frame: EditorCompositorFrame, signal: AbortSignal): Promise<FrameDescriptor> => {
-        if (!native) throw Error('module-missing');
+        if (!native) throw new EditorFrameError('module-missing');
         if (signal.aborted) throw Object.assign(Error('cancelled'), { name: 'AbortError' });
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(account) || !/^[A-Za-z0-9_-]{1,100}$/.test(project)
-            || Object.keys(sources).length > 48 || Object.entries(sources).some(([mediaId, uri]) => !mediaId || mediaId.length > 100 || !safeSource(uri))) throw Error('invalid-input');
+            || Object.keys(sources).length > 48 || Object.entries(sources).some(([mediaId, uri]) => !mediaId || mediaId.length > 100 || !safeSource(uri))) throw new EditorFrameError('invalid-input');
         const capability = await native.capabilities();
         const features = Array.isArray(capability.features) ? capability.features : null;
         if (capability.ok !== true || capability.platform !== 'ios' || capability.protocolVersion !== 2
             || !features || features.length !== CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.length
-            || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw Error('module-missing');
+            || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw new EditorFrameError('module-missing');
         const planJSON = JSON.stringify(frame.plan);
-        if (new TextEncoder().encode(planJSON).length > 256 * 1024) throw Error('invalid-input');
-        const token = id('frame'), raw = await native.renderFrame(account, project, owner, token, planJSON, sources,
-            frame.width, frame.height, frame.index, frame.timestampUs);
+        if (new TextEncoder().encode(planJSON).length > 256 * 1024) throw new EditorFrameError('invalid-input');
+        // The phone answers with a result. A rejected call means that it never reached our own code.
+        const raw = await native.renderFrame(account, project, owner, id('frame'), planJSON, sources,
+            { width: frame.width, height: frame.height, index: frame.index, timestampUs: frame.timestampUs }).catch(() => {
+            throw signal.aborted ? Object.assign(Error('cancelled'), { name: 'AbortError' }) : new EditorFrameError('native-call-refused');
+        });
         if (signal.aborted) {
             if (typeof raw.uri === 'string' && safeSource(raw.uri)) {
                 try { native.discardFrames(account, project, owner, id('late-discard'), [raw.uri]); } catch { /* Native sweep is the final guard. */ }
             }
             throw Object.assign(Error('cancelled'), { name: 'AbortError' });
         }
-        if (raw.ok !== true) throw Error(raw.code === 'invalid-input' ? 'unsupported-frame' : 'write-failed');
+        if (raw.ok !== true) throw new EditorFrameError(raw.code, raw.reason, raw.errorNumber);
         const descriptor = { version: raw.version, uri: raw.uri, index: raw.index, timestampUs: raw.timestampUs,
             byteLength: raw.byteLength, width: raw.width, height: raw.height, stride: raw.stride,
             pixelFormat: raw.pixelFormat, colorSpace: raw.colorSpace } as FrameDescriptor;
@@ -57,7 +62,7 @@ export function createNativeEditorCompositor(account: string, project: string, s
         if (descriptor.version !== 1 || descriptor.index !== frame.index || descriptor.timestampUs !== frame.timestampUs
             || descriptor.width !== frame.width || descriptor.height !== frame.height || descriptor.stride !== frame.width * 4
             || descriptor.byteLength !== frame.width * frame.height * 4 || descriptor.pixelFormat !== 'rgba8' || descriptor.colorSpace !== 'srgb'
-            || !safeSource(descriptor.uri) || !Number.isSafeInteger(descriptor.byteLength)) throw Error('write-failed');
+            || !safeSource(descriptor.uri) || !Number.isSafeInteger(descriptor.byteLength)) throw new EditorFrameError('write-failed', 'invalid-frame-descriptor');
         return descriptor;
     };
     render.discard = (frames: readonly FrameDescriptor[]) => {
@@ -73,20 +78,22 @@ export type NativeEditorCompositor = ReturnType<typeof createNativeEditorComposi
 export function createNativeEditorLocalExportDependencies(account: string, project: string, timeline: Timeline,
     sources: EditorCompositorSourceMap): EditorLocalExportDependencies {
     const compositor = createNativeEditorCompositor(account, project, sources);
+    let exporting: AbortSignal | undefined;
     return {
         renderFrame: compositor,
         discardFrames: compositor.discard,
         async prepareAudio(candidate, signal, progress) {
             if (candidate !== timeline) return { ok: false, code: 'invalid-input' };
+            exporting = signal;
             try {
                 await editorMedia.setOwner(account);
                 const clips = advancedAudioMixClips(timeline); progress(.05);
-                const mixed = await editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
-                    value => progress(value.value), signal);
+                const mixed = await whenEditorWorkerIsFree(() => editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
+                    value => progress(value.value), signal), signal);
                 return mixed.ok ? { ok: true, value: { artifactId: mixed.value.artifactId } } : mixed;
             } catch { return { ok: false, code: signal.aborted ? 'cancelled' : 'invalid-input' }; }
         },
-        begin: request => editorMedia.beginEncode(project, request),
+        begin: request => whenEditorWorkerIsFree(() => editorMedia.beginEncode(project, request), exporting),
         append: (session, frames) => editorMedia.appendFrameBatch(session, [...frames]),
         finish: session => editorMedia.finishEncode(session),
         cancel: session => editorMedia.cancel(session),
@@ -105,8 +112,8 @@ export function createNativeEditorAudioExportDependencies(account: string, proje
             try {
                 await editorMedia.setOwner(account);
                 const clips = advancedAudioMixClips(timeline); progress(.05);
-                return await editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
-                    value => progress(value.value), signal);
+                return await whenEditorWorkerIsFree(() => editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
+                    value => progress(value.value), signal), signal);
             } catch { return { ok: false, code: signal.aborted ? 'cancelled' : 'invalid-input' }; }
         },
         release: async artifactId => { await editorMedia.release(project, artifactId); },

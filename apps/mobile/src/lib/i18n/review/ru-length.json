@@ -240,6 +240,12 @@
     "ratio": 2.1
   },
   {
+    "id": "bestCut.kept",
+    "english": "Kept",
+    "translation": "Оставлено",
+    "ratio": 2.25
+  },
+  {
     "id": "bestCut.tapUndo",
     "english": "Tap Undo to go back.",
     "translation": "Нажмите «Отменить», чтобы вернуться.",

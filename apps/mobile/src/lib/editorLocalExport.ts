@@ -1,3 +1,4 @@
+import { editorExportFailureDetail, editorExportUnasked, type EditorExportFailureDetail, type EditorExportStage } from './editorExportFailure';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import { editorPreviewPlan, type EditorPreviewCapability, type EditorPreviewPlan } from './editorPreviewPlan';
 import {
@@ -39,12 +40,12 @@ export type EditorLocalExportProgress = {
 };
 
 export type EditorLocalExportFailure =
-    | { readonly ok: false; readonly code: 'cancelled' | 'invalid-timeline' | 'unsupported-frame' | 'write-failed'; readonly frame?: number; readonly capabilities?: readonly EditorPreviewCapability[] }
-    | { readonly ok: false; readonly code: 'native-media'; readonly nativeCode: string };
+    | { readonly ok: false; readonly code: 'cancelled' | 'invalid-timeline' | 'unsupported-frame' | 'write-failed'; readonly frame?: number; readonly capabilities?: readonly EditorPreviewCapability[]; readonly detail?: EditorExportFailureDetail }
+    | { readonly ok: false; readonly code: 'native-media'; readonly nativeCode: string; readonly detail: EditorExportFailureDetail };
 
 export type EditorLocalExportResult = { readonly ok: true; readonly artifact: Mp4Artifact } | EditorLocalExportFailure;
 
-type NativeResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: string };
+type NativeResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: string; readonly reason?: string; readonly errorNumber?: number };
 
 export type EditorLocalExportDependencies = {
     /** Render exactly this canonical plan and persist one tightly-packed RGBA8 frame in the S9 cache root. */
@@ -105,49 +106,69 @@ export async function exportEditorMp4(request: EditorLocalExportRequest, depende
     const controller = new AbortController();
     const abort = () => controller.abort();
     request.signal?.addEventListener('abort', abort, { once: true });
-    let session: EncodeSession | null = null, audioArtifactId: string | null = null;
+    let session: EncodeSession | null = null, audioArtifactId: string | null = null, step: EditorExportStage = 'sound';
     const emit = (stage: EditorLocalExportProgress['stage'], value: number, frame = 0) => request.onProgress?.({ stage, value, frame, frames });
+    const stopped = (stage: EditorExportStage, failure: { readonly code: string; readonly reason?: string; readonly errorNumber?: number }, frame?: number): EditorLocalExportResult => {
+        if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
+        const shown = editorExportUnasked(failure);
+        return { ok: false, code: 'native-media', nativeCode: shown.code, detail: editorExportFailureDetail(stage, shown, frame) };
+    };
     try {
         emit('preparing', 0);
         const audio = await dependencies.prepareAudio(request.timeline, controller.signal, value => emit('preparing', Math.max(0, Math.min(.15, value * .15))));
-        if (!audio.ok) return audio.code === 'cancelled' ? { ok: false, code: 'cancelled' } : { ok: false, code: 'native-media', nativeCode: audio.code };
+        if (!audio.ok) return stopped('sound', audio);
         audioArtifactId = audio.value.artifactId;
         if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
+        step = 'start';
         const begun = await dependencies.begin({ width: request.width, height: request.height, fps,
             videoBitRate: request.videoBitRate, audioBitRate: request.audioBitRate ?? 192_000, audioArtifactId,
             ...(request.codec ? { codec: request.codec } : {}),
             ...(request.preserveAlpha ? { alpha: true } : {}) });
-        if (!begun.ok) return begun.code === 'cancelled' ? { ok: false, code: 'cancelled' } : { ok: false, code: 'native-media', nativeCode: begun.code };
+        if (!begun.ok) return stopped('start', begun);
         session = begun.value;
+        if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
         for (let start = 0; start < frames; start += EDITOR_LOCAL_EXPORT_LIMITS.maximumBatchFrames) {
             const batch: FrameDescriptor[] = [];
-            let appendedBatch = false;
+            let appendedBatch = false; step = 'picture';
             try { for (let index = start; index < Math.min(frames, start + EDITOR_LOCAL_EXPORT_LIMITS.maximumBatchFrames); index += 1) {
                 if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
                 const sourceFrame = editorLocalExportSourceFrame(request.timeline, index, fps);
                 const plan = editorPreviewPlan(request.timeline, sourceFrame, CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES,
                     { transparentBackground: request.transparentBackground });
                 if (!plan.capabilities.exact) return { ok: false, code: 'unsupported-frame', frame: index,
-                    capabilities: [...new Set(plan.capabilities.unsupported.map(value => value.capability))] };
+                    capabilities: [...new Set(plan.capabilities.unsupported.map(value => value.capability))],
+                    detail: editorExportFailureDetail('picture', { code: 'unsupported-frame' }, index) };
                 let descriptor: FrameDescriptor;
                 try { descriptor = await dependencies.renderFrame({ plan, index, timestampUs: frameTimestampUs(index, fps), width: request.width, height: request.height }, controller.signal); }
-                catch { return controller.signal.aborted ? { ok: false, code: 'cancelled' } : { ok: false, code: 'write-failed', frame: index }; }
+                catch (error) { return controller.signal.aborted ? { ok: false, code: 'cancelled' }
+                    : { ok: false, code: 'write-failed', frame: index, detail: editorExportFailureDetail('picture', error, index) }; }
                 batch.push(descriptor);
                 emit('compositing', .15 + .65 * ((index + 1) / frames), index + 1);
             }
+            if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
+            step = 'write';
             const appended = await dependencies.append(session, batch);
-            if (!appended.ok) return appended.code === 'cancelled' ? { ok: false, code: 'cancelled' } : { ok: false, code: 'native-media', nativeCode: appended.code };
+            if (!appended.ok) return stopped('write', appended, start);
             appendedBatch = true;
             session = appended.value;
             emit('encoding', .8 + .15 * (Math.min(frames, start + batch.length) / frames), Math.min(frames, start + batch.length));
             } finally { if (!appendedBatch && batch.length) dependencies.discardFrames(batch); }
         }
+        if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
         emit('finishing', .95, frames);
+        step = 'finish';
         const finished = await dependencies.finish(session, audioArtifactId);
-        if (!finished.ok) return finished.code === 'cancelled' ? { ok: false, code: 'cancelled' } : { ok: false, code: 'native-media', nativeCode: finished.code };
+        if (!finished.ok) return stopped('finish', finished);
         session = null;
+        // A Cancel counts until the file is handed over, so a file that was finished after it is removed.
+        if (controller.signal.aborted) {
+            await dependencies.release(finished.value.artifactId).catch(() => undefined);
+            return { ok: false, code: 'cancelled' };
+        }
         emit('finishing', 1, frames);
         return { ok: true, artifact: finished.value };
+    } catch (error) {
+        return controller.signal.aborted ? { ok: false, code: 'cancelled' } : { ok: false, code: 'write-failed', detail: editorExportFailureDetail(step, error) };
     } finally {
         request.signal?.removeEventListener('abort', abort);
         if (session) dependencies.cancel(session);
