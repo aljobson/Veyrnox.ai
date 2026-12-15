@@ -5,7 +5,9 @@ import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
 import { PreparedText } from '../src/components/editor/CaptionWords';
+import { PlaybackPreview } from '../src/components/editor/EditorPlayback';
 import { EditorTextOverlay } from '../src/components/editor/EditorTextOverlay';
+jest.mock('../src/components/editor/EditorMediaPreview', () => ({ EditorMediaPreview: () => null }));
 import { TextStyleCatalog } from '../src/components/editor/tools/TextStyleCatalog';
 import { AnimationPanel } from '../src/components/editor/tools/AnimationPanel';
 import { useTextActions, type TextActions } from '../src/components/editor/tools/useTextActions';
@@ -306,23 +308,35 @@ test('deferred cold one-frame cue holds playback until measured, then reveals at
     expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / natural);
 });
 
-test('missing deferred layout fails explicitly after timeout and releases playback hold', async () => {
+test('missing deferred layout fails explicitly after timeout, signals timeout before releasing hold, and ignores late timeout after unmount', async () => {
     jest.useFakeTimers();
     try {
         const timeline = webSequenceV3(), canvas = { width: 135, height: 240 };
         const item = { ...timeline.text[0], caption: false, text: 'Unmeasured', start: 6, len: 1, size: 6 };
         timeline.text = [item];
-        const onPending = jest.fn(), onUnavailable = jest.fn();
+        const order: string[] = [];
+        const onPending = jest.fn((v: boolean) => order.push(`pending:${v}`));
+        const onUnavailable = jest.fn((v: boolean) => order.push(`unavailable:${v}`));
+        const onTimeout = jest.fn(() => order.push('timeout'));
         await act(async () => root.render(<PreparedText timeline={timeline} canvas={canvas} frame={6}
-            onPendingChange={onPending} onUnavailableChange={onUnavailable}>
+            onPendingChange={onPending} onUnavailableChange={onUnavailable} onTimeout={onTimeout}>
             <EditorTextOverlay item={item} frame={6} canvas={canvas} />
         </PreparedText>));
         expect(onPending).toHaveBeenLastCalledWith(true);
         await act(async () => jest.advanceTimersByTimeAsync(1500));
-        expect(onPending).toHaveBeenLastCalledWith(false);
+        expect(onTimeout).toHaveBeenCalledTimes(1);
         expect(onUnavailable).toHaveBeenLastCalledWith(true);
+        expect(onPending).toHaveBeenLastCalledWith(false);
+        expect(order.indexOf('timeout')).toBeLessThan(order.indexOf('pending:false'));
         const row = root.container.queryAll(n => n.children.includes('Unmeasured') && typeof n.props.onLayout === 'function')[0];
         expect(StyleSheet.flatten(row.props.style).opacity).toBe(0);
+        // Unmounting row before timeout clears timer and never fires false unavailable later.
+        onUnavailable.mockClear(); onTimeout.mockClear();
+        await act(async () => root.render(<PreparedText timeline={timeline} canvas={canvas} frame={7}
+            onPendingChange={onPending} onUnavailableChange={onUnavailable} onTimeout={onTimeout}>{null}</PreparedText>));
+        await act(async () => jest.advanceTimersByTimeAsync(2000));
+        expect(onTimeout).not.toHaveBeenCalled();
+        expect(onUnavailable).not.toHaveBeenCalledWith(true);
     } finally { jest.useRealTimers(); }
 });
 
@@ -380,4 +394,114 @@ test.each(ACTIVE_LOCALES)('%s editorAi.noTitleSpace keeps {title} and omits misl
     const text = CATALOGS[locale]?.['editorAi.noTitleSpace'] ?? '';
     expect(text).toContain('{title}');
     expect(text).not.toMatch(/timing|Zeit|التوقيت|momento|调整时间|समय|moment|время|tempo|시간|時間/i);
+});
+
+test('PlaybackPreview prevents unmeasured fallback paint and holds playback before first positive canvas layout (QA-15-01)', async () => {
+    jest.useFakeTimers();
+    try {
+        const timeline = webSequenceV3(), store = createFrameStore(0);
+        const wide = 'W'.repeat(40);
+        timeline.text = [{ ...timeline.text[0], caption: false, text: wide, start: 0, len: 1, size: 6 }];
+        const onPending = jest.fn(), onTimeout = jest.fn();
+        await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={timeline}
+            api={{ request: jest.fn() }} playing localMediaUris={{}}
+            onTextPending={onPending} onTextTimeout={onTimeout} />));
+        // Before container onLayout (canvas 0x0): zero unmeasured full-opacity caption text and playback is held.
+        expect(root.container.queryAll(n => n.children.includes(wide))).toHaveLength(0);
+        expect(onPending).toHaveBeenLastCalledWith(true);
+        // Deliver positive container layout: pending stays true without dipping false while FittedLine measures.
+        const container = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        onPending.mockClear();
+        await act(async () => container.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+        expect(onPending).not.toHaveBeenCalledWith(false);
+        const row = () => root.container.queryAll(n => n.children.includes(wide) && typeof n.props.onLayout === 'function')[0];
+        expect(StyleSheet.flatten(row().props.style).opacity).toBe(0);
+        // Deliver row layout: reveals exact measured text and releases hold.
+        await act(async () => row().props.onLayout({ nativeEvent: { layout: { width: 300 } } }));
+        expect(onPending).toHaveBeenLastCalledWith(false);
+        expect(StyleSheet.flatten(row().props.style).opacity).not.toBe(0);
+        expect(StyleSheet.flatten(row().props.style).transform[0].scaleX).toBeCloseTo(135 * .92 / 300);
+        expect(onTimeout).not.toHaveBeenCalled();
+    } finally { jest.useRealTimers(); }
+});
+
+test('PlaybackPreview zero-size canvas times out explicitly with persistent failure, retry, and recovery (QA-15-01)', async () => {
+    jest.useFakeTimers();
+    try {
+        const timeline = webSequenceV3(), store = createFrameStore(0);
+        timeline.text = [{ ...timeline.text[0], caption: false, text: 'ZeroSizeCue', start: 0, len: 1, size: 6 }];
+        const onPending = jest.fn(), onTimeout = jest.fn();
+        await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={timeline}
+            api={{ request: jest.fn() }} playing localMediaUris={{}}
+            onTextPending={onPending} onTextTimeout={onTimeout} />));
+        expect(root.container.queryAll(n => n.children.includes('ZeroSizeCue'))).toHaveLength(0);
+        expect(onPending).toHaveBeenLastCalledWith(true);
+        await act(async () => jest.advanceTimersByTimeAsync(1500));
+        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(root.container.queryAll(n => n.children.includes(t('editor.previewunavailable')))).toHaveLength(1);
+        const retryBtn = root.container.queryAll(n => n.props.accessibilityLabel === t('editor.retryNow') && typeof n.props.onClick === 'function');
+        expect(retryBtn).toHaveLength(1);
+        // Tap Retry and then supply positive layout + line measurement -> recovers cleanly.
+        await act(async () => retryBtn[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(onPending).toHaveBeenLastCalledWith(true);
+        const container = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => container.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+        const row = root.container.queryAll(n => n.children.includes('ZeroSizeCue') && typeof n.props.onLayout === 'function')[0];
+        await act(async () => row.props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+        expect(onPending).toHaveBeenLastCalledWith(false);
+        expect(root.container.queryAll(n => n.children.includes(t('editor.previewunavailable')))).toHaveLength(0);
+        expect(StyleSheet.flatten(row.props.style).opacity).not.toBe(0);
+    } finally { jest.useRealTimers(); }
+});
+
+test('PreparedText bounds waits across mid-wait remounts, degraded consecutive failures, and abandoned seeks', async () => {
+    jest.useFakeTimers();
+    try {
+        const timeline = webSequenceV3();
+        timeline.text = [
+            { ...timeline.text[0], id: 'c1', caption: false, text: 'Cue1', start: 0, len: 1, size: 6 },
+            { ...timeline.text[0], id: 'c2', caption: false, text: 'Cue2', start: 5, len: 1, size: 6 },
+            { ...timeline.text[0], id: 'c3', caption: false, text: 'Cue3', start: 10, len: 1, size: 6 },
+            { ...timeline.text[0], id: 'c4', caption: false, text: 'Cue4', start: 15, len: 1, size: 6 },
+        ];
+        const onPending = jest.fn(), onUnavailable = jest.fn(), onTimeout = jest.fn();
+        const draw = (frame: number, canvas = { width: 135, height: 240 }) => act(async () => root.render(
+            <PreparedText timeline={timeline} canvas={canvas} frame={frame} warmAhead={false}
+                onPendingChange={onPending} onUnavailableChange={onUnavailable} onTimeout={onTimeout}>
+                {timeline.text.filter(i => i.start === frame).map(i => <EditorTextOverlay key={i.id} item={i} frame={frame} canvas={canvas} />)}
+            </PreparedText>));
+        // 1. Mid-wait rotations/remounts do NOT restart the 1500 ms episode deadline.
+        await draw(0, { width: 135, height: 240 });
+        await act(async () => jest.advanceTimersByTimeAsync(600));
+        await draw(0, { width: 288, height: 162 });
+        await act(async () => jest.advanceTimersByTimeAsync(600));
+        await draw(0, { width: 200, height: 200 });
+        expect(onTimeout).not.toHaveBeenCalled();
+        await act(async () => jest.advanceTimersByTimeAsync(300));
+        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(onUnavailable).toHaveBeenLastCalledWith(true);
+        // 2. Successive cold cue while degraded fails immediately (0 ms additional stall) until measurement recovers.
+        onTimeout.mockClear();
+        await draw(5, { width: 200, height: 200 });
+        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(onUnavailable).toHaveBeenLastCalledWith(true);
+        // Real layout callback restores healthy measurement mode and clears degraded state.
+        const cue2Row = root.container.queryAll(n => n.children.includes('Cue2') && typeof n.props.onLayout === 'function')[0];
+        await act(async () => cue2Row.props.onLayout({ nativeEvent: { layout: { width: 180 } } }));
+        expect(onUnavailable).toHaveBeenLastCalledWith(false);
+        // 3. Abandoned unmeasured waits accumulate against the 3000 ms cumulative budget across cues.
+        onTimeout.mockClear();
+        await draw(0, { width: 135, height: 240 });
+        await act(async () => jest.advanceTimersByTimeAsync(1000));
+        await draw(1, { width: 135, height: 240 }); // empty frame abandons Cue1 after 1000 ms
+        await draw(10, { width: 135, height: 240 });
+        await act(async () => jest.advanceTimersByTimeAsync(1000));
+        await draw(11, { width: 135, height: 240 }); // abandons Cue3 after 2000 ms cumulative
+        await draw(15, { width: 135, height: 240 });
+        await act(async () => jest.advanceTimersByTimeAsync(999));
+        expect(onTimeout).not.toHaveBeenCalled();
+        await act(async () => jest.advanceTimersByTimeAsync(1));
+        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(onUnavailable).toHaveBeenLastCalledWith(true);
+    } finally { jest.useRealTimers(); }
 });

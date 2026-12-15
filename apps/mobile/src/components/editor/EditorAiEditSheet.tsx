@@ -3,8 +3,8 @@ import { canMeasureTitle } from '../../lib/editorTitleMetrics';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { EDITOR_AI_EDIT_ENABLED } from '../../lib/editorFlag';
 import { subscribeCacheUser } from '../../lib/appCache';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { ApiError, type ApiClient } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
@@ -24,36 +24,82 @@ import { EditorTextOverlay } from './EditorTextOverlay';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 
-function TitlePositionDiagram({ tl, ratio, frame, fontReady }: { tl: Timeline; ratio: number; frame: number; fontReady?(family: string): boolean }) {
+type DiagramState = 'waiting' | 'ready' | 'unavailable';
+
+function TitlePositionDiagram({ id, tl, ratio, frame, fontReady, liveStatus, onStateChange }: {
+    id: string; tl: Timeline; ratio: number; frame: number; fontReady?(family: string): boolean;
+    liveStatus: boolean; onStateChange?(id: string, state: DiagramState): void;
+}) {
     const [canvas, setCanvas] = useState({ width: 0, height: 0 });
     const [pending, setPending] = useState(false);
     const [unavailable, setUnavailable] = useState(false);
-    return <View pointerEvents="none" accessibilityElementsHidden={!unavailable} importantForAccessibility={unavailable ? 'yes' : 'no-hide-descendants'}
-        onLayout={({ nativeEvent: { layout: { width, height } } }) => setCanvas({ width, height })}
-        style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
-            aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
-        {canvas.width > 0 && canvas.height > 0 && <PreparedText timeline={tl} canvas={canvas} frame={frame} fontReady={fontReady} warmAhead={false}
-            onPendingChange={setPending} onUnavailableChange={setUnavailable}>
-            <View style={[StyleSheet.absoluteFill, (pending || unavailable) && { opacity: 0 }]}>
-                {tl.tracks.filter(track => track.kind === 'text' && !track.hidden).map(track =>
-                    tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len)
-                        .map(item => <EditorTextOverlay canvas={canvas} key={item.id} item={item} frame={frame} fontReady={fontReady} />))}
-            </View>
-        </PreparedText>}
-        {unavailable && <View style={styles.unavailable}><Text style={styles.muted}>{t('editor.previewunavailable')}</Text></View>}
+    const [retryKey, setRetryKey] = useState(0);
+    const activeTexts = tl.tracks.filter(track => track.kind === 'text' && !track.hidden).flatMap(track =>
+        tl.text.filter(item => item.trackId === track.id && item.start <= frame && frame < item.start + item.len));
+    const hasCanvas = canvas.width > 0 && canvas.height > 0;
+    const waiting = activeTexts.length > 0 && !unavailable && (!hasCanvas || pending);
+    const state: DiagramState = unavailable ? 'unavailable' : waiting ? 'waiting' : 'ready';
+    const onStateRef = useRef(onStateChange);
+    onStateRef.current = onStateChange;
+    useLayoutEffect(() => {
+        onStateRef.current?.(id, state);
+    }, [id, state]);
+    return <View style={styles.diagramBlock}>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            onLayout={({ nativeEvent: { layout: { width, height } } }) => setCanvas({ width, height })}
+            style={{ alignSelf: 'center', width: '100%', maxWidth: 240 * ratio,
+                aspectRatio: ratio, backgroundColor: tl.background, overflow: 'hidden' }}>
+            <PreparedText timeline={tl} canvas={canvas} frame={frame} fontReady={fontReady} warmAhead={false}
+                requireCanvas={activeTexts.length > 0} retryKey={retryKey}
+                onPendingChange={setPending} onUnavailableChange={setUnavailable}>
+                {hasCanvas ? <View accessibilityElementsHidden={waiting || unavailable}
+                    importantForAccessibility={(waiting || unavailable) ? 'no-hide-descendants' : 'auto'}
+                    style={[StyleSheet.absoluteFill, (waiting || unavailable) && { opacity: 0 }]}>
+                    {activeTexts.map(item => <EditorTextOverlay canvas={canvas} key={item.id} item={item} frame={frame} fontReady={fontReady} />)}
+                </View> : null}
+            </PreparedText>
+            {waiting ? <View style={styles.unavailable}><ActivityIndicator color={colors.accent} /></View> : null}
+        </View>
+        {waiting ? <Text style={styles.text} accessibilityLiveRegion={Platform.OS === 'android' && liveStatus ? 'polite' : undefined}>{t('editor.loadingmediapreview')}</Text> : null}
+        {unavailable ? <View style={styles.diagramStatus}>
+            <Text style={styles.text} accessibilityLiveRegion={Platform.OS === 'android' && liveStatus ? 'polite' : undefined}>{t('editor.previewunavailable')}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editor.retryNow'))}
+                onPress={() => { setUnavailable(false); setRetryKey(count => count + 1); }}
+                style={[styles.button, touchTarget]}>
+                <Text style={styles.buttonText}>{t('editor.retryNow')}</Text>
+            </Pressable>
+        </View> : null}
     </View>;
 }
 
-export function TitlePositions({ plan, fontReady }: { plan: PlanResult; fontReady?(family: string): boolean }) {
+export function TitlePositions({ plan, fontReady, onWaitingChange }: {
+    plan: PlanResult; fontReady?(family: string): boolean; onWaitingChange?(waiting: boolean): void;
+}) {
     const tl = plan.next;
-    if (!tl || !plan.placements?.length) return null;
+    const placements = plan.placements ?? [];
+    const [states, setStates] = useState<Record<string, DiagramState>>({});
+    const handleState = useCallback((id: string, next: DiagramState) => {
+        setStates(prev => prev[id] === next ? prev : { ...prev, [id]: next });
+    }, []);
+    const activeStates = placements.map(({ id }) => states[id] ?? 'waiting');
+    const anyUnavailable = activeStates.some(value => value === 'unavailable');
+    const anyWaiting = activeStates.some(value => value === 'waiting');
+    useAnnouncement(placements.length ? (anyUnavailable ? t('editor.previewunavailable') : anyWaiting ? t('editor.loadingmediapreview') : null) : null, { onMount: true });
+    useLayoutEffect(() => {
+        onWaitingChange?.(placements.length > 0 && anyWaiting);
+    }, [placements.length, anyWaiting, onWaitingChange]);
+    if (!tl || !placements.length) return null;
     const mediaId = tl.video[0]?.mediaId;
     const source = mediaId ? tl.media[mediaId] : undefined;
     const ratio = canvasAspectRatio(plan.canvasAspect ?? tl.aspect, source?.width, source?.height) ?? 1;
-    return <>{plan.placements.map(({ id, frame, percent, title }) =>
+    const firstUnavailableIndex = activeStates.indexOf('unavailable');
+    const firstWaitingIndex = activeStates.indexOf('waiting');
+    return <>{placements.map(({ id, frame, percent, title }, index) =>
         <View key={id}>
             <Text style={styles.text}>{t('editorAi.titlePosition', { title, frame, percent })}</Text>
-            <TitlePositionDiagram tl={tl} ratio={ratio} frame={frame} fontReady={fontReady} />
+            <TitlePositionDiagram id={id} tl={tl} ratio={ratio} frame={frame} fontReady={fontReady}
+                liveStatus={activeStates[index] === 'unavailable' ? index === firstUnavailableIndex : index === firstWaitingIndex}
+                onStateChange={handleState} />
         </View>)}</>;
 }
 
@@ -80,6 +126,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
     const [message, setMessage] = useState('');
     const [refunded, setRefunded] = useState(false);
     const [preview, setPreview] = useState<PlanResult | null>(null);
+    const [diagramWaiting, setDiagramWaiting] = useState(false);
     const [skipped, setSkipped] = useState(0);
     const key = useRef<PendingSend | null>(null), captured = useRef<Snapshot | null>(null), busy = useRef(false), live = useRef(true);
     const titleWarning = (timeline: Timeline) => !hasTitleTrack(timeline) ? t('editorAi.titleTrack')
@@ -141,6 +188,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
             return;
         }
         setMessage(''); setRefunded(false);
+        setDiagramWaiting(Boolean(checked.placements?.length));
         setPreview(checked); setSkipped(result.skipped?.length ?? 0); setState('preview');
     };
     const failed = (error: unknown) => {
@@ -170,7 +218,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
         setPreview(plan); setState('preview');
     };
     const returnToDraft = (feedback = '') => {
-        setLocal(null); setPreview(null); setState('idle'); setMessage(feedback);
+        setLocal(null); setPreview(null); setDiagramWaiting(false); setState('idle'); setMessage(feedback);
         setRefresh(value => value + 1);
     };
     const send = async () => {
@@ -226,7 +274,7 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
     const commit = () => {
         const expected = local?.source ?? captured.current;
         // Recheck immediately before the editor's one history entry, including account and project.
-        if (!expected || !preview?.next) return;
+        if (diagramWaiting || !expected || !preview?.next) return;
         const current = snapshot();
         if (local && (!unchanged(expected,current) || local.target.kind !== selection?.kind ||
             local.target.id !== selection?.id || !editableClip(current.timeline,selection))) {
@@ -283,9 +331,9 @@ export function EditorAiEditSheet({ hidden = false, selection, api, quote: initi
                 <Text variant="title2" accessibilityRole="header" style={styles.heading}>{t('editorAi.preview')}</Text>
                 <Text style={styles.text}>{planSummary(preview!)}</Text>
                 {preview!.steps.map(step => <Text key={step.index} style={styles.text}>{step.destructive ? `${t('editorAi.destructive')} · ` : ''}{step.text}</Text>)}
-                <TitlePositions plan={preview!} fontReady={fontReady} />
+                <TitlePositions plan={preview!} fontReady={fontReady} onWaitingChange={setDiagramWaiting} />
                 <Text style={styles.muted}>{t('editorAi.skipped', { n: skipped })}</Text>
-                {button(t('editorAi.apply'), commit)}
+                {button(t('editorAi.apply'), commit, diagramWaiting)}
                 {button(t('editorAi.discard'), local ? () => returnToDraft() : () => onClose())}
             </>}
             {message === t('editorAi.stale') && !local && !!cost && <Text style={styles.text}>{cost}</Text>}
@@ -304,6 +352,8 @@ const styles = StyleSheet.create({
     button: { minHeight: 52, borderRadius: ds.radius.sm, padding: ds.space.md, alignItems: 'center', backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1 },
     buttonText: { color: colors.accent, ...text.bodyStrong }, disabled: { opacity: .45 },
     unavailable: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', padding: ds.space.sm },
+    diagramBlock: { gap: ds.space.sm },
+    diagramStatus: { gap: ds.space.sm },
 });
 
 // Availability is scoped to this editor session; no quoted price or result is persisted.

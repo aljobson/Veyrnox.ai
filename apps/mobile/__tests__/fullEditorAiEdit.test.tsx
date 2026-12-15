@@ -294,6 +294,9 @@ test('typing reuses the project snapshot and a changed canvas alone prevents App
     expect(visible(t('editorAi.titlePosition',{title:'Intro',frame:0,percent:85}))).toBe(true);
     const diagram=root.container.queryAll(n=>n.props.importantForAccessibility==='no-hide-descendants' && typeof n.props.onLayout==='function');
     expect(diagram.map(n=>StyleSheet.flatten(n.props.style)?.aspectRatio)).toContain(9/16);
+    await act(async()=>diagram[0].props.onLayout({nativeEvent:{layout:{width:135,height:240}}}));
+    const introRow=root.container.queryAll(n=>n.children.includes('Intro') && typeof n.props.onLayout==='function')[0];
+    await act(async()=>introRow.props.onLayout({nativeEvent:{layout:{width:120}}}));
     aspect='16:9';
     await press(t('editorAi.apply'));
     expect(apply).not.toHaveBeenCalled();
@@ -482,4 +485,205 @@ test('FullEditorScreen holds playback on a cold deferred one-frame cue until mea
     // Once measured and visible, the next frame tick advances past frame 6.
     await act(async () => jest.advanceTimersByTimeAsync(40));
     expect(mockSession.frameStore.get()).toBeGreaterThan(6);
+});
+
+test('FullEditorScreen gives newly measured frame a fresh full 33 ms dwell after 131 ms release (two rows, pause, replacement, final frame)', async () => {
+    const tlCue = timelineOf(seed());
+    const textTrackId = tlCue.tracks.find(track => track.kind === 'text')!.id;
+    tlCue.text = [
+        { id: 'c1', trackId: textTrackId, start: 6, len: 1, text: 'FirstRow\nSecondRow', x: .5, y: .85, size: 6 },
+        { id: 'c2', trackId: textTrackId, start: 359, len: 1, text: 'FinalCue', x: .5, y: .85, size: 6 },
+    ];
+    head.document.timeline = tlCue;
+    await render();
+    const previewHost = root.container.queryAll(n => typeof n.props.onLayout === 'function').find(n => {
+        const s = StyleSheet.flatten(n.props.style);
+        return s?.position === 'absolute' && s?.top === 0 && s?.left === 0 && s?.right === 0 && s?.bottom === 0;
+    })!;
+    await act(async () => previewHost.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    // 1. Two rows settling separately: row 1 at 80 ms, row 2 at 131 ms (1 ms before 132 ms 4th 33 ms tick).
+    await act(async () => { mockSession.setFrame(6); mockSession.setPlaying(true); });
+    await act(async () => jest.advanceTimersByTimeAsync(80));
+    const rows = () => root.container.queryAll(n => n.props.numberOfLines === 1 && typeof n.props.onLayout === 'function');
+    expect(rows()).toHaveLength(2);
+    await act(async () => rows()[0].props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+    // Row 2 is still unmeasured: frame 6 must remain held through 131 ms.
+    await act(async () => jest.advanceTimersByTimeAsync(51));
+    expect(mockSession.frameStore.get()).toBe(6);
+    // Final row settles at t = 131 ms: must dwell full 33 ms (stay on frame 6 through 163 ms, advance once to 7 at 164 ms).
+    await act(async () => rows()[1].props.onLayout({ nativeEvent: { layout: { width: 240 } } }));
+    await act(async () => jest.advanceTimersByTimeAsync(1)); // 132 ms (old tick phase)
+    expect(mockSession.frameStore.get()).toBe(6);
+    await act(async () => jest.advanceTimersByTimeAsync(31)); // 163 ms
+    expect(mockSession.frameStore.get()).toBe(6);
+    await act(async () => jest.advanceTimersByTimeAsync(1)); // 164 ms
+    expect(mockSession.frameStore.get()).toBe(7);
+    // 2. Manual Pause during hold: settling after pause must NOT advance frame.
+    await act(async () => { mockSession.setPlaying(false); mockSession.setFrame(359); mockSession.setPlaying(true); });
+    await act(async () => jest.advanceTimersByTimeAsync(90));
+    await act(async () => mockSession.setPlaying(false));
+    const finalRow = () => root.container.queryAll(n => n.children.includes('FinalCue') && typeof n.props.onLayout === 'function')[0];
+    await act(async () => finalRow().props.onLayout({ nativeEvent: { layout: { width: 220 } } }));
+    await act(async () => jest.advanceTimersByTimeAsync(100));
+    expect(mockSession.frameStore.get()).toBe(359);
+    expect(mockSession.playing).toBe(false);
+    // 3. Final frame (359) cold cue after rotation: dwells full 33 ms after release at 131 ms before resetting to 0 at 164 ms.
+    await act(async () => previewHost.props.onLayout({ nativeEvent: { layout: { width: 288, height: 162 } } }));
+    await act(async () => mockSession.setPlaying(true));
+    await act(async () => jest.advanceTimersByTimeAsync(131));
+    expect(mockSession.frameStore.get()).toBe(359);
+    expect(mockSession.playing).toBe(true);
+    await act(async () => finalRow().props.onLayout({ nativeEvent: { layout: { width: 260 } } }));
+    await act(async () => jest.advanceTimersByTimeAsync(32)); // 163 ms
+    expect(mockSession.frameStore.get()).toBe(359);
+    expect(mockSession.playing).toBe(true);
+    await act(async () => jest.advanceTimersByTimeAsync(1)); // 164 ms
+    expect(mockSession.frameStore.get()).toBe(0);
+    expect(mockSession.playing).toBe(false);
+});
+
+test('FullEditorScreen timeout stays paused on affected frame with persistent accessible failure, single announcement, and durable Retry (UAT-P15-01)', async () => {
+    const tlCue = timelineOf(seed());
+    const textTrackId = tlCue.tracks.find(track => track.kind === 'text')!.id;
+    tlCue.text = [{ id: 'c1', trackId: textTrackId, start: 6, len: 1, text: 'NeverMeasures', x: .5, y: .85, size: 6 }];
+    head.document.timeline = tlCue;
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await render();
+    const previewHost = root.container.queryAll(n => typeof n.props.onLayout === 'function').find(n => {
+        const s = StyleSheet.flatten(n.props.style);
+        return s?.position === 'absolute' && s?.top === 0 && s?.left === 0 && s?.right === 0 && s?.bottom === 0;
+    })!;
+    await act(async () => previewHost.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    await act(async () => { mockSession.setFrame(6); mockSession.setPlaying(true); });
+    announce.mockClear();
+    await act(async () => jest.advanceTimersByTimeAsync(1500));
+    // Must stay PAUSED on frame 6 (never advance past unseen cue or flash away after 33 ms).
+    expect(mockSession.playing).toBe(false);
+    expect(mockSession.frameStore.get()).toBe(6);
+    await act(async () => jest.advanceTimersByTimeAsync(500));
+    expect(mockSession.playing).toBe(false);
+    expect(mockSession.frameStore.get()).toBe(6);
+    expect(visible(t('editor.previewunavailable'))).toBe(true);
+    const unavailableAnnouncements = announce.mock.calls.filter(([msg]) => msg === t('editor.previewunavailable'));
+    expect(unavailableAnnouncements).toHaveLength(1);
+    // Durable Retry recovers cleanly when layout arrives.
+    await press(t('editor.retryNow'));
+    const row = root.container.queryAll(n => n.children.includes('NeverMeasures') && typeof n.props.onLayout === 'function')[0];
+    await act(async () => row.props.onLayout({ nativeEvent: { layout: { width: 260 } } }));
+    expect(visible(t('editor.previewunavailable'))).toBe(false);
+    expect(StyleSheet.flatten(row.props.style).opacity).not.toBe(0);
+});
+
+test('overlapping inline and fullscreen holds stay independent across hidden completion, replacement, and modal close (QA-15-02 / UAT-P15-02)', async () => {
+    const { PlaybackPreview } = require('../src/components/editor/EditorPlayback');
+    const tlCue = timelineOf(seed());
+    const textTrackId = tlCue.tracks.find(track => track.kind === 'text')!.id;
+    tlCue.text = [
+        { id: 'c1', trackId: textTrackId, start: 6, len: 1, text: 'OverlapCue', x: .5, y: .85, size: 6 },
+        { id: 'c2', trackId: textTrackId, start: 20, len: 1, text: 'ReplacedCue', x: .5, y: .85, size: 6 },
+    ];
+    head.document.timeline = tlCue;
+    await render();
+    const previewHost = root.container.queryAll(n => typeof n.props.onLayout === 'function').find(n => {
+        const s = StyleSheet.flatten(n.props.style);
+        return s?.position === 'absolute' && s?.top === 0 && s?.left === 0 && s?.right === 0 && s?.bottom === 0;
+    })!;
+    await act(async () => previewHost.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    await act(async () => { mockSession.setFrame(6); mockSession.setPlaying(true); });
+    // Mount a second active PlaybackPreview representing fullscreen sharing the same session clock.
+    const modalRoot = createRoot();
+    const fullscreenPending = (p: boolean) => (mockSession.setTextPending as (pending: boolean, source?: string) => void)(p, 'fullscreen');
+    try {
+        await act(async () => modalRoot.render(<PlaybackPreview frameStore={mockSession.frameStore} timeline={tlCue}
+            api={mockApi} playing localMediaUris={{}} surfaceActive onTextPending={fullscreenPending}
+            onTextTimeout={(mockSession as any).pauseForTextTimeout} />));
+        const modalHost = modalRoot.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => modalHost.props.onLayout({ nativeEvent: { layout: { width: 390, height: 693 } } }));
+        // Hidden inline finishes measuring first: fullscreen hold must keep frame 6 paused.
+        const inlineRow = root.container.queryAll(n => n.children.includes('OverlapCue') && typeof n.props.onLayout === 'function')[0];
+        await act(async () => inlineRow.props.onLayout({ nativeEvent: { layout: { width: 260 } } }));
+        await act(async () => jest.advanceTimersByTimeAsync(100));
+        expect(mockSession.frameStore.get()).toBe(6);
+        // Fullscreen finishes measuring: frame 6 gets a fresh 33 ms dwell before advancing.
+        const modalRow = modalRoot.container.queryAll(n => n.children.includes('OverlapCue') && typeof n.props.onLayout === 'function')[0];
+        await act(async () => modalRow.props.onLayout({ nativeEvent: { layout: { width: 400 } } }));
+        await act(async () => jest.advanceTimersByTimeAsync(32));
+        expect(mockSession.frameStore.get()).toBe(6);
+        await act(async () => jest.advanceTimersByTimeAsync(1));
+        expect(mockSession.frameStore.get()).toBe(7);
+        // Seek/replacement to cold frame 20 while both surfaces are mounted, then close (unmount) modal:
+        // modal cleanup must release ONLY 'fullscreen', keeping inline's hold on frame 20 intact!
+        await act(async () => mockSession.setFrame(20));
+        await act(async () => modalRoot.unmount());
+        await act(async () => jest.advanceTimersByTimeAsync(100));
+        expect(mockSession.frameStore.get()).toBe(20);
+        // Inline resolves frame 20 -> fresh 33 ms dwell -> advances to 21.
+        const replacedRow = root.container.queryAll(n => n.children.includes('ReplacedCue') && typeof n.props.onLayout === 'function')[0];
+        await act(async () => replacedRow.props.onLayout({ nativeEvent: { layout: { width: 260 } } }));
+        await act(async () => jest.advanceTimersByTimeAsync(32));
+        expect(mockSession.frameStore.get()).toBe(20);
+        await act(async () => jest.advanceTimersByTimeAsync(1));
+        expect(mockSession.frameStore.get()).toBe(21);
+    } finally {
+        try { await act(async () => modalRoot.unmount()); } catch {}
+    }
+});
+
+test('TitlePositionDiagram shows waiting state, blocks silent Apply during blank wait, hides invisible descendants on both platforms, announces once, and offers durable Retry + Undo (UAT-P15-03 / UAT-P15-04)', async () => {
+    const tlWithCaption = timelineOf(seed());
+    const textTrackId = tlWithCaption.tracks.find(track => track.kind === 'text')!.id;
+    tlWithCaption.text = [{ id: 't1', trackId: textTrackId, start: 0, len: 30, text: 'Existing caption', x: .5, y: .85, size: 6 }];
+    head.document.timeline = tlWithCaption;
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await render();
+    const previewHost = root.container.queryAll(n => typeof n.props.onLayout === 'function').find(n => {
+        const s = StyleSheet.flatten(n.props.style);
+        return s?.position === 'absolute' && s?.top === 0 && s?.left === 0 && s?.right === 0 && s?.bottom === 0;
+    })!;
+    await act(async () => previewHost.props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    const bgRow = root.container.queryAll(n => n.children.includes('Existing caption') && typeof n.props.onLayout === 'function')[0];
+    await act(async () => bgRow.props.onLayout({ nativeEvent: { layout: { width: 180 } } }));
+    const before = tl();
+    await open('ai');
+    mockRequest.mockResolvedValueOnce({ ...aiResult, plan: { commands: [{ op: 'addText', text: 'Intro', start: 0, len: 30 }] } });
+    announce.mockClear();
+    await press(sendLabel('ai'));
+    // During blank wait (before layout): waiting feedback visible, Apply disabled (no silent Apply during blank wait), Discard enabled.
+    expect(visible(t('editor.loadingmediapreview'))).toBe(true);
+    expect(nodes(t('editorAi.apply'))[0].props.accessibilityState.disabled).toBe(true);
+    expect(nodes(t('editorAi.discard'))[0].props.accessibilityState.disabled).toBe(false);
+    // Diagram artwork stays hidden from accessibility on both platforms in every state.
+    const diagram = () => root.container.queryAll(n => n.props.accessibilityElementsHidden === true
+        && n.props.importantForAccessibility === 'no-hide-descendants' && typeof n.props.onLayout === 'function'
+        && StyleSheet.flatten(n.props.style)?.overflow === 'hidden')[0];
+    expect(diagram()).toBeDefined();
+    await act(async () => diagram().props.onLayout({ nativeEvent: { layout: { width: 135, height: 240 } } }));
+    // Still waiting for FittedLine onLayout: Apply still disabled.
+    expect(nodes(t('editorAi.apply'))[0].props.accessibilityState.disabled).toBe(true);
+    // Timeout at 1500 ms: artwork stays hidden from accessibility on both platforms, single high-contrast status on sheet surface, durable Retry, Apply enabled for independent validated plan.
+    announce.mockClear();
+    await act(async () => jest.advanceTimersByTimeAsync(1500));
+    expect(diagram()).toBeDefined();
+    expect(diagram().props.accessibilityElementsHidden).toBe(true);
+    expect(diagram().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(visible(t('editor.previewunavailable'))).toBe(true);
+    const unavailableText = root.container.queryAll(n => n.children.includes(t('editor.previewunavailable')))[0];
+    expect(StyleSheet.flatten(unavailableText.props.style).color).toBe('#f2f2f3');
+    expect(announce.mock.calls.filter(([msg]) => msg === t('editor.previewunavailable'))).toHaveLength(1);
+    expect(nodes(t('editorAi.apply'))[0].props.accessibilityState.disabled).toBe(false);
+    // Tap durable Retry: returns to waiting (disables Apply again) until rows measure.
+    await press(t('editor.retryNow'));
+    expect(nodes(t('editorAi.apply'))[0].props.accessibilityState.disabled).toBe(true);
+    const rows = root.container.queryAll(n => n.props.numberOfLines === 1 && typeof n.props.onLayout === 'function');
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    await act(async () => rows.forEach(row => row.props.onLayout({ nativeEvent: { layout: { width: 200 } } })));
+    expect(visible(t('editor.previewunavailable'))).toBe(false);
+    expect(nodes(t('editorAi.apply'))[0].props.accessibilityState.disabled).toBe(false);
+    // Post-Apply one-step Undo and Redo restore exact timeline.
+    await press(t('editorAi.apply'));
+    expect(tl().text.some(item => item.text === 'Intro')).toBe(true);
+    await act(async () => mockSession.travel('undo'));
+    expect(tl()).toEqual(before);
+    await act(async () => mockSession.travel('redo'));
+    expect(tl().text.some(item => item.text === 'Intro')).toBe(true);
 });

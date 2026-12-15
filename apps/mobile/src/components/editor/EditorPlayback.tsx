@@ -1,11 +1,13 @@
 import { EditorMotionHandle, type MotionHandleProps } from './EditorMotionHandle';
-import { useCallback, useState, type ComponentProps } from 'react';
-import { StyleSheet, Text as NativeText, View } from 'react-native';
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { Platform, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
+import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { Text } from '../ui/Text';
 import { EditorMediaPreview } from './EditorMediaPreview';
 import { EditorNativePreviewSurface, type EditorNativePreviewDisplay } from './EditorNativePreviewSurface';
@@ -40,9 +42,10 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     return <EditorTimeline {...props} frame={frame} />;
 }
 export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true,
-    nativeIdentity, onTextPending }: Playback & {
+    nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string }; onTextPending?(pending: boolean): void;
+    staticPreview?: boolean; compositionFrame?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    surfaceActive?: boolean; onTextPending?(pending: boolean): void; onTextTimeout?(): void;
 }) {
     const frame = useEditorFrame(frameStore);
     const plan = editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES);
@@ -61,10 +64,49 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     const [canvas,setCanvas] = useState({width:0,height:0});
     const [textPending, setTextPending] = useState(false);
     const [textUnavailable, setTextUnavailable] = useState(false);
+    const [retryKey, setRetryKey] = useState(0);
+    const prevPlayingRef = useRef(playing);
+    const surfaceRef = useRef({ active: surfaceActive, pending: false, reportedPending: false, onTextPending, onTextTimeout });
+    surfaceRef.current.active = surfaceActive;
+    surfaceRef.current.onTextPending = onTextPending;
+    surfaceRef.current.onTextTimeout = onTextTimeout;
+    const syncReportedPending = useCallback((next: boolean) => {
+        const current = surfaceRef.current;
+        const desired = current.active && next;
+        if (desired !== current.reportedPending) {
+            current.reportedPending = desired;
+            current.onTextPending?.(desired);
+        }
+    }, []);
     const handleTextPending = useCallback((pending: boolean) => {
+        surfaceRef.current.pending = pending;
         setTextPending(pending);
-        onTextPending?.(pending);
-    }, [onTextPending]);
+        syncReportedPending(pending);
+    }, [syncReportedPending]);
+    const handleTextTimeout = useCallback(() => {
+        if (!surfaceRef.current.active) return;
+        surfaceRef.current.onTextTimeout?.();
+    }, []);
+    useLayoutEffect(() => {
+        syncReportedPending(surfaceRef.current.pending);
+    }, [surfaceActive, syncReportedPending]);
+    useLayoutEffect(() => {
+        const started = playing && !prevPlayingRef.current;
+        prevPlayingRef.current = playing;
+        if (started && surfaceActive && textUnavailable && !effectiveNative) {
+            surfaceRef.current.onTextTimeout?.();
+        }
+    }, [playing, surfaceActive, textUnavailable, effectiveNative]);
+    useLayoutEffect(() => () => {
+        surfaceRef.current.active = false;
+        if (surfaceRef.current.reportedPending) {
+            surfaceRef.current.reportedPending = false;
+            surfaceRef.current.onTextPending?.(false);
+        }
+    }, []);
+    const showUnavailable = textUnavailable && !effectiveNative;
+    const showWaiting = !showUnavailable && textPending && !effectiveNative && playing;
+    useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : null);
     const approximate = exactDisplay ? !exactDisplay.exact : !plan.capabilities.exact;
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
@@ -73,21 +115,46 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
             {active.map(({ clip, media }) => <EditorMediaPreview key={clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
-                fps={timeline.fps} playing={playing && !textPending} localUri={localMediaUris[media.id]} />)}
+                fps={timeline.fps} playing={playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />)}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}
             {staticPreview && nativeIdentity ? <EditorNativePreviewSurface enabled={!playing} account={nativeIdentity.account} project={nativeIdentity.project}
                 timeline={timeline} frame={frame} localMediaUris={localMediaUris} onDisplayed={onNativeDisplayed} /> : null}
             {compositionFrame ? <View style={styles.safeFrame} /> : null}
             {!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
-            <PreparedText timeline={timeline} frame={frame} canvas={canvas} fontReady={fontReady} onPendingChange={handleTextPending} onUnavailableChange={setTextUnavailable}>{!effectiveNative && plan.texts.map(({ item }) =>
+            <PreparedText timeline={timeline} frame={frame} canvas={canvas} fontReady={fontReady}
+                requireCanvas={!effectiveNative && plan.texts.length > 0} retryKey={retryKey}
+                onPendingChange={handleTextPending} onUnavailableChange={setTextUnavailable} onTimeout={handleTextTimeout}>{!effectiveNative && plan.texts.map(({ item }) =>
                 <EditorTextOverlay key={item.id} canvas={canvas} item={item} frame={frame} fontReady={fontReady} />)}</PreparedText>
         </View>
         {motionHandle ? <EditorMotionHandle timeline={timeline} {...motionHandle} /> : null}
-        {textUnavailable && !effectiveNative ? <View pointerEvents="none" style={styles.previewApproximateBadge}>
-            <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite">{t('editor.previewunavailable')}</Text>
-        </View> : approximate ? <View pointerEvents="none" style={styles.previewApproximateBadge}>
+        {showUnavailable ? <View key="unavailable" style={previewStyles.unavailableBar}>
+            <Text variant="footnote" tone="onMedia" style={previewStyles.statusText}
+                accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>{t('editor.previewunavailable')}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editor.retryNow'))}
+                onPress={() => { setTextUnavailable(false); setRetryKey(count => count + 1); }}
+                style={[previewStyles.retryButton, touchTarget]}>
+                <Text variant="footnote" tone="onMedia" style={previewStyles.retryLabel}>{t('editor.retryNow')}</Text>
+            </Pressable>
+        </View> : showWaiting ? <View key="waiting" pointerEvents="none" style={previewStyles.waitingBadge}>
+            <Text variant="footnote" tone="onMedia" style={previewStyles.statusText}>{t('editor.loadingmediapreview')}</Text>
+        </View> : approximate ? <View key="approximate" pointerEvents="none" style={styles.previewApproximateBadge}>
             <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite">{t('editor.previewApproximate')}</Text>
         </View> : null}
     </View>;
 }
+
+const previewStyles = StyleSheet.create({
+    unavailableBar: {
+        position: 'absolute', bottom: 8, start: 8, end: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10,
+        backgroundColor: 'rgba(12,12,14,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)',
+    },
+    waitingBadge: {
+        position: 'absolute', bottom: 8, start: 8, maxWidth: '75%', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999,
+        backgroundColor: 'rgba(12,12,14,0.88)',
+    },
+    statusText: { color: '#FFFFFF', flexShrink: 1 },
+    retryButton: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+    retryLabel: { color: '#FFFFFF', fontWeight: '700' },
+});

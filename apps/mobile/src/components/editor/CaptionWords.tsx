@@ -27,7 +27,8 @@ export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canv
         if (cursor < line.length) spans.push(line.slice(cursor));
         return spans;
     };
-    if (canvas && canvas.height > 0 && canvas.width > 0) {
+    if (canvas) {
+        if (!(canvas.height > 0 && canvas.width > 0)) return null;
         // captionPresentation and slice both index UTF-16, including each newline.
         let offset = 0;
         const lines = splitRows(presentation.text).map(line => {
@@ -68,76 +69,224 @@ function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle) {
 
 // Scoped to one preview. Warm upcoming starts, including word-only changes within a cue.
 type WidthStore = {
+    attempt: number;
     get(key: string): number | undefined;
     set(key: string, width: number, canvasKey: string): void;
-    hold?(token: string): () => void;
-    fail?(token: string): void;
+    hold?(token: string): (measured?: boolean) => void;
+    recordSuccess?(): void;
 };
 const LineWidths = createContext<WidthStore | null>(null);
-const DEFERRED_LAYOUT_TIMEOUT_MS = 1500;
+export const DEFERRED_LAYOUT_TIMEOUT_MS = 1500;
+export const CUMULATIVE_LAYOUT_WAIT_BUDGET_MS = 3000;
+const CANVAS_WAIT_TOKEN = '__canvas__';
 
-export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = true, onPendingChange, onUnavailableChange, children }: {
+export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = true, requireCanvas = false, retryKey = 0,
+    onPendingChange, onUnavailableChange, onTimeout, children }: {
     timeline: Timeline; canvas: Canvas; frame: number; fontReady?(family: string): boolean; warmAhead?: boolean;
-    onPendingChange?(pending: boolean): void; onUnavailableChange?(unavailable: boolean): void; children: React.ReactNode;
+    requireCanvas?: boolean; retryKey?: number;
+    onPendingChange?(pending: boolean): void; onUnavailableChange?(unavailable: boolean): void; onTimeout?(): void;
+    children: React.ReactNode;
 }) {
     const [cache] = useState(() => new Map<string, number>());
     const canvasKey = `${canvas.width}x${canvas.height}`;
     const activeCanvas = useRef(canvasKey);
+    const lastRetryKey = useRef(retryKey);
+    const callbacks = useRef({ onPendingChange, onUnavailableChange, onTimeout });
+    const pending = useRef(new Set<string>());
+    const failed = useRef(new Set<string>());
+    const episodeStartAt = useRef<number | null>(null);
+    const cumulativeWaitMs = useRef(0);
+    const degraded = useRef(false);
+    const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const waitGen = useRef(0);
+    const alive = useRef(true);
+    const reconciling = useRef(false);
+    const lastPending = useRef(false);
+    const lastUnavailable = useRef(false);
+
+    const clearWaitTimer = useCallback(() => {
+        waitGen.current += 1;
+        if (waitTimer.current !== null) {
+            clearTimeout(waitTimer.current);
+            waitTimer.current = null;
+        }
+    }, []);
+
     // Invalidate previous orientation measurements immediately on canvas size change.
     if (activeCanvas.current !== canvasKey) {
         activeCanvas.current = canvasKey;
         cache.clear();
     }
-    const callbacks = useRef({ onPendingChange, onUnavailableChange });
-    useLayoutEffect(() => { callbacks.current = { onPendingChange, onUnavailableChange }; });
-    const pending = useRef(new Set<string>());
-    const failed = useRef(new Set<string>());
-    const lastPending = useRef(false);
-    const lastUnavailable = useRef(false);
-    const notify = useCallback(() => {
+    if (lastRetryKey.current !== retryKey) {
+        lastRetryKey.current = retryKey;
+        cache.clear();
+        degraded.current = false;
+        cumulativeWaitMs.current = 0;
+        episodeStartAt.current = null;
+        pending.current.clear();
+        failed.current.clear();
+        clearWaitTimer();
+    }
+    reconciling.current = true;
+
+    const flush = useCallback(() => {
+        if (!alive.current) return;
         const nextPending = pending.current.size > 0;
         const nextUnavailable = failed.current.size > 0;
-        if (nextPending !== lastPending.current) {
-            lastPending.current = nextPending;
-            callbacks.current.onPendingChange?.(nextPending);
-        }
         if (nextUnavailable !== lastUnavailable.current) {
             lastUnavailable.current = nextUnavailable;
             callbacks.current.onUnavailableChange?.(nextUnavailable);
         }
+        if (nextPending !== lastPending.current) {
+            lastPending.current = nextPending;
+            callbacks.current.onPendingChange?.(nextPending);
+        }
     }, []);
-    useEffect(() => () => {
+
+    const expirePending = useCallback((elapsed: number) => {
+        if (!alive.current || pending.current.size === 0) return;
+        clearWaitTimer();
+        cumulativeWaitMs.current += Math.max(0, elapsed);
+        episodeStartAt.current = null;
+        degraded.current = true;
+        for (const token of pending.current) failed.current.add(token);
+        pending.current.clear();
+        // Announce unavailable and pause playback BEFORE releasing the pending hold.
+        if (!lastUnavailable.current) {
+            lastUnavailable.current = true;
+            callbacks.current.onUnavailableChange?.(true);
+        }
+        callbacks.current.onTimeout?.();
         if (lastPending.current) {
             lastPending.current = false;
             callbacks.current.onPendingChange?.(false);
         }
-        if (lastUnavailable.current) {
-            lastUnavailable.current = false;
-            callbacks.current.onUnavailableChange?.(false);
+    }, [clearWaitTimer]);
+
+    const scheduleDeadline = useCallback(() => {
+        if (!alive.current) return;
+        if (pending.current.size === 0) {
+            if (episodeStartAt.current !== null) {
+                cumulativeWaitMs.current += Math.max(0, Date.now() - episodeStartAt.current);
+                episodeStartAt.current = null;
+            }
+            clearWaitTimer();
+            return;
         }
-    }, []);
+        if (degraded.current) {
+            expirePending(0);
+            return;
+        }
+        const now = Date.now();
+        if (episodeStartAt.current === null) episodeStartAt.current = now;
+        const episodeElapsed = Math.max(0, now - episodeStartAt.current);
+        const remaining = Math.min(
+            DEFERRED_LAYOUT_TIMEOUT_MS - episodeElapsed,
+            CUMULATIVE_LAYOUT_WAIT_BUDGET_MS - (cumulativeWaitMs.current + episodeElapsed),
+        );
+        if (remaining <= 0) {
+            expirePending(episodeElapsed);
+            return;
+        }
+        if (waitTimer.current !== null) return;
+        const gen = waitGen.current;
+        waitTimer.current = setTimeout(() => {
+            if (!alive.current || gen !== waitGen.current) return;
+            waitTimer.current = null;
+            const elapsed = episodeStartAt.current !== null ? Math.max(0, Date.now() - episodeStartAt.current) : remaining;
+            expirePending(elapsed);
+        }, remaining);
+    }, [clearWaitTimer, expirePending]);
+
+    useLayoutEffect(() => {
+        callbacks.current = { onPendingChange, onUnavailableChange, onTimeout };
+    });
+
+    useLayoutEffect(() => {
+        reconciling.current = false;
+        const hasPositiveCanvas = canvas.width > 0 && canvas.height > 0;
+        const needCanvas = requireCanvas && !hasPositiveCanvas;
+        if (needCanvas) {
+            if (!pending.current.has(CANVAS_WAIT_TOKEN) && !failed.current.has(CANVAS_WAIT_TOKEN)) {
+                pending.current.add(CANVAS_WAIT_TOKEN);
+            }
+        } else {
+            const hadPendingCanvas = pending.current.delete(CANVAS_WAIT_TOKEN);
+            const hadFailedCanvas = failed.current.delete(CANVAS_WAIT_TOKEN);
+            if ((hadPendingCanvas || hadFailedCanvas) && hasPositiveCanvas) {
+                if (hadFailedCanvas) {
+                    degraded.current = false;
+                    cumulativeWaitMs.current = 0;
+                    episodeStartAt.current = null;
+                } else if (pending.current.size === 0) {
+                    degraded.current = false;
+                    cumulativeWaitMs.current = 0;
+                    episodeStartAt.current = null;
+                    clearWaitTimer();
+                }
+            }
+        }
+        scheduleDeadline();
+        flush();
+    });
+
+    useLayoutEffect(() => {
+        alive.current = true;
+        return () => {
+            alive.current = false;
+            reconciling.current = false;
+            clearWaitTimer();
+            pending.current.clear();
+            failed.current.clear();
+            if (lastPending.current) {
+                lastPending.current = false;
+                callbacks.current.onPendingChange?.(false);
+            }
+            if (lastUnavailable.current) {
+                lastUnavailable.current = false;
+                callbacks.current.onUnavailableChange?.(false);
+            }
+        };
+    }, [clearWaitTimer]);
+
     const store = useMemo<WidthStore>(() => ({
+        attempt: retryKey,
         get: (key: string) => cache.get(key),
         set: (key: string, width: number, forCanvas: string) => {
             if (activeCanvas.current !== forCanvas || !(width > 0 && Number.isFinite(width))) return;
             if (!cache.has(key) && cache.size >= 128) cache.delete(cache.keys().next().value!);
             cache.set(key, width);
         },
+        recordSuccess: () => {
+            degraded.current = false;
+            cumulativeWaitMs.current = 0;
+        },
         hold: (token: string) => {
+            if (!alive.current) return () => {};
             pending.current.add(token);
-            notify();
-            return () => {
+            failed.current.delete(token);
+            if (!reconciling.current) {
+                scheduleDeadline();
+                flush();
+            }
+            return (measured = false) => {
                 const hadPending = pending.current.delete(token);
                 const hadFailed = failed.current.delete(token);
-                if (hadPending || hadFailed) notify();
+                if (measured) {
+                    degraded.current = false;
+                    cumulativeWaitMs.current = 0;
+                    if (pending.current.size === 0) {
+                        episodeStartAt.current = null;
+                        clearWaitTimer();
+                    }
+                }
+                if ((hadPending || hadFailed) && !reconciling.current) {
+                    scheduleDeadline();
+                    flush();
+                }
             };
         },
-        fail: (token: string) => {
-            pending.current.delete(token);
-            failed.current.add(token);
-            notify();
-        },
-    }), [cache, notify]);
+    }), [cache, retryKey, clearWaitTimer, flush, scheduleDeadline]);
     const starts = useMemo(()=>{
         const byFrame = new Map<number,{item:TextClip;value:string}[]>();
         const hidden = new Set(timeline.tracks.filter(track=>track.hidden).map(track=>track.id));
@@ -187,6 +336,7 @@ function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }
     const token = useId();
     const text = useRef<ComponentRef<typeof Text>>(null);
     const mounted = useRef(true);
+    const measured = useRef(false);
     const [width, setWidth] = useState(() => store?.get(cacheKey) ?? 0);
     useLayoutEffect(() => {
         mounted.current = true;
@@ -196,18 +346,19 @@ function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }
         if (width > 0) return;
         const node = text.current;
         if (node && 'offsetWidth' in node) {
-            const measured = node.offsetWidth;
-            if (typeof measured === 'number' && Number.isFinite(measured) && measured > 0) {
+            const syncWidth = node.offsetWidth;
+            if (typeof syncWidth === 'number' && Number.isFinite(syncWidth) && syncWidth > 0) {
                 // offsetWidth is rounded to the nearest point.
-                setWidth(measured + .5);
+                measured.current = true;
+                store?.recordSuccess?.();
+                setWidth(syncWidth + .5);
                 return;
             }
         }
+        measured.current = false;
         const release = store?.hold?.(token);
-        const timer = store?.fail ? setTimeout(() => store.fail?.(token), DEFERRED_LAYOUT_TIMEOUT_MS) : undefined;
         return () => {
-            clearTimeout(timer);
-            release?.();
+            release?.(measured.current);
         };
     }, [width, store, token]);
     const align = style.textAlign === 'left' ? 0 : style.textAlign === 'right' ? 1 : .5;
@@ -220,6 +371,7 @@ function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }
         <Text ref={text} allowFontScaling={false} numberOfLines={1}
             onLayout={({nativeEvent:{layout:{width:next}}}) => {
                 if (!mounted.current || !(next > 0 && Number.isFinite(next))) return;
+                measured.current = true;
                 store?.set(cacheKey, next, canvasKey);
                 setWidth(next);
             }}

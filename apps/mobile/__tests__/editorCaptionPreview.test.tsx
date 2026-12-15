@@ -28,6 +28,10 @@ test.each(['highlight', 'karaoke', 'word'] as const)('playback routes %s timing 
     try {
         await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={timeline}
             api={{ request: jest.fn() }} playing={false} localMediaUris={{}} />));
+        const host = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 320, height: 300 } } }));
+        const rows = root.container.queryAll(n => n.props.numberOfLines === 1 && typeof n.props.onLayout === 'function');
+        await act(async () => rows.forEach(row => row.props.onLayout({ nativeEvent: { layout: { width: 120 } } })));
         const highlighted = () => root.container.queryAll(n => n.props.style?.color === '#00ffff')
             .map(n => n.children.join('')).filter(Boolean);
         expect(highlighted()).toEqual(mode === 'karaoke' ? ['Hello', 'world'] : ['world']);

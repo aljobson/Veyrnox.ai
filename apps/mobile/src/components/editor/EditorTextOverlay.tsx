@@ -10,7 +10,10 @@ export function EditorTextOverlay({ item, frame, fontReady, canvas }: { canvas?:
     }
     const layout = editorTextOverlayStyles(item, Platform.OS, { outline: true, customFontReady: !!item.style?.font && !!fontReady?.(item.style.font) });
     const textStyle = layout.text;
-    if (canvas && canvas.height > 0 && canvas.width > 0) return <CanvasText item={item} canvas={canvas} style={textStyle}>{item.text}</CanvasText>;
+    if (canvas) {
+        if (!(canvas.height > 0 && canvas.width > 0)) return null;
+        return <CanvasText item={item} canvas={canvas} style={textStyle}>{item.text}</CanvasText>;
+    }
     const alignItems = textStyle.textAlign === 'left' ? 'flex-start' : textStyle.textAlign === 'right' ? 'flex-end' : 'center';
     return <View style={[layout.wrapper, { alignItems }]}>
         <Text style={[captionStyle, textStyle]}>{item.text}</Text>

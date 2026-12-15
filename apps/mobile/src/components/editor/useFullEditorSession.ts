@@ -7,7 +7,7 @@ import { isAccountChanged } from '../../auth/sessionTask';
 import { useEditorSaveSync, type EditorSaveSync } from './useEditorSaveSync';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from 'react';
 
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -56,10 +56,74 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const [privacyNotice, setPrivacyNotice] = useState(false);
     const [history, setHistory] = useState({ canUndo: false, canRedo: false });
     const [frameStore] = useState(createFrameStore);
-    const setFrame = frameStore.set;
-    const textPendingRef = useRef(false);
-    const setTextPending = useCallback((pending: boolean) => { textPendingRef.current = pending; }, []);
-    const [playing, setPlaying] = useState(false);
+    const pendingTextSourcesRef = useRef(new Set<string>());
+    const playingRef = useRef(false);
+    const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const playbackGenRef = useRef(0);
+    const playbackConfigRef = useRef({ total: 0, periodMs: 33 });
+    const [playing, setPlayingRaw] = useState(false);
+    const cancelPlaybackTimer = useCallback(() => {
+        playbackGenRef.current += 1;
+        if (playbackTimerRef.current !== null) {
+            clearTimeout(playbackTimerRef.current);
+            playbackTimerRef.current = null;
+        }
+    }, []);
+    const setPlaying = useCallback((next: SetStateAction<boolean>) => {
+        setPlayingRaw(prev => {
+            const resolved = typeof next === 'function' ? next(prev) : next;
+            playingRef.current = resolved;
+            if (!resolved) cancelPlaybackTimer();
+            return resolved;
+        });
+    }, [cancelPlaybackTimer]);
+    const scheduleNextTick = useCallback(() => {
+        cancelPlaybackTimer();
+        const { total, periodMs } = playbackConfigRef.current;
+        if (!playingRef.current || total <= 0 || pendingTextSourcesRef.current.size > 0) return;
+        const gen = playbackGenRef.current;
+        playbackTimerRef.current = setTimeout(() => {
+            if (gen !== playbackGenRef.current || !playingRef.current || pendingTextSourcesRef.current.size > 0) return;
+            playbackTimerRef.current = null;
+            const current = frameStore.get();
+            const { total: latestTotal } = playbackConfigRef.current;
+            if (current >= latestTotal - 1) {
+                playingRef.current = false;
+                setPlayingRaw(false);
+                frameStore.set(0);
+                return;
+            }
+            frameStore.set(current + 1);
+            if (gen === playbackGenRef.current && playingRef.current && pendingTextSourcesRef.current.size === 0) {
+                scheduleNextTick();
+            }
+        }, periodMs);
+    }, [cancelPlaybackTimer, frameStore]);
+    const setFrame = useCallback((next: number) => {
+        frameStore.set(next);
+        if (playingRef.current) {
+            if (pendingTextSourcesRef.current.size > 0) cancelPlaybackTimer();
+            else scheduleNextTick();
+        }
+    }, [frameStore, cancelPlaybackTimer, scheduleNextTick]);
+    const setTextPending = useCallback((pending: boolean, source = 'default') => {
+        const sources = pendingTextSourcesRef.current;
+        const wasPending = sources.size > 0;
+        if (pending) {
+            sources.add(source);
+            cancelPlaybackTimer();
+            return;
+        }
+        if (!sources.delete(source)) return;
+        if (wasPending && sources.size === 0 && playingRef.current) {
+            scheduleNextTick();
+        }
+    }, [cancelPlaybackTimer, scheduleNextTick]);
+    const pauseForTextTimeout = useCallback(() => {
+        playingRef.current = false;
+        cancelPlaybackTimer();
+        setPlayingRaw(false);
+    }, [cancelPlaybackTimer]);
     const [projectAssets, setProjectAssets] = useState<Media[]>([]);
     const [replacements, setReplacements] = useState<Record<string, number>>({});
     const [localMediaUris, setLocalMediaUris] = useState<Record<string, string>>({});
@@ -225,19 +289,23 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     }, [api, baseline, projectId, sync, attempt]);
     const retryLoad = useCallback(() => { setProblem(null); setAttempt(count => count + 1); }, []);
 
-    useEffect(() => {
-        if (!playing || playbackTotal <= 0) return;
-        const timer = setInterval(() => {
-            if (textPendingRef.current) return;
-            const current = frameStore.get();
-            if (current >= playbackTotal - 1) {
-                clearInterval(timer);
-                setPlaying(false);
-                frameStore.set(0);
-            } else frameStore.set(current + 1);
-        }, Math.max(16, Math.round(1000 / playbackTimeline.fps)));
-        return () => clearInterval(timer);
-    }, [playing, playbackTimeline.fps, playbackTotal, frameStore]);
+    useLayoutEffect(() => {
+        playbackConfigRef.current = { total: playbackTotal, periodMs: Math.max(16, Math.round(1000 / playbackTimeline.fps)) };
+        playingRef.current = playing;
+        if (!playing || playbackTotal <= 0) {
+            cancelPlaybackTimer();
+            return;
+        }
+        if (pendingTextSourcesRef.current.size === 0) scheduleNextTick();
+        else cancelPlaybackTimer();
+        return () => cancelPlaybackTimer();
+    }, [playing, playbackTimeline.fps, playbackTotal, cancelPlaybackTimer, scheduleNextTick]);
+
+    useEffect(() => () => {
+        playingRef.current = false;
+        pendingTextSourcesRef.current.clear();
+        cancelPlaybackTimer();
+    }, [projectId, cancelPlaybackTimer]);
 
     const acknowledgePrivacy = useCallback(() => {
         setPrivacyNotice(false);
@@ -284,5 +352,5 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         return documentRef.current;
     };
 
-    return { generation, replacements, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, setTextPending, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
+    return { generation, replacements, getEditRevision: () => editRevisionRef.current, beginImport, replacing, leaveEditor, saveStatus, sync, currentDocument: () => documentRef.current, preparePicked, savedDocument, applyBackup, api, router, name, document, retryLoad, revision, dirty, saving, problem, setProblem, tool, setTool, selection, setSelection, selections, setSelections, multiSelect, setMultiSelect, clipboard, setClipboard, snap, setSnap, ripple, setRipple, zoom, setZoom, privacyNotice, history, frameStore, setFrame, setTextPending, pauseForTextTimeout, playing, setPlaying, projectAssets, localMediaUris, setLocalMediaUris, libraryKind, setLibraryKind, markDocument, save, acknowledgePrivacy, travel };
 }
