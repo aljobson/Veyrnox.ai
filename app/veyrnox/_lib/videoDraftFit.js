@@ -34,8 +34,10 @@ function constraints(input, description = false) {
   const aspects = new Set(), times = [], totals = [];
   let invalid = input.length > 12000, each = false;
   let text = normalized(input);
-  if (description) text = text.split(/(?<=[.!?])\s+|\n/).filter(line =>
-    !/^(?:you|i|we) (?:can|could) also\b|(?:to render|render time)\b/.test(line.trim())).join(' ');
+  if (description) text = text.split(/(?<=[.!?])\s+|\n/).filter(line => {
+    const trimmed = line.trim();
+    return !/^(?:you|i|we) (?:can|could) also\b/.test(trimmed) && !/(?:to render|render time)\b/.test(trimmed);
+  }).join(' ');
   text = text.replace(/\b(\d{1,4})\s*:\s*(\d{1,4})\b/g, (span, left, right, index) => {
     const before = text.slice(Math.max(0,index-48),index);
     if (/\b(?:timestamp|source|input|clock)(?: at)?\s*$/.test(before)) return ' ';

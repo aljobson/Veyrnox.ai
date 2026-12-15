@@ -21,7 +21,7 @@ const NOTED = `Here is a draft for you.\n\n${fenced({ model: 'picture-one', prom
 
 test('a block written without its backticks gives its card, with the same checks', () => {
   assert.deepEqual(read(BARE, STRICT), { words: '', cards: [['video-one', '9:16']], line: false });
-  for (const text of [BARE.replace('\n', '\r\n'), BARE.replace('\n', ' '), BARE.replace('\n', ''), `${BARE}\n\`\`\``, `${BARE}\n\nEnjoy.`]) {
+  for (const text of [BARE.replaceAll('\n', '\r\n'), BARE.replaceAll('\n', ' '), BARE.replaceAll('\n', ''), `${BARE}\n\`\`\``, `${BARE}\n\nEnjoy.`]) {
     assert.deepEqual(read(text, STRICT), { words: '', cards: [['video-one', '9:16']], line: false }, text);
   }
   assert.equal(read(`Here it is.\n\n${BARE}`, STRICT).words, 'Here it is.');

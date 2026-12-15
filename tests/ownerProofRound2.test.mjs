@@ -12,12 +12,12 @@ function initializer(source,name,match='') {
 }
 test('actual phone model selection preserves swap projections with empty and populated overlays',()=>{
     const code=ts.transpileModule(read('apps/mobile/src/lib/swapScenes.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
-    const module={exports:{}};new Function('exports',code)(module.exports);
+    const mod={exports:{}};new Function('exports',code)(mod.exports);
     const expression=initializer(read('apps/mobile/src/lib/useOwnerProofCreate.ts'),'model','privateModels');
     const choose=new Function('swapScene','publicModel','privateModels',`return ${expression}`);
     const raw={id:'swap-recast',durations:[5,10],capabilities:{media:{image:{},video:{},audio:{}}}};
     for(const people of [1,2]) for(const privateModels of [[],[{...raw,durations:[10]}]]) {
-        const scene={people,credits:22};const projected=module.exports.swapSceneModel(raw,scene);
+        const scene={people,credits:22};const projected=mod.exports.swapSceneModel(raw,scene);
         const actual=choose(scene,projected,privateModels);
         assert.equal(actual,projected);assert.deepEqual(actual.durations,[5]);
         assert.deepEqual(actual.capabilities.media,{image:{required:true,maxFiles:people}});
@@ -41,7 +41,7 @@ test('orphaned private source blocks submission but never the New generation res
     const source=readCreateSource();const ast=ts.createSourceFile('page.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);let expression;
     function visit(node){if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&node.attributes.properties.some(attr=>attr.name?.text==='assistantTarget'&&attr.initializer?.text==='create.generate')) expression=node.attributes.properties.find(attr=>attr.name?.text==='disabled').initializer.expression.getText(ast);ts.forEachChild(node,visit);}visit(ast);
     assert.ok(expression, 'find the actual Generate disabled expression');
-    const context={draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,editedAfterResult:false,activeBatch:null,unsupportedSource:true};
+    const context={videoBlocked:false,draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,editedAfterResult:false,activeBatch:null,unsupportedSource:true};
     assert.equal(new Function(...Object.keys(context),`return !!(${expression})`)(...Object.values(context)),false);
     const activeContext={...context,activeBatch:{},balance:100,payable:0};
     assert.equal(new Function(...Object.keys(activeContext),`return !!(${expression})`)(...Object.values(activeContext)),true);
