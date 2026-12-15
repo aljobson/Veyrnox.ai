@@ -175,3 +175,65 @@ test('the balance shows once (app top bar) and every Make a Song control is at l
     assert.doesNotMatch(read(file), /\bmin-h-(?:[0-9]|10)\b(?![.\]])|\bh-(?:[6-9]|10) w-(?:[6-9]|10)\b/, `${file} has no control under 44 px`);
   }
 });
+
+test('mode=custom initializes Custom mode on first render and Custom Instrumental hides lyric-rights checkbox', async () => {
+  const createPage = loadMusic('app/veyrnox/app/music/create/page.js', {
+    '../../../_components/music/MusicCreateStudio': { MusicCreateStudio: () => null },
+    '../../../../../lib/i18n/server': { getT: async () => ({ t: key => key }) },
+    '../../../../../lib/musicBackend.js': { musicUiEnabled: () => true, musicSourcesEnabled: () => true },
+    '../../../../../lib/musicDiscover.js': { getMusicDiscoverSeed: () => null, normalizeMusicSampleMix: v => v },
+    '../../../../../lib/licensedTrackTemplates.js': { licensedTemplateFor: () => null },
+    '../../../../../lib/musicRuntime.js': { musicRuntimeFlag: () => false },
+    '../../../../../lib/musicDailyChallenge.js': { musicDailyChallengeForId: () => null },
+  });
+  assert.equal((await createPage.default({ searchParams: { mode: 'custom' } })).props.initialMode, 'custom');
+  assert.equal((await createPage.default({ searchParams: {} })).props.initialMode, 'simple');
+
+  const h = musicHookHarness();
+  let draftStyles = 'Dusty jazz drums, upright bass';
+  const { CustomDraftFields } = loadMusic(`${base}music/CustomDraftFields.jsx`, {
+    react: h.hooks,
+    'next/link': { default: 'a' },
+    '../../../../components/I18nProvider': i18n,
+    './MusicDurationField': { MusicDurationField: 'duration' },
+    './useMusicDuration': { useMusicDuration: () => [60, () => {}] },
+    './MusicDescribeRestoredNotice': { MusicDescribeRestoredNotice: 'restored' },
+    './musicWriting': { augmentMusicStyle: v => v },
+    './MusicAdvancedDirectionFields': {
+      canMergeMusicStyleDirection: () => true,
+      mergeMusicStyleDirection: (s, next) => `${s}\n[Smart direction: Voice: ${next.voice}]`,
+      MusicAdvancedDirectionFields: 'direction',
+    },
+    './musicStyleDirection': {
+      replaceMusicStyleText: (s, textValue) => textValue,
+      splitMusicStyleDirection: s => ({ text: s, direction: { voice: s.includes('Voice: Instrumental') ? 'Instrumental' : '' } }),
+    },
+    './MusicCreateControlsRow': { MusicCreateControlsRow: 'controls-row', MusicModelChoices: 'model-choices' },
+    './MusicCreateAction': { MusicCreateAction: 'create-action' },
+    './MusicLyricsToolbar': { MusicLyricsToolbar: 'lyrics-toolbar' },
+    './useMusicLyricsAssistant': { useMusicLyricsAssistant: () => ({ proposal: null }) },
+    './MusicCreateSession': { useMusicCreateSession: () => ({ pendingConfirmation: null }) },
+    './musicCreateCopy': { sunoError: () => '' },
+  });
+  const entitlements = {
+    models: [{ id: 'ace-step-1.5', name: 'ACE-Step 1.5', instrumental_only: false, generation_modes: ['simple', 'custom'], available: true, controls: {} }],
+    custom_drafts: { lyrics_max: 3000, styles_max: 500, title_max: 80 },
+  };
+  const custom = {
+    loaded: true, loadFailed: false, status: 'saved', dirty: false, conflict: null, restored: false, previousText: null,
+    draft: { id: 'draft-1', model_id: 'ace-step-1.5', lyrics: '', styles: draftStyles, title: 'After Hours', revision: 8 },
+    update: (field, val) => { if (field === 'styles') { draftStyles = typeof val === 'function' ? val(draftStyles) : val; custom.draft.styles = draftStyles; } },
+    saveNow: async () => custom.draft, saveBeforeLeave: async () => true, retry() {}, clearDraft() {}, copyPreviousText() {}, loadNewer() {}, keepMine() {},
+  };
+  const renderCustom = () => h.render(() => CustomDraftFields({
+    custom, entitlements, busy: '', clearQuote() {}, quoteRevisionNow: () => 0, reviewQuote: async () => null, hasSharedSlot: true,
+  }));
+  const before = renderCustom();
+  assert.equal(nodes(before).filter(node => node.type === 'input' && node.props?.type === 'checkbox').length, 1);
+  const row = nodes(before).find(node => node.type === 'controls-row');
+  assert.equal(row.props.instrumental, false);
+  row.props.onInstrumental(true);
+  const after = renderCustom();
+  assert.equal(nodes(after).find(node => node.type === 'controls-row').props.instrumental, true);
+  assert.equal(nodes(after).filter(node => node.type === 'input' && node.props?.type === 'checkbox').length, 0);
+});

@@ -28,5 +28,7 @@ export default async function MusicCreatePage({ searchParams }) {
     bass: params?.bass,
     melody: params?.melody,
   }) : null;
-  return <MusicCreateStudio serverMode={serverMode} sourcesEnabled={serverMode && musicSourcesEnabled()} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
+  const rawMode = Array.isArray(params?.mode) ? params.mode[0] : params?.mode;
+  const initialMode = rawMode === 'custom' ? 'custom' : 'simple';
+  return <MusicCreateStudio serverMode={serverMode} sourcesEnabled={serverMode && musicSourcesEnabled()} initialMode={initialMode} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
 }

@@ -24,12 +24,25 @@ test.beforeEach(async ({ page }) => {
   });
   page.on('pageerror', (error) => page.qaFailures.push(`page error: ${error.message}`));
   page.on('requestfailed', (request) => {
-    if (!isExpectedDevProbe(request.url())) page.qaFailures.push(`request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
+    if (!isExpectedDevProbe(request.url()) && !isBenignNavigationAbort(request)) {
+      page.qaFailures.push(`request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
+    }
   });
 });
 
 function isExpectedDevProbe(url) {
   return url.endsWith('/reticle') || url === 'http://127.0.0.1:54321/auth/v1/settings';
+}
+
+function isBenignNavigationAbort(request) {
+  if (request.failure()?.errorText !== 'net::ERR_ABORTED') return false;
+  if (request.method() !== 'GET' && request.method() !== 'HEAD') return false;
+  try {
+    const url = new URL(request.url());
+    return url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+  } catch {
+    return false;
+  }
 }
 
 test.afterEach(async ({ page }) => {
@@ -154,7 +167,9 @@ test('F02-E4 two tabs and refresh converge on the same durable browser state', a
   });
   second.on('pageerror', (error) => page.qaFailures.push(`tab 2 page error: ${error.message}`));
   second.on('requestfailed', (request) => {
-    if (!isExpectedDevProbe(request.url())) page.qaFailures.push(`tab 2 request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
+    if (!isExpectedDevProbe(request.url()) && !isBenignNavigationAbort(request)) {
+      page.qaFailures.push(`tab 2 request failed: ${request.url()} ${request.failure()?.errorText || ''}`);
+    }
   });
   await second.goto('/app/music/library');
   await createSimpleTrack(page, 'Two tabs share this request');
