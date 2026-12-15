@@ -7,6 +7,7 @@ export function takeIO() {
     const io: TakeFileIO = {
         list: async () => [...data.keys()], read: async name => data.get(name)?.slice() ?? null,
         write: async (name, bytes) => { step(); data.set(name, bytes.slice()); },
+        remove: async name => { data.delete(name); },
         move: async (from, to) => { step(); if (!data.has(from)) throw new Error('missing'); data.set(to, data.get(from)!); data.delete(from); },
     };
     return { ...io, data, interrupt: (n: number) => { operations = 0; failAt = n; }, resume: () => { failAt = Infinity; } };

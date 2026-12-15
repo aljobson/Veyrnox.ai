@@ -281,6 +281,46 @@ describe('the copy is removed', () => {
         }
     });
 
+    test('late cancellation during saveMeta after manifest publish triggers owner-bound rollback for the new import ID', async () => {
+        const takeSharedMock = jest.requireMock('../src/lib/beatNative/takeShared') as { putBeatTake: (row: { id: string }, check: () => void) => Promise<unknown> };
+        const originalPut = takeSharedMock.putBeatTake;
+        let attemptedId: string | undefined;
+        takeSharedMock.putBeatTake = async (row: { id: string }, check: () => void) => {
+            check();
+            attemptedId = row.id;
+            switchMockOwner('other-account');
+            check();
+            return row;
+        };
+        try {
+            await expect(pickDeviceAudio(song)).rejects.toThrow('account_changed');
+            expect(attemptedId).toBeTruthy();
+            expect(mockRemoved).toEqual([{ id: attemptedId, beatId: song, owner }]);
+            onlyOthers();
+        } finally {
+            takeSharedMock.putBeatTake = originalPut;
+        }
+    });
+
+    test('storage failure during saveMeta rolls back the new import ID on the origin owner', async () => {
+        const takeSharedMock = jest.requireMock('../src/lib/beatNative/takeShared') as { putBeatTake: (row: { id: string }, check: () => void) => Promise<unknown> };
+        const originalPut = takeSharedMock.putBeatTake;
+        let attemptedId: string | undefined;
+        takeSharedMock.putBeatTake = async (row: { id: string }, check: () => void) => {
+            check();
+            attemptedId = row.id;
+            throw new Error('Could not save recorded audio on this device.');
+        };
+        try {
+            await expect(pickDeviceAudio(song)).rejects.toThrow('device_audio_storage');
+            expect(attemptedId).toBeTruthy();
+            expect(mockRemoved).toEqual([{ id: attemptedId, beatId: song, owner }]);
+            onlyOthers();
+        } finally {
+            takeSharedMock.putBeatTake = originalPut;
+        }
+    });
+
     test('missing or malformed timing segments are rejected instead of assuming timing', async () => {
         const decode = mockMedia.decodePcm;
         mockMedia.decodePcm = jest.fn(async (...args) => {

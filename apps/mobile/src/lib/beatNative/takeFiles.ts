@@ -80,14 +80,26 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
     async function publish(name: string, bytes: Uint8Array, check: () => void) {
         validName(name); check();
         await io.write(name + '.tmp', bytes);
+        let pendingCreated = false;
         try {
             check();
             await io.move(name + '.tmp', name + '.pending');
+            pendingCreated = true;
             await io.move(name + '.pending', name);
         } catch (error) {
             await io.remove?.(name + '.tmp').catch(() => undefined);
+            if (pendingCreated) await io.remove?.(name + '.pending').catch(() => undefined);
             throw error;
         }
+    }
+    async function manifestReferencesAudio(stem: string, audioVersion: string): Promise<boolean> {
+        for (const candidate of [stem + '.json.pending', stem + '.json']) {
+            let existing: Uint8Array | null;
+            try { existing = await io.read(candidate); } catch { return true; }
+            if (!existing) continue;
+            try { if (parseBytes(existing).audioVersion === audioVersion) return true; } catch { return true; }
+        }
+        return false;
     }
     async function readRow(name: string): Promise<TakeRow | null> {
         const bytes = await io.read(name);
@@ -115,7 +127,9 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
         try {
             await publish(stem + '.json', jsonBytes(stamped({ ...meta, length: samples.length, audioVersion })), check);
         } catch (error) {
-            await io.remove?.(versionedAudio).catch(() => undefined);
+            if (io.remove && !await manifestReferencesAudio(stem, audioVersion)) {
+                await io.remove(versionedAudio).catch(() => undefined);
+            }
             throw error;
         }
         if (previous) await io.remove?.(audioName(stem, previous));
@@ -162,8 +176,11 @@ export function createTakeFiles(io: TakeFileIO, owner?: string): BeatTakeStorage
             if (!io.remove) return;
             const stem = `${validId(id)}.whole`, names = await io.list();
             // Records first. Sound without a record is cleared at the next start, a record without sound would be a broken take.
-            for (const name of [`${id}.state.json`, `${stem}.json`]) if (names.includes(name)) await io.remove(name);
-            for (const name of names) if (name.startsWith(`${stem}.`) && name.endsWith('.f32')) await io.remove(name);
+            for (const name of [
+                `${id}.state.json`, `${id}.state.json.pending`, `${id}.state.json.tmp`,
+                `${stem}.json`, `${stem}.json.pending`, `${stem}.json.tmp`,
+            ]) if (names.includes(name)) await io.remove(name);
+            for (const name of names) if (name.startsWith(`${stem}.`) && /\.f32(?:\.(?:pending|tmp))?$/.test(name)) await io.remove(name);
         }),
         listChunksFor: id => serial(async () => {
             validId(id); await promote(); const rows: TakeChunk[] = [];

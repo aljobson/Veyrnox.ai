@@ -123,7 +123,7 @@ export async function pickDeviceAudio(beatId: string, session?: DeviceAudioImpor
     let input: File | null = null;
     let fileName: string | null = null;
     let media: ReturnType<typeof createEditorMediaClient> | null = null;
-    let savedTakeId: string | null = null;
+    let pendingTakeId: string | null = null;
 
     try {
         assertCurrent();
@@ -218,26 +218,25 @@ export async function pickDeviceAudio(beatId: string, session?: DeviceAudioImpor
             length: samples.length, createdAt: Date.now(), state: 'committed',
         };
         assertCurrent();
+        pendingTakeId = id;
         try {
             await putBeatTake(row, () => { assertCurrent(); });
-            savedTakeId = id;
         } catch (error) {
             if ((error as Error)?.message === 'account_changed' || !isCurrent()) throw new Error('account_changed');
             throw storageError(error);
         }
         if (!isCurrent()) {
-            if (typeof removeUnusedTake === 'function') await removeUnusedTake(id, beatId, undefined, originOwner).catch(() => undefined);
-            savedTakeId = null;
             throw new Error('account_changed');
         }
-        return { asset: takeAsset(row), takeId: id, cut: origin.cut, skippedLead: origin.skippedLead, owner: originOwner };
+        const result = { asset: takeAsset(row), takeId: id, cut: origin.cut, skippedLead: origin.skippedLead, owner: originOwner };
+        pendingTakeId = null;
+        return result;
     } catch (error) {
-        if (!isCurrent()) {
-            if (savedTakeId && typeof removeUnusedTake === 'function') {
-                await removeUnusedTake(savedTakeId, beatId, undefined, originOwner).catch(() => undefined);
-            }
-            throw new Error('account_changed');
+        if (pendingTakeId && typeof removeUnusedTake === 'function') {
+            await removeUnusedTake(pendingTakeId, beatId, undefined, originOwner).catch(() => undefined);
+            pendingTakeId = null;
         }
+        if (!isCurrent()) throw new Error('account_changed');
         throw error;
     } finally {
         unsubscribeUser?.();

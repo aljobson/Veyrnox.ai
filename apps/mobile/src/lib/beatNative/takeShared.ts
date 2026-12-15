@@ -71,7 +71,7 @@ const { loadBeatTake: loadShared, putBeatTake: putShared, appendBeatTake: append
     appendBeatTake(row: AudioTake, offset: number, check?: () => void): Promise<AudioTake>;
     reconcileBeatTakes(doc: BeatDoc): Promise<void>;
     discardBeatTakes(ids: string[]): Promise<void>;
-    removeBeatTake(id: string): Promise<void>;
+    removeBeatTake(id: string, target?: BeatTakeStorage, sameSession?: () => boolean): Promise<void>;
 };
 export const { beatTakes, configureBeatTakeStorage, hydrateBeatTakes, pendingBeatTakes, documentHasTake, beatTakeBytes, BEAT_TAKE_BYTES, subscribeBeatTakes } = storage as unknown as {
     configureBeatTakeStorage(adapter: BeatTakeStorage): void;
@@ -97,8 +97,8 @@ export const { recoverTake, takeAssets } = cloud as {
 export const { beatReadOnly, assertBeatWritable } = compat as { beatReadOnly(doc?: BeatDoc): boolean; assertBeatWritable(doc: BeatDoc): void };
 export const addAudioTrack = beatOps.addAudioTrack as (doc: BeatDoc) => BeatDoc;
 
-// The shared store has one storage slot and finishes queued work against whatever is installed, so every
-// call is fenced to the account it started under. Its memory is rebuilt once the old account's work has settled.
+// The shared store has one storage slot and fences every queued read, write and removal to its originating
+// storage adapter and epoch, so stale account work never touches a newer account's files or in-memory maps.
 let configured = false;
 let takeOwner: string | null = null;
 let takeOwnerEpoch = 0;
@@ -119,10 +119,8 @@ const installTakes = (owner: string | null) => {
 function switchTakeOwner(next: string | null) {
     if (next === takeOwner) return;
     takeOwner = next;
-    const epoch = ++takeOwnerEpoch;
+    takeOwnerEpoch += 1;
     installTakes(next);
-    const stale = [...inFlight];
-    if (stale.length) void Promise.allSettled(stale).then(() => { if (takeOwner === next && takeOwnerEpoch === epoch) installTakes(next); });
 }
 export const putBeatTake = (row: AudioTake, check?: () => void) => tracked(putShared(row, fenced(check)));
 export const appendBeatTake = (row: AudioTake, offset: number, check?: () => void) => tracked(appendShared(row, offset, fenced(check)));
@@ -134,13 +132,15 @@ export const removeUnusedTake = async (id: string, beatId: string, song: BeatDoc
     if (owner !== undefined) {
         if (!owner) return;
         if (takeOwner === owner) {
-            await tracked(removeShared(id));
+            const epoch = takeOwnerEpoch;
+            await tracked(removeShared(id, undefined, () => takeOwner === owner && takeOwnerEpoch === epoch));
             return;
         }
-        await tracked(createTakeFiles(migratedTakeIO(owner), owner).remove?.(id) ?? Promise.resolve());
+        await tracked(removeShared(id, createTakeFiles(migratedTakeIO(owner), owner), () => false));
         return;
     }
-    await tracked(removeShared(id));
+    const ownerAtCall = takeOwner, epoch = takeOwnerEpoch;
+    await tracked(removeShared(id, undefined, () => takeOwner === ownerAtCall && takeOwnerEpoch === epoch));
 };
 export async function loadBeatTake(id: string): Promise<AudioTake | null> {
     const owner = takeOwner, epoch = takeOwnerEpoch, row = await tracked(loadShared(id));

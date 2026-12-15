@@ -84,3 +84,45 @@ test('aborted manifest publish removes temporary and orphan audio files', async 
     })).rejects.toThrow('account_changed');
     expect([...io.data.keys()]).toEqual([]);
 });
+
+test('failed final manifest move rolls back .pending before removing new audio and keeps prior take intact', async () => {
+    const io = takeIO(), adapter = createTakeFiles(io), row = takeRow();
+    await adapter.put(row); await adapter.putState(row);
+    const removedOrder: string[] = [];
+    const trackedRemove = async (name: string) => { removedOrder.push(name); await io.remove!(name); };
+    const tracked = createTakeFiles({ ...io, remove: trackedRemove });
+
+    io.interrupt(6);
+    await expect(tracked.put({ ...row, samples: new Float32Array(500).fill(0.5), length: 500 })).rejects.toThrow('interrupted');
+    io.resume();
+
+    // `.pending` manifest was rolled back before removing the new `.f32` audio.
+    const pendingIdx = removedOrder.findIndex(name => name.endsWith('.whole.json.pending'));
+    const audioIdx = removedOrder.findIndex(name => name.endsWith('.f32'));
+    expect(pendingIdx).toBeGreaterThanOrEqual(0);
+    expect(audioIdx).toBeGreaterThan(pendingIdx);
+    expect([...io.data.keys()].some(name => name.endsWith('.pending'))).toBe(false);
+
+    const reopened = createTakeFiles(io), loaded = await reopened.get(row.id);
+    expect(loaded?.samples.length).toBe(1000);
+    expect(loaded?.samples[0]).toBe(0.25);
+});
+
+test('failed final manifest move preserves new audio when .pending rollback fails so recovery stays intact', async () => {
+    const io = takeIO(), adapter = createTakeFiles(io), row = takeRow();
+    await adapter.put(row); await adapter.putState(row);
+    const failingPendingRemove = async (name: string) => {
+        if (name.endsWith('.whole.json.pending')) throw new Error('remove_blocked');
+        await io.remove!(name);
+    };
+    const tracked = createTakeFiles({ ...io, remove: failingPendingRemove });
+
+    io.interrupt(6);
+    await expect(tracked.put({ ...row, samples: new Float32Array(500).fill(0.5), length: 500 })).rejects.toThrow('interrupted');
+    io.resume();
+
+    expect([...io.data.keys()].some(name => name.endsWith('.whole.json.pending'))).toBe(true);
+    const reopened = createTakeFiles(io), loaded = await reopened.get(row.id);
+    expect(loaded?.samples.length).toBe(500);
+    expect(loaded?.samples[0]).toBe(0.5);
+});
