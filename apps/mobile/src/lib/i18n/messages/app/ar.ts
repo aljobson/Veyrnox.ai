@@ -4846,6 +4846,8 @@ export default {
   "publishUploads.unavailable": "لم يعد هذا الملف المرفوع متاحًا. اختره أو ارفعه مجددًا.",
   "publishUploads.uploading": "جارٍ الرفع… {percent}%",
   "publishUploads.video": "فيديو",
+  "publishWorkflows.accountsUnlimited": "الحسابات المتصلة: {count}",
+  "publishWorkflows.unlimitedAccounts": "اربط جميع حسابات التواصل الاجتماعي المدعومة",
   "publishWorkflows.accountLimit": "حد الحسابات المتصلة: {count}",
   "publishWorkflows.accounts": "الحساب المتصل: {account}",
   "publishWorkflows.allAccounts": "كل الحسابات المتصلة",

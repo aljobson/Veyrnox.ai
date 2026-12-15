@@ -4539,6 +4539,8 @@ export default {
   "publishUploads.unavailable": "वह अपलोड अब उपलब्ध नहीं है। उसे चुनें या फिर अपलोड करें।",
   "publishUploads.uploading": "अपलोड हो रहा है… {percent}%",
   "publishUploads.video": "वीडियो",
+  "publishWorkflows.accountsUnlimited": "जुड़े खाते: {count}",
+  "publishWorkflows.unlimitedAccounts": "सभी समर्थित सोशल खाते जोड़ें",
   "publishWorkflows.accountLimit": "जुड़े खातों की सीमा: {count}",
   "publishWorkflows.accounts": "जुड़ा खाता: {account}",
   "publishWorkflows.allAccounts": "सभी जुड़े खाते",

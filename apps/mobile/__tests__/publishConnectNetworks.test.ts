@@ -87,3 +87,26 @@ test('screen load failure falls back to exactly the original four', async () => 
     const buttons = root.container.queryAll(n => n.props.accessibilityRole === 'button');
     expect(buttons.map(n => n.props.accessibilityLabel)).toEqual(['YouTube', 'LinkedIn', 'X (Twitter)', 'TikTok'].map(network => t('connect.action', { network })));
 });
+
+test('Connect screen keeps X (Twitter) enabled when another X account is already connected', async () => {
+    const WebBrowser = require('expo-web-browser') as { openAuthSessionAsync: jest.Mock };
+    WebBrowser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'cancel' });
+    mockRequest
+        .mockResolvedValueOnce({
+            accountUnlimited: true,
+            accountLimit: 2147483647,
+            accounts: [{ id: ID, network: 'twitter', display_name: '@VeyrnoxAI', status: 'active' }],
+            networks: [
+                { key: 'twitter', available: true, status: 'available' },
+                { key: 'instagram', available: true, status: 'available' },
+            ],
+        })
+        .mockResolvedValueOnce({ authorizeUrl: 'https://provider.example/oauth?state=s2' });
+    await act(async () => root.render(createElement(Connect)));
+    const xLabel = t('connect.action', { network: 'X (Twitter)' });
+    const xButtons = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === xLabel);
+    expect(xButtons).toHaveLength(1);
+    expect(xButtons[0].props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+    await press(root, xLabel);
+    expect(mockRequest).toHaveBeenLastCalledWith('/api/v1/social/accounts/twitter/connect', expect.objectContaining({ method: 'POST' }));
+});

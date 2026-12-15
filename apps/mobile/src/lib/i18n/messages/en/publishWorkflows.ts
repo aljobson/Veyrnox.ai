@@ -33,6 +33,8 @@ export default {
     'publishWorkflows.currentPlan': 'Current plan: {plan}',
     'publishWorkflows.tier.free': 'Free',
     'publishWorkflows.tier.publish': 'Publish Plan',
+    'publishWorkflows.accountsUnlimited': 'Connected accounts: {count}',
+    'publishWorkflows.unlimitedAccounts': 'Connect all supported social accounts',
     'publishWorkflows.accountLimit': 'Connected account limit: {count}',
     'publishWorkflows.analyticsDays': 'Analytics history (days): {count}',
     'publishWorkflows.bestTime': 'Best-time recommendations: {state}',

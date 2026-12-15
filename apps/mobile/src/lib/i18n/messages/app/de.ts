@@ -4540,6 +4540,8 @@ export default {
   "publishUploads.unavailable": "Dieser Upload ist nicht mehr verfügbar. Wähle ihn oder lade ihn erneut hoch.",
   "publishUploads.uploading": "Wird hochgeladen… {percent}%",
   "publishUploads.video": "Video",
+  "publishWorkflows.accountsUnlimited": "Verbundene Konten: {count}",
+  "publishWorkflows.unlimitedAccounts": "Alle unterstützten Social-Media-Konten verbinden",
   "publishWorkflows.accountLimit": "Limit verbundener Konten: {count}",
   "publishWorkflows.accounts": "Verbundenes Konto: {account}",
   "publishWorkflows.allAccounts": "Alle verbundenen Konten",

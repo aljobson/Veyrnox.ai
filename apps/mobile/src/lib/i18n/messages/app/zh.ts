@@ -4461,6 +4461,8 @@ export default {
   "publishUploads.unavailable": "该上传已不可用。请重新选择或上传。",
   "publishUploads.uploading": "正在上传… {percent}%",
   "publishUploads.video": "视频",
+  "publishWorkflows.accountsUnlimited": "已连接账号：{count}",
+  "publishWorkflows.unlimitedAccounts": "连接所有支持的社交账号",
   "publishWorkflows.accountLimit": "已连接账号上限：{count}",
   "publishWorkflows.accounts": "已连接账号：{account}",
   "publishWorkflows.allAccounts": "所有已连接的账号",

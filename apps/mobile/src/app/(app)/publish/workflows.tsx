@@ -206,7 +206,7 @@ function PlanCard({ state }: { state: ReadState<WorkflowPlan> | null }) {
                 <>
                     <Text style={styles.body}>{t('publishWorkflows.currentPlan', { plan: t(`publishWorkflows.tier.${plan.tier}`) })}</Text>
                     {plan.tier === 'publish' && plan.periodEnd ? <Text style={styles.body}>{t(planPeriodKey(plan), { date: displayDate(plan.periodEnd) })}</Text> : null}
-                    <Text style={styles.body}>{t('publishWorkflows.accountLimit', { count: displayNumber(plan.accountLimit) })}</Text>
+                    <Text style={styles.body}>{plan.accountLimit === null ? t('publishWorkflows.unlimitedAccounts') : t('publishWorkflows.accountLimit', { count: displayNumber(plan.accountLimit) })}</Text>
                     <Text style={styles.body}>{t('publishWorkflows.analyticsDays', { count: displayNumber(plan.analyticsDays) })}</Text>
                     <Text style={styles.body}>{t('publishWorkflows.bestTime', {
                         state: t(plan.bestTimeEnabled === null ? 'publishWorkflows.unknown' : plan.bestTimeEnabled ? 'publishWorkflows.enabled' : 'publishWorkflows.disabled'),

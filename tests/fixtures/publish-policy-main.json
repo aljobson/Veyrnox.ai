@@ -6,8 +6,8 @@
     "app/veyrnox/app/publish/page.js"
   ],
   "messages": {
-    "app.publish.plan.freeIncluded": "One connected account and Post now are included.",
-    "app.publish.plan.accountsFeature": "✓ Up to 5 connected accounts",
+    "app.publish.plan.freeIncluded": "Connect supported social accounts and post now.",
+    "app.publish.plan.accountsFeature": "✓ Connect supported social accounts",
     "app.publish.plan.historyFeature": "✓ Cross-account analytics and 12 months of history",
     "app.publish.plan.billing": "Billing in USD. Tax is calculated at checkout. Cancel any time.",
     "app.publish.plan.save": "Save 30%",

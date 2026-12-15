@@ -60,28 +60,34 @@ export async function GET(req) {
         return NextResponse.json({ error: 'internal' }, { status: 502 });
     }
 
+    const plansEnabled = publishPlansEnabled();
     let entitlement = null;
-    if (publishPlansEnabled()) {
-        try { entitlement = await readPublishEntitlement(brand.rpcAuthId, cfg); }
-        catch (err) {
-            console.error('[api/v1/social/accounts] entitlement lookup failed:', err instanceof SupabaseError ? err.status : 0);
-            return NextResponse.json({ error: 'internal' }, { status: 502 });
-        }
-        if (!entitlement) return NextResponse.json({ error: 'internal' }, { status: 502 });
+    try { entitlement = await readPublishEntitlement(brand.rpcAuthId, cfg); }
+    catch (err) {
+        console.error('[api/v1/social/accounts] entitlement lookup failed:', err instanceof SupabaseError ? err.status : 0);
+        if (plansEnabled) return NextResponse.json({ error: 'internal' }, { status: 502 });
     }
+    if (!entitlement && plansEnabled) return NextResponse.json({ error: 'internal' }, { status: 502 });
+    // Before the unlimited migration, the legacy writer remains limited to one
+    // account when plans are disabled. Missing data therefore fails closed.
+    const unlimited = entitlement?.account_limit === null;
+    const limit = unlimited ? null : (plansEnabled ? entitlement?.account_limit : 1) || 1;
 
     return NextResponse.json({
         brand_id: brand.brandId,
         brandRole: brand.role,
-        accountLimit: entitlement?.account_limit || 1,
-        ...(entitlement ? { planTier: entitlement.tier } : {}),
+        // Keep older mobile clients functional: they interpret null as a one-account limit.
+        // The database imposes no cap; this integer is a legacy compatibility sentinel.
+        accountLimit: limit ?? 2147483647,
+        accountUnlimited: unlimited,
+        ...(plansEnabled && entitlement ? { planTier: entitlement.tier } : {}),
         accounts: (accounts.accounts || []).map((account) => ({ ...account, publishingEnabled: networkEnabled(account.network)
             || (account.network === 'tiktok' && tiktokReviewAllowed(authId))
             || metaReviewAllowed(account.network, authId), supportedMedia: networkMedia(account.network), carousel: carouselEnabled() ? networkDetails(account.network)?.carousel || null : null })),
         carouselEnabled: carouselEnabled(),
         uploadsEnabled: socialUploadsEnabled(process.env, authId),
         youtubeVisibilityEnabled: youtubeVisibilityEnabled(),
-        plansEnabled: publishPlansEnabled(),
+        plansEnabled,
         inboxEnabled: socialInboxEnabled(),
         inboxWorkflowsEnabled: socialInboxWorkflowsEnabled(),
         smartlinksEnabled: socialSmartLinksEnabled(),

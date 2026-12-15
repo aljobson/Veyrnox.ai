@@ -46,7 +46,7 @@ export interface PublishFeatures {
 export interface PublishAccountsState {
     readonly brandId: string | null;
     readonly brandRole: PublishRole;
-    readonly accountLimit: number;
+    readonly accountLimit: number | null;
     readonly planTier: PublishTier;
     readonly plansEnabled: boolean;
     readonly accounts: PublishAccount[];
@@ -83,7 +83,7 @@ export function parseAccounts(body: unknown): PublishAccountsState {
             supportedMedia: list(raw.supportedMedia).filter((m): m is string => typeof m === 'string'),
         });
     }
-    const limit = typeof b.accountLimit === 'number' && Number.isInteger(b.accountLimit) && b.accountLimit > 0 ? b.accountLimit : 1;
+    const limit = b.accountUnlimited === true || b.accountLimit === null ? null : typeof b.accountLimit === 'number' && Number.isInteger(b.accountLimit) && b.accountLimit > 0 ? b.accountLimit : 1;
     return {
         brandId: str(b.brand_id),
         brandRole: ROLES.find((role) => role === b.brandRole) ?? 'viewer',

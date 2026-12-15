@@ -93,7 +93,7 @@ export default async function PublishPage() {
                 <h3 className="mt-3 text-[44px] font-black leading-none">{money.format(0)}</h3>
                 <p className="mt-3 text-sm text-vx-fg-muted">{t('app.publish.plan.freeIncluded')}</p>
                 <ul className="my-6 space-y-3 border-t border-vx-border pt-5 text-sm text-vx-fg-body">
-                  <li><strong className="text-vx-fg">{t('publish.plan.rowAccounts')}:</strong> 1</li>
+                  <li><strong className="text-vx-fg">{t('publish.plan.rowAccounts')}:</strong> {t('app.publish.plan.unlimited')}</li>
                   <li><strong className="text-vx-fg">{t('publish.plan.rowPostNow')}:</strong> {t('publish.plan.yes')}</li>
                   <li><strong className="text-vx-fg">{t('publish.plan.rowScheduling')}:</strong> {t('publish.plan.no')}</li>
                   <li><strong className="text-vx-fg">{t('publish.plan.rowAnalytics')}:</strong> {t('publish.plan.basic')}</li>

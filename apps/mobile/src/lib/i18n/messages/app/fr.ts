@@ -4618,6 +4618,8 @@ export default {
   "publishUploads.unavailable": "Ce téléversement n’est plus disponible. Choisissez-le ou téléversez-le à nouveau.",
   "publishUploads.uploading": "Envoi… {percent}%",
   "publishUploads.video": "Vidéo",
+  "publishWorkflows.accountsUnlimited": "Comptes connectés : {count}",
+  "publishWorkflows.unlimitedAccounts": "Connectez tous les comptes sociaux pris en charge",
   "publishWorkflows.accountLimit": "Limite de comptes connectés : {count}",
   "publishWorkflows.accounts": "Compte connecté : {account}",
   "publishWorkflows.allAccounts": "Tous les comptes connectés",
