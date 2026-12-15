@@ -16,16 +16,16 @@ function text(tree) {
   return typeof tree === 'string' || typeof tree === 'number' ? String(tree) : '';
 }
 
-test('R1: vocals toggle keeps one accessible name while its visible label and pressed state change', () => {
+test('R1: vocals toggle keeps a stable instrumental accessible name that includes its visible label (WCAG 2.5.3)', () => {
   const { MusicCreateControlsRow } = loadMusic(`${base}music/MusicCreateControlsRow.jsx`, {
     '../../../../components/I18nProvider': i18n, '../create/ControlChip': { ControlChip: 'chip' },
   });
   for (const [instrumental, locked, expected] of [[false, false, false], [true, false, true], [false, true, true]]) {
     const chip = nodes(MusicCreateControlsRow({ instrumental, locked })).find(node => node.type === 'chip');
-    assert.equal(chip.props['aria-label'], 'app.music.suno.instrumental');
+    assert.equal(chip.props.label, 'app.music.suno.instrumental');
+    assert.equal(chip.props.value, expected ? undefined : 'app.music.suno.vocals');
     assert.equal(chip.props.pressed, expected);
     assert.equal(chip.props.disabled, locked);
-    assert.equal(chip.props.label, `app.music.suno.${expected ? 'instrumental' : 'vocals'}`);
     assert.equal(chip.props.icon, expected ? 'musicNote' : 'microphone');
   }
 });
@@ -46,7 +46,12 @@ test('R3: desktop popover returns focus for Escape/close, never for Tab or outsi
     const open = () => { nodes(render()).find(node => node.type === 'chip').props.onClick(); return render(); };
     for (const dismissal of ['blur', 'pointer', 'escape', 'close']) {
       const tree = open();
-      if (dismissal === 'blur') nodes(tree).find(node => node.props?.role === 'dialog').props.onBlur({ relatedTarget: {} });
+      // A null relatedTarget (e.g. an inner button disabling or unmounting on click) must not close the popover.
+      if (dismissal === 'blur') {
+        nodes(tree).find(node => node.props?.role === 'dialog').props.onBlur({ relatedTarget: null });
+        assert.equal(nodes(render()).some(node => node.props?.role === 'dialog'), true);
+        nodes(tree).find(node => node.props?.role === 'dialog').props.onBlur({ relatedTarget: {} });
+      }
       if (dismissal === 'pointer') listeners.get('pointerdown')({ target: {} });
       if (dismissal === 'escape') listeners.get('keydown')({ key: 'Escape', preventDefault() {} });
       if (dismissal === 'close') nodes(tree).find(node => node.props?.['aria-label'] === 'Close').props.onClick();

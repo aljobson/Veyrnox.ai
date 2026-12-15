@@ -21,6 +21,8 @@ async function installMockSession(page) {
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
     }));
+    localStorage.setItem('veyrnox_paywall_seen_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1');
+    sessionStorage.setItem('veyrnox_paywall_session_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1');
     localStorage.setItem(
       'veyrnox_feature_tours_v1:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       JSON.stringify([
@@ -181,6 +183,15 @@ test.beforeEach(async ({ page }) => {
       user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
     } });
   });
+  await context.route('**/api/v1/account', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'music@example.test', credits: 23, assets: 0, created_at: '2025-01-01T00:00:00Z' } })
+    : route.abort('failed')));
+  await context.route('**/api/v1/balance', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { balance: 23, free_credits: 3 } })
+    : route.abort('failed')));
+  await context.route('**/api/v1/jobs/*/asset', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { url: `data:audio/wav;base64,${wav(1).toString('base64')}` } })
+    : route.abort('failed')));
   await context.route('**/api/v1/account/language', (route) => route.fulfill({ json: { ok: true } }));
   await context.route('**/api/v1/checkin', (route) => route.fulfill({ json: {
     ok: true, claimed_today: true, streak: 1, next_day: 2, next_credits: 1,
@@ -255,6 +266,8 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
     }));
+    localStorage.setItem('veyrnox_paywall_seen_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1');
+    sessionStorage.setItem('veyrnox_paywall_session_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1');
   });
   await page.goto('/app/music/create?from=public');
   await closeMusicControl(page);
@@ -318,6 +331,12 @@ test('F02-H2 server Simple quotes before spending and tracks one candidate', asy
   let balance = 23;
 
   await installMockSession(page);
+  await page.route('**/api/v1/account', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'music@example.test', credits: balance, assets: 0, created_at: '2025-01-01T00:00:00Z' } })
+    : route.abort('failed')));
+  await page.route('**/api/v1/balance', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { balance, free_credits: 3 } })
+    : route.abort('failed')));
 
   await routeMusic(page, async (route) => {
     const request = route.request();
@@ -328,7 +347,7 @@ test('F02-H2 server Simple quotes before spending and tracks one candidate', asy
     if (request.method() === 'POST' && path.endsWith('/music/generation-quotes')) {
       expect(request.postDataJSON()).toEqual({
         mode: 'simple',
-        prompt: 'Slow instrumental harbour lights',
+        prompt: 'Slow instrumental harbour lights\n\nVoice: Instrumental',
         title: 'Harbour Frame',
         instrumental: true,
         model_id: 'ace-step',
@@ -369,7 +388,7 @@ test('F02-H2 server Simple quotes before spending and tracks one candidate', asy
   await closeMusicControl(page);
   await expect(lyricsTab(page)).toBeEnabled();
 
-  const instrumental = page.getByRole('button', { name: 'Instrumental', exact: true });
+  const instrumental = page.getByRole('button', { name: /^Instrumental(?::|$)/ });
   await instrumental.click();
   await expect(instrumental).toHaveAttribute('aria-pressed', 'false');
   await expect(instrumental).toHaveText('Vocals');
@@ -469,7 +488,7 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
   const saves = [];
   let releaseLastSecondSave = null;
   const draft = {
-    id: null, provider_contract: FAL_CONTRACT, model_id: 'ace-step', lyrics: '', styles: '', title: '',
+    id: null, provider_contract: FAL_CONTRACT, model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '',
     revision: 0, updated_at: null,
   };
   await routeMusic(page, async (route) => {
@@ -514,7 +533,7 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
     revision: 0,
     draft_id: null,
     provider_contract: FAL_CONTRACT,
-    model_id: 'ace-step',
+    model_id: 'ace-step-1.5',
     lyrics: '[Verse]\nA private first line',
     styles: 'Warm piano, restrained percussion, 84 bpm',
     title: 'Still Writing',
@@ -547,22 +566,26 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
 
 test('F03-H1b paid access offers the available Custom model instead of an upgrade', async ({ page }) => {
   await installMockSession(page);
+  const saves = [];
   await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
     if (request.method() === 'GET' && path.endsWith('/music/sources')) return route.fulfill({ json: { sources: [] } });
     if (request.method() === 'GET' && path.endsWith('/music/drafts/custom')) return route.fulfill({ json: { draft: { id: 'acfd2d0d-8276-4fbb-9c4f-39f401a31589', model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0 } } });
-    if (request.method() === 'PUT' && path.endsWith('/music/drafts/custom')) return route.fulfill({ json: { draft: { ...request.postDataJSON(), id: 'acfd2d0d-8276-4fbb-9c4f-39f401a31589', revision: 1, updated_at: new Date().toISOString() } } });
+    if (request.method() === 'PUT' && path.endsWith('/music/drafts/custom')) {
+      const body = request.postDataJSON();
+      saves.push(body);
+      return route.fulfill({ json: { draft: { ...body, id: 'acfd2d0d-8276-4fbb-9c4f-39f401a31589', revision: 1, updated_at: new Date().toISOString() } } });
+    }
     return route.abort('failed');
   });
 
   await page.goto('/app/music/create?mode=custom');
-  await expect(page.getByRole('region', { name: 'Custom generation availability' })).toContainText('Custom generation is already available.');
-  await closeMusicControl(page);
+  // Legacy ace-step drafts are automatically retargeted to the available Custom model (ACE-Step 1.5).
   await expect(page.getByRole('link', { name: 'View plans and availability' })).toHaveCount(0);
-  await closeMusicControl(page);
-  await page.getByRole('button', { name: 'Use ACE-Step 1.5' }).click();
+  await expect(page.getByRole('button', { name: /^Model: ACE-Step 1\.5$/ })).toBeVisible();
+  await expect.poll(() => saves.at(-1)?.model_id).toBe('ace-step-1.5');
   await closeMusicControl(page);
   await expect(page.getByTestId('music-quote')).toBeVisible();
 });
@@ -657,7 +680,7 @@ test('F03-H10 Custom instrumental freezes the mode and never requires lyric righ
 
   await page.goto('/app/music/create?mode=custom');
   await closeMusicControl(page);
-  await page.getByRole('button', { name: 'Instrumental', exact: true }).click();
+  await page.getByRole('button', { name: /^Instrumental(?::|$)/ }).click();
   await closeMusicControl(page);
   await expect(page.getByRole('checkbox', { name: /I wrote these lyrics/i })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue(draft.lyrics);
@@ -851,7 +874,6 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
   const direction = page.getByRole('textbox', { name: /song brief/i });
   await direction.fill('an erotic song about an underage child');
   await closeMusicControl(page);
-  await waitForMusicPrice(page);
   await expect(page.getByText('That direction cannot be used. Try a different musical description.')).toBeVisible();
   await expect(page.getByText('23 cr')).toBeVisible();
   expect(generationCalls).toBe(0);
@@ -911,11 +933,13 @@ test('F02-N3 expired session and a paused rollout cannot request a quote', async
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
     }));
+    localStorage.setItem('veyrnox_paywall_seen_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1');
+    sessionStorage.setItem('veyrnox_paywall_session_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1');
   });
   await page.reload();
   const closeGate = page.getByRole('button', { name: 'Close' });
   if (await closeGate.isVisible()) await closeGate.click();
-  await expect(page.getByText('Server generation is paused. You can review this screen, but no quote or spend can start.')).toBeVisible();
+  await expect(page.getByText('Server generation is paused.')).toBeVisible();
   await closeMusicControl(page);
   await page.getByRole('textbox', { name: /song brief/i }).fill('Cannot spend while paused');
   await expect(page.getByRole('button', { name: 'Create song', exact: true })).toBeDisabled();
@@ -926,6 +950,12 @@ test('F02-E9 an ambiguous network failure retries the same confirmation key once
   await installMockSession(page);
   const generationBodies = [];
   let balance = 23;
+  await page.route('**/api/v1/account', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'music@example.test', credits: balance, assets: 0, created_at: '2025-01-01T00:00:00Z' } })
+    : route.abort('failed')));
+  await page.route('**/api/v1/balance', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { balance, free_credits: 3 } })
+    : route.abort('failed')));
   await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -961,7 +991,7 @@ test('F02-E9 an ambiguous network failure retries the same confirmation key once
   await waitForMusicPrice(page);
   const confirm = page.getByRole('button', { name: 'Create song · 5 Credits' });
   await confirm.click();
-  await expect(page.getByText('The network is unavailable. Your quote has not been confirmed.')).toBeVisible();
+  await expect(page.getByText('We could not confirm this song — retry safely, you will not be charged twice.')).toBeVisible();
   await page.getByRole('button', { name: 'Retry create · 5 Credits' }).click();
   await expect(page.getByText('18 cr')).toBeVisible();
   expect(generationBodies).toHaveLength(2);
@@ -972,7 +1002,7 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
   await installMockSession(page);
   page.expectedConsoleText.add('Failed to load resource: the server responded with a status of 502 (Bad Gateway)');
   let serverDraft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
+    id: null, model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
   let draftReads = 0;
   let generationCalls = 0;
@@ -1058,9 +1088,7 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
   expect(serverDraft.styles).toBe('Warm piano, restrained percussion, 84 bpm; wide stereo space with a close, intimate centre');
   expect(serverDraft.title).toBe('Harbour Frame');
   expect(generationCalls).toBe(0);
-  await expect(page.getByRole('region', { name: 'Custom generation availability' })).toContainText('Custom generation is already available.');
-  await closeMusicControl(page);
-  await expect(page.getByRole('button', { name: 'Use ACE-Step 1.5' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Model: ACE-Step 1\.5$/ })).toBeVisible();
   await closeMusicControl(page);
   await expect(page.getByRole('link', { name: 'View plans and availability' })).toHaveCount(0);
   await page.screenshot({ path: 'replica/suno/clone-screens/S06-server-mobile.png', fullPage: true });
@@ -1082,7 +1110,7 @@ test('F03-H5 lyric co-writing saves first and opens an unsent priced Chat draft'
   await installMockSession(page);
   let generationCalls = 0;
   let serverDraft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
+    id: null, model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
   await routeMusic(page, async (route) => {
     const request = route.request();
@@ -1146,7 +1174,7 @@ test('F03-H5 lyric co-writing saves first and opens an unsent priced Chat draft'
 test('F03-H6 a delimited Chat reply returns for explicit revision-safe lyric review', async ({ page }) => {
   await installMockSession(page);
   let serverDraft = {
-    id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step',
+    id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step-1.5',
     lyrics: '[Verse]\nHarbour lights hold still', styles: '', title: '', revision: 7, updated_at: new Date().toISOString(),
   };
   await routeMusic(page, async (route) => {
@@ -1214,7 +1242,7 @@ test('F03-H7 private Lyricist profiles require owned examples, delete cleanly an
   await installMockSession(page);
   const prefix = 'Veyrnox Music lyricist profile v1.';
   let profiles = [{ id: LYRICIST_OLD, name: 'Lyricist · Archive', instructions: `${prefix}\nOld private example`, model_id: null, thinking: false, web: false }];
-  const serverDraft = { id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step', lyrics: '[Verse]\nHarbour light', styles: '', title: '', revision: 3, updated_at: new Date().toISOString() };
+  const serverDraft = { id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step-1.5', lyrics: '[Verse]\nHarbour light', styles: '', title: '', revision: 3, updated_at: new Date().toISOString() };
   await routeMusic(page, async (route) => {
     const request = route.request(); const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1281,7 +1309,7 @@ test('F03-H8 selected lyric lines return from Chat and replace only the captured
   await installMockSession(page);
   const originalLyrics = '[Verse]\nKeep this opening\nChange only this line\nKeep this ending';
   let serverDraft = {
-    id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step',
+    id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step-1.5',
     lyrics: originalLyrics, styles: '', title: '', revision: 9, updated_at: new Date().toISOString(),
   };
   await routeMusic(page, async (route) => {
@@ -1355,7 +1383,7 @@ test('F03-H8 selected lyric lines return from Chat and replace only the captured
 test('F03-E2 two Custom tabs merge non-overlapping edits without losing either draft', async ({ page, context }) => {
   await installMockSession(page);
   let serverDraft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
+    id: null, model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
   await routeMusic(context, async (route) => {
     const request = route.request();
@@ -1423,7 +1451,7 @@ test('F03-E2 two Custom tabs merge non-overlapping edits without losing either d
 test('F03-E3 same-field conflicts keep both versions visible until the user chooses', async ({ page, context }) => {
   await installMockSession(page);
   let serverDraft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
+    id: null, model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
   await routeMusic(context, async (route) => {
     const request = route.request();
@@ -1489,7 +1517,7 @@ test('F03-E4 a failed autosave preserves the draft and retries without a duplica
   await installMockSession(page);
   page.expectedConsoleText.add('Failed to load resource: the server responded with a status of 502 (Bad Gateway)');
   let serverDraft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
+    id: null, model_id: 'ace-step-1.5', lyrics: '[Verse]\nKeep this draft line', styles: '', title: '', revision: 0, updated_at: null,
   };
   let saves = 0;
   await routeMusic(page, async (route) => {
@@ -1524,6 +1552,7 @@ test('F03-E4 a failed autosave preserves the draft and retries without a duplica
 
   await page.goto('/app/music/create');
   await lyricsTab(page).click();
+  await page.getByRole('checkbox', { name: /I wrote these lyrics/ }).check();
   await showMusicControl(page, 'Style');
   const style = page.getByRole('textbox', { name: 'Style direction' });
   await showMusicControl(page, 'Style');
@@ -1545,7 +1574,7 @@ test('F03-E4 a failed autosave preserves the draft and retries without a duplica
 test('F03-E5 maximum safe draft fields round-trip as text and never execute markup', async ({ page }) => {
   await installMockSession(page);
   let serverDraft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
+    id: null, model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
   await routeMusic(page, async (route) => {
     const request = route.request();
@@ -1634,12 +1663,14 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
 
   await suno.click();
   await expect(page).toHaveURL(/model=suno-sounds/);
-  const modelPicker = page.getByRole('combobox', { name: 'Generation model' });
-  await expect(modelPicker).toHaveValue('suno-sounds');
+  const modelChip = page.getByTestId('create-model-chip');
+  await expect(modelChip).toHaveAttribute('data-model-id', 'suno-sounds');
+  await page.getByRole('button', { name: 'More: More' }).click();
   await page.getByText('SETTINGS', { exact: true }).click();
   const loop = page.getByRole('checkbox', { name: /Seamless loop/ });
   await expect(loop).toBeVisible();
   await loop.check();
+  await page.keyboard.press('Escape');
   await page.getByRole('textbox', { name: 'Prompt' }).fill('Soft rain on a canvas awning at night');
   page.expectedConsoleText.add('Failed to load resource: the server responded with a status of 402 (Payment Required)');
   await page.getByRole('button', { name: 'Generate for 2 credits' }).click();
@@ -1648,8 +1679,12 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
   expect(generation.inputs).toEqual({ prompt: 'Soft rain on a canvas awning at night', loop: true });
   await expect(page.getByText(/Not enough credits for this generation/)).toBeVisible();
 
-  await modelPicker.selectOption('mmaudio-v2');
+  await modelChip.click();
+  await page.locator('button[data-model-id="mmaudio-v2"]').click();
+  await expect(modelChip).toHaveAttribute('data-model-id', 'mmaudio-v2');
+  await page.getByRole('button', { name: 'More: More' }).click();
   await expect(page.getByRole('checkbox', { name: /Seamless loop/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 });
@@ -1697,7 +1732,7 @@ test('F05-H1 owned audio is rights-bound, verified privately and cannot reach an
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/create');
-  await page.getByRole('button', { name: 'Add owned audio' }).click();
+  await page.getByRole('button', { name: 'Attach your audio' }).click();
   const upload = page.getByRole('button', { name: 'Upload and verify' });
   await page.getByLabel('Choose owned audio').setInputFiles({
     name: 'owned-demo.mp3',
@@ -1710,9 +1745,9 @@ test('F05-H1 owned audio is rights-bound, verified privately and cannot reach an
   await upload.click();
   await expect(page.getByText('owned-demo.mp3', { exact: true })).toBeVisible();
   await expect(page.getByText('2:05 · rights v1')).toBeVisible();
-  await expect(page.getByText(/source is attached privately/i)).toBeVisible();
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Rework my owned source with restrained percussion');
-  await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeDisabled();
+  await expect(page.getByText(/owned audio is attached privately/i)).toBeVisible();
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Rework my owned source with restrained percussion');
+  await expect(page.getByRole('button', { name: 'Create song', exact: true })).toBeDisabled();
   expect(uploadPuts).toBe(1);
   expect(mutations).toHaveLength(2);
   expect(mutations[0]).toEqual({
@@ -1772,13 +1807,13 @@ test('F05-H2 microphone permission starts only on intent and prepares a real WAV
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/create');
-  await page.getByRole('button', { name: 'Add owned audio' }).click();
+  await page.getByRole('button', { name: 'Attach your audio' }).click();
   expect(await page.evaluate(() => window.__musicMicrophoneRequests)).toBe(0);
   await page.getByRole('button', { name: 'Record with microphone' }).click();
   expect(await page.evaluate(() => window.__musicMicrophoneRequests)).toBe(1);
   await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop recording' }).click();
-  await expect(page.getByText(/Selected: veyrnox-recording\.wav/)).toBeVisible();
+  await expect(page.getByTestId('music-source-transfer').getByText('veyrnox-recording.wav', { exact: true })).toBeVisible();
   await expect(page.getByText(/Recording prepared as WAV/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upload and verify' })).toBeDisabled();
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
@@ -1837,15 +1872,15 @@ test('F05-E1 ambiguous completion reuses one reservation and converges without o
   });
 
   await page.goto('/app/music/create');
-  await page.getByRole('button', { name: 'Add owned audio' }).click();
+  await page.getByRole('button', { name: 'Attach your audio' }).click();
   await page.getByLabel('Choose owned audio').setInputFiles({
     name: 'retry.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ID3'),
   });
   await page.getByText(/I own or have permission/).click();
   await page.getByRole('button', { name: 'Upload and verify' }).click();
   await expect(page.getByText(/No generation request was made/)).toBeVisible();
-  await page.getByRole('button', { name: 'Upload and verify' }).click();
-  await expect(page.getByText('retry.mp3', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry upload and verification' }).click();
+  await expect(page.getByRole('group', { name: 'Ready sources' }).getByText('retry.mp3', { exact: true })).toBeVisible();
   expect(reserveCalls).toBe(2);
   expect(completionCalls).toBe(2);
   expect(uploadPuts).toBe(2);
@@ -2583,7 +2618,7 @@ test('F15-H1 playlist creation, ordered membership, search, shuffle and pin rema
  await page.route('**/api/v1/music/**',async route=>{const r=route.request(),path=new URL(r.url()).pathname;if(path.endsWith('/music/songs')&&r.method()==='GET'){initialLoads+=1;return route.fulfill({json:{songs}});}if(path.endsWith('/music/playlists')&&r.method()==='GET'){initialLoads+=1;return route.fulfill({json:{playlists:playlist?[playlist]:[]}});}if(path.endsWith('/music/playlists')&&r.method()==='POST'){const body=r.postDataJSON();playlist={id:pid,title:body.title,pinned:false,revision:0,songs:[]};return route.fulfill({status:201,json:{playlist}});}if(path.endsWith(`/music/playlists/${pid}`)&&r.method()==='PATCH'){const body=r.postDataJSON();patches.push(body);if(body.expected_revision!==playlist.revision)return route.fulfill({status:409,json:{error:'revision_conflict',revision:playlist.revision}});playlist={...playlist,revision:playlist.revision+1,...(body.action==='pin'?{pinned:body.pinned}:{songs:body.song_ids.map((id,index)=>({...songs.find(s=>s.id===id),position:index+1}))})};return route.fulfill({json:{revision:playlist.revision}});}return route.abort('failed');});
  await page.setViewportSize({width:390,height:844});await page.goto('/app/music/playlists');await expect.poll(()=>initialLoads).toBeGreaterThanOrEqual(2);await page.getByRole('textbox',{name:'New playlist title'}).fill('Film cues');await page.getByRole('button',{name:'Create playlist'}).click();await expect(page.getByRole('heading',{name:'Film cues'})).toBeVisible();
  await page.getByText('Dawn Index',{exact:true}).click();await expect(page.getByRole('list').getByText('Dawn Index')).toBeVisible();await page.getByText('Night Ledger',{exact:true}).first().click();await expect(page.getByRole('list').getByText('Night Ledger')).toBeVisible();
- await page.getByRole('searchbox',{name:'Search this playlist'}).fill('Night');await expect(page.getByRole('list').getByText('Dawn Index')).toHaveCount(0);await expect(page.getByRole('list').getByText('Night Ledger')).toBeVisible();await page.getByRole('searchbox',{name:'Search this playlist'}).fill('');await page.getByRole('button',{name:'All playlists'}).click();await expect(page.getByRole('searchbox',{name:'Search all playlists'})).toBeVisible();await expect(page.getByText('Film cues',{exact:true}).last()).toBeVisible();await page.getByRole('button',{name:'This playlist'}).click();await page.getByRole('button',{name:'Shuffle order'}).click();await page.getByRole('button',{name:'Pin playlist'}).click();await expect(page.getByRole('button',{name:/★ Film cues/})).toBeVisible();expect(patches.filter(x=>x.action==='replace')).toHaveLength(2);expect(patches.at(-1).action).toBe('pin');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);const axe=await new AxeBuilder({page}).include('#main').analyze();expect(axe.violations,axe.violations.map(x=>`${x.id}: ${x.help}`).join('\n')).toEqual([]);
+ await page.getByRole('searchbox',{name:'Search this playlist'}).fill('Night');await expect(page.getByRole('list').getByText('Dawn Index')).toHaveCount(0);await expect(page.getByRole('list').getByText('Night Ledger')).toBeVisible();await page.getByRole('searchbox',{name:'Search this playlist'}).fill('');await page.getByRole('button',{name:'All playlists'}).click();await expect(page.getByRole('searchbox',{name:'Search all playlists'})).toBeVisible();await expect(page.getByText('Film cues',{exact:true}).last()).toBeVisible();await page.getByRole('button',{name:'This playlist'}).click();await page.getByRole('button',{name:'Shuffle order'}).click();await page.getByRole('button',{name:'Pin playlist'}).click();await expect(page.getByRole('button',{name:'Unpin'})).toBeVisible();await expect(page.getByRole('complementary',{name:'Your playlists'}).getByRole('button',{name:/Film cues/}).locator('svg')).toHaveCount(1);expect(patches.filter(x=>x.action==='replace')).toHaveLength(2);expect(patches.at(-1).action).toBe('pin');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);const axe=await new AxeBuilder({page}).include('#main').analyze();expect(axe.violations,axe.violations.map(x=>`${x.id}: ${x.help}`).join('\n')).toEqual([]);
 });
 
 test('F19-E1 retry after an ambiguous signed-URL failure reuses one allowance claim', async ({ page }) => {
@@ -3545,7 +3580,9 @@ test('F21-H1/F22-H1 an owned song opens in Studio and records local audio plus M
   await page.getByLabel('Clip fade curve').selectOption('exponential');
   await page.getByRole('checkbox', { name: 'Reverse rendered clip' }).check();
   await page.getByRole('button', { name: 'Render local clip preview' }).click();
-  await expect(page.getByLabel('Rendered clip preview')).toBeVisible();
+  const renderedPreview = page.getByLabel('Rendered clip preview');
+  await expect(renderedPreview).toHaveAttribute('src', /^blob:/);
+  await expect(renderedPreview.locator('xpath=..').locator('[data-vx-audio-bar="inline"]')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download rendered WAV' })).toHaveAttribute('download', 'veyrnox-studio-local-clip.wav');
   await expect(page.getByText(/linked pitch\/speed · exponential fades/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -3626,8 +3663,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       });
       await page.goto(`/app/music/create${mode === 'custom' ? '?mode=custom' : ''}`);
       if (mode === 'simple') {
-        await expect(page.getByRole('button', { name: 'Instrumental', exact: true })).toHaveAttribute('aria-pressed', 'false');
-        await expect(page.getByRole('button', { name: 'Instrumental', exact: true })).toHaveText('Vocals');
+        const voiceToggle = page.getByRole('button', { name: /^Instrumental(?::|$)/ });
+        await expect(voiceToggle).toHaveAttribute('aria-pressed', 'false');
+        await expect(voiceToggle).toHaveText('Vocals');
         await page.getByRole('textbox', { name: 'Song brief', exact: true }).fill('A warm song about harbour lights');
       } else {
         await expect(page.locator('#suno-lyrics')).toHaveValue(draft.lyrics);
@@ -3649,7 +3687,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       if (viewport.width < 1280) await expect(page.getByRole('button', { name: 'Your songs', exact: true })).toHaveAttribute('aria-expanded', 'true');
       await assertInsideViewport();
       await expect(page.getByTestId('song-workbench')).toHaveAttribute('data-balance', '7065');
-      expect(await page.locator('[data-testid="song-workbench"] form [class*="border-dashed"]').count()).toBe(0);
+      expect(await page.locator('[data-testid="song-workbench"] form [class*="border-dashed"]:not([data-testid="music-prompt-attachments"])').count()).toBe(0);
     });
   }
 }

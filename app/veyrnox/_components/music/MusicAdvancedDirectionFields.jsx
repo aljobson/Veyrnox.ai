@@ -31,7 +31,7 @@ export function MusicAdvancedDirectionFields({ value, onChange, voiceLocked = fa
   return (
     <section aria-labelledby="smart-direction-title">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 id="smart-direction-title" className="text-sm font-bold text-vx-fg-body">Smart direction</h3>
+        <h2 id="smart-direction-title" className="text-sm font-bold text-vx-fg-body">Smart direction</h2>
         <span className="text-xs text-vx-fg-faint">Optional</span>
       </div>
       <div role="group" className="flex flex-wrap justify-between gap-0.5 rounded-2xl bg-vx-base p-1" aria-label="Smart music controls">

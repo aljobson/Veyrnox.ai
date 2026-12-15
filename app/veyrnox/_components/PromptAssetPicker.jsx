@@ -34,7 +34,7 @@ export function PromptAssetPicker({
           <span aria-hidden="true"><Icon name="paperclip" size={16} /></span>
           {buttonLabel}
         </button>
-        <input ref={input} type="file" accept={accept} multiple={multiple} onChange={onChoose} disabled={disabled} className="sr-only" />
+        <input ref={input} type="file" accept={accept} multiple={multiple} onChange={onChoose} disabled={disabled} aria-label={buttonLabel} tabIndex={-1} className="sr-only" />
         {hint ? <p className="min-w-56 flex-1 text-xs leading-5 text-vx-fg-muted">{hint}</p> : null}
       </div>
 
