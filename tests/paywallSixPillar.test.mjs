@@ -1,0 +1,220 @@
+// PAYWALL-6PILLAR-WEB-01: Lite / Starter (Recommended) / Plus as one radio group, a six-tool guide, a renewal
+// summary with one checkout button, paid-only terms, and Generation, packs and Publish kept apart.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import ts from 'typescript';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import * as plans from '../app/veyrnox/_lib/subscriptionPlans.js';
+import * as paidOffer from '../app/veyrnox/_lib/paidOffer.mjs';
+import * as ui from '../app/veyrnox/_lib/creditSubscriptionUi.js';
+import * as locales from '../lib/i18n/locales.mjs';
+import * as translate from '../lib/i18n/translate.mjs';
+import { messagesFor } from '../lib/i18n/catalogs.mjs';
+import appEnglish from '../lib/i18n/messages/app/en.mjs';
+
+const require = createRequire(import.meta.url);
+const t = translate.translator('en', { ...messagesFor('en'), ...appEnglish });
+const read = (file) => readFileSync(file, 'utf8');
+const COMPONENTS = 'app/veyrnox/_components';
+// Review fixtures only (design spec): never used as display defaults.
+const PLANS = [['lite', 1000, 9699, 1050], ['starter', 1900, 18299, 2000], ['plus', 5900, 56900, 6200]].flatMap(([family, month, year, credits]) => [
+  { id: `${family}-monthly`, billing_interval: 'month', price_usd_cents: month, credits },
+  { id: `${family}-yearly`, billing_interval: 'year', price_usd_cents: year, credits },
+]);
+const CATALOG = { plans: PLANS, packs: [], consent_version: 'm', consent_version_yearly: 'y', trial_days: 0 };
+
+function transpile(file, mocks) {
+  const js = ts.transpileModule(read(file) + (file.endsWith('CreditSubscriptions.js') ? '\nexport { Billing };' : ''),
+    { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+  const output = { exports: {} };
+  new Function('require', 'module', 'exports', js)((id) => mocks[id] ?? require(id), output, output.exports);
+  return output.exports;
+}
+
+function load(states) {
+  const shared = { '../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) } };
+  const header = transpile(path.join(COMPONENTS, 'OfferHeader.jsx'), shared);
+  const mocks = {
+    ...shared,
+    react: { ...React, useState: (initial) => [states.length ? states.shift() : initial, () => {}], useRef: (current) => ({ current }), useEffect: () => {}, useCallback: (f) => f },
+    '../_lib/subscriptionPlans': plans,
+    '../_lib/paidOffer.mjs': paidOffer,
+    '../../../lib/i18n/locales.mjs': locales,
+    '../../../lib/i18n/translate.mjs': translate,
+    '../../../lib/i18n/rich': { rich: (_t, key) => key },
+    '../_lib/creditSubscriptionUi': { ...ui, canCheckCoolingOffRefund: () => false },
+    './VeyCardPeek': { VeyCardPeek: () => null },
+    './Skeleton': { Bones: () => null },
+    './OfferHeader': header,
+    './OfferSummary': transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header }),
+    '../../lib/authClient': {}, '../_lib/gateway': {},
+  };
+  for (const id of ['next/link', '../../../components/LegalLink', '../../../components/BindingText']) {
+    mocks[id] = { __esModule: true, default: ({ children }) => React.createElement('span', null, children) };
+  }
+  return transpile(path.join(COMPONENTS, 'CreditSubscriptions.js'), mocks);
+}
+// Billing's own state order: catalog, sub, closed, loaded, selected, agreed, busy, error, notice, cancellation,
+// confirmed, refundRetry, plansAt, unread, offerChanged.
+const billing = (selected = '', extra = [], { catalog = CATALOG, loaded = true, sub = null } = {}) => {
+  const { Billing } = load([catalog, sub, false, loaded, selected, ...extra]);
+  return renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery: null, setRecovery: () => {} }));
+};
+const starterKey = (catalog = CATALOG) => paidOffer.offerSnapshot('owner', catalog.plans.find((p) => p.id === 'starter-monthly'), catalog);
+const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure checkout<\/button>/;
+// The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
+const checkedRadio = (html) => html.split(/<li /).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
+
+test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {
+  const html = billing();
+  assert.match(html, /role="radiogroup"/);
+  assert.equal((html.match(/type="radio"/g) || []).length, 3, 'monthly is shown first: Lite, Starter, Plus');
+  assert.equal(checkedRadio(html), 'Starter');
+  assert.equal((html.match(/>Recommended</g) || []).length, 1);
+  const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
+  assert.deepEqual(cards.map((card) => /^data-plan-card="" role="none" class="[^"]*border-\[#FFD184\][^"]*bg-\[#29241B\]/.test(card)), [false, true, false], 'only the selected card is amber on warm charcoal');
+  assert.doesNotMatch(html, /-monthly|-yearly/, 'a raw plan id never reaches the page');
+  assert.match(html, />Selected</);
+});
+
+test('a choice cleared by a cadence change asks for a plan instead of keeping a hidden one', () => {
+  const html = billing(null);
+  assert.equal(checkedRadio(html), undefined);
+  assert.match(html, /Choose a plan for this billing period\./);
+  assert.doesNotMatch(html, /Continue to secure checkout/);
+});
+
+test('the summary repeats the live row: name, price, period, the server grant and how credits end', () => {
+  const monthly = billing();
+  assert.match(monthly, /data-offer-summary/);
+  assert.match(monthly, /lg:sticky/);
+  assert.match(monthly, /\$19 \/ month/);
+  assert.match(monthly, /2,000 credits each month/);
+  assert.match(monthly, /Unused credits expire at the end of each grant month\. Unused credits don’t roll over\./);
+  assert.match(monthly, /<button type="button"[^>]*disabled=""[^>]*>Continue to secure checkout<\/button>/, 'unticked consent keeps checkout closed');
+  assert.match(monthly, /Terms|terms/);
+  const yearly = billing('plus-yearly');
+  assert.match(yearly, /\$569 \/ year/);
+  assert.match(yearly, /6,200 credits each month/);
+  assert.match(yearly, /Billed once a year\. Credits arrive monthly and expire one month after each grant\./);
+});
+
+test('the header is drawn in CSS with the generation words and a six-tool guide, and no media or icons', () => {
+  const html = billing();
+  assert.match(html, /Choose your creation plan/);
+  assert.match(html, /Get credits each month for AI tools\. The cost depends on the model and settings\./);
+  assert.match(html, /Publishing is a separate subscription\./);
+  assert.match(html, /<details data-six-tool-guide/);
+  assert.match(html, /Explore all six tools/);
+  for (const tool of ['AI Video', 'AI Song / Audio', 'AI Image', 'Editing', 'Music Studio', 'AI Streaming and Publishing']) assert.ok(html.includes(tool), tool);
+  assert.match(html, /Costs vary by action/);
+  const header = read(path.join(COMPONENTS, 'OfferHeader.jsx'));
+  assert.match(header, /#101113/);
+  assert.doesNotMatch(header, /glass-record|\.mp4|<video|<img|<svg|Icon/);
+});
+
+test('no trial path is left in the web subscription UI, and a trial catalog is refused on load and on submit', () => {
+  const source = read(path.join(COMPONENTS, 'CreditSubscriptions.js'));
+  assert.doesNotMatch(source, /trial_days > 0|checkoutTrial|trialTerms|consent_version_trial|TRIAL_REMINDER_DAYS/);
+  assert.match(source, /if \(!isPaidOnlyCatalog\(b\)\) throw/);
+  assert.match(source, /if \(!isPaidOnlyCatalog\(catalog\)\) \{\s*setError/);
+  assert.doesNotMatch(billing(), /free trial|Free for|trial/i);
+  // HardPaywallSteps (the trial introduction) stays unmounted.
+  assert.doesNotMatch(read(path.join(COMPONENTS, 'HardPaywallGate.jsx')), /HardPaywallSteps/);
+});
+
+test('packs and Publish keep their own headers and wording, and never promise that nothing was charged', () => {
+  const credits = read('app/veyrnox/app/credits/page.js');
+  assert.match(credits, /<OfferHeader surface="packs" id="credit-packs-heading" \/>/);
+  const publish = read('app/veyrnox/app/publish/plan/PublishPlanPanel.js');
+  assert.match(publish, /<OfferHeader surface="publish">\s*<h2 id="choose-plan" className=\{HEADING\}>\{t\("publish\.plan\.colPlan"\)\}<\/h2>\s*<\/OfferHeader>/, 'Publish keeps its own Publish Plan heading');
+  assert.match(publish, /app\.paywall\.publish\.noCredits/);
+  for (const file of ['app/veyrnox/app/publish/plan/PublishPlanPanel.js', path.join(COMPONENTS, 'TopUpPacks.js')]) {
+    const src = read(file);
+    assert.doesNotMatch(src, /checkoutCancelledNothingWasCharged/, file);
+    assert.match(src, /app\.paywall\.checkoutClosed/, file);
+  }
+  assert.equal(appEnglish['app.paywall.packs.title'], 'Buy credits once');
+  assert.equal(appEnglish['app.paywall.publish.note'], 'Publishing doesn’t add AI generation credits.');
+});
+
+test('the web gate stays blocking: no Later, no Escape, legal and account links remain', () => {
+  const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
+  assert.match(gate, /bg-\[#101113\]/);
+  assert.doesNotMatch(gate, /'Escape'|onKeyDown|app\.hardPaywall\.later|restorePurchases/);
+  for (const needle of ['/legal/terms', '/legal/privacy', 'signOut', 'DeleteAccountPanel', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
+});
+
+test('each card is one radio in a radiogroup with no list items in between, named by its plan, price, period and grant', () => {
+  const html = billing();
+  const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
+  assert.equal(cards.length, 3);
+  for (const card of cards) assert.match(card, /^data-plan-card="" role="none"/, 'the list item is presentational inside the radiogroup');
+  const selected = cards[1];
+  const ids = selected.match(/<input type="radio"[^>]*aria-labelledby="([^"]+)"/)[1].split(' ');
+  const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</(?:h3|p|span)>`))?.[1].trim(); // plain text only: a nested element fails rather than being stripped
+  const name = ids.map(text).join(' ');
+  assert.equal(ids.length, 5);
+  for (const part of ['Selected', 'Starter', 'Monthly', '$19 / month', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
+  assert.doesNotMatch(selected.match(/aria-labelledby="[^"]+"/)[0], /-monthly|-yearly/, 'ids never carry the raw plan id');
+  assert.match(selected, /<label class="[^"]*after:absolute after:inset-0/, 'the label covers the whole card, so a click anywhere selects it');
+  assert.match(selected, /<input type="radio"[^>]*class="[^"]*focus-visible:outline-\[#FFD184\]/);
+});
+
+test('checkout opens only on a consent tick given for exactly the terms on show', () => {
+  // A plain true (an old tick) is not consent for these terms.
+  assert.match(billing('', [true]), /disabled=""[^>]*>Continue to secure checkout/);
+  const fresh = billing('', [starterKey()]);
+  assert.doesNotMatch(fresh.match(CTA)[0], /disabled=""/, 'a tick for these exact terms opens checkout');
+  assert.match(fresh, /<input type="checkbox"[^>]*checked=""/);
+  // The same tick after the price changed: unticked, closed.
+  const repriced = { ...CATALOG, plans: CATALOG.plans.map((p) => (p.id === 'starter-monthly' ? { ...p, price_usd_cents: 2100 } : p)) };
+  const stale = billing('', [starterKey()], { catalog: repriced });
+  assert.match(stale.match(CTA)[0], /disabled=""/);
+  assert.doesNotMatch(stale, /<input type="checkbox"[^>]*checked=""/);
+});
+
+test('a changed offer says so until a new tick is given', () => {
+  const extra = (agreed) => [agreed, false, '', '', '', false, null, null, false, true];
+  assert.match(billing('', extra(false)), /data-offer-changed="" class="[^"]*">This offer changed\. Check the new terms and tick the box again to continue\./);
+  assert.doesNotMatch(billing('', extra(starterKey())), /data-offer-changed/, 'a fresh tick clears the notice');
+  const source = read(path.join(COMPONENTS, 'CreditSubscriptions.js'));
+  assert.match(source, /if \(e\.code === 'offer_changed'\) \{[\s\S]*?setAgreedTo\(false\);[\s\S]*?setOfferChanged\(true\);[\s\S]*?await load\(\);/);
+  assert.match(source, /const prepared = checkoutRequest\(/);
+  assert.match(source, /setAgreedTo\(false\);\n\s+if \(shownTerms\.current !== null/, 'every catalog read clears the tick');
+});
+
+test('the sales header stands only above plans that can be bought', () => {
+  assert.doesNotMatch(billing('', [], { loaded: false }), /data-offer-surface/, 'not while loading');
+  assert.doesNotMatch(billing('', [], { catalog: { ...CATALOG, plans: [] } }), /data-offer-surface/, 'not for an empty catalog');
+  assert.doesNotMatch(billing('', [], { catalog: null }), /data-offer-surface/, 'not for an unavailable catalog');
+  const subscriber = billing('', [], { sub: { id: 's', plan_id: 'mystery-plan', status: 'active', price_usd_cents: 1900, credits: 2000, billing_interval: 'month' } });
+  assert.doesNotMatch(subscriber, /data-offer-surface/);
+  assert.match(subscriber, /Your plan/, 'an unknown owned plan gets a generic name');
+  assert.doesNotMatch(subscriber, /mystery-plan/, 'never its raw id');
+  assert.match(billing(), /data-offer-surface="generation"/);
+});
+
+test('text and focus on the dark gate keep their contrast in light, dark and high-contrast themes', () => {
+  const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
+  const locked = gate.slice(gate.indexOf('function Locked'));
+  assert.match(locked, /<Main className="vx-dark-surface [^"]*bg-\[#101113\]/);
+  assert.doesNotMatch(locked, /text-vx-fg-body/, 'no theme-following body text on the fixed dark canvas');
+  assert.match(locked, /text-\[#C9CBD1\]">\{t\('app\.hardPaywall\.paidBody'\)\}/);
+  assert.match(gate, /const link = \[[^\]]*'focus-visible:outline-\[#FFD184\]'\]\.join\(' '\);/);
+  const css = read('app/veyrnox/veyrnox.css');
+  const scope = css.slice(css.indexOf('.vx-dark-surface {'), css.indexOf('}', css.indexOf('.vx-dark-surface {')));
+  assert.match(scope, /--vx-fg-body: 201 201 207;/);
+  assert.match(scope, /--vx-fg: 242 242 243;/);
+  assert.match(scope, /--vx-accent: 62 230 196;/);
+  const summary = read(path.join(COMPONENTS, 'OfferSummary.jsx'));
+  assert.match(summary, /\$\{FOCUS_RING\}/);
+  assert.match(summary, /border-2 border-\[#85898F\]/);
+  assert.match(summary, /'\[&_input:focus-visible\]:outline-\[#FFD184\]'/, 'the pinned consent box still gets the amber focus ring');
+  assert.match(summary, /<div className=\{`mt-4 \$\{CONSENT_FOCUS\}`\}>\{children\}<\/div>/);
+  assert.match(read(path.join(COMPONENTS, 'OfferHeader.jsx')), /<summary className=\{`[^`]*\$\{FOCUS_RING\}/);
+});

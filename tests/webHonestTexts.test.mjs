@@ -42,7 +42,7 @@ test('Refresh prices keeps the choice of Yearly', async () => {
   // The real components with a small hook store for each, so a press and the next draw are the real ones.
   const stores = { section: [], plans: [] };
   let slots; let at;
-  const hooks = { ...React, useEffect() {},
+  const hooks = { ...React, useEffect() {}, useId: () => 'plans',
     useState(initial) { const mine = slots; const i = at++; if (!(i in mine)) mine[i] = initial; return [mine[i], (next) => { mine[i] = next; }]; },
     useRef() { return slots[at++] ??= { current: true }; } };
   const plans = ['month', 'year'].map((interval) => ({ id: `plus-${interval}ly`, billing_interval: interval, price_usd_cents: 1900, credits: 1000 }));
@@ -56,7 +56,7 @@ test('Refresh prices keeps the choice of Yearly', async () => {
   const shown = () => find(draw('section', CreditSubscriptionOffer), (node) => node.type === Plans)?.props;
   const refresh = () => find(draw('section', CreditSubscriptionOffer), (node) => node.type === 'button').props.onClick();
   const before = globalThis.fetch;
-  globalThis.fetch = async (url) => Response.json(url.includes('packs') ? { packs: [] } : { plans });
+  globalThis.fetch = async (url) => Response.json(url.includes('packs') ? { packs: [] } : { plans, trial_days: 0 });
   try {
     draw('section', CreditSubscriptionOffer);
     stores.section[0] = { phase: 'open', catalog: { plans }, packs: [] };

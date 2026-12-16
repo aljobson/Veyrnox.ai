@@ -82,7 +82,9 @@ test('subscription consent is paired with its translated catalog', () => {
   assert.equal(legal.length, 2, 'the monthly and the yearly checkout sentences');
   assert.ok(legal.every(row => row.status === 'translated'));
   assert.match(source, /<label lang="en" dir="ltr"/);
-  assert.match(source, /catalog\.consent_version_yearly : catalog\.consent_version/);
+  // The checkout body and the consent snapshot take their version from the shared paid-offer helper.
+  assert.match(source, /import \{[^}]*\bcheckoutRequest\b[^}]*\} from '\.\.\/_lib\/paidOffer\.mjs'/);
+  assert.match(readFileSync('app/veyrnox/_lib/paidOffer.mjs', 'utf8'), /plan\.billing_interval === 'year' \? catalog\.consent_version_yearly : catalog\.consent_version/);
   assert.equal(candidates(files.billing, '<label lang="en" dir="ltr">Untranslated controls</label>', { app: true })[0].status, 'unresolved');
 });
 

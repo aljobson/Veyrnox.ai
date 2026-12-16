@@ -146,7 +146,7 @@ test('effect restart retains the in-memory session while cleaning the URL and ca
     secondCleanup();
 });
 
-test('a cancelled checkout says nothing was charged, looks for no payment and cleans the URL', () => {
+test('a cancelled checkout says checkout closed without promising a charge outcome, looks for no payment and cleans the URL', () => {
     let current = new URL(`https://veyrnox.test/app/credits?tab=packs&top_up=${ID}&checkout=cancelled&session_id=${SESSION}#packs`);
     const seen = [];
     const window = { get location() { return current; }, history: { state: { keep: true },
@@ -157,5 +157,5 @@ test('a cancelled checkout says nothing was charged, looks for no payment and cl
     assert.deepEqual(seen, ['cancelled']);
     assert.equal(current.pathname + current.search + current.hash, '/app/credits?tab=packs#packs');
     assert.match(source, /if \(!topUpId && phase !== 'cancelled'\) return null;/);
-    assert.match(source, /cancelled: t\("cinema\.passPanel\.checkoutCancelledNothingWasCharged"\)/);
+    assert.match(source, /cancelled: t\("app\.paywall\.checkoutClosed"\)/);
 });

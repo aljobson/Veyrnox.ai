@@ -7,6 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as plans from '../app/veyrnox/_lib/subscriptionPlans.js';
 import * as ui from '../app/veyrnox/_lib/creditSubscriptionUi.js';
+import * as paidOffer from '../app/veyrnox/_lib/paidOffer.mjs';
 import * as locales from '../lib/i18n/locales.mjs';
 import * as translate from '../lib/i18n/translate.mjs';
 import { messagesFor } from '../lib/i18n/catalogs.mjs';
@@ -30,6 +31,9 @@ function load(states) {
     '../_lib/hardPaywall.mjs': { TRIAL_REMINDER_DAYS: 1 },
     './VeyCardPeek': { VeyCardPeek: () => null },
     './Skeleton': { Bones: () => null },
+    '../_lib/paidOffer.mjs': paidOffer,
+    './OfferHeader': { OfferHeader: ({ children }) => React.createElement('header', null, children), SixToolGuide: () => null },
+    './OfferSummary': { OfferSummary: ({ children }) => React.createElement('aside', null, children) },
     '../../lib/authClient': {}, '../_lib/gateway': {},
   };
   for (const id of ['next/link', '../../../components/LegalLink', '../../../components/BindingText']) {

@@ -22,7 +22,135 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  bla-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+      - name: Verify committed BLA inputs before candidate installs or scripts
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import assert from 'node:assert/strict';
+
+          const pin = 'b74b66f1adaea53bdec95f5f3a410083cddac3357c96ffd1aef40ef458e68123';
+          const scopeFile = 'tools/bla/scope.json';
+          const pins = new Map([
+            ['.github/workflows/ci.yml', /^          const pin = '([a-f0-9]{64})';$/gm],
+            ['tools/bla/check.mjs', /^const REVIEWED_FINDINGS_SHA256 = '([a-f0-9]{64})';$/gm],
+            ['tools/bla/check.test.mjs', /^  assert\.equal\(sha256\(JSON\.stringify\(reviewed\.reviewedFindings\)\), '([a-f0-9]{64})'\);$/gm],
+          ]);
+          const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+          const git = (...args) => execFileSync('git', ['--no-replace-objects', '--literal-pathspecs', ...args],
+            { maxBuffer: 64 * 1024 * 1024 });
+          const text = (...args) => git(...args).toString().trim();
+          const decode = bytes => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+          function commit(id) {
+            assert.match(id ?? '', /^[a-f0-9]{40}$/);
+            assert.equal(text('cat-file', '-t', id), 'commit');
+            return id;
+          }
+          function blob(id, path) {
+            const entry = decode(git('ls-tree', '-z', id, '--', path));
+            const [meta, name] = entry.split('\t');
+            assert(name === path + '\0' && /^100644 blob [a-f0-9]{40}$/.test(meta), 'Expected regular blob: ' + path);
+            return git('cat-file', 'blob', meta.slice(-40));
+          }
+          const canonical = value => JSON.stringify(value, null, 2) + '\n';
+          function validate(id) {
+            const raw = decode(blob(id, scopeFile));
+            const scope = JSON.parse(raw);
+            // Exact round trip rejects duplicate keys (including escaped aliases).
+            assert(raw === canonical(scope), 'Noncanonical or duplicate JSON');
+            const { reviewedFindings: rows, ...policy } = scope;
+            // Bind the complete v1 schema, exclusions, targets and rule policy independently.
+            assert(hash(JSON.stringify(policy)) === '7a6678ce8445348c7e5bf78f6057e55d7c6249fa87ebe74845e8177272f50019', 'Unexpected scope policy');
+            assert(Array.isArray(rows) && rows.length > 0);
+            const keys = new Set();
+            const sources = new Map();
+            for (const row of rows) {
+              const { platform, path, rule, expiresAt } = row;
+              assert(Object.keys(row).join(' ') === 'platform path rule blaVersion sha256 count rationale owner reviewer expiresAt');
+              assert(platform === 'web' && policy.policy.baselineEligibleRules.web.includes(rule));
+              assert(row.blaVersion === policy.blaVersion && Number.isSafeInteger(row.count) && row.count > 0);
+              assert(typeof row.rationale === 'string' && row.rationale.trim());
+              assert(row.owner === 'veyrnox-web-backend-builder' && row.reviewer === 'Veyrnox Security Engineer');
+              assert.match(path, /^(app|lib|packages|public)\/[a-zA-Z0-9_.\[\]\/-]+$/);
+              assert(path.split('/').every(segment => segment && !segment.startsWith('.') && !policy.excludes.pathSegments.includes(segment)));
+              const key = JSON.stringify([platform, path, rule]);
+              assert(!keys.has(key), 'Duplicate record');
+              keys.add(key);
+              assert.match(expiresAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+              const expiry = Date.parse(expiresAt);
+              assert(new Date(expiry).toISOString() === expiresAt.replace('Z', '.000Z'));
+              assert(expiry > Date.now() && expiry <= Date.now() + policy.maxReviewWindowDays * 86400000, 'Invalid review window');
+              assert.match(row.sha256, /^[a-f0-9]{64}$/);
+              if (!sources.has(path)) sources.set(path, blob(id, path));
+              assert(hash(sources.get(path)) === row.sha256, 'Source hash mismatch: ' + path);
+            }
+            const digest = hash(JSON.stringify(rows));
+            const files = new Map();
+            for (const [path, pattern] of pins) {
+              const file = decode(blob(id, path));
+              const matches = [...file.matchAll(pattern)];
+              assert(matches.length === 1 && matches[0][1] === digest && file.split(digest).length === 2, 'Invalid pin: ' + path);
+              files.set(path, file);
+            }
+            return { id, raw, scope, sources, digest, files };
+          }
+
+          function transition(base, head, merge) {
+            if (base.raw === head.raw && base.raw === merge.raw) return;
+            git('merge-base', '--is-ancestor', base.id, head.id);
+            const expected = structuredClone(base.scope);
+            for (const row of expected.reviewedFindings) {
+              const source = head.sources.get(row.path);
+              assert(source && merge.sources.get(row.path)?.equals(source), 'Head/merge source mismatch');
+              row.sha256 = hash(source);
+            }
+            for (const revision of [head, merge]) {
+              assert(revision.raw === canonical(expected), 'Only source hashes may change');
+              for (const [path, file] of base.files) {
+                assert(revision.files.get(path) === file.replace(base.digest, revision.digest), 'Unexpected pin file edits: ' + path);
+              }
+              const changed = decode(git('diff', '--no-renames', '--name-only', '-z', base.id, revision.id)).split('\0');
+              for (const path of changed) {
+                if (path === scopeFile || pins.has(path)) continue;
+                assert(!/^(tools\/bla|scripts|\.github)(\/|$)|(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|\.npmrc|yarn\.lock|pnpm-lock\.yaml|\.gitmodules|\.gitattributes|CODEOWNERS)$/i.test(path), 'Frozen policy input changed');
+              }
+            }
+            console.log('Hash refresh requires independent Code Owner review of actual findings, even for unchanged counts.');
+          }
+
+          const { GITHUB_EVENT_NAME: event, GITHUB_SHA, GITHUB_REF, BASE_SHA, HEAD_SHA } = process.env;
+          const tested = commit(GITHUB_SHA);
+          assert(text('rev-parse', '--verify', 'HEAD') === tested);
+          if (event === 'pull_request') {
+            const base = commit(BASE_SHA);
+            const head = commit(HEAD_SHA);
+            assert(text('show', '-s', '--format=%P', tested) === base + ' ' + head, 'Unexpected merge parents');
+            const merge = validate(tested);
+            assert(merge.digest === pin);
+            transition(validate(base), validate(head), merge);
+          } else {
+            assert(['push', 'workflow_dispatch'].includes(event) && GITHUB_REF === 'refs/heads/main');
+            assert(validate(tested).digest === pin);
+          }
+          NODE
+
   build-test:
+    needs: bla-policy
+    if: ${{ !cancelled() }}
     # This job installs Ubuntu media packages. Pin the image so an
     # ubuntu-latest migration cannot strand the required gate on a new mirror.
     runs-on: ubuntu-24.04
@@ -30,51 +158,13 @@ jobs:
     # enough headroom for that external download plus the actual test/build.
     timeout-minutes: 30
     steps:
+      - name: Require successful BLA policy verification
+        if: needs.bla-policy.result != 'success'
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-depth: 2
-
-      # Pin the PASS 11 refresh for #3263 only. Subsequent PRs must also
-      # match the protected base, even if the candidate edits its local pin.
-      # Read committed blobs before installing or executing any PR code.
-      - name: Verify reviewed BLA exceptions against the protected base
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { execFileSync } from 'node:child_process';
-          import { createHash } from 'node:crypto';
-          const pin = '193b8efd971ef4f6904e6479b5ad9471011b2ed7c19191cda1a1905880c1ebcc';
-          const file = 'tools/bla/scope.json';
-          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-          function digest(ref) {
-            const entry = git('ls-tree', ref, '--', file);
-            if (!entry) return null;
-            if (!entry.startsWith('100644 blob ')) throw Error('Expected regular BLA scope');
-            const records = JSON.parse(git('show', ref + ':' + file)).reviewedFindings;
-            if (!Array.isArray(records)) throw Error('Missing reviewed exceptions');
-            return createHash('sha256').update(JSON.stringify(records)).digest('hex');
-          }
-          if (digest('HEAD') !== pin) throw Error('BLA exceptions require independent approval');
-          if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-            const base = process.env.BASE_SHA;
-            if (!/^[a-f0-9]{40}$/.test(base)) throw Error('Missing trusted base SHA');
-            // The event base can predate the shallow merge checkout's parents.
-            // Only a successful tree lookup may establish an absent scope file.
-            try {
-              git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base);
-              if (git('cat-file', '-t', base) !== 'commit') throw Error('Expected a commit');
-            } catch {
-              throw Error('Trusted base commit unavailable from origin');
-            }
-            const trusted = digest(base);
-            if (trusted !== pin && !(trusted === null && process.env.PR_NUMBER === '3263')) {
-              throw Error('BLA exceptions differ from the protected base');
-            }
-          }
-          NODE
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -178,9 +268,14 @@ jobs:
   # workerd and requests public pages. No secrets: a throwaway static JWKS.
   # Required-ness is a repo ruleset setting, not a file: add `worker-smoke`.
   worker-smoke:
+    needs: bla-policy
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Require successful BLA policy verification
+        if: needs.bla-policy.result != 'success'
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
@@ -206,11 +301,16 @@ jobs:
   # Runs without secrets, signing context, or deploy rights; enforces full per-file
   # coverage beyond BLA's built-in directory caps and JSX exclusion.
   bla-web:
+    needs: bla-policy
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
+      - name: Require successful BLA policy verification
+        if: needs.bla-policy.result != 'success'
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
