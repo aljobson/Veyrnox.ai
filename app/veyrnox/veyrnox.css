@@ -57,6 +57,30 @@
 /* The reduced-motion kill switch is in app/globals.css, so it also covers
    chrome mounted outside .vx-root (sign-in dialog, toasts). */
 
+/* A surface that is dark in every theme (the hard paywall's #101113 canvas). It re-points the theme tokens at the
+   dark set, so text, borders and focus rings inside keep their dark-theme contrast when the page is light or
+   high-contrast (PR-3275): fg-body 11.5:1 and accent 12:1 on #101113. */
+.vx-dark-surface {
+  color-scheme: dark;
+  --vx-base: 10 10 11;
+  --vx-panel: 20 20 22;
+  --vx-border: 38 38 42;
+  --vx-border-boost: 62 62 68;
+  --vx-field: 100 100 106;
+  --vx-fg: 242 242 243;
+  --vx-fg-body: 201 201 207;
+  --vx-fg-muted: 154 154 163;
+  --vx-fg-faint: 130 130 137;
+  --vx-accent: 62 230 196;
+  --vx-accent-hover: 111 242 216;
+  --vx-accent-ink: 6 35 31;
+  --vx-money: 228 169 60;
+  --vx-money-ink: 35 23 3;
+  --vx-danger: 255 92 71;
+  --vx-danger-ink: 40 6 2;
+  --vx-warn: 139 167 255;
+}
+
 /* Accessibility ─── colour-blind + high-contrast safety net */
 .vx-root :focus-visible {
   outline: 2px solid rgb(var(--vx-accent));

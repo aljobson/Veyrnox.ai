@@ -15,6 +15,7 @@ import { Button } from '../../_components/Button';
 import { TopUpPacks, TopUpReturn } from '../../_components/TopUpPacks';
 import { CreditStatement } from '../../_components/CreditStatement';
 import { CreditSubscriptions } from '../../_components/CreditSubscriptions';
+import { OfferHeader } from '../../_components/OfferHeader';
 import { UsageMeters } from '../../_components/UsageMeters';
 import { TopUpHistory } from '../../_components/TopUpHistory';
 import { gatewayFetch, GatewayError } from '../../_lib/gateway';
@@ -182,9 +183,7 @@ export default function Credits() {
         aria-labelledby="credit-packs-heading"
         className="mx-auto max-w-[1200px] border-t border-vx-border px-4 py-12 sm:px-8"
       >
-        <h2 id="credit-packs-heading" className="text-3xl font-black">
-          {t('pricing.packs.title')}
-        </h2>
+        <OfferHeader surface="packs" id="credit-packs-heading" />
         <p className="mt-3 max-w-2xl text-sm leading-[1.6] text-vx-fg-body">
           {t('pricing.packs.lead')} {t('pricing.packs.valueLead')}
         </p>

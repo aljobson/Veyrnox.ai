@@ -59,6 +59,8 @@ async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot,
   const promptSignIn = () => { if (promptOnAuth !== false) dispatchAuthRequired(); };
   const assertCurrentBrand = () => { if (brandSnapshot !== undefined) assertSocialBrandSnapshot(brandSnapshot); };
   assertCurrentBrand();
+  // The account that asked, read before the refresh: a refresh that lands on another account sends nothing (CWE-841).
+  const asker = getSession()?.user?.id;
   const token = await getFreshAccessToken();
   assertCurrentBrand();
   if (!token) {
@@ -70,6 +72,9 @@ async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot,
     throw new GatewayError('session changed', { status: 409, code: 'account_changed' });
   }
   const account = getSession()?.user?.id;
+  if (asker && account !== asker) {
+    throw new GatewayError('account changed', { status: 409, code: 'account_changed' });
+  }
   const assertCurrentAccount = () => {
     if (promptOnAuth !== false) promptForSilentRejection(token);
     if (!getSession() || getSession()?.user?.id !== account) {

@@ -52,6 +52,7 @@
       "fetch('/api/credit-subscription-plans', {\n      cache: 'no-store',\n    })",
       "fetch('/api/credit-packs', { cache: 'no-store' })",
       "gatewayFetch('/subscriptions')",
+      "gatewayFetch('/subscriptions/plans')",
       "gatewayFetch('/subscriptions/return', {\n          method: 'POST',\n          body: JSON.stringify(info),\n        })",
       "gatewayFetch('/subscriptions/checkout', {\n        method: 'POST',\n        body: JSON.stringify({ ...base, idempotency_key: attempt.current.key }),\n      })",
       "gatewayFetch('/subscriptions/cancel', {\n        method: 'POST',\n        body: JSON.stringify({ subscription_id: id, mode }),\n      })"
