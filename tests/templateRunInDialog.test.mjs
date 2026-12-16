@@ -257,23 +257,59 @@ test('a pet-only template warns, above the upload, that it only makes pets from 
 });
 
 test('other subjects get tailored guidance and no pet warning', () => {
-  const cases = {
-    person_and_pet: /Add a photo of one person first, then a photo of one pet/,
-    couple: /needs two people/,
-    person: /photo of a person with their face easy to see/,
-    person_or_pet: /one person or one pet/,
-    product: /product or object/,
-    general: /main subject described below/,
-  };
-  for (const [subjectCategory, copy] of Object.entries(cases)) {
-    const page = dialog(new Map(), undefined, undefined, { provider: 'vidu', item: { minInputCount: 1, maxInputCount: 2, inputCount: 2, subjectCategory } });
+  const cases = [
+    ['person_and_pet', 2, 2, /two separate photos: one of the person first, then one of the pet/],
+    ['couple', 1, 1, /needs two people/],
+    ['person', 1, 1, /photo of a person with their face easy to see/],
+    ['person', 2, 2, /uses more than one photo/],
+    ['person_or_pet', 1, 1, /one person or one pet/],
+    ['product', 1, 5, /photos of the product or object/],
+    ['general', 1, 1, /main subject described below/],
+  ];
+  for (const [subjectCategory, min, max, copy] of cases) {
+    const page = dialog(new Map(), undefined, undefined, { provider: 'vidu', item: { minInputCount: min, maxInputCount: max, inputCount: max, subjectCategory } });
     page.open();
     const text = treeText(page.render());
     assert.match(text, /How to use this template/, subjectCategory);
-    assert.match(text, copy, subjectCategory);
+    assert.match(text, copy, `${subjectCategory} ${min}-${max}`);
     assert.doesNotMatch(text, /template-pet-warning|only generates pets/, subjectCategory);
     assert.doesNotMatch(text, /4 to 8 minutes/, 'the Kling wait note is only for Kling');
   }
+});
+
+// The guidance must never tell the customer to do something that leaves Generate disabled.
+const coupleDialog = (min, max, provider = 'kling') => {
+  const page = dialog(new Map(), undefined, undefined, { provider, item: { catalogId: `${provider}:couple:${min}-${max}`, name: 'Two Hug', minInputCount: min, maxInputCount: max, inputCount: max, subjectCategory: 'couple' } });
+  page.open();
+  const choose = (count) => {
+    page.find(page.render(), (node) => node.type === 'input' && node.props.type === 'file').props.onChange({ target: { files: Array.from({ length: count }, (_, i) => ({ name: `p${i}.jpg`, size: 10, lastModified: i })) } });
+    page.find(page.render(), (node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+    return !page.generate().props.disabled;
+  };
+  return { text: treeText(page.render()), choose };
+};
+
+test('a two-image couple template (Kling two_hug) asks for two separate photos, never one group photo', () => {
+  const { text, choose } = coupleDialog(2, 2);
+  assert.match(text, /Upload two separate photos, one clear photo of each person\. Do not use one group photo\./);
+  assert.doesNotMatch(text, /photo (?:of|that shows) both people together|photo of two people/);
+  assert.match(text, /Choose 2–2 image\(s\)/);
+  assert.equal(choose(1), false, 'one group photo cannot be submitted');
+  assert.equal(choose(2), true, 'two separate photos can be submitted');
+});
+
+test('a single-image couple template asks for one photo of both people together', () => {
+  const { text, choose } = coupleDialog(1, 1, 'vidu');
+  assert.match(text, /Upload one photo that shows both people together, with both faces easy to see\./);
+  assert.doesNotMatch(text, /separate/);
+  assert.equal(choose(1), true);
+});
+
+test('a flexible one-or-two image couple template offers one photo together or two separate photos', () => {
+  const { text, choose } = coupleDialog(1, 2, 'vidu');
+  assert.match(text, /Upload one photo of both people together, or two separate photos, one of each person\./);
+  assert.equal(choose(1), true, 'one photo together is accepted');
+  assert.equal(choose(2), true, 'two separate photos are accepted');
 });
 
 test('a Kling template says how long it takes before the customer pays', () => {

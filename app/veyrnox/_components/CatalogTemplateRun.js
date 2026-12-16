@@ -35,7 +35,7 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
   const guidance = [item.inputRequirement, ...(item.requirements || [])
     .filter(part => /recommended image types|image count|attention/i.test(part.label))
     .map(part => `${part.label}: ${part.value}`)].filter(Boolean).slice(0, 3);
-  const subject = crunSubjectCopyKeys(item.subjectCategory);
+  const subject = crunSubjectCopyKeys(item.subjectCategory, { min, max });
   const ready = Number.isInteger(credits) && files.length >= min && files.length <= max && (files.length === 0 || consent) && !sending;
   // A run that is still going is what the dialog shows when it is opened again. A finished or failed one is let go.
   const openDialog = () => {
