@@ -861,7 +861,7 @@ const ko = {
     'app.music.suno.structure': '노래 구조',
     'app.music.suno.coWrite': 'Chat에서 함께 쓰기',
     'app.music.suno.rights': '이 가사를 직접 썼거나 사용할 권한이 있습니다.',
-    'app.music.suno.describeVocalControls': '보컬이 있는 곡의 제목이나 정확한 길이를 지정하려면 가사 탭을 사용하세요.',
+    'app.music.suno.describeVocalControls': '보컬이 있는 곡의 정확한 길이를 지정하려면 가사 탭을 사용하세요.',
     'app.music.suno.hint.style_required': '가격을 검토하기 전에 스타일 방향을 추가하세요.',
     'app.music.suno.hint.lyrics_required': '가격을 검토하기 전에 가사를 추가하거나 연주곡을 선택하세요.',
     'app.music.suno.hint.rights_required': '가사를 직접 썼거나 사용할 권한이 있는지 확인하세요.',

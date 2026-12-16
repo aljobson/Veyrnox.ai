@@ -861,7 +861,7 @@ const ru = {
     'app.music.suno.structure': 'Структура песни',
     'app.music.suno.coWrite': 'Писать вместе в Chat',
     'app.music.suno.rights': 'Я написал этот текст или имею разрешение на его использование.',
-    'app.music.suno.describeVocalControls': 'Чтобы задать название или точную длительность песни с вокалом, используйте вкладку «Текст».',
+    'app.music.suno.describeVocalControls': 'Чтобы задать точную длительность песни с вокалом, используйте вкладку «Текст».',
     'app.music.suno.hint.style_required': 'Добавьте направление стиля перед проверкой цены.',
     'app.music.suno.hint.lyrics_required': 'Добавьте текст или выберите инструментал перед проверкой цены.',
     'app.music.suno.hint.rights_required': 'Подтвердите, что написали текст или имеете разрешение на его использование.',
