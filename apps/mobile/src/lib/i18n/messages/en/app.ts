@@ -669,7 +669,7 @@ export default {
     'app.music.suno.structure': 'Song structure',
     'app.music.suno.coWrite': 'Co-write in Chat',
     'app.music.suno.rights': 'I wrote these lyrics or have permission to use them.',
-    'app.music.suno.describeVocalControls': 'For a title or exact duration with vocals, use Lyrics.',
+    'app.music.suno.describeVocalControls': 'For an exact duration with vocals, use Lyrics.',
     'app.music.suno.hint.style_required': 'Add a style direction before reviewing the price.',
     'app.music.suno.hint.lyrics_required': 'Add lyrics or choose Instrumental before reviewing the price.',
     'app.music.suno.hint.rights_required': 'Confirm that you wrote these lyrics or have permission to use them.',

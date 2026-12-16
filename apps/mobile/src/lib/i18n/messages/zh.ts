@@ -861,7 +861,7 @@ const zh = {
     'app.music.suno.structure': '歌曲结构',
     'app.music.suno.coWrite': '在 Chat 中共同创作',
     'app.music.suno.rights': '这些歌词由我创作，或我已获准使用。',
-    'app.music.suno.describeVocalControls': '如需为人声歌曲设置标题或准确时长，请使用“歌词”选项卡。',
+    'app.music.suno.describeVocalControls': '如需为人声歌曲设置准确时长，请使用“歌词”选项卡。',
     'app.music.suno.hint.style_required': '请先添加风格方向，再查看价格。',
     'app.music.suno.hint.lyrics_required': '请先添加歌词或选择纯音乐，再查看价格。',
     'app.music.suno.hint.rights_required': '请确认歌词由你创作，或你已获准使用。',
