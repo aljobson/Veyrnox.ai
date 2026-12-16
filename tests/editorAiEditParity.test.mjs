@@ -108,16 +108,26 @@ test('documented UTF-8 boundary is deliberately stricter than the legacy web str
     assert.equal(webCheck(base(), plan).ok, true); assert.equal(phone.checkPlan(base(), plan).ok, false);
 });
 
+const overlappingAddText = { op: 'addText', text: 'Title', start: 30, len: 90 };
 test('overlapping addText moves to an open band on mobile while legacy web keeps default y=0.85', () => {
-    const plan = { commands: [{ op: 'addText', text: 'Title', start: 30, len: 90 }] };
-    const web = webCheck(base(), plan);
-    const native = phone.checkPlan(base(), plan);
+    const plan = { commands: [overlappingAddText] };
+    const webTimeline = base(), nativeTimeline = base();
+    const savedWeb = structuredClone(webTimeline), savedNative = structuredClone(nativeTimeline);
+    const web = webCheck(webTimeline, plan);
+    const native = phone.checkPlan(nativeTimeline, plan);
     assert.equal(web.ok, true);
     assert.equal(native.ok, true);
+    assert.equal(native.steps.length, web.steps.length);
+    assert.equal(web.steps.length, 1);
     assert.equal(web.next.text.at(-1).y, 0.85);
     assert.equal(native.next.text.at(-1).y, 0.2);
     assert.deepEqual(native.placements, [{ id: 't4', title: 'Title', percent: 20, frame: 30 }]);
     assert.deepEqual({ ...native.next, text: native.next.text.map((t, i) => (i === 1 ? { ...t, y: 0.85 } : t)) }, web.next);
+    assert.deepEqual(webTimeline, savedWeb, 'web validation must not mutate the document');
+    assert.deepEqual(nativeTimeline, savedNative, 'mobile validation must not mutate the document');
+});
+test('overlapping addText rejects extra fields at frame 30', () => {
+    parity(base(), { commands: [{ ...overlappingAddText, unexpected: 1 }] }, false);
 });
 
 });
