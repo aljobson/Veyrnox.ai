@@ -177,17 +177,27 @@ test('the balance shows once (app top bar) and every Make a Song control is at l
 });
 
 test('mode=custom initializes Custom mode on first render and Custom Instrumental hides lyric-rights checkbox', async () => {
+  let challengesEnabled = true;
+  const challenge = { id: 'today' };
   const createPage = loadMusic('app/veyrnox/app/music/create/page.js', {
     '../../../_components/music/MusicCreateStudio': { MusicCreateStudio: () => null },
     '../../../../../lib/i18n/server': { getT: async () => ({ t: key => key }) },
     '../../../../../lib/musicBackend.js': { musicUiEnabled: () => true, musicSourcesEnabled: () => true },
     '../../../../../lib/musicDiscover.js': { getMusicDiscoverSeed: () => null, normalizeMusicSampleMix: v => v },
     '../../../../../lib/licensedTrackTemplates.js': { licensedTemplateFor: () => null },
-    '../../../../../lib/musicRuntime.js': { musicRuntimeFlag: () => false },
-    '../../../../../lib/musicDailyChallenge.js': { musicDailyChallengeForId: () => null },
+    '../../../../../lib/musicRuntime.js': { musicRuntimeFlag: flag => challengesEnabled && flag === 'dailyChallenge' },
+    '../../../../../lib/musicDailyChallenge.js': { musicDailyChallengeForId: id => id === challenge.id ? challenge : null },
   });
   assert.equal((await createPage.default({ searchParams: { mode: 'custom' } })).props.initialMode, 'custom');
   assert.equal((await createPage.default({ searchParams: {} })).props.initialMode, 'simple');
+  const searchParams = { mode: 'custom', challenge: challenge.id };
+  const enabled = (await createPage.default({ searchParams })).props;
+  assert.deepEqual(enabled.challengeSeed, challenge);
+  assert.equal(enabled.initialMode, 'simple');
+  challengesEnabled = false;
+  const disabled = (await createPage.default({ searchParams })).props;
+  assert.equal(disabled.challengeSeed, null);
+  assert.equal(disabled.initialMode, 'custom');
 
   const h = musicHookHarness();
   let draftStyles = 'Dusty jazz drums, upright bass';

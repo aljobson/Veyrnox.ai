@@ -29,6 +29,6 @@ export default async function MusicCreatePage({ searchParams }) {
     melody: params?.melody,
   }) : null;
   const rawMode = Array.isArray(params?.mode) ? params.mode[0] : params?.mode;
-  const initialMode = rawMode === 'custom' ? 'custom' : 'simple';
+  const initialMode = !challengeSeed && rawMode === 'custom' ? 'custom' : 'simple';
   return <MusicCreateStudio serverMode={serverMode} sourcesEnabled={serverMode && musicSourcesEnabled()} initialMode={initialMode} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
 }

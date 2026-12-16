@@ -86,10 +86,6 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   const tempoKeyBlocked = Boolean(model?.controls?.tempo_key_meter && tempoKeyInvalid(tempoKey));
   const canQuote = Boolean((sunoActive ? sunoPrompt : prompt) && (sunoActive || instrumental) && model?.available !== false && entitlements?.available && !busy && hasSharedSlot && !tempoKeyBlocked && !sourceId);
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('mode') === 'custom') setMode('custom');
-  }, []);
-
   // After signing in from the notice, the balance and models load without a page reload.
   useEffect(() => {
     if (!signedOut) return undefined;
