@@ -225,3 +225,25 @@ test('the catalogue and run dialog render the subject badge, filter, pet warning
   // The upload guidance sits above the file input.
   assert.ok(run.indexOf('template-subject-guide') < run.indexOf('type="file"'));
 });
+
+test('provider and subject badges share one wrapping top row instead of separate corners', async () => {
+  const catalog = await readFile(new URL('../app/veyrnox/_components/TemplateCatalog.js', import.meta.url), 'utf8');
+  const start = catalog.indexOf('function ProviderCard(');
+  const card = catalog.slice(start, catalog.indexOf('</li>', start));
+  const badge = catalog.slice(catalog.indexOf('function SubjectBadge('), catalog.indexOf('function ReadyCard('));
+  const row = card.match(/<div data-testid="template-card-badges" className="([^"]+)">([\s\S]*?)<\/div>/);
+  assert.ok(row, 'the provider card has one badge row');
+  const rowClasses = row[1].split(/\s+/);
+  for (const name of ['absolute', 'inset-x-3', 'top-3', 'flex', 'flex-wrap', 'justify-between']) assert.ok(rowClasses.includes(name), name);
+  // Provider badge first (start), subject badge last (end); both inside the row.
+  assert.ok(row[2].includes("t('app.templates.effect'"));
+  assert.ok(row[2].indexOf("t('app.templates.effect'") < row[2].indexOf('<SubjectBadge'));
+  // Neither badge is pinned to its own corner any more, so they cannot overlap.
+  assert.doesNotMatch(badge, /\babsolute\b|\bend-3\b|\btop-3\b/);
+  assert.doesNotMatch(row[2], /\babsolute\b|\bstart-3\b|\bend-3\b/);
+  // Logical sides only, so right-to-left still mirrors.
+  assert.doesNotMatch(row[1] + row[2] + badge, /\b(left|right)-\d/);
+  // The pets-only warning colour and icon stay.
+  assert.match(badge, /subject\.petOnly \? 'bg-vx-warn text-vx-base shadow-lg'/);
+  assert.match(badge, /\{subject\.petOnly && <Icon name="warning" size=\{11\} \/>\}/);
+});
