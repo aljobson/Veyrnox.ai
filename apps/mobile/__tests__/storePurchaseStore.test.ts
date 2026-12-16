@@ -2,7 +2,7 @@ import { consumeClaim, resetNativeLeaseForTests, reserveNative, releaseNative, n
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { subscribeBalance } from '../src/lib/balanceEvents';
 import { waitForBalanceChange } from '../src/lib/billing';
-import { blockingAttempt, pendingAttemptsSnapshot, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
+import { blockingAttempt, consumedTransactionsSnapshot, pendingAttemptsSnapshot, reconcilePendingAttempts, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
 function deferred<T>() {
     let resolve!: (value: T) => void, reject!: (error: Error) => void;
     const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
@@ -34,8 +34,8 @@ const plan = (target: any) => ({ kind: 'plan' as const, pkg: target,
 const entitled = (productIdentifier: string, key = productIdentifier.includes('.publish.') ? 'publish' : 'generation') =>
     ({ entitlements: { active: { [key]: { isActive: true, productIdentifier } } } }) as any;
 // The dashboard flow: match the callback, spend the claim (the provider's write), then complete.
-function claimAndSpend(op: ReturnType<typeof external>, evidence: Parameters<ReturnType<typeof external>['claim']>[0]) {
-    const claim = op.claim(evidence);
+async function claimAndSpend(op: ReturnType<typeof external>, evidence: Parameters<ReturnType<typeof external>['claim']>[0]) {
+    const claim = await op.claim(evidence);
     if (typeof claim === 'string') return claim;
     expect(consumeClaim(claim)).toEqual(op.origin);
     return claim;
@@ -235,7 +235,7 @@ test('external pack completion with its own transaction confirms delivery but ho
     const published = jest.fn(), unsubscribe = subscribeBalance(published);
     api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValueOnce({ balance: 104 }).mockResolvedValue({ balance: 105 });
     const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
-    const claim = claimAndSpend(op, { productId: pkg.product.identifier, transactionId: 'GPA.1234' });
+    const claim = await claimAndSpend(op, { productId: pkg.product.identifier, transactionId: 'GPA.1234' });
     expect(typeof claim).toBe('object');
     const completion = op.complete(claim as any);
     expect(getPurchaseSnapshot().phase).toBe('confirming');
@@ -250,7 +250,7 @@ test('an unrelated balance increase never confirms a pack without its own store 
     const published = jest.fn(), unsubscribe = subscribeBalance(published);
     api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 500 });
     const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
-    expect(op.claim({ productId: pkg.product.identifier })).toBe('unproven');
+    expect(await op.claim({ productId: pkg.product.identifier })).toBe('unproven');
     expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending' });
     expect(published).not.toHaveBeenCalled();
     expect(blockingAttempt('buyer', pkg.product.identifier)).not.toBeNull();
@@ -260,9 +260,9 @@ test('an unrelated balance increase never confirms a pack without its own store 
 test('a claim is single use: a duplicate callback, a replayed claim and an unspent claim write nothing', async () => {
     const op = external(plan(publishPkg)); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
     const evidence = { productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) };
-    const claim = op.claim(evidence);
+    const claim = await op.claim(evidence);
     if (typeof claim === 'string') throw new Error(claim);
-    expect(op.claim(evidence)).toBe('ignored');
+    expect(await op.claim(evidence)).toBe('ignored');
     // Not yet spent by the provider's write: completion refuses it.
     expect(await op.complete(claim)).toBeNull();
     expect(consumeClaim(claim)).toEqual(op.origin);
@@ -272,7 +272,7 @@ test('a claim is single use: a duplicate callback, a replayed claim and an unspe
 });
 
 test('an unreconciled attempt survives relaunch and blocks a duplicate with zero store sheets', async () => {
-    expect(await recordPendingAttempt('buyer', planPkg.product.identifier, 'plan', {})).toBe(true);
+    expect(await recordPendingAttempt('buyer', planPkg.product.identifier, 'plan', {})).toEqual(expect.any(String));
     const saved = JSON.stringify(pendingAttemptsSnapshot());
     resetPendingAttemptsForTests({ get: async () => saved, set: async () => undefined }); // a fresh launch
     const op = external(plan({ ...planPkg, identifier: 'starter-y', product: { ...planPkg.product, identifier: 'ai.veyrnox.generation.starter.annual' } }));
@@ -289,17 +289,17 @@ test('only a cancel or a definitive no-charge error settles the attempt; anythin
         resetPendingAttemptsForTests();
         const op = external(plan(publishPkg)); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
         expect(blockingAttempt('buyer', publishPkg.product.identifier)).not.toBeNull();
-        op.finish({ kind }, definitive);
+        op.finish({ kind }, definitive); await flush();
         expect(blockingAttempt('buyer', publishPkg.product.identifier) !== null).toBe(kept);
     }
 });
 
 test('a callback for another product never ends the live operation', async () => {
     const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
-    expect(op.claim({ productId: 'ai.veyrnox.credits.392', transactionId: 'tx-9' })).toBe('ignored');
+    expect(await op.claim({ productId: 'ai.veyrnox.credits.392', transactionId: 'tx-9' })).toBe('ignored');
     expect(getPurchaseSnapshot()).toMatchObject({ opId: op.opId, phase: 'store', outcome: null });
     expect(pendingAttemptsSnapshot()[0]).toMatchObject({ transactionId: null });
-    expect(typeof op.claim({ productId: pkg.product.identifier, transactionId: 'tx-10' })).toBe('object');
+    expect(typeof await op.claim({ productId: pkg.product.identifier, transactionId: 'tx-10' })).toBe('object');
 });
 
 test('external generation and Publish plans complete as subscribed only with a verified entitlement, without a balance read', async () => {
@@ -307,7 +307,7 @@ test('external generation and Publish plans complete as subscribed only with a v
         billing.generationPurchaseReady = candidate === planPkg;
         const op = external(plan(candidate));
         expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
-        const claim = claimAndSpend(op, { productId: candidate.product.identifier, info: entitled(candidate.product.identifier) });
+        const claim = await claimAndSpend(op, { productId: candidate.product.identifier, info: entitled(candidate.product.identifier) });
         expect(await op.complete(claim as any)).toEqual({ kind: 'subscribed' });
         expect(api.getBalance).not.toHaveBeenCalled();
         expect(blockingAttempt('buyer', candidate.product.identifier)).toBeNull();
@@ -319,7 +319,7 @@ test.each([
 ] as const)('an external plan callback with %s is unproven and waits instead of reporting success', async (_name, info) => {
     const op = external(plan(publishPkg)); expect(await op.ready).toBe(true); await op.markStore();
     const evidence = info === 'weekly' ? entitled('ai.veyrnox.publish.weekly') : info;
-    expect(op.claim({ productId: publishPkg.product.identifier, info: evidence as any })).toBe('unproven');
+    expect(await op.claim({ productId: publishPkg.product.identifier, info: evidence as any })).toBe('unproven');
     expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending' });
     expect(blockingAttempt('buyer', publishPkg.product.identifier)).not.toBeNull();
 });
@@ -327,8 +327,8 @@ test.each([
 test('external Android plan completion accepts the subscription id only with an exact entitlement', async () => {
     const android = { identifier: 'starter-year', product: { identifier: 'ai.veyrnox.generation.starter.annual:annual', priceString: '£99.99' } } as any;
     const op = external(plan(android)); expect(await op.ready).toBe(true); await op.markStore();
-    expect(op.claim({ productId: 'ai.veyrnox.generation.starter.annual:promo', info: entitled('ai.veyrnox.generation.starter.annual:annual') })).toBe('ignored');
-    const claim = claimAndSpend(op, { productId: 'ai.veyrnox.generation.starter.annual', info: entitled('ai.veyrnox.generation.starter.annual:annual') });
+    expect(await op.claim({ productId: 'ai.veyrnox.generation.starter.annual:promo', info: entitled('ai.veyrnox.generation.starter.annual:annual') })).toBe('ignored');
+    const claim = await claimAndSpend(op, { productId: 'ai.veyrnox.generation.starter.annual', info: entitled('ai.veyrnox.generation.starter.annual:annual') });
     expect(await op.complete(claim as any)).toEqual({ kind: 'subscribed' });
 });
 
@@ -344,7 +344,7 @@ test('external preparation is bounded while StoreKit remains locked until its ca
     await jest.advanceTimersByTimeAsync(120_000);
     expect(getPurchaseSnapshot()).toMatchObject({ phase: 'store', outcome: null });
     expect(startPurchase(pack, deps)).toBe('busy');
-    const claim = claimAndSpend(store, { productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) });
+    const claim = await claimAndSpend(store, { productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) });
     expect(await store.complete(claim as any)).toEqual({ kind: 'subscribed' });
 });
 
@@ -360,7 +360,7 @@ test('unmount aborts preparation, ends StoreKit as pending, and leaves confirmat
 
     api.getBalance.mockResolvedValueOnce({ balance: 0 }).mockResolvedValue({ balance: 0 });
     const confirming = external(); await confirming.ready; await confirming.markStore();
-    const claim = claimAndSpend(confirming, { productId: pkg.product.identifier, transactionId: 'tx-1' });
+    const claim = await claimAndSpend(confirming, { productId: pkg.product.identifier, transactionId: 'tx-1' });
     const completion = confirming.complete(claim as any); settleExternalUnmount(confirming);
     expect(getPurchaseSnapshot().phase).toBe('confirming');
     await jest.advanceTimersByTimeAsync(40_000); expect(await completion).toEqual({ kind: 'pending' });
@@ -368,8 +368,8 @@ test('unmount aborts preparation, ends StoreKit as pending, and leaves confirmat
 
 test.each([
     ['cancelled', 'cancelled'], ['pending', 'pending'], ['error', 'error'], ['sales_closed', 'sales_closed'],
-] as const)('external terminal %s is idempotent', (kind, expected) => {
-    const op = external(plan(publishPkg));
+] as const)('external terminal %s is idempotent', async (kind, expected) => {
+    const op = external(plan(publishPkg)); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
     const first = op.finish({ kind });
     expect(first?.kind).toBe(expected);
     expect(op.finish({ kind: 'error' })).toBe(first);
@@ -379,7 +379,7 @@ test.each([
 test.each([true, false])('external restore distinguishes restored=%s and keeps success when balance refresh is offline', async restored => {
     if (!restored) api.getBalance.mockRejectedValue(new Error('offline'));
     const op = external({ kind: 'restore' }); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
-    const claim = claimAndSpend(op, {});
+    const claim = await claimAndSpend(op, {});
     expect(await op.complete(claim as any, restored)).toEqual({ kind: restored ? 'restored' : 'nothingToRestore' });
 });
 
@@ -387,7 +387,7 @@ test.each([
     ['restored', 'restored'], ['none', 'nothingToRestore'], ['unverified', 'pending'], [undefined, 'pending'],
 ] as const)('external restore verdict %p maps to %s; only a definitive answer says nothing was found', async (verdict, outcome) => {
     const op = external({ kind: 'restore' }); expect(await op.ready).toBe(true); await op.markStore();
-    const claim = claimAndSpend(op, {});
+    const claim = await claimAndSpend(op, {});
     expect(await op.complete(claim as any, verdict)).toEqual({ kind: outcome });
 });
 
@@ -413,7 +413,7 @@ test('late external callbacks after an account change cannot mutate the replacem
     await bindCacheUser('other'); syncPurchaseSession(beginSessionTask());
     // The old sheet still holds the store until its callback arrives.
     expect(startExternalPurchase(pack, deps)).toBe('busy');
-    expect(old.claim({ productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) })).toBe('ignored');
+    expect(await old.claim({ productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) })).toBe('ignored');
     expect(await old.complete({ token: Symbol('forged'), opId: old.opId })).toBeNull();
     const baseline = deferred<{ balance: number }>(); api.getBalance.mockReturnValueOnce(baseline.promise);
     const replacement = external(); const snapshot = getPurchaseSnapshot();
@@ -457,4 +457,107 @@ test('screen restores outside the purchase flow share the lock and report verdic
     const baseline = deferred<{ balance: number }>(); api.getBalance.mockReturnValueOnce(baseline.promise);
     const op = start(); expect(await runExclusiveRestore(async () => 'restored')).toBe('busy');
     abortPreparing(op.opId); baseline.resolve({ balance: 0 }); await op.completion;
+});
+
+describe('terminal events are bound to the one live attempt (CWE-362)', () => {
+    // Every ledger write goes through this disk, so "0 ledger changes" means no write and no in-memory change.
+    let writes = 0;
+    beforeEach(() => { writes = 0; resetPendingAttemptsForTests({ get: async () => null, set: async () => { writes++; } }); });
+    const ledgerState = () => JSON.stringify([pendingAttemptsSnapshot(), consumedTransactionsSnapshot()]);
+    async function expectNoLedgerChange(act: () => unknown) {
+        const before = ledgerState(), count = writes;
+        await act(); await flush();
+        expect(ledgerState()).toBe(before);
+        expect(writes).toBe(count);
+    }
+
+    test('(a) a pending completion, then a reconciled pack charge, then a late cancel changes nothing', async () => {
+        const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
+        expect(await op.claim({ productId: pkg.product.identifier })).toBe('unproven');
+        expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending' });
+        await reconcilePendingAttempts('buyer', { nonSubscriptionTransactions: [
+            { productIdentifier: pkg.product.identifier, transactionIdentifier: 'tx-77', purchaseDate: new Date(Date.now() + 1000).toISOString() }] });
+        expect(blockingAttempt('buyer', pkg.product.identifier)).toMatchObject({ transactionId: 'tx-77' });
+        await expectNoLedgerChange(() => {
+            expect(op.finish({ kind: 'cancelled' })).toEqual({ kind: 'pending' });
+            expect(op.finish({ kind: 'error' }, true)).toEqual({ kind: 'pending' });
+        });
+        expect(blockingAttempt('buyer', pkg.product.identifier)).toMatchObject({ transactionId: 'tx-77' });
+    });
+
+    test('(a) a late cancel after a pack is claimed and tied never clears the charged attempt', async () => {
+        const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
+        const claiming = op.claim({ productId: pkg.product.identifier, transactionId: 'tx-88' });
+        // The cancel lands while the tie is still being saved: ignored, and only the tie's own write reaches the disk.
+        const tied = pendingAttemptsSnapshot();
+        expect(op.finish({ kind: 'cancelled' })).toBeNull();
+        expect(typeof await claiming).toBe('object');
+        expect(pendingAttemptsSnapshot()).toBe(tied);
+        expect(writes).toBe(2); // the reservation, then the tie
+        expect(getPurchaseSnapshot()).toMatchObject({ opId: op.opId, phase: 'confirming' });
+        await expectNoLedgerChange(() => op.finish({ kind: 'cancelled' }));
+        expect(blockingAttempt('buyer', pkg.product.identifier)).toMatchObject({ transactionId: 'tx-88' });
+    });
+
+    test('(b) a delayed cancel after a second operation starts changes nothing, on either operation', async () => {
+        const first = external(); expect(await first.ready).toBe(true); expect(await first.markStore()).toBe(true);
+        expect(await first.claim({ productId: pkg.product.identifier, transactionId: 'tx-1' })).not.toBe('ignored');
+        settleExternalUnmount(first); first.finish({ kind: 'pending' });
+        api.getBalance.mockResolvedValue({ balance: 0 }); await jest.advanceTimersByTimeAsync(40_000);
+        const second = external(plan(publishPkg)); expect(await second.ready).toBe(true);
+        // The first sheet's late cancel reaches the old operation, or the new one while it is still preparing.
+        await expectNoLedgerChange(() => {
+            expect(first.finish({ kind: 'cancelled' })).toBeNull();
+            expect(second.finish({ kind: 'cancelled' })).toBeNull();
+            expect(second.finish({ kind: 'error' }, true)).toBeNull();
+        });
+        expect(getPurchaseSnapshot()).toMatchObject({ opId: second.opId, phase: 'preparing' });
+        expect(await second.markStore()).toBe(true);
+        const secondAttempt = blockingAttempt('buyer', publishPkg.product.identifier);
+        await expectNoLedgerChange(() => expect(first.finish({ kind: 'cancelled' })).toBeNull());
+        expect(blockingAttempt('buyer', publishPkg.product.identifier)).toBe(secondAttempt);
+        expect(blockingAttempt('buyer', pkg.product.identifier)).toMatchObject({ transactionId: 'tx-1' });
+    });
+
+    test('(b) same-product callbacks across operations never touch the replacement attempt', async () => {
+        const first = external(plan(publishPkg)); expect(await first.ready).toBe(true); expect(await first.markStore()).toBe(true);
+        const firstId = blockingAttempt('buyer', publishPkg.product.identifier);
+        expect(first.finish({ kind: 'cancelled' })).toEqual({ kind: 'cancelled' }); await flush();
+        expect(blockingAttempt('buyer', publishPkg.product.identifier)).toBeNull();
+        const second = external(plan(publishPkg)); expect(await second.ready).toBe(true);
+        // Duplicate cancel and success callbacks of the first sheet, before and after the second records its attempt.
+        await expectNoLedgerChange(async () => {
+            expect(first.finish({ kind: 'cancelled' })).toBeNull();
+            expect(await first.claim({ productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) })).toBe('ignored');
+            expect(second.finish({ kind: 'cancelled' })).toBeNull();
+        });
+        expect(await second.markStore()).toBe(true);
+        const secondAttempt = blockingAttempt('buyer', publishPkg.product.identifier);
+        expect(secondAttempt).not.toBe(firstId);
+        await expectNoLedgerChange(async () => {
+            expect(first.finish({ kind: 'cancelled' })).toBeNull();
+            expect(first.finish({ kind: 'error' }, true)).toBeNull();
+            expect(await first.claim({ productId: publishPkg.product.identifier, info: entitled(publishPkg.product.identifier) })).toBe('ignored');
+        });
+        expect(blockingAttempt('buyer', publishPkg.product.identifier)).toBe(secondAttempt);
+        expect(getPurchaseSnapshot()).toMatchObject({ opId: second.opId, phase: 'store' });
+    });
+
+    test('a cancel for the live sheet removes only that operation\'s own uncharged attempt', async () => {
+        expect(await recordPendingAttempt('buyer', 'ai.veyrnox.credits.392', 'pack')).toEqual(expect.any(String));
+        const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
+        expect(op.finish({ kind: 'cancelled' })).toEqual({ kind: 'cancelled' }); await flush();
+        expect(blockingAttempt('buyer', pkg.product.identifier)).toBeNull();
+        expect(blockingAttempt('buyer', 'ai.veyrnox.credits.392')).not.toBeNull();
+    });
+
+    test('a charge whose save fails is never reported as proven, and its sheet stays unresolved', async () => {
+        let fail = false;
+        resetPendingAttemptsForTests({ get: async () => null, set: async () => { if (fail) throw new Error('keychain'); writes++; } });
+        const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
+        fail = true;
+        expect(await op.claim({ productId: pkg.product.identifier, transactionId: 'tx-9' })).toBe('unproven');
+        expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending' });
+        expect(blockingAttempt('buyer', pkg.product.identifier)).not.toBeNull();
+    });
 });

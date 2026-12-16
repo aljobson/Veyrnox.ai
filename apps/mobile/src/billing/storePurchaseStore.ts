@@ -6,7 +6,7 @@ import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
 import type { AcceptedOffer } from './acceptedOffer';
 import { planEntitled, type RestoreVerdict } from './paidOffer';
-import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged } from './pendingAttempts';
+import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged, pendingAttemptId } from './pendingAttempts';
 
 // `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string. No path
 // produces 'credited' while the server has no per-transaction fulfilment proof: a charged pack ends 'pending'.
@@ -61,16 +61,22 @@ export interface ExternalPurchaseOperation {
      * Matches one callback to this operation before anything is written: the operation must be live, in the store phase,
      * still holding its lease and session, and the callback must name exactly its product with proof (a plan's exact
      * entitlement, or a pack transaction never seen before). 'ignored' (duplicate, stale or another product) must not
-     * touch this operation; 'unproven' (this product, no proof) ends it as pending. A claim is single use.
+     * touch this operation; 'unproven' (this product, no proof) ends it as pending. A claim is single use. A pack's
+     * proof counts only once its transaction tie has reached storage.
      */
-    claim(evidence: CallbackEvidence): StoreClaim | 'unproven' | 'ignored';
+    claim(evidence: CallbackEvidence): Promise<StoreClaim | 'unproven' | 'ignored'>;
     /** Who started this operation, so a callback can be fenced to the account and session it began in. */
     readonly origin: PurchaseOrigin;
     /** Finishes the operation a consumed claim proved. A restore passes its verdict. */
     complete(claim: StoreClaim, verdict?: boolean | RestoreVerdict): Promise<PurchaseOutcome | null>;
     /** True while this operation is still the live one for its original account and session. */
     live(): boolean;
-    /** `definitive` marks an error the store says charged nothing; only then (or on a cancel) is the attempt cleared. */
+    /**
+     * `definitive` marks an error the store says charged nothing. A cancel or a definitive error is a store-sheet
+     * terminal event: it applies only while this operation is live with its sheet open (phase 'store'), and only then
+     * is this operation's own attempt removed, by its durable id, if it has no recorded charge. Otherwise it changes
+     * nothing (an ambiguous origin never clears).
+     */
     finish(outcome: { kind: 'cancelled' | 'pending' | 'error' | 'sales_closed' }, definitive?: boolean): PurchaseOutcome | null;
     abort(): void;
 }
@@ -316,18 +322,28 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
     if (typeof core === 'string') return core;
     let before = 0;
     let prepared = false;
-    let recorded = false;
+    // The durable id of the attempt this operation recorded before its sheet opened; terminal events clear only it.
+    let attemptId: string | null = null;
+    let claiming = false;
     let claimUsed = false;
     const productId = request.kind === 'restore' ? null : request.pkg.product.identifier;
     const settleNative = () => { if (core.ownsLease) releaseNative(core.lease); };
+    const live = () => core.live() && current.opId === core.opId;
+    const dropAttempt = () => {
+        const id = attemptId;
+        attemptId = null;
+        if (id) void clearPendingAttempt(core.owner, id);
+    };
     const finish = (outcome: PurchaseOutcome, definitive = false) => {
+        const nothingCharged = outcome.kind === 'cancelled' || (outcome.kind === 'error' && definitive);
+        // A sheet terminal event is bound to this live operation's open sheet; arriving in any other state (another
+        // operation, still preparing, already claimed or done) its origin is ambiguous and it changes nothing.
+        if (nothingCharged && (!live() || current.phase !== 'store' || claiming)) return live() && current.phase === 'done' ? current.outcome : null;
         settleNative();
-        // Only this operation's own recorded attempt, and only on the store's definitive "nothing was charged".
-        if (productId && recorded && (outcome.kind === 'cancelled' || (outcome.kind === 'error' && definitive))) {
-            clearPendingAttempt(core.owner, productId);
-            recorded = false;
-        }
-        return core.finish(outcome);
+        const result = core.finish(outcome);
+        // Cleared only when this very event ended the operation, for this operation's own uncharged attempt.
+        if (nothingCharged && result === outcome) dropAttempt();
+        return result;
     };
     const ready = (async () => {
         try {
@@ -347,7 +363,6 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
             return false;
         }
     })();
-    const live = () => core.live() && current.opId === core.opId;
     return {
         opId: core.opId,
         kind: request.kind,
@@ -370,24 +385,30 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
                     if (result === 'pending') finish({ kind: 'pending' }); else { settleNative(); abortPreparing(core.opId); }
                     return false;
                 }
-                recorded = true;
+                attemptId = pendingAttemptId(core.owner, request.pkg.product.identifier);
             }
             if (core.phase('store')) return true;
             // The operation went stale between the record and the sheet: nothing opened, so nothing was charged.
-            if (productId && recorded) { clearPendingAttempt(core.owner, productId); recorded = false; }
+            dropAttempt();
             return false;
         },
-        claim: (evidence: CallbackEvidence) => {
+        claim: async (evidence: CallbackEvidence) => {
             // A callback reaching an operation that is no longer live means its native sheet has closed: free the store
             // it held, and write nothing.
             if (!live()) { settleNative(); return 'ignored'; }
-            if (claimUsed || !prepared || !live() || current.phase !== 'store' || !holdsNative(core.lease)
+            if (claimUsed || claiming || !prepared || current.phase !== 'store' || !holdsNative(core.lease)
                 || core.origin.epoch !== epoch) return 'ignored';
             if (request.kind !== 'restore') {
                 const id = request.pkg.product.identifier;
                 if (!transactionMatches(evidence.productId, id)) return 'ignored';
-                const proven = request.kind === 'plan' ? planEntitled(evidence.info, id)
-                    : markPackCharged(core.owner, id, evidence.transactionId);
+                // While the tie is saved no cancel, duplicate or second callback may act on this operation.
+                claiming = true;
+                let proven: boolean;
+                try {
+                    proven = request.kind === 'plan' ? planEntitled(evidence.info, id)
+                        : await markPackCharged(core.owner, id, evidence.transactionId);
+                } finally { claiming = false; }
+                if (!live() || current.phase !== 'store' || claimUsed) return 'ignored';
                 if (!proven) return 'unproven';
             }
             if (!core.phase('confirming')) return 'ignored';
@@ -405,18 +426,18 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
             if (current.phase !== 'confirming') return null;
             if (request.kind === 'restore') return core.finishRestore(verdict, deps);
             if (request.kind === 'plan') {
-                clearPendingAttempt(core.owner, request.pkg.product.identifier);
-                recorded = false;
+                // The exact plan entitlement settled this operation's own attempt.
+                dropAttempt();
                 return core.finish({ kind: 'subscribed' });
             }
-            // The pack's own transaction is recorded against its attempt, which stays until the credits are seen.
-            recorded = false;
+            // The pack's own transaction is tied to its attempt, which stays until its fulfilment is proven.
+            attemptId = null;
             return core.confirmPack(request, before, deps);
         },
         finish,
         abort: () => {
             settleNative();
-            if (productId && recorded && current.opId === core.opId && current.phase === 'preparing') { clearPendingAttempt(core.owner, productId); recorded = false; }
+            if (current.opId === core.opId && current.phase === 'preparing') dropAttempt();
             abortPreparing(core.opId);
         },
     };

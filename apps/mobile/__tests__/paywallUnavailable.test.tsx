@@ -270,6 +270,53 @@ test.each([
     expect(resume).toHaveBeenCalledWith(false);
 });
 
+const INFINITE = 1;
+describe('Packs and Publish freeze the displayed offer and compare it with the package at handoff (CWE-367)', () => {
+    // A valid store option for the shown price; a change keeps the package on paid-only terms, so only the frozen
+    // offer comparison can refuse it.
+    const option = (amountMicros: number, id = 'base') => ({ id, isBasePlan: true, pricingPhases: [{ recurrenceMode: INFINITE,
+        price: { amountMicros, currencyCode: 'GBP' }, billingPeriod: { iso8601: 'P1M' } }] });
+    const shown = {
+        credits: { identifier: 'pack-156', product: { identifier: 'ai.veyrnox.credits.156', price: 4.99, priceString: '£4.99', currencyCode: 'GBP' } },
+        publish: { identifier: 'publish-monthly', product: { identifier: 'ai.veyrnox.publish.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP', defaultOption: option(9_990_000) } },
+    };
+    type Product = Record<string, unknown>;
+    const repriced = (product: Product, price: number, priceString: string): Product => ({ ...product, price, priceString,
+        ...(product.defaultOption ? { defaultOption: option(Math.round(price * 1_000_000)) } : {}) });
+    const changes = [
+        ['a different positive price', (product: Product) => repriced(product, 12.99, '£12.99')],
+        ['a different price with the same price text', (product: Product) => ({ ...repriced(product, 1.99, '£1.99'), priceString: product.priceString })],
+        ['a different store option', (product: Product) => ({ ...product, defaultOption: option(Math.round((product.price as number) * 1_000_000), 'base-b') })],
+    ] as const;
+    const cases = (['credits', 'publish'] as const).flatMap(offering => changes.map(([name, change]) => [offering, name, change] as const));
+    test.each(cases)('%s: %s under identical ids resumes false before any operation', async (offering, _name, change) => {
+        mockOffering = offering;
+        const listed = shown[offering];
+        mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, offerings: { all: { [offering]: { availablePackages: [listed] } } } };
+        await act(async () => root.render(<Paywall />));
+        const packageBeingPurchased = { identifier: listed.identifier, product: change(listed.product) };
+        const resume = jest.fn();
+        await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume }); await Promise.resolve(); });
+        expect(mockStartExternal).not.toHaveBeenCalled();
+        expect(resume).toHaveBeenCalledTimes(1);
+        expect(resume).toHaveBeenCalledWith(false);
+    });
+    test.each(['credits', 'publish'] as const)('%s: the unchanged package starts with the offer as displayed', async offering => {
+        mockOffering = offering;
+        const listed = shown[offering];
+        const operation = { opId: 60, kind: offering === 'credits' ? 'pack' : 'plan', productId: listed.product.identifier, origin: ORIGIN, live: () => true,
+            ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(), complete: jest.fn(), finish: jest.fn(), abort: jest.fn() };
+        mockStartExternal.mockReturnValue(operation);
+        mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, offerings: { all: { [offering]: { availablePackages: [listed] } } } };
+        await act(async () => root.render(<Paywall />));
+        const packageBeingPurchased = { identifier: listed.identifier, product: { ...listed.product } };
+        const resume = jest.fn();
+        await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume }); await Promise.resolve(); });
+        expect(mockStartExternal).toHaveBeenCalledWith(expect.objectContaining({ pkg: packageBeingPurchased,
+            accepted: expect.objectContaining({ kind: offering === 'credits' ? 'pack' : 'publish', productId: listed.product.identifier }) }), SHEET);
+    });
+});
+
 test('an unapplied CustomerInfo ends the live purchase as pending instead of keeping the app locked', async () => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const finish = jest.fn((outcome: unknown) => outcome), complete = jest.fn();

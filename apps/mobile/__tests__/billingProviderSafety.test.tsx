@@ -115,11 +115,11 @@ async function dashboardClaim(pkg: any, callbackInfo: any) {
     const operation = store.startExternalPurchase({ kind: 'plan', pkg, accepted: accept(pkg)! },
         externalDeps());
     if (typeof operation === 'string') throw new Error(operation);
-    let claim!: ReturnType<typeof operation.claim>;
+    let claim!: Awaited<ReturnType<typeof operation.claim>>;
     await act(async () => {
         expect(await operation.ready).toBe(true);
         expect(await operation.markStore()).toBe(true);
-        claim = operation.claim({ productId: pkg.product.identifier, info: callbackInfo });
+        claim = await operation.claim({ productId: pkg.product.identifier, info: callbackInfo });
     });
     return { operation, claim };
 }
@@ -170,7 +170,7 @@ test.each([
     if (typeof operation === 'string') throw new Error(operation);
     await act(async () => { await operation.ready; await operation.markStore(); });
     const granted = info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.lite.monthly' } });
-    expect(operation.claim({ ...evidence, info: 'info' in evidence ? info() : granted })).toBe(expected);
+    expect(await operation.claim({ ...evidence, info: 'info' in evidence ? info() : granted })).toBe(expected);
     expect(billing.generationActive).toBe(false);
     // An ignored callback leaves the live operation alone; it can still be claimed by its own callback.
     if (expected === 'ignored') expect(operation.live()).toBe(true);
@@ -291,7 +291,7 @@ test('a deferred payment is durable: it survives relaunch and blocks a duplicate
     await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(Purchases.purchasePackage).toHaveBeenCalledTimes(1);
     // The store's own new transaction for exactly this pack ties the charge; it blocks until server proof names that transaction.
-    ledger.reconcilePendingAttempts('alice', { nonSubscriptionTransactions: [{ productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-9', purchaseDate: new Date().toISOString() }] });
+    await ledger.reconcilePendingAttempts('alice', { nonSubscriptionTransactions: [{ productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-9', purchaseDate: new Date().toISOString() }] });
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
     ledger.settleFulfilledPack('alice', 'tx-9');
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).toBeNull();
@@ -299,6 +299,41 @@ test('a deferred payment is durable: it survives relaunch and blocks a duplicate
     await act(async () => { await expect(buy(pack)).resolves.toBe('purchased'); });
     // A charged pack keeps blocking a repeat until its own fulfilment is proven.
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+});
+
+test('a lost charge save, a restart, stale store history and 24 hours never allow a repeat of the same pack', async () => {
+    let saved: string | null = null;
+    let failWrites = false;
+    let clock = Date.now();
+    const disk = { get: async () => saved, set: async (value: string) => { if (failWrites) throw new Error('keychain'); saved = value; } };
+    ledger.resetPendingAttemptsForTests(disk, () => clock);
+    routes['/api/credit-packs?channel=ios'] = { packs: [{ store_product_id: 'ai.veyrnox.credits.100', credits: 100 }, { store_product_id: 'ai.veyrnox.credits.392', credits: 100 }] };
+    // The reservation is saved before the sheet; the store charges; every save of that charge then fails.
+    jest.mocked(Purchases.purchasePackage).mockImplementationOnce(async () => { failWrites = true; return packTx('ai.veyrnox.credits.100', 'tx-new'); });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    expect(JSON.parse(saved!).attempts).toEqual([expect.objectContaining({ productId: 'ai.veyrnox.credits.100', transactionId: null })]);
+    // Relaunch more than a day later; the store's history is stale and does not show tx-new yet.
+    failWrites = false; clock += ledger.PENDING_ATTEMPT_TTL_MS + 60_000;
+    ledger.resetPendingAttemptsForTests(disk, () => clock);
+    jest.mocked(Purchases.getCustomerInfo).mockResolvedValue({ ...info(), nonSubscriptionTransactions: [] });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    expect(jest.mocked(Purchases.purchasePackage).mock.calls.filter(([item]) => (item as any).product.identifier === 'ai.veyrnox.credits.100')).toHaveLength(1);
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+    // A different pack is still sold.
+    jest.mocked(Purchases.purchasePackage).mockResolvedValueOnce(packTx('ai.veyrnox.credits.392', 'tx-20'));
+    await act(async () => { await buy(paid('ai.veyrnox.credits.392')); });
+    expect(jest.mocked(Purchases.purchasePackage).mock.calls.map(([item]) => (item as any).product.identifier)).toEqual(['ai.veyrnox.credits.100', 'ai.veyrnox.credits.392']);
+});
+
+test('store history is reconciled before a pack baseline is taken, so a charge it shows is never folded into the baseline', async () => {
+    let saved: string | null = JSON.stringify({ v: 2, attempts: [{ attemptId: 'a1', owner: 'alice', productId: 'ai.veyrnox.credits.100', kind: 'pack',
+        startedAt: Date.now() - 1000, baseline: [], transactionId: null, credits: 100, balanceBefore: 0 }], consumed: [] });
+    ledger.resetPendingAttemptsForTests({ get: async () => saved, set: async value => { saved = value; } });
+    jest.mocked(Purchases.getCustomerInfo).mockResolvedValue({ ...info(), nonSubscriptionTransactions: [
+        { productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-late', purchaseDate: new Date().toISOString() }] });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    expect(Purchases.purchasePackage).not.toHaveBeenCalled();
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).toMatchObject({ attemptId: 'a1', transactionId: 'tx-late' });
 });
 
 test('the pending record is durably written before the store sheet opens', async () => {

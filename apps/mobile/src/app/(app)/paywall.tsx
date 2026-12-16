@@ -10,7 +10,7 @@ import {
     getNativeSnapshot, releaseNative, reserveNative, settleExternalUnmount, subscribePurchase, transactionMatches,
     type ExternalPurchaseOperation, type NativeLease, type PurchaseRequest,
 } from '../../billing/storePurchaseStore';
-import { acceptOffer } from '../../billing/acceptedOffer';
+import { acceptOffer, matchesAccepted } from '../../billing/acceptedOffer';
 import { storeChargedNothing } from '../../billing/storeErrors';
 import { checkPaywallPurchase, parsePaywallOffering, paywallsEnabled } from '../../billing/paywallGate';
 import { PURCHASED_HOLD_MS, isPlanPick, paywallVey } from '../../billing/paywallVey';
@@ -113,10 +113,11 @@ export default function Paywall() {
     const scheduleClose = useCallback(() => {
         if (!closing.current) closing.current = setTimeout(close, PURCHASED_HOLD_MS);
     }, [close]);
-    const onCompleted = useCallback(({ customerInfo, storeTransaction }: { customerInfo: CustomerInfo; storeTransaction: PurchasesStoreTransaction }) => {
+    const onCompleted = useCallback(({ customerInfo, storeTransaction }: { customerInfo: CustomerInfo; storeTransaction: PurchasesStoreTransaction }) => void (async () => {
         const operation = active.current;
-        // Nothing is written until the live operation matches this callback (product, proof, lease, session) once.
-        const claim = operation && operation.kind !== 'restore' ? operation.claim({
+        // Nothing is written until the live operation matches this callback (product, proof, lease, session) once. A
+        // pack's proof counts only after its transaction tie is saved.
+        const claim = operation && operation.kind !== 'restore' ? await operation.claim({
             productId: storeTransaction?.productIdentifier, transactionId: storeTransaction?.transactionIdentifier, info: customerInfo,
         }) : 'ignored';
         if (claim === 'ignored' || claim === 'unproven' || !operation) {
@@ -143,7 +144,7 @@ export default function Paywall() {
             } else if (outcome.kind === 'pending') react({ type: 'pending' });
             scheduleClose();
         });
-    }, [billing, offeringId, scheduleClose]);
+    })(), [billing, offeringId, scheduleClose]);
 
     const onCancelled = useCallback(() => {
         const outcome = active.current?.finish({ kind: 'cancelled' });
@@ -171,7 +172,7 @@ export default function Paywall() {
             void operation.markStore().then(marked => { if (marked && active.current === operation) react({ type: 'store' }); });
         });
     }, [startExternal, sheet.lease]);
-    const onRestoreCompleted = useCallback(({ customerInfo }: { customerInfo: CustomerInfo }) => {
+    const onRestoreCompleted = useCallback(({ customerInfo }: { customerInfo: CustomerInfo }) => void (async () => {
         const operation = restoreActive.current;
         void billing.refreshAccess();
         if (!operation || untrackedRestore.current || !operation.live()) {
@@ -182,7 +183,7 @@ export default function Paywall() {
         }
         // Accepted only once, for the live restore that started it, for the same account and session. Pending attempts
         // are settled only by the account's own fresh record, attempt by attempt, never cleared wholesale.
-        const claim = operation.claim({ info: customerInfo });
+        const claim = await operation.claim({ info: customerInfo });
         if (claim === 'ignored' || claim === 'unproven') { void billing.refreshStoreRecord(); return; }
         const applied = billing.applyCustomerInfo(customerInfo, claim);
         void billing.refreshStoreRecord();
@@ -192,7 +193,7 @@ export default function Paywall() {
             else if (outcome.kind === 'pending') react({ type: 'pending' });
             if (outcome.kind === 'restored') void playSuccess();
         });
-    }, [billing, required]);
+    })(), [billing, required]);
     const onRestoreError = useCallback(() => {
         const outcome = restoreActive.current?.finish({ kind: 'error' });
         if (outcome?.kind === 'error' || untrackedRestore.current) react({ type: 'failed' });
@@ -286,13 +287,16 @@ function generationOfferingVerified(listed: readonly PurchasesPackage[], catalog
 function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], planCatalog: readonly GenerationCatalogPlan[],
     offeringId: string | null, listed: readonly PurchasesPackage[]): PurchaseRequest | null {
     const productId = pkg?.product?.identifier;
-    if (typeof productId !== 'string' || !listed.some(item => item.identifier === pkg.identifier && item.product?.identifier === productId)) return null;
+    // The package as this screen listed and displayed it. Every family accepts the displayed offer, never the incoming
+    // package, and the incoming package must still match it exactly (CWE-367).
+    const shown = typeof productId === 'string' ? listed.find(item => item.identifier === pkg.identifier && item.product?.identifier === productId) : undefined;
+    if (typeof productId !== 'string' || !shown) return null;
     // One listing per product, and the shared paid-only rule at the final handoff for every family.
     if (listed.filter(item => item.product?.identifier === productId).length !== 1 || paidOnlyTerms(pkg.product) !== 'ok') return null;
     if (offeringId === 'credits') {
         const credits = creditsFor(productId, catalog);
-        const accepted = credits !== null ? acceptOffer(pkg, 'pack', credits) : null;
-        return accepted && credits !== null ? { kind: 'pack', pkg, expectedCredits: credits, accepted } : null;
+        const accepted = credits !== null ? acceptOffer(shown, 'pack', credits) : null;
+        return accepted && credits !== null && matchesAccepted(pkg, accepted) ? { kind: 'pack', pkg, expectedCredits: credits, accepted } : null;
     }
     if (offeringId === 'generation') {
         const plan = resolvePaidPlans(listed, planCatalog).plans.find(item => item.id === pkg.identifier && item.productId === productId);
@@ -300,8 +304,8 @@ function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], p
         return accepted && accepted.fingerprint === plan?.fingerprint ? { kind: 'plan', pkg, accepted } : null;
     }
     if (offeringId === 'publish') {
-        const accepted = paidPublishPackages(listed).some(item => item.identifier === pkg.identifier) ? acceptOffer(pkg, 'publish', null) : null;
-        return accepted ? { kind: 'plan', pkg, accepted } : null;
+        const accepted = paidPublishPackages(listed).some(item => item === shown) ? acceptOffer(shown, 'publish', null) : null;
+        return accepted && matchesAccepted(pkg, accepted) ? { kind: 'plan', pkg, accepted } : null;
     }
     return null;
 }
