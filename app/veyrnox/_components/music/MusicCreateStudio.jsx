@@ -16,20 +16,20 @@ import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionField
 import { PromptAssetPicker } from '../PromptAssetPicker';
 import { VxAudio } from '../AudioBar';
 
-export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, initialMode = 'simple', sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
     serverMode
-      ? <MusicServerStudio sourcesEnabled={sourcesEnabled} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
-      : <MusicPreviewCreateStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
+      ? <MusicServerStudio sourcesEnabled={sourcesEnabled} initialMode={initialMode} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
+      : <MusicPreviewCreateStudio initialMode={initialMode} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
   );
 }
 
-function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, challengeSeed }) {
+function MusicPreviewCreateStudio({ initialMode = 'simple', sampleSeed, sampleMix, licensedTemplate, challengeSeed }) {
   const { t } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
   const { state, rows, storageError, create, cancel, reset } = useMusicPreviewState();
-  const [mode, setMode] = useState('simple');
+  const [mode, setMode] = useState(initialMode === 'custom' ? 'custom' : 'simple');
   const [description, setDescription] = useState(() => resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt }));
   const [activeTemplate, setActiveTemplate] = useState(sampleSeed ? null : licensedTemplate);
   const [activeSeed, setActiveSeed] = useState(sampleSeed);

@@ -52,7 +52,7 @@ export function ControlPopover({ icon, label, value, children, disabled, iconOnl
     {(open || keepMounted) && (small && !keepMounted ? <Modal id={id} data-create-control restoreFocusRef={restoreFocusRef} onCancel={event => close({ restoreFocus: event?.type === 'cancel' })} aria-label={label} className="items-end bg-vx-base/60"><section className="max-h-[80dvh] w-full overflow-y-auto @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8">{content}</section></Modal>
       : <>
         {small && <div hidden={!open} className="fixed inset-0 z-40 bg-vx-base/60" onPointerDown={() => close({ restoreFocus: true })} />}
-        <div id={id} hidden={keepMounted ? !open : undefined} data-create-control ref={panel} tabIndex={-1} role="dialog" aria-modal={small || undefined} onBlur={event => { if (!root.current?.contains(event.relatedTarget)) close(); }} aria-label={label}
+        <div id={id} hidden={keepMounted ? !open : undefined} data-create-control ref={panel} tabIndex={-1} role="dialog" aria-modal={small || undefined} onBlur={event => { if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) close(); }} aria-label={label}
           className={small ? 'fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] w-full overflow-y-auto @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8' : `absolute ${alignEnd ? 'end-0' : 'start-0'} top-full z-30 mt-2 max-h-[65dvh] ${wide ? 'w-[min(42rem,calc(100vw-2rem))]' : 'w-72'} overflow-y-auto @container rounded-2xl border border-vx-border bg-vx-panel p-4`}>{content}</div>
       </>)}
   </div>;

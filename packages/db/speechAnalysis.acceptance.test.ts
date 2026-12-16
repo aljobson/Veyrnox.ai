@@ -1,5 +1,5 @@
-/** Disposable LOCAL Postgres, with 0450–0455 and 0602 already applied by its owner.
- * Never applies migrations. Tests normally roll back all fixtures. The concurrency test
+/** Disposable LOCAL Postgres, after full replay. For the pre-fix control only, replay through 0695 and set SPEECH_TEST_PRE_0696=1.
+ * Only that control applies 0696 twice inside its rolled-back fixture. Tests normally roll back all fixtures. The concurrency test
  * commits isolated fixtures so two connections can see them, then erases the account;
  * its content-free financial audit rows remain (the ledger is append-only).
  * Run: node --test packages/db/speechAnalysis.acceptance.test.ts
@@ -7,6 +7,7 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import type pg from 'pg';
 const url = process.env.SPEECH_ANALYSIS_TEST_DATABASE_URL || process.env.DATABASE_URL;
 const model = 'elevenlabs-scribe-v2', fingerprint = 'a'.repeat(64);
@@ -19,12 +20,15 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         return (await one(`SELECT public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) AS value`, args, conn)).value;
     };
     before(async () => {
+        assert.equal(new URL(url!).search, '');
         assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(url!).hostname), 'Use a disposable local database only');
         Pg = (await import('pg')).default; client = new Pg.Client({ connectionString: url }); await client.connect();
         await client.query("SET statement_timeout='15s'");
         assert.ok((await one("SELECT to_regprocedure('public.speech_analysis_request_v3(text,uuid,numeric,text,integer,text,text,text,bigint,numeric,text,boolean,boolean,text)') AS fn")).fn, 'Owner must provision current migrations first');
     });
-    beforeEach(async () => {
+    beforeEach(async context => {
+        // First free cases start with an empty wallet. Paid controls explicitly grant below.
+        const freeFixture = context.name.startsWith('First free');
         committed = false; await client.query('BEGIN');
         policies = await one(`SELECT m.active,m.credits_5s AS credits,c.enabled AS capacity,a.paused
             FROM public.model_catalog m CROSS JOIN public.fal_capacity_policy c CROSS JOIN public.fal_admission_control a
@@ -39,7 +43,8 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         // Exercise the auth provisioning trigger, never insert public.users/balances directly.
         await client.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [auth, `${auth}@example.test`]);
         user = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
-        assert.equal((await rpc('ledger_grant', [user, 100, 'grant:test_speech', randomUUID()])).ok, true);
+        if (freeFixture) assert.equal(Number((await finances()).balance), 0);
+        else assert.equal((await rpc('ledger_grant', [user, 100, 'grant:test_speech', randomUUID()])).ok, true);
         ({ source, asset } = await makeSource());
     });
     async function invariant() {
@@ -216,10 +221,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         const first = await request(); await rpc('speech_analysis_callback', [first.id, `provider-${first.id}`]);
         // Normal erase_account refuses unsettled jobs. Exercise its defensive trigger in
         // isolation without bypassing the public.users tombstone writer restriction.
-        await client.query('CREATE TEMP TABLE speech_erase_trigger_fixture(id uuid,deleted_at timestamptz) ON COMMIT DROP');
-        await client.query('CREATE TRIGGER erase_fixture AFTER UPDATE OF deleted_at ON speech_erase_trigger_fixture FOR EACH ROW EXECUTE FUNCTION private.speech_user_erased()');
-        await client.query('INSERT INTO speech_erase_trigger_fixture(id) VALUES($1)', [user]);
-        await client.query('UPDATE speech_erase_trigger_fixture SET deleted_at=now()');
+        await fireEraseTrigger();
         assert.equal((await one('SELECT state FROM public.jobs WHERE id=$1', [first.id])).state, 'REFUNDED');
         for (const table of ['speech_analyses', 'speech_source_probes', 'speech_analysis_cache']) assert.equal((await one(`SELECT count(*)::int AS n FROM public.${table} WHERE user_id=$1`, [user])).n, 0);
         assert.deepEqual(await counts(first.id), { debits: 1, refunds: 1 });
@@ -260,12 +262,21 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         } finally { await peer.end(); }
     });
     it('RPC/table ACLs and forced RLS expose no transcript to browser roles', async () => {
-        for (const table of ['speech_analyses', 'speech_source_probes', 'speech_analysis_cache', 'speech_analysis_requests']) {
+        for (const table of ['speech_analyses', 'speech_source_probes', 'speech_analysis_cache', 'speech_analysis_requests', 'smart_cut_first_edits']) {
             const row = await one('SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid=$1::regclass', [`public.${table}`]); assert.equal(row.relrowsecurity, true); assert.equal(row.relforcerowsecurity, true);
             for (const role of ['anon', 'authenticated']) assert.equal((await one("SELECT has_table_privilege($1,$2,'SELECT') AS allowed", [role, `public.${table}`])).allowed, false);
         }
+        for (const role of ['anon', 'authenticated', 'service_role']) {
+            assert.equal((await one(`SELECT has_function_privilege($1,
+                'private.provider_spend_model_cost_pre_0598(text,jsonb,integer)','EXECUTE') allowed`, [role])).allowed, false);
+            for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+                assert.equal((await one("SELECT has_table_privilege($1,'public.smart_cut_first_edits',$2) allowed",
+                    [role, privilege])).allowed, false);
+            }
+        }
         for (const fn of ['speech_analysis_request(text,uuid,numeric,text,integer)', 'speech_analysis_request_v3(text,uuid,numeric,text,integer,text,text,text,bigint,numeric,text,boolean,boolean,text)', 'speech_analysis_preflight_v2(text,text,uuid,text,bigint,text)', 'speech_analysis_get(text,uuid)', 'speech_analysis_by_key(text,text)', 'speech_analysis_complete(uuid,jsonb)', 'speech_analysis_fail(uuid,text)', 'sweep_speech_analyses()']) {
             const row = await one('SELECT prosecdef,proconfig FROM pg_proc WHERE oid=$1::regprocedure', [`public.${fn}`]); assert.equal(row.prosecdef, true); assert.ok(row.proconfig.includes('search_path=""'));
+            assert.equal((await one("SELECT has_function_privilege('service_role',$1,'EXECUTE') AS allowed", [`public.${fn}`])).allowed, true);
             for (const role of ['anon', 'authenticated']) assert.equal((await one("SELECT has_function_privilege($1,$2,'EXECUTE') AS allowed", [role, `public.${fn}`])).allowed, false);
         }
     });
@@ -369,4 +380,250 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         assert.deepEqual(await one('SELECT used,reserved FROM public.speech_gate_daily WHERE user_id=$1', [user]), { used: 0, reserved: 0 });
         assert.equal((await rpc('speech_analysis_get', [auth, first.id])).status, 'failed');
     });
+
+    async function finances() {
+        return one(`SELECT balance,
+          (SELECT count(*) FROM public.ledger_entries WHERE user_id=$1) AS entries,
+          (SELECT count(*) FROM public.music_daily_allowance_claims WHERE user_id=$1) AS music,
+          (SELECT count(*) FROM public.model_free_allowance_claims WHERE user_id=$1) AS models
+          FROM public.credit_balances WHERE user_id=$1`, [user]);
+    }
+    async function noWork() {
+        for (const table of ['speech_analysis_requests', 'speech_analyses', 'smart_cut_first_edits', 'provider_spend_reservations']) {
+            assert.equal((await one(`SELECT count(*)::int n FROM public.${table} WHERE user_id=$1`, [user])).n, 0, table);
+        }
+        assert.equal((await one("SELECT count(*)::int n FROM public.jobs WHERE user_id=$1 AND inputs->>'kind'='speech_analysis'", [user])).n, 0);
+        assert.equal((await one('SELECT reserved FROM public.speech_gate_daily WHERE user_id=$1', [user]))?.reserved ?? 0, 0);
+    }
+    it('First free upload is atomic before and after 0696', async () => {
+        const before = await finances();
+        assert.equal(Number(before.balance), 0);
+        const key = randomUUID();
+        const send = () => bestRequest(key, { upload: true, price: 0 });
+        if (process.env.SPEECH_TEST_PRE_0696 === '1') {
+            await client.query('SAVEPOINT original');
+            await assert.rejects(send(), { code: '23514', constraint: 'jobs_credits_check' });
+            await client.query('ROLLBACK TO SAVEPOINT original');
+            await noWork();
+            assert.deepEqual(await finances(), before);
+            // Reuse this fixture transaction. Neither the DDL nor its test job may commit.
+            const sql = await readFile(new URL('./schema/supabase/0696_fix_speech_analysis_first_free_job.sql', import.meta.url), 'utf8');
+            const body = sql.replace(/^BEGIN;$/m, '').replace(/COMMIT;\s*$/, '');
+            assert.doesNotMatch(body, /^(BEGIN|COMMIT);/m);
+            await client.query(body);
+            await client.query(body);
+        }
+        await client.query('SET LOCAL ROLE service_role');
+        const first = await send();
+        await client.query('RESET ROLE');
+        assert.equal(first.ok, true, JSON.stringify(first));
+        assert.equal(first.fresh, true);
+        assert.equal(first.kind, 'new');
+        assert.equal(first.credits, 0);
+        assert.deepEqual(await one(`SELECT j.state,j.free_allowance,j.credits,a.status,a.gate_reserved,g.reserved,r.kind
+            FROM public.jobs j JOIN public.speech_analyses a ON a.job_id=j.id
+            JOIN public.smart_cut_first_edits f ON f.claimed_job_id=j.id AND f.user_id=j.user_id
+            JOIN public.speech_analysis_requests r ON r.attempt_id=j.id AND r.user_id=j.user_id
+            JOIN public.speech_gate_daily g ON g.user_id=j.user_id
+            WHERE j.id=$1 AND j.user_id=$2 AND r.idempotency_key=$3`, [first.id, user, key]),
+            { state: 'DEBITED', free_allowance: true, credits: 0, status: 'queued', gate_reserved: true, reserved: 1, kind: 'new' });
+        assert.deepEqual(await finances(), before);
+    });
+    async function fireEraseTrigger() {
+        await client.query('CREATE TEMP TABLE speech_erase_trigger_fixture(id uuid,deleted_at timestamptz) ON COMMIT DROP');
+        await client.query('CREATE TRIGGER erase_fixture AFTER UPDATE OF deleted_at ON speech_erase_trigger_fixture FOR EACH ROW EXECUTE FUNCTION private.speech_user_erased()');
+        await client.query('INSERT INTO speech_erase_trigger_fixture(id) VALUES($1)', [user]);
+        await client.query('UPDATE speech_erase_trigger_fixture SET deleted_at=now()');
+    }
+    if (process.env.SPEECH_TEST_PRE_0696 === '1') return;
+
+    const gate = () => one('SELECT used,reserved FROM public.speech_gate_daily WHERE user_id=$1', [user]);
+    const claim = async () => (await one('SELECT claimed_job_id FROM public.smart_cut_first_edits WHERE user_id=$1', [user]))?.claimed_job_id;
+    const free = (key = randomUUID(), conn = client) => bestRequest(key, { price: 0 }, conn);
+
+    for (const seconds of [60, 61, 600]) it(`First free reserves the paid supplier cost for ${seconds}s`, async () => {
+        const before = await finances();
+        const units = Math.ceil(seconds / 60);
+        const submit = (price: number, hash: string, key = randomUUID()) => rpc('speech_analysis_request_v3', [
+            auth, null, seconds, key, price, 'upload', `uploads/${auth}/${randomUUID()}.mov`,
+            hash, 500, seconds, 'video/quicktime', true, false, 'es',
+        ]);
+        const cost = async (id: string) => one(`SELECT r.estimated_cost_microusd AS amount,
+            ceil(m.provider_cost_per_unit * 1000000 * $2)::bigint AS expected
+            FROM public.jobs j JOIN public.provider_spend_reservations r
+              ON r.user_id=j.user_id AND r.effect_key=j.idempotency_key AND r.model_id=j.model_id
+            JOIN public.model_catalog m ON m.id=j.model_id WHERE j.id=$1`, [id, units]);
+        const first = await submit(0, fingerprint);
+        assert.equal(first.credits, 0);
+        const reservation = await cost(first.id);
+        assert.ok(Number(reservation.amount) > 0);
+        assert.equal(reservation.amount, reservation.expected);
+        assert.deepEqual(await finances(), before);
+        await rpc('ledger_grant', [user, 100, 'grant:test_speech', randomUUID()]);
+        const paidKey = randomUUID();
+        const paid = await submit(3 * units, 'b'.repeat(64), paidKey);
+        const replay = await submit(3 * units, 'b'.repeat(64), paidKey);
+        assert.ok(replay.replay && replay.id === paid.id);
+        assert.equal(paid.credits, 3 * units);
+        assert.deepEqual(await cost(paid.id), reservation);
+        assert.deepEqual(await counts(paid.id), { debits: 1, refunds: 0 });
+        assert.equal((await one('SELECT free_allowance FROM public.jobs WHERE id=$1', [paid.id])).free_allowance, false);
+    });
+    for (const [setting, code] of [
+        ["INSERT INTO public.user_ai_controls(user_id,ai_disabled,reason,updated_by) VALUES($1,true,'test',$1)", 'AI_DISABLED'],
+        ["INSERT INTO public.generation_attempt_rate_limits(user_id,window_started_at,request_count) VALUES($1,now(),20)", 'RATE_LIMITED'],
+        ['UPDATE public.fal_admission_control SET paused=true WHERE singleton', 'PROVIDER_ADMISSION_PAUSED'],
+        ["UPDATE public.fal_capacity_policy SET enabled=true, provider_account='speech-test' WHERE singleton", 'PROVIDER_ADMISSION_PAUSED'],
+        ['UPDATE public.users SET frozen_at=now() WHERE id=$1', 'ACCOUNT_FROZEN'],
+        ["UPDATE public.users SET hold_until=now()+interval '1 hour' WHERE id=$1", 'ACCOUNT_ON_HOLD'],
+    ]) it(`First free refuses ${code} via ${setting.split(' ')[1]}`, async () => {
+        const before = await finances();
+        await client.query(setting, setting.includes('$1') ? [user] : []);
+        assert.equal((await free()).code, code);
+        await noWork();
+        assert.deepEqual(await finances(), before);
+    });
+    it('First free rejects invalid sources, ordinary speech, exhausted quota and excess supplier cost', async () => {
+        const before = await finances();
+        assert.equal((await request(randomUUID(), source, 12, 0)).code, 'PRICE_CHANGED');
+        assert.equal((await bestRequest(randomUUID(), { upload: true, price: 0, uploadKey: 'invalid' })).code, 'SOURCE_UNSUPPORTED');
+        await client.query('INSERT INTO public.speech_gate_daily(user_id,day,used) VALUES($1,(now() at time zone \'UTC\')::date,10)', [user]);
+        assert.equal((await free()).code, 'SPEECH_GATE_COOLDOWN');
+        await client.query('UPDATE public.speech_gate_daily SET used=0 WHERE user_id=$1', [user]);
+        await client.query(`UPDATE public.provider_spend_policy SET max_job_microusd=
+            (SELECT ceil(provider_cost_per_unit*1000000) FROM public.model_catalog WHERE id=$1) WHERE singleton`, [model]);
+        const long = await makeSource(61);
+        await client.query('SAVEPOINT budget');
+        await assert.rejects(rpc('speech_analysis_request_v2', [auth, long.source, 61, randomUUID(), 0, 'job',
+            null, null, null, null, null, true, false]), { code: 'P0001', message: /PROVIDER_SPEND_LIMIT/ });
+        await client.query('ROLLBACK TO SAVEPOINT budget');
+        await noWork();
+        assert.deepEqual(await finances(), before);
+    });
+    it('First free explicit language replays, joins, completes once and keeps the claim', async () => {
+        const before = await finances();
+        const key = randomUUID();
+        const first = await languageRequest('en', key, 0);
+        assert.equal(first.requested_language, 'en');
+        assert.equal((await languageRequest('es', key, 0)).code, 'IDEMPOTENCY_CONFLICT');
+        const replay = await languageRequest('en', key, 0);
+        assert.ok(replay.replay && replay.id === first.id);
+        const join = await languageRequest('en', randomUUID(), 0);
+        assert.equal(join.kind, 'joined_in_flight');
+        assert.equal(join.id, first.id);
+        assert.deepEqual(await gate(), { used: 0, reserved: 1 });
+        assert.equal((await rpc('speech_analysis_get', [randomUUID(), first.id])).code, 'NOT_FOUND');
+        await complete(first.id);
+        await complete(first.id);
+        assert.equal((await rpc('speech_analysis_fail', [first.id, 'late_error'])).refunded, false);
+        assert.equal((await one('SELECT state FROM public.jobs WHERE id=$1', [first.id])).state, 'STORED');
+        const cached = await languageRequest('en', randomUUID(), 0);
+        assert.equal(cached.kind, 'reused_cache');
+        assert.equal(cached.credits, 0);
+        assert.equal((await bestRequest(randomUUID(), { upload: true, price: 0 })).code, 'PRICE_CHANGED');
+        assert.equal(await claim(), first.id);
+        assert.deepEqual(await gate(), { used: 0, reserved: 0 });
+        assert.deepEqual(await finances(), before);
+    });
+    it('First free receipt is private and settled on actual erasure after independent refund', async () => {
+        const key = randomUUID();
+        const first = await free(key);
+        const other = randomUUID();
+        await client.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [other, `${other}@example.test`]);
+        assert.deepEqual(await rpc('speech_analysis_by_key', [other, key]), { ok: true, found: false });
+        assert.equal((await rpc('speech_analysis_get', [other, first.id])).code, 'NOT_FOUND');
+        assert.equal((await rpc('ledger_refund', [first.id, user, 0, 'refund:speech_analysis'])).ok, true);
+        assert.equal(await claim(), first.id);
+        await erase();
+        assert.equal(await claim(), undefined);
+        assert.equal(await gate(), undefined);
+        assert.deepEqual(await counts(first.id), { debits: 0, refunds: 0 });
+        assert.equal((await free()).code, 'NOT_FOUND');
+    });
+
+    it('First free concurrent different sources serialize without an automatic debit', async () => {
+        const before = await finances();
+        await client.query('COMMIT');
+        committed = true;
+        const peer = new Pg.Client({ connectionString: url });
+        await peer.connect();
+        try {
+            await peer.query("SET statement_timeout='10s'");
+            const pid = (await one('SELECT pg_backend_pid() pid', [], peer)).pid;
+            await client.query('BEGIN');
+            const first = await free();
+            assert.ok(first.fresh && first.credits === 0);
+            const pending = bestRequest(randomUUID(), { price: 0, upload: true, fingerprint: 'c'.repeat(64) }, peer)
+                .then(value => ({ value }), error => ({ error }));
+            const deadline = Date.now() + 3000;
+            let blocked = false;
+            while (!blocked && Date.now() < deadline) {
+                blocked = (await one('SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS waiting', [pid])).waiting;
+                if (!blocked) await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            await client.query('COMMIT');
+            const result = await pending;
+            if ('error' in result) throw result.error;
+            assert.ok(blocked, 'expected a real overlapping transaction');
+            assert.equal(result.value.code, 'PRICE_CHANGED');
+            assert.equal(await claim(), first.id);
+            assert.deepEqual(await gate(), { used: 0, reserved: 1 });
+            for (const table of ['speech_analysis_requests', 'speech_analyses', 'provider_spend_reservations']) {
+                assert.equal((await one(`SELECT count(*)::int n FROM public.${table} WHERE user_id=$1`, [user])).n, 1);
+            }
+            assert.deepEqual(await finances(), before);
+        } finally {
+            await client.query('ROLLBACK');
+            await peer.end();
+        }
+    });
+
+    for (const path of ['failure', 'silent', 'invalid', 'removed', 'erased', 'timeout', 'priorRefund']) {
+        it(`First free releases only the failed attempt on ${path}`, async () => {
+            const before = await finances();
+            const first = await free();
+            assert.equal(first.fresh, true);
+            const id = first.id;
+            assert.equal(await claim(), id);
+            assert.deepEqual(await gate(), { used: 0, reserved: 1 });
+            if (path === 'timeout') {
+                await client.query("UPDATE public.jobs SET created_at=now()-interval '16 minutes',updated_at=now()-interval '16 minutes' WHERE id=$1", [id]);
+                await client.query("UPDATE public.speech_analyses SET created_at=now()-interval '16 minutes' WHERE job_id=$1", [id]);
+                await rpc('sweep_speech_analyses');
+                await rpc('sweep_speech_analyses');
+            } else if (path === 'priorRefund') {
+                await client.query("UPDATE public.jobs SET state='FAILED' WHERE id=$1", [id]);
+                assert.equal((await rpc('ledger_refund', [id, user, 0, 'refund:speech_analysis'])).ok, true);
+                assert.equal(await claim(), id);
+                assert.equal((await one('SELECT state FROM public.jobs WHERE id=$1', [id])).state, 'REFUNDED');
+                await rpc('speech_analysis_fail', [id, 'analysis_timeout']);
+            } else {
+                assert.equal((await rpc('speech_analysis_callback', [id, `provider-${id}`])).ok, true);
+                if (path === 'invalid') await rpc('speech_analysis_complete', [id, {}]);
+                else if (path === 'removed') assert.equal((await rpc('delete_user_job', [auth, source])).ok, true);
+                else if (path === 'erased') await fireEraseTrigger();
+                else await rpc('speech_analysis_fail', [id, path === 'silent' ? 'analysis_no_speech' : 'provider_failed']);
+            }
+            assert.equal((await one('SELECT state FROM public.jobs WHERE id=$1', [id])).state, 'REFUNDED');
+            assert.equal(await claim(), undefined);
+            const used = path === 'silent' ? 1 : 0;
+            assert.deepEqual(await gate(), path === 'erased' ? undefined : { used, reserved: 0 });
+            assert.deepEqual(await counts(id), { debits: 0, refunds: 0 });
+            if (path !== 'erased') {
+                const retry = await bestRequest(randomUUID(), { upload: true, price: 0, fingerprint: 'b'.repeat(64) });
+                assert.ok(retry.fresh && retry.credits === 0);
+                assert.equal(await claim(), retry.id);
+                assert.equal((await rpc('speech_analysis_fail', [id, 'analysis_no_speech'])).refunded, true);
+                assert.equal((await rpc('speech_analysis_callback', [id, `provider-${id}`])).closed, true);
+                assert.equal((await rpc('speech_analysis_complete', [id, analysis()])).ignored, true);
+                assert.equal(await claim(), retry.id);
+                assert.deepEqual(await gate(), { used, reserved: 1 });
+            } else {
+                await rpc('speech_analysis_fail', [id, 'analysis_no_speech']);
+                assert.equal((await rpc('speech_analysis_callback', [id, `provider-${id}`])).closed, true);
+                assert.equal(await gate(), undefined);
+            }
+            assert.deepEqual(await finances(), before);
+        });
+    }
 });
