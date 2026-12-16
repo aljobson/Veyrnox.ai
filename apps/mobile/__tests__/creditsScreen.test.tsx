@@ -14,7 +14,7 @@ const baseRow = { id: '11111111-1111-1111-1111-111111111111', plan_id: 'starter-
 let mockRow: any = null;
 let mockBalance = { balance: 1234, free_credits: 20, free_expires_at: '2026-11-01T00:00:00Z' };
 const mockPost = jest.fn();
-const mockPlansOk = async (): Promise<unknown> => ({ plans: [{ id: 'starter-monthly', credits: 200 }, { id: 'starter-yearly', credits: 200 }] });
+const mockPlansOk = async (): Promise<unknown> => ({ trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }, { id: 'starter-yearly', credits: 200, billing_interval: 'year' }] });
 let mockPlans = mockPlansOk;
 const mockApi = { getBalance: jest.fn(async () => mockBalance), request: jest.fn(async (path: string, init?: RequestInit) => {
     if (init?.method === 'POST') return mockPost(path, init);
@@ -78,12 +78,12 @@ test('switching cadence clears selection and renewal terms until the exact visib
     expect(text()).not.toContain('Renews automatically'); expect(mockBilling.purchase).not.toHaveBeenCalled();
     const radios = root.container.queryAll(n => n.props.accessibilityRole === 'radio'); expect(radios).toHaveLength(1);
     expect(textOf(radios[0])).toContain('£100.00'); await click(radios[0]); await press(t('credits.subscriptions.continue'));
-    expect(mockBilling.purchase).toHaveBeenCalledWith(annual);
+    expect(mockBilling.purchase).toHaveBeenCalledWith(annual, expect.objectContaining({ kind: 'purchase' }));
 });
 test.each([monthly, annual])('single cadence $identifier hides tabs and remains buyable', async plan => {
     mockBilling.offerings.all.generation.availablePackages = [plan]; await mount();
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'tab')).toHaveLength(0);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(plan);
+    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(plan, expect.objectContaining({ kind: 'purchase' }));
 });
 test.each(['pending','flagged','active','past_due','ended'])('status %s is independent of generationActive', async status => {
     mockRow = { ...baseRow, status, end_reason: status === 'ended' ? 'cancelled_cooling_off' : null }; await mount();
@@ -182,7 +182,7 @@ test('tapping the active cadence preserves selection, renewal terms and Continue
     expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(false);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio')[0].props.accessibilityState.checked).toBe(true);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly);
+    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly, expect.objectContaining({ kind: 'purchase' }));
     expect(announce).toHaveBeenCalledWith(t('credits.subscriptions.started'));
 });
 test('a previously ended cooling-off row shows neutral refund guidance until an action returns a result', async () => {
@@ -302,15 +302,17 @@ test('a failed plan-credits load shows an error with a retry beside the plan car
     mockPlans = async () => { throw new Error('offline'); };
     await mount();
     expect(text()).toContain(t('credits.planDetails.failed')); expect(text()).not.toContain('200 creation credits each month');
-    expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio').length).toBeGreaterThan(0);
+    // Paid-only: no plan card until the server confirms its grant and that it has no trial.
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio')).toHaveLength(0);
     mockPlans = mockPlansOk; await press(t('credits.planDetails.retry'));
     expect(text()).not.toContain(t('credits.planDetails.failed')); expect(text()).toContain('200 creation credits each month');
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio').length).toBeGreaterThan(0);
 });
 test('plan credits show a loading line while the request is open', async () => {
     let answer!: (value: unknown) => void;
     mockPlans = () => new Promise(resolve => { answer = resolve; });
     await mount(); expect(text()).toContain(t('credits.planDetails.loading'));
-    await act(async () => answer({ plans: [{ id: 'starter-monthly', credits: 200 }] }));
+    await act(async () => answer({ trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }] }));
     expect(text()).not.toContain(t('credits.planDetails.loading')); expect(text()).toContain('200 creation credits each month');
 });
 

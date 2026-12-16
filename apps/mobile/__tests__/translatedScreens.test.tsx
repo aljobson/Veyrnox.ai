@@ -20,9 +20,10 @@ import en from '../src/lib/i18n/messages/en';
 import webKeys from '../src/lib/i18n/webKeys.json';
 
 declare const require: (id: string) => any;
-const mockApi = { request: jest.fn(async () => ({})), getBalance: async () => ({ balance: 100 }) };
+const mockApi = { request: jest.fn(async (path?: string): Promise<unknown> => path === '/api/credit-subscription-plans'
+    ? { trial_days: 0, plans: [{ id: 'starter-monthly', credits: 99, billing_interval: 'month' }] } : {}), getBalance: async () => ({ balance: 100 }) };
 const mockRouter = { canGoBack: () => false, push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
-const mockPackages = (product: string) => [{ identifier: product, product: { identifier: product, title: 'Store product', priceString: '9,99 €' } }];
+const mockPackages = (product: string) => [{ identifier: product, product: { identifier: product, title: 'Store product', priceString: '9,99 €', price: 9.99, currencyCode: 'EUR', introPrice: null } }];
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedOut', api: mockApi, generation: 0, beginSessionTask: () => {
     const owner = jest.requireActual('../src/lib/appCache').getCacheUser();
     return { gen: 0, user: owner, current: () => owner === jest.requireActual('../src/lib/appCache').getCacheUser() };

@@ -10,9 +10,10 @@ const pkg = (tier: string, cadence: 'monthly' | 'annual', price: number, extra: 
     identifier: `${tier}-${cadence}`,
     product: { identifier: `ai.veyrnox.generation.${tier}.${cadence}`, title: tier, price, priceString: `£${price.toFixed(2)}`, currencyCode: 'GBP', ...extra },
 });
-const CATALOG = { plans: [
-    { id: 'lite-monthly', credits: 100 }, { id: 'starter-monthly', credits: 200 }, { id: 'plus-monthly', credits: 500 },
-    { id: 'lite-yearly', credits: 100 }, { id: 'starter-yearly', credits: 200 },
+const CATALOG = { trial_days: 0, plans: [
+    { id: 'lite-monthly', credits: 100, billing_interval: 'month' }, { id: 'starter-monthly', credits: 200, billing_interval: 'month' },
+    { id: 'plus-monthly', credits: 500, billing_interval: 'month' },
+    { id: 'lite-yearly', credits: 100, billing_interval: 'year' }, { id: 'starter-yearly', credits: 200, billing_interval: 'year' },
 ] };
 const MONTHLY = [pkg('lite', 'monthly', 5), pkg('starter', 'monthly', 10), pkg('plus', 'monthly', 25)];
 const YEARLY = [pkg('lite', 'annual', 50), pkg('starter', 'annual', 100, { pricePerMonthString: '£8.33' })];
@@ -139,10 +140,10 @@ test.each([
 });
 
 test('a plan with no server grant is withheld; with none left the paywall says plans could not load', async () => {
-    mockApi.request.mockImplementation(async () => ({ plans: [{ id: 'plus-monthly', credits: 500 }] }));
+    mockApi.request.mockImplementation(async () => ({ trial_days: 0, plans: [{ id: 'plus-monthly', credits: 500, billing_interval: 'month' }] }));
     await render();
     expect(radios().map(n => n.props.testID)).toEqual(['plan-plus-monthly']);
-    mockApi.request.mockImplementation(async () => ({ plans: [{ id: 'other', credits: 1 }] }));
+    mockApi.request.mockImplementation(async () => ({ trial_days: 0, plans: [{ id: 'other', credits: 1, billing_interval: 'month' }] }));
     await act(async () => root.unmount());
     root = createRoot();
     await render();
@@ -191,4 +192,13 @@ test('Restore starts the tracked, exclusive restore and the legal links stay rea
     await press(restore);
     expect(mockStart).toHaveBeenCalledWith({ kind: 'restore' });
     expect(all()).toContain(t('account.legal.terms'));
+});
+
+test.each([
+    ['no trial length', { plans: CATALOG.plans }], ['a 7-day trial', { ...CATALOG, trial_days: 7 }], ['a text trial length', { ...CATALOG, trial_days: '0' }],
+])('a server catalog with %s withholds every Generation plan', async (_name, catalog) => {
+    mockApi.request.mockImplementation(async () => catalog);
+    await render();
+    expect(radios()).toHaveLength(0);
+    expect(all()).not.toMatch(/trial|free for|free week|free month/i);
 });

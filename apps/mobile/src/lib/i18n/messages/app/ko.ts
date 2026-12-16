@@ -9250,6 +9250,7 @@ export default {
     "paywallOffer.guide.audioBody": "가사나 떠오르는 소리로 노래를 시작하세요.",
     "paywallOffer.guide.image": "AI 이미지",
     "paywallOffer.guide.imageBody": "정지 이미지를 만들거나 사진을 다시 꾸며 보세요.",
+    "paywallOffer.billingPeriod": "결제 주기",
     "paywallOffer.guide.tools": "Veyrnox.ai의 도구",
     "paywallOffer.guide.toolsNote": "비용은 작업에 따라 다릅니다.",
     "paywallOffer.guide.editing": "편집",

@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
+import { paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import {
     webParityPacks,
@@ -118,16 +119,17 @@ export default function Credits() {
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
-    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages, packCatalog)), [packPackages, packCatalog]);
-    const plans = useMemo(
-        () => toDisplayPackages(planPackages).filter((plan) => plan.generationPlan !== null && plan.interval !== null),
-        [planPackages],
-    );
+    const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
+    // The shared paid-only rule: a pack or plan is shown only as an immediate, full-price charge, and a plan only with
+    // the server's own no-trial grant for that billing period.
+    const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
+        && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
+    const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
     const cadence = cadenceChoice ?? initialCadence(plans);
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
         ?? (cadenceChoice === null ? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence) ?? plans.find(plan => plan.interval === cadence) : null)
         ?? null;
-    const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const catalogCredits = new Map(catalog.map((plan) => [plan.id, plan.credits]));
     const storeUnavailable = billing.status === 'off' || billing.status === 'unavailable'
         || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
@@ -146,15 +148,17 @@ export default function Credits() {
         }
     }
     async function buyPack(id: string) {
-        const pkg = packPackages.find(item => item.identifier === id);
+        const pkg = paidPackPackages.find(item => item.identifier === id);
         const expectedCredits = packs.find(item => item.id === id)?.credits;
-        if (!pkg || !expectedCredits || busyId) return;
+        // Re-checked at the handoff: the offer bought is the one shown, still a full-price charge.
+        if (!pkg || !expectedCredits || busyId || paidOnlyTerms(pkg.product) !== 'ok') return;
         setChosenId(id);
         await runPurchase({ kind: 'pack', pkg, expectedCredits });
     }
     async function buyPlan() {
         const pkg = planPackages.find(item => item.identifier === chosenPlan?.id);
-        if (pkg) await runPurchase({ kind: 'plan', pkg });
+        if (!pkg || !chosenPlan || pkg.product.identifier !== chosenPlan.productId || paidOnlyTerms(pkg.product) !== 'ok') return;
+        await runPurchase({ kind: 'plan', pkg });
     }
     async function restore() { await runPurchase({ kind: 'restore' }); }
 
@@ -214,7 +218,10 @@ export default function Credits() {
                         <Button variant="secondary" accessibilityRole="button" disabled={busyId !== null} onPress={() => void retryGenerationAccess()} label={t('credits.subscriptions.retryAccess')} />
                     </View>
                 ) : null}
-                {billing.generationActive || storeBusy ? null : plans.length === 0 ? (
+                {billing.generationActive || storeBusy ? null : plans.length === 0 && catalogStatus !== 'ready' && planPackages.length > 0 ? (
+                    // Paid plans need the server catalog's grant and its "no trial"; while it loads or fails, say so.
+                    <View style={styles.list}><PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} /></View>
+                ) : plans.length === 0 ? (
                     <PurchaseState kind="unavailable" text={t('credits.subscriptions.unavailable')} />
                 ) : (
                     <View style={styles.list}>

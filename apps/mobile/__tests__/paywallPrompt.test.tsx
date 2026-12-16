@@ -72,7 +72,7 @@ test('depleted shows store prices, best radio, interactive Vey, selection and an
     const radios = nodes('radio'); expect(radios).toHaveLength(3); expect(radios[2].props.accessibilityState.checked).toBe(true);
     expect(text()).toContain('£70.00'); await click(radios[0]); expect(playSelection).toHaveBeenCalledTimes(1);
     expect(nodes('radio')[0].props.accessibilityState.checked).toBe(true); expect(mood('hop')).toBe(true);
-    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(packs[0]); expect(mockPush).not.toHaveBeenCalled();
+    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(packs[0], expect.objectContaining({ kind: 'purchase' })); expect(mockPush).not.toHaveBeenCalled();
     expect(text()).toContain(t('credits.cancelled')); expect(mood('worried')).toBe(true); expect(button(t('credits.paywall.later'))).toBeDefined();
 });
 test('success announces, claps then cheers for 1.5s, suppresses first/low and ignores the retained outcome next cycle', async () => {
@@ -152,7 +152,7 @@ test('plans toggle uses Starter, renewal and expiry terms without a never-expire
     expect(text()).not.toContain(t('credits.paywall.emptyBody'));
     expect(text()).toContain('Renews automatically'); expect(text()).toContain(t('creditsPage.monthlyExpiry'));
     expect(text()).not.toContain(t('credits.paywall.packsNeverExpire')); expect(text()).not.toContain('Credits never expire');
-    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(plans[0]);
+    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(plans[0], expect.objectContaining({ kind: 'purchase' }));
 });
 test.each(['generation-active', 'missing'])('plans toggle is absent for %s access/catalog', async kind => {
     if (kind === 'generation-active') { mockBilling.paidAccess = true; mockBilling.generationActive = true; }

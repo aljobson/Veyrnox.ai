@@ -31,7 +31,9 @@ jest.mock('../src/components/ui', () => {
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
 const text = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : text(c)).join('');
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); root = createRoot(); });
+// Restore takes the shared store lock, which belongs to a signed-in account.
+beforeEach(async () => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks();
+    require('../src/billing/storePurchaseStore').resetNativeLeaseForTests(); await require('../src/lib/appCache').bindCacheUser('sales-user'); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); });
 test.each(['Account', 'Publish', 'UnlockCard'])('%s Restore stays enabled when sales are closed', async name => {
     await act(async () => root.render(name === 'Account' ? <Account /> : name === 'Publish' ? <Publish /> : <UnlockCard feature="calendar" onUnlocked={() => {}} />));

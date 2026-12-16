@@ -11,6 +11,7 @@ export default {
     'paywallOffer.guide.audioBody': 'Start a song with lyrics or a sound in mind.',
     'paywallOffer.guide.image': 'AI Image',
     'paywallOffer.guide.imageBody': 'Create a still or rework a photo.',
+    'paywallOffer.billingPeriod': 'Billing period',
     'paywallOffer.guide.tools': 'Tools in Veyrnox.ai',
     'paywallOffer.guide.toolsNote': 'Costs vary by action.',
     'paywallOffer.guide.editing': 'Editing',

@@ -9845,6 +9845,7 @@ export default {
     "paywallOffer.guide.audioBody": "ابدأ أغنية من كلمات أو صوت في ذهنك.",
     "paywallOffer.guide.image": "صورة بالذكاء الاصطناعي",
     "paywallOffer.guide.imageBody": "أنشئ صورة ثابتة أو أعد تحرير صورة.",
+    "paywallOffer.billingPeriod": "فترة الفوترة",
     "paywallOffer.guide.tools": "أدوات في Veyrnox.ai",
     "paywallOffer.guide.toolsNote": "تختلف التكلفة حسب الإجراء.",
     "paywallOffer.guide.editing": "التحرير",

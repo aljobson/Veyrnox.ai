@@ -1,11 +1,18 @@
-import { chooseOnCadence, initialSelection, paidOnlyTerms, planEntitled, resolvePaidPlans, restoreVerdict } from '../src/billing/paidOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict } from '../src/billing/paidOffer';
 
 const product = (identifier: string, extra: Record<string, unknown> = {}) => ({ identifier, title: identifier, price: 9.99, priceString: '£9.99', currencyCode: 'GBP', ...extra });
 const pkg = (id: string, productId: string, extra: Record<string, unknown> = {}) => ({ identifier: id, product: product(productId, extra) });
+const row = (id: string, credits: number, extra: Record<string, unknown> = {}) =>
+    ({ id, credits, interval: id.endsWith('-yearly') ? 'year' as const : 'month' as const, trialDays: 0 as number | null, ...extra });
 const catalog = [
-    { id: 'lite-monthly', credits: 1050 }, { id: 'starter-monthly', credits: 2000 }, { id: 'plus-monthly', credits: 6200 },
-    { id: 'lite-yearly', credits: 1050 }, { id: 'starter-yearly', credits: 2000 },
+    row('lite-monthly', 1050), row('starter-monthly', 2000), row('plus-monthly', 6200),
+    row('lite-yearly', 1050), row('starter-yearly', 2000),
 ];
+// A Google Play base plan as RevenueCat reports it: one endlessly renewing full-price phase.
+const phase = (micros: number, extra: Record<string, unknown> = {}) => ({ billingPeriod: { unit: 'MONTH', value: 1, iso8601: 'P1M' }, recurrenceMode: 1,
+    billingCycleCount: null, price: { formatted: '£9.99', amountMicros: micros, currencyCode: 'GBP' }, offerPaymentMode: null, ...extra });
+const option = (extra: Record<string, unknown> = {}) => ({ id: 'monthly', storeProductId: 'ai.veyrnox.generation.starter.monthly:monthly', productId: 'ai.veyrnox.generation.starter.monthly',
+    pricingPhases: [phase(9_990_000)], tags: [], isBasePlan: true, billingPeriod: null, isPrepaid: false, fullPricePhase: phase(9_990_000), freePhase: null, introPhase: null, ...extra });
 const all = [
     pkg('plus-m', 'ai.veyrnox.generation.plus.monthly'), pkg('lite-m', 'ai.veyrnox.generation.lite.monthly'),
     pkg('starter-m', 'ai.veyrnox.generation.starter.monthly'), pkg('lite-y', 'ai.veyrnox.generation.lite.annual', { priceString: '£99.99', price: 99.99 }),
@@ -38,6 +45,37 @@ describe('paidOnlyTerms', () => {
     test('an empty store price string cannot be shown verbatim', () => {
         expect(paidOnlyTerms(product('x', { priceString: '  ' }))).toBe('no_price');
     });
+    test.each([[undefined], [''], ['gbp'], [42]])('currency %p is not a named full charge', currencyCode => {
+        expect(paidOnlyTerms(product('x', { currencyCode }))).toBe('no_currency');
+    });
+    test('a Google Play base plan with one full-price renewing phase is an immediate charge', () => {
+        expect(paidOnlyTerms(product('ai.veyrnox.generation.starter.monthly:monthly', { defaultOption: option(), subscriptionOptions: [option()] }))).toBe('ok');
+    });
+    test.each([
+        ['a free phase', { freePhase: phase(0), pricingPhases: [phase(0, { recurrenceMode: 2, billingCycleCount: 1 }), phase(9_990_000)] }],
+        ['an intro phase', { introPhase: phase(990_000, { recurrenceMode: 2 }), pricingPhases: [phase(990_000, { recurrenceMode: 2 }), phase(9_990_000)] }],
+        ['an offer instead of the base plan', { isBasePlan: false, id: 'monthly:launch' }],
+        ['a prepaid plan', { isPrepaid: true }],
+        ['a finite phase', { pricingPhases: [phase(9_990_000, { recurrenceMode: 2 })] }],
+        ['a zero phase', { pricingPhases: [phase(0)] }],
+        ['a phase in another currency', { pricingPhases: [phase(9_990_000, { price: { formatted: '$9.99', amountMicros: 9_990_000, currencyCode: 'USD' } })] }],
+        ['an offer payment mode', { pricingPhases: [phase(9_990_000, { offerPaymentMode: 'FREE_TRIAL' })] }],
+        ['another product', { storeProductId: 'ai.veyrnox.generation.plus.monthly:monthly' }],
+    ])('a Google Play default option with %s is withheld', (_name, extra) => {
+        expect(paidOnlyTerms(product('ai.veyrnox.generation.starter.monthly:monthly', { defaultOption: option(extra) }))).toBe('store_option');
+    });
+    test('subscription options with no default option are withheld', () => {
+        expect(paidOnlyTerms(product('x', { defaultOption: null, subscriptionOptions: [option()] }))).toBe('store_option');
+    });
+    test('the offer fingerprint changes with product, price, currency, price text or grant', () => {
+        const base = product('x');
+        const print = offerFingerprint(base as any, 100);
+        expect(offerFingerprint({ ...base } as any, 100)).toBe(print);
+        for (const changed of [{ identifier: 'y' }, { price: 10.99 }, { currencyCode: 'EUR' }, { priceString: '£9.99 ' }]) {
+            expect(offerFingerprint({ ...base, ...changed } as any, 100)).not.toBe(print);
+        }
+        expect(offerFingerprint(base as any, 101)).not.toBe(print);
+    });
 });
 
 describe('resolvePaidPlans', () => {
@@ -54,7 +92,7 @@ describe('resolvePaidPlans', () => {
         expect(withheld).toBe(1);
     });
     test('an ambiguous grant (two catalog rows disagree) is withheld', () => {
-        const { plans } = resolvePaidPlans(all, [...catalog, { id: 'starter-monthly', credits: 9999 }]);
+        const { plans } = resolvePaidPlans(all, [...catalog, row('starter-monthly', 9999)]);
         expect(plans.some(p => p.id === 'starter-m')).toBe(false);
     });
     test('intro offers, Publish, packs, retired and duplicate products never reach the generation cards', () => {
@@ -67,6 +105,25 @@ describe('resolvePaidPlans', () => {
         ], catalog);
         expect(plans.map(p => p.id)).toEqual(['plus-m']);
         expect(withheld).toBe(4);
+    });
+    test.each([
+        ['missing', { trialDays: null }], ['a trial', { trialDays: 7 }], ['the wrong period', { interval: 'year' }], ['no period', { interval: null }],
+    ])('a plan whose server row has %s is withheld (numeric zero trial and matching period required)', (_name, extra) => {
+        const { plans } = resolvePaidPlans(all, catalog.map(item => item.id === 'starter-monthly' ? row(item.id, item.credits, extra) : item));
+        expect(plans.some(p => p.id === 'starter-m')).toBe(false);
+        expect(plans.some(p => p.id === 'starter-y')).toBe(true);
+    });
+    test('a Google Play plan whose default option is a free trial never becomes a card', () => {
+        const { plans } = resolvePaidPlans([pkg('starter-m', 'ai.veyrnox.generation.starter.monthly:monthly', { defaultOption: option({ freePhase: phase(0) }) })], catalog);
+        expect(plans).toEqual([]);
+    });
+    test('Publish packages must be known, unique and full price', () => {
+        const kept = paidPublishPackages([
+            pkg('w', 'ai.veyrnox.publish.weekly'), pkg('m', 'ai.veyrnox.publish.monthly', { introPrice: { price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1 } }),
+            pkg('y', 'ai.veyrnox.publish.annual', { currencyCode: undefined }), pkg('g', 'ai.veyrnox.generation.starter.monthly'),
+            pkg('d1', 'ai.veyrnox.publish.biweekly'),
+        ] as any);
+        expect(kept.map(item => item.identifier)).toEqual(['w']);
     });
     test('store price strings are kept verbatim', () => {
         const { plans } = resolvePaidPlans([pkg('lite-m', 'ai.veyrnox.generation.lite.monthly', { priceString: '9,99 €' })], catalog);
@@ -95,7 +152,11 @@ describe('entitlement verification', () => {
     const info = (active: Record<string, unknown>, subs: string[] = []) => ({ entitlements: { active }, activeSubscriptions: subs }) as any;
     test('a plan is confirmed only by its own active entitlement product', () => {
         expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.starter.monthly', isActive: true } }), 'ai.veyrnox.generation.starter.monthly')).toBe(true);
-        expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.starter.annual:annual', isActive: true } }), 'ai.veyrnox.generation.starter.annual')).toBe(true);
+        expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.starter.annual', productPlanIdentifier: 'annual', isActive: true } }), 'ai.veyrnox.generation.starter.annual:annual')).toBe(true);
+        // Exact base plan: no ':suffix' stripping in either direction.
+        expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.starter.annual', productPlanIdentifier: 'promo', isActive: true } }), 'ai.veyrnox.generation.starter.annual:annual')).toBe(false);
+        expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.starter.annual:annual', isActive: true } }), 'ai.veyrnox.generation.starter.annual')).toBe(false);
+        expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.starter.annual', productPlanIdentifier: null, isActive: true } }), 'ai.veyrnox.generation.starter.annual:annual')).toBe(false);
         expect(planEntitled(info({ generation: { productIdentifier: 'ai.veyrnox.generation.lite.monthly', isActive: true } }), 'ai.veyrnox.generation.starter.monthly')).toBe(false);
         expect(planEntitled(info({ publish: { productIdentifier: 'ai.veyrnox.generation.starter.monthly', isActive: true } }), 'ai.veyrnox.generation.starter.monthly')).toBe(false);
         expect(planEntitled(info({ publish: { productIdentifier: 'ai.veyrnox.publish.weekly', isActive: true } }), 'ai.veyrnox.publish.weekly')).toBe(true);
@@ -113,5 +174,12 @@ describe('entitlement verification', () => {
         expect(restoreVerdict(info({ generation: { productIdentifier: 'ai.veyrnox.credits.392', isActive: true } }))).toBe('unverified');
         expect(restoreVerdict(null as any)).toBe('unverified');
         expect(restoreVerdict({ entitlements: {} } as any)).toBe('unverified');
+    });
+    test('a Publish restore is not a success when only Generation came back', () => {
+        const generationOnly = info({ generation: { productIdentifier: 'ai.veyrnox.generation.plus.monthly', isActive: true } }, ['ai.veyrnox.generation.plus.monthly']);
+        expect(restoreVerdict(generationOnly, 'publish')).toBe('none');
+        expect(restoreVerdict(generationOnly, 'generation')).toBe('restored');
+        expect(restoreVerdict(info({ publish: { productIdentifier: 'ai.veyrnox.publish.annual', isActive: true } }), 'publish')).toBe('restored');
+        expect(restoreVerdict(info({ publish: { productIdentifier: 'ai.veyrnox.credits.1', isActive: true } }), 'publish')).toBe('unverified');
     });
 });

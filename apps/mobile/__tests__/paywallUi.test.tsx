@@ -29,17 +29,17 @@ describe('paywall UI wiring', () => {
     test('QA-008: a failed offerings load can be retried from the provider', () => {
         const provider = source('src/billing/BillingProvider.tsx');
         expect(provider).toContain('retryOfferings');
-        expect(provider).toContain('[beginSessionTask, offeringsLoad]');
+        expect(provider).toContain('[beginSessionTask, offeringsLoad, reconcile]');
     });
 
     test('credits screen includes subscriptions, current packs, restore and policy links', () => {
         const credits = source('src/app/(app)/credits.tsx');
         expect(credits).toContain('offerings?.all.generation');
         expect(credits).toContain('offerings?.all.credits');
-        expect(credits).toContain('webParityPacks(toDisplayPackages(packPackages, packCatalog))');
+        expect(credits).toContain('webParityPacks(toDisplayPackages(paidPackPackages, packCatalog))');
         expect(credits).toContain('renewalTerms(');
         expect(credits).toContain("runPurchase({ kind: 'restore' })");
-        expect(source('src/billing/storePurchaseStore.ts')).toContain('deps.billing.restore()');
+        expect(source('src/billing/storePurchaseStore.ts')).toContain('deps.billing.restore(core.lease)');
         expect(credits).toContain('!billing.generationPurchaseReady');
         expect(credits).toContain('billing.refreshGenerationAccess()');
         expect(source('src/billing/storePurchaseStore.ts')).toContain('minimumIncrease: pack.expectedCredits, deadlineMs: Date.now() + 40_000');
@@ -51,8 +51,8 @@ describe('paywall UI wiring', () => {
     test('generation checkout rechecks web entitlement and Restore requires account binding', () => {
         const provider = source('src/billing/BillingProvider.tsx');
         expect(provider).toContain('generationPurchaseReady = canPurchase && serverGenerationResolved && !generationEntitled');
-        expect(provider).toContain('generationPlanFor(pkg.product.identifier) !== null && (generationActive || await refreshGenerationAccess(task))');
-        expect(provider).toContain("if (!canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready')");
+        expect(provider).toContain('generationPlanFor(productId) !== null && (generationActive || await refreshGenerationAccess(task))');
+        expect(provider).toContain("if (!owner || !canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready')");
     });
 
     test('store catalog and owner checklist use the deployed web pack sizes', () => {

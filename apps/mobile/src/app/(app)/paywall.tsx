@@ -1,12 +1,16 @@
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import RevenueCatUI from 'react-native-purchases-ui';
 import type { CustomerInfo, PurchasesError, PurchasesPackage, PurchasesStoreTransaction } from 'react-native-purchases';
 import { useBilling, type BillingSource } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
-import { settleExternalUnmount, type ExternalPurchaseOperation, type PurchaseRequest } from '../../billing/storePurchaseStore';
+import {
+    getNativeSnapshot, releaseNative, reserveNative, settleExternalUnmount, subscribePurchase, transactionMatches,
+    type ExternalPurchaseOperation, type NativeLease, type PurchaseRequest,
+} from '../../billing/storePurchaseStore';
+import { clearPendingForOwner } from '../../billing/pendingAttempts';
 import { checkPaywallPurchase, parsePaywallOffering, paywallsEnabled } from '../../billing/paywallGate';
 import { PURCHASED_HOLD_MS, isPlanPick, paywallVey } from '../../billing/paywallVey';
 import { VeyCharacter } from '../../components/VeyCharacter';
@@ -16,7 +20,7 @@ import { Button, Text, themedStyles, useThemedStyles } from '../../components/ui
 import { formatLocale, t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { creditsFor, generationPlanFor, hasRetiredGenerationPackages, intervalFor, type PackCatalogRow } from '../../lib/billing';
-import { paidOnlyTerms, planEntitled, restoreVerdict } from '../../billing/paidOffer';
+import { paidOnlyTerms, paidPublishPackages, planEntitled, restoreVerdict, type EntitlementKey } from '../../billing/paidOffer';
 import { useAuth } from '../../auth/AuthProvider';
 import { usePackCatalog } from '../../lib/usePackCatalog';
 import { PurchaseState } from '../../components/credits/PurchaseState';
@@ -44,6 +48,10 @@ export default function Paywall() {
     const restoreActive = useRef<ExternalPurchaseOperation | null>(null);
     const untrackedRestore = useRef(false);
     const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    // RevenueCat's sheet can start a Restore without asking first, so the sheet itself holds the one store reservation
+    // for as long as it is on screen. When anything else holds it, the sheet is withheld and the person waits.
+    const sheet = useSheetLease(paywallsEnabled() && offeringId !== null);
+    const required: EntitlementKey | undefined = offeringId === 'generation' || offeringId === 'publish' ? offeringId : undefined;
     useEffect(() => { if (offeringId) captureEvent('paywall_viewed', { mode: 'screen' }); }, [offeringId]);
     // A cold deep link has no history: fall back to the credits screen so there is always a way out.
     const close = useCallback(() => { if (router.canGoBack()) router.back(); else router.replace('/credits'); }, [router]);
@@ -54,10 +62,10 @@ export default function Paywall() {
     }, []);
 
     const onInitiated = useCallback(({ packageBeingPurchased, resume }: { packageBeingPurchased: PurchasesPackage; resume: (go: boolean) => void }) => {
-        if (!actions.buy) { react({ type: 'refused', result: 'busy' }); resume(false); return; }
+        if (!actions.buy || !sheet.lease) { react({ type: 'refused', result: 'busy' }); resume(false); return; }
         const request = requestFor(packageBeingPurchased, packCatalog, offeringId, offering?.availablePackages ?? []);
         if (!request) { react({ type: 'refused', result: 'not_ready' }); resume(false); return; }
-        const operation = startExternal(request);
+        const operation = startExternal(request, sheet.lease);
         if (typeof operation === 'string') {
             react({ type: 'refused', result: operation === 'busy' ? 'busy' : 'not_ready' });
             resume(false);
@@ -89,24 +97,31 @@ export default function Paywall() {
             react({ type: 'failed' });
             resume(false);
         });
-    }, [actions.buy, billing, startExternal, packCatalog, offeringId, offering]);
+    }, [actions.buy, billing, startExternal, packCatalog, offeringId, offering, sheet.lease]);
 
     const scheduleClose = useCallback(() => {
         if (!closing.current) closing.current = setTimeout(close, PURCHASED_HOLD_MS);
     }, [close]);
     const onCompleted = useCallback(({ customerInfo, storeTransaction }: { customerInfo: CustomerInfo; storeTransaction: PurchasesStoreTransaction }) => {
         const operation = active.current;
-        if (!operation) return;
-        const applied = billing.applyCustomerInfo(customerInfo);
-        if (!applied && operation.kind === 'plan') {
-            const outcome = operation.finish({ kind: 'pending' });
+        // Busy, stale, untracked or mismatched callbacks write nothing: the bound account is refreshed on its own.
+        if (!operation || operation.kind === 'restore' || !operation.productId || !operation.live()
+            || !transactionMatches(storeTransaction?.productIdentifier, operation.productId)) {
+            const outcome = operation?.finish({ kind: 'pending' });
             if (outcome?.kind === 'pending') { react({ type: 'pending' }); scheduleClose(); }
+            void billing.refreshAccess();
             return;
         }
-        // Only the bound account's own entitlement for this exact product confirms a plan.
-        const confirmed = operation.kind === 'plan' ? applied && planEntitled(customerInfo, storeTransaction.productIdentifier) : undefined;
-        void (confirmed === undefined ? operation.complete(storeTransaction.productIdentifier)
-            : operation.complete(storeTransaction.productIdentifier, confirmed)).then(outcome => {
+        const applied = billing.applyCustomerInfo(customerInfo, operation.origin);
+        if (!applied) {
+            const outcome = operation.finish({ kind: 'pending' });
+            if (outcome?.kind === 'pending') { react({ type: 'pending' }); scheduleClose(); }
+            void billing.refreshAccess();
+            return;
+        }
+        // Only the bound account's own entitlement for exactly the product requested confirms a plan.
+        const confirmed = operation.kind === 'plan' ? planEntitled(customerInfo, operation.productId) : undefined;
+        void operation.complete(storeTransaction.productIdentifier, confirmed, storeTransaction.transactionIdentifier).then(outcome => {
             if (!outcome || active.current !== operation) return;
             if (outcome.kind === 'credited' || outcome.kind === 'subscribed') {
                 if (offeringId) react({ type: 'purchased', offering: offeringId });
@@ -128,7 +143,7 @@ export default function Paywall() {
         else if (outcome?.kind === 'error') react({ type: 'failed' });
     }, []);
     const onRestoreStarted = useCallback(() => {
-        const operation = startExternal({ kind: 'restore' });
+        const operation = sheet.lease ? startExternal({ kind: 'restore' }, sheet.lease) : 'busy';
         if (typeof operation === 'string') {
             restoreActive.current = null; untrackedRestore.current = true;
             react({ type: 'refused', result: operation === 'busy' ? 'busy' : 'not_ready' }); return;
@@ -139,25 +154,26 @@ export default function Paywall() {
         void operation.ready.then(prepared => {
             if (prepared && active.current === operation && operation.markStore()) react({ type: 'store' });
         });
-    }, [startExternal]);
+    }, [startExternal, sheet.lease]);
     const onRestoreCompleted = useCallback(({ customerInfo }: { customerInfo: CustomerInfo }) => {
         const operation = restoreActive.current;
-        // applyCustomerInfo accepts the result only for the account bound to the store right now.
-        const applied = billing.applyCustomerInfo(customerInfo);
         void billing.refreshAccess();
-        if (!operation || untrackedRestore.current) {
-            // A restore that started outside the shared lock may sync the bound account's access, but it never
-            // reports success or "nothing found": the refusal shown when it started stays the answer.
+        if (!operation || untrackedRestore.current || !operation.live()) {
+            // An untracked or stale restore writes nothing. The bound account's access is refreshed on its own, and the
+            // refusal shown when it started stays the answer: never success or "nothing found".
             untrackedRestore.current = false;
             return;
         }
-        void operation.complete(undefined, applied ? restoreVerdict(customerInfo) : 'unverified').then(outcome => {
+        // Accepted only for the operation that started it, for the same account and session.
+        const applied = billing.applyCustomerInfo(customerInfo, operation.origin);
+        if (applied && restoreVerdict(customerInfo) !== 'unverified') clearPendingForOwner(operation.origin.owner);
+        void operation.complete(undefined, applied ? restoreVerdict(customerInfo, required) : 'unverified').then(outcome => {
             if (!outcome || active.current !== operation) return;
             if (outcome.kind === 'restored' || outcome.kind === 'nothingToRestore') react({ type: 'restored', restored: outcome.kind === 'restored' });
             else if (outcome.kind === 'pending') react({ type: 'pending' });
             if (outcome.kind === 'restored') void playSuccess();
         });
-    }, [billing]);
+    }, [billing, required]);
     const onRestoreError = useCallback(() => {
         const outcome = restoreActive.current?.finish({ kind: 'error' });
         if (outcome?.kind === 'error' || untrackedRestore.current) react({ type: 'failed' });
@@ -193,6 +209,11 @@ export default function Paywall() {
     // carrying any intro, or no positive price, is never shown here.
     if (offeringId === 'generation' && offering.availablePackages.some(pkg => generationPlanFor(pkg?.product?.identifier ?? '') !== null
         && paidOnlyTerms(pkg.product) !== 'ok')) return <Redirect href="/credits" />;
+    // The same rule for Publish and packs: an offering with anything but an immediate full charge is not shown.
+    if (offeringId !== 'generation' && offering.availablePackages.some(pkg => paidOnlyTerms(pkg?.product) !== 'ok')) return <Unavailable
+        kind="unavailable" text={t('billing.paywall.notReady')} onRetry={retry} onClose={close} />;
+    // The sheet may open only while this screen holds the one store lock; anything else waits and can retry.
+    if (!sheet.lease) return <Unavailable kind="unavailable" text={t('paywallOffer.busy')} onRetry={sheet.retry} onClose={close} />;
     return (
         <View style={[styles.screen, themed.page, { paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
             <Stack.Screen options={{ title: t('billing.paywall.title'), headerShown: false, presentation: 'modal' }} />
@@ -232,17 +253,33 @@ function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], o
     listed: readonly PurchasesPackage[]): PurchaseRequest | null {
     const productId = pkg?.product?.identifier;
     if (typeof productId !== 'string' || !listed.some(item => item.identifier === pkg.identifier && item.product?.identifier === productId)) return null;
+    // One listing per product, and the shared paid-only rule at the final handoff for every family.
+    if (listed.filter(item => item.product?.identifier === productId).length !== 1 || paidOnlyTerms(pkg.product) !== 'ok') return null;
     if (offeringId === 'credits') {
         const credits = creditsFor(productId, catalog);
         return credits !== null ? { kind: 'pack', pkg, expectedCredits: credits } : null;
     }
     if (offeringId === 'generation') {
-        return generationPlanFor(productId) !== null && intervalFor(productId) !== null && paidOnlyTerms(pkg.product) === 'ok' ? { kind: 'plan', pkg } : null;
+        return generationPlanFor(productId) !== null && intervalFor(productId) !== null ? { kind: 'plan', pkg } : null;
     }
     if (offeringId === 'publish') {
-        return /^ai\.veyrnox\.publish\./.test(productId) && intervalFor(productId) !== null ? { kind: 'plan', pkg } : null;
+        return paidPublishPackages(listed).some(item => item.identifier === pkg.identifier) ? { kind: 'plan', pkg } : null;
     }
     return null;
+}
+
+// Holds the native store reservation for as long as the sheet is mounted; re-tries when the reservation frees up.
+function useSheetLease(wanted: boolean): { lease: NativeLease | null; retry(): void } {
+    const held = useSyncExternalStore(subscribePurchase, getNativeSnapshot, getNativeSnapshot);
+    const [attempt, retry] = useReducer((count: number) => count + 1, 0);
+    const mine = useRef<NativeLease | null>(null);
+    useEffect(() => {
+        if (!wanted || mine.current) return;
+        if (held === null) mine.current = reserveNative('sheet');
+    }, [wanted, held, attempt]);
+    useEffect(() => () => { releaseNative(mine.current); mine.current = null; }, []);
+    // eslint-disable-next-line react-hooks/refs -- the ref is compared with the store snapshot that re-renders this hook.
+    return { lease: held !== null && held === mine.current ? held : null, retry };
 }
 
 function ActiveSubscription({ offering, source, periodEnd, managementURL, canManage, onManageWeb, onClose }: {

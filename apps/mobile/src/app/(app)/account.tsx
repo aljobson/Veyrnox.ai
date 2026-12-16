@@ -87,6 +87,7 @@ export default function Account() {
         try {
             // Shares the purchase lock and reports only what this account's own entitlement proves.
             const verdict = await runExclusiveRestore(restore);
+            if (verdict === 'stale') return; // The account changed while it ran: say nothing for the new account.
             setRestoreNote(t(verdict === 'restored' ? 'account.restoreDone'
                 : verdict === 'none' ? 'paywallOffer.none'
                 : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));
@@ -107,8 +108,8 @@ export default function Account() {
         try {
             const result = await purchaseStayOffer(activePackage);
             setStayNote(t(result === 'purchased' ? 'account.stayDone' : result === 'pending' ? 'paywallOffer.pending' : 'account.stayCancelled'));
-        } catch {
-            setStayNote(t('account.stayUnavailable'));
+        } catch (error) {
+            setStayNote(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'account.stayUnavailable'));
         } finally {
             setStayBusy(false);
         }

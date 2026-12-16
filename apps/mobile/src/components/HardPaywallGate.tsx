@@ -1,12 +1,12 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { renewalTerms } from '../lib/billing';
-import { chooseOnCadence, initialSelection, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
@@ -20,7 +20,7 @@ import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
 import { Text } from './ui';
 import { OfferButton } from './paywall/OfferButton';
-import { OfferSummary } from './paywall/OfferSummary';
+import { OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
 import { offerStatus } from './paywall/offerStatus';
 import { OFFER } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
@@ -105,6 +105,7 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const router = useRouter();
     const billing = useBilling();
     const purchase = useStorePurchase();
+    const dimensions = useWindowDimensions();
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const accountId = getCacheUser();
     const keptModelId = firstRunEnabled() && accountId ? signupKeptModel(accountId) : null;
@@ -130,7 +131,9 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     // Paid-only: a plan with any introductory offer (free or paid, well-formed or not) or without a single server grant
     // is withheld, so no calendar trial is ever misstated and no card shows credits the server did not confirm.
-    const { plans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
+    const { plans: rawPlans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
+    // Zero-trial posture (0659), kept literal so the web/mobile gate test can see it: no card with trial days survives.
+    const plans = useMemo(() => rawPlans.filter(plan => (plan.trialDays ?? 0) <= 0), [rawPlans]);
     const offer = useOfferSelection(plans);
     const { chosen, changed } = offer;
     const ready = billing.status === 'ready' && catalogStatus === 'ready';
@@ -141,10 +144,18 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const statusKey = billing.status === 'unavailable' ? 'paywallOffer.storeUnavailable' : offerStatus(purchase.operation);
     function buy() {
         const pkg = packages.find(item => item.identifier === chosen?.id);
-        if (canBuy && pkg) purchase.start({ kind: 'plan', pkg });
+        // Final handoff: the package must still be exactly the offer the person reviewed, and still a full-price charge.
+        if (!canBuy || !pkg || !chosen || paidOnlyTerms(pkg.product) !== 'ok') return;
+        if (offerFingerprint(pkg.product, chosen.grant) !== offer.fingerprint) return;
+        purchase.start({ kind: 'plan', pkg });
     }
     function retryPlans() { void billing.refreshSales(); void billing.refreshGenerationAccess(); retryCatalog(); }
     const safe = modalSafePadding(insets, OFFER.inset);
+    const inline = offerSummaryInline(dimensions);
+    const summary = <OfferSummary inline={inline} chosen={showPlans ? chosen : null} showCta={showPlans}
+        terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
+        notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy} canRestore={!purchase.busy && billing.canRestore}
+        bottomInset={safe.paddingBottom} onBuy={buy} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />;
     return <View style={styles.screen} testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
         <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: Math.max(48, insets.top + OFFER.inset) }]}>
             <View style={styles.close}><OfferButton variant="link" label={t('credits.paywall.later')} onPress={onClose} /></View>
@@ -158,7 +169,7 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
                         : t('credits.hardPaywall.firstRun.saved')}
                 </Text> : null}
             </View>
-            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.amber} /><Text style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
+            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
             {unknown ? <View style={styles.block}>
                 <Text variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>
                 <Text variant="callout" style={styles.secondary}>{t('credits.hardPaywall.unavailable')}</Text>
@@ -184,35 +195,34 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
                 <SixPillarGuide />
             </>}
+            {inline ? summary : null}
             <View style={styles.account}>
                 <OfferButton variant="link" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />
                 <OfferButton variant="link" label={t('credits.hardPaywall.deleteAccount')} onPress={() => router.push('/delete-account')} />
             </View>
         </ScrollView>
-        <OfferSummary chosen={showPlans ? chosen : null} showCta={showPlans}
-            terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
-            notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy} canRestore={!purchase.busy && billing.canRestore}
-            bottomInset={safe.paddingBottom} onBuy={buy} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />
+        {inline ? null : summary}
     </View>;
 }
 
-// Monthly first and Starter when offered. The price a choice was made at is kept, so a changed store price asks for a
-// fresh review instead of charging a total the person never saw. A period change keeps the tier or clears the choice.
+// Monthly first and Starter when offered. The exact offer a choice was made at (product, price, currency, price text and
+// grant) is kept, so any change asks for a fresh review instead of charging something the person never saw. A period
+// change keeps the tier or clears the choice.
 function useOfferSelection(plans: readonly PaidPlan[]) {
-    const [pick, setPick] = useState<{ cadence: PlanCadence; chosenId: string | null; price: string | null } | null>(null);
+    const [pick, setPick] = useState<{ cadence: PlanCadence; chosenId: string | null; fingerprint: string | null } | null>(null);
     const initial = initialSelection(plans);
-    const priceOf = (id: string | null) => plans.find(p => p.id === id)?.priceString ?? null;
-    // Freeze the default choice and its price the first time plans appear (state adjusted during render, no effect).
-    if (pick === null && plans.length > 0) setPick({ ...initial, price: priceOf(initial.chosenId) });
-    const current = pick ?? { ...initial, price: priceOf(initial.chosenId) };
+    const fingerprintOf = (id: string | null) => { const plan = plans.find(p => p.id === id); return plan ? planFingerprint(plan) : null; };
+    // Freeze the default choice and its offer the first time plans appear (state adjusted during render, no effect).
+    if (pick === null && plans.length > 0) setPick({ ...initial, fingerprint: fingerprintOf(initial.chosenId) });
+    const current = pick ?? { ...initial, fingerprint: fingerprintOf(initial.chosenId) };
     const cadence = plans.some(p => p.interval === current.cadence) ? current.cadence : initial.cadence;
     const chosen = cadence === current.cadence ? plans.find(p => p.id === current.chosenId && p.interval === cadence) ?? null : null;
     return {
-        cadence, chosen, changed: !!chosen && chosen.priceString !== current.price,
-        choose: (id: string) => setPick({ cadence, chosenId: id, price: priceOf(id) }),
+        cadence, chosen, fingerprint: current.fingerprint, changed: !!chosen && planFingerprint(chosen) !== current.fingerprint,
+        choose: (id: string) => setPick({ cadence, chosenId: id, fingerprint: fingerprintOf(id) }),
         setCadence: (next: PlanCadence) => {
             const id = chooseOnCadence(plans, chosen?.id ?? null, next);
-            setPick({ cadence: next, chosenId: id, price: priceOf(id) });
+            setPick({ cadence: next, chosenId: id, fingerprint: fingerprintOf(id) });
         },
     };
 }

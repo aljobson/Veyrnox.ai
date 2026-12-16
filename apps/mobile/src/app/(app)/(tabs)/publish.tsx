@@ -10,6 +10,7 @@ import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'r
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
 import { runExclusiveRestore } from '../../../billing/storePurchaseStore';
+import { paidPublishPackages } from '../../../billing/paidOffer';
 import { paywallsEnabled } from '../../../billing/paywallGate';
 import { renewalTerms, toDisplayPackages, type Interval } from '../../../lib/billing';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -103,7 +104,9 @@ export default function Publish() {
     const chosenBrand = selectedBrand ? brands.find((brand) => brand.id === selectedBrand) ?? null : null;
     const brandName = chosenBrand?.label ?? t('brands.mine');
     const paid = data ? hasPublishPlan(data) || publishActive : publishActive;
-    const plans = toDisplayPackages(offerings?.all.publish?.availablePackages ?? []).filter((plan) => plan.interval !== null);
+    // Only a known Publish plan sold at its full price straight away is offered (the shared paid-only rule).
+    const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
+    const plans = toDisplayPackages(paidPackages).filter((plan) => plan.interval !== null);
     const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? (plans.find((item) => item.interval === 'year') ?? plans[0])?.id)) ?? null;
     const canCreate = data ? canPublish(data.brandRole) : false;
     // Social OAuth currently belongs to the person's default brand. Never send a client-brand collaborator through a
@@ -114,7 +117,7 @@ export default function Publish() {
     const primaryIcon: MenuIcon = summary?.connected && canCreate ? 'send' : 'user';
 
     async function subscribe() {
-        const pkg = offerings?.all.publish?.availablePackages.find((item) => item.identifier === chosenPlan?.id);
+        const pkg = paidPackages.find((item) => item.identifier === chosenPlan?.id);
         if (!pkg || busy) return;
         setBusy(true);
         setMessage(null);
@@ -126,8 +129,8 @@ export default function Publish() {
             } else if (result === 'pending') {
                 setMessage(t('paywallOffer.pending'));
             }
-        } catch {
-            setMessage(t('plan.notCompleted'));
+        } catch (error) {
+            setMessage(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'plan.notCompleted'));
         } finally {
             setBusy(false);
         }
@@ -138,7 +141,9 @@ export default function Publish() {
         setMessage(null);
         try {
             // Shares the purchase lock and reports only what this account's own entitlement proves.
-            const verdict = await runExclusiveRestore(restore);
+            // Only a Publish entitlement counts here: a restore that found only Generation is not "Restored".
+            const verdict = await runExclusiveRestore(lease => restore(lease, 'publish'));
+            if (verdict === 'stale') return; // The account changed while it ran: this screen no longer speaks for it.
             setMessage(t(verdict === 'restored' ? 'plan.restored'
                 : verdict === 'none' ? 'paywallOffer.none'
                 : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));

@@ -8,9 +8,10 @@ import {
 // credits the plan grants. Anything else (any introductory phase, odd price data, a missing or disputed grant) is
 // withheld, never shown with a guess.
 
-export type PaidTerms = 'ok' | 'no_price' | 'intro_offer' | 'malformed_intro';
+export type PaidTerms = 'ok' | 'no_price' | 'no_currency' | 'intro_offer' | 'malformed_intro' | 'store_option';
 export type PlanCadence = 'month' | 'year';
 export type RestoreVerdict = 'restored' | 'none' | 'unverified';
+export type EntitlementKey = 'generation' | 'publish';
 
 export interface PaidPlan extends DisplayPackage {
     readonly interval: PlanCadence;
@@ -22,6 +23,8 @@ export interface PaidPlan extends DisplayPackage {
 const INTRO_UNITS = new Set(['DAY', 'WEEK', 'MONTH', 'YEAR']);
 const TIER_ORDER: Record<GenerationPlan, number> = { lite: 0, starter: 1, plus: 2 };
 const GENERATION_FAMILY = /^ai\.veyrnox\.generation\./;
+const PUBLISH_FAMILY = /^ai\.veyrnox\.publish\./;
+const INFINITE_RECURRING = 1;
 
 function introShape(value: unknown): 'none' | 'intro' | 'malformed' {
     if (value === null || value === undefined) return 'none';
@@ -32,20 +35,60 @@ function introShape(value: unknown): 'none' | 'intro' | 'malformed' {
     return wellFormed ? 'intro' : 'malformed';
 }
 
-/** Whether buying this product is an immediate, positive, full-price charge. */
-export function paidOnlyTerms(product: RcPackage['product']): PaidTerms {
-    const { price, priceString } = product as { price?: unknown; priceString?: unknown };
+const record = (value: unknown): Record<string, unknown> | null =>
+    value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+
+// Google Play buys the package's default option, which RevenueCat picks as the longest free trial or cheapest intro
+// when one exists. Only a single, full-price, endlessly renewing base-plan phase is an immediate full charge.
+function storeOptionOk(product: Record<string, unknown>): boolean {
+    const options = product.subscriptionOptions;
+    const option = product.defaultOption;
+    if (option === null || option === undefined) return !(Array.isArray(options) && options.length > 0);
+    const shape = record(option);
+    if (!shape || shape.isBasePlan !== true || shape.isPrepaid === true) return false;
+    if (shape.freePhase != null || shape.introPhase != null) return false;
+    if (typeof shape.storeProductId === 'string' && shape.storeProductId !== product.identifier) return false;
+    const phases = shape.pricingPhases;
+    if (!Array.isArray(phases) || phases.length !== 1) return false;
+    const phase = record(phases[0]);
+    const price = record(phase?.price);
+    if (!phase || !price || phase.recurrenceMode !== INFINITE_RECURRING || phase.offerPaymentMode != null) return false;
+    return typeof price.amountMicros === 'number' && price.amountMicros > 0 && price.currencyCode === product.currencyCode;
+}
+
+/**
+ * Whether buying this product is an immediate, positive, full-price charge in a named currency. The one shared
+ * paid-only rule: every screen checks it before showing an offer, and the provider checks it again right before the
+ * store sheet opens.
+ */
+export function paidOnlyTerms(product: RcPackage['product'] | null | undefined): PaidTerms {
+    const shape = record(product);
+    if (!shape) return 'no_price';
+    const { price, priceString, currencyCode } = shape;
     if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return 'no_price';
     if (typeof priceString !== 'string' || priceString.trim() === '') return 'no_price';
-    const intro = introShape((product as { introPrice?: unknown }).introPrice);
+    if (typeof currencyCode !== 'string' || !/^[A-Z]{3}$/.test(currencyCode)) return 'no_currency';
+    const intro = introShape(shape.introPrice);
     if (intro === 'intro') return 'intro_offer';
     if (intro === 'malformed') return 'malformed_intro';
+    if (!storeOptionOk(shape)) return 'store_option';
     return 'ok';
 }
 
-function grantFor(catalog: readonly GenerationCatalogPlan[], id: string | null): number | null {
+/** What the person agreed to: a different product, price, currency, price text or grant is a different offer. */
+export function offerFingerprint(product: RcPackage['product'], grant: number | null): string {
+    return JSON.stringify([product.identifier, product.price ?? null, product.currencyCode ?? null, product.priceString, grant]);
+}
+/** The same fingerprint for a shown card, so a choice can be compared with the package at the final handoff. */
+export const planFingerprint = (plan: PaidPlan): string =>
+    JSON.stringify([plan.productId, plan.price ?? null, plan.currencyCode ?? null, plan.priceString, plan.grant]);
+
+function grantFor(catalog: readonly GenerationCatalogPlan[], id: string | null, interval: PlanCadence): number | null {
     if (!id) return null;
-    const values = new Set(catalog.filter(row => row.id === id).map(row => row.credits));
+    const rows = catalog.filter(row => row.id === id);
+    // Paid-only (0659): the server must say, as the number 0, that the plan has no trial, and name the same period.
+    if (rows.length === 0 || rows.some(row => row.trialDays !== 0 || row.interval !== interval)) return null;
+    const values = new Set(rows.map(row => row.credits));
     if (values.size !== 1) return null;
     const [credits] = values;
     return Number.isSafeInteger(credits) && credits > 0 ? credits : null;
@@ -63,7 +106,7 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         const interval = intervalFor(productId);
         if (!generationPlan || (interval !== 'month' && interval !== 'year')) return [];
         if (paidOnlyTerms(pkg.product) !== 'ok') return [];
-        const grant = grantFor(catalog, generationCatalogId(productId));
+        const grant = grantFor(catalog, generationCatalogId(productId), interval);
         if (grant === null) return [];
         return [{
             id: pkg.identifier, productId, title: pkg.product.title, priceString: pkg.product.priceString,
@@ -72,6 +115,14 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         }];
     }).sort((a, b) => TIER_ORDER[a.generationPlan] - TIER_ORDER[b.generationPlan] || (a.interval === b.interval ? 0 : a.interval === 'month' ? -1 : 1));
     return { plans, withheld: candidates.length - plans.length };
+}
+
+/** Publish plans that may be offered: a known weekly, monthly or annual Publish product sold at its full price. */
+export function paidPublishPackages<T extends RcPackage>(packages: readonly T[]): T[] {
+    const counts = new Map<string, number>();
+    packages.forEach(pkg => { const id = pkg?.product?.identifier; if (typeof id === 'string') counts.set(id, (counts.get(id) ?? 0) + 1); });
+    return packages.filter(pkg => typeof pkg?.product?.identifier === 'string' && PUBLISH_FAMILY.test(pkg.product.identifier)
+        && counts.get(pkg.product.identifier) === 1 && intervalFor(pkg.product.identifier) !== null && paidOnlyTerms(pkg.product) === 'ok');
 }
 
 /** Monthly first; Starter when offered, else the first eligible plan. Selecting never charges. */
@@ -89,32 +140,48 @@ export function chooseOnCadence(plans: readonly PaidPlan[], chosenId: string | n
     return plans.find(p => p.generationPlan === tier && p.interval === cadence)?.id ?? null;
 }
 
+interface EntitlementEntry { readonly productIdentifier?: unknown; readonly productPlanIdentifier?: unknown; readonly isActive?: unknown }
 interface EntitlementInfo {
-    readonly entitlements?: { readonly active?: Readonly<Record<string, { readonly productIdentifier?: unknown; readonly isActive?: unknown } | undefined>> } | null;
+    readonly entitlements?: { readonly active?: Readonly<Record<string, EntitlementEntry | undefined>> } | null;
     readonly activeSubscriptions?: readonly string[] | null;
 }
 
-const baseProduct = (value: string) => value.split(':', 1)[0];
-const entitlementKey = (productId: string) => GENERATION_FAMILY.test(productId) ? 'generation'
-    : /^ai\.veyrnox\.publish\./.test(productId) ? 'publish' : null;
+export const entitlementKey = (productId: string): EntitlementKey | null => GENERATION_FAMILY.test(productId) ? 'generation'
+    : PUBLISH_FAMILY.test(productId) ? 'publish' : null;
 
-/** True only when the account's own entitlement for this product family is active and points at this product. */
-export function planEntitled(info: EntitlementInfo | null | undefined, productId: string): boolean {
-    const key = entitlementKey(baseProduct(productId));
-    const entry = key ? info?.entitlements?.active?.[key] : undefined;
-    if (!entry || entry.isActive !== true || typeof entry.productIdentifier !== 'string') return false;
-    return baseProduct(entry.productIdentifier) === baseProduct(productId);
+// The exact store product an entitlement names: on Google Play the base plan travels separately, so it is joined back
+// ("sub:base") and compared whole. A different base plan of the same subscription is a different product.
+function entitledProduct(entry: EntitlementEntry): string | null {
+    if (typeof entry.productIdentifier !== 'string' || entry.productIdentifier === '') return null;
+    const plan = entry.productPlanIdentifier;
+    if (plan === null || plan === undefined || plan === '' || entry.productIdentifier.includes(':')) return entry.productIdentifier;
+    return typeof plan === 'string' ? `${entry.productIdentifier}:${plan}` : null;
 }
 
-/** Success needs a verified Generation or Publish entitlement; "none" needs a definitive empty answer. */
-export function restoreVerdict(info: EntitlementInfo | null | undefined): RestoreVerdict {
+/** True only when the account's own entitlement for this product family is active and names exactly this product. */
+export function planEntitled(info: EntitlementInfo | null | undefined, productId: string): boolean {
+    const key = entitlementKey(productId);
+    const entry = key ? info?.entitlements?.active?.[key] : undefined;
+    if (!entry || entry.isActive !== true) return false;
+    return entitledProduct(entry) === productId;
+}
+
+/**
+ * Success needs a verified entitlement ("restored"), for `required` only when given; "none" needs a definitive empty
+ * answer. A Publish restore that found only Generation is not a Publish success.
+ */
+export function restoreVerdict(info: EntitlementInfo | null | undefined, required?: EntitlementKey): RestoreVerdict {
     const active = info?.entitlements?.active;
     const subscriptions = info?.activeSubscriptions;
     if (!active || typeof active !== 'object' || !Array.isArray(subscriptions)) return 'unverified';
-    const verified = (['generation', 'publish'] as const).some(key => {
+    const keys: readonly EntitlementKey[] = required ? [required] : ['generation', 'publish'];
+    const verified = keys.some(key => {
         const entry = active[key];
-        return typeof entry?.productIdentifier === 'string' && entry.isActive === true && entitlementKey(baseProduct(entry.productIdentifier)) === key;
+        const product = entry && entry.isActive === true ? entitledProduct(entry) : null;
+        return product !== null && entitlementKey(product) === key;
     });
     if (verified) return 'restored';
-    return Object.keys(active).length === 0 && subscriptions.length === 0 ? 'none' : 'unverified';
+    if (Object.keys(active).length === 0 && subscriptions.length === 0) return 'none';
+    // Something else is active (for example Generation when Publish was asked for): nothing to restore for this.
+    return required && keys.every(key => active[key] === undefined) ? 'none' : 'unverified';
 }

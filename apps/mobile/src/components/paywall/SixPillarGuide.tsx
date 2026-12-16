@@ -37,7 +37,7 @@ export function SixPillarGuide() {
 
 const styles = StyleSheet.create({
     guide: { gap: OFFER.gap, backgroundColor: OFFER.card, borderRadius: OFFER.radius, padding: OFFER.inset },
-    group: { gap: 8, borderLeftWidth: OFFER.border, borderLeftColor: OFFER.amber, paddingLeft: OFFER.gap },
+    group: { gap: 8, borderStartWidth: OFFER.border, borderStartColor: OFFER.amber, paddingStart: OFFER.gap },
     tool: { gap: 2 },
     fg: { color: OFFER.fg },
     secondary: { color: OFFER.secondary },

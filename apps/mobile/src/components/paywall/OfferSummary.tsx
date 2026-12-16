@@ -19,16 +19,26 @@ interface OfferSummaryProps {
     onBuy: () => void;
     onRestore: () => void;
     onLink: (route: (typeof LEGAL_LINKS)[number]['route']) => void;
+    /** Rendered in the page's own scroll (short landscape screens, very large text) instead of pinned to the bottom. */
+    inline?: boolean;
 }
 
-// The sticky footer: what renews and when, the one charging action, and Restore with the legal links. At large text
-// sizes it scrolls inside a capped height so it never covers the plans.
-export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, canRestore, bottomInset, onBuy, onRestore, onLink }: OfferSummaryProps) {
+/** A pinned footer would crowd out the plans or push its own buttons off screen: short viewports and AX text go inline. */
+export function offerSummaryInline({ height, fontScale }: { height: number; fontScale: number }): boolean {
+    return height < 520 || fontScale >= 1.6;
+}
+
+// The sticky footer: what renews and when, the one charging action, and Restore with the legal links. Pinned, its
+// details scroll inside a capped height while the CTA and links stay visible; inline, everything scrolls with the page
+// so nothing is ever out of reach.
+export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, canRestore, bottomInset, onBuy, onRestore, onLink, inline = false }: OfferSummaryProps) {
     const label = chosen
         ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
-    return <View testID="offer-summary" style={[styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
+    const Details = inline ? View : ScrollView;
+    const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
+    return <View testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
+        <Details {...detailProps}>
             {chosen ? <>
                 <Text variant="footnote" style={styles.secondary}>{t(chosen.interval === 'year' ? 'paywallOffer.summaryYearly' : 'paywallOffer.summaryMonthly')}</Text>
                 <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
@@ -36,7 +46,7 @@ export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, c
             </> : null}
             {notice ? <Text variant="footnote" style={styles.fg}>{notice}</Text> : null}
             {status ? <Text variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
-        </ScrollView>
+        </Details>
         {showCta ? <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} /> : null}
         <View style={styles.links}>
             <OfferButton variant="link" label={t('credits.restore')} disabled={!canRestore} onPress={onRestore} />
@@ -47,7 +57,8 @@ export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, c
 
 const styles = StyleSheet.create({
     footer: { gap: 8, paddingHorizontal: OFFER.inset, paddingTop: OFFER.gap, backgroundColor: OFFER.canvas, borderTopWidth: 1, borderTopColor: OFFER.outline, maxHeight: '55%' },
-    scroll: { flexGrow: 0 },
+    inline: { gap: 8, paddingTop: OFFER.gap, borderTopWidth: 1, borderTopColor: OFFER.outline },
+    scroll: { flexGrow: 0, flexShrink: 1 },
     body: { gap: 4 },
     links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
     fg: { color: OFFER.fg },

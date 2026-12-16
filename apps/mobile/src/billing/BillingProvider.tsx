@@ -7,7 +7,9 @@ import { useAuth } from '../auth/AuthProvider';
 import { ApiError } from '../lib/api';
 import { revenueCatKey, generationPlanFor, isRetiredGenerationProduct, stayDiscountFor } from '../lib/billing';
 import { getCacheUser } from '../lib/appCache';
-import { planEntitled, restoreVerdict, type RestoreVerdict } from './paidOffer';
+import { entitlementKey, paidOnlyTerms, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
+import { blockingAttempt, clearPendingAttempt, clearPendingForOwner, loadPendingAttempts, recordPendingAttempt, reconcilePendingAttempts } from './pendingAttempts';
+import { currentEpoch, holdsNative, releaseNative, reserveNative, transactionMatches, type NativeLease, type PurchaseOrigin } from './storePurchaseStore';
 import { APP_ENV } from '../lib/config';
 
 // Store billing is a build-time switch (ADR-0108); the server has its own flag and answers 404 while it is off.
@@ -46,10 +48,13 @@ interface BillingValue {
     readonly managementURL: string | null;
     // Development only: why the store could not be reached.
     readonly debug: string | null;
-    purchase(pkg: PurchasesPackage): Promise<PurchaseResult>;
-    purchaseStayOffer(pkg: PurchasesPackage): Promise<PurchaseResult>;
-    restore(): Promise<RestoreVerdict>;
-    applyCustomerInfo(info: CustomerInfo): boolean;
+    // Every native store call holds the one shared reservation: the caller's lease, or one taken here before any await.
+    purchase(pkg: PurchasesPackage, lease?: NativeLease): Promise<PurchaseResult>;
+    purchaseStayOffer(pkg: PurchasesPackage, lease?: NativeLease): Promise<PurchaseResult>;
+    // `required` limits a reported success to that entitlement (Publish screens ask for 'publish').
+    restore(lease?: NativeLease, required?: EntitlementKey): Promise<RestoreVerdict>;
+    // Accepted only from the operation that started it, for the same account, session and store binding.
+    applyCustomerInfo(info: CustomerInfo, origin: PurchaseOrigin | null | undefined): boolean;
     refreshGenerationAccess(): Promise<boolean>;
     refreshAccess(): Promise<boolean>;
     // Re-runs the store offerings load after it failed (the paywall's Retry).
@@ -66,6 +71,23 @@ const BillingContext = createContext<BillingValue>({
 });
 
 export const useBilling = () => useContext(BillingContext);
+
+/**
+ * Runs native store work under the shared reservation. A caller's lease must still be the live one for this account;
+ * otherwise one is reserved synchronously here, so this must be called before the caller's first await.
+ */
+function underLease<T>(kind: NativeLease['kind'], lease: NativeLease | undefined, run: () => Promise<T>): Promise<T> {
+    if (lease) {
+        if (!holdsNative(lease) || lease.owner !== getCacheUser()) return Promise.reject(new Error('purchase_busy'));
+        return run();
+    }
+    const own = reserveNative(kind);
+    if (!own) return Promise.reject(new Error('purchase_busy'));
+    return run().finally(() => releaseNative(own));
+}
+
+const PAYMENT_PENDING = '20'; // RevenueCat PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR (Ask to Buy, deferred payment)
+const isPaymentPending = (err: unknown) => (err as { code?: unknown } | null)?.code === PAYMENT_PENDING;
 
 const isPublishActive = (info: CustomerInfo) => Boolean(info.entitlements.active.publish);
 const isGenerationActive = (info: CustomerInfo) => Boolean(info.entitlements.active.generation);
@@ -183,7 +205,10 @@ export function BillingProvider({ children }: { children: ReactNode }) {
                 source?: unknown; current_period_end?: unknown;
             } | null } }>('/api/v1/social/plan', {}, { task });
             if (!task.current()) return false;
-            const active = value?.entitlement?.tier === 'publish';
+            const tier = value?.entitlement?.tier;
+            // Only a named tier is evidence: anything else leaves Publish access unresolved (and Publish unpurchasable).
+            if (tier !== 'publish' && tier !== 'free') throw new Error('publish_access_unresolved');
+            const active = tier === 'publish';
             const rawSource = value?.entitlement?.subscription?.source;
             const source = rawSource === 'stripe' || rawSource === 'store' || rawSource === 'complimentary' ? rawSource : null;
             const rawPeriodEnd = value?.entitlement?.subscription?.current_period_end;
@@ -209,6 +234,12 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         return resolved;
     }, [authStatus, beginSessionTask, refreshGenerationAccess, refreshPublishAccess]);
 
+    // The bound account's own store record settles its unreconciled purchases (never another account's).
+    const reconcile = useCallback((owner: string | null | undefined, info: CustomerInfo | null | undefined) => {
+        if (!owner || !info) return;
+        void loadPendingAttempts().then(() => { if (getCacheUser() === owner) reconcilePendingAttempts(owner, info); });
+    }, []);
+
     // The customer-info listener is registered once and outlives offerings reloads (Retry), so it follows the
     // provider's mount, not a single run of the effect below.
     const mounted = useRef(true);
@@ -219,8 +250,11 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         const onInfo = () => {
             const task = beginSessionTask();
             if (!mounted.current || bound.current?.gen !== task.gen) return;
+            const owner = getCacheUser();
             void Purchases.getCustomerInfo().then(info => {
-                if (mounted.current && task.current() && bound.current?.gen === task.gen) setStore(storeInfo(task.gen, info));
+                if (mounted.current && task.current() && bound.current?.gen === task.gen && owner === getCacheUser()) {
+                    setStore(storeInfo(task.gen, info)); reconcile(owner, info);
+                }
             }).catch(() => undefined);
         };
         (async () => {
@@ -251,7 +285,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         return () => {
             cancelled = true;
         };
-    }, [beginSessionTask, offeringsLoad]);
+    }, [beginSessionTask, offeringsLoad, reconcile]);
 
     // Serialize SDK identities: a late login must finish before the next login/logout.
     useEffect(() => {
@@ -277,6 +311,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
                     if (!live()) return;
                     bound.current = { gen: task.gen };
                     setStore(storeInfo(task.gen, customerInfo));
+                    reconcile(task.user, customerInfo);
                 });
             }).catch(err => {
                 if (!live() || isAccountChanged(err)) return;
@@ -295,7 +330,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             });
         }
         return () => { cancelled = true; };
-    }, [authStatus, readCustomer, status, generation, beginSessionTask]);
+    }, [authStatus, readCustomer, status, generation, beginSessionTask, reconcile]);
 
     // Website and other-store access is owned by the same rendered generation.
     useEffect(() => {
@@ -308,84 +343,133 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         void refreshAccess(task);
     }, [authStatus, refreshAccess, generation, beginSessionTask]);
 
-    const purchase = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
-        if (isRetiredGenerationProduct(pkg.product.identifier)) throw new Error('billing_not_ready');
+    const purchase = useCallback(async (pkg: PurchasesPackage, lease?: NativeLease): Promise<PurchaseResult> => {
+        const productId = pkg.product.identifier;
+        if (isRetiredGenerationProduct(productId)) throw new Error('billing_not_ready');
         const task = beginSessionTask();
-        if (!canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
-        if (generationPlanFor(pkg.product.identifier) !== null && (generationActive || await refreshGenerationAccess(task))) {
-            if (!task.current()) return 'cancelled';
-            throw new Error('generation_already_active');
-        }
-        if (!task.current()) return 'cancelled';
+        const owner = getCacheUser();
+        if (!owner || !canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
+        // The final paid-only gate: an intro, trial, free phase or malformed price never reaches the store.
+        if (paidOnlyTerms(pkg.product) !== 'ok') throw new Error('offer_unavailable');
+        const publishPlan = entitlementKey(productId) === 'publish';
         // A plan is known by its product family, not by an optional store field that may be missing.
-        const plan = generationPlanFor(pkg.product.identifier) !== null || /^ai\.veyrnox\.publish\./.test(pkg.product.identifier);
+        const plan = generationPlanFor(productId) !== null || publishPlan;
         const product = plan || pkg.product.subscriptionPeriod ? 'subscription' : 'pack';
-        captureEvent('purchase_started', { product });
-        let purchased = false;
-        try {
-            await ensureSalesOpen(task);
-            const result = await Purchases.purchasePackage(pkg);
-            purchased = true;
-            // After an account switch nothing here proves the plan for the account now signed in.
-            if (!task.current()) return product === 'subscription' ? 'pending' : 'purchased';
-            setStore(storeInfo(task.gen, result.customerInfo));
-            captureEvent('purchase_finished', { product, outcome: 'succeeded' });
-            // A plan is active only once this account's own entitlement names the product bought;
-            // until then the person is told to wait, never that the plan is active.
-            if (product === 'subscription' && !planEntitled(result.customerInfo, pkg.product.identifier)) return 'pending';
-            return 'purchased';
-        } catch (err) {
-            if (purchased) return task.current() || product === 'subscription' ? 'pending' : 'purchased';
-            if (task.current()) captureEvent('purchase_finished', { product, outcome: (err as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'failed' });
-            if ((err as { userCancelled?: boolean }).userCancelled) return 'cancelled';
-            throw err;
-        }
-    }, [canRestore, ensureSalesOpen, generationActive, refreshGenerationAccess, beginSessionTask]);
+        return underLease('purchase', lease, async () => {
+            if (generationPlanFor(productId) !== null && (generationActive || await refreshGenerationAccess(task))) {
+                if (!task.current()) return 'cancelled';
+                throw new Error('generation_already_active');
+            }
+            // Publish needs positive evidence that this account is on the free tier; an unknown answer throws.
+            if (publishPlan && (publishActive || await refreshPublishAccess(task))) {
+                if (!task.current()) return 'cancelled';
+                throw new Error('publish_already_active');
+            }
+            await loadPendingAttempts();
+            if (!task.current() || owner !== getCacheUser()) return 'cancelled';
+            // An unreconciled earlier attempt (even from before a relaunch) blocks a duplicate charge.
+            if (blockingAttempt(owner, productId)) return 'pending';
+            captureEvent('purchase_started', { product });
+            let purchased = false;
+            try {
+                await ensureSalesOpen(task);
+                recordPendingAttempt(owner, productId, product === 'subscription' ? 'plan' : 'pack');
+                const result = await Purchases.purchasePackage(pkg);
+                purchased = true;
+                // After an account switch nothing here proves the purchase for the account now signed in.
+                if (!task.current() || owner !== getCacheUser()) return 'pending';
+                setStore(storeInfo(task.gen, result.customerInfo));
+                reconcile(owner, result.customerInfo);
+                captureEvent('purchase_finished', { product, outcome: 'succeeded' });
+                // A plan is active only once this account's own entitlement names exactly the product bought.
+                if (product === 'subscription') {
+                    if (!planEntitled(result.customerInfo, productId)) return 'pending';
+                    clearPendingAttempt(owner, productId); return 'purchased';
+                }
+                // A pack needs the store's own transaction for exactly this product; a balance rise alone proves nothing.
+                const transaction = result.transaction;
+                if (!transactionMatches(transaction?.productIdentifier, productId)
+                    || typeof transaction?.transactionIdentifier !== 'string' || transaction.transactionIdentifier === '') return 'pending';
+                clearPendingAttempt(owner, productId);
+                return 'purchased';
+            } catch (err) {
+                if (purchased) return 'pending';
+                if (isPaymentPending(err)) return 'pending'; // Deferred by the store: the attempt stays until reconciled.
+                clearPendingAttempt(owner, productId); // The store definitively did not charge.
+                if (task.current()) captureEvent('purchase_finished', { product, outcome: (err as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'failed' });
+                if ((err as { userCancelled?: boolean }).userCancelled) return 'cancelled';
+                throw err;
+            }
+        });
+    }, [canRestore, ensureSalesOpen, generationActive, publishActive, refreshGenerationAccess, refreshPublishAccess, beginSessionTask, reconcile]);
 
-    const purchaseStayOffer = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
-        if (isRetiredGenerationProduct(pkg.product.identifier)) throw new Error('billing_not_ready');
+    const purchaseStayOffer = useCallback(async (pkg: PurchasesPackage, lease?: NativeLease): Promise<PurchaseResult> => {
+        const productId = pkg.product.identifier;
+        if (isRetiredGenerationProduct(productId)) throw new Error('billing_not_ready');
         const task = beginSessionTask();
-        if (!canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
+        const owner = getCacheUser();
+        if (!owner || !canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
         if (!stayDiscountFor(pkg)) throw new Error('stay_offer_unavailable');
         const product = 'subscription';
         const discount = pkg.product.discounts?.find((item) => item.identifier === 'stay15');
         if (!discount) throw new Error('stay_offer_unavailable');
-        try {
-            const offer = await Purchases.getPromotionalOffer(pkg.product, discount);
-            if (!task.current()) return 'cancelled';
-            if (!offer) throw new Error('stay_offer_ineligible');
-            captureEvent('purchase_started', { product });
-            await ensureSalesOpen(task);
-            const { customerInfo } = await Purchases.purchaseDiscountedPackage(pkg, offer);
-            if (!task.current()) return 'pending';
-            setStore(storeInfo(task.gen, customerInfo));
-            captureEvent('purchase_finished', { product, outcome: 'succeeded' });
-            return planEntitled(customerInfo, pkg.product.identifier) ? 'purchased' : 'pending';
-        } catch (err) {
-            if (task.current()) captureEvent('purchase_finished', { product, outcome: (err as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'failed' });
-            if ((err as { userCancelled?: boolean }).userCancelled) return 'cancelled';
-            throw err;
-        }
-    }, [canRestore, ensureSalesOpen, beginSessionTask]);
+        return underLease('purchase', lease, async () => {
+            let purchased = false;
+            try {
+                await loadPendingAttempts();
+                if (!task.current() || owner !== getCacheUser()) return 'cancelled';
+                if (blockingAttempt(owner, productId)) return 'pending';
+                const offer = await Purchases.getPromotionalOffer(pkg.product, discount);
+                if (!task.current()) return 'cancelled';
+                if (!offer) throw new Error('stay_offer_ineligible');
+                captureEvent('purchase_started', { product });
+                await ensureSalesOpen(task);
+                recordPendingAttempt(owner, productId, 'plan');
+                const { customerInfo } = await Purchases.purchaseDiscountedPackage(pkg, offer);
+                purchased = true;
+                if (!task.current() || owner !== getCacheUser()) return 'pending';
+                setStore(storeInfo(task.gen, customerInfo));
+                reconcile(owner, customerInfo);
+                captureEvent('purchase_finished', { product, outcome: 'succeeded' });
+                if (!planEntitled(customerInfo, productId)) return 'pending';
+                clearPendingAttempt(owner, productId); return 'purchased';
+            } catch (err) {
+                if (purchased || isPaymentPending(err)) return 'pending';
+                clearPendingAttempt(owner, productId);
+                if (task.current()) captureEvent('purchase_finished', { product, outcome: (err as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'failed' });
+                if ((err as { userCancelled?: boolean }).userCancelled) return 'cancelled';
+                throw err;
+            }
+        });
+    }, [canRestore, ensureSalesOpen, beginSessionTask, reconcile]);
 
-    const restore = useCallback(async (): Promise<RestoreVerdict> => {
+    const restore = useCallback(async (lease?: NativeLease, required?: EntitlementKey): Promise<RestoreVerdict> => {
         const task = beginSessionTask();
-        if (!canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
-        const info = await Purchases.restorePurchases();
-        // A restore that lands after an account switch proves nothing about the account now signed in.
-        if (!task.current() || bound.current?.gen !== task.gen) return 'unverified';
-        setStore(storeInfo(task.gen, info));
-        return restoreVerdict(info);
-    }, [canRestore, beginSessionTask]);
+        const owner = getCacheUser();
+        if (!owner || !canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
+        return underLease('restore', lease, async () => {
+            const info = await Purchases.restorePurchases();
+            // A restore that lands after an account switch proves nothing about the account now signed in.
+            if (!task.current() || bound.current?.gen !== task.gen || owner !== getCacheUser()) return 'unverified';
+            setStore(storeInfo(task.gen, info));
+            reconcile(owner, info);
+            // A definitive answer for this account settles what it was waiting on.
+            if (restoreVerdict(info) !== 'unverified') { await loadPendingAttempts(); if (owner === getCacheUser()) clearPendingForOwner(owner); }
+            return restoreVerdict(info, required);
+        });
+    }, [canRestore, beginSessionTask, reconcile]);
 
-    // RevenueCat's dashboard Paywall performs StoreKit itself and returns the same trusted SDK
-    // CustomerInfo that purchasePackage/restorePurchases return. Apply it only to the bound account.
-    const applyCustomerInfo = useCallback((info: CustomerInfo) => {
+    // RevenueCat's dashboard Paywall performs StoreKit itself and returns the same trusted SDK CustomerInfo that
+    // purchasePackage/restorePurchases return. It is applied only for the operation that started that sheet, while that
+    // operation's account, session, purchase epoch and store binding are all still current.
+    const applyCustomerInfo = useCallback((info: CustomerInfo, origin: PurchaseOrigin | null | undefined) => {
         const task = beginSessionTask();
-        if (!task.current() || bound.current?.gen !== task.gen) return false;
+        if (!origin || !task.current() || bound.current?.gen !== task.gen) return false;
+        if (origin.gen !== task.gen || origin.owner !== getCacheUser() || origin.epoch !== currentEpoch()) return false;
         setStore(storeInfo(task.gen, info));
+        reconcile(origin.owner, info);
         return true;
-    }, [beginSessionTask]);
+    }, [beginSessionTask, reconcile]);
 
     const publishEntitled = publishActive || serverPublishActive;
     const generationEntitled = generationActive || serverGenerationActive;

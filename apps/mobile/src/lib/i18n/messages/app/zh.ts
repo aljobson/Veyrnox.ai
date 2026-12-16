@@ -9250,6 +9250,7 @@ export default {
     "paywallOffer.guide.audioBody": "从歌词或心中的声音开始一首歌。",
     "paywallOffer.guide.image": "AI 图像",
     "paywallOffer.guide.imageBody": "创建静态图像或重新加工照片。",
+    "paywallOffer.billingPeriod": "计费周期",
     "paywallOffer.guide.tools": "Veyrnox.ai 中的工具",
     "paywallOffer.guide.toolsNote": "费用因操作而异。",
     "paywallOffer.guide.editing": "剪辑",

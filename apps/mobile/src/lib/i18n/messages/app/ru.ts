@@ -9607,6 +9607,7 @@ export default {
     "paywallOffer.guide.audioBody": "Начните песню с текста или задуманного звучания.",
     "paywallOffer.guide.image": "ИИ-изображения",
     "paywallOffer.guide.imageBody": "Создайте кадр или переработайте фото.",
+    "paywallOffer.billingPeriod": "Период оплаты",
     "paywallOffer.guide.tools": "Инструменты в Veyrnox.ai",
     "paywallOffer.guide.toolsNote": "Стоимость зависит от действия.",
     "paywallOffer.guide.editing": "Монтаж",

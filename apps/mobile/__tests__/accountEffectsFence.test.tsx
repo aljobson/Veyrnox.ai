@@ -162,11 +162,12 @@ test('an event while unbound writes nothing', async () => {
 test.each(['purchase', 'restore'] as const)('%s finishing after switch writes no A state or finished analytics', async action => {
     await bill(); const gate = deferred<any>();
     if (action === 'purchase') jest.mocked(Purchases.purchasePackage).mockReturnValueOnce(gate.promise); else jest.mocked(Purchases.restorePurchases).mockReturnValueOnce(gate.promise);
-    let done!: Promise<any>; await act(async () => { done = action === 'purchase' ? billing.purchase({ product: { identifier: 'pack' } } as any) : billing.restore(); });
+    let done!: Promise<any>; await act(async () => { done = action === 'purchase' ? billing.purchase({ product: { identifier: 'pack', price: 9.99, priceString: '$9.99', currencyCode: 'USD', introPrice: null } } as any) : billing.restore(); });
     await switchToB(); jest.mocked(billingEvent).mockClear();
-    await act(async () => { gate.resolve(action === 'purchase' ? { customerInfo: info(true) } : info(true)); await done; });
+    await act(async () => { gate.resolve(action === 'purchase' ? { customerInfo: info(true), transaction: { productIdentifier: 'pack', transactionIdentifier: 'tx-1' } } : info(true)); await done; });
     expect(billing.activeProductIds).toEqual([]); expect(billing.publishActive).toBe(false); expect(billingEvent).not.toHaveBeenCalled();
-    if (action === 'purchase') expect(await done).toBe('purchased');
+    // Even a matching store transaction cannot confirm a purchase for the account that is no longer signed in.
+    if (action === 'purchase') expect(await done).toBe('pending');
 });
 test('B failed customer lookup leaves no A store entitlement', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {}); jest.mocked(Purchases.logIn).mockResolvedValueOnce({ customerInfo: info(true) } as any);

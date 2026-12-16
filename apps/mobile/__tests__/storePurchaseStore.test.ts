@@ -1,7 +1,8 @@
-import { runExclusiveRestore, EXTERNAL_PREPARE_TIMEOUT_MS, settleExternalUnmount, startExternalPurchase, startPurchase, getPurchaseSnapshot, abortPreparing, purchaseBusy, syncPurchaseSession, acquirePurchaseAuxiliary } from '../src/billing/storePurchaseStore';
+import { resetNativeLeaseForTests, reserveNative, releaseNative, nativeHeld, transactionMatches, runExclusiveRestore, EXTERNAL_PREPARE_TIMEOUT_MS, settleExternalUnmount, startExternalPurchase, startPurchase, getPurchaseSnapshot, abortPreparing, purchaseBusy, syncPurchaseSession, acquirePurchaseAuxiliary } from '../src/billing/storePurchaseStore';
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { subscribeBalance } from '../src/lib/balanceEvents';
 import { waitForBalanceChange } from '../src/lib/billing';
+import { blockingAttempt, pendingAttemptsSnapshot, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
 function deferred<T>() {
     let resolve!: (value: T) => void, reject!: (error: Error) => void;
     const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
@@ -25,7 +26,7 @@ function external(request: Parameters<typeof startExternalPurchase>[0] = pack) {
 }
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 beforeEach(async () => {
-    jest.useFakeTimers(); await wipeCache(); await bindCacheUser('buyer'); generation++;
+    jest.useFakeTimers(); resetPendingAttemptsForTests(); await wipeCache(); await bindCacheUser('buyer'); generation++; resetNativeLeaseForTests();
     api.getBalance.mockReset().mockResolvedValue({ balance: 0 }); billing.purchase.mockReset().mockResolvedValue('purchased');
     billing.restore.mockReset().mockResolvedValue(true); billing.canPurchase = true; billing.canRestore = true; billing.generationPurchaseReady = true;
 });
@@ -50,19 +51,67 @@ test('confirmation survives dismissal, keeps the shared lock and publishes only 
     expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'credited', balance: 105, credits: 100, price: '£4.99' });
     expect(published).toHaveBeenCalledWith('buyer', 105); expect(purchaseBusy()).toBe(false); unsubscribe();
 });
-test.each(['owner', 'generation'])('late native completion after %s change cannot touch a replacement', async change => {
+test.each(['owner', 'generation'])('late native completion after %s change keeps the store reserved, then cannot touch a replacement', async change => {
     const published = jest.fn(), unsubscribe = subscribeBalance(published);
     const oldNative = deferred<string>(), newBaseline = deferred<{ balance: number }>();
     billing.purchase.mockReturnValueOnce(oldNative.promise);
     const old = start(); await flush(); expect(getPurchaseSnapshot().phase).toBe('store');
     if (change === 'owner') await bindCacheUser('other'); else generation++;
     syncPurchaseSession(beginSessionTask());
+    // The old sheet is still open natively: nothing new may start until it settles.
+    expect(startPurchase(pack, deps)).toBe('busy'); expect(nativeHeld()).toBe(true);
+    oldNative.resolve('purchased'); await old.completion;
+    expect(nativeHeld()).toBe(false);
     api.getBalance.mockReturnValueOnce(newBaseline.promise);
     const replacement = start(); const snapshot = getPurchaseSnapshot();
-    oldNative.resolve('purchased'); await old.completion;
+    await flush();
     expect(getPurchaseSnapshot()).toBe(snapshot); expect(purchaseBusy()).toBe(true);
     expect(published).not.toHaveBeenCalled();
     abortPreparing(replacement.opId); newBaseline.resolve({ balance: 0 }); await replacement.completion; unsubscribe();
+});
+
+test('provider exclusion survives an A to B to A switch until the native work settles', async () => {
+    const oldNative = deferred<string>();
+    billing.purchase.mockReturnValueOnce(oldNative.promise);
+    const old = start(); await flush(); expect(billing.purchase).toHaveBeenCalledTimes(1);
+    await bindCacheUser('other'); syncPurchaseSession(beginSessionTask());
+    await bindCacheUser('buyer'); generation++; syncPurchaseSession(beginSessionTask());
+    expect(startPurchase(pack, deps)).toBe('busy');
+    expect(await runExclusiveRestore(billing.restore)).toBe('busy');
+    expect(reserveNative('purchase')).toBeNull();
+    expect(billing.restore).not.toHaveBeenCalled(); expect(billing.purchase).toHaveBeenCalledTimes(1);
+    oldNative.resolve('cancelled'); await old.completion;
+    expect(nativeHeld()).toBe(false);
+    expect(await runExclusiveRestore(billing.restore)).toBe('restored');
+});
+
+test.each(['restore first', 'purchase first'])('Restore racing a direct purchase starts exactly one provider call (%s)', async order => {
+    const native = jest.fn(), gate = deferred<void>();
+    const directPurchase = () => { const lease = reserveNative('purchase'); if (!lease) return 'busy'; native('purchase'); return gate.promise.finally(() => releaseNative(lease)); };
+    const restore = () => runExclusiveRestore(async () => { native('restore'); await gate.promise; return 'none'; });
+    const [first, second] = order === 'restore first' ? [restore(), directPurchase()] : [directPurchase(), restore()];
+    expect(native).toHaveBeenCalledTimes(1);
+    expect(order === 'restore first' ? second : await second).toBe('busy');
+    gate.resolve(); await first;
+    expect(nativeHeld()).toBe(false);
+});
+
+test('a screen restore that outlives its account reports stale so the screen stays quiet', async () => {
+    const native = deferred<boolean>();
+    const verdict = runExclusiveRestore(() => native.promise);
+    await bindCacheUser('other'); syncPurchaseSession(beginSessionTask());
+    native.resolve(true);
+    expect(await verdict).toBe('stale');
+});
+
+test('store transactions match exactly, allowing only a Google Play subscription id for its own base plan', () => {
+    expect(transactionMatches('ai.veyrnox.credits.100', 'ai.veyrnox.credits.100')).toBe(true);
+    expect(transactionMatches('ai.veyrnox.generation.starter.annual', 'ai.veyrnox.generation.starter.annual:annual')).toBe(true);
+    expect(transactionMatches('ai.veyrnox.generation.starter.annual:promo', 'ai.veyrnox.generation.starter.annual:annual')).toBe(false);
+    expect(transactionMatches('ai.veyrnox.generation.starter.annual:annual', 'ai.veyrnox.generation.starter.annual')).toBe(false);
+    expect(transactionMatches('ai.veyrnox.credits.392', 'ai.veyrnox.credits.100')).toBe(false);
+    expect(transactionMatches('', 'ai.veyrnox.credits.100')).toBe(false);
+    expect(transactionMatches(undefined, 'ai.veyrnox.credits.100')).toBe(false);
 });
 test('owner change during confirmation publishes nothing', async () => {
     const read = deferred<{ balance: number }>(), published = jest.fn(), unsubscribe = subscribeBalance(published);
@@ -137,12 +186,44 @@ test('external pack completion shares webhook reconciliation and the exact recei
     const published = jest.fn(), unsubscribe = subscribeBalance(published);
     api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValueOnce({ balance: 104 }).mockResolvedValue({ balance: 105 });
     const op = external(); expect(await op.ready).toBe(true); expect(op.markStore()).toBe(true);
-    const completion = op.complete(pkg.product.identifier);
+    const completion = op.complete(pkg.product.identifier, undefined, 'GPA.1234');
     expect(getPurchaseSnapshot().phase).toBe('confirming');
     await jest.advanceTimersByTimeAsync(2000);
     expect(await completion).toEqual({ kind: 'credited', balance: 105, credits: 100, price: '£4.99' });
     expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'credited', balance: 105, credits: 100, price: '£4.99' });
     expect(published).toHaveBeenCalledWith('buyer', 105); unsubscribe();
+});
+
+test('an unrelated balance increase never confirms a pack without its own store transaction', async () => {
+    const published = jest.fn(), unsubscribe = subscribeBalance(published);
+    api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 500 });
+    const op = external(); expect(await op.ready).toBe(true); expect(op.markStore()).toBe(true);
+    expect(await op.complete(pkg.product.identifier)).toEqual({ kind: 'pending' });
+    expect(published).not.toHaveBeenCalled();
+    expect(blockingAttempt('buyer', pkg.product.identifier)).not.toBeNull();
+    unsubscribe();
+});
+
+test('an unreconciled attempt survives relaunch and blocks a duplicate with zero store sheets', async () => {
+    recordPendingAttempt('buyer', planPkg.product.identifier, 'plan', 1);
+    const saved = JSON.stringify(pendingAttemptsSnapshot());
+    resetPendingAttemptsForTests({ get: async () => saved, set: async () => undefined }); // a fresh launch
+    const op = external({ kind: 'plan', pkg: { ...planPkg, identifier: 'starter-y', product: { ...planPkg.product, identifier: 'ai.veyrnox.generation.starter.annual' } } });
+    expect(await op.ready).toBe(false); expect(op.markStore()).toBe(false);
+    expect(getPurchaseSnapshot()).toMatchObject({ phase: 'done', outcome: { kind: 'pending' } });
+    // Another account on the same phone is not blocked by the first account's attempt.
+    await bindCacheUser('other'); syncPurchaseSession(beginSessionTask());
+    const other = external({ kind: 'plan', pkg: planPkg }); expect(await other.ready).toBe(true);
+});
+
+test('a cancelled or failed sheet settles its attempt; a pending one keeps it', async () => {
+    for (const [kind, kept] of [['cancelled', false], ['error', false], ['pending', true]] as const) {
+        resetPendingAttemptsForTests();
+        const op = external({ kind: 'plan', pkg: publishPkg }); expect(await op.ready).toBe(true); op.markStore();
+        expect(blockingAttempt('buyer', publishPkg.product.identifier)).not.toBeNull();
+        op.finish({ kind });
+        expect(blockingAttempt('buyer', publishPkg.product.identifier) !== null).toBe(kept);
+    }
 });
 
 test('external pack ends pending instead of locking forever on a mismatched completion callback', async () => {
@@ -167,7 +248,7 @@ test.each([undefined, false, 'unverified'] as const)('an external plan without v
     expect(await op.complete(publishPkg.product.identifier, confirmed)).toEqual({ kind: 'pending' });
 });
 
-test('external Android plan completion normalises the base-plan suffix', async () => {
+test('external Android plan completion accepts the subscription id only with an exact entitlement', async () => {
     const android = { identifier: 'starter-year', product: { identifier: 'ai.veyrnox.generation.starter.annual:annual', priceString: '£99.99' } } as any;
     const op = external({ kind: 'plan', pkg: android }); expect(await op.ready).toBe(true); op.markStore();
     expect(await op.complete('ai.veyrnox.generation.starter.annual', true)).toEqual({ kind: 'subscribed' });
@@ -198,7 +279,7 @@ test('unmount aborts preparation, ends StoreKit as pending, and leaves confirmat
 
     api.getBalance.mockResolvedValueOnce({ balance: 0 }).mockResolvedValue({ balance: 0 });
     const confirming = external(); await confirming.ready; confirming.markStore();
-    const completion = confirming.complete(pkg.product.identifier); settleExternalUnmount(confirming);
+    const completion = confirming.complete(pkg.product.identifier, undefined, 'tx-1'); settleExternalUnmount(confirming);
     expect(getPurchaseSnapshot().phase).toBe('confirming');
     await jest.advanceTimersByTimeAsync(40_000); expect(await completion).toEqual({ kind: 'pending' });
 });
@@ -246,9 +327,11 @@ test('a second restore is refused while one is running, so Restore stays exclusi
 test('late external callbacks after an account change cannot mutate the replacement operation', async () => {
     const old = external({ kind: 'plan', pkg: publishPkg }); expect(await old.ready).toBe(true); old.markStore();
     await bindCacheUser('other'); syncPurchaseSession(beginSessionTask());
+    // The old sheet still holds the store until its callback arrives.
+    expect(startExternalPurchase(pack, deps)).toBe('busy');
+    expect(await old.complete(publishPkg.product.identifier)).toBeNull();
     const baseline = deferred<{ balance: number }>(); api.getBalance.mockReturnValueOnce(baseline.promise);
     const replacement = external(); const snapshot = getPurchaseSnapshot();
-    expect(await old.complete(publishPkg.product.identifier)).toBeNull();
     expect(old.finish({ kind: 'error' })).toBeNull();
     expect(getPurchaseSnapshot()).toBe(snapshot);
     abortPreparing(replacement.opId); baseline.resolve({ balance: 0 }); await replacement.ready;

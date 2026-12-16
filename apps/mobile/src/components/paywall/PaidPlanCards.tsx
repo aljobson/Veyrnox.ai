@@ -22,7 +22,7 @@ export function PaidPlanCards({ plans, cadence, chosenId, disabled, onCadence, o
     const both = plans.some(p => p.interval === 'month') && plans.some(p => p.interval === 'year');
     const shown = plans.filter(p => p.interval === cadence);
     return <View style={styles.list}>
-        {both ? <View accessibilityRole="radiogroup" style={styles.cadence}>
+        {both ? <View accessibilityRole="radiogroup" accessibilityLabel={t('paywallOffer.billingPeriod')} style={styles.cadence}>
             {(['month', 'year'] as const).map(value => {
                 const on = value === cadence;
                 const label = t(value === 'month' ? 'creditsPage.monthly' : 'creditsPage.yearly');

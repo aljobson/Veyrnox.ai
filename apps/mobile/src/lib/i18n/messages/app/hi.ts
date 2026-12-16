@@ -9369,6 +9369,7 @@ export default {
     "paywallOffer.guide.audioBody": "बोल या किसी आवाज़ को ध्यान में रखकर गाना शुरू करें।",
     "paywallOffer.guide.image": "AI इमेज",
     "paywallOffer.guide.imageBody": "एक स्थिर इमेज बनाएं या फ़ोटो को दोबारा संवारें।",
+    "paywallOffer.billingPeriod": "बिलिंग अवधि",
     "paywallOffer.guide.tools": "Veyrnox.ai में टूल्स",
     "paywallOffer.guide.toolsNote": "लागत कार्य के अनुसार बदलती है।",
     "paywallOffer.guide.editing": "एडिटिंग",

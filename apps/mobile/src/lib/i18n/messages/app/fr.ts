@@ -9491,6 +9491,7 @@ export default {
     "paywallOffer.guide.audioBody": "Commencez une chanson à partir de paroles ou d’un son.",
     "paywallOffer.guide.image": "Image IA",
     "paywallOffer.guide.imageBody": "Créez une image fixe ou retouchez une photo.",
+    "paywallOffer.billingPeriod": "Période de facturation",
     "paywallOffer.guide.tools": "Outils dans Veyrnox.ai",
     "paywallOffer.guide.toolsNote": "Le coût varie selon l’action.",
     "paywallOffer.guide.editing": "Montage",

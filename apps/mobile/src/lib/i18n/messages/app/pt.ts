@@ -9489,6 +9489,7 @@ export default {
     "paywallOffer.guide.audioBody": "Comece uma música com uma letra ou um som em mente.",
     "paywallOffer.guide.image": "Imagem com IA",
     "paywallOffer.guide.imageBody": "Crie uma imagem estática ou retoque uma foto.",
+    "paywallOffer.billingPeriod": "Período de cobrança",
     "paywallOffer.guide.tools": "Ferramentas no Veyrnox.ai",
     "paywallOffer.guide.toolsNote": "O custo varia conforme a ação.",
     "paywallOffer.guide.editing": "Edição",

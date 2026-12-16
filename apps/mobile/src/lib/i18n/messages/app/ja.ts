@@ -9250,6 +9250,7 @@ export default {
     "paywallOffer.guide.audioBody": "歌詞やイメージする音から曲を作り始めましょう。",
     "paywallOffer.guide.image": "AI画像",
     "paywallOffer.guide.imageBody": "静止画を作成したり、写真を加工したりできます。",
+    "paywallOffer.billingPeriod": "請求期間",
     "paywallOffer.guide.tools": "Veyrnox.aiのツール",
     "paywallOffer.guide.toolsNote": "コストは操作によって異なります。",
     "paywallOffer.guide.editing": "編集",
