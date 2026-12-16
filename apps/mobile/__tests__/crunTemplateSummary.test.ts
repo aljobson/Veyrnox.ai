@@ -1,4 +1,4 @@
-import { classifyCrunTemplateSubject, crunSubjectFilterOf, crunTemplatesForSubject, parseCrunTemplateCatalog, parseCrunTemplateSummary } from '../src/lib/crunTemplateSummary';
+import { classifyCrunTemplateSubject, crunGuideKey, crunSubjectFilterOf, crunTemplatesForSubject, crunUploadShape, parseCrunTemplateCatalog, parseCrunTemplateSummary } from '../src/lib/crunTemplateSummary';
 
 describe('CRUN template summary', () => {
     it('accepts the three live provider totals', () => {
@@ -122,5 +122,44 @@ describe('CRUN template subject', () => {
         expect(crunTemplatesForSubject(list, 'people').map(item => item.catalogId)).toEqual(['person', 'couple']);
         expect(crunTemplatesForSubject(list, 'personPet').map(item => item.catalogId)).toEqual(['person_and_pet', 'person_or_pet']);
         expect(crunTemplatesForSubject(list, 'other').map(item => item.catalogId)).toEqual(['product', 'general']);
+    });
+});
+
+describe('CRUN upload-shape guidance', () => {
+    it.each([
+        [1, 1, 'single'], [0, 1, 'single'], [0, 0, 'single'],
+        [2, 2, 'separate'], [2, 3, 'separate'], [2, 5, 'separate'], [3, 3, 'separate'],
+        [1, 2, 'either'], [1, 5, 'either'], [0, 2, 'either'],
+    ] as const)('min %i / max %i is %s', (min, max, shape) => {
+        expect(crunUploadShape(min, max)).toBe(shape);
+    });
+
+    it.each([
+        // Two-subject templates: one photo together, separate photos, or a choice.
+        ['couple', 1, 1, 'crunTemplates.guide.couple'],
+        ['couple', 2, 2, 'crunTemplates.guideSeparate.couple'],
+        ['couple', 2, 3, 'crunTemplates.guideSeparate.couple'],
+        ['couple', 1, 2, 'crunTemplates.guideEither.couple'],
+        ['person_and_pet', 1, 1, 'crunTemplates.guide.person_and_pet'],
+        ['person_and_pet', 2, 2, 'crunTemplates.guideSeparate.person_and_pet'],
+        ['person_and_pet', 1, 2, 'crunTemplates.guideEither.person_and_pet'],
+        // Single-subject templates: one photo, required extra photos, or optional extras.
+        ['person', 1, 1, 'crunTemplates.guide.person'],
+        ['person', 1, 2, 'crunTemplates.guideOptional.person'],
+        ['person', 2, 2, 'crunTemplates.guideMulti.person'],
+        ['person', 2, 5, 'crunTemplates.guideMulti.person'],
+        ['person', 3, 3, 'crunTemplates.guideMulti.person'],
+        ['pet', 1, 1, 'crunTemplates.guide.pet'],
+        ['pet', 2, 2, 'crunTemplates.guideMulti.pet'],
+        ['pet', 1, 3, 'crunTemplates.guideOptional.pet'],
+        ['person_or_pet', 2, 2, 'crunTemplates.guideMulti.person_or_pet'],
+        ['person_or_pet', 1, 2, 'crunTemplates.guideOptional.person_or_pet'],
+        ['product', 2, 4, 'crunTemplates.guideMulti.product'],
+        ['product', 1, 4, 'crunTemplates.guideOptional.product'],
+        ['general', 1, 1, 'crunTemplates.guide.general'],
+        ['general', 2, 2, 'crunTemplates.guideMulti.general'],
+        ['general', 1, 3, 'crunTemplates.guideOptional.general'],
+    ] as const)('%s %i-%i uses %s', (subject, min, max, key) => {
+        expect(crunGuideKey(subject, min, max)).toBe(key);
     });
 });

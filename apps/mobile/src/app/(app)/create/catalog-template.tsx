@@ -10,7 +10,7 @@ import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { catalogTemplateImageBounds } from '../../../lib/catalogTemplateInputs';
 import { dropSettledCatalogRun, forgetCatalogRun, readCatalogRun, settleCatalogRun, submitCatalogTemplate, subscribeCatalogRuns, type CatalogImage } from '../../../lib/catalogTemplateRuns';
 import { refreshBalance } from '../../../lib/createResult';
-import { isCrunTemplateSubject } from '../../../lib/crunTemplateSubject';
+import { crunGuideKey, isCrunTemplateSubject } from '../../../lib/crunTemplateSubject';
 import { t } from '../../../lib/i18n';
 type Price = { resolution: string; credits: number };
 
@@ -21,6 +21,7 @@ export default function CatalogTemplateRun() {
     const klingWait = params.provider === 'kling' ? <Text tone="secondary" accessibilityLiveRegion="polite">{t('crunTemplates.run.klingWait')}</Text> : null;
     const rawMin = Number(params.min), rawMax = Number(params.max);
     const { min, max } = catalogTemplateImageBounds(params.provider, rawMin, rawMax);
+    const guideKey = crunGuideKey(subject, min, max);
     let prices: Price[] = []; try { const parsed = JSON.parse(params.prices || '[]'); if (Array.isArray(parsed)) prices = parsed.filter(item => item && typeof item.resolution === 'string' && Number.isInteger(item.credits) && item.credits > 0); } catch { /* invalid handoff */ }
     let guidance: string[] = []; try { const parsed = JSON.parse(params.guidance || '[]'); if (Array.isArray(parsed)) guidance = parsed.filter(item => typeof item === 'string' && item.trim()).slice(0, 3); } catch { /* invalid handoff */ }
     const [resolution, setResolution] = useState(prices[0]?.resolution || '');
@@ -72,7 +73,8 @@ export default function CatalogTemplateRun() {
         </View> : <>
             {prices.length ? <View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.resolution')}</Text><View style={s.row}>{prices.map(item => <Chip key={item.resolution} selected={resolution === item.resolution} label={`${item.resolution} · ${item.credits}`} onPress={() => setResolution(item.resolution)} />)}</View></View> : null}
             {max > 0 ? <><View style={s.card}><Text variant="title3" accessibilityRole="header">{t('crunTemplates.guide.title')}</Text>
-                <StatusNotice tone={subject === 'pet' ? 'warning' : 'info'} title={subject === 'pet' ? t('crunTemplates.guide.petTitle') : undefined} message={t(`crunTemplates.guide.${subject}`)} /></View>
+                {subject === 'pet' ? <StatusNotice tone="warning" title={t('crunTemplates.guide.petTitle')} message={t('crunTemplates.guide.pet')} /> : null}
+                {guideKey === 'crunTemplates.guide.pet' ? null : <StatusNotice tone="info" announce={false} message={t(guideKey)} />}</View>
             <View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.imageOrder')}</Text>{guidance.map((line, index) => <Text key={`${index}:${line}`} tone="secondary">{line}</Text>)}</View><View style={s.card}><Button variant="secondary" label={t('crunTemplates.run.images')} onPress={() => void choose()} /><Text tone="secondary">{t('crunTemplates.run.selected', { count: files.length, max })}</Text>{files.map(file => <Text key={file.uri} variant="caption">{file.name}</Text>)}</View>
             <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: rights }} label={t('crunTemplates.run.rights')} onPress={() => setRights(value => !value)} /></> : <Text tone="secondary">{t('crunTemplates.run.noImages')}</Text>}
             {klingWait}

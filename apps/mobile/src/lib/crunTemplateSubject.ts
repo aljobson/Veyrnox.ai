@@ -72,3 +72,29 @@ export function crunSubjectFilterOf(subject: CrunTemplateSubject): Exclude<CrunS
 export function crunTemplatesForSubject<T extends { readonly subjectCategory: CrunTemplateSubject }>(templates: readonly T[], filter: CrunSubjectFilter): readonly T[] {
     return filter === 'all' ? templates : templates.filter(template => crunSubjectFilterOf(template.subjectCategory) === filter);
 }
+
+/** How many photos the upload takes: one only, a fixed set of two or more, or one with optional extras (same rule as web). */
+export type CrunUploadShape = 'single' | 'separate' | 'either';
+export function crunUploadShape(min: number, max: number): CrunUploadShape {
+    const low = Number.isInteger(min) && min > 0 ? min : 0;
+    const high = Number.isInteger(max) && max > 0 ? max : 1;
+    if (high <= 1) return 'single';
+    return low >= 2 ? 'separate' : 'either';
+}
+
+type PairSubject = 'couple' | 'person_and_pet';
+type SoloSubject = Exclude<CrunTemplateSubject, PairSubject>;
+export type CrunGuideKey = `crunTemplates.guide.${CrunTemplateSubject}` | `crunTemplates.guideSeparate.${PairSubject}` | `crunTemplates.guideEither.${PairSubject}`
+    | `crunTemplates.guideMulti.${SoloSubject}` | `crunTemplates.guideOptional.${SoloSubject}`;
+const isPair = (subject: CrunTemplateSubject): subject is PairSubject => subject === 'couple' || subject === 'person_and_pet';
+
+/**
+ * Upload guidance that matches the photos the template accepts. Two-subject templates say one photo together,
+ * separate photos, or either; single-subject templates say one photo, more than one photo, or one with optional extras.
+ */
+export function crunGuideKey(subject: CrunTemplateSubject, min: number, max: number): CrunGuideKey {
+    const shape = crunUploadShape(min, max);
+    if (shape === 'single') return `crunTemplates.guide.${subject}`;
+    if (isPair(subject)) return shape === 'separate' ? `crunTemplates.guideSeparate.${subject}` : `crunTemplates.guideEither.${subject}`;
+    return shape === 'separate' ? `crunTemplates.guideMulti.${subject}` : `crunTemplates.guideOptional.${subject}`;
+}

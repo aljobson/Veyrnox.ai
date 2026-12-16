@@ -217,9 +217,26 @@ describe('CRUN template subjects', () => {
         await press(tab(t('crunTemplates.subject.filter.people'))); expect(names()).toEqual(['Magic Carpet']);
         await press(tab(t('crunTemplates.subject.filter.personPet'))); expect(names()).toEqual(['Giant Pet Hug']);
         await press(tab(t('crunTemplates.subject.filter.other'))); expect(names()).toEqual(['Bottle Pop']);
-        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.empty'));
+        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.emptyComplete'));
         await press(tab(t('crunTemplates.subject.filter.pets')));
         await act(async () => controls(t('crunTemplates.previewLabel', { name: 'Wiggle Faces' }))[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
         expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/create/catalog-template', params: expect.objectContaining({ catalogId: 'kling:wiggle_faces_pets', subject: 'pet' }) }));
+    });
+
+    test('the empty-filter note says "loaded yet" only while more pages remain (QA-P3-01)', async () => {
+        const people = crunPage.templates.slice(1, 2);
+        mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, total: 120, templates: people }));
+        await act(async () => root.render(<Templates />));
+        await press(tab(t('label.Templates')));
+        await press(tab(t('crunTemplates.subject.filter.pets')));
+        expect(names()).toEqual([]);
+        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.empty'));
+        await act(async () => root.unmount()); root = createRoot();
+        mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, total: 1, templates: people }));
+        await act(async () => root.render(<Templates />));
+        await press(tab(t('label.Templates')));
+        await press(tab(t('crunTemplates.subject.filter.pets')));
+        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.emptyComplete'));
+        expect(t('crunTemplates.subject.emptyComplete')).not.toMatch(/loaded yet/i);
     });
 });

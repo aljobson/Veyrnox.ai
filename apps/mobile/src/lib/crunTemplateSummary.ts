@@ -1,8 +1,8 @@
 import { API_BASE } from './api';
 import { classifyCrunTemplateSubject, isCrunTemplateSubject, type CrunTemplateSubject } from './crunTemplateSubject';
 
-export { CRUN_SUBJECT_FILTERS, CRUN_TEMPLATE_SUBJECTS, classifyCrunTemplateSubject, crunSubjectFilterOf, crunTemplatesForSubject, isCrunTemplateSubject } from './crunTemplateSubject';
-export type { CrunSubjectFilter, CrunTemplateSubject } from './crunTemplateSubject';
+export { CRUN_SUBJECT_FILTERS, CRUN_TEMPLATE_SUBJECTS, classifyCrunTemplateSubject, crunGuideKey, crunSubjectFilterOf, crunTemplatesForSubject, crunUploadShape, isCrunTemplateSubject } from './crunTemplateSubject';
+export type { CrunGuideKey, CrunSubjectFilter, CrunTemplateSubject, CrunUploadShape } from './crunTemplateSubject';
 
 export interface CrunTemplateSummary {
     readonly total: number;

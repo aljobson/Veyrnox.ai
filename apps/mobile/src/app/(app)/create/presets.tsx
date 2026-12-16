@@ -172,7 +172,7 @@ export default function Templates() {
                 ListHeaderComponent={<View style={styles.header}>{crunProviderTabs}{crunSubjectTabs}<Text>{t('crunTemplates.count', { loaded: crun.templates.length, total: crun.total })}</Text></View>}
                 ListFooterComponent={<View style={styles.footer}>{crunFailed ? <Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text> : null}{crun.templates.length < crun.total ? <Button disabled={crunLoadingMore} label={crunLoadingMore ? t('common.loading') : t('crunTemplates.loadMore')} onPress={() => void loadMoreCrun()} /> : null}</View>}
                 onEndReachedThreshold={0.4}
-                ListEmptyComponent={<Text tone="secondary">{t('crunTemplates.subject.empty')}</Text>}
+                ListEmptyComponent={<Text tone="secondary">{t(crun.templates.length < crun.total ? 'crunTemplates.subject.empty' : 'crunTemplates.subject.emptyComplete')}</Text>}
                 onEndReached={() => void loadMoreCrun()}
                 renderItem={({ item }) => <CrunTemplateCard template={item} playing={previewing(item.catalogId)} onPlay={() => togglePreview(item.catalogId)} onUse={() => openCrun(item)} />} />)
         : kind === 'image' ? (imagesFailed ? retry

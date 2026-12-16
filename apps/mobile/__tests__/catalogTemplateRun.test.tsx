@@ -237,3 +237,69 @@ describe('subject guidance and wait time', () => {
         expect(klingWait()).toBe(false);
     });
 });
+
+describe('guidance matches how many photos the template takes (QA-P1-01)', () => {
+    const shows = (key: Parameters<typeof t>[0]) => text(t(key)).length > 0;
+    async function reopen(extra: Record<string, string>) { await leave(); mockParams = { ...mockParams, ...extra }; await open(); }
+    const together = /one photo (?:that shows both|of both people together)|together with their pet/i;
+    const separately = /separate/i;
+    const guideText = () => root.container.queryAll(n => n.children.some((child: unknown) => typeof child === 'string' && /^(?:This template|Upload|One clear|Use clear)/.test(child))).map(n => n.children.join(''));
+
+    test('Kling toss_run and two_hug (couple, 2-2) ask for separate photos and never one photo of both', async () => {
+        for (const catalogId of ['kling:toss_run', 'kling:two_hug']) {
+            await reopen({ provider: 'kling', catalogId, subject: 'couple', min: '2', max: '2' });
+            expect(shows('crunTemplates.guideSeparate.couple')).toBe(true);
+            expect(shows('crunTemplates.guide.couple')).toBe(false);
+            expect(shows('crunTemplates.guideEither.couple')).toBe(false);
+        }
+        expect(t('crunTemplates.guideSeparate.couple')).not.toMatch(/or one photo/i);
+    });
+
+    test('a Seedance couple template with one photo asks for one photo of both and never separate photos', async () => {
+        await reopen({ provider: 'seedance', catalogId: 'seedance:double', subject: 'couple', min: '1', max: '1' });
+        expect(shows('crunTemplates.guide.couple')).toBe(true);
+        expect(guideText().join(' ')).toMatch(together);
+        expect(guideText().join(' ')).not.toMatch(separately);
+    });
+
+    test('a couple template taking 1-2 photos offers both ways', async () => {
+        await reopen({ subject: 'couple', min: '1', max: '2' });
+        expect(shows('crunTemplates.guideEither.couple')).toBe(true);
+        expect(t('crunTemplates.guideEither.couple')).toMatch(together);
+        expect(t('crunTemplates.guideEither.couple')).toMatch(separately);
+    });
+
+    test('person and pet: 2-2 separate, 1-1 together, 1-2 either', async () => {
+        await reopen({ subject: 'person_and_pet', min: '2', max: '2' });
+        expect(shows('crunTemplates.guideSeparate.person_and_pet')).toBe(true);
+        await reopen({ subject: 'person_and_pet', min: '1', max: '1' });
+        expect(shows('crunTemplates.guide.person_and_pet')).toBe(true);
+        expect(t('crunTemplates.guide.person_and_pet')).not.toMatch(separately);
+        await reopen({ subject: 'person_and_pet', min: '1', max: '2' });
+        expect(shows('crunTemplates.guideEither.person_and_pet')).toBe(true);
+    });
+
+    test('person 1-1 keeps the one-person wording', async () => {
+        await reopen({ subject: 'person', min: '1', max: '1' });
+        expect(shows('crunTemplates.guide.person')).toBe(true);
+    });
+
+    test('person 1-2 says one photo is enough and more are optional', async () => {
+        await reopen({ subject: 'person', min: '1', max: '2' });
+        expect(shows('crunTemplates.guideOptional.person')).toBe(true);
+        expect(shows('crunTemplates.guide.person')).toBe(false);
+        expect(t('crunTemplates.guideOptional.person')).toMatch(/one photo is enough/i);
+    });
+
+    test.each([['2', '2'], ['2', '5'], ['3', '3']])('person %s-%s (e.g. daily_ootd) says more than one photo and never "just one person"', async (min, max) => {
+        await reopen({ catalogId: 'kling:daily_ootd', subject: 'person', min, max });
+        expect(shows('crunTemplates.guideMulti.person')).toBe(true);
+        expect(guideText().join(' ')).not.toMatch(/just one person/i);
+    });
+
+    test('a pet template taking several photos keeps the pet-only warning and adds the multi-photo line', async () => {
+        await reopen({ subject: 'pet', min: '2', max: '2' });
+        expect(shows('crunTemplates.guide.pet')).toBe(true);
+        expect(shows('crunTemplates.guideMulti.pet')).toBe(true);
+    });
+});
