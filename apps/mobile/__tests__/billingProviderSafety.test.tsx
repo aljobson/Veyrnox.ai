@@ -8,6 +8,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import Purchases from 'react-native-purchases';
 import { captureEvent } from '../src/lib/analytics/events';
+import { publishBalance } from '../src/lib/balanceEvents';
 
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {
     configure: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
@@ -289,14 +290,14 @@ test('a deferred payment is durable: it survives relaunch and blocks a duplicate
     ledger.resetPendingAttemptsForTests({ get: async () => saved, set: async value => { saved = value; } }); // a fresh launch
     await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(Purchases.purchasePackage).toHaveBeenCalledTimes(1);
-    // The store's own new transaction for exactly this pack ties the charge; it still blocks until the credits arrive.
+    // The store's own new transaction for exactly this pack ties the charge; it blocks until server proof names that transaction.
     ledger.reconcilePendingAttempts('alice', { nonSubscriptionTransactions: [{ productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-9', purchaseDate: new Date().toISOString() }] });
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
-    ledger.releaseDeliveredPacks('alice', 100);
+    ledger.settleFulfilledPack('alice', 'tx-9');
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).toBeNull();
     jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx('ai.veyrnox.credits.100', 'tx-10'));
     await act(async () => { await expect(buy(pack)).resolves.toBe('purchased'); });
-    // A charged pack keeps blocking a repeat until its credits are seen.
+    // A charged pack keeps blocking a repeat until its own fulfilment is proven.
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
 });
 
@@ -330,10 +331,17 @@ test('an earlier purchase of the same pack can never settle a new attempt', asyn
     expect(ledger.pendingAttemptsSnapshot()[0]).toEqual(expect.objectContaining({ baseline: ['tx-1'], transactionId: null }));
 });
 
+test('a charged pack is never released by a balance that covers its credits', async () => {
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx('ai.veyrnox.credits.100', 'tx-7'));
+    await act(async () => { await expect(buy(pack)).resolves.toBe('purchased'); });
+    publishBalance('alice', 10_000);
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).toMatchObject({ transactionId: 'tx-7' });
+});
+
 test('one store transaction proves one attempt only', async () => {
     jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx('ai.veyrnox.credits.100', 'tx-5'));
     await act(async () => { await expect(buy(pack)).resolves.toBe('purchased'); });
-    ledger.releaseDeliveredPacks('alice', 100);
+    ledger.settleFulfilledPack('alice', 'tx-5');
     await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
     expect(ledger.consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-5' }]);
@@ -342,7 +350,7 @@ test('one store transaction proves one attempt only', async () => {
 test('a balance rise without the pack\'s own transaction never settles it', async () => {
     jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx(undefined, ''));
     await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
-    ledger.releaseDeliveredPacks('alice', 10_000);
+    publishBalance('alice', 10_000);
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
 });
 

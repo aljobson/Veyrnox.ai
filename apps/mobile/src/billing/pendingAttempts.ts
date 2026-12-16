@@ -1,5 +1,4 @@
 import * as SecureStore from 'expo-secure-store';
-import { subscribeBalance } from '../lib/balanceEvents';
 import { entitlementKey, planEntitled } from './paidOffer';
 
 // Purchases the store has not yet settled, kept per original account across dismissal and relaunch (CWE-841). A new
@@ -7,8 +6,10 @@ import { entitlementKey, planEntitled } from './paidOffer';
 // and the write confirmed, before any store sheet may open. It leaves the ledger only on:
 //   - an explicit cancel or failure from the store for that attempt,
 //   - a plan entitlement naming exactly that product, or
-//   - for a pack, its own store transaction (one this attempt had not already seen, and never one used by another
-//     attempt) followed by a balance that includes the credits; a balance rise alone never settles it.
+//   - for a pack, owner-bound server proof that its own store transaction (one this attempt had not already seen, and
+//     never one used by another attempt) was fulfilled. No balance reading settles a pack: an unrelated grant could
+//     reach any threshold while the pack's own credits are still undelivered. Until such a proof exists the pack stays
+//     pending and keeps blocking a repeat of the same pack (other packs stay available).
 // Restore never clears attempts wholesale. Unreadable storage is unresolved, never "nothing pending" (CWE-390).
 
 export interface PendingAttempt {
@@ -31,8 +32,8 @@ export interface PendingStorage {
 export type BlockingResult = PendingAttempt | 'unresolved' | null;
 
 const SLOT = 'veyrnox.billing.pending.v1';
-// An attempt with no evidence either way stops blocking after this long, so a sheet lost to a crash cannot lock a
-// product forever. Every path with evidence settles long before.
+// An attempt with no store evidence stops blocking after this long, so a sheet lost to a crash cannot lock a product
+// forever. A pack with a recorded charge never expires: its fulfilment is unresolved until proven.
 export const PENDING_ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000;
 const CONSUMED_LIMIT = 200;
 const keychain: PendingStorage = {
@@ -113,7 +114,7 @@ export function loadPendingAttempts(): Promise<boolean> {
 }
 
 const keyOf = (item: Pick<PendingAttempt, 'owner' | 'productId'>) => `${item.owner}\u0000${item.productId}`;
-const expired = (item: PendingAttempt) => now() - item.startedAt > PENDING_ATTEMPT_TTL_MS;
+const expired = (item: PendingAttempt) => item.transactionId === null && now() - item.startedAt > PENDING_ATTEMPT_TTL_MS;
 // Plans block their whole family (two Generation plans would double-bill); packs block only the same pack.
 const conflicts = (item: PendingAttempt, owner: string, productId: string) => item.owner === owner && !expired(item)
     && (item.productId === productId || (item.kind === 'plan' && entitlementKey(item.productId) !== null
@@ -159,7 +160,7 @@ export function clearPendingAttempt(owner: string, productId: string) {
 /**
  * Ties one pack attempt to the exact store transaction that charged it. Refused for a transaction the attempt had
  * already seen before it began, or one that already settled another attempt for this account. The attempt keeps
- * blocking a duplicate until its credits are seen in the balance.
+ * blocking a duplicate until its fulfilment is proven for that exact transaction.
  */
 export function markPackCharged(owner: string, productId: string, transactionId: string | null | undefined): boolean {
     if (!text(transactionId)) return false;
@@ -172,15 +173,17 @@ export function markPackCharged(owner: string, productId: string, transactionId:
     return true;
 }
 
-/** A charged pack stops blocking once a fresh balance for its account includes its credits. Nothing reports success. */
-export function releaseDeliveredPacks(owner: string, balance: number) {
-    if (!Number.isFinite(balance)) return;
-    const delivered = attempts.filter(item => item.owner === owner && item.kind === 'pack' && item.transactionId !== null
-        && item.credits !== null && item.balanceBefore !== null && balance >= item.balanceBefore + item.credits);
-    if (delivered.length === 0) return;
-    void persist(attempts.filter(item => !delivered.includes(item)));
+/**
+ * Owner-bound server proof that this exact store transaction was fulfilled releases the one pack it charged. No caller
+ * has such proof yet (no fulfilment endpoint), so charged packs stay pending. A balance reading is never proof.
+ */
+export function settleFulfilledPack(owner: string, transactionId: string | null | undefined): boolean {
+    if (!text(transactionId)) return false;
+    const fulfilled = attempts.filter(item => item.owner === owner && item.kind === 'pack' && item.transactionId === transactionId);
+    if (fulfilled.length === 0) return false;
+    void persist(attempts.filter(item => !fulfilled.includes(item)));
+    return true;
 }
-subscribeBalance(releaseDeliveredPacks);
 
 interface ReconcileInfo {
     readonly entitlements?: { readonly active?: Readonly<Record<string, unknown>> } | null;

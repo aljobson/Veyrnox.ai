@@ -1,6 +1,6 @@
 import {
     PENDING_ATTEMPT_TTL_MS, blockingAttempt, clearPendingAttempt, consumedTransactionsSnapshot, loadPendingAttempts, markPackCharged,
-    pendingAttemptsSnapshot, recordPendingAttempt, reconcilePendingAttempts, releaseDeliveredPacks, resetPendingAttemptsForTests, transactionIdsFor,
+    pendingAttemptsSnapshot, recordPendingAttempt, reconcilePendingAttempts, resetPendingAttemptsForTests, settleFulfilledPack, transactionIdsFor,
 } from '../src/billing/pendingAttempts';
 
 // jest hoists this above the import.
@@ -109,20 +109,32 @@ describe('pack fulfilment is tied to one transaction', () => {
         expect(markPackCharged('alice', PACK, 'tx-new')).toBe(true); // the same proof again is idempotent
         expect(markPackCharged('alice', PACK, 'tx-other')).toBe(false); // a second transaction cannot re-tie it
         expect(consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-new' }]);
-        releaseDeliveredPacks('alice', 166);
+        expect(settleFulfilledPack('alice', 'tx-new')).toBe(true);
         await recordPendingAttempt('alice', PACK, 'pack', { baseline: [], credits: 156, balanceBefore: 166 });
         expect(markPackCharged('alice', PACK, 'tx-new')).toBe(false);
     });
-    test('a balance rise without its transaction never releases the attempt', () => {
-        releaseDeliveredPacks('alice', 10_000);
-        expect(blockingAttempt('alice', PACK)).toMatchObject({ productId: PACK });
-    });
-    test('a charged pack is released only once the balance includes its credits', () => {
+    test('no balance reading exists that can release a pack, charged or not', () => {
+        expect(Object.keys(jest.requireActual('../src/billing/pendingAttempts'))).not.toContain('releaseDeliveredPacks');
         markPackCharged('alice', PACK, 'tx-new');
-        releaseDeliveredPacks('alice', 100);
+        expect(blockingAttempt('alice', PACK)).toMatchObject({ productId: PACK, transactionId: 'tx-new' });
+    });
+    test('a charged pack never expires while its fulfilment is unresolved', () => {
+        markPackCharged('alice', PACK, 'tx-new');
+        clock += PENDING_ATTEMPT_TTL_MS * 30;
+        expect(blockingAttempt('alice', PACK)).toMatchObject({ transactionId: 'tx-new' });
+    });
+    test('only proof for its own transaction and account releases a charged pack', () => {
+        markPackCharged('alice', PACK, 'tx-new');
+        expect(settleFulfilledPack('alice', 'tx-other')).toBe(false);
+        expect(settleFulfilledPack('bob', 'tx-new')).toBe(false);
+        expect(settleFulfilledPack('alice', '')).toBe(false);
         expect(blockingAttempt('alice', PACK)).not.toBeNull();
-        releaseDeliveredPacks('alice', 166);
+        expect(settleFulfilledPack('alice', 'tx-new')).toBe(true);
         expect(blockingAttempt('alice', PACK)).toBeNull();
+    });
+    test('an uncharged attempt cannot be released by fulfilment proof', () => {
+        expect(settleFulfilledPack('alice', 'tx-old')).toBe(false);
+        expect(blockingAttempt('alice', PACK)).not.toBeNull();
     });
     test('reconcile ties a new, recent transaction and ignores old or used ones', () => {
         const at = (ms: number) => new Date(ms).toISOString();
