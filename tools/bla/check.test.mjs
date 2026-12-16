@@ -87,7 +87,7 @@ function makeBaseScope(reviewedFindings = [], { mobileSharedPaths = [] } = {}) {
       },
       baselineEligibleRules: {
         web: ['plaintext-b64-or-hex', 'per-lane-byte-compare-array', 'independent-lane-and-reduce'],
-        mobile: ['plaintext-b64-or-hex', 'per-lane-byte-compare-array', 'split-segment-lane-compare'],
+        mobile: ['plaintext-b64-or-hex', 'per-lane-byte-compare-array'],
       },
       baselinePathRestrictions: {
         'web:independent-lane-and-reduce': [
@@ -95,7 +95,6 @@ function makeBaseScope(reviewedFindings = [], { mobileSharedPaths = [] } = {}) {
           'lib/adminEdgeRateLimit.js',
           'app/veyrnox/_lib/liveEdit/photoFormat.js',
         ],
-        'mobile:split-segment-lane-compare': ['apps/mobile/src/lib/appLinks.ts'],
       },
       advisoryRules: ['plaintext-high-entropy', 'plaintext-url-endpoint'],
     },
@@ -1374,7 +1373,10 @@ test('PASS 4 CWE-20: standalone validateScopeConfig rejects approved mobile shar
 test('scope cannot downgrade a mandatory finding and can still add a blocker', () => {
   const scope = makeBaseScope();
   scope.policy.hardFailRules = { plaintext: ['plaintext-b64-or-hex'] };
-  scope.policy.advisoryRules.push('plaintext-flag-literal');
+  for (const platform of ['web', 'mobile']) {
+    scope.policy.baselineEligibleRules[platform] = scope.policy.baselineEligibleRules[platform]
+      .filter((rule) => rule !== 'plaintext-b64-or-hex');
+  }
   withTempGitRepo({
     'app/flag.js': `export const sentinel = '${SYNTH_FLAG}';\n`,
     'lib/digest.js': `export const digest = '${SYNTH_HEX_A}';\n`,
@@ -1450,5 +1452,95 @@ test('PASS 6 permits expanding coverage with additional roots and fewer exclusio
     const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: scope, now: FIXED_NOW });
     assert.equal(result.ok, true);
     assert.equal(result.report.coverage.eligibleJsFiles, 3);
+  });
+});
+
+test('PASS 7 rejects advisory reclassification and every pair of overlapping rule classes before inventory', () => {
+  const samples = {
+    'plaintext-b64-or-hex': `export const digest = '${SYNTH_HEX_A}';`,
+    'per-lane-byte-compare-array': 'export const key = [1, 2, 3, 4];',
+    'independent-lane-and-reduce': 'export const check = lanes => lanes.every(Boolean);',
+  };
+  assert.deepEqual(makeBaseScope().policy.baselineEligibleRules.web, Object.keys(samples));
+  withTempGitRepo({
+    'app/sample.js': Object.values(samples).join('\n'),
+    'app/split.js': "const parts = key.split('-'); export const ok = parts[0] === 'A' && parts[1] === 'B';",
+  }, (repoRoot) => {
+    const run = (scopeConfig) => runBlaCheck({ target: 'web', repoRoot, scopeConfig, now: FIXED_NOW });
+    const control = run(makeBaseScope());
+    function rejects(change, reason) {
+      const scope = makeBaseScope();
+      change(scope.policy);
+      const result = run(scope);
+      assert.equal(result.exitCode, 1);
+      assert.equal(result.projectionDir, null);
+      assert.equal(result.report.coverage, undefined);
+      assert.ok(result.report.failures.some((f) =>
+        f.gate === 'scope-policy' && f.code === 'invalid-rule-policy' && f.reason === reason), reason);
+    }
+    const unauthorized = 'advisory rule is not approved';
+    const overlap = 'rule classifications must be disjoint string lists';
+    for (const rule of Object.keys(samples)) {
+      assert.ok(control.report.failures.some((f) => f.rule === rule && f.code === 'unreviewed-finding'), rule);
+      rejects((policy) => policy.advisoryRules.push(rule), unauthorized);
+      rejects((policy) => {
+        for (const platform of ['web', 'mobile']) {
+          policy.baselineEligibleRules[platform] = policy.baselineEligibleRules[platform].filter((r) => r !== rule);
+        }
+        policy.advisoryRules.push(rule);
+      }, unauthorized);
+    }
+    assert.ok(control.report.failures.some((f) =>
+      f.rule === 'split-segment-lane-compare' && f.code === 'hard-fail-rule'));
+    rejects((p) => p.advisoryRules.push('split-segment-lane-compare'), unauthorized);
+    rejects((p) => p.advisoryRules.push('unknown-rule'), unauthorized);
+    rejects((p) => p.advisoryRules.push('plaintext-url-endpoint'), unauthorized);
+    rejects((p) => {
+      delete p.hardFailRules;
+      p.advisoryRules.push('plaintext-flag-literal');
+    }, overlap);
+    rejects((p) => p.hardFailRules.plaintext.push('plaintext-high-entropy'), overlap);
+    rejects((p) => p.baselineEligibleRules.mobile.push('plaintext-url-endpoint'), overlap);
+    rejects((p) => p.baselineEligibleRules.mobile.push('split-segment-lane-compare'), overlap);
+  });
+});
+
+test('PASS 7 approved advisory findings remain visible without blocking', () => {
+  withTempGitRepo({
+    'app/config.js': `export const config = ['${SYNTH_HIGH_ENTROPY}', 'https://example.invalid/test'];`,
+  }, (repoRoot) => {
+    const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+    assert.equal(result.ok, true);
+    for (const rule of ['plaintext-high-entropy', 'plaintext-url-endpoint']) {
+      assert.equal(result.report.advisory.byRule[rule].findings, 1);
+    }
+  });
+});
+
+test('PASS 7 declared roots, root files and standalone routes cannot disappear under excluded segments', () => {
+  withTempGitRepo({
+    'lib/ok.js': 'export const ok = true;',
+    'extra/build/site/index.js': 'export const site = true;',
+    'dist/entry.js': 'export const entry = true;',
+    'app/build/page.js': 'export default function Page() {}',
+  }, (repoRoot) => {
+    const run = (scopeConfig) => runBlaCheck({ target: 'web', repoRoot, scopeConfig, now: FIXED_NOW });
+    for (const [key, entry] of [['roots', 'extra/build/site'], ['rootFiles', 'dist/entry.js']]) {
+      const scope = makeBaseScope();
+      scope.targets.web[key].push(entry);
+      const result = run(scope);
+      assert.equal(result.exitCode, 1);
+      assert.equal(result.projectionDir, null);
+      assert.ok(result.report.failures.some((f) => f.code === 'unsafe-scan-coverage'));
+    }
+    const route = run(makeBaseScope());
+    assert.ok(route.report.failures.some((f) => f.code === 'unsafe-scan-coverage' && f.path === 'app/build/page.js'));
+    const expanded = makeBaseScope();
+    expanded.excludes.pathSegments = expanded.excludes.pathSegments.filter((s) => s !== 'build' && s !== 'dist');
+    expanded.targets.web.roots.push('extra/build/site');
+    expanded.targets.web.rootFiles.push('dist/entry.js');
+    const result = run(expanded);
+    assert.equal(result.ok, true);
+    assert.equal(result.report.coverage.eligibleJsFiles, 4);
   });
 });

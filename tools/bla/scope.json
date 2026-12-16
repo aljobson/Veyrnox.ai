@@ -107,8 +107,7 @@
       ],
       "mobile": [
         "plaintext-b64-or-hex",
-        "per-lane-byte-compare-array",
-        "split-segment-lane-compare"
+        "per-lane-byte-compare-array"
       ]
     },
     "baselinePathRestrictions": {
@@ -116,9 +115,6 @@
         "lib/filmMasterTicket.js",
         "lib/adminEdgeRateLimit.js",
         "app/veyrnox/_lib/liveEdit/photoFormat.js"
-      ],
-      "mobile:split-segment-lane-compare": [
-        "apps/mobile/src/lib/appLinks.ts"
       ]
     },
     "advisoryRules": [

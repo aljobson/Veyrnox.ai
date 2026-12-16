@@ -124,6 +124,7 @@ const ALLOWED_FAILURE_CODES = new Set([
   'invalid-scope',
   'invalid-scope-json',
   'unsafe-scan-coverage',
+  'invalid-rule-policy',
   'bla-version-mismatch',
   'malformed-baseline-entry',
   'disallowed-baseline-rule',
@@ -172,6 +173,9 @@ const ALLOWED_FAILURE_REASONS = new Set([
   'web scan must include all shipping roots and root files',
   'web scan must follow local imports',
   'scan exclusions exceed the approved list',
+  'shipping entry point conflicts with scan exclusions',
+  'rule classifications must be disjoint string lists',
+  'advisory rule is not approved',
   'scope blaVersion does not match installed bla-agents',
   'maxReviewWindowDays must be between 1 and 30',
   'reviewedFindings must be an array',
@@ -370,6 +374,20 @@ function validateScanCoverage(scope, errors) {
   if (!allowed(scope.excludes?.pathSegments, ALLOWED_EXCLUDED_SEGMENTS)
       || !allowed(scope.excludes?.fileGlobs, ALLOWED_EXCLUDED_GLOBS)) {
     reject('scan exclusions exceed the approved list');
+    return;
+  }
+
+  // A declared entry must never disappear behind a generic exclusion.
+  const { isExcluded } = buildExclusionMatchers({
+    pathSegments: scope.excludes.pathSegments, fileGlobs: scope.excludes.fileGlobs,
+  });
+  for (const target of [web, scope.targets?.mobile]) {
+    if (!target) continue;
+    for (const entries of [target.roots, target.rootFiles]) {
+      if (Array.isArray(entries) && entries.some((entry) => isSafeRelativePosixPath(entry) && isExcluded(entry))) {
+        reject('shipping entry point conflicts with scan exclusions');
+      }
+    }
   }
 }
 
@@ -1221,6 +1239,8 @@ function runLaneCheckOnFile(source) {
   };
 }
 
+const ALLOWED_ADVISORY_RULES = new Set(['plaintext-high-entropy', 'plaintext-url-endpoint']);
+
 // PR-controlled policy may extend this minimum, including for baseline validation.
 function blockingRules(scope) {
   return new Set([
@@ -1318,12 +1338,31 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
   }
 
   const maxWindowMs = Math.min(maxDays > 0 && maxDays <= 30 ? maxDays : 30, 30) * 24 * 60 * 60 * 1000;
+  const policy = scope.policy;
+  const invalidRules = (reason) => errors.push({ code: 'invalid-rule-policy', path: null, rule: null, reason });
+  const lists = [
+    policy?.hardFailRules?.plaintext, policy?.hardFailRules?.lane, policy?.advisoryRules,
+    policy?.baselineEligibleRules?.web, policy?.baselineEligibleRules?.mobile,
+  ];
+  if (lists.some((list) => list !== undefined && (!Array.isArray(list) || list.some((r) => typeof r !== 'string')))) {
+    invalidRules('rule classifications must be disjoint string lists');
+    return { errors, entriesByPlatform };
+  }
   const hardFailSet = blockingRules(scope);
   const advisorySet = new Set(scope.policy?.advisoryRules || []);
   const eligibleByPlatform = {
     web: new Set(scope.policy?.baselineEligibleRules?.web || []),
     mobile: new Set(scope.policy?.baselineEligibleRules?.mobile || []),
   };
+  if (advisorySet.size !== (policy?.advisoryRules?.length ?? 0)
+      || [...advisorySet].some((rule) => !ALLOWED_ADVISORY_RULES.has(rule))) {
+    invalidRules('advisory rule is not approved');
+  }
+  const eligible = new Set([...eligibleByPlatform.web, ...eligibleByPlatform.mobile]);
+  if ([...advisorySet].some((rule) => hardFailSet.has(rule) || eligible.has(rule))
+      || [...eligible].some((rule) => hardFailSet.has(rule))) {
+    invalidRules('rule classifications must be disjoint string lists');
+  }
   const pathRestrictions = isPlainObject(scope.policy?.baselinePathRestrictions)
     ? scope.policy.baselinePathRestrictions
     : {};
@@ -1904,7 +1943,8 @@ export function runBlaCheck(options = {}) {
       reason: 'target configuration is missing or invalid',
     });
   }
-  if (!isPlainObject(targetCfg) || scopeErrors.some((err) => err.code === 'unsafe-scan-coverage')) {
+  if (!isPlainObject(targetCfg) || scopeErrors.some((err) =>
+    err.code === 'unsafe-scan-coverage' || err.code === 'invalid-rule-policy')) {
     const report = sanitizeReport(
       {
         schema: CHECK_REPORT_SCHEMA,
@@ -1977,6 +2017,13 @@ export function runBlaCheck(options = {}) {
       return false;
     }
     if (isExcluded(relPath)) {
+      // Next.js discovers these entries even without an import from another module.
+      if (target === 'web' && /^app\/(?:.*\/)?(?:page|route|layout|template|loading|error|global-error|not-found|default)\.[jt]sx?$/.test(relPath)) {
+        failures.push({
+          code: 'unsafe-scan-coverage', gate: 'scope-policy', rule: null, path: relPath,
+          severity: 'error', reason: 'shipping entry point conflicts with scan exclusions',
+        });
+      }
       if (!allowOutsideRoot) excludedTrackedInRoots.push(relPath);
       return false;
     }
@@ -2120,7 +2167,6 @@ export function runBlaCheck(options = {}) {
   const filePolicyFailures = new Map(); // relPath -> number of blocking policy failures
   const matchedBaselineKeys = new Set();
   const advisoryStats = {};
-  for (const rule of hardFailSet) advisoryRules.delete(rule);
   for (const r of advisoryRules) {
     if (KNOWN_BLA_RULES.has(r)) {
       advisoryStats[r] = { originalSeverity: null, findings: 0, files: 0 };
