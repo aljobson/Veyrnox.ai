@@ -61,6 +61,25 @@ describe('CRUN template subject', () => {
         // Without an animal word the same nouns still mean a person.
         expect(subjectOf('kling', kling('hero_pose', 'Single subject'))).toBe('person');
         expect(subjectOf('kling', kling('anime_me', 'Character portrait'))).toBe('person');
+        expect(subjectOf('kling', kling('pup_star', 'Dog character', { category: 'Pet' }))).toBe('pet');
+        expect(subjectOf('kling', kling('kitty_pose', 'Single cat subject', { category: 'Pet' }))).toBe('pet');
+    });
+
+    // Live Vidu wording (Mobile QA Pass 3, QA-P3-REG-01): characters or subjects listed next to animals mean people or pets.
+    it.each([
+        ['drive_ferrari', 'only supports single character and single pet'],
+        ['drive_yacht', 'only supports a single character and a single pet'],
+        ['grow_wings', 'supports single character and single pet'],
+        ['balloon_flyaway', 'realistic style characters and animals'],
+        ['claw_me', 'realistic style characters and animals with single, double, or multiple subjects'],
+        ['paper_fall', 'realistic style characters with single, double, or multiple subjects, as well as animals'],
+        ['covered_liquid_metal', 'single, double, multiple subjects, and animals'],
+        ['break_glass', 'single or two subjects, including animals'],
+        ['make_face', 'one, two, or multiple subjects, including animals'],
+        ['paper_fall_360p', 'one, two, or multiple subjects, including animals'],
+        ['nap_me_360p', 'Only supports single subject and animals'],
+    ])('Vidu %s accepts people or pets, not pets only', (id, inputRequirement) => {
+        expect(subjectOf('vidu', { catalogId: `vidu:${id}`, id, providerTemplateId: id, name: id, category: 'Funny', inputRequirement })).toBe('person_or_pet');
     });
 
     it('Kling people templates', () => {

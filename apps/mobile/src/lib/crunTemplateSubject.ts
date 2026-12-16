@@ -25,8 +25,10 @@ const PAIR = /one image of an? person,? (?:and )?one image of an? (?:animal|pet)
 const ANY = /all subjects|without type restrictions|non-solid|all images/;
 const ANIMAL = /\b(?:pets?|animals?|dogs?|cats?)\b/;
 const HUMAN = /\b(?:person|persons|people|portraits?|females?|males?|man|woman|men|women|girls?|boys?|adults?|children|kids?|humans?|players?|multiplayers?|selfies?|couples?|family|group photos?)\b/;
-// "Subject" and "character" name whoever is in the photo: a person only when no animal is mentioned.
+// "Subject" and "character" name whoever is in the photo. An animal word right before one ("animal subject",
+// "pet character") makes it an animal; any other subject or character, even listed next to animals, means a person.
 const NEUTRAL = /\b(?:characters?|subjects?)\b/;
+const ANIMAL_NEUTRAL = /\b(?:pets?|animals?|dogs?|cats?)[- ](?:characters?|subjects?)\b/g;
 const OBJECT = /\b(?:products?|objects?|commodit(?:y|ies)|beverages?|drinks?|cars?|vehicles?|furniture|clothing|food|cream|bottles?)\b/;
 const PLACE = /\b(?:buildings?|architecture|architectural|landscapes?|scenery|scenes?|sculptures?)\b/;
 const TWO_SINGLES = /two single(?:-person)? photos/g;
@@ -48,7 +50,7 @@ function fromWording(text: string): CrunTemplateSubject | null {
     if (PAIR.test(text)) return 'person_and_pet';
     if (ANY.test(text)) return 'general';
     const animal = ANIMAL.test(text), thing = OBJECT.test(text), place = PLACE.test(text);
-    const human = HUMAN.test(text) || (!animal && NEUTRAL.test(text));
+    const human = HUMAN.test(text) || NEUTRAL.test(text.replace(ANIMAL_NEUTRAL, ' '));
     if (animal && human) return thing || place ? 'general' : 'person_or_pet';
     if (animal) return thing || place ? 'general' : 'pet';
     if (human) return TWO.test(text) && !SINGLE.test(text.replace(TWO_SINGLES, ' ')) ? 'couple' : 'person';
