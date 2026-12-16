@@ -454,6 +454,21 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     return raw.slice(1, -1);
   }
 
+  // Cook only a complete, substitution-free import argument. Keep literal
+  // extraction raw and never interpret a decoded backslash a second time.
+  function cookTemplateSpecifier(raw) {
+    const controls = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
+    return raw.replace(/\r\n?/g, '\n').replace(
+      /\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g,
+      (_, escape) => {
+        if (/^[\n\u2028\u2029]$/.test(escape)) return '';
+        if (escape.length === 1) return controls[escape] ?? escape;
+        const digits = escape[1] === '{' ? escape.slice(2, -1) : escape.slice(1);
+        return String.fromCodePoint(Number.parseInt(digits, 16));
+      },
+    );
+  }
+
   while (i < len) {
     const ch = source[i];
     const next = i + 1 < len ? source[i + 1] : '';
@@ -548,6 +563,10 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
           break;
         }
         if (c === '`') {
+          if (extractImports && importExpect === 'callSpec') {
+            const spec = cookTemplateSpecifier(source.slice(quasiStart, i));
+            if (spec) imports.push(spec);
+          }
           if (extractLiterals) {
             literals.push('`' + source.slice(quasiStart, i) + '`');
           }

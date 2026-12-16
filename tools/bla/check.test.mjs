@@ -11,6 +11,7 @@ import {
   CHECK_REPORT_SCHEMA,
   extractOversizedLiteralChunks,
   isExecutableAppEntry,
+  lexJsSource,
   parseJsonc,
   runBlaCheck as checkWithPinnedBaseline,
   sanitizeReport,
@@ -1740,4 +1741,39 @@ test('PASS 10 fetches the exact event base beyond shallow history and fails clos
       assert.match(failure.stderr, /Trusted base commit unavailable from origin/);
     }
   });
+});
+
+for (const loader of ['import', 'require']) {
+  test('static template ' + loader + ' rejects excluded dependencies', () => {
+    withTempGitRepo({
+      'app/page.js': loader + '(`./__tests__/helper.js`);',
+      'app/__tests__/helper.js': 'export const value = 1;',
+    }, (repoRoot) => {
+      const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(result.ok, false);
+      assert.ok(result.report.failures.some((f) => f.code === 'excluded-test-imported' && f.path === 'app/page.js'));
+    });
+  });
+
+  test('static template ' + loader + ' follows escaped paths outside shipping roots', () => {
+    withTempGitRepo({
+      'app/page.js': loader + '(`../extra/\\x65ntry.js`);',
+      'extra/entry.js': 'export const value = 1;',
+    }, (repoRoot) => {
+      const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+      assert.equal(result.ok, true);
+      assert.equal(result.report.coverage.eligibleJsFiles, 2);
+    });
+  });
+}
+
+test('static template imports cook escapes once and preserve nested expression imports', () => {
+  const source = [
+    'import(`./\\u0061\\u{62}\\`\\${c}\\\r\n.js`);',
+    'require(`./\\\\n.js`);',
+    'import(`./${require(`./nested.js`)}.js`);',
+    'import("./after.js");',
+  ].join('\n');
+  assert.deepEqual(lexJsSource(source, { extractImports: true }).imports,
+    ['./ab`${c}.js', './\\n.js', './nested.js', './after.js']);
 });
