@@ -224,8 +224,13 @@ jobs:
       - name: Install isolated BLA tool
         run: npm ci --prefix tools/bla --ignore-scripts --no-audit --no-fund
 
-      - name: Run BLA synthetic wrapper tests
-        run: npm test --prefix tools/bla
+      - name: Verify clean tracked files and run BLA web check
+        shell: bash
+        run: |
+          tracked_changes="$(git status --porcelain --untracked-files=no)"
+          test -z "$tracked_changes"
+          git diff --quiet HEAD
+          npm run check:bla:web
 
-      - name: Run BLA web check
-        run: npm run check:bla:web
+      - name: Run BLA synthetic wrapper tests
+        run: node --test tools/bla/check.test.mjs
