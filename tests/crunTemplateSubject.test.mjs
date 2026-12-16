@@ -9,6 +9,7 @@ import {
   crunSubjectCopyKeys,
   crunSubjectFilterMatches,
   crunSubjectFromText,
+  crunUploadShape,
 } from '../lib/crunTemplateSubject.js';
 import appEnglish from '../lib/i18n/messages/app/en.mjs';
 
@@ -138,6 +139,66 @@ test('every subject has an English badge and upload guide, and only pet is pet-o
   assert.match(appEnglish['app.templates.subject.petWarningBody'], /your own pet/i);
   assert.match(appEnglish['app.templates.subject.petWarningBody'], /photo of a person/i);
   assert.match(appEnglish['app.templates.klingWait'], /4 to 8 minutes/);
+});
+
+test('upload shape follows the permitted image count', () => {
+  for (const [min, max, shape] of [[1, 1, 'single'], [0, 1, 'single'], [undefined, undefined, 'single'], [2, 2, 'separate'], [3, 3, 'separate'], [2, 5, 'separate'], [1, 2, 'either'], [1, 3, 'either'], [0, 2, 'either']]) {
+    assert.equal(crunUploadShape(min, max), shape, `${min}-${max}`);
+  }
+});
+
+test('every subject has an English guide for every upload shape', () => {
+  for (const subject of CRUN_TEMPLATE_SUBJECTS) {
+    for (const [min, max] of [[1, 1], [2, 2], [1, 2]]) {
+      const keys = crunSubjectCopyKeys(subject, { min, max });
+      assert.equal(typeof appEnglish[keys.guide], 'string', `${subject} ${min}-${max}: ${keys.guide}`);
+    }
+  }
+  assert.equal(crunSubjectCopyKeys('person', { min: 2, max: 2 }).guide, 'app.templates.subject.guide.personMulti');
+  assert.equal(crunSubjectCopyKeys('pet', { min: 1, max: 1 }).guide, 'app.templates.subject.guide.pet');
+});
+
+test('two-person and person-plus-pet guidance matches one-photo, two-photo and flexible uploads', () => {
+  const guide = (subject, min, max) => appEnglish[crunSubjectCopyKeys(subject, { min, max }).guide];
+  // Kling two_hug asks for two single-person photos, so it takes exactly two images.
+  const [twoHug] = normalizeCrunTemplateCatalog('kling', { code: 200, data: { total: 1, templates: [kling('two_hug', 'Festival', 'Two single-person photos with similar framing')] } }, 1, 50).templates;
+  assert.deepEqual([twoHug.subjectCategory, twoHug.minInputCount, twoHug.maxInputCount], ['couple', 2, 2]);
+  const separate = guide('couple', twoHug.minInputCount, twoHug.maxInputCount);
+  assert.match(separate, /two separate photos, one clear photo of each person/);
+  assert.match(separate, /Do not use one group photo/);
+  assert.doesNotMatch(separate, /photo (?:of|that shows) both people together|photo of two people/);
+  const single = guide('couple', 1, 1);
+  assert.match(single, /one photo that shows both people together/);
+  assert.doesNotMatch(single, /separate/);
+  const either = guide('couple', 1, 2);
+  assert.match(either, /one photo of both people together, or two separate photos, one of each person/);
+  // giant_pet_hug takes two images: the person first, then the animal.
+  assert.match(guide('person_and_pet', 2, 2), /two separate photos: one of the person first, then one of the pet/);
+  assert.match(guide('person_and_pet', 1, 1), /one photo that shows the person together with their pet/);
+  assert.doesNotMatch(guide('person_and_pet', 1, 1), /separate/);
+  assert.match(guide('person_and_pet', 1, 2), /one photo of the person with their pet, or two separate photos/);
+  // Single-subject guides never promise "one photo" when several are needed.
+  for (const subject of ['pet', 'person', 'person_or_pet', 'product', 'general']) assert.doesNotMatch(guide(subject, 2, 2), /(?<!than )\bone (?:clear )?photo\b|\ba clear photo\b/, subject);
+});
+
+test('the empty subject filter only suggests Load more while more templates can be loaded', async () => {
+  const React = await import('react');
+  const { fixture } = await import('./helpers/publicSiteRender.mjs');
+  const { translator } = await import('../lib/i18n/translate.mjs');
+  const f = fixture('en', '/app/templates', { expose: { 'app/veyrnox/_components/TemplateCatalog.js': ['SubjectFilterEmpty'] } });
+  const { SubjectFilterEmpty } = f.load('app/veyrnox/_components/TemplateCatalog.js');
+  const t = translator('en', appEnglish);
+  const more = f.render(React.createElement(SubjectFilterEmpty, { label: 'Pets only', hasMore: true, t }));
+  assert.match(more, /Load more to see the rest/);
+  const complete = f.render(React.createElement(SubjectFilterEmpty, { label: 'Pets only', hasMore: false, t }));
+  assert.doesNotMatch(complete, /load more/i);
+  assert.match(complete, /No “Pets only” templates here\. Try another filter\./);
+  // The advice and the Load more button share one pagination condition.
+  const catalog = await readFile(new URL('../app/veyrnox/_components/TemplateCatalog.js', import.meta.url), 'utf8');
+  assert.match(catalog, /const hasMoreRemote = Boolean\(remote\[provider\] && remote\[provider\]\.templates\.length < remote\[provider\]\.total\)/);
+  assert.match(catalog, /<SubjectFilterEmpty hasMore=\{hasMoreRemote\}/);
+  assert.match(catalog, /\{hasMoreRemote && \(\s*<button/);
+  assert.equal(catalog.match(/templates\.length < remote\[provider\]\.total/g).length, 1);
 });
 
 test('the catalogue and run dialog render the subject badge, filter, pet warning and Kling wait note', async () => {

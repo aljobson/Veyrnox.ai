@@ -41,6 +41,11 @@ function Empty({ query, t }) {
   return <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.empty', { query })}</p>;
 }
 
+// Suggests "Load more" only when the Load more button is actually shown.
+function SubjectFilterEmpty({ label, hasMore, t }) {
+  return <p data-testid="template-subject-empty" className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t(hasMore ? 'app.templates.subject.empty' : 'app.templates.subject.emptyComplete', { label })}</p>;
+}
+
 const validCreditPrice = value => Number.isInteger(value) && value > 0 ? value : null;
 
 // Pet-only effects turn whoever is in the photo into an animal, so their badge is the warning colour.
@@ -257,6 +262,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
   );
   const searchedRemote = (remote[provider]?.templates || []).filter(item => includesQuery(item, needle));
   const visibleRemote = searchedRemote.filter(item => crunSubjectFilterMatches(subjectFilter, item.subjectCategory));
+  const hasMoreRemote = Boolean(remote[provider] && remote[provider].templates.length < remote[provider].total);
   const creditsFor = item => templateCatalogCredits(item, modelPrices);
 
   const info = PROVIDERS.find(item => item.id === provider);
@@ -315,9 +321,9 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           {error[provider] && <div role="status" className="mb-4 rounded-xl border border-vx-money/40 bg-vx-money/5 px-4 py-3 text-sm text-vx-fg-body">{error[provider]} <button type="button" className="ms-2 min-h-11 font-bold text-vx-accent underline" onClick={() => loadRemote(provider, 1)}>{t('app.templates.retry')}</button></div>}
           {!remote[provider] && loading === provider ? <p role="status" className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.loadingIndex', { provider: t(info.labelKey) })}</p>
             : visibleRemote.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleRemote.map(item => <ProviderCard key={item.catalogId || item.id} runs={runs} item={item} providerId={provider} provider={t(info.labelKey)} t={t} />)}</ul>
-              : remote[provider] && (searchedRemote.length ? <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.subject.empty', { label: t(CRUN_TEMPLATE_SUBJECT_FILTERS.find(filter => filter.id === subjectFilter)?.labelKey || 'app.templates.subject.filter.all') })}</p>
+              : remote[provider] && (searchedRemote.length ? <SubjectFilterEmpty hasMore={hasMoreRemote} label={t(CRUN_TEMPLATE_SUBJECT_FILTERS.find(filter => filter.id === subjectFilter)?.labelKey || 'app.templates.subject.filter.all')} t={t} />
                 : <Empty query={query} t={t} />)}
-          {remote[provider] && remote[provider].templates.length < remote[provider].total && (
+          {hasMoreRemote && (
             <button type="button" disabled={loading === provider} onClick={() => loadRemote(provider, remote[provider].page + 1)} className="vx-press mt-6 min-h-11 rounded-full border border-vx-border px-6 text-sm font-bold hover:border-vx-accent disabled:opacity-50">
               {loading === provider ? t('app.templates.loading') : t('app.templates.loadMore', { loaded: remote[provider].templates.length, total: remote[provider].total })}
             </button>
