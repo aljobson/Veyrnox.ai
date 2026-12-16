@@ -35,10 +35,9 @@ export async function generateMetadata() {
 
 function Example({ model, label }) {
   const { poster, video } = modelPreview(model);
-  const className = 'w-20 h-16 sm:w-28 sm:h-20 shrink-0 rounded-lg object-cover';
   return video
-    ? <video aria-label={label} className={className} muted playsInline controls preload="none" poster={poster} src={video} />
-    : <Image alt={label} className={className} width={112} height={80} unoptimized src={poster} />;
+    ? <video aria-label={label} className="w-20 h-16 sm:w-28 sm:h-20 shrink-0 rounded-lg object-cover" muted playsInline controls preload="none" poster={poster} src={video} />
+    : <Image alt={label} className="w-20 h-16 sm:w-28 sm:h-20 shrink-0 rounded-lg object-cover" width={112} height={80} unoptimized src={poster} />;
 }
 
 export default async function ModelsIndex() {
