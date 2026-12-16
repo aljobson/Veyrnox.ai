@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as overlay from '../lib/ownerProofOverlay.mjs';
 import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
+import { pricedDuration } from '../lib/veoLiteDuration.js';
 
 const token = aal => `e30.${Buffer.from(JSON.stringify({aal,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')}.signature`;
 const privateModel={id:'veo-3.1-lite-kie',media:{image:{maxFiles:1}}};
@@ -121,6 +122,7 @@ test('actual public catalog hook on a signed-in page only loads the public catal
         './tokens.js':{MODELS:[],kindOf:()=> 'video'},
         '../../../lib/fallbackModelCapabilities.js':{fallbackCapabilitiesFor:()=>({})},
         '../../../lib/generationPromptLimits.js':{GENERATION_PROMPT_MAX:30000},
+        '../../../lib/veoLiteDuration.js':{pricedDuration},
         '../../../lib/publicModelIds.js':{internalModelId:id=>id},
     };
     const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;

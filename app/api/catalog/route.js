@@ -1,3 +1,4 @@
+import { catalogOutput } from '../../../lib/veoLiteDuration.js';
 import { VEO_I2V_CATALOG_TTL_SECONDS } from '../../../lib/veoI2vCatalog.js';
 import { anyVeoI2vEnabled } from '../../../lib/veoI2v.js';
 import { envConfig as r2EnvConfig } from '../../../packages/adapters/r2.js';
@@ -73,7 +74,7 @@ export async function GET(req) {
     let models;
     try {
         // Ids leave here supplier-neutral (lib/publicModelIds.js); the gateway accepts both forms.
-        models = withPublicModelIds(await readPublicCatalog({ cfg }));
+        models = withPublicModelIds(await readPublicCatalog({ cfg })).map(catalogOutput);
     } catch (err) {
         console.error('[api/catalog] select failed:', err);
         return NextResponse.json({ error: 'internal' }, { status: 502 });

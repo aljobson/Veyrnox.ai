@@ -62,7 +62,7 @@ function connectButton(html, network) {
 
 test('Publish does not show a guessed account allowance while access is loading', () => {
     const source = read('app/veyrnox/app/publish/page.js');
-    assert.match(source, /const \[accountLimit, setAccountLimit\] = useState\(null\);/);
+    assert.match(source, /const \[reportedLimit, setAccountLimit\] = useState\(null\);/);
     assert.match(source, /if \(accounts === null\) return[\s\S]*Loading connected accounts and plan/);
     assert.ok(
         source.indexOf('if (accounts === null) return') < source.indexOf("t(canManageAccounts ? 'app.publish.connect.yourPlan'"),
@@ -119,6 +119,12 @@ test('Publish allows connecting a sixth account and additional X accounts while 
     assert.equal(connectButton(html, 'youtube')?.text, 'Connect');
     assert.ok(html.includes('@VeyrnoxAI') && html.includes('@VeyrnoxWallet'));
     assert.equal((html.match(/>Disconnect</g) || []).length, 5);
+
+    const legacy = renderPublishControls({ messages, accounts: fiveAccounts, accountLimit: 5, planTier: 'publish' });
+    assert.equal(connectButton(legacy, 'twitter')?.text, 'Connect another');
+    assert.equal(connectButton(legacy, 'twitter')?.disabled, false);
+    assert.equal(connectButton(legacy, 'youtube')?.disabled, false);
+    assert.doesNotMatch(legacy, /limit reached|up to 5/i);
 
     const expiredXOnly = renderPublishControls({
         messages,

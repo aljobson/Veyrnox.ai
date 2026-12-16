@@ -58,7 +58,7 @@ test('malformed, incomplete and unknown grouped Publish controls fail closed', (
     assert.equal(publishRuntimeFeatureEnabled('UNKNOWN', grouped('true', 'true')), false);
 });
 
-test('production and staging expose the paid Publish suite while native video stays closed', () => {
+test('production and staging expose the paid Publish suite with TikTok video only', () => {
     const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
     const advanced = ['PUBLISH_INBOX_ENABLED', 'PUBLISH_SMARTLINKS_ENABLED', 'PUBLISH_CONTENT_PRESETS_ENABLED',
         'PUBLISH_QUEUES_ENABLED', 'PUBLISH_APPROVALS_ENABLED', 'PUBLISH_TEAMS_ENABLED',
@@ -69,6 +69,7 @@ test('production and staging expose the paid Publish suite while native video st
     for (const vars of [config.vars, config.env.staging.vars]) {
         assert.equal(publishRuntimeFeatureEnabled('PUBLISH_PLANS_ENABLED', vars), true);
         assert.equal(publishRuntimeFeatureEnabled('PUBLISH_VIDEO_DESTINATIONS_ENABLED', vars), false);
+        assert.equal(publishRuntimeFeatureEnabled('PUBLISH_TIKTOK_VIDEO_ENABLED', vars), true);
         assert.equal(freeSocialAccountLimit(vars), 1);
         assert.equal(socialAccountLimitForTier('free', vars), 1);
         assert.equal(socialAccountLimitForTier('publish', vars), 5);

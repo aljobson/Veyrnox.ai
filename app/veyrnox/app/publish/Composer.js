@@ -17,7 +17,10 @@ import { createSocialApproval, createSocialPost, listSocialPosts, newIdempotency
 import { ContentPresets, MediaPicker } from './ComposerPickers.js';
 import { usePublishBrandKit } from './usePublishBrandKit.js';
 import { brandHashtagAction } from '../../../../lib/social/brandHashtags.js';
-import { assertSocialBrandSnapshot } from '../../../lib/socialBrandSelection.js';
+import { ConfirmDialog } from '../../_components/ConfirmDialog';
+import { cancelCandidate, pendingSchedule } from '../../../lib/publishCancellation.js';
+import { calendarClient, classifyCalendarWriteError } from '../../../lib/calendarClient.js';
+import { getSocialBrandSnapshot, onSocialBrandChange, assertSocialBrandSnapshot } from '../../../lib/socialBrandSelection.js';
 import { confirmSocialQueueSlot, listSocialQueues, reserveSocialQueueSlot } from '../../../lib/socialQueuesClient.js';
 import { futureLocalSchedule, localInput, minimumFutureLocalInput } from '../../../../lib/social/calendar.js';
 import { blocksImplicitSubmit } from '../../../../lib/publishFormKeys.js';
@@ -455,21 +458,70 @@ export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }
     const [posts, setPosts] = useState(null);
     const [query, setQuery] = useState('');
     const [calendarOpen, setCalendarOpen] = useState(false);
+    const [cancel, setCancel] = useState(null);
+    const [notice, setNotice] = useState('');
+    const [checking, setChecking] = useState(false);
+    const scope = useRef(null);
+    const busy = useRef(false);
     const [loadError, setLoadError] = useState('');
 
     const load = useCallback(async () => {
-        setLoadError('');
+        scope.current?.client.retire();
+        const snapshot = getSocialBrandSnapshot();
+        const view = { client: calendarClient(snapshot, () => setLoadError(t('app.publish.calendar.accessChanged'))) };
+        scope.current = view;
+        setLoadError(''); setCancel(null); setPosts(null); setChecking(false); busy.current = false;
         try {
-            const res = await listSocialPosts({ limit: 50 });
+            const res = await listSocialPosts({ limit: 50, brandSnapshot: snapshot });
+            if (scope.current !== view || !view.client.current()) return;
+            if (!res?.brand_id || (snapshot.brandId && snapshot.brandId !== res.brand_id)) throw new Error('brand_changed');
+            view.brand = res.brand_id;
+            view.role = res.brandRole;
             setPosts(res.posts || []);
             setCalendarOpen(res.calendarEnabled === true);
         } catch {
-            setLoadError(t("app.publish.composer.postsLoad"));
+            if (scope.current === view) setLoadError(t("app.publish.composer.postsLoad"));
         }
     }, [t]);
-    useEffect(() => { load(); }, [load, refreshToken]);
+    useEffect(() => {
+        let active = true;
+        const stop = onSocialBrandChange(() => { setNotice(''); load(); });
+        queueMicrotask(() => { if (active) load(); });
+        return () => { active = false; stop(); scope.current?.client.retire(); scope.current = null; };
+    }, [load, refreshToken]);
 
-    if (loadError) return <p role="alert" className="text-sm text-vx-danger">{loadError}</p>;
+    // The history row lacks updated_at and claim state. Obtain a fresh, scoped
+    // Calendar row before offering confirmation. Only v2 can authorize a write.
+    async function prepareCancel(post) {
+        const view = scope.current;
+        if (!view?.client.current() || busy.current) return;
+        const valid = () => scope.current === view && view.client.current();
+        busy.current = true; setChecking(true); setNotice('');
+        try {
+            const row = await cancelCandidate(view, post, valid);
+            setCancel({ view, row });
+        } catch {
+            if (valid()) setNotice(t('app.publish.calendar.cancelFailed'));
+        } finally {
+            if (valid()) { busy.current = false; setChecking(false); }
+        }
+    }
+    async function confirmCancel() {
+        const { view, row } = cancel;
+        const valid = () => scope.current === view && view.client.current();
+        if (busy.current || !valid()) return;
+        busy.current = true; setChecking(true); setCancel(null);
+        try {
+            await view.client.write(row, 'cancel', undefined, valid);
+            if (valid()) { setNotice(t('app.publish.calendar.canceled')); await load(); }
+        } catch (error) {
+            if (valid()) setLoadError(classifyCalendarWriteError(error) === 'uncertain'
+                ? t('app.publish.calendar.uncertainOutcome') : t('app.publish.calendar.cancelFailed'));
+        }
+    }
+
+    if (loadError) return <div><p role="alert" className="text-sm text-vx-danger">{loadError}</p>
+        <button type="button" className={button} onClick={load}>{t('app.publish.developer.refresh')}</button></div>;
     if (posts === null) return <p className="text-sm text-vx-fg-muted">{t("cinema.titlePage.loading")}</p>;
 
     const visible = posts.filter((post) => !query || `${post.global_text || ''} ${(post.targets || []).map((target) => networkLabel(target.network)).join(' ')}`.toLowerCase().includes(query.toLowerCase()));
@@ -479,6 +531,11 @@ export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }
             {calendarOpen && scheduleEnabled && <Link href="/app/publish/calendar" className="text-sm text-vx-accent underline">{t("app.publish.composer.openCalendar")}</Link>}
             {scheduleEnabled && posts.length > 0 && <label className="ms-auto text-sm"><span className="sr-only">{t("app.publish.composer.searchPosts")}</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("app.publish.composer.searchPosts")} className="rounded-full border border-vx-border bg-transparent px-4 py-2 text-sm" /></label>}
         </div>
+        {notice && <p role="status">{notice}</p>}
+        {cancel && <ConfirmDialog tone="danger" title={t('app.publish.calendar.cancelQuestion')}
+            body={`${cancel.row.global_text || t('app.publish.calendar.mediaPost')} · ${new Date(cancel.row.scheduled_at).toLocaleString(localeTag(locale))}. ${t('app.publish.calendar.cancelHelp')}`}
+            confirmLabel={t('app.publish.calendar.cancelPost')} cancelLabel={t('app.publish.calendar.keepScheduled')}
+            onConfirm={confirmCancel} onCancel={() => setCancel(null)} />}
         {posts.length === 0 && <p className="text-sm text-vx-fg-muted">{t("app.publish.composer.postsEmpty")}</p>}
         {posts.length > 0 && visible.length === 0 && <p className="text-sm text-vx-fg-muted">{t("app.publish.composer.noMatches")}</p>}
         <ul className="space-y-3">
@@ -488,6 +545,8 @@ export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }
                         <span className="text-xs font-bold text-vx-fg-muted">
                             {tOr(t, `app.publish.composer.status.${p.status}`, p.status)} · {new Date(p.scheduled_at).toLocaleString(localeTag(locale))}
                         </span>
+                        {calendarOpen && scheduleEnabled && onReuse && pendingSchedule(p) &&
+                            <button type="button" className={button} disabled={checking} onClick={() => prepareCancel(p)}>{t('app.publish.calendar.cancelPost')}</button>}
                         {scheduleEnabled && onReuse && (p.media || []).length > 0 && <button type="button" className={button} onClick={() => onReuse?.(p)}>{t("app.publish.composer.reuse")}</button>}
                     </div>
                     <div className="flex gap-3">

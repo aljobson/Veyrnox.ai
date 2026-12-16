@@ -267,3 +267,30 @@ test('cancel and restore map safe conflicts without leaking database details',as
     }
     stub({cancel_social_post_v2:new Error('private')});assert.deepEqual(await (await updatePost(req('',{action:'cancel',expectedUpdatedAt:updatedAt}),ctx)).json(),{error:'internal'});
 });
+
+test('closed calendar function only projects owner history and never returns write authority',async()=>{
+    const denied=()=>Response.json({code:'42501',message:'permission denied for function list_social_calendar_v2'},{status:403});
+    const post={id,scheduled_at:updatedAt,status:'scheduled',targets:[{network:'tiktok'}],can_cancel:true,updated_at:updatedAt};
+    stub({list_social_calendar_v2:denied(),list_social_posts:{ok:true,posts:[post,{...post,id:otherBrand,scheduled_at:'2026-11-01T00:00:00Z'}]}});
+    const response=await GET(req(valid+'&network=tiktok'));
+    assert.equal(response.status,200);
+    const data=await response.json();
+    assert.equal(data.readOnly,true);
+    assert.deepEqual(data.posts.map(row=>[row.id,row.can_cancel,row.updated_at]),[[id,false,undefined]]);
+    assert.equal(calls.at(-1).args.p_brand_id,id);
+    assert.equal(calls.at(-1).args.p_auth_id,auth);
+    const previous=process.env.PUBLISH_TEAMS_ENABLED;
+    try {
+        process.env.PUBLISH_TEAMS_ENABLED='true';
+        stub({list_social_calendar_v2:denied()});
+        await GET(req(valid,undefined,auth,{'x-publish-brand-id':id}));
+        assert.ok(calls.some(call=>call.name==='get_social_brand_access'));
+    } finally {
+        if(previous===undefined) delete process.env.PUBLISH_TEAMS_ENABLED;
+        else process.env.PUBLISH_TEAMS_ENABLED=previous;
+    }
+    assert.equal(calls.some(call=>call.name==='list_social_posts'),false);
+    stub({list_social_calendar_v2:Response.json({code:'42501',message:'permission denied for table posts'},{status:403})});
+    assert.notEqual((await GET(req(valid))).status,200);
+    assert.equal(calls.some(call=>call.name==='list_social_posts'),false);
+});

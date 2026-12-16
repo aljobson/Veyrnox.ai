@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MODELS, kindOf } from './tokens.js';
 import { fallbackCapabilitiesFor } from '../../../lib/fallbackModelCapabilities.js';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
+import { pricedDuration } from '../../../lib/veoLiteDuration.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 
 // Normalised shape shared by every consumer:
@@ -46,7 +47,7 @@ export function fromApi(models) {
     // An older Worker that predates `durations` omits it; 5s only is the
     // safe read, and it is what the gateway accepts everywhere.
     declaredDuration: Boolean(m.durations?.length),
-    durations: Array.isArray(m.durations) && m.durations.length ? m.durations : FALLBACK_DURATIONS,
+    durations: Array.isArray(m.durations) && m.durations.length ? m.durations.map(seconds => pricedDuration(internalModelId(m.id), seconds)) : FALLBACK_DURATIONS,
     // Reference slots from the capability registry, e.g. { image: { required } }.
     media: (m.capabilities && m.capabilities.media) || {},
     outputStems: m.capabilities?.outputStems || null,

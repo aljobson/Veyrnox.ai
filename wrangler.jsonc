@@ -255,16 +255,16 @@
     // ADR-0108 STORE_BILLING_ENABLED is deliberately NOT set here: production vars are at the
     // 77 cap (tests/workerBindingBudget.test.mjs) and an unset flag is off. Turning it on needs
     // migration 0344 applied, the REVENUECAT_WEBHOOK_SECRET secret, and one var swapped out.
-    // Publish Plan enforces five paid accounts; Free keeps one account.
+    // Unlimited connections require the ownership-preserving writer in migration 0695.
     // Grouped to stay within Cloudflare's 128 text-binding limit. Migration 0293
     // and the Stripe checkout are live; qualify native video separately.
     // Migrations through 0323 are applied before this rollout. Paid Publish
-    // accounts receive the management suite; native video stays separately
-    // gated until each provider's production review is complete.
+    // accounts receive the management suite. TikTok inbox video needs a
+    // signed media proxy and provider approval. Meta video remains off.
     // PUBLISH_CAROUSEL_ENABLED "false" was removed here to free this binding (absent is off, lib/social/postCapabilities.js).
     // ADR-0337: still-image templates on (owner, 2026-11-13); remove the line to turn them off.
     "IMAGE_TEMPLATES_ENABLED": "true",
-    "PUBLISH_RUNTIME_FLAGS": "{\"multiAccount\":\"true\",\"plans\":\"true\",\"videoDestinations\":\"false\",\"inbox\":\"true\",\"inboxWorkflows\":\"true\",\"smartlinks\":\"true\",\"contentPresets\":\"true\",\"queues\":\"true\",\"approvals\":\"true\",\"teams\":\"true\",\"variants\":\"true\",\"reports\":\"true\",\"scheduledReports\":\"true\",\"reportExports\":\"true\",\"reportDelivery\":\"true\",\"customerApi\":\"true\",\"customerWebhooks\":\"true\",\"ads\":\"true\",\"commerce\":\"true\",\"rssAutolists\":\"true\",\"automation\":\"true\",\"facebook\":\"true\"}",
+    "PUBLISH_RUNTIME_FLAGS": "{\"multiAccount\":\"true\",\"plans\":\"true\",\"videoDestinations\":\"false\",\"tiktokVideo\":\"true\",\"inbox\":\"true\",\"inboxWorkflows\":\"true\",\"smartlinks\":\"true\",\"contentPresets\":\"true\",\"queues\":\"true\",\"approvals\":\"true\",\"teams\":\"true\",\"variants\":\"true\",\"reports\":\"true\",\"scheduledReports\":\"true\",\"reportExports\":\"true\",\"reportDelivery\":\"true\",\"customerApi\":\"true\",\"customerWebhooks\":\"true\",\"ads\":\"true\",\"commerce\":\"true\",\"rssAutolists\":\"true\",\"automation\":\"true\",\"facebook\":\"true\"}",
     // Preserve the private pilot secret and default YouTube uploads to Private.
     "PUBLISH_YOUTUBE_VISIBILITY_ENABLED": "true",
 
@@ -438,7 +438,7 @@
         // management surfaces are enabled here for acceptance before any
         // production rollout; native video destinations remain separately gated.
         "PUBLISH_CAROUSEL_ENABLED": "false",
-        "PUBLISH_RUNTIME_FLAGS": "{\"multiAccount\":\"true\",\"plans\":\"true\",\"videoDestinations\":\"false\",\"inbox\":\"true\",\"inboxWorkflows\":\"true\",\"smartlinks\":\"true\",\"contentPresets\":\"true\",\"queues\":\"true\",\"approvals\":\"true\",\"teams\":\"true\",\"variants\":\"true\",\"reports\":\"true\",\"scheduledReports\":\"true\",\"reportExports\":\"true\",\"reportDelivery\":\"true\",\"customerApi\":\"true\",\"customerWebhooks\":\"true\",\"ads\":\"true\",\"commerce\":\"true\",\"rssAutolists\":\"true\",\"automation\":\"true\"}",
+        "PUBLISH_RUNTIME_FLAGS": "{\"multiAccount\":\"true\",\"plans\":\"true\",\"videoDestinations\":\"false\",\"tiktokVideo\":\"true\",\"inbox\":\"true\",\"inboxWorkflows\":\"true\",\"smartlinks\":\"true\",\"contentPresets\":\"true\",\"queues\":\"true\",\"approvals\":\"true\",\"teams\":\"true\",\"variants\":\"true\",\"reports\":\"true\",\"scheduledReports\":\"true\",\"reportExports\":\"true\",\"reportDelivery\":\"true\",\"customerApi\":\"true\",\"customerWebhooks\":\"true\",\"ads\":\"true\",\"commerce\":\"true\",\"rssAutolists\":\"true\",\"automation\":\"true\"}",
         "REPORT_EMAIL_FROM": "Veyrnox Reports <support@veyrnox.ai>",
         "REPORT_EMAIL_REPLY_TO": "support@veyrnox.ai",
         "PUBLISH_TESTER_AUTH_IDS": "",

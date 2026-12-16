@@ -9,14 +9,14 @@ const auth = '11111111-1111-4111-8111-111111111111', brand = '22222222-2222-4222
 const body = { publishNow: true, globalText: 'Original render', idempotencyKey: 'editor-video-choice', accountIds: [account], media: [{ mediaType: 'video', uploadId: upload }] };
 const request = (data = body, actor = auth) => new Request('https://veyrnox.test/api/v1/social/posts', { method: 'POST', headers: { 'x-veyrnox-auth-id': actor, 'content-type': 'application/json' }, body: JSON.stringify(data) });
 let calls, network, selected, result;
-function stub() {
+function stub(expectedMedia = [{ media_type: 'video', upload_id: upload }]) {
     calls = []; selected = account; result = { ok: true, post_id: 'saved-post', target_count: 1 };
     globalThis.fetch = async (url, init) => {
         assert.equal(new URL(url).hostname, 'db.test', 'API preparation never sends to a provider'); const name = new URL(url).pathname.split('/').pop(), args = JSON.parse(init.body); calls.push({ name, args });
         if (name.startsWith('consume_')) return Response.json({ ok: true });
         if (name === 'get_or_create_default_social_brand') { assert.equal(args.p_auth_id, auth); return Response.json({ ok: true, brand_id: brand }); }
         if (name === 'list_social_accounts') return Response.json({ ok: true, accounts: [{ id: selected, network, status: 'active' }] });
-        if (name === 'create_social_post') { assert.equal(args.p_auth_id, auth); assert.equal(args.p_brand_id, brand); assert.deepEqual(args.p_account_ids, [account]); assert.deepEqual(args.p_media, [{ media_type: 'video', upload_id: upload }]); return Response.json(result); }
+        if (name === 'create_social_post') { assert.equal(args.p_auth_id, auth); assert.equal(args.p_brand_id, brand); assert.deepEqual(args.p_account_ids, [account]); assert.deepEqual(args.p_media, expectedMedia); return Response.json(result); }
         throw Error('unexpected RPC');
     };
 }
@@ -54,4 +54,20 @@ test('missing proxy setup hides video capabilities and rejects preparation befor
     for (const value of ['', ' ']) { process.env.SOCIAL_MEDIA_PROXY_SECRET = value; stub(); assert.equal((await POST(request())).status, 400); assert.equal(calls.some(c => c.name === 'create_social_post'), false);
         stub(); const data = await (await GET(new Request('https://veyrnox.test/api/v1/social/accounts', { headers: { 'x-veyrnox-auth-id': auth } }))).json(); assert.deepEqual(data.accounts[0].supportedMedia, ['image']); assert.deepEqual(data.networks.find(n => n.key === network).media, ['image']); assert.ok(!JSON.stringify(data).includes('test-proxy')); }
     process.env.SOCIAL_MEDIA_PROXY_SECRET = 'test-proxy';
+});
+
+test('isolated TikTok video rollout honors emergency stop and leaves Meta off',async()=>{
+    delete process.env.PUBLISH_VIDEO_DESTINATIONS_ENABLED;
+    process.env.PUBLISH_RUNTIME_FLAGS=JSON.stringify({videoDestinations:'false',tiktokVideo:'true'});
+    for(network of ['tiktok','facebook','instagram']){
+        stub();
+        assert.equal((await POST(request())).status,network==='tiktok'?201:400);
+    }
+    network='tiktok';
+    stub([{media_type:'video',job_id:upload}]);
+    assert.equal((await POST(request({...body,media:[{mediaType:'video',jobId:upload}]}))).status,201);
+    stub();
+    process.env.PUBLISH_VIDEO_DESTINATIONS_ENABLED='false';
+    assert.equal((await POST(request())).status,400);
+    assert.equal(calls.some(call=>call.name==='create_social_post'),false);
 });
