@@ -7,7 +7,7 @@ export default {
   "wins.streak": "Check-in day streak",
   "wins.next": "Next: {milestone} · {progress} of {target}",
   "wins.what": "What you got",
-  "wins.video": "Video made",
+  "wins.video": "Video created",
   "wins.credits": "Credits used on creations, after refunds",
   "wins.views": "Views",
   "wins.reported": "reported by {networks}",

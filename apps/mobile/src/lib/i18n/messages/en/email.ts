@@ -9,7 +9,7 @@ export default {
   "email.resendEmailTo": "Resend email to {email}",
     'email.kicker': 'ONE STEP FROM CREATING',
     'email.signInTitle': 'Welcome back.',
-    'email.signUpTitle': 'Make your account.',
+    'email.signUpTitle': 'Create your account.',
     'email.signInBody': 'Sign in and pick up where your ideas left off.',
     'email.signUpBody': 'Create an account, then start with your photo, video, reference or idea.',
     'email.emailPlaceholder': 'you@example.com',

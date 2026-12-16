@@ -86,10 +86,10 @@ describe('where the welcome shows', () => {
         const copy = read('lib', 'i18n', 'messages', 'en', 'welcome.ts');
         const explore = read('lib', 'i18n', 'messages', 'en', 'explore.ts');
         const edit = read('lib', 'i18n', 'messages', 'en', 'edit.ts');
-        expect(copy).toContain('Make images and video in Create. Songs start in Music, with speech and sound in Audio.');
+        expect(copy).toContain('Create images and video in the Create tab. Songs start in Music, with speech and sound in Audio.');
         expect(copy).not.toContain('Make images, video and audio from a few words.');
         expect(explore).toContain('Images, video, music, speech, sound and instruments.');
-        expect(edit).toContain('No sounds yet. Make one in Audio first.');
+        expect(edit).toContain('No sounds yet. Create one in Audio first.');
         expect(edit).not.toContain('Make audio in Create first.');
         const catalogs = ['ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']
             .map(locale => read('lib', 'i18n', 'messages', 'app', `${locale}.ts`));

@@ -8,7 +8,7 @@ export default {
     "musicRemix.selectedSong": "Selected: {title}",
     "musicRemix.loadingSongs": "Loading your other songs…",
     "musicRemix.loadSongsError": "Your other songs could not be loaded. Try again from the song page.",
-    "musicRemix.noOtherSongs": "You need another owned song with a current WAV master before you can make a mashup.",
+    "musicRemix.noOtherSongs": "You need another owned song with a current WAV master before you can create a mashup.",
     "musicRemix.prompt": "Musical direction",
     "musicRemix.promptRequired": "Enter a musical direction of up to 500 characters.",
     "musicRemix.promptPolicy": "Change the musical direction before trying again.",

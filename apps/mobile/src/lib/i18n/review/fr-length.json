@@ -865,9 +865,9 @@
   },
   {
     "id": "autolists.deleteBody",
-    "english": "The autolist stops. Posts already made from it stay.",
+    "english": "The autolist stops. Posts already created from it stay.",
     "translation": "La liste automatique s’arrête. Les publications déjà créées à partir de celle-ci sont conservées.",
-    "ratio": 1.87
+    "ratio": 1.76
   },
   {
     "id": "autolists.edit",
@@ -910,12 +910,6 @@
     "english": "New autolist",
     "translation": "Nouvelle liste automatique",
     "ratio": 2.17
-  },
-  {
-    "id": "autolists.noQueues",
-    "english": "Make a queue first.",
-    "translation": "Créez d’abord une file d’attente.",
-    "ratio": 1.74
   },
   {
     "id": "autolists.none",
@@ -2538,12 +2532,6 @@
     "ratio": 1.95
   },
   {
-    "id": "explore.promptPlaceholder",
-    "english": "Describe what to make",
-    "translation": "Décrivez ce que vous souhaitez créer",
-    "ratio": 1.71
-  },
-  {
     "id": "explore.search",
     "english": "Search templates",
     "translation": "Rechercher des modèles prédéfinis",
@@ -3184,12 +3172,6 @@
     "english": "Save passport",
     "translation": "Enregistrer le passeport",
     "ratio": 1.85
-  },
-  {
-    "id": "oddlings.handoff.short",
-    "english": "Make a short",
-    "translation": "Créer un court-métrage",
-    "ratio": 1.83
   },
   {
     "id": "oddlings.puppet.pause",
@@ -3913,9 +3895,9 @@
   },
   {
     "id": "prov.title",
-    "english": "How this was made",
+    "english": "How this was created",
     "translation": "Comment cette création a été réalisée",
-    "ratio": 2.18
+    "ratio": 1.85
   },
   {
     "id": "publish.cancelpost",
@@ -4399,9 +4381,9 @@
   },
   {
     "id": "team.err.cannot",
-    "english": "You cannot make that change. Managers cannot change other managers or the owner.",
+    "english": "You cannot change that. Managers cannot change other managers or the owner.",
     "translation": "Vous ne pouvez pas effectuer cette modification. Les gestionnaires ne peuvent pas modifier les autres gestionnaires ni le propriétaire.",
-    "ratio": 1.69
+    "ratio": 1.8
   },
   {
     "id": "team.err.notOpen",
@@ -6238,12 +6220,6 @@
     "english": "Checkpoint",
     "translation": "Point de sauvegarde",
     "ratio": 1.9
-  },
-  {
-    "id": "beatPiano.unique",
-    "english": "Make unique",
-    "translation": "Créer une copie unique",
-    "ratio": 2
   },
   {
     "id": "beatPiano.snap",

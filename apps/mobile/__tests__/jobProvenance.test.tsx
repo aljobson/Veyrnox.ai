@@ -25,7 +25,7 @@ test.each(['image/png', 'video/mp4', 'audio/mpeg', 'application/zip'])('%s: show
     mockGetProvenance.mockResolvedValue(body(mime));
     mockList.mockResolvedValue([{ id: 'job1', request: { prompt: 'a red fox at dawn' } }]);
     await act(async () => root.render(<JobProvenance api={{} as any} jobId="job1" />));
-    await press('Show how this was made');
+    await press('Show how this was created');
     const s = texts();
     expect(s).toContain('Kling 3.0'); expect(s).toContain('a red fox at dawn'); expect(s).toContain('Copy prompt');
     expect(s).not.toContain(SHA); expect(s).not.toContain(mime); expect(s).toContain('Technical details');
@@ -35,7 +35,7 @@ test('technical details keep the file type, exact time and SHA-256', async () =>
     mockGetProvenance.mockResolvedValue(body('video/mp4'));
     mockList.mockResolvedValue([]);
     await act(async () => root.render(<JobProvenance api={{} as any} jobId="job1" />));
-    await press('Show how this was made');
+    await press('Show how this was created');
     expect(texts()).toContain('The prompt is not saved on this phone');
     await press('Show technical details');
     const s = texts();
@@ -46,7 +46,7 @@ test('Copy prompt copies the saved prompt', async () => {
     mockGetProvenance.mockResolvedValue(body('image/png'));
     mockList.mockResolvedValue([{ id: 'job1', request: { prompt: 'a red fox' } }]);
     await act(async () => root.render(<JobProvenance api={{} as any} jobId="job1" />));
-    await press('Show how this was made');
+    await press('Show how this was created');
     await press('Copy prompt');
     expect(copyText).toHaveBeenCalledWith('a red fox');
 });
@@ -59,7 +59,7 @@ test.each([
     mockGetProvenance.mockResolvedValue({ ...body('video/mp4'), model: { id: 'kling-3.0-i2v-kie', name } });
     mockList.mockResolvedValue([]);
     await act(async () => root.render(<JobProvenance api={{} as any} jobId="job1" />));
-    await press('Show how this was made');
+    await press('Show how this was created');
     await press('Show technical details');
     const s = texts();
     expect(s).toContain(shown);

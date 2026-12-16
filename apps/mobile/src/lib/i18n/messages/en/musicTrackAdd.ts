@@ -20,8 +20,8 @@ export default {
     'musicTrackAdd.uploading': 'Uploading the song',
     'musicTrackAdd.generating': 'Generating the part',
     'musicTrackAdd.ready': 'Your part is ready to play.',
-    'musicTrackAdd.failed': 'This part could not be made. Checking on your refund.',
-    'musicTrackAdd.refundPending': 'This part could not be made. Your refund is being processed. Check again for an update.',
+    'musicTrackAdd.failed': 'This part could not be created. Checking on your refund.',
+    'musicTrackAdd.refundPending': 'This part could not be created. Your refund is being processed. Check again for an update.',
     'musicTrackAdd.refunded': 'A refund has been recorded for this request.',
     'musicTrackAdd.checkAgain': 'Check again',
 } as const;

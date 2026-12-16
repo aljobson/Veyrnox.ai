@@ -47,9 +47,14 @@ test('English startup and enumeration are lazy; switching synchronously loads an
 
 test('every locale remains enumerable, loadable and merged with website precedence', () => {
     const i18n = require('../src/lib/i18n');
+    const website = require('../src/lib/i18n/messages/en').default;
+    const { PHONE_ENGLISH } = require('../src/lib/i18n/phoneEnglish');
     for (const locale of locales) {
         i18n.chooseLocale(locale);
-        expect(i18n.CATALOGS[locale]).toEqual({ ...i18n.APP_CATALOGS[locale], ...i18n.WEB_CATALOGS[locale] });
+        const merged = { ...i18n.APP_CATALOGS[locale], ...i18n.WEB_CATALOGS[locale] };
+        // English the website never translated gets the phone's wording (phoneEnglish.ts); nothing else changes.
+        const phone = Object.fromEntries(Object.entries(PHONE_ENGLISH).filter(([key]) => merged[key] === website[key]));
+        expect(i18n.CATALOGS[locale]).toEqual({ ...merged, ...phone });
         expect(i18n.t('home.chat')).toBe(i18n.CATALOGS[locale]['home.chat']);
     }
     expect(evaluated.size).toBe(20);

@@ -3,7 +3,7 @@ export default {
     'form.topicPlaceholder': 'What is the short about? A few words is enough.',
     'form.modelGone': 'That model is no longer available.',
     'form.modelLoad': 'Could not load this model.',
-    'form.modelGoneBody': 'This model is switched off for now, so it cannot make anything yet. You were not charged.',
+    'form.modelGoneBody': 'This model is switched off for now, so it cannot create anything yet. You were not charged.',
     'form.modelGoneBack': 'Back to templates',
     'form.modelGoneChoose': 'Choose another model',
     'form.modelBack': 'Back',

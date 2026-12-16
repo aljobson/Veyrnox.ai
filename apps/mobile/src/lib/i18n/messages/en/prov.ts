@@ -1,10 +1,10 @@
 // English strings for prov. Add keys here; keep their original wording and placeholders.
 export default {
-    'prov.title': 'How this was made',
-    'prov.show': 'Show how this was made',
-    'prov.hide': 'Hide how this was made',
-    'prov.model': 'Made by Veyrnox.ai with {model}',
-    'prov.when': 'Made {date}',
+    'prov.title': 'How this was created',
+    'prov.show': 'Show how this was created',
+    'prov.hide': 'Hide how this was created',
+    'prov.model': 'Created by Veyrnox.ai with {model}',
+    'prov.when': 'Created {date}',
     'prov.cost': 'Cost: {credits}',
     'prov.file': 'File: {type}, {size}',
     'prov.hash': 'SHA-256 of the stored file',

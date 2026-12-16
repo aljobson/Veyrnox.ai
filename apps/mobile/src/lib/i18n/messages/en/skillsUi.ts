@@ -21,7 +21,7 @@ export default {
   "skillsUi.blankChat": "Blank chat",
   "skillsUi.bestFor.Make": "Turning a rough idea into one generation-ready creative brief.",
   "skillsUi.bestFor.Edit": "Planning one clear change to a file you already have.",
-  "skillsUi.bestFor.Plan": "Making the model, budget or shot decisions before spending credits.",
+  "skillsUi.bestFor.Plan": "Deciding the model, budget or shots before spending credits.",
   "skillsUi.bestFor.Film": "Working through one stage of the structured Film Studio workflow.",
   "skillsUi.output.Make": "A checked Studio draft with a compatible model and prompt.",
   "skillsUi.output.Edit": "An edit-ready Studio draft plus the source file you need to choose.",

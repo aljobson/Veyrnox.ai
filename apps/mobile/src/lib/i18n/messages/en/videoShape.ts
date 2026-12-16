@@ -4,8 +4,8 @@ export default {
     "videoShape.landscape": "Landscape",
     "videoShape.square": "Square",
     "videoShape.different": "Different shape",
-    "videoShape.hint": "Making for Smart Cut: your latest video is {previous}; this video will be {chosen}.",
+    "videoShape.hint": "Creating for Smart Cut: your latest video is {previous}; this video will be {chosen}.",
     "videoShape.match": "Use {shape}",
-    "videoShape.unsupported": "This model cannot make {shape}.",
+    "videoShape.unsupported": "This model cannot create {shape}.",
     "videoShape.warning": "Requested {requested}; the finished video is {actual}.",
 } as const;
