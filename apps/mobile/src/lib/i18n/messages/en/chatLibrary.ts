@@ -9,7 +9,7 @@ export default {
     "chatLibrary.thatpersonanameisnotallowedUse": "That persona name is not allowed. Use 1 to 60 characters.",
     "chatLibrary.checktheinstructionstheycannotbeempty": "Check the instructions: they cannot be empty or longer than 4000 characters.",
     "chatLibrary.thatnameisnotallowedUse1": "That name is not allowed. Use 1 to 60 characters.",
-    "chatLibrary.youhavetoomanyfoldersDeleteone": "You have too many folders. Delete one to make another.",
+    "chatLibrary.youhavetoomanyfoldersDeleteone": "You have too many folders. Delete one to create another.",
     "chatLibrary.youalreadyhaveapersonawiththat": "You already have a persona with that name.",
     "chatLibrary.personasarenotavailableyet": "Personas are not available yet.",
     "chatLibrary.thatisnolongerthere": "That is no longer there.",

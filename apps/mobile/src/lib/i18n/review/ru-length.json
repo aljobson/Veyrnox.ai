@@ -648,12 +648,6 @@
     "ratio": 3.25
   },
   {
-    "id": "chat.skills.group.Make",
-    "english": "Make",
-    "translation": "Создать",
-    "ratio": 1.75
-  },
-  {
     "id": "chat.skills.group.Plan",
     "english": "Plan",
     "translation": "Планировать",
@@ -1758,12 +1752,6 @@
     "ratio": 2.2
   },
   {
-    "id": "oddlings.handoff.short",
-    "english": "Make a short",
-    "translation": "Создать короткое видео",
-    "ratio": 1.83
-  },
-  {
     "id": "oddlings.puppet.pause",
     "english": "Pause preview",
     "translation": "Приостановить предпросмотр",
@@ -2370,12 +2358,6 @@
     "ratio": 1.82
   },
   {
-    "id": "optionLabels1.option455",
-    "english": "Make",
-    "translation": "Создать",
-    "ratio": 1.75
-  },
-  {
     "id": "optionLabels1.option456",
     "english": "Edit",
     "translation": "Редактировать",
@@ -2824,12 +2806,6 @@
     "english": "Play {stem}",
     "translation": "Воспроизвести {stem}",
     "ratio": 1.82
-  },
-  {
-    "id": "studio.eyebrow",
-    "english": "Make and refine",
-    "translation": "Создавайте и дорабатывайте",
-    "ratio": 1.73
   },
   {
     "id": "team.title",
@@ -4087,7 +4063,7 @@
   },
   {
     "id": "beatPiano.unique",
-    "english": "Make unique",
+    "english": "Unique copy",
     "translation": "Создать отдельную копию",
     "ratio": 2.09
   },

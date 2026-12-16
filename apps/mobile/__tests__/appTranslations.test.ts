@@ -2,6 +2,7 @@ import { ACTIVE_LOCALES, APP_CATALOGS, CATALOGS, WEB_CATALOGS, LOCALE_CODES, cre
 import { LANGUAGES } from '../src/lib/language';
 import en from '../src/lib/i18n/messages/en';
 import webKeys from '../src/lib/i18n/webKeys.json';
+import { PHONE_ENGLISH } from '../src/lib/i18n/phoneEnglish';
 import { BINDING_ENGLISH_KEYS } from '../src/lib/i18n/binding';
 
 declare const require: (id: string) => any;
@@ -85,7 +86,9 @@ test.each(complete)('%s covers English app keys, exact slots, equality exception
         }
     }
     for (const key of required) expect(tr.t(key)).toBe(own[key]);
-    for (const [key, value] of Object.entries(WEB_CATALOGS[locale]!)) expect(CATALOGS[locale]![key]).toBe(value);
+    // Website text wins, except English the website never translated: that gets the phone's wording (phoneEnglish.ts).
+    const shown = (key: string, value: string) => (value === english[key] ? PHONE_ENGLISH[key] : undefined) ?? value;
+    for (const [key, value] of Object.entries(WEB_CATALOGS[locale]!)) expect(CATALOGS[locale]![key]).toBe(shown(key, value));
 });
 test.each(LOCALE_CODES)('%s binding keys always remain exact English', locale => {
     const tr = createTranslator(locale, CATALOGS);

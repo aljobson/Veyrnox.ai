@@ -9,7 +9,7 @@ export default {
     "files.openyourfilminFilmStudio": "Open your film in Film Studio",
     "files.taptoretry": "{value1} Tap to retry.",
     "files.thisisnotavailableyet": "This is not available yet.",
-    "files.nofilmmastersyetTheyaremade": "No film masters yet. They are made from a finished video in the Film Library.",
+    "files.nofilmmastersyetTheyaremade": "No film masters yet. They are created from a finished video in the Film Library.",
     "files.nosavededitorrendersyetExportone": "No saved editor renders yet. Export one from the editor on veyrnox.ai.",
     "files.share": "Share {value1}",
     "files.preparing": "Preparing…",

@@ -3,7 +3,7 @@ export default {
     "publishDepth.connect.choose": "Choose an account",
     "publishDepth.bluesky.handle": "Bluesky handle",
     "publishDepth.bluesky.password": "App password",
-    "publishDepth.bluesky.instructions": "Make an app password in Bluesky Settings → Privacy and security → App passwords.",
+    "publishDepth.bluesky.instructions": "Create an app password in Bluesky Settings → Privacy and security → App passwords.",
     "publishDepth.bluesky.badHandle": "Enter a valid Bluesky handle without @.",
     "publishDepth.bluesky.format": "Use an app password in the format xxxx-xxxx-xxxx-xxxx.",
     "publishDepth.bluesky.saveFailed": "Your Bluesky session opened, but the account could not be saved. Try connecting again.",

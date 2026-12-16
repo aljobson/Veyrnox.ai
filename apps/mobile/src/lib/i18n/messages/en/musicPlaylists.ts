@@ -19,7 +19,7 @@ export default {
     "musicPlaylists.scanStale": "The playlist changed or the scan was incomplete. Check unavailable songs again.",
     "musicPlaylists.saved": "Playlist saved.",
     "musicPlaylists.noneUnavailable": "No unavailable songs found.",
-    "musicPlaylists.pending": "The result is uncertain. Retry the same request before making another edit.",
+    "musicPlaylists.pending": "The result is uncertain. Retry the same request before trying another edit.",
     "musicPlaylists.signIn": "Sign in again to continue.",
     "musicPlaylists.denied": "This account cannot edit playlists. Return to Music or try again later.",
     "musicPlaylists.error": "Could not update playlists. Please retry.",

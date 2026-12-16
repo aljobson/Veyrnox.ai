@@ -16,9 +16,17 @@ describe('the tasks match the web /tools page', () => {
     const theirs = [...body.matchAll(/key: '([^']+)', label: '((?:[^'\\]|\\.)*)', blurb: '((?:[^'\\]|\\.)*)', ids: \[([^\]]*)\]/g)].map((m) => ({
         key: m[1], label: m[2].replace(/\\'/g, "'"), blurb: m[3].replace(/\\'/g, "'"), ids: [...(m[4] as string).matchAll(/'([^']+)'/g)].map((x) => x[1]),
     }));
+    // Owner rule for the phone (MOB-CREATE-COPY-02): app text says "Create", never "Make". These blurbs keep the
+    // website's meaning in other words; every other label and blurb is still the website's own.
+    const PHONE_WORDING: Record<string, string> = {
+        'Make an image larger and sharper.': 'Enlarge and sharpen an image.',
+        'Make a short clip larger and sharper.': 'Enlarge and sharpen a short clip.',
+    };
     test('same tasks, labels, blurbs, models and order', () => {
         expect(theirs.length).toBe(7);
-        expect(TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, ids: t.ids.filter((id) => !PHONE_ONLY.includes(id)) }))).toEqual(theirs);
+        expect(theirs.filter((task) => task.blurb in PHONE_WORDING)).toHaveLength(Object.keys(PHONE_WORDING).length);
+        expect(TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, ids: t.ids.filter((id) => !PHONE_ONLY.includes(id)) })))
+            .toEqual(theirs.map((task) => ({ ...task, blurb: PHONE_WORDING[task.blurb] ?? task.blurb })));
     });
     test('no phone-only models and no Face filters task', () => {
         expect(PHONE_ONLY).toEqual([]);

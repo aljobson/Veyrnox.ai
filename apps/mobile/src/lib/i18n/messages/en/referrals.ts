@@ -1,5 +1,5 @@
 export default {
-    "referrals.makeAIimagesvideoandaudiowith": "Make AI images, video and audio with me on Veyrnox.ai: {value1}",
+    "referrals.makeAIimagesvideoandaudiowith": "Create AI images, video and audio with me on Veyrnox.ai: {value1}",
     "referrals.doneYourfriendearnsCreditswhenyou": "Done. Your friend earns Credits when you buy your first Credit Pack.",
     "referrals.referafriend": "Refer a friend",
     "referrals.couldnotloadthisCheckyourconnection": "Could not load this. Check your connection.",

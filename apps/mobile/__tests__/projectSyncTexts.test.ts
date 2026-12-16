@@ -11,6 +11,6 @@ test.each(all)('%s: the two sync texts speak about the Veyrnox.ai account, not a
     }
 });
 test('the sentence about this page is complete in English and Portuguese', () => {
-    expect(en['projectCloud.disabled']).toMatch(/Changes you make on this page are saved to it\.$/);
+    expect(en['projectCloud.disabled']).toMatch(/Your changes on this page are saved to it\.$/);
     expect((APP_CATALOGS as Record<string, Record<string, string>>).pt['projectCloud.disabled']).toMatch(/As alterações feitas nesta página são salvas nela normalmente\.$/);
 });

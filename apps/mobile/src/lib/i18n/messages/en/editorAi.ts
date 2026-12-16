@@ -1,5 +1,5 @@
 export default {
-    "editorAi.body": "Make a video, image or sound. When it is ready it is added to this timeline at the playhead.",
+    "editorAi.body": "Create a video, image or sound. When it is ready it is added to this timeline at the playhead.",
     "editorAi.note": "When it is ready it goes on this project's timeline at {time}.",
     "editorAi.added": "{name} was added to the timeline.",
     "editorAi.notAdded": "Ready, but it could not be added here.",

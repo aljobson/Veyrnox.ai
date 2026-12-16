@@ -1,6 +1,6 @@
 export default {
     "appeals.contentdecisions": "Content decisions",
-    "appeals.decisionswehavemadeaboutcontenton": "Decisions we have made about content on your account under the Acceptable Use Policy. If you think one is wrong, appeal it. A person reviews every appeal and you will hear back by email. A removal that is reversed stops counting against your account; deleted files cannot be restored.",
+    "appeals.decisionswehavemadeaboutcontenton": "Decisions we have taken about content on your account under the Acceptable Use Policy. If you think one is wrong, appeal it. A person reviews every appeal and you will hear back by email. A removal that is reversed stops counting against your account; deleted files cannot be restored.",
     "appeals.youraccountrecordisunavailablerightnow": "Your account record is unavailable right now.",
     "appeals.tryagain": "Try again",
     "appeals.generatingispausedonyouraccountuntil": "Generating is paused on your account until {value1}. Your library, downloads and credits are unaffected.",

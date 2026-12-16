@@ -34,7 +34,7 @@ export default {
     "editorSimple.close": "Close",
     "editorSimple.smartCut": "Smart Cut",
     "editorSimple.smartCutHint": "Pick takes and get a tight cut",
-    "editorSimple.makeClip": "Make a clip with AI",
+    "editorSimple.makeClip": "Create a clip with AI",
     "editorSimple.makeClipHint": "Add the result at the playhead",
     "editorSimple.makeAudio": "Voice or music with AI",
     "editorSimple.makeAudioHint": "Add the result at the playhead",

@@ -1,7 +1,7 @@
 // English strings for the Audio hub (mirrors lib/i18n/messages/app/en/audio-hub.mjs on the web).
 export default {
     'audioHub.title': 'Audio',
-    'audioHub.intro': 'Make music, turn scripts into voices, write conversations, and edit your tracks.',
+    'audioHub.intro': 'Create music, turn scripts into voices, write conversations, and edit your tracks.',
     'audioHub.music.title': 'Music',
     'audioHub.music.blurb': 'Songs and instrumentals from a prompt.',
     'audioHub.speech.title': 'Text to speech',
@@ -23,5 +23,5 @@ export default {
     'audioHub.talkingPhoto.title': 'Talking photo',
     'audioHub.talkingPhoto.blurb': 'Animate a portrait with your speech.',
     'audioHub.singingPhoto.title': 'Singing photo',
-    'audioHub.singingPhoto.blurb': 'Make a portrait sing your vocal track.',
+    'audioHub.singingPhoto.blurb': 'Have a portrait sing your vocal track.',
 } as const;

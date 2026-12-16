@@ -348,7 +348,7 @@ export default {
     'app.music.video.mode.sing': 'Sing',
     'app.music.video.mode.scenery': 'Scenery',
     'app.music.video.ideas.title': 'Ideas',
-    'app.music.video.ideas.help': 'Apply a starting direction, then make it yours. Ideas do not spend Credits.',
+    'app.music.video.ideas.help': 'Apply a starting direction, then personalise it. Ideas do not spend Credits.',
     'app.music.video.idea.after-hours': 'After-hours city',
     'app.music.video.idea.studio-memory': 'Performance + memory',
     'app.music.video.idea.one-take': 'One-take performance',

@@ -11,7 +11,7 @@ export default {
     'menu.inspire': 'Inspire',
     'menu.chat': 'LLM Chat',
     'menu.videoAgent': 'Video agent',
-    'menu.videoAgentHint': 'Describe a video, we make it',
+    'menu.videoAgentHint': 'Describe a video, we create it',
     'menu.filmHint': 'Plan and direct a multi-shot film',
     'menu.create': 'Create',
     'menu.audio': 'Audio',

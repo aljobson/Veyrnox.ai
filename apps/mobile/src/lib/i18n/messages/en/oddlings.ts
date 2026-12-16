@@ -18,7 +18,7 @@ export default {
     'oddlings.sheet.premise': 'Premise',
     'oddlings.sheet.canon': 'Canon',
     'oddlings.sheet.notFound': 'That character is not in the cast.',
-    'oddlings.figure.label': 'Preview figure of your character. A rough stand-in; the picture is made from your choices.',
+    'oddlings.figure.label': 'Preview figure of your character. A rough stand-in; the picture is created from your choices.',
     'oddlings.build.title': 'Build an Oddling',
     'oddlings.build.intro': 'Pick traits and watch the figure change. Free: nothing here costs credits.',
     'oddlings.build.entry': 'Build your own',
@@ -60,10 +60,10 @@ export default {
     'oddlings.sheet.preview': 'The moving preview is a short loop drawn on your phone from this portrait. It has no sound and costs nothing.',
 
     // Oddlings handoff, share (parity P8, slice 3 and addendum).
-    'oddlings.handoff.title': 'Make something with this character',
+    'oddlings.handoff.title': 'Create something with this character',
     'oddlings.handoff.body': 'Opens Create with the words filled in. You see the price there and are charged only when you press Generate.',
-    'oddlings.handoff.portrait': 'Make a portrait',
-    'oddlings.handoff.short': 'Make a short',
+    'oddlings.handoff.portrait': 'Create a portrait',
+    'oddlings.handoff.short': 'Create a short',
     'oddlings.handoff.credits.one': '{count} credit',
     'oddlings.handoff.credits.other': '{count} credits',
     'oddlings.handoff.checking': 'Checking price',

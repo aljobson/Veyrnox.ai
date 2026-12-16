@@ -1,6 +1,6 @@
 export default {
     "musicGenerationActions.extend.title": "Extend this song",
-    "musicGenerationActions.cover.title": "Make a cover",
+    "musicGenerationActions.cover.title": "Create a cover",
     "musicGenerationActions.prompt": "Describe the sound you want",
     "musicGenerationActions.promptRequired": "Enter a description of up to 500 characters.",
     "musicGenerationActions.promptPolicy": "Please change this description before trying again.",
