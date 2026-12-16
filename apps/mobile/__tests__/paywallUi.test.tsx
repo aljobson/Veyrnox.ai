@@ -51,7 +51,7 @@ describe('paywall UI wiring', () => {
     test('generation checkout rechecks web entitlement and Restore requires account binding', () => {
         const provider = source('src/billing/BillingProvider.tsx');
         expect(provider).toContain('generationPurchaseReady = canPurchase && serverGenerationResolved && !generationEntitled');
-        expect(provider).toContain('generationPlanFor(productId) !== null && (generationActive || await refreshGenerationAccess(task))');
+        expect(provider).toContain("accepted.kind === 'generation' && (generationActive || await refreshGenerationAccess(task))");
         expect(provider).toContain("if (!owner || !canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready')");
     });
 

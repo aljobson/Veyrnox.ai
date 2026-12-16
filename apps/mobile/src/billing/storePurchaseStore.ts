@@ -4,10 +4,12 @@ import type { PurchaseResult } from './BillingProvider';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
-import type { RestoreVerdict } from './paidOffer';
-import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, recordPendingAttempt } from './pendingAttempts';
+import type { AcceptedOffer } from './acceptedOffer';
+import { planEntitled, type RestoreVerdict } from './paidOffer';
+import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged } from './pendingAttempts';
 
-// `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string.
+// `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string. No path
+// produces 'credited' while the server has no per-transaction fulfilment proof: a charged pack ends 'pending'.
 export type PurchaseOutcome = { kind: 'credited'; balance: number; credits: number; price: string }
     | { kind: 'subscribed' | 'restored' | 'nothingToRestore' | 'cancelled' | 'pending' | 'error' | 'sales_closed' };
 export type PurchasePhase = 'idle' | 'preparing' | 'store' | 'confirming' | 'done';
@@ -23,13 +25,26 @@ interface Dependencies {
     beginSessionTask(): SessionTask;
     api: { getBalance(): Promise<{ balance: number }> };
     billing: { canPurchase: boolean; canRestore: boolean; generationPurchaseReady: boolean;
-        purchase(pkg: PurchasesPackage, lease?: NativeLease): Promise<PurchaseResult>; restore(lease?: NativeLease): Promise<boolean | RestoreVerdict> };
+        purchase(pkg: PurchasesPackage, lease: NativeLease | undefined, accepted: AcceptedOffer): Promise<PurchaseResult>;
+        restore(lease?: NativeLease): Promise<boolean | RestoreVerdict>;
+        /** The final checks and the durable pending record before a sheet RevenueCat Paywalls opens itself. */
+        prepareStoreHandoff?(pkg: PurchasesPackage, accepted: AcceptedOffer, lease: NativeLease): Promise<HandoffResult> };
 }
+export type HandoffResult = 'ok' | 'pending' | 'cancelled';
 type GuardDependencies = Pick<Dependencies, 'beginSessionTask'> & {
     billing: Pick<Dependencies['billing'], 'canPurchase' | 'canRestore' | 'generationPurchaseReady'>;
 };
-export type PurchaseRequest = { kind: 'pack'; pkg: PurchasesPackage; expectedCredits: number }
-    | { kind: 'plan'; pkg: PurchasesPackage } | { kind: 'restore' };
+// Every purchase carries the one offer the person accepted on screen, checked again at the store handoff.
+export type PurchaseRequest = { kind: 'pack'; pkg: PurchasesPackage; expectedCredits: number; accepted: AcceptedOffer }
+    | { kind: 'plan'; pkg: PurchasesPackage; accepted: AcceptedOffer } | { kind: 'restore' };
+/** Proof that one store callback was matched to the live operation; usable once, for that operation only. */
+export interface StoreClaim { readonly token: symbol; readonly opId: number; }
+/** What a RevenueCat Paywalls callback reports: the product and transaction it names, and the SDK's customer record. */
+export interface CallbackEvidence {
+    readonly productId?: string | null;
+    readonly transactionId?: string | null;
+    readonly info?: Parameters<typeof planEntitled>[0];
+}
 export interface ExternalPurchaseOperation {
     readonly opId: number;
     readonly kind: PurchaseRequest['kind'];
@@ -37,18 +52,26 @@ export interface ExternalPurchaseOperation {
     readonly productId: string | null;
     /** Captures the pre-purchase balance for packs before RevenueCat is allowed to open StoreKit. */
     readonly ready: Promise<boolean>;
-    markStore(): boolean;
+    /**
+     * Runs the final offer, access and sales checks and durably records the attempt; true only when the store sheet may
+     * open now. Any failure settles the operation and leaves the sheet closed.
+     */
+    markStore(): Promise<boolean>;
+    /**
+     * Matches one callback to this operation before anything is written: the operation must be live, in the store phase,
+     * still holding its lease and session, and the callback must name exactly its product with proof (a plan's exact
+     * entitlement, or a pack transaction never seen before). 'ignored' (duplicate, stale or another product) must not
+     * touch this operation; 'unproven' (this product, no proof) ends it as pending. A claim is single use.
+     */
+    claim(evidence: CallbackEvidence): StoreClaim | 'unproven' | 'ignored';
     /** Who started this operation, so a callback can be fenced to the account and session it began in. */
     readonly origin: PurchaseOrigin;
-    /**
-     * `confirmed` is the caller's check of the bound account's refreshed entitlement. A plan reports
-     * success only when it is exactly `true`; a restore takes a verdict (or the legacy boolean). A pack needs the
-     * store's transaction id for exactly the product bought.
-     */
-    complete(productId?: string, confirmed?: boolean | RestoreVerdict, transactionId?: string | null): Promise<PurchaseOutcome | null>;
+    /** Finishes the operation a consumed claim proved. A restore passes its verdict. */
+    complete(claim: StoreClaim, verdict?: boolean | RestoreVerdict): Promise<PurchaseOutcome | null>;
     /** True while this operation is still the live one for its original account and session. */
     live(): boolean;
-    finish(outcome: { kind: 'cancelled' | 'pending' | 'error' | 'sales_closed' }): PurchaseOutcome | null;
+    /** `definitive` marks an error the store says charged nothing; only then (or on a cancel) is the attempt cleared. */
+    finish(outcome: { kind: 'cancelled' | 'pending' | 'error' | 'sales_closed' }, definitive?: boolean): PurchaseOutcome | null;
     abort(): void;
 }
 let serial = 0;
@@ -56,6 +79,7 @@ let current: PurchaseOperation = empty();
 let session: SessionTask | null = null;
 let cancellation: AbortController | null = null;
 let auxiliary: symbol | null = null;
+let claimed: { readonly token: symbol; readonly opId: number; readonly origin: PurchaseOrigin; readonly used: boolean } | null = null;
 // The one native store reservation (CWE-362). Taken synchronously before any await by every entry point that can open
 // a store sheet or a restore, and released only when that native work has settled. An account switch does NOT clear
 // it: a sheet opened for account A must finish before anything starts for B (or for A again).
@@ -69,7 +93,7 @@ function empty(): PurchaseOperation {
     return { opId: ++serial, owner: getCacheUser(), phase: 'idle', kind: null, productId: null, outcome: null };
 }
 function emit() { listeners.forEach(listener => listener()); }
-function reset() { cancellation?.abort(); cancellation = null; current = empty(); session = null; auxiliary = null; epoch++; emit(); }
+function reset() { cancellation?.abort(); cancellation = null; current = empty(); session = null; auxiliary = null; claimed = null; epoch++; emit(); }
 subscribeCacheUser(reset);
 export function syncPurchaseSession(task: SessionTask) {
     if (!task.current()) return;
@@ -102,6 +126,16 @@ export function releaseNative(lease: NativeLease | null | undefined) {
     if (!lease || native?.token !== lease.token) return;
     native = null;
     emit();
+}
+/**
+ * Spends a claim once: only for the operation it was issued to, while that operation is confirming in the same epoch.
+ * Returns the origin to fence the write with, or null.
+ */
+export function consumeClaim(claim: StoreClaim | null | undefined): PurchaseOrigin | null {
+    if (!claim || !claimed || claimed.token !== claim.token || claimed.opId !== claim.opId || claimed.used) return null;
+    if (current.opId !== claim.opId || current.phase !== 'confirming' || claimed.origin.epoch !== epoch) return null;
+    claimed = { ...claimed, used: true };
+    return claimed.origin;
 }
 export function abortPreparing(opId: number) {
     if (current.opId === opId && current.phase === 'preparing') reset();
@@ -165,6 +199,8 @@ function beginOperation(request: PurchaseRequest, deps: GuardDependencies, paren
     if (parent && native?.token !== parent.token) return 'busy';
     const owner = getCacheUser();
     if (parent && parent.owner !== owner) return 'busy';
+    if (request.kind !== 'restore' && (request.accepted?.productId !== request.pkg?.product?.identifier
+        || (request.kind === 'pack' && request.accepted.grant !== request.expectedCredits))) return 'unavailable';
     const generationPlan = request.kind === 'plan' && generationPlanFor(request.pkg.product.identifier) !== null;
     if (!owner || task.user !== owner || !task.current() || (request.kind === 'restore' ? !deps.billing.canRestore
         : !deps.billing.canPurchase || (generationPlan && !deps.billing.generationPurchaseReady))) return 'unavailable';
@@ -201,9 +237,8 @@ function beginOperation(request: PurchaseRequest, deps: GuardDependencies, paren
             }, before, { minimumIncrease: pack.expectedCredits, deadlineMs: Date.now() + 40_000, signal: controller.signal });
             if (!active()) return current.opId === opId ? current.outcome : null;
             if (resultBalance.changed) publishBalance(owner, resultBalance.balance);
-            return finish(resultBalance.changed
-                ? { kind: 'credited', balance: resultBalance.balance, credits: pack.expectedCredits, price: pack.pkg.product.priceString }
-                : { kind: 'pending' });
+            // The charge is proven, but no server record ties this balance to this transaction: success is held.
+            return finish({ kind: 'pending' });
         },
         finishRestore: async (verdict, balanceDeps) => {
             if (!phase('confirming')) return null;
@@ -233,7 +268,7 @@ export function startPurchase(request: PurchaseRequest, deps: Dependencies): { o
                 await core.finishRestore(restored, deps);
                 return;
             }
-            const result = await deps.billing.purchase(request.pkg, core.lease);
+            const result = await deps.billing.purchase(request.pkg, core.lease, request.accepted);
             releaseNative(core.lease); // Native work has settled; confirmation keeps the operation lock.
             if (!core.active()) return;
             if (result === 'cancelled') { core.finish({ kind: 'cancelled' }); return; }
@@ -275,26 +310,34 @@ async function within<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
  * app-owned Credits and contextual paywalls. RevenueCat still owns StoreKit; this controller
  * owns locking, identity fencing and server-side credit fulfilment confirmation.
  */
-export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Dependencies, 'api'> & GuardDependencies, parent?: NativeLease): ExternalPurchaseOperation | 'busy' | 'unavailable' {
+export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Dependencies, 'api'> & GuardDependencies
+    & { billing: Pick<Dependencies['billing'], 'prepareStoreHandoff'> }, parent?: NativeLease): ExternalPurchaseOperation | 'busy' | 'unavailable' {
     const core = beginOperation(request, deps, parent);
     if (typeof core === 'string') return core;
     let before = 0;
     let prepared = false;
+    let recorded = false;
+    let claimUsed = false;
     const productId = request.kind === 'restore' ? null : request.pkg.product.identifier;
     const settleNative = () => { if (core.ownsLease) releaseNative(core.lease); };
-    const finish = (outcome: PurchaseOutcome) => {
+    const finish = (outcome: PurchaseOutcome, definitive = false) => {
         settleNative();
-        // The store's own cancel or failure settles the attempt; 'pending' keeps it until reconciled.
-        if (productId && (outcome.kind === 'cancelled' || outcome.kind === 'error')) clearPendingAttempt(core.owner, productId);
+        // Only this operation's own recorded attempt, and only on the store's definitive "nothing was charged".
+        if (productId && recorded && (outcome.kind === 'cancelled' || (outcome.kind === 'error' && definitive))) {
+            clearPendingAttempt(core.owner, productId);
+            recorded = false;
+        }
         return core.finish(outcome);
     };
     const ready = (async () => {
         try {
             if (productId) {
-                await within(loadPendingAttempts(), EXTERNAL_PREPARE_TIMEOUT_MS);
+                const readable = await within(loadPendingAttempts(), EXTERNAL_PREPARE_TIMEOUT_MS);
                 if (!core.active()) return false;
-                // An unreconciled attempt for this account blocks a duplicate: no store sheet, the person is told to wait.
-                if (blockingAttempt(core.owner, productId)) { finish({ kind: 'pending' }); return false; }
+                // An unreadable ledger, or an unreconciled attempt for this account, blocks a duplicate: no store sheet.
+                const blocking = readable ? blockingAttempt(core.owner, productId) : 'unresolved';
+                if (blocking === 'unresolved') { finish({ kind: 'error' }); return false; }
+                if (blocking) { finish({ kind: 'pending' }); return false; }
             }
             if (request.kind === 'pack') before = (await within(deps.api.getBalance(), EXTERNAL_PREPARE_TIMEOUT_MS)).balance;
             prepared = core.active();
@@ -304,6 +347,7 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
             return false;
         }
     })();
+    const live = () => core.live() && current.opId === core.opId;
     return {
         opId: core.opId,
         kind: request.kind,
@@ -311,30 +355,69 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
         origin: core.origin,
         ready,
         live: core.live,
-        markStore: () => {
-            if (!prepared || !core.phase('store')) return false;
-            if (productId && request.kind !== 'restore') recordPendingAttempt(core.owner, productId, request.kind);
-            return true;
+        markStore: async () => {
+            if (!prepared || !live() || current.phase !== 'preparing') return false;
+            if (request.kind !== 'restore') {
+                const handoff = deps.billing.prepareStoreHandoff;
+                if (!handoff) { finish({ kind: 'error' }); return false; }
+                let result: HandoffResult;
+                try { result = await handoff(request.pkg, request.accepted, core.lease); }
+                catch (error) {
+                    finish({ kind: error instanceof Error && error.message === 'sales_closed' ? 'sales_closed' : 'error' });
+                    return false;
+                }
+                if (result !== 'ok') {
+                    if (result === 'pending') finish({ kind: 'pending' }); else { settleNative(); abortPreparing(core.opId); }
+                    return false;
+                }
+                recorded = true;
+            }
+            if (core.phase('store')) return true;
+            // The operation went stale between the record and the sheet: nothing opened, so nothing was charged.
+            if (productId && recorded) { clearPendingAttempt(core.owner, productId); recorded = false; }
+            return false;
         },
-        complete: async (completedId?: string, confirmed?: boolean | RestoreVerdict, transactionId?: string | null) => {
+        claim: (evidence: CallbackEvidence) => {
+            // A callback reaching an operation that is no longer live means its native sheet has closed: free the store
+            // it held, and write nothing.
+            if (!live()) { settleNative(); return 'ignored'; }
+            if (claimUsed || !prepared || !live() || current.phase !== 'store' || !holdsNative(core.lease)
+                || core.origin.epoch !== epoch) return 'ignored';
+            if (request.kind !== 'restore') {
+                const id = request.pkg.product.identifier;
+                if (!transactionMatches(evidence.productId, id)) return 'ignored';
+                const proven = request.kind === 'plan' ? planEntitled(evidence.info, id)
+                    : markPackCharged(core.owner, id, evidence.transactionId);
+                if (!proven) return 'unproven';
+            }
+            if (!core.phase('confirming')) return 'ignored';
+            claimUsed = true;
+            const token = Symbol('claim');
+            claimed = { token, opId: core.opId, origin: core.origin, used: false };
+            return { token, opId: core.opId };
+        },
+        complete: async (claim: StoreClaim, verdict?: boolean | RestoreVerdict) => {
+            // Only the claim this operation issued, already spent by the bound account's write.
+            if (!claim || claim.opId !== core.opId || claimed?.token !== claim.token || !claimed.used) return null;
             settleNative();
             if (!core.live() || !prepared) return null;
             if (current.phase === 'done') return current.outcome;
-            if (current.phase !== 'store') return null;
-            if (request.kind === 'restore') return core.finishRestore(confirmed, deps);
-            if (!transactionMatches(completedId, request.pkg.product.identifier)) return finish({ kind: 'pending' });
-            // The store said the sheet finished; only the account's refreshed entitlement proves the plan is active.
+            if (current.phase !== 'confirming') return null;
+            if (request.kind === 'restore') return core.finishRestore(verdict, deps);
             if (request.kind === 'plan') {
-                if (confirmed !== true) return finish({ kind: 'pending' });
                 clearPendingAttempt(core.owner, request.pkg.product.identifier);
-                return finish({ kind: 'subscribed' });
+                recorded = false;
+                return core.finish({ kind: 'subscribed' });
             }
-            // A pack is confirmed by the store's own transaction for exactly this product, never by a balance rise alone.
-            if (typeof transactionId !== 'string' || transactionId === '') return finish({ kind: 'pending' });
-            clearPendingAttempt(core.owner, request.pkg.product.identifier);
+            // The pack's own transaction is recorded against its attempt, which stays until the credits are seen.
+            recorded = false;
             return core.confirmPack(request, before, deps);
         },
         finish,
-        abort: () => { settleNative(); abortPreparing(core.opId); },
+        abort: () => {
+            settleNative();
+            if (productId && recorded && current.opId === core.opId && current.phase === 'preparing') { clearPendingAttempt(core.owner, productId); recorded = false; }
+            abortPreparing(core.opId);
+        },
     };
 }

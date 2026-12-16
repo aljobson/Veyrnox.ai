@@ -1,4 +1,4 @@
-import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict } from '../src/billing/paidOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
 
 const product = (identifier: string, extra: Record<string, unknown> = {}) => ({ identifier, title: identifier, price: 9.99, priceString: '£9.99', currencyCode: 'GBP', ...extra });
 const pkg = (id: string, productId: string, extra: Record<string, unknown> = {}) => ({ identifier: id, product: product(productId, extra) });
@@ -181,5 +181,45 @@ describe('entitlement verification', () => {
         expect(restoreVerdict(generationOnly, 'generation')).toBe('restored');
         expect(restoreVerdict(info({ publish: { productIdentifier: 'ai.veyrnox.publish.annual', isActive: true } }), 'publish')).toBe('restored');
         expect(restoreVerdict(info({ publish: { productIdentifier: 'ai.veyrnox.credits.1', isActive: true } }), 'publish')).toBe('unverified');
+    });
+});
+
+describe('Pass 3: Android store option and stay terms', () => {
+    const android = (extra: Record<string, unknown>) => paidOnlyTerms(product('ai.veyrnox.generation.starter.monthly:monthly', extra) as any, 'android');
+
+    test('an Android subscription with no default option is refused', () => {
+        expect(android({ defaultOption: null, subscriptionPeriod: 'P1M' })).toBe('store_option');
+        expect(android({ productCategory: 'SUBSCRIPTION' })).toBe('store_option');
+    });
+    test('an Android base plan must charge the product price, in its currency, for its own period', () => {
+        expect(android({ defaultOption: option(), subscriptionPeriod: 'P1M' })).toBe('ok');
+        expect(android({ defaultOption: option({ pricingPhases: [phase(4_990_000)] }), subscriptionPeriod: 'P1M' })).toBe('store_option');
+        expect(android({ defaultOption: option({ pricingPhases: [phase(9_990_000, { price: { formatted: '$9.99', amountMicros: 9_990_000, currencyCode: 'USD' } })] }), subscriptionPeriod: 'P1M' })).toBe('store_option');
+        expect(android({ defaultOption: option({ pricingPhases: [phase(9_990_000, { billingPeriod: { unit: 'YEAR', value: 1, iso8601: 'P1Y' } })] }), subscriptionPeriod: 'P1M' })).toBe('store_option');
+        expect(android({ defaultOption: option({ pricingPhases: [phase(9_990_000, { recurrenceMode: 2 })] }), subscriptionPeriod: 'P1M' })).toBe('store_option');
+        expect(android({ defaultOption: option({ storeProductId: 'another:monthly' }), subscriptionPeriod: 'P1M' })).toBe('store_option');
+    });
+    test('a changed store option under the same product id is a different offer', () => {
+        const base = product('ai.veyrnox.generation.starter.monthly:monthly', { defaultOption: option() }) as any;
+        const changed = product('ai.veyrnox.generation.starter.monthly:monthly', { defaultOption: option({ id: 'other' }) }) as any;
+        expect(offerFingerprint(base, 2000)).not.toBe(offerFingerprint(changed, 2000));
+    });
+
+    const stay = (discount: Record<string, unknown> | null, extra: Record<string, unknown> = {}) => product('ai.veyrnox.generation.starter.monthly', {
+        discounts: discount ? [{ identifier: 'stay15', price: 8.49, priceString: '£8.49', cycles: 1, period: 'P1M', ...discount }] : [], ...extra }) as any;
+    test.each([
+        ['verified terms', {}, true],
+        ['no discount', null, false],
+        ['no period', { period: '' }, false],
+        ['no cycles', { cycles: 0 }, false],
+        ['fractional cycles', { cycles: 1.5 }, false],
+        ['free discount', { price: 0 }, false],
+        ['discount above the base price', { price: 12 }, false],
+        ['no price text', { priceString: ' ' }, false],
+    ] as const)('stay terms with %s → %s', (_name, discount, ok) => {
+        expect(stayTermsOk(stay(discount as any), 'stay15', 'ios')).toBe(ok);
+    });
+    test('a stay discount on a product with an introductory trial is refused', () => {
+        expect(stayTermsOk(stay({}, { introPrice: { price: 0, periodUnit: 'MONTH', periodNumberOfUnits: 1 } }), 'stay15', 'ios')).toBe(false);
     });
 });

@@ -8,6 +8,8 @@ import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseRequest } from '../../billing/storePurchaseStore';
 import { LEGAL_LINKS } from '../../lib/account';
 import { webParityPacks, parseGenerationCatalog, renewalTerms, toDisplayPackages, type GenerationCatalogPlan } from '../../lib/billing';
+import { acceptOffer } from '../../billing/acceptedOffer';
+import { paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
 import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
 import { formatLocale, formatNumber, t } from '../../lib/i18n';
@@ -54,8 +56,12 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
-    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages, packCatalog)), [packPackages, packCatalog]);
-    const plans = useMemo(() => toDisplayPackages(planPackages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [planPackages]);
+    // The shared paid-only rule, as on Credits: a full-price pack listed once, and a plan only with the server's own
+    // no-trial grant for its billing period.
+    const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
+        && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
+    const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
     const subscriptionsOpen = billing.status === 'ready' && plans.length > 0;
     const showToggle = subscriptionsOpen && !billing.generationActive;
     const showingPlans = showToggle && (mode === 'plans' || packs.length === 0);
@@ -95,10 +101,13 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
         if (!canBuy) return;
         if (showingPlans) {
             const pkg = planPackages.find(item => item.identifier === chosenPlan?.id);
-            if (pkg) start({ kind: 'plan', pkg });
+            // The card shown is the offer accepted, checked again against a fresh catalog at the handoff.
+            const accepted = pkg && chosenPlan ? acceptOffer(pkg, 'generation', chosenPlan.grant) : null;
+            if (pkg && accepted && accepted.fingerprint === chosenPlan?.fingerprint) start({ kind: 'plan', pkg, accepted });
         } else {
-            const pkg = packPackages.find(item => item.identifier === chosenPack?.id);
-            if (pkg && chosenPack?.credits) start({ kind: 'pack', pkg, expectedCredits: chosenPack.credits });
+            const pkg = paidPackPackages.find(item => item.identifier === chosenPack?.id);
+            const accepted = pkg && chosenPack?.credits ? acceptOffer(pkg, 'pack', chosenPack.credits) : null;
+            if (pkg && accepted && chosenPack?.credits) start({ kind: 'pack', pkg, expectedCredits: chosenPack.credits, accepted });
         }
     }
     function choose(action: () => void) {

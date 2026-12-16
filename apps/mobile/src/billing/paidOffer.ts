@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
     generationCatalogId, generationPlanFor, intervalFor, isRetiredGenerationProduct,
     type DisplayPackage, type GenerationCatalogPlan, type GenerationPlan, type RcPackage,
@@ -18,6 +19,8 @@ export interface PaidPlan extends DisplayPackage {
     readonly generationPlan: GenerationPlan;
     /** Credits granted each month, from the server catalog. */
     readonly grant: number;
+    /** The exact offer shown (product, price, store option and grant), compared again at the final handoff. */
+    readonly fingerprint: string;
 }
 
 const INTRO_UNITS = new Set(['DAY', 'WEEK', 'MONTH', 'YEAR']);
@@ -39,11 +42,19 @@ const record = (value: unknown): Record<string, unknown> | null =>
     value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
 // Google Play buys the package's default option, which RevenueCat picks as the longest free trial or cheapest intro
-// when one exists. Only a single, full-price, endlessly renewing base-plan phase is an immediate full charge.
-function storeOptionOk(product: Record<string, unknown>): boolean {
+// when one exists. Only a single, full-price, endlessly renewing base-plan phase is an immediate full charge, and that
+// phase must charge exactly the product's own price for exactly its own period. On Android a subscription with no
+// default option has no evidence of what the store will charge, so it is refused.
+function isSubscription(product: Record<string, unknown>): boolean {
+    return (typeof product.subscriptionPeriod === 'string' && product.subscriptionPeriod !== '') || product.productCategory === 'SUBSCRIPTION';
+}
+function storeOptionOk(product: Record<string, unknown>, os: string): boolean {
     const options = product.subscriptionOptions;
     const option = product.defaultOption;
-    if (option === null || option === undefined) return !(Array.isArray(options) && options.length > 0);
+    if (option === null || option === undefined) {
+        if (os === 'android' && isSubscription(product)) return false;
+        return !(Array.isArray(options) && options.length > 0);
+    }
     const shape = record(option);
     if (!shape || shape.isBasePlan !== true || shape.isPrepaid === true) return false;
     if (shape.freePhase != null || shape.introPhase != null) return false;
@@ -53,7 +64,10 @@ function storeOptionOk(product: Record<string, unknown>): boolean {
     const phase = record(phases[0]);
     const price = record(phase?.price);
     if (!phase || !price || phase.recurrenceMode !== INFINITE_RECURRING || phase.offerPaymentMode != null) return false;
-    return typeof price.amountMicros === 'number' && price.amountMicros > 0 && price.currencyCode === product.currencyCode;
+    if (typeof price.amountMicros !== 'number' || price.amountMicros <= 0 || price.currencyCode !== product.currencyCode) return false;
+    if (price.amountMicros !== Math.round((product.price as number) * 1_000_000)) return false;
+    const cadence = record(phase.billingPeriod)?.iso8601;
+    return typeof cadence === 'string' && cadence !== '' && (typeof product.subscriptionPeriod !== 'string' || cadence === product.subscriptionPeriod);
 }
 
 /**
@@ -61,7 +75,7 @@ function storeOptionOk(product: Record<string, unknown>): boolean {
  * paid-only rule: every screen checks it before showing an offer, and the provider checks it again right before the
  * store sheet opens.
  */
-export function paidOnlyTerms(product: RcPackage['product'] | null | undefined): PaidTerms {
+export function paidOnlyTerms(product: RcPackage['product'] | null | undefined, os: string = Platform.OS): PaidTerms {
     const shape = record(product);
     if (!shape) return 'no_price';
     const { price, priceString, currencyCode } = shape;
@@ -71,17 +85,38 @@ export function paidOnlyTerms(product: RcPackage['product'] | null | undefined):
     const intro = introShape(shape.introPrice);
     if (intro === 'intro') return 'intro_offer';
     if (intro === 'malformed') return 'malformed_intro';
-    if (!storeOptionOk(shape)) return 'store_option';
+    if (!storeOptionOk(shape, os)) return 'store_option';
     return 'ok';
+}
+
+// The store option the sheet will charge, so a changed option under the same product id is a different offer.
+function optionTerms(product: RcPackage['product']): unknown {
+    const option = record((product as unknown as Record<string, unknown>).defaultOption);
+    if (!option) return null;
+    const phase = Array.isArray(option.pricingPhases) ? record(option.pricingPhases[0]) : null;
+    return [option.id ?? null, record(phase?.price)?.amountMicros ?? null, record(phase?.billingPeriod)?.iso8601 ?? null];
 }
 
 /** What the person agreed to: a different product, price, currency, price text or grant is a different offer. */
 export function offerFingerprint(product: RcPackage['product'], grant: number | null): string {
-    return JSON.stringify([product.identifier, product.price ?? null, product.currencyCode ?? null, product.priceString, grant]);
+    return JSON.stringify([product.identifier, product.price ?? null, product.currencyCode ?? null, product.priceString, optionTerms(product), grant]);
 }
 /** The same fingerprint for a shown card, so a choice can be compared with the package at the final handoff. */
-export const planFingerprint = (plan: PaidPlan): string =>
-    JSON.stringify([plan.productId, plan.price ?? null, plan.currencyCode ?? null, plan.priceString, plan.grant]);
+export const planFingerprint = (plan: PaidPlan): string => plan.fingerprint;
+
+/**
+ * The retention ("stay") discount may be bought only on verified terms: a full-price base product, and a discount with
+ * a positive price, a whole positive number of cycles and a named period.
+ */
+export function stayTermsOk(product: RcPackage['product'] | null | undefined, identifier = 'stay15', os: string = Platform.OS): boolean {
+    if (paidOnlyTerms(product, os) !== 'ok' || !product) return false;
+    const discount = record(product.discounts?.find(item => item?.identifier === identifier));
+    if (!discount) return false;
+    const { price, cycles, period, priceString } = discount;
+    return typeof price === 'number' && Number.isFinite(price) && price > 0 && price < (product.price as number)
+        && Number.isSafeInteger(cycles) && (cycles as number) > 0 && typeof period === 'string' && period !== ''
+        && typeof priceString === 'string' && priceString.trim() !== '';
+}
 
 function grantFor(catalog: readonly GenerationCatalogPlan[], id: string | null, interval: PlanCadence): number | null {
     if (!id) return null;
@@ -111,7 +146,7 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         return [{
             id: pkg.identifier, productId, title: pkg.product.title, priceString: pkg.product.priceString,
             price: pkg.product.price ?? null, currencyCode: pkg.product.currencyCode, pricePerMonthString: pkg.product.pricePerMonthString,
-            credits: null, interval, generationPlan, trialDays: null, grant,
+            credits: null, interval, generationPlan, trialDays: null, grant, fingerprint: offerFingerprint(pkg.product, grant),
         }];
     }).sort((a, b) => TIER_ORDER[a.generationPlan] - TIER_ORDER[b.generationPlan] || (a.interval === b.interval ? 0 : a.interval === 'month' ? -1 : 1));
     return { plans, withheld: candidates.length - plans.length };

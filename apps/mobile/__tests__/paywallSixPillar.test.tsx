@@ -95,7 +95,7 @@ test('selecting a card never charges; only the CTA starts the chosen package', a
     expect(radio('plus-monthly').props.accessibilityState).toMatchObject({ checked: true });
     await press(cta());
     expect(mockStart).toHaveBeenCalledTimes(1);
-    expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: MONTHLY[2] });
+    expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: MONTHLY[2], accepted: expect.objectContaining({ kind: 'generation', productId: MONTHLY[2].product.identifier, grant: 500 }) });
 });
 
 test('switching to yearly keeps the tier and shows yearly terms with the store monthly equivalent', async () => {
@@ -108,7 +108,7 @@ test('switching to yearly keeps the tier and shows yearly terms with the store m
     expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
     expect(all()).toContain(t('paywallOffer.summaryYearly'));
     await press(cta());
-    expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: YEARLY[1] });
+    expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: YEARLY[1], accepted: expect.objectContaining({ kind: 'generation', productId: YEARLY[1].product.identifier, grant: 200 }) });
 });
 
 test('a tier missing in the new period clears the choice and disables the CTA', async () => {

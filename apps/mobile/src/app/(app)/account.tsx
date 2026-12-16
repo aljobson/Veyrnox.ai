@@ -12,6 +12,7 @@ import { Linking, ScrollView, Switch, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { runExclusiveRestore } from '../../billing/storePurchaseStore';
+import { acceptOffer } from '../../billing/acceptedOffer';
 import { fetchProfile, type Profile } from '../../lib/auth/accountCalls';
 import { signInMethodKey } from '../../lib/accountSecurity';
 import { LEGAL_LINKS, SUPPORT_EMAIL } from '../../lib/account';
@@ -106,7 +107,9 @@ export default function Account() {
         setStayBusy(true);
         setStayNote(null);
         try {
-            const result = await purchaseStayOffer(activePackage);
+            const accepted = acceptOffer(activePackage, 'stay', null);
+            if (!accepted) throw new Error('stay_offer_unavailable');
+            const result = await purchaseStayOffer(activePackage, undefined, accepted);
             setStayNote(t(result === 'purchased' ? 'account.stayDone' : result === 'pending' ? 'paywallOffer.pending' : 'account.stayCancelled'));
         } catch (error) {
             setStayNote(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'account.stayUnavailable'));

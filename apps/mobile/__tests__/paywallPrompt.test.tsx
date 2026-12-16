@@ -6,6 +6,7 @@ import Credits from '../src/app/(app)/credits';
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { publishBalance } from '../src/lib/balanceEvents';
 import { getPurchaseSnapshot, startPurchase } from '../src/billing/storePurchaseStore';
+import { acceptOffer } from '../src/billing/acceptedOffer';
 import { playError, playSelection, playSuccess } from '../src/lib/haptics';
 import { useAnnouncement } from '../src/lib/useAnnouncement';
 import { LEGAL_LINKS } from '../src/lib/account';
@@ -20,7 +21,8 @@ const mockApi = { getBalance: jest.fn(async () => ({ balance: mockBalance, free_
     if (path === '/api/v1/account') return { created_at: mockCreated };
     if (path.startsWith('/api/credit-packs')) return { packs: [156,392,1177].map(credits => ({ store_product_id: `ai.veyrnox.credits.${credits}`, credits })) };
     if (path === '/api/v1/subscriptions') return { subscription: mockSubscription };
-    return { plans: [{ id: 'starter-monthly', credits: 200 }] };
+    // The server's plan list: no trial, and each listed Starter cadence grants its credits.
+    return { trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }, { id: 'starter-yearly', credits: 2400, billing_interval: 'year' }] };
 }) };
 const mockBilling = { status: 'ready', canPurchase: true, canRestore: true, salesOpen: true, paidAccess: false, generationActive: false,
     generationSource: null as 'store' | 'web' | 'both' | 'complimentary' | null, generationPeriodEnd: null as string | null,
@@ -72,22 +74,30 @@ test('depleted shows store prices, best radio, interactive Vey, selection and an
     const radios = nodes('radio'); expect(radios).toHaveLength(3); expect(radios[2].props.accessibilityState.checked).toBe(true);
     expect(text()).toContain('£70.00'); await click(radios[0]); expect(playSelection).toHaveBeenCalledTimes(1);
     expect(nodes('radio')[0].props.accessibilityState.checked).toBe(true); expect(mood('hop')).toBe(true);
-    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(packs[0], expect.objectContaining({ kind: 'purchase' })); expect(mockPush).not.toHaveBeenCalled();
+    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(packs[0], expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'pack', grant: 156 })); expect(mockPush).not.toHaveBeenCalled();
     expect(text()).toContain(t('credits.cancelled')); expect(mood('worried')).toBe(true); expect(button(t('credits.paywall.later'))).toBeDefined();
 });
-test('success announces, claps then cheers for 1.5s, suppresses first/low and ignores the retained outcome next cycle', async () => {
+test('a pack without per-transaction proof is held as pending: no clap, no success sound, no credited line', async () => {
     await mount(); mockBilling.purchase.mockImplementation(async () => { mockBalance = 1571; return 'purchased'; });
+    await click(buy()); await tick(2000);
+    expect(mood('clap')).toBe(false); expect(playSuccess).not.toHaveBeenCalled();
+    expect(useAnnouncement).not.toHaveBeenCalledWith(t('credits.added', { balance: 1571 }), expect.anything());
+    expect(text()).toContain(t('credits.pending'));
+});
+async function planTab() { await click(nodes('tab').find(n => n.props.accessibilityLabel === t('credits.paywall.planTab'))!); }
+test('success announces, claps then cheers for 1.5s, suppresses first/low and ignores the retained outcome next cycle', async () => {
+    await mount(); await planTab(); mockBilling.purchase.mockImplementation(async () => { mockBalance = 1571; return 'purchased'; });
     await click(buy()); expect(mood('clap')).toBe(true); expect(playSuccess).toHaveBeenCalledTimes(1);
-    expect(useAnnouncement).toHaveBeenCalledWith(t('credits.added', { balance: 1571 }), { onMount: true });
+    expect(useAnnouncement).toHaveBeenCalledWith(t('credits.subscriptions.started'), { onMount: true });
     await tick(700); expect(mood('cheer')).toBe(true); await tick(799); expect(button(t('credits.paywall.later'))).toBeDefined();
     await tick(1); expect(nodes('radio')).toHaveLength(0); await balance(5); expect(nodes('radio')).toHaveLength(0);
-    await balance(0); expect(mood('worried')).toBe(true); expect(text()).not.toContain(t('credits.added', { balance: 1571 }));
+    await balance(0); expect(mood('worried')).toBe(true); expect(text()).not.toContain(t('credits.subscriptions.started'));
     await tick(2000); expect(nodes('radio')).toHaveLength(3); expect(playSuccess).toHaveBeenCalledTimes(1);
 });
 test('Reduce Motion announces success and closes immediately', async () => {
     jest.spyOn(RN.AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    await mount(); mockBilling.purchase.mockImplementation(async () => { mockBalance = 1571; return 'purchased'; });
-    await click(buy()); expect(useAnnouncement).toHaveBeenCalledWith(t('credits.added', { balance: 1571 }), { onMount: true });
+    await mount(); await planTab(); mockBilling.purchase.mockImplementation(async () => { mockBalance = 1571; return 'purchased'; });
+    await click(buy()); expect(useAnnouncement).toHaveBeenCalledWith(t('credits.subscriptions.started'), { onMount: true });
     expect(playSuccess).toHaveBeenCalledTimes(1); expect(nodes('radio')).toHaveLength(0);
 });
 test.each(['error', 'sales_closed'])('%s shows existing feedback and worried Vey', async error => {
@@ -152,7 +162,7 @@ test('plans toggle uses Starter, renewal and expiry terms without a never-expire
     expect(text()).not.toContain(t('credits.paywall.emptyBody'));
     expect(text()).toContain('Renews automatically'); expect(text()).toContain(t('creditsPage.monthlyExpiry'));
     expect(text()).not.toContain(t('credits.paywall.packsNeverExpire')); expect(text()).not.toContain('Credits never expire');
-    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(plans[0], expect.objectContaining({ kind: 'purchase' }));
+    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(plans[0], expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
 });
 test.each(['generation-active', 'missing'])('plans toggle is absent for %s access/catalog', async kind => {
     if (kind === 'generation-active') { mockBilling.paidAccess = true; mockBilling.generationActive = true; }
@@ -175,7 +185,8 @@ test('store blocks dismissal and every control; confirmation allows dismissal an
     await act(async () => root.render(<Credits />));
     expect(getPurchaseSnapshot().phase).toBe('confirming'); expect(button(t('credits.restore')).props.accessibilityState.disabled).toBe(true);
     const pack = button('156 credits, £10.00'); expect(pack.props.accessibilityState.disabled).toBe(true); await click(pack); expect(mockBilling.purchase).toHaveBeenCalledTimes(1);
-    mockBalance = 1571; await tick(2000); expect(text()).toContain(t('credits.added', { balance: 1571 }));
+    mockBalance = 1571; await tick(2000); expect(text()).toContain(t('credits.pending'));
+    expect(text()).not.toContain(t('credits.added', { balance: 1571 }));
 });
 test('dismissing a slow preparation never calls native purchase', async () => {
     await mount(); const baseline = deferred<any>(); mockApi.getBalance.mockReturnValue(baseline.promise);
@@ -221,7 +232,7 @@ test.each(['first', 'low'])('%s opens once and Not now suppresses future first/l
 test('new session at zero can open depleted and a previous Credits purchase outcome is ignored', async () => {
     mockBalance = 100; mockPath = '/credits'; await mount();
     mockBilling.purchase.mockResolvedValue('purchased');
-    const result = startPurchase({ kind: 'plan', pkg: plans[0] as any }, { api: mockApi, billing: mockBilling, beginSessionTask: mockBegin });
+    const result = startPurchase({ kind: 'plan', pkg: plans[0] as any, accepted: acceptOffer(plans[0] as any, 'generation', 200)! }, { api: mockApi, billing: mockBilling, beginSessionTask: mockBegin });
     if (typeof result === 'string') throw Error(result); await act(async () => result.completion);
     mockPath = '/'; mockBalance = 0; await balance(0); await mount(); expect(mood('worried')).toBe(true); await tick(2000); expect(nodes('radio')).toHaveLength(3);
     await balance(100); await press(t('credits.paywall.later'));

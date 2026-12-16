@@ -11,9 +11,22 @@ import { captureEvent } from '../src/lib/analytics/events';
 
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {
     configure: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
-    getPromotionalOffer: jest.fn(), purchaseDiscountedPackage: jest.fn(), logIn: jest.fn(), logOut: jest.fn(), purchasePackage: jest.fn(), restorePurchases: jest.fn(),
+    getPromotionalOffer: jest.fn(), purchaseDiscountedPackage: jest.fn(), getCustomerInfo: jest.fn(), logIn: jest.fn(), logOut: jest.fn(), purchasePackage: jest.fn(), restorePurchases: jest.fn(),
 } }));
-const mockApi = { request: jest.fn(async (path: string) => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true } : {}) };
+// Server answers every purchase needs at the final handoff: open sales, the fresh pack and plan catalogs (no trial),
+// the free Publish tier and no Generation subscription. A test overrides one path through `routes`.
+let routes: Record<string, unknown> = {};
+const mockServe = async (path: string): Promise<any> => {
+    if (path in routes) { const value = routes[path]; if (value instanceof Error) throw value; return value; }
+    if (path.includes('/customer')) return { rc_customer_id: 'customer', sales_open: true };
+    if (path.startsWith('/api/credit-packs')) return { packs: [{ store_product_id: 'ai.veyrnox.credits.100', credits: 100 }] };
+    if (path === '/api/credit-subscription-plans') return { trial_days: 0, plans: [
+        { id: 'starter-monthly', credits: 500, billing_interval: 'month' }, { id: 'lite-monthly', credits: 200, billing_interval: 'month' }] };
+    if (path === '/api/v1/subscriptions') return { subscription: null };
+    if (path === '/api/v1/social/plan') return { entitlement: { tier: 'free' } };
+    return {};
+};
+const mockApi = { request: jest.fn(mockServe), getBalance: jest.fn(async () => ({ balance: 0 })) };
 let mockGeneration = 0;
 const mockBeginSessionTask = () => { const gen = mockGeneration; return { gen, user: 'alice', current: () => gen === mockGeneration, tokens: async () => null }; };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedIn', api: mockApi, generation: mockGeneration, beginSessionTask: mockBeginSessionTask }) }));
@@ -26,18 +39,29 @@ process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY = 'platform';
 const { BillingProvider, useBilling } = require('../src/billing/BillingProvider') as typeof import('../src/billing/BillingProvider');
 const store = require('../src/billing/storePurchaseStore') as typeof import('../src/billing/storePurchaseStore');
 const ledger = require('../src/billing/pendingAttempts') as typeof import('../src/billing/pendingAttempts');
+const { acceptOffer } = require('../src/billing/acceptedOffer') as typeof import('../src/billing/acceptedOffer');
 // Every store product in these tests is an immediate, full-price charge unless a case says otherwise.
 const paid = (identifier: string, extra: Record<string, unknown> = {}) => ({ product: { identifier, price: 9.99, priceString: '$9.99', currencyCode: 'USD', introPrice: null, ...extra } }) as any;
-const origin = (over: Partial<import('../src/billing/storePurchaseStore').PurchaseOrigin> = {}) => ({ owner: 'alice', opId: 1, gen: mockGeneration, epoch: store.currentEpoch(), ...over });
 const info = (active = {}, subscriptions: string[] = []) => ({ entitlements: { active }, activeSubscriptions: subscriptions, managementURL: null }) as any;
 let root: Root, billing: ReturnType<typeof useBilling>;
+// The offer the card showed, accepted exactly as the screens do; null when no card could have offered it.
+const accept = (pkg: any) => {
+    const id: string = pkg?.product?.identifier ?? '';
+    return id.startsWith('ai.veyrnox.credits.') ? acceptOffer(pkg, 'pack', 100)
+        : id.startsWith('ai.veyrnox.generation.') ? acceptOffer(pkg, 'generation', id.includes('.lite.') ? 200 : 500)
+            : acceptOffer(pkg, 'publish', null);
+};
+const buy = (pkg: any, lease?: import('../src/billing/storePurchaseStore').NativeLease) => billing.purchase(pkg, lease, accept(pkg)!);
+const stayBuy = (pkg: any, lease?: import('../src/billing/storePurchaseStore').NativeLease) => billing.purchaseStayOffer(pkg, lease, acceptOffer(pkg, 'stay', null)!);
 function Probe() { billing = useBilling(); return null; }
 beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks();
     jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
-    mockGeneration = 0; mockUser = 'alice';
+    mockGeneration = 0; mockUser = 'alice'; routes = {};
     ledger.resetPendingAttemptsForTests(); store.resetNativeLeaseForTests();
-    mockApi.request.mockReset().mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true } : {});
+    mockApi.request.mockReset().mockImplementation(mockServe);
+    mockApi.getBalance.mockReset().mockResolvedValue({ balance: 0 });
+    jest.mocked(Purchases.getCustomerInfo).mockReset().mockResolvedValue(info());
     jest.mocked(Purchases.getOfferings).mockReset().mockResolvedValue({ all: {}, current: null } as any);
     jest.mocked(captureEvent).mockImplementation(() => {});
     jest.mocked(Purchases.logIn).mockResolvedValue({ customerInfo: info(), created: false });
@@ -65,39 +89,52 @@ test.each([
     ['other tier still active', { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.lite.monthly' } }, 'pending'],
     ['no entitlement yet', {}, 'pending'],
 ] as const)('a subscription purchase with %s resolves %s', async (_name, active, expected) => {
-    mockApi.request.mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
-        : path === '/api/v1/subscriptions' ? { subscription: null } : {});
     const plan = paid('ai.veyrnox.generation.starter.monthly', { subscriptionPeriod: 'P1M' });
     jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info(active, ['ai.veyrnox.generation.starter.monthly']) } as any);
-    await act(async () => { await expect(billing.purchase(plan)).resolves.toBe(expected); });
+    await act(async () => { await expect(buy(plan)).resolves.toBe(expected); });
 });
 test('a Generation plan without a store subscription period is still verified by entitlement', async () => {
-    mockApi.request.mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
-        : path === '/api/v1/subscriptions' ? { subscription: null } : {});
     const plan = paid('ai.veyrnox.generation.starter.monthly');
     jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info({}, []) } as any);
-    await act(async () => { await expect(billing.purchase(plan)).resolves.toBe('pending'); });
+    await act(async () => { await expect(buy(plan)).resolves.toBe('pending'); });
 });
 test('a plan purchase that finishes after an account switch is pending, never purchased', async () => {
-    mockApi.request.mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
-        : path === '/api/v1/subscriptions' ? { subscription: null } : {});
     const plan = paid('ai.veyrnox.generation.starter.monthly', { subscriptionPeriod: 'P1M' });
     let finish!: (value: unknown) => void;
     jest.mocked(Purchases.purchasePackage).mockReturnValue(new Promise(resolve => { finish = resolve; }) as any);
-    let pending!: Promise<unknown>; await act(async () => { pending = billing.purchase(plan); });
+    let pending!: Promise<unknown>; await act(async () => { pending = buy(plan); });
+    await act(async () => { for (let i = 0; i < 20 && !jest.mocked(Purchases.purchasePackage).mock.calls.length; i++) await Promise.resolve(); });
     mockGeneration++; finish({ customerInfo: info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } }, []) });
     await expect(pending).resolves.toBe('pending');
 });
-test('dashboard CustomerInfo is applied only to the currently bound account', async () => {
-    const dashboardInfo = { ...info({ generation: { expirationDate: '2026-12-01T00:00:00Z' } }, ['ai.veyrnox.generation.starter.monthly']), managementURL: 'https://apps.apple.com/account/subscriptions' };
-    await act(async () => { expect(billing.applyCustomerInfo(dashboardInfo, origin())).toBe(true); });
+const externalDeps = () => ({ api: mockApi as any, beginSessionTask: mockBeginSessionTask as any, billing: {
+    canPurchase: billing.canPurchase, canRestore: billing.canRestore, generationPurchaseReady: true, prepareStoreHandoff: billing.prepareStoreHandoff } });
+// A live dashboard operation in the store phase, as paywall.tsx drives it, and the claim its matching callback earns.
+async function dashboardClaim(pkg: any, callbackInfo: any) {
+    const operation = store.startExternalPurchase({ kind: 'plan', pkg, accepted: accept(pkg)! },
+        externalDeps());
+    if (typeof operation === 'string') throw new Error(operation);
+    let claim!: ReturnType<typeof operation.claim>;
+    await act(async () => {
+        expect(await operation.ready).toBe(true);
+        expect(await operation.markStore()).toBe(true);
+        claim = operation.claim({ productId: pkg.product.identifier, info: callbackInfo });
+    });
+    return { operation, claim };
+}
+test('dashboard CustomerInfo is applied once, only with the claim of the matching live operation', async () => {
+    const dashboardInfo = { ...info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly', expirationDate: '2026-12-01T00:00:00Z' } },
+        ['ai.veyrnox.generation.starter.monthly']), managementURL: 'https://apps.apple.com/account/subscriptions' };
+    const { claim } = await dashboardClaim(paid('ai.veyrnox.generation.starter.monthly'), dashboardInfo);
+    expect(typeof claim).toBe('object');
+    await act(async () => { expect(billing.applyCustomerInfo(dashboardInfo, claim as any)).toBe(true); });
     expect(billing.generationActive).toBe(true);
     expect(billing.generationSource).toBe('store');
     expect(billing.generationPeriodEnd).toBe('2026-12-01T00:00:00Z');
     expect(billing.activeProductIds).toEqual(['ai.veyrnox.generation.starter.monthly']);
     expect(billing.managementURL).toBe(dashboardInfo.managementURL);
-    mockGeneration++;
-    await act(async () => { expect(billing.applyCustomerInfo(info({ publish: {} }, ['ai.veyrnox.publish.monthly']), origin({ gen: 0 }))).toBe(false); });
+    // Single use: replaying the same claim writes nothing.
+    await act(async () => { expect(billing.applyCustomerInfo(info({ publish: { isActive: true } }, ['ai.veyrnox.publish.monthly']), claim as any)).toBe(false); });
     expect(billing.publishActive).toBe(false);
 });
 test('Publish access resolves independently when the Generation subscription read fails', async () => {
@@ -114,51 +151,80 @@ test('Publish access resolves independently when the Generation subscription rea
     expect(billing.publishSource).toBe('web');
     expect(billing.publishPeriodEnd).toBe('2026-12-02T00:00:00Z');
 });
+test('a claim earned before an account switch writes nothing', async () => {
+    const granted = info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } }, ['ai.veyrnox.generation.starter.monthly']);
+    const { claim } = await dashboardClaim(paid('ai.veyrnox.generation.starter.monthly'), granted);
+    mockGeneration++;
+    await act(async () => { expect(billing.applyCustomerInfo(granted, claim as any)).toBe(false); });
+    expect(billing.generationActive).toBe(false);
+});
+test.each([
+    ['another product', { productId: 'ai.veyrnox.generation.lite.monthly' }, 'ignored'],
+    ['a different base plan', { productId: 'ai.veyrnox.generation.starter.annual' }, 'ignored'],
+    ['no entitlement for this product', { productId: 'ai.veyrnox.generation.starter.monthly', info: {} }, 'unproven'],
+] as const)('a dashboard callback naming %s earns no claim and writes nothing', async (_name, evidence, expected) => {
+    const pkg = paid('ai.veyrnox.generation.starter.monthly');
+    const operation = store.startExternalPurchase({ kind: 'plan', pkg, accepted: accept(pkg)! },
+        externalDeps());
+    if (typeof operation === 'string') throw new Error(operation);
+    await act(async () => { await operation.ready; await operation.markStore(); });
+    const granted = info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.lite.monthly' } });
+    expect(operation.claim({ ...evidence, info: 'info' in evidence ? info() : granted })).toBe(expected);
+    expect(billing.generationActive).toBe(false);
+    // An ignored callback leaves the live operation alone; it can still be claimed by its own callback.
+    if (expected === 'ignored') expect(operation.live()).toBe(true);
+    operation.finish({ kind: 'cancelled' });
+});
 test('restore errors propagate', async () => {
     jest.mocked(Purchases.restorePurchases).mockRejectedValue(new Error('store unavailable'));
     await expect(billing.restore()).rejects.toThrow('store unavailable');
 });
-test.each(['cancelled', 'failed', 'bookkeeping', 'malformedInfo', 'success'])('purchase %s is classified by whether the store returned', async outcome => {
+test.each(['cancelled', 'notAllowed', 'ambiguous', 'bookkeeping', 'malformedInfo', 'success'])('purchase %s is classified by whether the store returned', async outcome => {
     const pkg = paid('ai.veyrnox.credits.100');
-    if (outcome === 'cancelled' || outcome === 'failed') {
-        jest.mocked(Purchases.purchasePackage).mockRejectedValue(Object.assign(new Error('store error'), { userCancelled: outcome === 'cancelled' }));
+    if (outcome === 'cancelled' || outcome === 'notAllowed' || outcome === 'ambiguous') {
+        jest.mocked(Purchases.purchasePackage).mockRejectedValue(Object.assign(new Error('store error'),
+            outcome === 'cancelled' ? { userCancelled: true } : outcome === 'notAllowed' ? { code: '3' } : { code: '10' }));
     } else {
         jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: outcome === 'malformedInfo' ? null : info(),
             transaction: { productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-1', purchaseDate: new Date().toISOString() } } as any);
         if (outcome === 'bookkeeping') jest.mocked(captureEvent).mockImplementation(event => { if (event === 'purchase_finished') throw new Error('analytics failed'); });
     }
     await act(async () => {
-        if (outcome === 'failed') await expect(billing.purchase(pkg)).rejects.toThrow('store error');
-        else await expect(billing.purchase(pkg)).resolves.toBe(outcome === 'cancelled' ? 'cancelled' : outcome === 'success' ? 'purchased' : 'pending');
+        if (outcome === 'notAllowed') await expect(buy(pkg)).rejects.toThrow('store error');
+        else await expect(buy(pkg)).resolves.toBe(outcome === 'cancelled' ? 'cancelled' : outcome === 'success' ? 'purchased' : 'pending');
     });
+    // Only a definitive "nothing charged" settles the attempt; a possible charge keeps protecting against a repeat.
+    const kept = outcome !== 'cancelled' && outcome !== 'notAllowed';
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100') !== null).toBe(kept);
 });
 
 const pack = paid('ai.veyrnox.credits.100');
-const stay = { product: { identifier: 'ai.veyrnox.publish.monthly', price: 10, discounts: [{ identifier: 'stay15', price: 8.5 }] } } as any;
+const stay = paid('ai.veyrnox.publish.monthly', { price: 10, priceString: '$10.00',
+    discounts: [{ identifier: 'stay15', price: 8.5, priceString: '$8.50', cycles: 1, period: 'P1M' }] });
 const packTx = (productIdentifier = 'ai.veyrnox.credits.100', transactionIdentifier: unknown = 'tx-1') => ({ customerInfo: info(),
     transaction: { productIdentifier, transactionIdentifier, purchaseDate: new Date().toISOString() } }) as any;
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 
 test.each(['restore first', 'purchase first'] as const)('Restore racing a direct purchase starts exactly one provider call (%s)', async order => {
-    const buy = deferred<any>(), back = deferred<any>();
-    jest.mocked(Purchases.purchasePackage).mockReturnValue(buy.promise);
+    const charge = deferred<any>(), back = deferred<any>();
+    jest.mocked(Purchases.purchasePackage).mockReturnValue(charge.promise);
     jest.mocked(Purchases.restorePurchases).mockReturnValue(back.promise);
     let first!: Promise<unknown>, second!: Promise<unknown>;
     await act(async () => {
-        first = order === 'restore first' ? billing.restore() : billing.purchase(pack);
-        second = order === 'restore first' ? billing.purchase(pack) : billing.restore();
+        first = order === 'restore first' ? billing.restore() : buy(pack);
+        second = order === 'restore first' ? buy(pack) : billing.restore();
         await expect(second).rejects.toThrow('purchase_busy');
     });
     expect(jest.mocked(Purchases.purchasePackage).mock.calls.length + jest.mocked(Purchases.restorePurchases).mock.calls.length).toBe(1);
-    await act(async () => { buy.resolve(packTx()); back.resolve(info()); await first; });
+    await act(async () => { charge.resolve(packTx()); back.resolve(info()); await first; });
     expect(store.nativeHeld()).toBe(false);
 });
 
 test('a screen-level reservation from another entry point blocks every provider start until it is released', async () => {
     const lease = store.reserveNative('sheet')!;
-    await expect(billing.purchase(pack)).rejects.toThrow('purchase_busy');
+    await expect(buy(pack)).rejects.toThrow('purchase_busy');
     await expect(billing.restore()).rejects.toThrow('purchase_busy');
-    await expect(billing.purchaseStayOffer(stay)).rejects.toThrow('purchase_busy');
+    await expect(stayBuy(stay)).rejects.toThrow('purchase_busy');
     expect(Purchases.purchasePackage).not.toHaveBeenCalled(); expect(Purchases.restorePurchases).not.toHaveBeenCalled();
     expect(Purchases.getPromotionalOffer).not.toHaveBeenCalled();
     store.releaseNative(lease);
@@ -169,9 +235,9 @@ test('a screen-level reservation from another entry point blocks every provider 
 test('a lease handed in must still be the live reservation for this account', async () => {
     const lease = store.reserveNative('purchase')!;
     mockUser = 'bob';
-    await expect(billing.purchase(pack, lease)).rejects.toThrow();
+    await expect(buy(pack, lease)).rejects.toThrow();
     mockUser = 'alice'; store.releaseNative(lease);
-    await expect(billing.purchase(pack, lease)).rejects.toThrow('purchase_busy');
+    await expect(buy(pack, lease)).rejects.toThrow('purchase_busy');
     expect(Purchases.purchasePackage).not.toHaveBeenCalled();
 });
 
@@ -183,20 +249,26 @@ test.each([
     ['a Google Play free phase', { defaultOption: { id: 'trial', storeProductId: 'ai.veyrnox.credits.100', isBasePlan: false, isPrepaid: false,
         freePhase: { billingPeriod: { iso8601: 'P1W' } }, introPhase: null, pricingPhases: [] }, subscriptionOptions: [{}] }],
 ])('the provider refuses %s at the final handoff with zero store starts', async (_name, extra) => {
-    await act(async () => { await expect(billing.purchase(paid('ai.veyrnox.credits.100', extra))).rejects.toThrow('offer_unavailable'); });
+    // The card could not have accepted it; a forged acceptance of the clean product is refused at the handoff as well.
+    expect(accept(paid('ai.veyrnox.credits.100', extra))).toBeNull();
+    const forged = accept(paid('ai.veyrnox.credits.100'))!;
+    await act(async () => { await expect(billing.purchase(paid('ai.veyrnox.credits.100', extra), undefined, forged)).rejects.toThrow('offer_unavailable'); });
     expect(Purchases.purchasePackage).not.toHaveBeenCalled(); expect(store.nativeHeld()).toBe(false);
 });
 
 test.each([
-    ['no tier', {}, false], ['an unknown tier', { entitlement: { tier: 'trial' } }, false], ['the free tier', { entitlement: { tier: 'free' } }, true],
-] as const)('Publish purchase with %s starts the store only on positive free-tier evidence', async (_name, plan, starts) => {
-    mockApi.request.mockImplementation(async (path: string) => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
-        : path === '/api/v1/social/plan' ? plan : {});
+    ['no tier', {}, 'publish_access_unresolved'], ['an unknown tier', { entitlement: { tier: 'trial' } }, 'publish_access_unresolved'],
+    ['a failed read', new Error('offline'), 'offline'], ['a tier that turned paid after display', { entitlement: { tier: 'publish' } }, 'publish_already_active'],
+    ['the free tier', { entitlement: { tier: 'free' } }, null],
+] as const)('Publish purchase with %s starts the store only on fresh, positive free-tier evidence', async (_name, plan, refusal) => {
+    const starts = refusal === null;
+    routes['/api/v1/social/plan'] = plan;
     jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info() } as any);
     await act(async () => {
-        const result = billing.purchase(paid('ai.veyrnox.publish.monthly'));
-        if (starts) await expect(result).resolves.toBe('pending'); else await expect(result).rejects.toThrow();
+        const result = buy(paid('ai.veyrnox.publish.monthly'));
+        if (starts) await expect(result).resolves.toBe('pending'); else await expect(result).rejects.toThrow(refusal!);
     });
+    if (refusal === 'publish_already_active') expect(billing.publishActive).toBe(true);
     expect(Purchases.purchasePackage).toHaveBeenCalledTimes(starts ? 1 : 0);
 });
 
@@ -204,7 +276,7 @@ test.each([
     ['another product', packTx('ai.veyrnox.credits.392')], ['no transaction id', packTx(undefined, '')], ['no transaction', { customerInfo: info() }],
 ] as const)('a pack whose store transaction names %s stays pending and keeps its attempt', async (_name, result) => {
     jest.mocked(Purchases.purchasePackage).mockResolvedValue(result as any);
-    await act(async () => { await expect(billing.purchase(pack)).resolves.toBe('pending'); });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
 });
 
@@ -212,29 +284,112 @@ test('a deferred payment is durable: it survives relaunch and blocks a duplicate
     let saved: string | null = null;
     ledger.resetPendingAttemptsForTests({ get: async () => saved, set: async value => { saved = value; } });
     jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce(Object.assign(new Error('deferred'), { code: '20' }));
-    await act(async () => { await expect(billing.purchase(pack)).resolves.toBe('pending'); });
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(saved).toContain('ai.veyrnox.credits.100');
     ledger.resetPendingAttemptsForTests({ get: async () => saved, set: async value => { saved = value; } }); // a fresh launch
-    await act(async () => { await expect(billing.purchase(pack)).resolves.toBe('pending'); });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(Purchases.purchasePackage).toHaveBeenCalledTimes(1);
-    // The store's own transaction for exactly this pack settles it; then a new purchase may start.
+    // The store's own new transaction for exactly this pack ties the charge; it still blocks until the credits arrive.
     ledger.reconcilePendingAttempts('alice', { nonSubscriptionTransactions: [{ productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-9', purchaseDate: new Date().toISOString() }] });
-    jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx());
-    await act(async () => { await expect(billing.purchase(pack)).resolves.toBe('purchased'); });
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+    ledger.releaseDeliveredPacks('alice', 100);
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).toBeNull();
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx('ai.veyrnox.credits.100', 'tx-10'));
+    await act(async () => { await expect(buy(pack)).resolves.toBe('purchased'); });
+    // A charged pack keeps blocking a repeat until its credits are seen.
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+});
+
+test('the pending record is durably written before the store sheet opens', async () => {
+    const order: string[] = [];
+    ledger.resetPendingAttemptsForTests({ get: async () => null, set: async () => { await Promise.resolve(); order.push('write'); } });
+    jest.mocked(Purchases.purchasePackage).mockImplementation(async () => { order.push('store'); return packTx(); });
+    await act(async () => { await buy(pack); });
+    expect(order[0]).toBe('write');
+    expect(order).toContain('store');
+});
+
+type LedgerStorage = { get(): Promise<string | null>; set(value: string): Promise<void> };
+test.each<[string, LedgerStorage]>([
+    ['a failed write', { get: async () => null, set: async () => { throw new Error('keychain locked'); } }],
+    ['unreadable storage', { get: async () => '{not json', set: async () => undefined }],
+    ['a failed read', { get: async () => { throw new Error('keychain locked'); }, set: async () => undefined }],
+])('%s is unresolved: no store sheet opens', async (_name, storage) => {
+    ledger.resetPendingAttemptsForTests(storage);
+    await act(async () => { await expect(buy(pack)).rejects.toThrow('pending_unresolved'); });
+    expect(Purchases.purchasePackage).not.toHaveBeenCalled();
+    expect(store.nativeHeld()).toBe(false);
+});
+
+test('an earlier purchase of the same pack can never settle a new attempt', async () => {
+    // The account already holds tx-1 for this pack; a result naming tx-1 again proves nothing about this attempt.
+    jest.mocked(Purchases.getCustomerInfo).mockResolvedValue({ ...info(), nonSubscriptionTransactions: [
+        { productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-1', purchaseDate: new Date(Date.now() - 1000).toISOString() }] });
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx('ai.veyrnox.credits.100', 'tx-1'));
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    expect(ledger.pendingAttemptsSnapshot()[0]).toEqual(expect.objectContaining({ baseline: ['tx-1'], transactionId: null }));
+});
+
+test('one store transaction proves one attempt only', async () => {
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx('ai.veyrnox.credits.100', 'tx-5'));
+    await act(async () => { await expect(buy(pack)).resolves.toBe('purchased'); });
+    ledger.releaseDeliveredPacks('alice', 100);
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+    expect(ledger.consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-5' }]);
+});
+
+test('a balance rise without the pack\'s own transaction never settles it', async () => {
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue(packTx(undefined, ''));
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    ledger.releaseDeliveredPacks('alice', 10_000);
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+});
+
+test('restore settles only what the record proves and never clears pending attempts wholesale', async () => {
+    jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce(Object.assign(new Error('deferred'), { code: '20' }));
+    await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
+    jest.mocked(Purchases.restorePurchases).mockResolvedValue(info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.lite.monthly' } }));
+    await act(async () => { await billing.restore(); });
+    expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+});
+
+test.each([
+    ['a changed grant', { trial_days: 0, plans: [{ id: 'starter-monthly', credits: 450, billing_interval: 'month' }] }],
+    ['a missing trial_days', { plans: [{ id: 'starter-monthly', credits: 500, billing_interval: 'month' }] }],
+    ['a positive trial_days', { trial_days: 7, plans: [{ id: 'starter-monthly', credits: 500, billing_interval: 'month' }] }],
+    ['a failed catalog read', new Error('offline')],
+] as const)('a Generation plan whose fresh server catalog shows %s is refused at the handoff', async (_name, catalog) => {
+    const plan = paid('ai.veyrnox.generation.starter.monthly');
+    const accepted = accept(plan)!;
+    routes['/api/credit-subscription-plans'] = catalog;
+    await act(async () => { await expect(billing.purchase(plan, undefined, accepted)).rejects.toThrow('offer_unavailable'); });
+    expect(Purchases.purchasePackage).not.toHaveBeenCalled();
+    expect(ledger.pendingAttemptsSnapshot()).toEqual([]);
+});
+
+test('a pack whose fresh server grant changed after the card was drawn is refused at the handoff', async () => {
+    routes['/api/credit-packs?channel=ios'] = { packs: [{ store_product_id: 'ai.veyrnox.credits.100', credits: 90 }] };
+    await act(async () => { await expect(buy(pack)).rejects.toThrow('offer_unavailable'); });
+    expect(Purchases.purchasePackage).not.toHaveBeenCalled();
+});
+
+test('a store price that changed after the card was drawn is refused at the handoff', async () => {
+    const accepted = accept(pack)!;
+    await act(async () => { await expect(billing.purchase(paid('ai.veyrnox.credits.100', { price: 12.99, priceString: '$12.99' }), undefined, accepted)).rejects.toThrow('offer_unavailable'); });
+    expect(Purchases.purchasePackage).not.toHaveBeenCalled();
 });
 
 test('a cancelled store sheet settles its attempt immediately', async () => {
     jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce(Object.assign(new Error('cancel'), { userCancelled: true }));
-    await act(async () => { await expect(billing.purchase(pack)).resolves.toBe('cancelled'); });
+    await act(async () => { await expect(buy(pack)).resolves.toBe('cancelled'); });
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).toBeNull();
 });
 
-test('dashboard CustomerInfo from a stale, foreign or missing origin writes nothing', async () => {
+test('dashboard CustomerInfo with a missing or forged claim writes nothing', async () => {
     const generationInfo = info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } }, ['ai.veyrnox.generation.starter.monthly']);
-    for (const bad of [null, origin({ owner: 'bob' }), origin({ gen: 7 }), origin({ epoch: store.currentEpoch() - 1 })]) {
-        await act(async () => { expect(billing.applyCustomerInfo(generationInfo, bad)).toBe(false); });
+    for (const bad of [null, undefined, { token: Symbol('forged'), opId: 1 }]) {
+        await act(async () => { expect(billing.applyCustomerInfo(generationInfo, bad as any)).toBe(false); });
     }
     expect(billing.generationActive).toBe(false);
 });
@@ -261,7 +416,7 @@ test.each(['purchase', 'purchaseStayOffer'] as const)('%s rechecks closed/failed
         expect(billing.canPurchase).toBe(true);
         if (fails) mockApi.request.mockRejectedValue(new Error('offline'));
         else mockApi.request.mockResolvedValue({ rc_customer_id: 'customer', sales_open: false });
-        await act(async () => { await expect(billing[method](method === 'purchase' ? pack : stay)).rejects.toThrow('sales_closed'); });
+        await act(async () => { await expect(method === 'purchase' ? buy(pack) : stayBuy(stay)).rejects.toThrow('sales_closed'); });
         expect(billing.canPurchase).toBe(false);
         expect(Purchases.purchasePackage).not.toHaveBeenCalled();
         expect(Purchases.purchaseDiscountedPackage).not.toHaveBeenCalled();
@@ -271,16 +426,28 @@ test.each(['purchase', 'purchaseStayOffer'] as const)('%s rechecks closed/failed
 test('discounted purchase checks after obtaining the promotional offer', async () => {
     const order: string[] = [];
     jest.mocked(Purchases.getPromotionalOffer).mockImplementation(async () => { order.push('offer'); return {} as any; });
-    mockApi.request.mockImplementation(async () => { order.push('sales'); return { rc_customer_id: 'customer', sales_open: true }; });
+    mockApi.request.mockImplementation(async path => { order.push('sales'); return mockServe(path); });
     jest.mocked(Purchases.purchaseDiscountedPackage).mockImplementation(async () => { order.push('purchase'); return { customerInfo: info({ publish: { isActive: true, productIdentifier: 'ai.veyrnox.publish.monthly' } }) } as any; });
-    await act(async () => { expect(await billing.purchaseStayOffer(stay)).toBe('purchased'); });
+    await act(async () => { expect(await stayBuy(stay)).toBe('purchased'); });
     expect(order).toEqual(['offer', 'sales', 'purchase']);
 });
 test('a discounted purchase whose entitlement does not name the product waits instead of reporting success', async () => {
     jest.mocked(Purchases.getPromotionalOffer).mockResolvedValue({ identifier: 'stay15' } as any);
-    mockApi.request.mockImplementation(async () => ({ rc_customer_id: 'customer', sales_open: true }));
     jest.mocked(Purchases.purchaseDiscountedPackage).mockResolvedValue({ customerInfo: info() } as any);
-    await act(async () => { expect(await billing.purchaseStayOffer(stay)).toBe('pending'); });
+    await act(async () => { expect(await stayBuy(stay)).toBe('pending'); });
+});
+test.each([
+    ['no discount period', { discounts: [{ identifier: 'stay15', price: 8.5, priceString: '$8.50', cycles: 1 }] }],
+    ['no discount cycles', { discounts: [{ identifier: 'stay15', price: 8.5, priceString: '$8.50', period: 'P1M' }] }],
+    ['a discount above the base price', { discounts: [{ identifier: 'stay15', price: 12, priceString: '$12.00', cycles: 1, period: 'P1M' }] }],
+    ['a free trial on the base product', { introPrice: { price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1 } }],
+] as const)('the stay offer with %s is refused before any store call', async (_name, extra) => {
+    const bad = paid('ai.veyrnox.publish.monthly', { price: 10, priceString: '$10.00',
+        discounts: [{ identifier: 'stay15', price: 8.5, priceString: '$8.50', cycles: 1, period: 'P1M' }], ...extra });
+    expect(acceptOffer(bad, 'stay', null)).toBeNull();
+    await expect(billing.purchaseStayOffer(bad, undefined, acceptOffer(stay, 'stay', null)!)).rejects.toThrow('stay_offer_unavailable');
+    expect(Purchases.getPromotionalOffer).not.toHaveBeenCalled();
+    expect(Purchases.purchaseDiscountedPackage).not.toHaveBeenCalled();
 });
 test('foreground closed-open-closed-open refreshes without sign-out or rebinding', async () => {
     const listeners: ((state: AppStateStatus) => void)[] = [];
@@ -302,7 +469,7 @@ test('late sales reads cannot update another session or purchase under it', asyn
     let resolve!: (v: any) => void;
     mockApi.request.mockImplementation(() => new Promise(done => { resolve = done; }));
     let purchase!: Promise<unknown>;
-    await act(async () => { purchase = billing.purchase(pack); });
+    await act(async () => { purchase = buy(pack); });
     mockGeneration++;
     await act(async () => { resolve({ rc_customer_id: 'customer', sales_open: true }); await expect(purchase).rejects.toThrow('sales_closed'); });
     expect(Purchases.purchasePackage).not.toHaveBeenCalled();
@@ -337,7 +504,7 @@ test('focus refresh reopens and recloses sales without rebinding or sign-out', a
 test('retired generation products are rejected by both purchase entry points before store calls', async () => {
     const legacy = { product: { identifier: 'ai.veyrnox.generation.ultra.monthly' } } as any;
     for (const method of ['purchase', 'purchaseStayOffer'] as const) {
-        await expect(billing[method](legacy)).rejects.toThrow('billing_not_ready');
+        await expect(billing[method](legacy, undefined, null as any)).rejects.toThrow('billing_not_ready');
     }
     expect(Purchases.purchasePackage).not.toHaveBeenCalled();
     expect(Purchases.purchaseDiscountedPackage).not.toHaveBeenCalled();

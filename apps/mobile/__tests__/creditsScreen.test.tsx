@@ -78,12 +78,12 @@ test('switching cadence clears selection and renewal terms until the exact visib
     expect(text()).not.toContain('Renews automatically'); expect(mockBilling.purchase).not.toHaveBeenCalled();
     const radios = root.container.queryAll(n => n.props.accessibilityRole === 'radio'); expect(radios).toHaveLength(1);
     expect(textOf(radios[0])).toContain('£100.00'); await click(radios[0]); await press(t('credits.subscriptions.continue'));
-    expect(mockBilling.purchase).toHaveBeenCalledWith(annual, expect.objectContaining({ kind: 'purchase' }));
+    expect(mockBilling.purchase).toHaveBeenCalledWith(annual, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
 });
 test.each([monthly, annual])('single cadence $identifier hides tabs and remains buyable', async plan => {
     mockBilling.offerings.all.generation.availablePackages = [plan]; await mount();
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'tab')).toHaveLength(0);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(plan, expect.objectContaining({ kind: 'purchase' }));
+    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(plan, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
 });
 test.each(['pending','flagged','active','past_due','ended'])('status %s is independent of generationActive', async status => {
     mockRow = { ...baseRow, status, end_reason: status === 'ended' ? 'cancelled_cooling_off' : null }; await mount();
@@ -122,7 +122,9 @@ test('top-up updates the mounted focused balance card and refreshes free fields'
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     await mount(); mockBilling.purchase.mockImplementation(async () => { mockBalance = { balance: 1443, free_credits: 30, free_expires_at: '2026-12-01T00:00:00Z' }; return 'purchased'; });
     await press('156 credits, £10.00'); expect(text()).toContain('1,443'); expect(text()).toContain('30 credits'); expect(text()).toContain('Dec 1, 2026');
-    expect(announce).toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
+    // Without per-transaction proof from the server a pack is held as pending, never announced as credited.
+    expect(announce).toHaveBeenCalledWith(t('credits.pending'));
+    expect(announce).not.toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
 });
 test('restore republishes balance and rereads details', async () => {
     await mount(); mockBilling.restore.mockImplementation(async () => { mockBalance = { ...mockBalance, balance: 1500 }; });
@@ -182,7 +184,7 @@ test('tapping the active cadence preserves selection, renewal terms and Continue
     expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(false);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio')[0].props.accessibilityState.checked).toBe(true);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly, expect.objectContaining({ kind: 'purchase' }));
+    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
     expect(announce).toHaveBeenCalledWith(t('credits.subscriptions.started'));
 });
 test('a previously ended cooling-off row shows neutral refund guidance until an action returns a result', async () => {
@@ -322,4 +324,40 @@ test('screen title is Credits while purchases are closed and Buy credits once th
     await act(async () => root.unmount()); root = createRoot();
     mockBilling.canPurchase = true; await mount();
     expect((globalThis as any).__stackTitle).toBe(t('pricing.packs.buy'));
+});
+
+describe('Pass 3 UI/UX: catalog loading and failure never flicker the store to unavailable', () => {
+    const storeWide = () => `${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`;
+    const planRequests = () => mockApi.request.mock.calls.filter(([path]) => path === '/api/credit-subscription-plans').length;
+
+    test('while the plan list loads, the plan section says so and the store is never called unavailable', async () => {
+        mockPlans = () => new Promise(() => undefined);
+        await mount();
+        expect(text()).toContain(t('credits.planDetails.loading'));
+        expect(text()).not.toContain(storeWide());
+        expect(text()).toContain('156 credits');
+    });
+
+    test('a failed plan list with no credit packs shows the plan notice and its Retry asks again', async () => {
+        mockPlans = async () => { throw new ApiError(503, 'unavailable'); };
+        mockBilling.offerings.all.credits.availablePackages = [];
+        await mount();
+        expect(text()).toContain(t('credits.planDetails.failed'));
+        expect(text()).not.toContain(storeWide());
+        const before = planRequests();
+        mockPlans = mockPlansOk;
+        // The plan section's Retry comes first; the empty pack section has its own.
+        await click(controls(t('credits.planDetails.retry'))[0]);
+        expect(planRequests()).toBe(before + 1);
+        expect(text()).not.toContain(t('credits.planDetails.failed'));
+    });
+
+    test('the store-wide Retry also asks for the plan list again', async () => {
+        mockBilling.status = 'unavailable';
+        await mount();
+        const before = planRequests();
+        await press(t('credits.hardPaywall.retry'));
+        expect(mockBilling.retryOfferings).toHaveBeenCalledTimes(1);
+        expect(planRequests()).toBe(before + 1);
+    });
 });

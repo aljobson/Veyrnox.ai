@@ -10,7 +10,8 @@ import {
     getNativeSnapshot, releaseNative, reserveNative, settleExternalUnmount, subscribePurchase, transactionMatches,
     type ExternalPurchaseOperation, type NativeLease, type PurchaseRequest,
 } from '../../billing/storePurchaseStore';
-import { clearPendingForOwner } from '../../billing/pendingAttempts';
+import { acceptOffer } from '../../billing/acceptedOffer';
+import { storeChargedNothing } from '../../billing/storeErrors';
 import { checkPaywallPurchase, parsePaywallOffering, paywallsEnabled } from '../../billing/paywallGate';
 import { PURCHASED_HOLD_MS, isPlanPick, paywallVey } from '../../billing/paywallVey';
 import { VeyCharacter } from '../../components/VeyCharacter';
@@ -19,8 +20,9 @@ import { playSuccess } from '../../lib/haptics';
 import { Button, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { formatLocale, t } from '../../lib/i18n';
 import { ds } from '../../theme';
-import { creditsFor, generationPlanFor, hasRetiredGenerationPackages, intervalFor, type PackCatalogRow } from '../../lib/billing';
-import { paidOnlyTerms, paidPublishPackages, planEntitled, restoreVerdict, type EntitlementKey } from '../../billing/paidOffer';
+import { creditsFor, generationPlanFor, hasRetiredGenerationPackages, type GenerationCatalogPlan, type PackCatalogRow } from '../../lib/billing';
+import { paidOnlyTerms, paidPublishPackages, resolvePaidPlans, restoreVerdict, type EntitlementKey } from '../../billing/paidOffer';
+import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { useAuth } from '../../auth/AuthProvider';
 import { usePackCatalog } from '../../lib/usePackCatalog';
 import { PurchaseState } from '../../components/credits/PurchaseState';
@@ -40,6 +42,8 @@ export default function Paywall() {
     const billing = useBilling();
     const { api } = useAuth();
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
+    // The server's plan list: a Generation plan is sold here only with its no-trial grant (trial_days exactly 0).
+    const { catalog: planCatalog, status: planCatalogStatus, retry: retryPlanCatalog } = usePlanCatalog(api);
     const { startExternal, actions } = useStorePurchase();
     const offeringId = parsePaywallOffering(useLocalSearchParams<{ offering?: string }>().offering);
     const offering = offeringId ? billing.offerings?.all[offeringId] ?? null : null;
@@ -63,7 +67,7 @@ export default function Paywall() {
 
     const onInitiated = useCallback(({ packageBeingPurchased, resume }: { packageBeingPurchased: PurchasesPackage; resume: (go: boolean) => void }) => {
         if (!actions.buy || !sheet.lease) { react({ type: 'refused', result: 'busy' }); resume(false); return; }
-        const request = requestFor(packageBeingPurchased, packCatalog, offeringId, offering?.availablePackages ?? []);
+        const request = requestFor(packageBeingPurchased, packCatalog, planCatalog, offeringId, offering?.availablePackages ?? []);
         if (!request) { react({ type: 'refused', result: 'not_ready' }); resume(false); return; }
         const operation = startExternal(request, sheet.lease);
         if (typeof operation === 'string') {
@@ -78,7 +82,9 @@ export default function Paywall() {
             generationActive: billing.generationActive,
             refreshSales: billing.refreshSales,
             refreshGenerationAccess: () => billing.refreshGenerationAccess(),
-        })]).then(([prepared, result]) => {
+            publishActive: billing.publishActive,
+            refreshPublishAccess: () => billing.refreshPublishAccess(),
+        })]).then(async ([prepared, result]) => {
             if (active.current !== operation) { resume(false); return; }
             if (!prepared) { react({ type: 'failed' }); resume(false); return; }
             if (result !== 'ok') {
@@ -89,7 +95,12 @@ export default function Paywall() {
                 resume(false);
                 return;
             }
-            if (!operation.markStore()) { resume(false); return; }
+            // The final offer check and the durable pending record, before RevenueCat may open the store sheet.
+            if (!(await operation.markStore())) {
+                if (active.current === operation) react({ type: 'refused', result: 'not_ready' });
+                resume(false);
+                return;
+            }
             react({ type: 'store' });
             resume(true);
         }).catch(() => {
@@ -97,31 +108,34 @@ export default function Paywall() {
             react({ type: 'failed' });
             resume(false);
         });
-    }, [actions.buy, billing, startExternal, packCatalog, offeringId, offering, sheet.lease]);
+    }, [actions.buy, billing, startExternal, packCatalog, planCatalog, offeringId, offering, sheet.lease]);
 
     const scheduleClose = useCallback(() => {
         if (!closing.current) closing.current = setTimeout(close, PURCHASED_HOLD_MS);
     }, [close]);
     const onCompleted = useCallback(({ customerInfo, storeTransaction }: { customerInfo: CustomerInfo; storeTransaction: PurchasesStoreTransaction }) => {
         const operation = active.current;
-        // Busy, stale, untracked or mismatched callbacks write nothing: the bound account is refreshed on its own.
-        if (!operation || operation.kind === 'restore' || !operation.productId || !operation.live()
-            || !transactionMatches(storeTransaction?.productIdentifier, operation.productId)) {
-            const outcome = operation?.finish({ kind: 'pending' });
+        // Nothing is written until the live operation matches this callback (product, proof, lease, session) once.
+        const claim = operation && operation.kind !== 'restore' ? operation.claim({
+            productId: storeTransaction?.productIdentifier, transactionId: storeTransaction?.transactionIdentifier, info: customerInfo,
+        }) : 'ignored';
+        if (claim === 'ignored' || claim === 'unproven' || !operation) {
+            // A duplicate, stale or other-product callback leaves the live operation alone; this product without proof
+            // ends as pending. Either way the bound account's own record is read again, independently.
+            const outcome = claim === 'unproven' ? operation?.finish({ kind: 'pending' }) : null;
             if (outcome?.kind === 'pending') { react({ type: 'pending' }); scheduleClose(); }
+            void billing.refreshStoreRecord();
             void billing.refreshAccess();
             return;
         }
-        const applied = billing.applyCustomerInfo(customerInfo, operation.origin);
-        if (!applied) {
+        if (!billing.applyCustomerInfo(customerInfo, claim)) {
             const outcome = operation.finish({ kind: 'pending' });
             if (outcome?.kind === 'pending') { react({ type: 'pending' }); scheduleClose(); }
+            void billing.refreshStoreRecord();
             void billing.refreshAccess();
             return;
         }
-        // Only the bound account's own entitlement for exactly the product requested confirms a plan.
-        const confirmed = operation.kind === 'plan' ? planEntitled(customerInfo, operation.productId) : undefined;
-        void operation.complete(storeTransaction.productIdentifier, confirmed, storeTransaction.transactionIdentifier).then(outcome => {
+        void operation.complete(claim).then(outcome => {
             if (!outcome || active.current !== operation) return;
             if (outcome.kind === 'credited' || outcome.kind === 'subscribed') {
                 if (offeringId) react({ type: 'purchased', offering: offeringId });
@@ -136,8 +150,9 @@ export default function Paywall() {
         if (outcome?.kind === 'cancelled') react({ type: 'cancelled' });
     }, []);
     const onError = useCallback(({ error }: { error: PurchasesError }) => {
+        // Only an error the store says charged nothing settles the attempt; any other failure stays pending.
         const outcome = active.current?.finish({ kind: error.code === PAYMENT_PENDING_ERROR ? 'pending'
-            : error.code === PURCHASE_CANCELLED_ERROR ? 'cancelled' : 'error' });
+            : error.code === PURCHASE_CANCELLED_ERROR ? 'cancelled' : 'error' }, storeChargedNothing(error));
         if (outcome?.kind === 'pending') react({ type: 'pending' });
         else if (outcome?.kind === 'cancelled') react({ type: 'cancelled' });
         else if (outcome?.kind === 'error') react({ type: 'failed' });
@@ -152,7 +167,8 @@ export default function Paywall() {
         restoreActive.current = operation;
         active.current = operation;
         void operation.ready.then(prepared => {
-            if (prepared && active.current === operation && operation.markStore()) react({ type: 'store' });
+            if (!prepared || active.current !== operation) return;
+            void operation.markStore().then(marked => { if (marked && active.current === operation) react({ type: 'store' }); });
         });
     }, [startExternal, sheet.lease]);
     const onRestoreCompleted = useCallback(({ customerInfo }: { customerInfo: CustomerInfo }) => {
@@ -164,10 +180,13 @@ export default function Paywall() {
             untrackedRestore.current = false;
             return;
         }
-        // Accepted only for the operation that started it, for the same account and session.
-        const applied = billing.applyCustomerInfo(customerInfo, operation.origin);
-        if (applied && restoreVerdict(customerInfo) !== 'unverified') clearPendingForOwner(operation.origin.owner);
-        void operation.complete(undefined, applied ? restoreVerdict(customerInfo, required) : 'unverified').then(outcome => {
+        // Accepted only once, for the live restore that started it, for the same account and session. Pending attempts
+        // are settled only by the account's own fresh record, attempt by attempt, never cleared wholesale.
+        const claim = operation.claim({ info: customerInfo });
+        if (claim === 'ignored' || claim === 'unproven') { void billing.refreshStoreRecord(); return; }
+        const applied = billing.applyCustomerInfo(customerInfo, claim);
+        void billing.refreshStoreRecord();
+        void operation.complete(claim, applied ? restoreVerdict(customerInfo, required) : 'unverified').then(outcome => {
             if (!outcome || active.current !== operation) return;
             if (outcome.kind === 'restored' || outcome.kind === 'nothingToRestore') react({ type: 'restored', restored: outcome.kind === 'restored' });
             else if (outcome.kind === 'pending') react({ type: 'pending' });
@@ -180,7 +199,8 @@ export default function Paywall() {
         untrackedRestore.current = false;
     }, []);
 
-    const retry = useCallback(() => { retryPackCatalog(); billing.retryOfferings(); void billing.refreshSales(); }, [billing, retryPackCatalog]);
+    const retry = useCallback(() => { retryPackCatalog(); retryPlanCatalog(); billing.retryOfferings(); void billing.refreshSales(); },
+        [billing, retryPackCatalog, retryPlanCatalog]);
     const retryAccess = useCallback(() => {
         billing.retryOfferings();
         void Promise.allSettled([billing.refreshSales(), billing.refreshAccess()]);
@@ -209,6 +229,13 @@ export default function Paywall() {
     // carrying any intro, or no positive price, is never shown here.
     if (offeringId === 'generation' && offering.availablePackages.some(pkg => generationPlanFor(pkg?.product?.identifier ?? '') !== null
         && paidOnlyTerms(pkg.product) !== 'ok')) return <Redirect href="/credits" />;
+    // The dashboard template cannot be told the server's grant or trial, so it is shown only when the server's plan list
+    // says trial_days is exactly 0 and grants every listed plan; otherwise the app's own Credits screen sells instead.
+    if (offeringId === 'generation' && planCatalogStatus !== 'ready') return <Unavailable
+        kind={planCatalogStatus === 'loading' ? 'loading' : 'unavailable'}
+        text={t(planCatalogStatus === 'loading' ? 'common.loading' : 'credits.subscriptions.unavailable')}
+        onRetry={planCatalogStatus === 'error' ? retry : undefined} onClose={close} />;
+    if (offeringId === 'generation' && !generationOfferingVerified(offering.availablePackages, planCatalog)) return <Redirect href="/credits" />;
     // The same rule for Publish and packs: an offering with anything but an immediate full charge is not shown.
     if (offeringId !== 'generation' && offering.availablePackages.some(pkg => paidOnlyTerms(pkg?.product) !== 'ok')) return <Unavailable
         kind="unavailable" text={t('billing.paywall.notReady')} onRetry={retry} onClose={close} />;
@@ -247,23 +274,34 @@ export default function Paywall() {
     );
 }
 
-// Each dashboard offering sells one family only, and only packages it actually lists. A Generation plan must be an
-// immediate full charge (no trial or intro of any kind). Anything else is refused before the shared lock or StoreKit.
-function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], offeringId: string | null,
-    listed: readonly PurchasesPackage[]): PurchaseRequest | null {
+// Every listed Generation package must resolve to a paid plan with the server's grant, and none may be withheld.
+function generationOfferingVerified(listed: readonly PurchasesPackage[], catalog: readonly GenerationCatalogPlan[]): boolean {
+    const { plans, withheld } = resolvePaidPlans(listed, catalog);
+    return withheld === 0 && plans.length > 0;
+}
+
+// Each dashboard offering sells one family only, and only packages it actually lists. Every request carries the offer
+// accepted here, which the provider checks again against a fresh catalog right before the store sheet. A Generation
+// plan needs the server's own no-trial grant. Anything else is refused before the shared lock or StoreKit.
+function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], planCatalog: readonly GenerationCatalogPlan[],
+    offeringId: string | null, listed: readonly PurchasesPackage[]): PurchaseRequest | null {
     const productId = pkg?.product?.identifier;
     if (typeof productId !== 'string' || !listed.some(item => item.identifier === pkg.identifier && item.product?.identifier === productId)) return null;
     // One listing per product, and the shared paid-only rule at the final handoff for every family.
     if (listed.filter(item => item.product?.identifier === productId).length !== 1 || paidOnlyTerms(pkg.product) !== 'ok') return null;
     if (offeringId === 'credits') {
         const credits = creditsFor(productId, catalog);
-        return credits !== null ? { kind: 'pack', pkg, expectedCredits: credits } : null;
+        const accepted = credits !== null ? acceptOffer(pkg, 'pack', credits) : null;
+        return accepted && credits !== null ? { kind: 'pack', pkg, expectedCredits: credits, accepted } : null;
     }
     if (offeringId === 'generation') {
-        return generationPlanFor(productId) !== null && intervalFor(productId) !== null ? { kind: 'plan', pkg } : null;
+        const plan = resolvePaidPlans(listed, planCatalog).plans.find(item => item.id === pkg.identifier && item.productId === productId);
+        const accepted = plan ? acceptOffer(pkg, 'generation', plan.grant) : null;
+        return accepted && accepted.fingerprint === plan?.fingerprint ? { kind: 'plan', pkg, accepted } : null;
     }
     if (offeringId === 'publish') {
-        return paidPublishPackages(listed).some(item => item.identifier === pkg.identifier) ? { kind: 'plan', pkg } : null;
+        const accepted = paidPublishPackages(listed).some(item => item.identifier === pkg.identifier) ? acceptOffer(pkg, 'publish', null) : null;
+        return accepted ? { kind: 'plan', pkg, accepted } : null;
     }
     return null;
 }

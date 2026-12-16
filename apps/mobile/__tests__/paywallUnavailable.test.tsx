@@ -21,6 +21,12 @@ let mockOffering = 'generation';
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-purchases-ui', () => ({ __esModule: true, default: { Paywall: (props: unknown) => { nativeProps = props; return mockNativePaywall(); } } }), { virtual: true });
 jest.mock('../src/lib/usePackCatalog', () => ({ usePackCatalog: () => ({ catalog: [156,392,1177].map(credits => ({ store_product_id: `ai.veyrnox.credits.${credits}`, credits })), status: 'ready', retry: jest.fn() }) }));
+// The server's public plan list: every Generation plan grants credits monthly or yearly, and no plan has a trial.
+let mockPlanCatalog: { catalog: unknown[]; status: string; retry: jest.Mock };
+const mockRetryPlanCatalog = jest.fn();
+const PLAN_ROWS = ['lite', 'starter', 'plus', 'pro', 'max', 'creator', 'studio'].flatMap(id => [
+    { id: `${id}-monthly`, credits: 500, interval: 'month', trialDays: 0 }, { id: `${id}-yearly`, credits: 6000, interval: 'year', trialDays: 0 }]);
+jest.mock('../src/lib/usePlanCatalog', () => ({ usePlanCatalog: () => mockPlanCatalog }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
 const mockStartExternal = jest.fn();
@@ -33,6 +39,8 @@ jest.mock('../src/billing/paywallGate', () => ({ ...jest.requireActual('../src/b
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 
 let root: Root;
+// A single-use proof the shared store hands back once a callback matches the live operation.
+const claimFor = (opId: number) => ({ token: Symbol('claim'), opId });
 const ORIGIN = { owner: 'paywall-user', opId: 1, gen: 0, epoch: 0 };
 const SHEET = expect.objectContaining({ kind: 'sheet', owner: 'paywall-user' });
 const button = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
@@ -46,11 +54,13 @@ beforeEach(async () => {
     mockOffering = 'generation';
     mockPaywallsEnabled = true;
     nativeProps = undefined;
+    mockPlanCatalog = { catalog: PLAN_ROWS, status: 'ready', retry: mockRetryPlanCatalog };
     mockBilling = { status: 'unavailable', offerings: null, canPurchase: false, canRestore: false, salesOpen: true,
         generationActive: false, generationAccessResolved: true, publishActive: false, publishAccessResolved: true,
         generationSource: null, generationPeriodEnd: null, publishSource: null, publishPeriodEnd: null,
         retryOfferings: mockRetryOfferings, refreshSales: mockRefreshSales, refreshGenerationAccess: jest.fn(async () => false), refreshAccess: jest.fn(async () => true),
-        applyCustomerInfo: jest.fn(() => true), managementURL: null };
+        applyCustomerInfo: jest.fn(() => true), managementURL: null,
+        refreshStoreRecord: jest.fn(async () => undefined), refreshPublishAccess: jest.fn(async () => false) };
     root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); });
@@ -172,14 +182,15 @@ test('an unresolved access check is retryable and never becomes a permanent spin
 
 test('dashboard initiation acquires the shared operation before resuming StoreKit', async () => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
-    const operation = { opId: 41, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete: jest.fn(), finish: jest.fn(), abort: jest.fn() };
+    const operation = { opId: 41, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), complete: jest.fn(), finish: jest.fn(), abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true,
         offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
     await act(async () => root.render(<Paywall />));
     const resume = jest.fn();
     await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume }); await Promise.resolve(); });
-    expect(mockStartExternal).toHaveBeenCalledWith({ kind: 'plan', pkg: packageBeingPurchased }, SHEET);
+    expect(mockStartExternal).toHaveBeenCalledWith({ kind: 'plan', pkg: packageBeingPurchased,
+        accepted: expect.objectContaining({ kind: 'generation', productId: packageBeingPurchased.product.identifier, grant: 500 }) }, SHEET);
     expect(operation.markStore).toHaveBeenCalledTimes(1);
     expect(resume).toHaveBeenCalledWith(true);
 });
@@ -199,7 +210,8 @@ test('a busy shared operation refuses the dashboard purchase exactly once', asyn
 test('dashboard completion applies RevenueCat state and completes the matching shared operation', async () => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const complete = jest.fn(async () => ({ kind: 'subscribed' }));
-    const operation = { opId: 42, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish: jest.fn(), abort: jest.fn() };
+    const claim = claimFor(42);
+    const operation = { opId: 42, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => claim), complete, finish: jest.fn(), abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true,
         offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
@@ -210,15 +222,17 @@ test('dashboard completion applies RevenueCat state and completes the matching s
         nativeProps.onPurchaseCompleted({ customerInfo, storeTransaction: { productIdentifier: packageBeingPurchased.product.identifier, transactionIdentifier: 'tx-1' } });
         await Promise.resolve();
     });
-    expect(mockBilling.applyCustomerInfo).toHaveBeenCalledWith(customerInfo, ORIGIN);
-    // An active subscription id alone is not the account's verified entitlement.
-    expect(complete).toHaveBeenCalledWith(packageBeingPurchased.product.identifier, false, 'tx-1');
+    // The store's evidence goes to the shared operation first; only its single-use claim may write.
+    expect(operation.claim).toHaveBeenCalledWith({ productId: packageBeingPurchased.product.identifier, transactionId: 'tx-1', info: customerInfo });
+    expect(mockBilling.applyCustomerInfo).toHaveBeenCalledWith(customerInfo, claim);
+    expect(complete).toHaveBeenCalledWith(claim);
 });
 
-test('dashboard completion confirms a plan only from the bound account\'s matching entitlement', async () => {
+test('a callback for this plan without the account\'s proof writes nothing and ends pending', async () => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const complete = jest.fn(async () => ({ kind: 'subscribed' }));
-    const operation = { opId: 48, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish: jest.fn(), abort: jest.fn() };
+    const finish = jest.fn((outcome: unknown) => outcome);
+    const operation = { opId: 48, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => 'unproven'), complete, finish, abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true,
         offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
@@ -226,7 +240,10 @@ test('dashboard completion confirms a plan only from the bound account\'s matchi
     await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume: jest.fn() }); await Promise.resolve(); });
     const customerInfo = { entitlements: { active: { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } } }, activeSubscriptions: [] };
     await act(async () => { nativeProps.onPurchaseCompleted({ customerInfo, storeTransaction: { productIdentifier: 'ai.veyrnox.generation.starter.monthly', transactionIdentifier: 'tx-1' } }); await Promise.resolve(); });
-    expect(complete).toHaveBeenCalledWith('ai.veyrnox.generation.starter.monthly', true, 'tx-1');
+    expect(mockBilling.applyCustomerInfo).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledWith({ kind: 'pending' });
+    expect(mockBilling.refreshStoreRecord).toHaveBeenCalled();
 });
 
 test.each([
@@ -242,7 +259,8 @@ test.each([
     const listed = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     // A Generation offering with intro terms now redirects before rendering, so those cases start from a clean listed offering.
     const unlisted = packageBeingPurchased.identifier === 'ghost' || (offering === 'generation' && packageBeingPurchased.product.identifier.startsWith('ai.veyrnox.generation.'));
-    const available = unlisted ? [listed] : [packageBeingPurchased];
+    // The Generation dashboard is shown only for a verified plan list, so the foreign package sits beside a listed plan.
+    const available = unlisted ? [listed] : offering === 'generation' ? [listed, packageBeingPurchased] : [packageBeingPurchased];
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, offerings: { all: { [offering]: { availablePackages: available } } } };
     await act(async () => root.render(<Paywall />));
     const resume = jest.fn();
@@ -255,7 +273,7 @@ test.each([
 test('an unapplied CustomerInfo ends the live purchase as pending instead of keeping the app locked', async () => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const finish = jest.fn((outcome: unknown) => outcome), complete = jest.fn();
-    const operation = { opId: 45, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish, abort: jest.fn() };
+    const operation = { opId: 45, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => claimFor(45)), complete, finish, abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, applyCustomerInfo: jest.fn(() => false),
         offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
@@ -268,8 +286,8 @@ test('an unapplied CustomerInfo ends the live purchase as pending instead of kee
 
 test('an unapplied CustomerInfo leaves a credit pack pending and refreshes instead of crediting', async () => {
     const packageBeingPurchased = { identifier: 'pack', product: { identifier: 'ai.veyrnox.credits.156', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
-    const complete = jest.fn(async () => ({ kind: 'credited', balance: 156, credits: 156, price: '£9.99' }));
-    const operation = { opId: 46, kind: 'pack', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish: jest.fn(), abort: jest.fn() };
+    const complete = jest.fn(async () => ({ kind: 'pending' }));
+    const operation = { opId: 46, kind: 'pack', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => claimFor(46)), complete, finish: jest.fn(), abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, applyCustomerInfo: jest.fn(() => false),
         offerings: { all: { credits: { availablePackages: [packageBeingPurchased] } } } };
@@ -279,6 +297,7 @@ test('an unapplied CustomerInfo leaves a credit pack pending and refreshes inste
     await act(async () => { nativeProps.onPurchaseCompleted({ customerInfo: {}, storeTransaction: { productIdentifier: packageBeingPurchased.product.identifier, transactionIdentifier: 'tx-1' } }); await Promise.resolve(); });
     expect(complete).not.toHaveBeenCalled();
     expect(operation.finish).toHaveBeenCalledWith({ kind: 'pending' });
+    expect(mockBilling.refreshStoreRecord).toHaveBeenCalled();
     expect(mockBilling.refreshAccess).toHaveBeenCalled();
 });
 
@@ -297,23 +316,24 @@ test('a failed external preparation shows failure feedback and never resumes Sto
     expect(root.container.queryAll(n => n.props.children === "That didn't go through. Try again in a moment.")).toHaveLength(1);
 });
 
-test.each([['20', 'pending'], ['1', 'cancelled'], ['2', 'error']] as const)('dashboard error code %s records %s', async (code, kind) => {
+test.each([['20', 'pending', false], ['1', 'cancelled', true], ['2', 'error', false]] as const)('dashboard error code %s records %s (charged nothing: %s)', async (code, kind, definitive) => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const finish = jest.fn((outcome: unknown) => outcome);
-    const operation = { opId: 43, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete: jest.fn(), finish, abort: jest.fn() };
+    const operation = { opId: 43, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), complete: jest.fn(), finish, abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true,
         offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
     await act(async () => root.render(<Paywall />));
     await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume: jest.fn() }); await Promise.resolve(); });
     await act(async () => nativeProps.onPurchaseError({ error: { code } }));
-    expect(finish).toHaveBeenCalledWith({ kind });
+    expect(finish).toHaveBeenCalledWith({ kind }, definitive);
 });
 
 test.each([true, false])('dashboard restore reports restored=%s through the shared operation', async restored => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
-    const complete = jest.fn(async (_product: string | undefined, value: boolean) => ({ kind: value ? 'restored' : 'nothingToRestore' }));
-    const operation = { opId: 44, kind: 'restore', productId: null, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish: jest.fn(), abort: jest.fn() };
+    const complete = jest.fn(async (_claim: unknown, verdict: string) => ({ kind: verdict === 'restored' ? 'restored' : 'nothingToRestore' }));
+    const claim = claimFor(44);
+    const operation = { opId: 44, kind: 'restore', productId: null, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => claim), complete, finish: jest.fn(), abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, canRestore: true,
         offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
@@ -322,7 +342,9 @@ test.each([true, false])('dashboard restore reports restored=%s through the shar
     const customerInfo = { entitlements: { active: restored ? { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } } : {} }, activeSubscriptions: [] };
     await act(async () => { nativeProps.onRestoreCompleted({ customerInfo }); await Promise.resolve(); });
     expect(mockStartExternal).toHaveBeenCalledWith({ kind: 'restore' }, SHEET);
-    expect(complete).toHaveBeenCalledWith(undefined, restored ? 'restored' : 'none');
+    expect(operation.claim).toHaveBeenCalledWith({ info: customerInfo });
+    expect(mockBilling.applyCustomerInfo).toHaveBeenCalledWith(customerInfo, claim);
+    expect(complete).toHaveBeenCalledWith(claim, restored ? 'restored' : 'none');
 });
 
 test('a RevenueCat restore that could not acquire the app lock writes nothing and refreshes the bound account', async () => {
@@ -353,7 +375,8 @@ test('an untracked RevenueCat restore with no entitlements never says nothing wa
 
 test('a tracked restore whose CustomerInfo belongs to no bound account stays unverified', async () => {
     const complete = jest.fn(async () => ({ kind: 'pending' }));
-    const operation = { opId: 49, kind: 'restore', productId: null, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish: jest.fn(), abort: jest.fn() };
+    const claim = claimFor(49);
+    const operation = { opId: 49, kind: 'restore', productId: null, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => claim), complete, finish: jest.fn(), abort: jest.fn() };
     mockStartExternal.mockReturnValue(operation);
     const listed = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, canRestore: true, applyCustomerInfo: jest.fn(() => false),
@@ -361,14 +384,14 @@ test('a tracked restore whose CustomerInfo belongs to no bound account stays unv
     await act(async () => root.render(<Paywall />));
     await act(async () => { nativeProps.onRestoreStarted(); await Promise.resolve(); });
     await act(async () => { nativeProps.onRestoreCompleted({ customerInfo: { entitlements: { active: { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } } }, activeSubscriptions: [] } }); await Promise.resolve(); });
-    expect(complete).toHaveBeenCalledWith(undefined, 'unverified');
+    expect(complete).toHaveBeenCalledWith(claim, 'unverified');
 });
 
-test('a purchase callback with no tracked operation, or for another product, writes nothing and refreshes', async () => {
+test('a purchase callback with no tracked operation, or for another product, writes nothing, leaves the live operation alone and refreshes', async () => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const finish = jest.fn((outcome: unknown) => outcome), complete = jest.fn();
     mockStartExternal.mockReturnValue({ opId: 50, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true,
-        ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish, abort: jest.fn() });
+        ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => 'ignored'), complete, finish, abort: jest.fn() });
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
     await act(async () => root.render(<Paywall />));
     const info = { entitlements: { active: { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.plus.monthly' } } }, activeSubscriptions: [] };
@@ -379,7 +402,8 @@ test('a purchase callback with no tracked operation, or for another product, wri
     await act(async () => { nativeProps.onPurchaseCompleted({ customerInfo: info, storeTransaction: { productIdentifier: 'ai.veyrnox.generation.plus.monthly', transactionIdentifier: 'tx-2' } }); await Promise.resolve(); });
     expect(mockBilling.applyCustomerInfo).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
-    expect(finish).toHaveBeenCalledWith({ kind: 'pending' });
+    expect(finish).not.toHaveBeenCalled();
+    expect(mockBilling.refreshStoreRecord).toHaveBeenCalledTimes(2);
     expect(mockBilling.refreshAccess).toHaveBeenCalledTimes(2);
 });
 
@@ -387,7 +411,7 @@ test('a stale operation (owner or session changed) writes nothing', async () => 
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const complete = jest.fn();
     mockStartExternal.mockReturnValue({ opId: 51, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => false,
-        ready: Promise.resolve(true), markStore: jest.fn(() => true), complete, finish: jest.fn(), abort: jest.fn() });
+        ready: Promise.resolve(true), markStore: jest.fn(async () => true), claim: jest.fn(() => 'ignored'), complete, finish: jest.fn(), abort: jest.fn() });
     mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, offerings: { all: { generation: { availablePackages: [packageBeingPurchased] } } } };
     await act(async () => root.render(<Paywall />));
     await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume: jest.fn() }); await Promise.resolve(); });
@@ -410,4 +434,51 @@ test('the dashboard sheet is withheld while another store purchase holds the loc
     await act(async () => root.unmount());
     root = createRoot();
     expect(store.nativeHeld()).toBe(false);
+});
+
+describe('O-1: the dashboard Generation paywall needs the server to say trial_days is exactly 0', () => {
+    const listed = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
+    beforeEach(() => {
+        mockBilling = { ...mockBilling, status: 'ready', canPurchase: true, offerings: { all: { generation: { availablePackages: [listed] } } } };
+    });
+
+    test.each([
+        ['a positive trial', 7],
+        ['a missing trial value', null],
+    ])('%s sends the shopper to the Credits screen and never shows the dashboard', async (_name, trialDays) => {
+        mockPlanCatalog = { ...mockPlanCatalog, catalog: PLAN_ROWS.map(row => ({ ...row, trialDays })) };
+        await act(async () => root.render(<Paywall />));
+        expect(mockRedirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/credits' }));
+        expect(mockNativePaywall).not.toHaveBeenCalled();
+    });
+
+    test('a listed plan the server does not grant sends the shopper to the Credits screen', async () => {
+        mockPlanCatalog = { ...mockPlanCatalog, catalog: PLAN_ROWS.filter(row => !row.id.startsWith('starter')) };
+        await act(async () => root.render(<Paywall />));
+        expect(mockRedirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/credits' }));
+        expect(mockNativePaywall).not.toHaveBeenCalled();
+    });
+
+    test('while the plan list loads, a loading state shows and no dashboard opens', async () => {
+        mockPlanCatalog = { ...mockPlanCatalog, catalog: [], status: 'loading' };
+        await act(async () => root.render(<Paywall />));
+        expect(mockNativePaywall).not.toHaveBeenCalled();
+        expect(mockRedirect).not.toHaveBeenCalled();
+        expect(button('Try again')).toHaveLength(0);
+    });
+
+    test('a failed plan list shows Try again, which asks for the plan list again', async () => {
+        mockPlanCatalog = { ...mockPlanCatalog, catalog: [], status: 'error' };
+        await act(async () => root.render(<Paywall />));
+        expect(mockNativePaywall).not.toHaveBeenCalled();
+        expect(root.container.queryAll(n => n.props.testID === 'purchase-state-unavailable')).toHaveLength(1);
+        await act(async () => button('Try again')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(mockRetryPlanCatalog).toHaveBeenCalledTimes(1);
+    });
+
+    test('a verified no-trial plan list shows the dashboard', async () => {
+        await act(async () => root.render(<Paywall />));
+        expect(mockRedirect).not.toHaveBeenCalled();
+        expect(mockNativePaywall).toHaveBeenCalled();
+    });
 });

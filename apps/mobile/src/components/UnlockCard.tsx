@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { useBilling } from '../billing/BillingProvider';
 import { runExclusiveRestore } from '../billing/storePurchaseStore';
 import { paidPublishPackages } from '../billing/paidOffer';
+import { acceptOffer } from '../billing/acceptedOffer';
 import { touchTarget } from '../lib/a11y';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { t } from '../lib/i18n';
@@ -37,7 +38,9 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
         setBusy(true);
         setMessage(null);
         try {
-            const result = await purchase(pkg);
+            const accepted = acceptOffer(pkg, 'publish', null);
+            if (!accepted) throw new Error('offer_unavailable');
+            const result = await purchase(pkg, undefined, accepted);
             if (result === 'purchased') {
                 setMessage(t('unlock.purchased'));
                 onUnlocked();

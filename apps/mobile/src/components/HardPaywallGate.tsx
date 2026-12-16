@@ -6,6 +6,7 @@ import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { renewalTerms } from '../lib/billing';
+import { acceptOffer } from '../billing/acceptedOffer';
 import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
@@ -147,7 +148,10 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         // Final handoff: the package must still be exactly the offer the person reviewed, and still a full-price charge.
         if (!canBuy || !pkg || !chosen || paidOnlyTerms(pkg.product) !== 'ok') return;
         if (offerFingerprint(pkg.product, chosen.grant) !== offer.fingerprint) return;
-        purchase.start({ kind: 'plan', pkg });
+        // The reviewed offer travels with the purchase and is checked again against a fresh catalog at the handoff.
+        const accepted = acceptOffer(pkg, 'generation', chosen.grant);
+        if (!accepted || accepted.fingerprint !== offer.fingerprint) return;
+        purchase.start({ kind: 'plan', pkg, accepted });
     }
     function retryPlans() { void billing.refreshSales(); void billing.refreshGenerationAccess(); retryCatalog(); }
     const safe = modalSafePadding(insets, OFFER.inset);

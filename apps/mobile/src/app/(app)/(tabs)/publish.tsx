@@ -11,6 +11,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
 import { runExclusiveRestore } from '../../../billing/storePurchaseStore';
 import { paidPublishPackages } from '../../../billing/paidOffer';
+import { acceptOffer } from '../../../billing/acceptedOffer';
 import { paywallsEnabled } from '../../../billing/paywallGate';
 import { renewalTerms, toDisplayPackages, type Interval } from '../../../lib/billing';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -122,7 +123,9 @@ export default function Publish() {
         setBusy(true);
         setMessage(null);
         try {
-            const result = await purchase(pkg);
+            const accepted = acceptOffer(pkg, 'publish', null);
+            if (!accepted) throw new Error('offer_unavailable');
+            const result = await purchase(pkg, undefined, accepted);
             if (result === 'purchased') {
                 setMessage(t('plan.thanks'));
                 await load();

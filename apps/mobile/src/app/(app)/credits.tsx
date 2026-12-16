@@ -10,6 +10,7 @@ import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
 import { paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
+import { acceptOffer } from '../../billing/acceptedOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import {
     webParityPacks,
@@ -131,10 +132,12 @@ export default function Credits() {
         ?? (cadenceChoice === null ? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence) ?? plans.find(plan => plan.interval === cadence) : null)
         ?? null;
     const catalogCredits = new Map(catalog.map((plan) => [plan.id, plan.credits]));
-    const storeUnavailable = billing.status === 'off' || billing.status === 'unavailable'
-        || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
+    // The store as a whole is unavailable only when it offers nothing at all. While the server catalogs load or fail, each
+    // section shows its own loading state or notice with a Retry, so nothing flickers to "unavailable" on open.
+    const storeEmpty = billing.status === 'ready' && planPackages.length === 0 && paidPackPackages.length === 0;
+    const storeUnavailable = billing.status === 'off' || billing.status === 'unavailable' || storeEmpty;
     const storeBusy = billing.status === 'loading' || storeUnavailable;
-    const canRetryStore = billing.status === 'unavailable' || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
+    const canRetryStore = billing.status === 'unavailable' || storeEmpty;
 
     async function runPurchase(request: Parameters<typeof purchase.start>[0]) {
         if (busyId) return;
@@ -151,20 +154,24 @@ export default function Credits() {
         const pkg = paidPackPackages.find(item => item.identifier === id);
         const expectedCredits = packs.find(item => item.id === id)?.credits;
         // Re-checked at the handoff: the offer bought is the one shown, still a full-price charge.
-        if (!pkg || !expectedCredits || busyId || paidOnlyTerms(pkg.product) !== 'ok') return;
+        const accepted = pkg && expectedCredits ? acceptOffer(pkg, 'pack', expectedCredits) : null;
+        if (!pkg || !expectedCredits || !accepted || busyId) return;
         setChosenId(id);
-        await runPurchase({ kind: 'pack', pkg, expectedCredits });
+        await runPurchase({ kind: 'pack', pkg, expectedCredits, accepted });
     }
     async function buyPlan() {
         const pkg = planPackages.find(item => item.identifier === chosenPlan?.id);
-        if (!pkg || !chosenPlan || pkg.product.identifier !== chosenPlan.productId || paidOnlyTerms(pkg.product) !== 'ok') return;
-        await runPurchase({ kind: 'plan', pkg });
+        if (!pkg || !chosenPlan || pkg.product.identifier !== chosenPlan.productId) return;
+        // The card shown is the offer accepted: same product, price, store option and server grant.
+        const accepted = acceptOffer(pkg, 'generation', chosenPlan.grant);
+        if (!accepted || accepted.fingerprint !== chosenPlan.fingerprint) return;
+        await runPurchase({ kind: 'plan', pkg, accepted });
     }
     async function restore() { await runPurchase({ kind: 'restore' }); }
 
     function retryStore() {
         setOutcome(null);
-        retryPackCatalog(); billing.retryOfferings();
+        retryPackCatalog(); retryCatalog(); billing.retryOfferings();
         void billing.refreshSales();
     }
 
