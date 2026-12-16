@@ -107,7 +107,7 @@ export default {
     "bestCut.stageCreating": "Creating your edit…",
     "bestCut.stageFinishing": "Finishing your edit…",
     "bestCut.elapsed": "{time} elapsed",
-    "bestCut.backgroundSafe": "You can leave Veyrnox while your edit finishes.",
+    "bestCut.backgroundSafe": "You can leave Veyrnox.ai while your edit finishes.",
     "bestCut.tipLabel": "Tip",
     "bestCut.tip1": "Pause for a moment between takes. It helps AI Edit tell them apart.",
     "bestCut.tip2": "Record somewhere quiet. Clear audio helps AI Edit catch every word.",

@@ -9551,7 +9551,7 @@ export default {
     "bestCut.stageCreating": "Создаём монтаж…",
     "bestCut.stageFinishing": "Завершаем монтаж…",
     "bestCut.elapsed": "Прошло {time}",
-    "bestCut.backgroundSafe": "Вы можете свернуть Veyrnox, пока монтаж завершается.",
+    "bestCut.backgroundSafe": "Вы можете свернуть Veyrnox.ai, пока монтаж завершается.",
     "bestCut.tipLabel": "Совет",
     "bestCut.tip1": "Делайте короткую паузу между дублями — так ИИ-монтаж точнее их различит.",
     "bestCut.tip2": "Записывайте в тихом месте: чистый звук помогает распознать каждое слово.",

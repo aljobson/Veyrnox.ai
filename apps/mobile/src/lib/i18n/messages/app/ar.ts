@@ -9789,7 +9789,7 @@ export default {
     "bestCut.stageCreating": "جارٍ إنشاء مونتاجك…",
     "bestCut.stageFinishing": "جارٍ إنهاء مونتاجك…",
     "bestCut.elapsed": "مرّ {time}",
-    "bestCut.backgroundSafe": "يمكنك مغادرة Veyrnox أثناء اكتمال المونتاج.",
+    "bestCut.backgroundSafe": "يمكنك مغادرة Veyrnox.ai أثناء اكتمال المونتاج.",
     "bestCut.tipLabel": "نصيحة",
     "bestCut.tip1": "توقف لحظة بين اللقطات؛ فهذا يساعد التحرير بالذكاء الاصطناعي على تمييزها.",
     "bestCut.tip2": "سجّل في مكان هادئ؛ فالصوت الواضح يساعد التحرير بالذكاء الاصطناعي على التقاط كل كلمة.",

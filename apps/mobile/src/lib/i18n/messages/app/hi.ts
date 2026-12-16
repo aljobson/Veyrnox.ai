@@ -9313,7 +9313,7 @@ export default {
     "bestCut.stageCreating": "आपका एडिट बनाया जा रहा है…",
     "bestCut.stageFinishing": "आपका एडिट पूरा हो रहा है…",
     "bestCut.elapsed": "{time} बीता",
-    "bestCut.backgroundSafe": "एडिट पूरा होने के दौरान आप Veyrnox से बाहर जा सकते हैं।",
+    "bestCut.backgroundSafe": "एडिट पूरा होने के दौरान आप Veyrnox.ai से बाहर जा सकते हैं।",
     "bestCut.tipLabel": "सुझाव",
     "bestCut.tip1": "टेक्स के बीच थोड़ा रुकें। इससे AI Edit को उन्हें अलग पहचानने में मदद मिलती है।",
     "bestCut.tip2": "शांत जगह पर रिकॉर्ड करें। साफ़ ऑडियो से AI Edit हर शब्द पकड़ पाता है।",

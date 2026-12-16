@@ -9433,7 +9433,7 @@ export default {
     "bestCut.stageCreating": "Criando sua edição…",
     "bestCut.stageFinishing": "Finalizando sua edição…",
     "bestCut.elapsed": "{time} decorridos",
-    "bestCut.backgroundSafe": "Você pode sair do Veyrnox enquanto sua edição termina.",
+    "bestCut.backgroundSafe": "Você pode sair do Veyrnox.ai enquanto sua edição termina.",
     "bestCut.tipLabel": "Dica",
     "bestCut.tip1": "Faça uma pequena pausa entre as tomadas. Isso ajuda a edição por IA a diferenciá-las.",
     "bestCut.tip2": "Grave em um local silencioso. Áudio limpo ajuda a captar cada palavra.",

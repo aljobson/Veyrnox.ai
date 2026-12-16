@@ -9314,7 +9314,7 @@ export default {
     "bestCut.stageCreating": "Dein Schnitt wird erstellt…",
     "bestCut.stageFinishing": "Dein Schnitt wird fertiggestellt…",
     "bestCut.elapsed": "{time} vergangen",
-    "bestCut.backgroundSafe": "Du kannst Veyrnox verlassen, während dein Schnitt fertiggestellt wird.",
+    "bestCut.backgroundSafe": "Du kannst Veyrnox.ai verlassen, während dein Schnitt fertiggestellt wird.",
     "bestCut.tipLabel": "Tipp",
     "bestCut.tip1": "Mach eine kurze Pause zwischen den Takes. So erkennt AI Edit sie leichter.",
     "bestCut.tip2": "Nimm an einem ruhigen Ort auf. Klarer Ton hilft AI Edit, jedes Wort zu verstehen.",

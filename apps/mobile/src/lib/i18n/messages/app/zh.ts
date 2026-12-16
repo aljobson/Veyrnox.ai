@@ -9194,7 +9194,7 @@ export default {
     "bestCut.stageCreating": "正在创建剪辑…",
     "bestCut.stageFinishing": "正在完成剪辑…",
     "bestCut.elapsed": "已用时 {time}",
-    "bestCut.backgroundSafe": "剪辑完成前你可以暂时离开 Veyrnox。",
+    "bestCut.backgroundSafe": "剪辑完成前你可以暂时离开 Veyrnox.ai。",
     "bestCut.tipLabel": "提示",
     "bestCut.tip1": "不同镜头之间稍作停顿，有助于 AI 剪辑准确区分。",
     "bestCut.tip2": "在安静环境录音，清晰的人声有助于捕捉每个字词。",

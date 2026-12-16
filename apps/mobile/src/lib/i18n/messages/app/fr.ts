@@ -9435,7 +9435,7 @@ export default {
     "bestCut.stageCreating": "Création de votre montage…",
     "bestCut.stageFinishing": "Finalisation de votre montage…",
     "bestCut.elapsed": "{time} écoulé",
-    "bestCut.backgroundSafe": "Vous pouvez quitter Veyrnox pendant la fin du montage.",
+    "bestCut.backgroundSafe": "Vous pouvez quitter Veyrnox.ai pendant la fin du montage.",
     "bestCut.tipLabel": "Astuce",
     "bestCut.tip1": "Faites une courte pause entre les prises pour aider le montage IA à les distinguer.",
     "bestCut.tip2": "Enregistrez dans un endroit calme. Un son clair aide à capter chaque mot.",

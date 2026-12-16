@@ -9194,7 +9194,7 @@ export default {
     "bestCut.stageCreating": "편집 만드는 중…",
     "bestCut.stageFinishing": "편집 마무리 중…",
     "bestCut.elapsed": "{time} 경과",
-    "bestCut.backgroundSafe": "편집이 완료되는 동안 Veyrnox를 나가셔도 됩니다.",
+    "bestCut.backgroundSafe": "편집이 완료되는 동안 Veyrnox.ai를 나가셔도 됩니다.",
     "bestCut.tipLabel": "팁",
     "bestCut.tip1": "테이크 사이에 잠시 멈추면 AI 편집이 각 테이크를 더 잘 구분합니다.",
     "bestCut.tip2": "조용한 곳에서 녹음하면 AI 편집이 모든 단어를 정확히 인식합니다.",
