@@ -179,6 +179,15 @@ test('two-person and person-plus-pet guidance matches one-photo, two-photo and f
   assert.match(guide('person_and_pet', 1, 2), /one photo of the person with their pet, or two separate photos/);
   // Single-subject guides never promise "one photo" when several are needed.
   for (const subject of ['pet', 'person', 'person_or_pet', 'product', 'general']) assert.doesNotMatch(guide(subject, 2, 2), /(?<!than )\bone (?:clear )?photo\b|\ba clear photo\b/, subject);
+  // ...and never claim several are needed when one photo is enough (e.g. Vidu "Single person" + "One or two images").
+  for (const subject of ['pet', 'person', 'person_or_pet', 'product', 'general']) {
+    for (const max of [2, 3, 5]) {
+      const optional = crunSubjectCopyKeys(subject, { min: 1, max });
+      assert.match(optional.guide, /Optional$/, `${subject} 1-${max}`);
+      assert.doesNotMatch(guide(subject, 1, max), /more than one photo|\bphotos of\b|\bclear photos\b/, `${subject} 1-${max}`);
+      assert.match(guide(subject, 1, max), /\bone (?:clear(?:, well-lit)? )?photo\b/i, `${subject} 1-${max}`);
+    }
+  }
 });
 
 test('the empty subject filter only suggests Load more while more templates can be loaded', async () => {
