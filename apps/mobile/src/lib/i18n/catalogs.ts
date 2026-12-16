@@ -31,7 +31,8 @@ export const CATALOG_LOADERS = {
 
 type TranslatedLocale = keyof typeof CATALOG_LOADERS;
 // The phone's own wording is laid over the English it may not edit in place (see phoneEnglish.ts).
-const merged: Partial<Record<LocaleCode, Messages>> = { en: { ...en, ...MUSIC_STUDIO_ASSISTANT_NATIVE_TRANSLATIONS.en, ...musicSourcesByLocale.en, ...PHONE_ENGLISH } };
+const merged: Partial<Record<LocaleCode, Messages>> = { en: { ...en, ...MUSIC_STUDIO_ASSISTANT_NATIVE_TRANSLATIONS.en, ...musicSourcesByLocale.en } };
+merged.en = { ...merged.en!, ...PHONE_ENGLISH };
 // A value that is still the website's English was never translated, so it gets the phone's English too.
 const untranslated = (catalog: Messages): Messages =>
     Object.fromEntries(Object.entries(PHONE_ENGLISH).filter(([key]) => catalog[key] === (en as Messages)[key]));
