@@ -16,16 +16,16 @@ function text(tree) {
   return typeof tree === 'string' || typeof tree === 'number' ? String(tree) : '';
 }
 
-test('R1: vocals toggle keeps one accessible name while its visible label and pressed state change', () => {
+test('R1: vocals toggle keeps a stable instrumental accessible name that includes its visible label (WCAG 2.5.3)', () => {
   const { MusicCreateControlsRow } = loadMusic(`${base}music/MusicCreateControlsRow.jsx`, {
     '../../../../components/I18nProvider': i18n, '../create/ControlChip': { ControlChip: 'chip' },
   });
   for (const [instrumental, locked, expected] of [[false, false, false], [true, false, true], [false, true, true]]) {
     const chip = nodes(MusicCreateControlsRow({ instrumental, locked })).find(node => node.type === 'chip');
-    assert.equal(chip.props['aria-label'], 'app.music.suno.instrumental');
+    assert.equal(chip.props.label, 'app.music.suno.instrumental');
+    assert.equal(chip.props.value, expected ? undefined : 'app.music.suno.vocals');
     assert.equal(chip.props.pressed, expected);
     assert.equal(chip.props.disabled, locked);
-    assert.equal(chip.props.label, `app.music.suno.${expected ? 'instrumental' : 'vocals'}`);
     assert.equal(chip.props.icon, expected ? 'musicNote' : 'microphone');
   }
 });
@@ -46,7 +46,12 @@ test('R3: desktop popover returns focus for Escape/close, never for Tab or outsi
     const open = () => { nodes(render()).find(node => node.type === 'chip').props.onClick(); return render(); };
     for (const dismissal of ['blur', 'pointer', 'escape', 'close']) {
       const tree = open();
-      if (dismissal === 'blur') nodes(tree).find(node => node.props?.role === 'dialog').props.onBlur({ relatedTarget: {} });
+      // A null relatedTarget (e.g. an inner button disabling or unmounting on click) must not close the popover.
+      if (dismissal === 'blur') {
+        nodes(tree).find(node => node.props?.role === 'dialog').props.onBlur({ relatedTarget: null });
+        assert.equal(nodes(render()).some(node => node.props?.role === 'dialog'), true);
+        nodes(tree).find(node => node.props?.role === 'dialog').props.onBlur({ relatedTarget: {} });
+      }
       if (dismissal === 'pointer') listeners.get('pointerdown')({ target: {} });
       if (dismissal === 'escape') listeners.get('keydown')({ key: 'Escape', preventDefault() {} });
       if (dismissal === 'close') nodes(tree).find(node => node.props?.['aria-label'] === 'Close').props.onClick();
@@ -169,4 +174,76 @@ test('the balance shows once (app top bar) and every Make a Song control is at l
   for (const file of ['create/ControlChip.jsx', 'create/ControlPopover.jsx', 'create/PricedCreateButton.jsx', 'music/MusicServerStudio.jsx', 'music/MusicCreateControlsRow.jsx', 'music/MusicCreateAction.jsx', 'music/MusicCreateResults.jsx', 'music/MusicPromptBox.jsx', 'music/MusicLyricsToolbar.jsx', 'music/LyricsFocusEditor.jsx', 'music/MusicCreationModeTabs.jsx', 'music/CustomDraftFields.jsx', 'music/SunoCustomDraftFields.jsx', 'music/MusicSimpleFields.jsx', 'music/SunoSimpleFields.jsx', 'music/MusicDescribeRestoredNotice.jsx']) {
     assert.doesNotMatch(read(file), /\bmin-h-(?:[0-9]|10)\b(?![.\]])|\bh-(?:[6-9]|10) w-(?:[6-9]|10)\b/, `${file} has no control under 44 px`);
   }
+});
+
+test('mode=custom initializes Custom mode on first render and Custom Instrumental hides lyric-rights checkbox', async () => {
+  let challengesEnabled = true;
+  const challenge = { id: 'today' };
+  const createPage = loadMusic('app/veyrnox/app/music/create/page.js', {
+    '../../../_components/music/MusicCreateStudio': { MusicCreateStudio: () => null },
+    '../../../../../lib/i18n/server': { getT: async () => ({ t: key => key }) },
+    '../../../../../lib/musicBackend.js': { musicUiEnabled: () => true, musicSourcesEnabled: () => true },
+    '../../../../../lib/musicDiscover.js': { getMusicDiscoverSeed: () => null, normalizeMusicSampleMix: v => v },
+    '../../../../../lib/licensedTrackTemplates.js': { licensedTemplateFor: () => null },
+    '../../../../../lib/musicRuntime.js': { musicRuntimeFlag: flag => challengesEnabled && flag === 'dailyChallenge' },
+    '../../../../../lib/musicDailyChallenge.js': { musicDailyChallengeForId: id => id === challenge.id ? challenge : null },
+  });
+  assert.equal((await createPage.default({ searchParams: { mode: 'custom' } })).props.initialMode, 'custom');
+  assert.equal((await createPage.default({ searchParams: {} })).props.initialMode, 'simple');
+  const searchParams = { mode: 'custom', challenge: challenge.id };
+  const enabled = (await createPage.default({ searchParams })).props;
+  assert.deepEqual(enabled.challengeSeed, challenge);
+  assert.equal(enabled.initialMode, 'simple');
+  challengesEnabled = false;
+  const disabled = (await createPage.default({ searchParams })).props;
+  assert.equal(disabled.challengeSeed, null);
+  assert.equal(disabled.initialMode, 'custom');
+
+  const h = musicHookHarness();
+  let draftStyles = 'Dusty jazz drums, upright bass';
+  const { CustomDraftFields } = loadMusic(`${base}music/CustomDraftFields.jsx`, {
+    react: h.hooks,
+    'next/link': { default: 'a' },
+    '../../../../components/I18nProvider': i18n,
+    './MusicDurationField': { MusicDurationField: 'duration' },
+    './useMusicDuration': { useMusicDuration: () => [60, () => {}] },
+    './MusicDescribeRestoredNotice': { MusicDescribeRestoredNotice: 'restored' },
+    './musicWriting': { augmentMusicStyle: v => v },
+    './MusicAdvancedDirectionFields': {
+      canMergeMusicStyleDirection: () => true,
+      mergeMusicStyleDirection: (s, next) => `${s}\n[Smart direction: Voice: ${next.voice}]`,
+      MusicAdvancedDirectionFields: 'direction',
+    },
+    './musicStyleDirection': {
+      replaceMusicStyleText: (s, textValue) => textValue,
+      splitMusicStyleDirection: s => ({ text: s, direction: { voice: s.includes('Voice: Instrumental') ? 'Instrumental' : '' } }),
+    },
+    './MusicCreateControlsRow': { MusicCreateControlsRow: 'controls-row', MusicModelChoices: 'model-choices' },
+    './MusicCreateAction': { MusicCreateAction: 'create-action' },
+    './MusicLyricsToolbar': { MusicLyricsToolbar: 'lyrics-toolbar' },
+    './useMusicLyricsAssistant': { useMusicLyricsAssistant: () => ({ proposal: null }) },
+    './MusicCreateSession': { useMusicCreateSession: () => ({ pendingConfirmation: null }) },
+    './musicCreateCopy': { sunoError: () => '' },
+  });
+  const entitlements = {
+    models: [{ id: 'ace-step-1.5', name: 'ACE-Step 1.5', instrumental_only: false, generation_modes: ['simple', 'custom'], available: true, controls: {} }],
+    custom_drafts: { lyrics_max: 3000, styles_max: 500, title_max: 80 },
+  };
+  const custom = {
+    loaded: true, loadFailed: false, status: 'saved', dirty: false, conflict: null, restored: false, previousText: null,
+    draft: { id: 'draft-1', model_id: 'ace-step-1.5', lyrics: '', styles: draftStyles, title: 'After Hours', revision: 8 },
+    update: (field, val) => { if (field === 'styles') { draftStyles = typeof val === 'function' ? val(draftStyles) : val; custom.draft.styles = draftStyles; } },
+    saveNow: async () => custom.draft, saveBeforeLeave: async () => true, retry() {}, clearDraft() {}, copyPreviousText() {}, loadNewer() {}, keepMine() {},
+  };
+  const renderCustom = () => h.render(() => CustomDraftFields({
+    custom, entitlements, busy: '', clearQuote() {}, quoteRevisionNow: () => 0, reviewQuote: async () => null, hasSharedSlot: true,
+  }));
+  const before = renderCustom();
+  assert.equal(nodes(before).filter(node => node.type === 'input' && node.props?.type === 'checkbox').length, 1);
+  const row = nodes(before).find(node => node.type === 'controls-row');
+  assert.equal(row.props.instrumental, false);
+  row.props.onInstrumental(true);
+  const after = renderCustom();
+  assert.equal(nodes(after).find(node => node.type === 'controls-row').props.instrumental, true);
+  assert.equal(nodes(after).filter(node => node.type === 'input' && node.props?.type === 'checkbox').length, 0);
 });

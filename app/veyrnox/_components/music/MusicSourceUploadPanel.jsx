@@ -305,7 +305,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   return (
     <section aria-labelledby="owned-source-title" aria-busy={busy === 'uploading'} className="rounded-2xl border border-vx-border bg-vx-base p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 id="owned-source-title" className="font-vx text-lg font-black">Attach your own audio</h3><p className="mt-1 text-xs leading-5 text-vx-fg-muted">MP3 or WAV · up to 20 MB · 8 minutes free or 30 minutes with an active plan.</p></div>
+        <div><h2 id="owned-source-title" className="font-vx text-lg font-black">Attach your own audio</h2><p className="mt-1 text-xs leading-5 text-vx-fg-muted">MP3 or WAV · up to 20 MB · 8 minutes free or 30 minutes with an active plan.</p></div>
         <button type="button" onClick={() => setOpen(false)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">Close sources</button>
       </div>
 

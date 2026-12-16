@@ -52,7 +52,7 @@ export function CreateControlMenu({ label, value, icon = 'sliders', children, as
     const currentPanel = panel.current;
     return () => { cancelAnimationFrame(frame); document.removeEventListener('pointerdown', away); currentPanel?.removeEventListener('keydown', key); };
   }, [open, close]);
-  return <div {...props} data-create-chip ref={root} data-assistant-target={assistantTarget} className={`relative min-w-0 scroll-mt-24 ${open ? 'z-50' : ''}`}>
+  return <div {...props} data-create-chip ref={root} data-assistant-target={assistantTarget} className={`relative min-w-0 scroll-mt-24 ${open ? 'z-[75]' : ''}`}>
     <button {...triggerProps} ref={trigger} type="button" disabled={disabled} aria-haspopup="dialog" aria-controls={id} aria-expanded={open} aria-label={`${label}: ${value ?? ''}`}
       onClick={() => open ? close() : changeOpen(true)} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 text-xs font-medium text-vx-fg hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50">
       <Icon name={icon} size={20} /><span className="max-w-36 truncate">{value || label}</span><Icon name="chevronDown" size={20} />

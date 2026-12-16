@@ -32,14 +32,14 @@ import { MusicSourceUploadPanel } from './MusicSourceUploadPanel';
 // Being signed out is not a failure: these codes get a neutral notice with Sign in instead of the error banner.
 const SIGN_IN_CODES = new Set(['no_token', 'unauthenticated']);
 
-export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simple', sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   const { t } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
   const { entitlements, quote, generations, busy, error, errorCode, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, refreshGeneration, reload, pendingConfirmation, abandonConfirmation, reconciled } = useMusicServerState({ guardConfirmation: true });
   const [userId, setUserId] = useState(() => getStoredUserId());
   useEffect(() => onSessionChange(() => setUserId(getStoredUserId())), []);
-  const [mode, setMode] = useState('simple');
+  const [mode, setMode] = useState(initialMode === 'custom' ? 'custom' : 'simple');
   const [description, setDescription] = useState(() => resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt }));
   const [activeTemplate, setActiveTemplate] = useState(sampleSeed ? null : licensedTemplate);
   const [activeSeed, setActiveSeed] = useState(sampleSeed);
@@ -85,10 +85,6 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
   // An invalid BPM blocks the quote instead of being dropped and priced as Auto.
   const tempoKeyBlocked = Boolean(model?.controls?.tempo_key_meter && tempoKeyInvalid(tempoKey));
   const canQuote = Boolean((sunoActive ? sunoPrompt : prompt) && (sunoActive || instrumental) && model?.available !== false && entitlements?.available && !busy && hasSharedSlot && !tempoKeyBlocked && !sourceId);
-
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('mode') === 'custom') setMode('custom');
-  }, []);
 
   // After signing in from the notice, the balance and models load without a page reload.
   useEffect(() => {
