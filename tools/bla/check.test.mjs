@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CHECK_REPORT_SCHEMA,
   extractOversizedLiteralChunks,
+  isExecutableAppEntry,
   parseJsonc,
   runBlaCheck,
   sanitizeReport,
@@ -1544,3 +1545,49 @@ test('PASS 7 declared roots, root files and standalone routes cannot disappear u
     assert.equal(result.report.coverage.eligibleJsFiles, 4);
   });
 });
+
+test('PASS 8 executable metadata matches root scope, extensions and image numbering', () => {
+  for (const ext of ['js', 'jsx', 'ts', 'tsx']) {
+    for (const name of ['robots', 'manifest']) {
+      assert.equal(isExecutableAppEntry(`app/${name}.${ext}`), true);
+      assert.equal(isExecutableAppEntry(`app/build/${name}.${ext}`), false);
+    }
+    for (const name of ['icon', 'apple-icon', 'opengraph-image', 'twitter-image']) {
+      for (const suffix of ['', '0', '9']) {
+        assert.equal(isExecutableAppEntry(`app/blog/dist/${name}${suffix}.${ext}`), true);
+      }
+    }
+  }
+  for (const file of ['icon10.ts', 'sitemap1.ts', 'sitemap.xml', 'favicon.ico', 'icon.png', 'twitter-image.test.tsx']) {
+    assert.equal(isExecutableAppEntry(`app/build/${file}`), false, file);
+  }
+  assert.equal(isExecutableAppEntry('lib/build/sitemap.ts'), false);
+});
+
+for (const filename of ['sitemap.ts', 'opengraph-image.tsx', 'opengraph-image2.ts', 'icon1.tsx', 'apple-icon3.jsx', 'twitter-image9.js']) {
+  test(`PASS 8 unimported ${filename} fails when excluded and receives both scans when included`, () => {
+    const entry = `app/build/${filename}`;
+    withTempGitRepo({
+      'lib/control.js': 'export const control = true;',
+      [entry]: 'export default function metadata() { return []; }',
+    }, (repoRoot) => {
+      const scopeConfig = makeBaseScope();
+      const run = () => runBlaCheck({ target: 'web', repoRoot, scopeConfig, now: FIXED_NOW });
+      const excluded = run();
+      assert.equal(excluded.exitCode, 1);
+      assert.ok(excluded.report.failures.some((f) =>
+        f.code === 'unsafe-scan-coverage' && f.gate === 'scope-policy' && f.path === entry));
+
+      scopeConfig.excludes.pathSegments = scopeConfig.excludes.pathSegments.filter((segment) => segment !== 'build');
+      const included = run();
+      assert.equal(included.exitCode, 0);
+      const { coverage } = included.report;
+      assert.equal(coverage.excludedInRoots, 0);
+      assert.equal(coverage.eligibleJsFiles, 2);
+      for (const check of ['blaLintProjection', 'plaintextSecret', 'laneIndependence']) {
+        assert.equal(coverage.checks[check].expected, 2);
+        assert.equal(coverage.checks[check].processed, 2);
+      }
+    });
+  });
+}

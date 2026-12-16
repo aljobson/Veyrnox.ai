@@ -391,6 +391,18 @@ function validateScanCoverage(scope, errors) {
   }
 }
 
+// Mirror Next's strict source-file matcher without requiring Next in the isolated BLA job.
+// Robots and manifest are app-root only. Image names accept one optional digit.
+const APP_ENTRY = /^(?:page|route|layout|template|loading|error|global-error|not-found|default)\.[jt]sx?$/;
+const METADATA_ENTRY = /^(?:sitemap|(?:icon|apple-icon|opengraph-image|twitter-image)\d?)\.[jt]sx?$/;
+const ROOT_METADATA_ENTRY = /^app\/(?:robots|manifest)\.[jt]sx?$/;
+
+export function isExecutableAppEntry(relPath) {
+  if (!relPath.startsWith('app/')) return false;
+  const file = path.posix.basename(relPath);
+  return APP_ENTRY.test(file) || METADATA_ENTRY.test(file) || ROOT_METADATA_ENTRY.test(relPath);
+}
+
 function matchesTargetRoot(relPath, targetCfg) {
   if ((targetCfg.rootFiles || []).includes(relPath)) return true;
   for (const root of targetCfg.roots || []) {
@@ -2018,7 +2030,7 @@ export function runBlaCheck(options = {}) {
     }
     if (isExcluded(relPath)) {
       // Next.js discovers these entries even without an import from another module.
-      if (target === 'web' && /^app\/(?:.*\/)?(?:page|route|layout|template|loading|error|global-error|not-found|default)\.[jt]sx?$/.test(relPath)) {
+      if (target === 'web' && isExecutableAppEntry(relPath)) {
         failures.push({
           code: 'unsafe-scan-coverage', gate: 'scope-policy', rule: null, path: relPath,
           severity: 'error', reason: 'shipping entry point conflicts with scan exclusions',
