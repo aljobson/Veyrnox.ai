@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCreditSubscriptionCheckout, verifyCreditSubscriptionMetadata, creditInvoice } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, subscriptionProjection, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
+import { offerFor } from './helpers/creditOfferQuote.mjs';
 
 const ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 const AUTH = '1b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
@@ -113,15 +114,17 @@ test('closing sales preserves explicit owned period-end cancellation and blocks 
 
 test('checkout uses the RPC snapshot and refuses client prices, absent consent and a second live subscription', async () => {
   env(); let supplied;
-  const body = { plan_id: 'starter-monthly', idempotency_key: 'checkout-key-1', consent: true, consent_version: SUBSCRIPTION_CONSENT_VERSION };
+  const live = { id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 270 };
+  const body = { plan_id: 'starter-monthly', idempotency_key: 'checkout-key-1', consent: true, consent_version: SUBSCRIPTION_CONSENT_VERSION, offer: await offerFor(live) };
   const handler = subscriptionHandler({ action: 'start', rpcCall: async (fn) => fn === 'consume_account_read_request' ? { ok: true }
-    : { ok: true, subscription_id: ID, status: 'pending', plan_id: body.plan_id, billing_interval: 'month', price_usd_cents: 1900, credits: 270 },
+    : fn === 'list_credit_subscription_plans' ? [live] : { ok: true, subscription_id: ID, status: 'pending', plan_id: body.plan_id, billing_interval: 'month', price_usd_cents: 1900, credits: 270 },
   checkout: async (input) => { supplied = input; return { ok: true, url: 'https://checkout.stripe.com/test' }; } });
   assert.equal((await handler(request({ ...body, price: 1 }))).status, 400);
   assert.equal((await handler(request({ ...body, consent: false }))).status, 400);
   assert.equal((await handler(request(body))).status, 200);
   assert.deepEqual([supplied.priceUsdCents, supplied.credits, supplied.subscriptionId], [1900, 270, ID]);
-  const blocked = subscriptionHandler({ action: 'start', rpcCall: async (fn) => fn === 'consume_account_read_request' ? { ok: true } : { ok: false, code: 'SUBSCRIPTION_ALREADY_ACTIVE' } });
+  const blocked = subscriptionHandler({ action: 'start', rpcCall: async (fn) => fn === 'consume_account_read_request' ? { ok: true }
+    : fn === 'list_credit_subscription_plans' ? [live] : { ok: false, code: 'SUBSCRIPTION_ALREADY_ACTIVE' } });
   assert.equal((await blocked(request(body))).status, 409);
   const weekly = { ...body, plan_id: 'starter-weekly', idempotency_key: 'checkout-key-weekly' };
   assert.equal((await handler(request(weekly))).status, 400, 'monthly-only launch refuses a weekly checkout before database access');
@@ -293,18 +296,20 @@ test('a repeated start opens a page only within the clock hour of its own row', 
   process.env.SUBSCRIPTIONS_ENABLED = 'true';
   process.env.STRIPE_SECRET_KEY = 'sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET = SECRET; process.env.PUBLIC_HOST = 'https://veyrnox.test';
   process.env.SUPABASE_URL = 'https://db.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'k';
+  const lite = { id: 'lite-monthly', billing_interval: 'month', price_usd_cents: 1000, credits: 157 };
   const start = async ({ at, idempotent = true, newest = pendingRow() }) => {
-    const opened = [], reads = [];
+    const opened = [], reads = [], offer = await offerFor(lite, { now: () => STARTED + at });
     const handler = subscriptionHandler({ action: 'start', now: () => STARTED + at,
       checkout: async (input, cfg) => { opened.push({ ends: input.expiresAt * 1000, key: cfg.idempotencyKey }); return { ok: true, sessionId: 'cs_1', url: 'https://checkout.stripe.com/c/pay/x' }; },
       rpcCall: async (fn) => {
+        if (fn === 'list_credit_subscription_plans') return [lite];
         if (fn === 'start_credit_subscription') return { ok: true, idempotent, subscription_id: ID, plan_id: 'lite-monthly', billing_interval: 'month', price_usd_cents: 1000, credits: 157, status: 'pending' };
         reads.push(fn); if (newest instanceof Error) throw newest;
         return { ok: true, subscription: newest };
       } });
     const res = await handler(new Request('https://veyrnox.test/api/v1/subscriptions/checkout', { method: 'POST',
       headers: { 'content-type': 'application/json', 'x-veyrnox-auth-id': AUTH },
-      body: JSON.stringify({ plan_id: 'lite-monthly', idempotency_key: 'same-start-test', consent: true, consent_version: SUBSCRIPTION_CONSENT_VERSION }) }));
+      body: JSON.stringify({ plan_id: 'lite-monthly', idempotency_key: 'same-start-test', consent: true, consent_version: SUBSCRIPTION_CONSENT_VERSION, offer }) }));
     return { status: res.status, body: await res.json(), opened, reads };
   };
   const plansReturn = (created_at) => Date.parse(created_at) + 125 * MIN;

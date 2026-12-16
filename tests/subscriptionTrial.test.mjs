@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { subscriptionTrialDays, TRIAL_REMINDER_DAYS } from '../lib/subscriptions/trial.js';
 import { createCreditSubscriptionCheckout } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
+import { offerFor } from './helpers/creditOfferQuote.mjs';
 import { sendTrialEndingReminder, shouldRemindTrialEnd } from '../lib/subscriptions/webhook.js';
 import { renderTrialEnding } from '../lib/i18n/email.mjs';
 import { hasIntroSteps, STEP_COUNT } from '../app/veyrnox/_lib/hardPaywall.mjs';
@@ -52,12 +53,12 @@ test('plans always reports no trial and checkout uses the paid consent version',
   const rows = [{ id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 }];
   const rpcCall = async (fn) => fn === 'consume_account_read_request' ? { ok: true }
     : fn === 'start_credit_subscription' ? { ok: true, status: 'pending', subscription_id: ID, plan_id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 } : rows;
-  const body = (consent_version) => ({ plan_id: 'starter-monthly', idempotency_key: 'trial-key-0001', consent: true, consent_version });
+  const body = (consent_version, offer) => ({ plan_id: 'starter-monthly', idempotency_key: 'trial-key-0001', consent: true, consent_version, offer });
   for (const configured of ['true', 'false']) await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: configured }, async () => {
     const listed = await (await subscriptionHandler({ action: 'plans', authed: false, rpcCall })(request())).json();
     assert.equal(listed.trial_days, 0);
     let input;
-    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(request(body(SUBSCRIPTION_CONSENT_VERSION)));
+    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(request(body(SUBSCRIPTION_CONSENT_VERSION, await offerFor(rows[0]))));
     assert.equal(ok.status, 200);
     assert.equal(input.trialDays, 0);
   });

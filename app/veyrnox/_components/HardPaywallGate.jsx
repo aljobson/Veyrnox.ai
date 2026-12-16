@@ -20,7 +20,7 @@ const noAccount = () => '';
 const subscribeReady = () => () => {};
 const ready = () => true;
 const notReady = () => false;
-const link = 'underline';
+const link = ['underline', 'rounded', 'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-[#FFD184]'].join(' ');
 
 // ADR-0314: with the flag on, a signed-in account with no paid plan sees the paywall and nothing else in the app.
 // UI-level only; the server enforces nothing on this flag.
@@ -130,10 +130,11 @@ function Locked({ unknown, account: id, firstRun, onRetry }) {
     try { await signOut(); } finally { window.location.assign('/'); }
   }
   // Dark charcoal canvas (#101113). Still blocking: no Later, no Escape and no store Restore on the web.
-  return <Main className="min-h-dvh bg-[#101113] py-10 text-[#FAFAFA]">
+  // vx-dark-surface keeps every theme token inside dark, so light and high-contrast modes keep 4.5:1 text here.
+  return <Main className="vx-dark-surface min-h-dvh bg-[#101113] py-10 text-[#FAFAFA]">
     <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
       <h1 className="vx-display text-[32px] sm:text-[44px]">{t('app.hardPaywall.title')}</h1>
-      <p className="mt-3 max-w-2xl text-vx-fg-body">{t('app.hardPaywall.paidBody')}</p>
+      <p className="mt-3 max-w-2xl text-[#C9CBD1]">{t('app.hardPaywall.paidBody')}</p>
       {firstRun && !unknown && <HardPaywallFirstRunNote account={id} />}
       {unknown && <p role="alert" className="mt-4">
         {t('app.hardPaywall.unavailable')}{' '}

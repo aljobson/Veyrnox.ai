@@ -6,6 +6,9 @@ export const OFFER_SURFACES = Object.freeze(['generation', 'packs', 'publish']);
 
 const INTERVALS = new Set(['week', 'month', 'year']);
 const isCents = (value) => Number.isSafeInteger(value) && value > 0;
+// Only a known tier, named for its own cadence ("plus-yearly" bills yearly), is a generation offer.
+const GENERATION_FAMILIES = new Set(['lite', 'starter', 'plus']);
+const CADENCE_SUFFIX = { week: 'weekly', month: 'monthly', year: 'yearly' };
 const isPlanRow = (p) => typeof p?.id === 'string' && p.id.length > 0 && INTERVALS.has(p.billing_interval) && isCents(p.price_usd_cents);
 
 /**
@@ -14,6 +17,9 @@ const isPlanRow = (p) => typeof p?.id === 'string' && p.id.length > 0 && INTERVA
  */
 export const isPaidOnlyCatalog = (catalog) =>
   Boolean(catalog) && typeof catalog === 'object' && Number.isSafeInteger(catalog.trial_days) && catalog.trial_days === 0;
+
+const isGenerationRow = (p) => isPlanRow(p) && !RETIRED_PLAN_IDS.has(p.id) && Number.isSafeInteger(p.credits) && p.credits > 0
+  && GENERATION_FAMILIES.has(p.id.split('-')[0]) && p.id === `${p.id.split('-')[0]}-${CADENCE_SUFFIX[p.billing_interval]}`;
 
 const unavailable = (reason) => ({ status: 'unavailable', reason, offers: Object.freeze([]) });
 const open = (offers) => (offers.length ? { status: 'open', reason: null, offers: Object.freeze(offers) } : unavailable('no_offers'));
@@ -37,8 +43,10 @@ export function resolveOffers(surface, catalog) {
     return open(catalog.plans.filter(isPlanRow));
   }
   if (!isPaidOnlyCatalog(catalog)) return unavailable('trial_terms');
-  return open(catalog.plans.filter((p) => isPlanRow(p) && !RETIRED_PLAN_IDS.has(p.id)
-    && Number.isSafeInteger(p.credits) && p.credits > 0));
+  const rows = catalog.plans.filter(isGenerationRow);
+  // Two rows for one tier and cadence cannot both be the offer: neither is shown.
+  const seen = rows.reduce((count, p) => ({ ...count, [p.id]: (count[p.id] || 0) + 1 }), {});
+  return open(rows.filter((p) => seen[p.id] === 1));
 }
 
 /** The tier of a plan id: "plus-yearly" is "plus". */
@@ -57,4 +65,38 @@ export function planForCadence(selectedId, plans, cadence) {
   const family = planFamily(selectedId);
   if (!family) return null;
   return forCadence(plans, cadence).find((p) => planFamily(p.id) === family)?.id ?? null;
+}
+
+export const OFFER_CURRENCY = 'usd';
+const consentVersionOf = (plan, catalog) => (plan.billing_interval === 'year' ? catalog.consent_version_yearly : catalog.consent_version);
+
+/**
+ * The exact terms a consent tick covers (PR-3275, CWE-841): account, tier, plan, cadence, currency, price, grant,
+ * paid-only trial days and the consent text version. Any change makes a new key, so an older tick never counts.
+ * The short-lived server quote is not part of it: a fresh quote for the same terms keeps the same key.
+ * @returns {string | null} null when there is nothing a person could agree to
+ */
+export function offerSnapshot(account, plan, catalog) {
+  if (!account || !plan || !isPaidOnlyCatalog(catalog) || !isGenerationRow(plan)) return null;
+  const consentVersion = consentVersionOf(plan, catalog);
+  if (typeof consentVersion !== 'string' || !consentVersion) return null;
+  return JSON.stringify({ account, family: planFamily(plan.id), plan_id: plan.id, billing_interval: plan.billing_interval,
+    currency: OFFER_CURRENCY, price_usd_cents: plan.price_usd_cents, credits: plan.credits, trial_days: catalog.trial_days,
+    consent_version: consentVersion });
+}
+
+/**
+ * The checkout body and retry identity for a fresh consent, or null: no checkout starts unless the tick was given for
+ * exactly these terms and the server quoted them. The same terms keep the same attempt (one idempotency key, so a
+ * retry never opens a second checkout); other terms get a new one.
+ * @returns {null | { base: object, attempt: { signature: string, key: string } }}
+ */
+export function checkoutRequest({ account, plan, catalog, agreed, attempt, newKey }) {
+  const snapshot = offerSnapshot(account, plan, catalog);
+  const quote = catalog?.quotes?.[plan?.id];
+  if (!snapshot || agreed !== snapshot || typeof quote !== 'string' || !quote) return null;
+  const base = { plan_id: plan.id, consent: true, consent_version: consentVersionOf(plan, catalog),
+    offer: { quote, billing_interval: plan.billing_interval, currency: OFFER_CURRENCY, price_usd_cents: plan.price_usd_cents,
+      credits: plan.credits, trial_days: catalog.trial_days } };
+  return { base, attempt: attempt?.signature === snapshot ? attempt : { signature: snapshot, key: newKey() } };
 }

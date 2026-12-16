@@ -10,6 +10,8 @@ const COPY = {
   publish: { eyebrow: 'app.paywall.publish.eyebrow', heading: null, body: 'app.paywall.publish.body', note: 'app.paywall.publish.note' },
 };
 export const HEADING = 'mt-2 text-[28px] font-black leading-tight sm:text-[36px]';
+// Amber keyboard focus on the dark paywall cards: 11.8:1 on #1B1D20 and 10.8:1 on #29241B (needs 3:1, WCAG 1.4.11).
+export const FOCUS_RING = ['focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-[#FFD184]'].join(' ');
 const BACKDROP = {
   backgroundColor: '#101113',
   backgroundImage: 'radial-gradient(120% 80% at 85% 0%, rgba(255,209,132,0.16), transparent 60%), radial-gradient(90% 70% at 0% 100%, rgba(255,209,132,0.07), transparent 65%), repeating-linear-gradient(90deg, rgba(250,250,250,0.025) 0 1px, transparent 1px 6px)',
@@ -47,7 +49,7 @@ export function SixToolGuide() {
   const { t } = useI18n();
   return (
     <details data-six-tool-guide className="mt-4 rounded-[18px] border border-[#85898F]/40 bg-[#1B1D20] p-4 text-[#FAFAFA]">
-      <summary className="cursor-pointer font-bold text-[#FFD184]">{t('app.paywall.guide.toggle')}</summary>
+      <summary className={`cursor-pointer rounded font-bold text-[#FFD184] ${FOCUS_RING}`}>{t('app.paywall.guide.toggle')}</summary>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         {GUIDE.map(({ group, note, tools }) => (
           <section key={group} aria-label={t(group)}>

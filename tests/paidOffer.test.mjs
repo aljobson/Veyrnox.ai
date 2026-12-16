@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isPaidOnlyCatalog, resolveOffers, defaultPlanId, planForCadence, planFamily, OFFER_SURFACES,
+  isPaidOnlyCatalog, resolveOffers, defaultPlanId, planForCadence, planFamily, OFFER_SURFACES, offerSnapshot, checkoutRequest,
 } from '../app/veyrnox/_lib/paidOffer.mjs';
 
 const plan = (family, interval, cents, credits) => ({ id: `${family}-${interval}ly`, billing_interval: interval, price_usd_cents: cents, credits });
@@ -65,4 +65,71 @@ test('a cadence change keeps the tier, or clears the choice when that tier has n
   assert.equal(planForCadence('plus-monthly', PLANS.filter((p) => p.id !== 'plus-yearly'), 'year'), null);
   assert.equal(planForCadence(null, PLANS, 'year'), null);
   assert.equal(planForCadence('', PLANS, 'year'), null);
+});
+
+test('unknown tiers, mismatched cadence names, duplicates and non-positive grants or prices are never offered', () => {
+  const rows = [...PLANS, plan('gold', 'month', 900, 100), { ...plan('lite', 'month', 1000, 1050), billing_interval: 'year' },
+    plan('starter', 'month', 1900, 2000), plan('plus', 'year', 0, 6200), plan('lite', 'year', 9699, -5)];
+  const ids = resolveOffers('generation', catalog({ plans: rows })).offers.map((p) => p.id);
+  assert.ok(!ids.includes('gold-monthly'), 'unknown tier');
+  assert.ok(!ids.includes('starter-monthly'), 'a duplicated tier and cadence is dropped, not guessed');
+  assert.deepEqual(ids.filter((id) => id === 'lite-monthly'), ['lite-monthly'], 'a row named monthly but billed yearly is dropped');
+  assert.equal(ids.filter((id) => id === 'plus-yearly' || id === 'lite-yearly').length, 2, 'the zero-price and negative-grant copies are dropped');
+});
+
+// PR-3275 Pass 2, CWE-841: consent belongs to one account and one exact set of terms.
+const ACCOUNT = 'acct-1';
+const quoted = (extra = {}) => catalog({ quotes: Object.fromEntries(PLANS.map((p) => [p.id, `q-${p.id}-${p.price_usd_cents}`])), ...extra });
+const starter = (c) => c.plans.find((p) => p.id === 'starter-monthly');
+
+test('the consent key names account, tier, plan, cadence, currency, price, grant, zero trial days and terms version', () => {
+  const key = JSON.parse(offerSnapshot(ACCOUNT, starter(quoted()), quoted()));
+  assert.deepEqual(key, { account: ACCOUNT, family: 'starter', plan_id: 'starter-monthly', billing_interval: 'month', currency: 'usd',
+    price_usd_cents: 1900, credits: 2000, trial_days: 0, consent_version: 'm' });
+  assert.equal(offerSnapshot('', starter(quoted()), quoted()), null, 'no account, nothing to agree to');
+  assert.equal(offerSnapshot(ACCOUNT, starter(quoted()), quoted({ trial_days: 7 })), null, 'a trial catalog is never agreed to');
+  const base = offerSnapshot(ACCOUNT, starter(quoted()), quoted());
+  for (const [name, next] of [['price', { price_usd_cents: 2100 }], ['grant', { credits: 1900 }]]) {
+    const changed = { ...starter(quoted()), ...next };
+    assert.notEqual(offerSnapshot(ACCOUNT, changed, quoted()), base, name);
+  }
+  assert.notEqual(offerSnapshot('acct-2', starter(quoted()), quoted()), base, 'another account');
+  assert.notEqual(offerSnapshot(ACCOUNT, starter(quoted()), quoted({ consent_version: 'm2' })), base, 'new terms text');
+});
+
+test('after an offer is replaced no checkout starts until fresh consent; unchanged terms keep the retry identity', () => {
+  let keys = 0;
+  const newKey = () => `key-${++keys}`;
+  const before = quoted();
+  const agreed = offerSnapshot(ACCOUNT, starter(before), before);
+  const first = checkoutRequest({ account: ACCOUNT, plan: starter(before), catalog: before, agreed, attempt: null, newKey });
+  assert.ok(first, 'consent for these terms starts a checkout');
+  assert.deepEqual(first.base.offer, { quote: 'q-starter-monthly-1900', billing_interval: 'month', currency: 'usd', price_usd_cents: 1900, credits: 2000, trial_days: 0 });
+
+  // A catalog refresh with the same terms and a new quote: the same attempt, so the server sees one idempotency key.
+  const refreshed = quoted({ quotes: { 'starter-monthly': 'q-new' } });
+  const retry = checkoutRequest({ account: ACCOUNT, plan: starter(refreshed), catalog: refreshed, agreed, attempt: first.attempt, newKey });
+  assert.equal(retry.attempt, first.attempt);
+  assert.equal(retry.base.offer.quote, 'q-new');
+
+  // The offer is replaced (a new price, a new grant, or Starter gone so another plan is preselected).
+  const replaced = [
+    quoted({ plans: PLANS.map((p) => (p.id === 'starter-monthly' ? { ...p, price_usd_cents: 2100 } : p)) }),
+    quoted({ plans: PLANS.map((p) => (p.id === 'starter-monthly' ? { ...p, credits: 1500 } : p)) }),
+  ];
+  const withoutStarter = quoted({ plans: PLANS.filter((p) => p.id !== 'starter-monthly') });
+  const substitute = withoutStarter.plans.find((p) => p.id === defaultPlanId(withoutStarter.plans, 'month'));
+  let starts = 0;
+  for (const next of replaced) if (checkoutRequest({ account: ACCOUNT, plan: starter(next), catalog: next, agreed, attempt: first.attempt, newKey })) starts += 1;
+  if (checkoutRequest({ account: ACCOUNT, plan: substitute, catalog: withoutStarter, agreed, attempt: first.attempt, newKey })) starts += 1;
+  if (checkoutRequest({ account: 'acct-2', plan: starter(before), catalog: before, agreed, attempt: first.attempt, newKey })) starts += 1;
+  assert.equal(starts, 0, 'zero checkout starts on stale consent');
+
+  // Fresh consent for the new terms starts again, under a new attempt.
+  const next = replaced[0];
+  const fresh = checkoutRequest({ account: ACCOUNT, plan: starter(next), catalog: next, agreed: offerSnapshot(ACCOUNT, starter(next), next), attempt: first.attempt, newKey });
+  assert.ok(fresh);
+  assert.notEqual(fresh.attempt.key, first.attempt.key);
+  assert.equal(fresh.base.offer.price_usd_cents, 2100);
+  assert.equal(checkoutRequest({ account: ACCOUNT, plan: starter(before), catalog: catalog(), agreed, attempt: null, newKey }), null, 'no quote, no checkout');
 });
