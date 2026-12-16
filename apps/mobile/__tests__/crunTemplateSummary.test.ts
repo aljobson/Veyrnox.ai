@@ -48,6 +48,21 @@ describe('CRUN template subject', () => {
         expect(subjectOf('kling', kling('unique_firework', 'People/Animals', { category: 'Festival' }))).toBe('person_or_pet');
     });
 
+    // Sample wording from the Verifier Pass 2 packet (fallback cases, not live template IDs).
+    it('two photos of people or animals are alternatives, not a required person-then-pet pair (Verifier HIGH)', () => {
+        expect(subjectOf('kling', kling('two_photo_mix', 'People/Animals', { category: 'Festival', minInputCount: 2, maxInputCount: 2 }))).toBe('person_or_pet');
+        expect(subjectOf('kling', kling('two_photo_either', 'Single person/Single animal', { category: 'Pet', minInputCount: 2, maxInputCount: 2 }))).toBe('person_or_pet');
+    });
+
+    it('neutral nouns such as subject or character do not turn a pet template into a people one (Verifier MEDIUM)', () => {
+        expect(subjectOf('kling', kling('solo_hop', 'Single animal subject', { category: 'Pet' }))).toBe('pet');
+        expect(subjectOf('kling', kling('mascot_wave', 'Pet character', { category: 'Pet' }))).toBe('pet');
+        expect(subjectOf('vidu', { catalogId: 'v:2', id: 'v2', providerTemplateId: 'v2', name: 'x', category: 'Funny', inputRequirement: 'Single animal subject' })).toBe('pet');
+        // Without an animal word the same nouns still mean a person.
+        expect(subjectOf('kling', kling('hero_pose', 'Single subject'))).toBe('person');
+        expect(subjectOf('kling', kling('anime_me', 'Character portrait'))).toBe('person');
+    });
+
     it('Kling people templates', () => {
         expect(subjectOf('kling', kling('magic_carpet_ride', 'Single person'))).toBe('person');
         expect(subjectOf('kling', kling('pet_lion_pro', 'Single person'))).toBe('person');
@@ -95,9 +110,9 @@ describe('CRUN template subject', () => {
     });
 
     it('falls back on the id and category when the catalog says nothing about subjects', () => {
-        expect(classifyCrunTemplateSubject({ id: 'cute_pets', providerTemplateId: 'cute_pets', category: '', inputRequirement: null, requirements: [], minInputCount: 1 })).toBe('pet');
-        expect(classifyCrunTemplateSubject({ id: 'x', providerTemplateId: 'x', category: 'Pet', inputRequirement: null, requirements: [], minInputCount: 1 })).toBe('pet');
-        expect(classifyCrunTemplateSubject({ id: 'carpet_walk', providerTemplateId: 'carpet_walk', category: 'Festival', inputRequirement: null, requirements: [], minInputCount: 1 })).toBe('general');
+        expect(classifyCrunTemplateSubject({ id: 'cute_pets', providerTemplateId: 'cute_pets', category: '', inputRequirement: null, requirements: [] })).toBe('pet');
+        expect(classifyCrunTemplateSubject({ id: 'x', providerTemplateId: 'x', category: 'Pet', inputRequirement: null, requirements: [] })).toBe('pet');
+        expect(classifyCrunTemplateSubject({ id: 'carpet_walk', providerTemplateId: 'carpet_walk', category: 'Festival', inputRequirement: null, requirements: [] })).toBe('general');
     });
 
     it('trusts a valid server subject and ignores an unknown one', () => {

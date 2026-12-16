@@ -14,7 +14,6 @@ export interface CrunSubjectInput {
     readonly category: string;
     readonly inputRequirement: string | null;
     readonly requirements: readonly { readonly label: string; readonly value: string }[];
-    readonly minInputCount: number;
 }
 
 const SEEDANCE_CODES: Readonly<Record<string, CrunTemplateSubject>> = {
@@ -25,7 +24,9 @@ const SUBJECT_LABEL = /recommended image types|person count/i;
 const PAIR = /one image of an? person,? (?:and )?one image of an? (?:animal|pet)|(?:first|1st) (?:image|picture) is an? (?:photo|picture) of an? person.{0,40}second (?:image|picture) is an? (?:photo|picture) of an? (?:animal|pet)/;
 const ANY = /all subjects|without type restrictions|non-solid|all images/;
 const ANIMAL = /\b(?:pets?|animals?|dogs?|cats?)\b/;
-const HUMAN = /\b(?:person|persons|people|portraits?|females?|males?|man|woman|men|women|girls?|boys?|adults?|children|kids?|humans?|players?|multiplayers?|characters?|subjects?|selfies?|couples?|family|group photos?)\b/;
+const HUMAN = /\b(?:person|persons|people|portraits?|females?|males?|man|woman|men|women|girls?|boys?|adults?|children|kids?|humans?|players?|multiplayers?|selfies?|couples?|family|group photos?)\b/;
+// "Subject" and "character" name whoever is in the photo: a person only when no animal is mentioned.
+const NEUTRAL = /\b(?:characters?|subjects?)\b/;
 const OBJECT = /\b(?:products?|objects?|commodit(?:y|ies)|beverages?|drinks?|cars?|vehicles?|furniture|clothing|food|cream|bottles?)\b/;
 const PLACE = /\b(?:buildings?|architecture|architectural|landscapes?|scenery|scenes?|sculptures?)\b/;
 const TWO_SINGLES = /two single(?:-person)? photos/g;
@@ -42,11 +43,13 @@ function subjectText(template: CrunSubjectInput): string {
         .filter(Boolean).join(' ').toLowerCase().replace(/\([^)]*error[^)]*\)/g, ' ');
 }
 
-function fromWording(text: string, minInputCount: number): CrunTemplateSubject | null {
+// A required person-plus-pet pair needs explicit pair wording; a photo count alone cannot tell a pair from alternatives.
+function fromWording(text: string): CrunTemplateSubject | null {
     if (PAIR.test(text)) return 'person_and_pet';
     if (ANY.test(text)) return 'general';
-    const animal = ANIMAL.test(text), human = HUMAN.test(text), thing = OBJECT.test(text), place = PLACE.test(text);
-    if (animal && human) return thing || place ? 'general' : minInputCount >= 2 ? 'person_and_pet' : 'person_or_pet';
+    const animal = ANIMAL.test(text), thing = OBJECT.test(text), place = PLACE.test(text);
+    const human = HUMAN.test(text) || (!animal && NEUTRAL.test(text));
+    if (animal && human) return thing || place ? 'general' : 'person_or_pet';
     if (animal) return thing || place ? 'general' : 'pet';
     if (human) return TWO.test(text) && !SINGLE.test(text.replace(TWO_SINGLES, ' ')) ? 'couple' : 'person';
     if (thing) return 'product';
@@ -56,7 +59,7 @@ function fromWording(text: string, minInputCount: number): CrunTemplateSubject |
 export function classifyCrunTemplateSubject(template: CrunSubjectInput): CrunTemplateSubject {
     const code = template.inputRequirement?.trim().toUpperCase() ?? '';
     if (SEEDANCE_CODES[code]) return SEEDANCE_CODES[code];
-    const worded = fromWording(subjectText(template), template.minInputCount);
+    const worded = fromWording(subjectText(template));
     if (worded) return worded;
     return /^pets?$/i.test(template.category.trim()) || PET_ID.test(template.id) || PET_ID.test(template.providerTemplateId) ? 'pet' : 'general';
 }
