@@ -528,12 +528,6 @@
     "ratio": 1.61
   },
   {
-    "id": "chat.make.button",
-    "english": "Make",
-    "translation": "Erstellen",
-    "ratio": 2.25
-  },
-  {
     "id": "chat.make.close",
     "english": "Close",
     "translation": "Schließen",
@@ -541,27 +535,21 @@
   },
   {
     "id": "chat.make.kind",
-    "english": "What to make",
+    "english": "What to create",
     "translation": "Was du erstellen möchtest",
-    "ratio": 2.08
-  },
-  {
-    "id": "chat.make.open",
-    "english": "Make",
-    "translation": "Erstellen",
-    "ratio": 2.25
+    "ratio": 1.79
   },
   {
     "id": "chat.make.placeholder",
-    "english": "Describe what to make",
+    "english": "Describe what to create",
     "translation": "Beschreibe, was du erstellen möchtest",
-    "ratio": 1.76
+    "ratio": 1.61
   },
   {
     "id": "chat.make.promptLabel",
-    "english": "What to make",
+    "english": "What to create",
     "translation": "Was du erstellen möchtest",
-    "ratio": 2.08
+    "ratio": 1.79
   },
   {
     "id": "chat.pin",
@@ -942,12 +930,6 @@
     "ratio": 1.67
   },
   {
-    "id": "create.firstRun.journey.make",
-    "english": "Make",
-    "translation": "Erstellen",
-    "ratio": 2.25
-  },
-  {
     "id": "create.firstRun.journey.edit",
     "english": "Edit",
     "translation": "Bearbeiten",
@@ -967,9 +949,9 @@
   },
   {
     "id": "create.goalLabel",
-    "english": "What to make",
+    "english": "What to create",
     "translation": "Was du erstellen möchtest",
-    "ratio": 2.08
+    "ratio": 1.79
   },
   {
     "id": "create.tier.low",
@@ -1828,12 +1810,6 @@
     "english": "Allow adding to Photos in Settings to save.",
     "translation": "Erlaube in den Einstellungen das Hinzufügen zu Fotos, um zu speichern.",
     "ratio": 1.63
-  },
-  {
-    "id": "job.next.makeAnother",
-    "english": "Make another",
-    "translation": "Noch etwas erstellen",
-    "ratio": 1.67
   },
   {
     "id": "job.next.publish",
@@ -2899,9 +2875,9 @@
   },
   {
     "id": "vibe.goal.meme",
-    "english": "Make a social ad",
+    "english": "Create a social ad",
     "translation": "Social-Media-Anzeige erstellen",
-    "ratio": 1.88
+    "ratio": 1.67
   },
   {
     "id": "vibe.goal.story",
@@ -5628,12 +5604,6 @@
     "ratio": 2
   },
   {
-    "id": "create.goal.song",
-    "english": "Make a Song",
-    "translation": "Einen Song erstellen",
-    "ratio": 1.82
-  },
-  {
     "id": "cinemaBrowse.songs.failed",
     "english": "Could not load AI Songs. Tap to retry.",
     "translation": "KI-Songs konnten nicht geladen werden. Tippe zum Wiederholen.",
@@ -5668,6 +5638,12 @@
     "english": "Frozen",
     "translation": "Eingefroren",
     "ratio": 1.83
+  },
+  {
+    "id": "bestCut.stageFinishing",
+    "english": "Finishing your edit…",
+    "translation": "Dein Schnitt wird fertiggestellt…",
+    "ratio": 1.65
   },
   {
     "id": "musicAlbums.addTrack",

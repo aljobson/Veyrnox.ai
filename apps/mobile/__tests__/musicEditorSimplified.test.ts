@@ -23,7 +23,8 @@ test('music editor stays on the timeline, exposes AI editing and has no beat-mak
     expect(source).not.toContain('advancedDisabled={patternLocked}');
     expect(source).not.toContain('<BeatMixerSheet');
     expect(source).not.toContain("layout !== 'regular' ? <Button size=\"md\" variant=\"tertiary\" icon=\"sliders\"");
-    expect(source).toContain('headerRight: () => <HeaderAction testID="beat-editor-export"');
+    expect(source).toContain('...headerCreditsOptions({');
+    expect(source).toContain('lead: <HeaderAction testID="beat-editor-export"');
 });
 
 test('timeline explicitly strengthens subdivisions when Increase Contrast is enabled', () => {

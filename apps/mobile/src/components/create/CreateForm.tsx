@@ -404,21 +404,12 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => {
         const slotRefs = references.filter(ref => ref.slot === s.slot);
         return { key: s.slot, label: s.label, filled: slotRefs.length > 0, maxFiles: s.maxFiles ?? 1, references: slotRefs, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
-                            <SourcePicker
-                                key={s.slot}
-                                slot={s}
-                                drawable={canDraw(model) && s.slot === 'image'}
-                                frame={frame.value} tokens={model.id === 'seedance-2.0-reference' || /@(Image|Video|Audio)\d/i.test(prompt)}
-                                api={api}
-                                references={slotRefs}
-                                onReferences={files => { setReferences(all => replaceSlotReferences(all, s.slot, files)); }}
-                                onChange={() => {}}
-                                onLibrary={() => {}}
-                                onBusy={(b) => setSending((x) => ({ ...x, [s.slot]: b }))}
-                                initial={s.slot === 'image' ? startFile : null}
-                                initialReady={slotRefs.length > 0}
-                                hint={s.slot === 'image' && model.id === 'seedance-2.0-reference' ? t('app.create.referenceLikenessNotice') : s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined}
-                            /></View> };
+            <SourcePicker key={s.slot} slot={s} drawable={canDraw(model) && s.slot === 'image'} frame={frame.value}
+                tokens={model.id === 'seedance-2.0-reference' || /@(Image|Video|Audio)\d/i.test(prompt)} api={api} references={slotRefs}
+                onReferences={files => { setReferences(all => replaceSlotReferences(all, s.slot, files)); }} onChange={() => {}} onLibrary={() => {}}
+                onBusy={b => setSending(x => ({ ...x, [s.slot]: b }))} initial={s.slot === 'image' ? startFile : null} initialReady={slotRefs.length > 0}
+                hint={s.slot === 'image' && model.id === 'seedance-2.0-reference' ? t('app.create.referenceLikenessNotice') : s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined} />
+        </View> };
     });
     // Generated sound takes clips up to 8 seconds; a longer Faceless Reel run says so before it is made (web parity).
     const soundPassTooLong = facelessSoundRun && !results && duration !== null && duration > 8;

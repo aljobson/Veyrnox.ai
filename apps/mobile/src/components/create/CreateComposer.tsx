@@ -32,7 +32,7 @@ export function CreateComposer({ children, footer, attach, attachOpen = false, r
         {/* The attach panel is not a native modal, so while it is open the header offers nothing to press: no back or credits.
             The tab keeps its own header: the panel covers the form only. */}
         <Stack.Screen options={inTab ? { title: t('label.Create') } : attachOpen
-            ? { title: t('label.Create'), headerLeft: () => null, headerBackVisible: false, gestureEnabled: false, headerRight: () => null, unstable_headerRightItems: () => [] }
+            ? { title: t('label.Create'), headerLeft: () => null, headerBackVisible: false, gestureEnabled: false, ...headerCreditsOptions({ hidden: true }) }
             : { title: t('label.Create'), headerLeft: undefined, headerBackVisible: true, gestureEnabled: true, ...headerCreditsOptions() }} />
         <KeyboardScreen style={s.screen}>
             <KeyboardFormScrollView ref={scrollRef} style={s.form} contentContainerStyle={[s.body, side]} keyboardShouldPersistTaps="handled">{children}</KeyboardFormScrollView>

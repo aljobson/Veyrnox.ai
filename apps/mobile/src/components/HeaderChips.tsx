@@ -81,12 +81,17 @@ export function HeaderCredits({ lead, palette }: { lead?: ReactNode; palette?: P
     return <View style={styles.row}>{lead}<CreditsChip palette={palette} /></View>;
 }
 // Native-stack screen options for HeaderCredits: hides iOS 26's shared Liquid Glass outer capsule so the single Credits pill matches the rest of the app.
-export function headerCreditsOptions(options?: { lead?: ReactNode; palette?: Palette }) {
-    const render = () => <HeaderCredits lead={options?.lead} palette={options?.palette} />;
+export function headerCreditsOptions(options?: { lead?: ReactNode; palette?: Palette; hidden?: boolean }) {
+    if (options?.hidden) {
+        return {
+            headerRight: () => null,
+            ...(Platform.OS === 'ios' ? { unstable_headerRightItems: () => [] } : {}),
+        };
+    }
     return {
-        headerRight: render,
+        headerRight: () => <HeaderCredits lead={options?.lead} palette={options?.palette} />,
         ...(Platform.OS === 'ios' ? {
-            unstable_headerRightItems: () => [{ type: 'custom' as const, element: render(), hidesSharedBackground: true }],
+            unstable_headerRightItems: () => [{ type: 'custom' as const, element: <HeaderCredits lead={options?.lead} palette={options?.palette} />, hidesSharedBackground: true }],
         } : {}),
     };
 }

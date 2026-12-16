@@ -40,8 +40,8 @@ export default function Compose() {
     const api = usePublishApi();
     const router = useRouter();
     const role = usePublishRole(api);
-    const { jobId: rawPresetJob } = useLocalSearchParams<{ jobId?: string | string[] }>();
-    const presetJob = Array.isArray(rawPresetJob) ? rawPresetJob[0] : rawPresetJob;
+    const { jobId: presetJob } = useLocalSearchParams<{ jobId?: string | string[] }>();
+    const presetJobId = Array.isArray(presetJob) ? presetJob[0] : presetJob;
     const [picks, setPicks] = useState<CreationPick[] | null>(null);
     const [accounts, setAccounts] = useState<PublishAccount[] | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -97,8 +97,8 @@ export default function Compose() {
                 // Resolve a "Publish this" handoff before clearing loading so the creation is already selected on first paint.
                 let preselected: CreationPick | null = null;
                 let preselectProblem: string | null = null;
-                if (presetJob && prefillAllowed.current) {
-                    const result = await resolvePublishPick(api, presetJob, page.jobs, catalog, valid);
+                if (presetJobId && prefillAllowed.current) {
+                    const result = await resolvePublishPick(api, presetJobId, page.jobs, catalog, valid);
                     if (!valid()) return;
                     prefillAllowed.current = false;
                     if (result?.pick) preselected = result.pick;
@@ -118,7 +118,7 @@ export default function Compose() {
         return () => {
             cancelled = true;
         };
-    }, [api, presetJob, scopeVersion]);
+    }, [api, presetJobId, scopeVersion]);
 
     const eligible = (accounts || []).filter(a => a.status === 'active' && a.publishingEnabled && a.supportedMedia.length > 0);
     const queue = gates?.queues && mode === 'queue' ? queues.find((q) => q.id === queueId) ?? null : null;

@@ -33,7 +33,7 @@ export function Chip({ label, selected, onPress, style, fullWidth = false, compa
 const sheets = themedStyles((p) => ({
     hit: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
     chip: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, borderRadius: ds.radius.pill, backgroundColor: p.surface, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm, alignSelf: 'flex-start' },
-    compact: { paddingHorizontal: 6, gap: ds.space.xxs },
+    compact: { paddingHorizontal: ds.space.xs, gap: ds.space.xxs },
     disabled: { opacity: 0.4 },
     fullWidth: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
     outline: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: ds.radius.pill, borderWidth: 2, borderColor: p.textPrimary },

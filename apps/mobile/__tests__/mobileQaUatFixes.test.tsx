@@ -226,6 +226,9 @@ test('MOB-HEADER-CONSISTENCY-01: headerCreditsOptions hides iOS shared backgroun
         const items = (opts as { unstable_headerRightItems?: () => { type: string; hidesSharedBackground: boolean; element: unknown }[] }).unstable_headerRightItems?.();
         expect(items).toHaveLength(1);
         expect(items?.[0]).toMatchObject({ type: 'custom', hidesSharedBackground: true });
+        const hiddenOpts = headerCreditsOptions({ hidden: true });
+        expect(hiddenOpts.headerRight()).toBeNull();
+        expect((hiddenOpts as { unstable_headerRightItems?: () => unknown[] }).unstable_headerRightItems?.()).toEqual([]);
     } finally {
         Object.defineProperty(RN.Platform, 'OS', { value: prevOS, configurable: true });
     }
@@ -371,7 +374,7 @@ test('QA-FIX-02: ChatComposerDeck tightens icon-only button chrome and compact c
     const skillChip = root.container.queryAll(n => n.props.testID === 'chat-composer-skill-chip')[0];
     expect(textOf(skillChip)).toBe('Prompt writer');
     const chipPill = skillChip.children[0] as TestInstance;
-    expect(RN.StyleSheet.flatten(chipPill.props.style)).toMatchObject({ paddingHorizontal: 6, gap: 2 });
+    expect(RN.StyleSheet.flatten(chipPill.props.style)).toMatchObject({ paddingHorizontal: 4, gap: 2 });
 });
 
 test('QA-FIX-04: Vibe Check English strings use Create wording consistently', () => {

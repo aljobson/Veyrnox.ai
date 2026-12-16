@@ -2808,12 +2808,6 @@
     "ratio": 2.14
   },
   {
-    "id": "create.goal.musicVideo",
-    "english": "Make an AI Music Video",
-    "translation": "إنشاء فيديو موسيقي بالذكاء الاصطناعي",
-    "ratio": 1.64
-  },
-  {
     "id": "cinemaBrowse.stream.cinema",
     "english": "AI Cinema",
     "translation": "سينما بالذكاء الاصطناعي",
@@ -2830,6 +2824,12 @@
     "english": "AI Songs",
     "translation": "أغانٍ بالذكاء الاصطناعي",
     "ratio": 2.88
+  },
+  {
+    "id": "bestCut.tipLabel",
+    "english": "Tip",
+    "translation": "نصيحة",
+    "ratio": 1.67
   },
   {
     "id": "musicAlbums.addTrack",

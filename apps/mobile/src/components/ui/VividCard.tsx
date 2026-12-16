@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     iconMini: { position: 'relative', right: 0, top: 0, width: 40, height: 40, borderRadius: ds.radius.sm },
     copyMini: { paddingTop: 0, alignSelf: 'stretch' },
     titleMini: { textAlign: 'center', fontWeight: '600' },
-    copy: { gap: ds.space.xs, paddingTop: 68 },
+    copy: { gap: ds.space.xs, paddingTop: ds.space.hero + ds.space.md },
     copyRow: { flex: 1, paddingTop: 0 },
     eyebrow: { fontWeight: '600' },
     chevron: { opacity: 0.82 },

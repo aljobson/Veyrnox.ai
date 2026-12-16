@@ -1104,12 +1104,6 @@
     "ratio": 2.13
   },
   {
-    "id": "chat.make.placeholder",
-    "english": "Describe what to make",
-    "translation": "Décrivez ce que vous souhaitez créer",
-    "ratio": 1.71
-  },
-  {
     "id": "chat.model.close",
     "english": "Close model list",
     "translation": "Fermer la liste des modèles",
@@ -4453,9 +4447,9 @@
   },
   {
     "id": "vibe.goal.meme",
-    "english": "Make a social ad",
+    "english": "Create a social ad",
     "translation": "Créer une publicité pour les réseaux sociaux",
-    "ratio": 2.75
+    "ratio": 2.44
   },
   {
     "id": "vibe.goal.story",
@@ -8014,6 +8008,12 @@
     "english": "Stop",
     "translation": "Arrêter",
     "ratio": 1.75
+  },
+  {
+    "id": "bestCut.tipLabel",
+    "english": "Tip",
+    "translation": "Astuce",
+    "ratio": 2
   },
   {
     "id": "musicAlbums.addTrack",

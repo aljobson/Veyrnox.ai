@@ -95,5 +95,4 @@ const sheets = themedStyles(p => ({
     thumbBox: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
     thumbImage: { width: '100%', height: '100%' },
     badge: { position: 'absolute', top: 3, end: 3, minWidth: 18, height: 18, paddingHorizontal: 3, borderRadius: 9, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.accent, alignItems: 'center', justifyContent: 'center' },
-    badgeText: { color: p.accent, fontWeight: '700', fontSize: 10 },
 }));
