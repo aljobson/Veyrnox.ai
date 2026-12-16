@@ -18,6 +18,7 @@ test('normalizes the documented Kling template shape and drops unsafe media URLs
     previewUrl: 'https://s15-kling.klingai.com/demo.mp4', previewKind: 'video', providerCredits: 200.7, credits: 55,
     inputCount: 1, minInputCount: 1, maxInputCount: 1,
     requirements: [{ label: 'Resolution', value: '1080p' }, { label: 'Recommended Image Types', value: 'Single animal' }],
+    subjectCategory: 'pet',
   });
 });
 
@@ -45,6 +46,7 @@ test('normalizes Vidu templates, including image previews and bounded input inst
       { label: 'image url', value: 'https://scene.cf.vidu.studio/example.png' },
       { label: 'prompt instruction', value: 'No prompt required' },
     ],
+    subjectCategory: 'person',
   });
 });
 
@@ -60,6 +62,7 @@ test('normalizes ByteDance templates and identifies Seedance 2 entries', () => {
     }] },
   }, 2, 50);
   assert.equal(catalog.templates[0].seedance2, true);
+  assert.equal(catalog.templates[0].subjectCategory, 'person');
   assert.equal(catalog.templates[0].inputCount, 1);
   assert.equal(catalog.templates[0].minInputCount, 1);
   assert.deepEqual(catalog.templates[0].supportedAspects, ['9:16', '1:1', '16:9']);

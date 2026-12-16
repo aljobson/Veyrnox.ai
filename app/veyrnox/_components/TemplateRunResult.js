@@ -41,7 +41,7 @@ export function useRefundSettlement(jobId, pending) {
 
 // One accepted template run, shown where it was started. It is mounted only while the dialog is open, so closing
 // stops the polling here; the job itself carries on, and nothing on this path submits or charges.
-function RunJob({ jobId, credits, onSettled, onAgain, onUnreachable }) {
+function RunJob({ jobId, credits, provider, onSettled, onAgain, onUnreachable }) {
   const { t, locale } = useI18n();
   const { jobs, startJobs } = useStudioJobs({ onUnreachable });
   const [ratio, setRatio] = useState(9 / 16);
@@ -68,12 +68,13 @@ function RunJob({ jobId, credits, onSettled, onAgain, onUnreachable }) {
     </> : <div className="mt-3 text-center">
       <p className="text-sm font-bold">{t('app.templates.submitted')}</p>
       <GeneratingProgress jobId={jobId} />
-      <p className="mt-3 text-xs text-vx-fg-muted">{t('app.create.keepRunning')}</p>
+      {provider === 'kling' ? <p data-testid="template-kling-wait" className="mt-3 text-xs text-vx-fg-muted">{t('app.templates.klingWait')}</p>
+        : <p className="mt-3 text-xs text-vx-fg-muted">{t('app.create.keepRunning')}</p>}
     </div>}
   </>;
 }
 
-export function TemplateRunResult({ jobId, credits, owner, onSettled, onAgain }) {
+export function TemplateRunResult({ jobId, credits, owner, provider, onSettled, onAgain }) {
   const { t } = useI18n();
   const [unreachable, setUnreachable] = useState(false);
   // A new attempt remounts the reader, which restarts its polling for the same job.
@@ -83,7 +84,7 @@ export function TemplateRunResult({ jobId, credits, owner, onSettled, onAgain })
   const [user, setUser] = useState(() => getSession()?.user?.id);
   useEffect(() => onSessionChange(session => setUser(session?.user?.id)), []);
   return <div className="mt-6 rounded-xl bg-vx-base p-4" data-template-run={jobId}>
-    {user === owner && <RunJob key={`${jobId}:${attempt}`} jobId={jobId} credits={credits} onSettled={onSettled} onAgain={onAgain} onUnreachable={lost} />}
+    {user === owner && <RunJob key={`${jobId}:${attempt}`} jobId={jobId} credits={credits} provider={provider} onSettled={onSettled} onAgain={onAgain} onUnreachable={lost} />}
     {unreachable && <div role="alert" className="mt-4">
       <p className="text-sm text-vx-danger">{t('public.jobs.resultUnconfirmed')}</p>
       <button type="button" onClick={() => { setUnreachable(false); setAttempt(value => value + 1); }} className={`${secondary} mt-3`}>{t('presets.swap.check')}</button>

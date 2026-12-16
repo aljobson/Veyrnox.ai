@@ -9,6 +9,7 @@ import { ENGLISH, translator, tOr } from '../lib/i18n/translate.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { failedCreationCopy } from '../lib/i18n/createCopy.mjs';
 import { jobStateUi } from '../app/veyrnox/_lib/studioStates.js';
+import * as crunTemplateSubject from '../lib/crunTemplateSubject.js';
 
 const t = translator('en', { ...ENGLISH, ...await appMessagesFor('en') });
 
@@ -43,10 +44,20 @@ const { TemplateRunResult } = load('app/veyrnox/_components/TemplateRunResult.js
   '../app/create/GeneratingProgress.js': { GeneratingProgress: () => React.createElement('i', { 'data-progress': true }) },
   './JobAssetPreview.js': { JobAssetPreview: () => React.createElement('i', { 'data-preview': true }) },
 });
-const show = (job) => {
+const show = (job, provider) => {
   jobs = job ? [{ job_id: 'job-1', ...job }] : [];
-  return renderToStaticMarkup(React.createElement(TemplateRunResult, { jobId: 'job-1', credits: 11, owner: 'owner', onSettled() {}, onAgain() {} }));
+  return renderToStaticMarkup(React.createElement(TemplateRunResult, { jobId: 'job-1', credits: 11, owner: 'owner', provider, onSettled() {}, onAgain() {} }));
 };
+
+test('a running Kling template says honestly how long it can take; other providers keep the generic note', () => {
+  const kling = show({ state: 'running' }, 'kling');
+  assert.match(kling, /4 to 8 minutes/);
+  assert.match(kling, /data-testid="template-kling-wait"/);
+  const vidu = show({ state: 'running' }, 'vidu');
+  assert.doesNotMatch(vidu, /4 to 8 minutes/);
+  assert.match(vidu, /Keeps running if you leave/);
+  assert.doesNotMatch(show({ state: 'succeeded' }, 'kling'), /4 to 8 minutes/, 'a finished run has nothing left to wait for');
+});
 
 test('a running template shows progress and keeps the Library link', () => {
   for (const job of [null, { state: 'running' }]) {
@@ -83,7 +94,7 @@ test('another account, or none, is not shown the run', () => {
 });
 
 // A hook runtime small enough to press the dialog's buttons without a DOM.
-function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` }), session = () => 'owner') {
+function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` }), session = () => 'owner', overrides = {}) {
   const slots = [];
   let cursor = 0;
   const posts = [], bodies = [];
@@ -102,17 +113,19 @@ function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` }), session = 
     '../_lib/uploadSourceFile.js': { uploadSourceFile: async () => 'source' },
     './Modal.js': { Modal },
     './TemplateRunResult.js': { TemplateRunResult: Result },
+    '../../../lib/crunTemplateSubject.js': crunTemplateSubject,
   });
-  const item = { catalogId: 'kling:running_man', name: 'Running Man', credits: 11, minInputCount: 0, maxInputCount: 0, inputCount: 0 };
+  const item = { catalogId: 'kling:running_man', name: 'Running Man', credits: 11, minInputCount: 0, maxInputCount: 0, inputCount: 0, ...overrides.item };
+  const provider = overrides.provider || 'kling';
   const find = (node, match) => {
     if (Array.isArray(node)) { for (const child of node) { const hit = find(child, match); if (hit) return hit; } return null; }
     if (!node || typeof node !== 'object') return null;
     return match(node) ? node : find(node.props?.children, match);
   };
-  const render = () => { cursor = 0; return CatalogTemplateRun({ item, provider: 'kling', runs, t }); };
+  const render = () => { cursor = 0; return CatalogTemplateRun({ item, provider, runs, t }); };
   const button = (label) => find(render(), (node) => node.type === 'button' && node.props.children === label);
   return {
-    posts, bodies, item, history,
+    posts, bodies, item, history, find, render,
     unconfirmed: () => find(render(), (node) => node.props?.role === 'alert' && node.type === 'div') !== null,
     open: () => button(t('app.templates.useTemplate')).props.onClick(),
     generate: () => button(t('app.templates.generateFor', { count: 11 })),
@@ -217,4 +230,56 @@ test('another account never sees the last account’s run', () => {
   const page = dialog(runs);
   page.open();
   assert.equal(page.result(), undefined);
+});
+
+// The dialog's element tree, flattened to text and test ids, without a DOM.
+const treeText = (node) => {
+  if (Array.isArray(node)) return node.map(treeText).join(' ');
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node !== 'object') return String(node);
+  const id = node.props?.['data-testid'] ? `[${node.props['data-testid']}] ` : '';
+  return id + treeText(node.props?.children);
+};
+
+test('a pet-only template warns, above the upload, that it only makes pets from the customer\'s own pet photo', () => {
+  const page = dialog(new Map(), undefined, undefined, { item: { catalogId: 'kling:1:1:wiggle_faces_pets', name: 'Wiggle Faces', minInputCount: 1, maxInputCount: 1, inputCount: 1, subjectCategory: 'pet' } });
+  page.open();
+  const text = treeText(page.render());
+  assert.match(text, /\[template-subject-guide\] How to use this template/);
+  assert.match(text, /\[template-pet-warning\]/);
+  assert.match(text, /This template only generates pets/);
+  assert.match(text, /photo of your own pet/);
+  assert.match(text, /photo of a person, the result will turn them into an animal/);
+  const input = page.find(page.render(), (node) => node.type === 'input' && node.props.type === 'file');
+  assert.ok(input, 'the upload is still offered');
+  assert.ok(text.indexOf('[template-pet-warning]') < text.indexOf('Choose 1–1 image(s)'), 'the warning comes before the upload');
+  assert.equal(page.unconfirmed(), false, 'the warning is a note, not an error alert');
+});
+
+test('other subjects get tailored guidance and no pet warning', () => {
+  const cases = {
+    person_and_pet: /Add a photo of one person first, then a photo of one pet/,
+    couple: /needs two people/,
+    person: /photo of a person with their face easy to see/,
+    person_or_pet: /one person or one pet/,
+    product: /product or object/,
+    general: /main subject described below/,
+  };
+  for (const [subjectCategory, copy] of Object.entries(cases)) {
+    const page = dialog(new Map(), undefined, undefined, { provider: 'vidu', item: { minInputCount: 1, maxInputCount: 2, inputCount: 2, subjectCategory } });
+    page.open();
+    const text = treeText(page.render());
+    assert.match(text, /How to use this template/, subjectCategory);
+    assert.match(text, copy, subjectCategory);
+    assert.doesNotMatch(text, /template-pet-warning|only generates pets/, subjectCategory);
+    assert.doesNotMatch(text, /4 to 8 minutes/, 'the Kling wait note is only for Kling');
+  }
+});
+
+test('a Kling template says how long it takes before the customer pays', () => {
+  const page = dialog(new Map());
+  page.open();
+  const text = treeText(page.render());
+  assert.match(text, /\[template-kling-wait\] Video effects can take 4 to 8 minutes/);
+  assert.ok(text.indexOf('4 to 8 minutes') < text.indexOf('Generate'), 'the note precedes the paid button');
 });

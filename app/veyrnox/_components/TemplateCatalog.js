@@ -16,6 +16,7 @@ import { internalModelId } from '../../../lib/publicModelIds.js';
 import { Icon } from './Icon';
 import { MusicPreviewWaveform } from './music/MusicPreviewWaveform.jsx';
 import { musicPreviewClipFor } from '../../../lib/musicPreviewClips.js';
+import { CRUN_TEMPLATE_SUBJECT_FILTERS, crunSubjectCopyKeys, crunSubjectFilterMatches } from '../../../lib/crunTemplateSubject.js';
 
 const PROVIDERS = [
   { id: 'kling', labelKey: 'app.templates.provider.kling', detailKey: 'app.templates.provider.klingDetail' },
@@ -41,6 +42,20 @@ function Empty({ query, t }) {
 }
 
 const validCreditPrice = value => Number.isInteger(value) && value > 0 ? value : null;
+
+// Pet-only effects turn whoever is in the photo into an animal, so their badge is the warning colour.
+function SubjectBadge({ subjectCategory, t }) {
+  const subject = crunSubjectCopyKeys(subjectCategory);
+  const label = t(subject.badge);
+  return (
+    <span data-subject={subject.subject}
+      className={`absolute end-3 top-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] ${subject.petOnly ? 'bg-vx-warn text-vx-base shadow-lg' : 'border border-white/20 bg-black/55 text-white backdrop-blur-sm'}`}>
+      {subject.petOnly && <Icon name="warning" size={11} />}
+      <span className="sr-only">{t('app.templates.subject.badgeLabel', { subject: label })}</span>
+      <span aria-hidden="true">{label}</span>
+    </span>
+  );
+}
 
 function ReadyCard({ item, badge, offer, t }) {
   const { credits } = offer;
@@ -83,6 +98,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
           <div role="img" aria-label={t('app.templates.previewUnavailable', { name: item.name })} className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_55%),linear-gradient(145deg,#0d1824,#152d3f)] px-6 text-center font-vx-mono text-xs font-bold uppercase tracking-[0.12em] text-white/75">{t('app.templates.previewUnavailableShort')}</div>
         )}
         <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{t('app.templates.effect', { provider })}</span>
+        <SubjectBadge subjectCategory={item.subjectCategory} t={t} />
       </div>
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-3">
@@ -143,6 +159,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
   const [previewProgress, setPreviewProgress] = useState(0);
   const [audioError, setAudioError] = useState('');
   const [readyShown, setReadyShown] = useState(READY_BATCH);
+  const [subjectFilter, setSubjectFilter] = useState('all');
   const requested = useRef(new Set());
   // Accepted template runs by catalog id. Held here so a card that leaves the list (search, another tab) and comes
   // back still opens on its own job rather than a fresh form.
@@ -238,7 +255,8 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       {t('app.templates.showMoreReady', { shown: shownLocal.length, total: visibleLocal.length })}
     </button>
   );
-  const visibleRemote = (remote[provider]?.templates || []).filter(item => includesQuery(item, needle));
+  const searchedRemote = (remote[provider]?.templates || []).filter(item => includesQuery(item, needle));
+  const visibleRemote = searchedRemote.filter(item => crunSubjectFilterMatches(subjectFilter, item.subjectCategory));
   const creditsFor = item => templateCatalogCredits(item, modelPrices);
 
   const info = PROVIDERS.find(item => item.id === provider);
@@ -251,7 +269,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       )}
       <nav aria-label={t('app.templates.providerLabel')} className="flex flex-wrap gap-2" role="tablist">
         {PROVIDERS.map(item => (
-          <button key={item.id} type="button" role="tab" aria-selected={provider === item.id} onClick={() => { stopSunoPreview(); setProvider(item.id); setQuery(''); setReadyShown(READY_BATCH); }}
+          <button key={item.id} type="button" role="tab" aria-selected={provider === item.id} onClick={() => { stopSunoPreview(); setProvider(item.id); setQuery(''); setReadyShown(READY_BATCH); setSubjectFilter('all'); }}
             className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-bold text-vx-fg-body hover:border-vx-accent aria-selected:border-vx-accent aria-selected:bg-vx-accent aria-selected:text-vx-accent-ink">
             {t(item.labelKey)}
           </button>
@@ -280,10 +298,25 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           <div className="mb-4 mt-12">
             <h3 className="text-xl font-black">{remote[provider] ? t('app.templates.liveIndexCount', { count: remote[provider].total }) : t('app.templates.liveIndex')}</h3>
           </div>
+          {remote[provider] && (
+            <div role="group" aria-label={t('app.templates.subject.filterLabel')} data-testid="template-subject-filter" className="mb-5 flex flex-wrap gap-2">
+              {CRUN_TEMPLATE_SUBJECT_FILTERS.map(filter => {
+                const count = searchedRemote.filter(item => crunSubjectFilterMatches(filter.id, item.subjectCategory)).length;
+                return (
+                  <button key={filter.id} type="button" aria-pressed={subjectFilter === filter.id} data-subject-filter={filter.id} onClick={() => setSubjectFilter(filter.id)}
+                    className={`vx-press inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent aria-pressed:text-vx-accent-ink ${filter.id === 'pets' ? 'border-vx-warn/60 text-vx-fg-body hover:border-vx-warn' : 'border-vx-border text-vx-fg-body hover:border-vx-accent'}`}>
+                    {filter.id === 'pets' && <Icon name="warning" size={13} />}
+                    {t('app.templates.subject.filterCount', { label: t(filter.labelKey), count })}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {error[provider] && <div role="status" className="mb-4 rounded-xl border border-vx-money/40 bg-vx-money/5 px-4 py-3 text-sm text-vx-fg-body">{error[provider]} <button type="button" className="ms-2 min-h-11 font-bold text-vx-accent underline" onClick={() => loadRemote(provider, 1)}>{t('app.templates.retry')}</button></div>}
           {!remote[provider] && loading === provider ? <p role="status" className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.loadingIndex', { provider: t(info.labelKey) })}</p>
             : visibleRemote.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleRemote.map(item => <ProviderCard key={item.catalogId || item.id} runs={runs} item={item} providerId={provider} provider={t(info.labelKey)} t={t} />)}</ul>
-              : remote[provider] && <Empty query={query} t={t} />}
+              : remote[provider] && (searchedRemote.length ? <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.subject.empty', { label: t(CRUN_TEMPLATE_SUBJECT_FILTERS.find(filter => filter.id === subjectFilter)?.labelKey || 'app.templates.subject.filter.all') })}</p>
+                : <Empty query={query} t={t} />)}
           {remote[provider] && remote[provider].templates.length < remote[provider].total && (
             <button type="button" disabled={loading === provider} onClick={() => loadRemote(provider, remote[provider].page + 1)} className="vx-press mt-6 min-h-11 rounded-full border border-vx-border px-6 text-sm font-bold hover:border-vx-accent disabled:opacity-50">
               {loading === provider ? t('app.templates.loading') : t('app.templates.loadMore', { loaded: remote[provider].templates.length, total: remote[provider].total })}
