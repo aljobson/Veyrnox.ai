@@ -31,7 +31,7 @@ export default {
     'editorParity.clean': 'Clean',
     'editorParity.cleanDescription': 'Classic captions, subtle zooms, calm title',
     'editorParity.cleanUpVoice': 'Clean up Voice',
-    'editorParity.cleanVoiceDescription': 'Reduce room noise and make speech clearer without changing the speaker.',
+    'editorParity.cleanVoiceDescription': 'Reduce room noise for clearer speech, without changing the speaker.',
     'editorParity.closeAiEditReview': 'Close AI Edit review',
     'editorParity.closeBatchAiEdit': 'Close Batch AI Edit',
     'editorParity.closeCleanVoice': 'Close Clean Voice',

@@ -861,7 +861,7 @@ const de = {
     'app.music.suno.structure': 'Songstruktur',
     'app.music.suno.coWrite': 'Gemeinsam im Chat schreiben',
     'app.music.suno.rights': 'Ich habe diesen Text geschrieben oder darf ihn verwenden.',
-    'app.music.suno.describeVocalControls': 'Nutze Songtext, um bei Gesang einen Titel oder eine genaue Dauer festzulegen.',
+    'app.music.suno.describeVocalControls': 'Nutze Songtext, um bei Gesang eine genaue Dauer festzulegen.',
     'app.music.suno.hint.style_required': 'Füge eine Stilrichtung hinzu, bevor du den Preis prüfst.',
     'app.music.suno.hint.lyrics_required': 'Füge einen Text hinzu oder wähle Instrumental, bevor du den Preis prüfst.',
     'app.music.suno.hint.rights_required': 'Bestätige, dass du den Text geschrieben hast oder ihn verwenden darfst.',

@@ -1,8 +1,8 @@
 // English strings for the signed-out, value-first onboarding.
 export default {
-    'onboarding.kicker': 'MADE FOR WHAT YOU WANT TO CREATE',
+    'onboarding.kicker': 'BUILT FOR WHAT YOU WANT TO CREATE',
     'onboarding.title': 'Let\'s shape your creative studio.',
-    'onboarding.body': 'Answer three quick questions. We\'ll turn them into a starter setup before asking you to make an account.',
+    'onboarding.body': 'Answer three quick questions. We\'ll turn them into a starter setup before asking you to create an account.',
     'onboarding.start': 'Personalise my studio',
     'onboarding.existing': 'I already have an account',
     'onboarding.preview': 'Browse examples without an account',

@@ -861,7 +861,7 @@ const ar = {
     'app.music.suno.structure': 'بنية الأغنية',
     'app.music.suno.coWrite': 'الكتابة معًا في الدردشة',
     'app.music.suno.rights': 'كتبت هذه الكلمات أو لدي إذن باستخدامها.',
-    'app.music.suno.describeVocalControls': 'لتحديد عنوان أو مدة دقيقة مع الغناء، استخدم تبويب الكلمات.',
+    'app.music.suno.describeVocalControls': 'لتحديد مدة دقيقة مع الغناء، استخدم تبويب الكلمات.',
     'app.music.suno.hint.style_required': 'أضف اتجاهًا للنمط قبل مراجعة السعر.',
     'app.music.suno.hint.lyrics_required': 'أضف كلمات أو اختر موسيقى فقط قبل مراجعة السعر.',
     'app.music.suno.hint.rights_required': 'أكد أنك كتبت الكلمات أو لديك إذن باستخدامها.',

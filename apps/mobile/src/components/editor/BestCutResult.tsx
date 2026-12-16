@@ -71,8 +71,8 @@ export function BestCutResult({ saveError, problem, onUndo, onBack, before, afte
             {!!plan?.missingLines.length && <Text>{t('bestCut.missing', { lines: plan.missingLines.join(', ') })}</Text>}
             <Text variant="bodyStrong">{t('editorParity.tryDifferentCut')}</Text>
             <View style={styles.redoGrid}>
-                <Button variant="secondary" label={t('editorParity.shorter')} onPress={() => { setOpen(false); onCreateAnother('Make this cut shorter and keep only the strongest moments.'); }} />
-                <Button variant="secondary" label={t('editorParity.longer')} onPress={() => { setOpen(false); onCreateAnother('Keep more context and make this cut longer.'); }} />
+                <Button variant="secondary" label={t('editorParity.shorter')} onPress={() => { setOpen(false); onCreateAnother('Shorten this cut and keep only the strongest moments.'); }} />
+                <Button variant="secondary" label={t('editorParity.longer')} onPress={() => { setOpen(false); onCreateAnother('Keep more context and lengthen this cut.'); }} />
                 <Button variant="secondary" label={t('editorParity.moreVisual')} onPress={() => { setOpen(false); onCreateAnother('Prioritise visually strong moments and reactions.'); }} />
                 <Button variant="secondary" label={t('editorParity.lessExpressive')} onPress={() => { setOpen(false); onCreateAnother('Use a calmer, less expressive edit.'); }} />
             </View>

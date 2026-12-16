@@ -1,8 +1,8 @@
 // English strings for welcome. Add keys here; keep their original wording and placeholders.
 export default {
     'welcome.hello.title': 'Hi, I am Vey',
-    'welcome.hello.body': 'I will show you around. Make images and video in Create. Songs start in Music, with speech and sound in Audio.',
-    'welcome.credits.title': 'Credits pay for what you make',
+    'welcome.hello.body': 'I will show you around. Create images and video in the Create tab. Songs start in Music, with speech and sound in Audio.',
+    'welcome.credits.title': 'Credits pay for what you create',
     'welcome.credits.free.one': 'You start with {count} free credit.',
     'welcome.credits.free.other': 'You start with {count} free credits.',
     'welcome.credits.generic': 'Each creation costs a few credits.',

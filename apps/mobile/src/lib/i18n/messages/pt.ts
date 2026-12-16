@@ -861,7 +861,7 @@ const pt = {
     'app.music.suno.structure': 'Estrutura da música',
     'app.music.suno.coWrite': 'Escrever juntos no Chat',
     'app.music.suno.rights': 'Escrevi esta letra ou tenho permissão para usá-la.',
-    'app.music.suno.describeVocalControls': 'Para definir um título ou duração exata com voz, use Letras.',
+    'app.music.suno.describeVocalControls': 'Para definir uma duração exata com voz, use Letras.',
     'app.music.suno.hint.style_required': 'Adicione uma direção de estilo antes de revisar o preço.',
     'app.music.suno.hint.lyrics_required': 'Adicione letra ou escolha Instrumental antes de revisar o preço.',
     'app.music.suno.hint.rights_required': 'Confirme que escreveu a letra ou tem permissão para usá-la.',

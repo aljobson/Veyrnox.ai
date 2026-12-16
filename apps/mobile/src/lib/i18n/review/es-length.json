@@ -535,9 +535,9 @@
   },
   {
     "id": "autolists.deleteBody",
-    "english": "The autolist stops. Posts already made from it stay.",
+    "english": "The autolist stops. Posts already created from it stay.",
     "translation": "La lista automática se detiene. Las publicaciones ya creadas a partir de ella se conservan.",
-    "ratio": 1.75
+    "ratio": 1.65
   },
   {
     "id": "autolists.edit",

@@ -11,7 +11,7 @@ export default {
     'cinemaCreator.bio': 'Bio (optional)',
     'cinemaCreator.createProfile': 'Create profile',
     'cinemaCreator.applyTitle': 'Become a Cinema creator',
-    'cinemaCreator.applyIntro': 'Tell us about the films or series you want to make.',
+    'cinemaCreator.applyIntro': 'Tell us about the films or series you want to create.',
     'cinemaCreator.statement': 'Your creative plans',
     'cinemaCreator.statementHint': 'At least {min} characters. {left} left.',
     'cinemaCreator.apply': 'Apply to become a creator',

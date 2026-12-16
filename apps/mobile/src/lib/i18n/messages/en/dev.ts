@@ -50,7 +50,7 @@ export default {
     'dev.hooks.create': 'Add webhook',
     'dev.hooks.newTitle': 'Your signing secret',
     'dev.logs.title': 'Request log',
-    'dev.logs.help': 'Recent calls made with your keys.',
+    'dev.logs.help': 'Recent calls sent with your keys.',
     'dev.logs.search': 'Search the log',
     'dev.logs.none': 'No requests match.',
     'dev.logs.s.all': 'All',

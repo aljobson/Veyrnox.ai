@@ -24,7 +24,7 @@ export default {
   "developers.safety.kicker": "Spend protection",
   "developers.safety.title": "Price first. Confirm second.",
   "developers.safety.p1": "Every API generation must include the exact live estimate as {code}. A changed price returns HTTP 409 before any debit.",
-  "developers.safety.p2": "Idempotency keys make safe retries reuse the same generation. Existing ownership checks, account holds, rate limits, moderation, refunds and provider controls remain in force.",
+  "developers.safety.p2": "Idempotency keys let safe retries reuse the same generation. Existing ownership checks, account holds, rate limits, moderation, refunds and provider controls remain in force.",
   "developers.safety.p3": "Use OAuth authorization-code flow with PKCE. Public clients register dynamically and never ship a client secret.",
   "developers.models": "Browse models",
   "developers.share": "Share",
