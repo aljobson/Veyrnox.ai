@@ -4,6 +4,7 @@ import type { PurchaseResult } from './BillingProvider';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
+import type { RestoreVerdict } from './paidOffer';
 
 // `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string.
 export type PurchaseOutcome = { kind: 'credited'; balance: number; credits: number; price: string }
@@ -21,7 +22,7 @@ interface Dependencies {
     beginSessionTask(): SessionTask;
     api: { getBalance(): Promise<{ balance: number }> };
     billing: { canPurchase: boolean; canRestore: boolean; generationPurchaseReady: boolean;
-        purchase(pkg: PurchasesPackage): Promise<PurchaseResult>; restore(): Promise<boolean> };
+        purchase(pkg: PurchasesPackage): Promise<PurchaseResult>; restore(): Promise<boolean | RestoreVerdict> };
 }
 type GuardDependencies = Pick<Dependencies, 'beginSessionTask'> & {
     billing: Pick<Dependencies['billing'], 'canPurchase' | 'canRestore' | 'generationPurchaseReady'>;
@@ -34,7 +35,11 @@ export interface ExternalPurchaseOperation {
     /** Captures the pre-purchase balance for packs before RevenueCat is allowed to open StoreKit. */
     readonly ready: Promise<boolean>;
     markStore(): boolean;
-    complete(productId?: string, restored?: boolean): Promise<PurchaseOutcome | null>;
+    /**
+     * `confirmed` is the caller's check of the bound account's refreshed entitlement. A plan reports
+     * success only when it is exactly `true`; a restore takes a verdict (or the legacy boolean).
+     */
+    complete(productId?: string, confirmed?: boolean | RestoreVerdict): Promise<PurchaseOutcome | null>;
     finish(outcome: { kind: 'cancelled' | 'pending' | 'error' | 'sales_closed' }): PurchaseOutcome | null;
     abort(): void;
 }
@@ -75,6 +80,20 @@ export function acquirePurchaseAuxiliary(task: SessionTask): (() => void) | null
     return () => { if (auxiliary === token) auxiliary = null; };
 }
 
+/**
+ * A Restore started from a screen that does not show the purchase flow (Account, Unlock). It holds the same lock as
+ * purchases and the in-flow Restore, so two restores (or a restore and a purchase) never overlap, and it returns the
+ * verified verdict so the screen never reports success it could not confirm.
+ */
+export async function runExclusiveRestore(restore: () => Promise<boolean | RestoreVerdict | undefined>): Promise<RestoreVerdict | 'busy'> {
+    if (purchaseBusy() || auxiliary) return 'busy';
+    const token = Symbol(); auxiliary = token;
+    try {
+        const verdict = await restore();
+        return verdict === true || verdict === 'restored' ? 'restored' : verdict === false || verdict === 'none' ? 'none' : 'unverified';
+    } finally { if (auxiliary === token) auxiliary = null; }
+}
+
 interface OperationCore {
     readonly opId: number;
     readonly owner: string;
@@ -84,7 +103,7 @@ interface OperationCore {
     phase(value: PurchasePhase): boolean;
     finish(outcome: PurchaseOutcome): PurchaseOutcome | null;
     confirmPack(request: Extract<PurchaseRequest, { kind: 'pack' }>, before: number, deps: Pick<Dependencies, 'api'>): Promise<PurchaseOutcome | null>;
-    finishRestore(restored: boolean, deps: Pick<Dependencies, 'api'>): Promise<PurchaseOutcome | null>;
+    finishRestore(verdict: boolean | RestoreVerdict | undefined, deps: Pick<Dependencies, 'api'>): Promise<PurchaseOutcome | null>;
 }
 
 function beginOperation(request: PurchaseRequest, deps: GuardDependencies): OperationCore | 'busy' | 'unavailable' {
@@ -129,10 +148,13 @@ function beginOperation(request: PurchaseRequest, deps: GuardDependencies): Oper
                 ? { kind: 'credited', balance: resultBalance.balance, credits: pack.expectedCredits, price: pack.pkg.product.priceString }
                 : { kind: 'pending' });
         },
-        finishRestore: async (restored, balanceDeps) => {
+        finishRestore: async (verdict, balanceDeps) => {
             if (!phase('confirming')) return null;
             try { const next = await balanceDeps.api.getBalance(); if (active()) publishBalance(owner, next.balance); } catch { /* Store restore succeeded while balance refresh was offline. */ }
-            return finish({ kind: restored ? 'restored' : 'nothingToRestore' });
+            // Success needs a verified entitlement and "nothing found" a definitive answer; anything else waits.
+            const kind = verdict === true || verdict === 'restored' ? 'restored'
+                : verdict === false || verdict === 'none' ? 'nothingToRestore' : 'pending';
+            return finish({ kind });
         },
     };
     return core;
@@ -210,7 +232,7 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
             if (!prepared || !core.phase('store')) return false;
             return true;
         },
-        complete: async (productId?: string, restored?: boolean) => {
+        complete: async (productId?: string, confirmed?: boolean | RestoreVerdict) => {
             if (!core.live() || !prepared) return null;
             if (current.phase === 'done') return current.outcome;
             if (current.phase !== 'store') return null;
@@ -218,9 +240,10 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
                 return finish({ kind: 'pending' });
             }
             if (request.kind === 'restore') {
-                return core.finishRestore(restored === true, deps);
+                return core.finishRestore(confirmed, deps);
             }
-            if (request.kind === 'plan') return finish({ kind: 'subscribed' });
+            // The store said the sheet finished; only the account's refreshed entitlement proves the plan is active.
+            if (request.kind === 'plan') return finish({ kind: confirmed === true ? 'subscribed' : 'pending' });
             return core.confirmPack(request, before, deps);
         },
         finish,

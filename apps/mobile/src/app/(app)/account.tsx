@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Linking, ScrollView, Switch, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
+import { runExclusiveRestore } from '../../billing/storePurchaseStore';
 import { fetchProfile, type Profile } from '../../lib/auth/accountCalls';
 import { signInMethodKey } from '../../lib/accountSecurity';
 import { LEGAL_LINKS, SUPPORT_EMAIL } from '../../lib/account';
@@ -84,8 +85,11 @@ export default function Account() {
     async function onRestore() {
         setRestoreNote(t('account.restoreChecking'));
         try {
-            await restore();
-            setRestoreNote(t('account.restoreDone'));
+            // Shares the purchase lock and reports only what this account's own entitlement proves.
+            const verdict = await runExclusiveRestore(restore);
+            setRestoreNote(t(verdict === 'restored' ? 'account.restoreDone'
+                : verdict === 'none' ? 'paywallOffer.none'
+                : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));
         } catch {
             setRestoreNote(t('account.restoreFailed'));
         }
@@ -102,7 +106,7 @@ export default function Account() {
         setStayNote(null);
         try {
             const result = await purchaseStayOffer(activePackage);
-            setStayNote(result === 'purchased' ? t('account.stayDone') : t('account.stayCancelled'));
+            setStayNote(t(result === 'purchased' ? 'account.stayDone' : result === 'pending' ? 'paywallOffer.pending' : 'account.stayCancelled'));
         } catch {
             setStayNote(t('account.stayUnavailable'));
         } finally {

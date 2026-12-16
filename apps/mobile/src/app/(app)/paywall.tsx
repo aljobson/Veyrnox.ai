@@ -15,7 +15,8 @@ import { playSuccess } from '../../lib/haptics';
 import { Button, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { formatLocale, t } from '../../lib/i18n';
 import { ds } from '../../theme';
-import { creditsFor, hasRetiredGenerationPackages, isPaidSubscriptionProduct, type PackCatalogRow } from '../../lib/billing';
+import { creditsFor, generationPlanFor, hasRetiredGenerationPackages, intervalFor, type PackCatalogRow } from '../../lib/billing';
+import { paidOnlyTerms, planEntitled, restoreVerdict } from '../../billing/paidOffer';
 import { useAuth } from '../../auth/AuthProvider';
 import { usePackCatalog } from '../../lib/usePackCatalog';
 import { PurchaseState } from '../../components/credits/PurchaseState';
@@ -54,7 +55,7 @@ export default function Paywall() {
 
     const onInitiated = useCallback(({ packageBeingPurchased, resume }: { packageBeingPurchased: PurchasesPackage; resume: (go: boolean) => void }) => {
         if (!actions.buy) { react({ type: 'refused', result: 'busy' }); resume(false); return; }
-        const request = requestFor(packageBeingPurchased, packCatalog);
+        const request = requestFor(packageBeingPurchased, packCatalog, offeringId, offering?.availablePackages ?? []);
         if (!request) { react({ type: 'refused', result: 'not_ready' }); resume(false); return; }
         const operation = startExternal(request);
         if (typeof operation === 'string') {
@@ -88,7 +89,7 @@ export default function Paywall() {
             react({ type: 'failed' });
             resume(false);
         });
-    }, [actions.buy, billing, startExternal, packCatalog]);
+    }, [actions.buy, billing, startExternal, packCatalog, offeringId, offering]);
 
     const scheduleClose = useCallback(() => {
         if (!closing.current) closing.current = setTimeout(close, PURCHASED_HOLD_MS);
@@ -102,7 +103,10 @@ export default function Paywall() {
             if (outcome?.kind === 'pending') { react({ type: 'pending' }); scheduleClose(); }
             return;
         }
-        void operation.complete(storeTransaction.productIdentifier).then(outcome => {
+        // Only the bound account's own entitlement for this exact product confirms a plan.
+        const confirmed = operation.kind === 'plan' ? applied && planEntitled(customerInfo, storeTransaction.productIdentifier) : undefined;
+        void (confirmed === undefined ? operation.complete(storeTransaction.productIdentifier)
+            : operation.complete(storeTransaction.productIdentifier, confirmed)).then(outcome => {
             if (!outcome || active.current !== operation) return;
             if (outcome.kind === 'credited' || outcome.kind === 'subscribed') {
                 if (offeringId) react({ type: 'purchased', offering: offeringId });
@@ -138,18 +142,19 @@ export default function Paywall() {
     }, [startExternal]);
     const onRestoreCompleted = useCallback(({ customerInfo }: { customerInfo: CustomerInfo }) => {
         const operation = restoreActive.current;
-        const restored = Object.keys(customerInfo.entitlements.active).length > 0 || customerInfo.activeSubscriptions.length > 0;
+        // applyCustomerInfo accepts the result only for the account bound to the store right now.
         const applied = billing.applyCustomerInfo(customerInfo);
+        void billing.refreshAccess();
         if (!operation || untrackedRestore.current) {
+            // A restore that started outside the shared lock may sync the bound account's access, but it never
+            // reports success or "nothing found": the refusal shown when it started stays the answer.
             untrackedRestore.current = false;
-            react({ type: 'restored', restored }); if (restored) void playSuccess();
-            if (!applied) void billing.refreshAccess();
             return;
         }
-        if (!applied) void billing.refreshAccess();
-        void operation.complete(undefined, restored).then(outcome => {
+        void operation.complete(undefined, applied ? restoreVerdict(customerInfo) : 'unverified').then(outcome => {
             if (!outcome || active.current !== operation) return;
-            react({ type: 'restored', restored: outcome.kind === 'restored' });
+            if (outcome.kind === 'restored' || outcome.kind === 'nothingToRestore') react({ type: 'restored', restored: outcome.kind === 'restored' });
+            else if (outcome.kind === 'pending') react({ type: 'pending' });
             if (outcome.kind === 'restored') void playSuccess();
         });
     }, [billing]);
@@ -184,6 +189,10 @@ export default function Paywall() {
     if (!offering || !billing.canPurchase) return <Unavailable kind="unavailable" text={t(billing.salesOpen ? 'billing.paywall.notReady' : 'billing.paywall.salesClosed')} onRetry={retry} onClose={close} />;
     // The custom Credits screen filters retired packages even when the dashboard offering is stale.
     if (hasRetiredGenerationPackages(offering.availablePackages)) return <Redirect href="/credits" />;
+    // Paid-only (0659): the dashboard template would describe an introductory offer as a trial, so a Generation offering
+    // carrying any intro, or no positive price, is never shown here.
+    if (offeringId === 'generation' && offering.availablePackages.some(pkg => generationPlanFor(pkg?.product?.identifier ?? '') !== null
+        && paidOnlyTerms(pkg.product) !== 'ok')) return <Redirect href="/credits" />;
     return (
         <View style={[styles.screen, themed.page, { paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
             <Stack.Screen options={{ title: t('billing.paywall.title'), headerShown: false, presentation: 'modal' }} />
@@ -217,10 +226,23 @@ export default function Paywall() {
     );
 }
 
-function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[]): PurchaseRequest | null {
-    const credits = creditsFor(pkg.product.identifier, catalog);
-    if (credits !== null) return { kind: 'pack', pkg, expectedCredits: credits };
-    return isPaidSubscriptionProduct(pkg.product.identifier) ? { kind: 'plan', pkg } : null;
+// Each dashboard offering sells one family only, and only packages it actually lists. A Generation plan must be an
+// immediate full charge (no trial or intro of any kind). Anything else is refused before the shared lock or StoreKit.
+function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], offeringId: string | null,
+    listed: readonly PurchasesPackage[]): PurchaseRequest | null {
+    const productId = pkg?.product?.identifier;
+    if (typeof productId !== 'string' || !listed.some(item => item.identifier === pkg.identifier && item.product?.identifier === productId)) return null;
+    if (offeringId === 'credits') {
+        const credits = creditsFor(productId, catalog);
+        return credits !== null ? { kind: 'pack', pkg, expectedCredits: credits } : null;
+    }
+    if (offeringId === 'generation') {
+        return generationPlanFor(productId) !== null && intervalFor(productId) !== null && paidOnlyTerms(pkg.product) === 'ok' ? { kind: 'plan', pkg } : null;
+    }
+    if (offeringId === 'publish') {
+        return /^ai\.veyrnox\.publish\./.test(productId) && intervalFor(productId) !== null ? { kind: 'plan', pkg } : null;
+    }
+    return null;
 }
 
 function ActiveSubscription({ offering, source, periodEnd, managementURL, canManage, onManageWeb, onClose }: {

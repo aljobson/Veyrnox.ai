@@ -2,6 +2,7 @@ import { Text as StatusText } from './ui/Text';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBilling } from '../billing/BillingProvider';
+import { runExclusiveRestore } from '../billing/storePurchaseStore';
 import { touchTarget } from '../lib/a11y';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { t } from '../lib/i18n';
@@ -33,9 +34,12 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
         setBusy(true);
         setMessage(null);
         try {
-            if ((await purchase(pkg)) === 'purchased') {
+            const result = await purchase(pkg);
+            if (result === 'purchased') {
                 setMessage(t('unlock.purchased'));
                 onUnlocked();
+            } else if (result === 'pending') {
+                setMessage(t('paywallOffer.pending'));
             }
         } catch {
             setMessage(t('unlock.failed'));
@@ -48,9 +52,14 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
         if (busy) return;
         setBusy(true);
         try {
-            await restore();
-            setMessage(t('unlock.restored'));
-            onUnlocked();
+            // Shares the purchase lock and unlocks only when this account's own entitlement proves it.
+            const verdict = await runExclusiveRestore(restore);
+            if (verdict === 'restored') {
+                setMessage(t('unlock.restored'));
+                onUnlocked();
+            } else {
+                setMessage(t(verdict === 'none' ? 'paywallOffer.none' : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));
+            }
         } catch {
             setMessage(t('unlock.restoreFailed'));
         } finally {

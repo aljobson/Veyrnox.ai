@@ -1,4 +1,4 @@
-import { EXTERNAL_PREPARE_TIMEOUT_MS, settleExternalUnmount, startExternalPurchase, startPurchase, getPurchaseSnapshot, abortPreparing, purchaseBusy, syncPurchaseSession, acquirePurchaseAuxiliary } from '../src/billing/storePurchaseStore';
+import { runExclusiveRestore, EXTERNAL_PREPARE_TIMEOUT_MS, settleExternalUnmount, startExternalPurchase, startPurchase, getPurchaseSnapshot, abortPreparing, purchaseBusy, syncPurchaseSession, acquirePurchaseAuxiliary } from '../src/billing/storePurchaseStore';
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { subscribeBalance } from '../src/lib/balanceEvents';
 import { waitForBalanceChange } from '../src/lib/billing';
@@ -152,20 +152,25 @@ test('external pack ends pending instead of locking forever on a mismatched comp
     expect(getPurchaseSnapshot()).toMatchObject({ phase: 'done', outcome: { kind: 'pending' } });
 });
 
-test('external generation and Publish plans complete as subscribed without a balance read', async () => {
+test('external generation and Publish plans complete as subscribed only with a verified entitlement, without a balance read', async () => {
     for (const candidate of [planPkg, publishPkg]) {
         billing.generationPurchaseReady = candidate === planPkg;
         const op = external({ kind: 'plan', pkg: candidate });
         expect(await op.ready).toBe(true); expect(op.markStore()).toBe(true);
-        expect(await op.complete(candidate.product.identifier)).toEqual({ kind: 'subscribed' });
+        expect(await op.complete(candidate.product.identifier, true)).toEqual({ kind: 'subscribed' });
         expect(api.getBalance).not.toHaveBeenCalled();
     }
+});
+
+test.each([undefined, false, 'unverified'] as const)('an external plan without verified entitlement (%p) waits for confirmation instead of reporting success', async confirmed => {
+    const op = external({ kind: 'plan', pkg: publishPkg }); expect(await op.ready).toBe(true); op.markStore();
+    expect(await op.complete(publishPkg.product.identifier, confirmed)).toEqual({ kind: 'pending' });
 });
 
 test('external Android plan completion normalises the base-plan suffix', async () => {
     const android = { identifier: 'starter-year', product: { identifier: 'ai.veyrnox.generation.starter.annual:annual', priceString: '£99.99' } } as any;
     const op = external({ kind: 'plan', pkg: android }); expect(await op.ready).toBe(true); op.markStore();
-    expect(await op.complete('ai.veyrnox.generation.starter.annual')).toEqual({ kind: 'subscribed' });
+    expect(await op.complete('ai.veyrnox.generation.starter.annual', true)).toEqual({ kind: 'subscribed' });
 });
 
 test('external preparation is bounded while StoreKit remains locked until its callback', async () => {
@@ -180,7 +185,7 @@ test('external preparation is bounded while StoreKit remains locked until its ca
     await jest.advanceTimersByTimeAsync(120_000);
     expect(getPurchaseSnapshot()).toMatchObject({ phase: 'store', outcome: null });
     expect(startPurchase(pack, deps)).toBe('busy');
-    expect(await store.complete(publishPkg.product.identifier)).toEqual({ kind: 'subscribed' });
+    expect(await store.complete(publishPkg.product.identifier, true)).toEqual({ kind: 'subscribed' });
 });
 
 test('unmount aborts preparation, ends StoreKit as pending, and leaves confirmation running', async () => {
@@ -214,6 +219,30 @@ test.each([true, false])('external restore distinguishes restored=%s and keeps s
     expect(await op.complete(undefined, restored)).toEqual({ kind: restored ? 'restored' : 'nothingToRestore' });
 });
 
+test.each([
+    ['restored', 'restored'], ['none', 'nothingToRestore'], ['unverified', 'pending'], [undefined, 'pending'],
+] as const)('external restore verdict %p maps to %s; only a definitive answer says nothing was found', async (verdict, outcome) => {
+    const op = external({ kind: 'restore' }); expect(await op.ready).toBe(true); op.markStore();
+    expect(await op.complete(undefined, verdict)).toEqual({ kind: outcome });
+});
+
+test.each([
+    ['restored', 'restored'], ['none', 'nothingToRestore'], ['unverified', 'pending'],
+] as const)('internal restore verdict %s maps to %s', async (verdict, outcome) => {
+    billing.restore.mockResolvedValue(verdict);
+    const op = startPurchase({ kind: 'restore' }, deps); if (typeof op === 'string') throw Error(op);
+    await op.completion; expect(getPurchaseSnapshot().outcome?.kind).toBe(outcome);
+});
+
+test('a second restore is refused while one is running, so Restore stays exclusive', async () => {
+    const pending = deferred<boolean>(); billing.restore.mockReturnValueOnce(pending.promise);
+    const first = startPurchase({ kind: 'restore' }, deps); if (typeof first === 'string') throw Error(first);
+    expect(startPurchase({ kind: 'restore' }, deps)).toBe('busy');
+    expect(startExternalPurchase({ kind: 'restore' }, deps)).toBe('busy');
+    pending.resolve(true); await first.completion;
+    expect(billing.restore).toHaveBeenCalledTimes(1);
+});
+
 test('late external callbacks after an account change cannot mutate the replacement operation', async () => {
     const old = external({ kind: 'plan', pkg: publishPkg }); expect(await old.ready).toBe(true); old.markStore();
     await bindCacheUser('other'); syncPurchaseSession(beginSessionTask());
@@ -244,4 +273,20 @@ test('internal restore false maps to nothing-to-restore and pre-store errors rem
     billing.purchase.mockRejectedValue(new Error('sales_closed'));
     const closed = startPurchase(pack, deps); if (typeof closed === 'string') throw Error(closed);
     await closed.completion; expect(getPurchaseSnapshot().outcome?.kind).toBe('sales_closed');
+});
+
+test('screen restores outside the purchase flow share the lock and report verdicts, never a blind success', async () => {
+    const slow = deferred<boolean>();
+    const running = runExclusiveRestore(() => slow.promise);
+    expect(startPurchase(pack, deps)).toBe('busy');
+    expect(await runExclusiveRestore(async () => 'restored')).toBe('busy');
+    slow.resolve(false);
+    expect(await running).toBe('none');
+    expect(await runExclusiveRestore(async () => true)).toBe('restored');
+    expect(await runExclusiveRestore(async () => 'unverified')).toBe('unverified');
+    expect(await runExclusiveRestore(async () => undefined as any)).toBe('unverified');
+    await expect(runExclusiveRestore(async () => { throw new Error('store'); })).rejects.toThrow('store');
+    const baseline = deferred<{ balance: number }>(); api.getBalance.mockReturnValueOnce(baseline.promise);
+    const op = start(); expect(await runExclusiveRestore(async () => 'restored')).toBe('busy');
+    abortPreparing(op.opId); baseline.resolve({ balance: 0 }); await op.completion;
 });

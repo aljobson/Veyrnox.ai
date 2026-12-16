@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
+import { runExclusiveRestore } from '../../../billing/storePurchaseStore';
 import { paywallsEnabled } from '../../../billing/paywallGate';
 import { renewalTerms, toDisplayPackages, type Interval } from '../../../lib/billing';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -122,6 +123,8 @@ export default function Publish() {
             if (result === 'purchased') {
                 setMessage(t('plan.thanks'));
                 await load();
+            } else if (result === 'pending') {
+                setMessage(t('paywallOffer.pending'));
             }
         } catch {
             setMessage(t('plan.notCompleted'));
@@ -134,9 +137,12 @@ export default function Publish() {
         setBusy(true);
         setMessage(null);
         try {
-            await restore();
-            setMessage(t('plan.restored'));
-            await load();
+            // Shares the purchase lock and reports only what this account's own entitlement proves.
+            const verdict = await runExclusiveRestore(restore);
+            setMessage(t(verdict === 'restored' ? 'plan.restored'
+                : verdict === 'none' ? 'paywallOffer.none'
+                : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));
+            if (verdict !== 'busy') await load();
         } catch {
             setMessage(t('plan.restoreFailed'));
         } finally {

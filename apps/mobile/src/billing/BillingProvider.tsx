@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { ApiError } from '../lib/api';
 import { revenueCatKey, generationPlanFor, isRetiredGenerationProduct, stayDiscountFor } from '../lib/billing';
 import { getCacheUser } from '../lib/appCache';
+import { planEntitled, restoreVerdict, type RestoreVerdict } from './paidOffer';
 import { APP_ENV } from '../lib/config';
 
 // Store billing is a build-time switch (ADR-0108); the server has its own flag and answers 404 while it is off.
@@ -47,7 +48,7 @@ interface BillingValue {
     readonly debug: string | null;
     purchase(pkg: PurchasesPackage): Promise<PurchaseResult>;
     purchaseStayOffer(pkg: PurchasesPackage): Promise<PurchaseResult>;
-    restore(): Promise<boolean>;
+    restore(): Promise<RestoreVerdict>;
     applyCustomerInfo(info: CustomerInfo): boolean;
     refreshGenerationAccess(): Promise<boolean>;
     refreshAccess(): Promise<boolean>;
@@ -60,7 +61,7 @@ const BillingContext = createContext<BillingValue>({
     publishActive: false, publishAccessResolved: false, publishSource: null, publishPeriodEnd: null,
     generationActive: false, generationAccessResolved: false, generationSource: null, generationPeriodEnd: null, generationPurchaseReady: false,
     paidAccess: false, accessResolved: false, activeProductIds: [], managementURL: null, debug: null,
-    purchase: async () => 'cancelled', purchaseStayOffer: async () => 'cancelled', restore: async () => false, applyCustomerInfo: () => false,
+    purchase: async () => 'cancelled', purchaseStayOffer: async () => 'cancelled', restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false,
     refreshGenerationAccess: async () => false, refreshAccess: async () => false, retryOfferings: () => undefined,
 });
 
@@ -316,19 +317,25 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             throw new Error('generation_already_active');
         }
         if (!task.current()) return 'cancelled';
-        const product = pkg.product.subscriptionPeriod ? 'subscription' : 'pack';
+        // A plan is known by its product family, not by an optional store field that may be missing.
+        const plan = generationPlanFor(pkg.product.identifier) !== null || /^ai\.veyrnox\.publish\./.test(pkg.product.identifier);
+        const product = plan || pkg.product.subscriptionPeriod ? 'subscription' : 'pack';
         captureEvent('purchase_started', { product });
         let purchased = false;
         try {
             await ensureSalesOpen(task);
             const result = await Purchases.purchasePackage(pkg);
             purchased = true;
-            if (!task.current()) return 'purchased';
+            // After an account switch nothing here proves the plan for the account now signed in.
+            if (!task.current()) return product === 'subscription' ? 'pending' : 'purchased';
             setStore(storeInfo(task.gen, result.customerInfo));
             captureEvent('purchase_finished', { product, outcome: 'succeeded' });
+            // A plan is active only once this account's own entitlement names the product bought;
+            // until then the person is told to wait, never that the plan is active.
+            if (product === 'subscription' && !planEntitled(result.customerInfo, pkg.product.identifier)) return 'pending';
             return 'purchased';
         } catch (err) {
-            if (purchased) return task.current() ? 'pending' : 'purchased';
+            if (purchased) return task.current() || product === 'subscription' ? 'pending' : 'purchased';
             if (task.current()) captureEvent('purchase_finished', { product, outcome: (err as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'failed' });
             if ((err as { userCancelled?: boolean }).userCancelled) return 'cancelled';
             throw err;
@@ -350,10 +357,10 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             captureEvent('purchase_started', { product });
             await ensureSalesOpen(task);
             const { customerInfo } = await Purchases.purchaseDiscountedPackage(pkg, offer);
-            if (!task.current()) return 'purchased';
+            if (!task.current()) return 'pending';
             setStore(storeInfo(task.gen, customerInfo));
             captureEvent('purchase_finished', { product, outcome: 'succeeded' });
-            return 'purchased';
+            return planEntitled(customerInfo, pkg.product.identifier) ? 'purchased' : 'pending';
         } catch (err) {
             if (task.current()) captureEvent('purchase_finished', { product, outcome: (err as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'failed' });
             if ((err as { userCancelled?: boolean }).userCancelled) return 'cancelled';
@@ -361,13 +368,14 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         }
     }, [canRestore, ensureSalesOpen, beginSessionTask]);
 
-    const restore = useCallback(async () => {
+    const restore = useCallback(async (): Promise<RestoreVerdict> => {
         const task = beginSessionTask();
         if (!canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
         const info = await Purchases.restorePurchases();
-        if (!task.current()) return false;
+        // A restore that lands after an account switch proves nothing about the account now signed in.
+        if (!task.current() || bound.current?.gen !== task.gen) return 'unverified';
         setStore(storeInfo(task.gen, info));
-        return Object.keys(info.entitlements.active).length > 0 || info.activeSubscriptions.length > 0;
+        return restoreVerdict(info);
     }, [canRestore, beginSessionTask]);
 
     // RevenueCat's dashboard Paywall performs StoreKit itself and returns the same trusted SDK

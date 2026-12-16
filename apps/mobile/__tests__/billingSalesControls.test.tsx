@@ -60,3 +60,22 @@ test('Account uses restrained neutral rows for destinations and keeps destructiv
     expect(rows.some(node => node.props.title === t('account.history'))).toBe(true);
     expect(rows.some(node => node.props.title === t('public.account.signOut') || node.props.title === t('account.deleteAccount'))).toBe(false);
 });
+const restoreLabel = (name: string) => t(name === 'UnlockCard' ? 'unlock.restore' : 'account.restore');
+const restoredText = (name: string) => t(name === 'Account' ? 'account.restoreDone' : name === 'Publish' ? 'plan.restored' : 'unlock.restored');
+test.each([
+    ...(['Account', 'Publish', 'UnlockCard'] as const).flatMap(name => [
+        [name, 'restored', restoredText(name)], [name, 'none', t('paywallOffer.none')],
+        [name, 'unverified', t('paywallOffer.restorePending')], [name, true, restoredText(name)], [name, false, t('paywallOffer.none')],
+    ] as const),
+])('%s reports restore verdict %p truthfully', async (name, verdict, expected) => {
+    mockBilling.restore.mockImplementationOnce(async () => verdict as never);
+    const unlocked = jest.fn();
+    await act(async () => root.render(name === 'Account' ? <Account /> : name === 'Publish' ? <Publish /> : <UnlockCard feature="calendar" onUnlocked={unlocked} />));
+    const control = root.container.queryAll(n => (n.props.label === restoreLabel(name) || n.props.title === restoreLabel(name) || text(n) === restoreLabel(name))
+        && (n.props.onPress || n.props.onClick))[0];
+    await act(async () => { (control.props.onPress ?? control.props.onClick)({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    const all = text(root.container);
+    expect(all).toContain(expected);
+    for (const other of [restoredText(name), t('paywallOffer.none'), t('paywallOffer.restorePending')].filter(s => s !== expected)) expect(all).not.toContain(other);
+    if (name === 'UnlockCard') expect(unlocked).toHaveBeenCalledTimes(expected === restoredText(name) ? 1 : 0);
+});

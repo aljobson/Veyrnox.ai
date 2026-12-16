@@ -38,9 +38,48 @@ beforeEach(async () => {
     expect(billing.canPurchase).toBe(true);
 });
 afterEach(async () => { await act(async () => root.unmount()); });
-test.each([[{}, [], false], [{ other: {} }, [], true], [{}, ['subscription'], true]] as const)('restore examines returned access %p %p', async (active, subscriptions, expected) => {
+test.each([
+    [{}, [], 'none'], [{ other: { isActive: true } }, [], 'unverified'], [{}, ['subscription'], 'unverified'],
+    [{ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.lite.monthly' } }, ['ai.veyrnox.generation.lite.monthly'], 'restored'],
+    [{ publish: { isActive: true, productIdentifier: 'ai.veyrnox.publish.weekly' } }, [], 'restored'],
+] as const)('restore verifies returned access %p %p as %s', async (active, subscriptions, expected) => {
     jest.mocked(Purchases.restorePurchases).mockResolvedValue(info(active, [...subscriptions]));
     await act(async () => { expect(await billing.restore()).toBe(expected); });
+});
+test('restore after an account switch is unverified, never "nothing to restore"', async () => {
+    let finish!: (value: unknown) => void;
+    jest.mocked(Purchases.restorePurchases).mockReturnValue(new Promise(resolve => { finish = resolve; }) as any);
+    let pending!: Promise<unknown>; await act(async () => { pending = billing.restore(); });
+    mockGeneration++; finish(info());
+    await expect(pending).resolves.toBe('unverified');
+});
+test.each([
+    ['matching entitlement', { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } }, 'purchased'],
+    ['other tier still active', { generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.lite.monthly' } }, 'pending'],
+    ['no entitlement yet', {}, 'pending'],
+] as const)('a subscription purchase with %s resolves %s', async (_name, active, expected) => {
+    mockApi.request.mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
+        : path === '/api/v1/subscriptions' ? { subscription: null } : {});
+    const plan = { product: { identifier: 'ai.veyrnox.generation.starter.monthly', subscriptionPeriod: 'P1M' } } as any;
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info(active, ['ai.veyrnox.generation.starter.monthly']) } as any);
+    await act(async () => { await expect(billing.purchase(plan)).resolves.toBe(expected); });
+});
+test('a Generation plan without a store subscription period is still verified by entitlement', async () => {
+    mockApi.request.mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
+        : path === '/api/v1/subscriptions' ? { subscription: null } : {});
+    const plan = { product: { identifier: 'ai.veyrnox.generation.starter.monthly' } } as any;
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info({}, []) } as any);
+    await act(async () => { await expect(billing.purchase(plan)).resolves.toBe('pending'); });
+});
+test('a plan purchase that finishes after an account switch is pending, never purchased', async () => {
+    mockApi.request.mockImplementation(async path => path.includes('/customer') ? { rc_customer_id: 'customer', sales_open: true }
+        : path === '/api/v1/subscriptions' ? { subscription: null } : {});
+    const plan = { product: { identifier: 'ai.veyrnox.generation.starter.monthly', subscriptionPeriod: 'P1M' } } as any;
+    let finish!: (value: unknown) => void;
+    jest.mocked(Purchases.purchasePackage).mockReturnValue(new Promise(resolve => { finish = resolve; }) as any);
+    let pending!: Promise<unknown>; await act(async () => { pending = billing.purchase(plan); });
+    mockGeneration++; finish({ customerInfo: info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } }, []) });
+    await expect(pending).resolves.toBe('pending');
 });
 test('dashboard CustomerInfo is applied only to the currently bound account', async () => {
     const dashboardInfo = { ...info({ generation: { expirationDate: '2026-12-01T00:00:00Z' } }, ['ai.veyrnox.generation.starter.monthly']), managementURL: 'https://apps.apple.com/account/subscriptions' };
@@ -116,9 +155,15 @@ test('discounted purchase checks after obtaining the promotional offer', async (
     const order: string[] = [];
     jest.mocked(Purchases.getPromotionalOffer).mockImplementation(async () => { order.push('offer'); return {} as any; });
     mockApi.request.mockImplementation(async () => { order.push('sales'); return { rc_customer_id: 'customer', sales_open: true }; });
-    jest.mocked(Purchases.purchaseDiscountedPackage).mockImplementation(async () => { order.push('purchase'); return { customerInfo: info() } as any; });
+    jest.mocked(Purchases.purchaseDiscountedPackage).mockImplementation(async () => { order.push('purchase'); return { customerInfo: info({ publish: { isActive: true, productIdentifier: 'ai.veyrnox.publish.monthly' } }) } as any; });
     await act(async () => { expect(await billing.purchaseStayOffer(stay)).toBe('purchased'); });
     expect(order).toEqual(['offer', 'sales', 'purchase']);
+});
+test('a discounted purchase whose entitlement does not name the product waits instead of reporting success', async () => {
+    jest.mocked(Purchases.getPromotionalOffer).mockResolvedValue({ identifier: 'stay15' } as any);
+    mockApi.request.mockImplementation(async () => ({ rc_customer_id: 'customer', sales_open: true }));
+    jest.mocked(Purchases.purchaseDiscountedPackage).mockResolvedValue({ customerInfo: info() } as any);
+    await act(async () => { expect(await billing.purchaseStayOffer(stay)).toBe('pending'); });
 });
 test('foreground closed-open-closed-open refreshes without sign-out or rebinding', async () => {
     const listeners: ((state: AppStateStatus) => void)[] = [];

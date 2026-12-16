@@ -5286,6 +5286,12 @@
     "ratio": 2.33
   },
   {
+    "id": "paywallOffer.guide.image",
+    "english": "AI Image",
+    "translation": "Imagen con IA",
+    "ratio": 1.63
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",

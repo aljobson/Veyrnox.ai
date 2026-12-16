@@ -8034,6 +8034,12 @@
     "ratio": 2
   },
   {
+    "id": "paywallOffer.checking",
+    "english": "Checking plans…",
+    "translation": "Vérification des forfaits…",
+    "ratio": 1.73
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",
