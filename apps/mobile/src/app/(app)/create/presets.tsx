@@ -22,7 +22,7 @@ import { templateParams } from '../../../lib/templateHandoff';
 import { fetchPopularIds, templateChips, templatesFor, previewRatio, templatePageHref } from '../../../lib/templateFilters';
 import { rankPresets } from '../../../lib/creatorTaste';
 import { useVibeAnswers } from '../../../lib/useVibeAnswers';
-import { CRUN_TEMPLATE_PROVIDERS, CRUN_TEMPLATE_PROVIDER_NAMES, fetchCrunTemplateCatalog, type CrunTemplateCatalog, type CrunTemplateProvider } from '../../../lib/crunTemplateSummary';
+import { CRUN_SUBJECT_FILTERS, CRUN_TEMPLATE_PROVIDERS, CRUN_TEMPLATE_PROVIDER_NAMES, crunTemplatesForSubject, fetchCrunTemplateCatalog, type CrunSubjectFilter, type CrunTemplateCatalog, type CrunTemplateProvider } from '../../../lib/crunTemplateSummary';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
 type TemplateKind = 'video' | 'image' | 'audio' | 'crun';
@@ -63,6 +63,7 @@ export default function Templates() {
     const [crun, setCrun] = useState<CrunTemplateCatalog | null>(null);
     const [crunFailed, setCrunFailed] = useState(false);
     const [crunLoadingMore, setCrunLoadingMore] = useState(false);
+    const [crunSubject, setCrunSubject] = useState<CrunSubjectFilter>('all');
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
     const legacyAudio = (Array.isArray(params.kind) ? params.kind[0] : params.kind) === 'audio';
     useEffect(() => { if (legacyAudio) router.replace('/audio'); }, [legacyAudio, router]);
@@ -134,7 +135,7 @@ export default function Templates() {
     const empty = <Text tone="secondary">{t(query ? 'presets.nomatchingeffects' : 'presets.notemplatesavailablerightnow')}</Text>;
     const open = (p: Preset) => { setPlaying(null); router.push(templatePageHref(p)); };
     const openCrun = (item: CrunTemplateCatalog['templates'][number]) => router.push({ pathname: '/create/catalog-template', params: {
-        provider: crunProvider, catalogId: item.catalogId, name: item.name,
+        provider: crunProvider, catalogId: item.catalogId, name: item.name, subject: item.subjectCategory,
         min: String(item.minInputCount), max: String(item.maxInputCount), credits: String(item.credits ?? ''), prices: JSON.stringify(item.prices),
         guidance: JSON.stringify([item.inputRequirement, ...item.requirements.filter(part => /recommended image types|image count|attention/i.test(part.label)).map(part => `${part.label}: ${part.value}`)].filter(Boolean).slice(0, 3)),
     } } as never);
@@ -155,6 +156,9 @@ export default function Templates() {
     const crunProviderTabs = <ScrollView horizontal contentContainerStyle={styles.chips} accessibilityRole="tablist" accessibilityLabel={t('crunTemplates.providerLabel')}>
         {CRUN_TEMPLATE_PROVIDERS.map(item => <Chip key={item} selected={crunProvider === item} accessibilityRole="tab" accessibilityState={{ selected: crunProvider === item }} label={CRUN_TEMPLATE_PROVIDER_NAMES[item]} onPress={() => { crunProviderRef.current = item; setCrunProvider(item); }} />)}
     </ScrollView>;
+    const crunSubjectTabs = <ScrollView horizontal contentContainerStyle={styles.chips} accessibilityRole="tablist" accessibilityLabel={t('crunTemplates.subject.filterLabel')}>
+        {CRUN_SUBJECT_FILTERS.map(item => <Chip key={item} selected={crunSubject === item} accessibilityRole="tab" accessibilityState={{ selected: crunSubject === item }} label={t(`crunTemplates.subject.filter.${item}`)} onPress={() => setCrunSubject(item)} />)}
+    </ScrollView>;
     if (legacyAudio) return <View style={styles.screen}><ActivityIndicator /></View>;
     return <View style={styles.screen}>
         <Stack.Screen options={{ title: t('presets.templates') }} />
@@ -164,10 +168,11 @@ export default function Templates() {
             {KINDS.map(k => <Chip key={k} selected={kind === k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} label={k === 'crun' ? t('label.Templates') : t(`templates.kind.${k}`)} onPress={() => { setKind(k); setQuery(''); }} />)}
         </View>
         {kind === 'crun' ? (crunFailed && crun === null ? <View>{crunProviderTabs}{retry}</View>
-            : crun === null ? <View>{crunProviderTabs}<LoadingSkeleton variant="grid" /></View> : <FlatList key={`crun-${crunProvider}`} {...viewable} extraData={`${focused}${appActive}${visible.size}${paused.size}`} data={crun.templates} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
-                ListHeaderComponent={<View style={styles.header}>{crunProviderTabs}<Text>{t('crunTemplates.count', { loaded: crun.templates.length, total: crun.total })}</Text></View>}
+            : crun === null ? <View>{crunProviderTabs}<LoadingSkeleton variant="grid" /></View> : <FlatList key={`crun-${crunProvider}`} {...viewable} extraData={`${focused}${appActive}${visible.size}${paused.size}`} data={crunTemplatesForSubject(crun.templates, crunSubject)} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
+                ListHeaderComponent={<View style={styles.header}>{crunProviderTabs}{crunSubjectTabs}<Text>{t('crunTemplates.count', { loaded: crun.templates.length, total: crun.total })}</Text></View>}
                 ListFooterComponent={<View style={styles.footer}>{crunFailed ? <Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text> : null}{crun.templates.length < crun.total ? <Button disabled={crunLoadingMore} label={crunLoadingMore ? t('common.loading') : t('crunTemplates.loadMore')} onPress={() => void loadMoreCrun()} /> : null}</View>}
                 onEndReachedThreshold={0.4}
+                ListEmptyComponent={<Text tone="secondary">{t('crunTemplates.subject.empty')}</Text>}
                 onEndReached={() => void loadMoreCrun()}
                 renderItem={({ item }) => <CrunTemplateCard template={item} playing={previewing(item.catalogId)} onPlay={() => togglePreview(item.catalogId)} onUse={() => openCrun(item)} />} />)
         : kind === 'image' ? (imagesFailed ? retry

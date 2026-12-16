@@ -1,4 +1,8 @@
 import { API_BASE } from './api';
+import { classifyCrunTemplateSubject, isCrunTemplateSubject, type CrunTemplateSubject } from './crunTemplateSubject';
+
+export { CRUN_SUBJECT_FILTERS, CRUN_TEMPLATE_SUBJECTS, classifyCrunTemplateSubject, crunSubjectFilterOf, crunTemplatesForSubject, isCrunTemplateSubject } from './crunTemplateSubject';
+export type { CrunSubjectFilter, CrunTemplateSubject } from './crunTemplateSubject';
 
 export interface CrunTemplateSummary {
     readonly total: number;
@@ -31,6 +35,7 @@ export interface CrunTemplatePreview {
     readonly maxInputCount: number;
     readonly requirements: readonly { readonly label: string; readonly value: string }[];
     readonly prices: readonly { readonly resolution: string; readonly credits: number }[];
+    readonly subjectCategory: CrunTemplateSubject;
 }
 
 export interface CrunTemplateCatalog {
@@ -64,7 +69,7 @@ export function parseCrunTemplateCatalog(body: unknown): CrunTemplateCatalog | n
         const catalogId = text(item?.catalogId), id = text(item?.id), providerTemplateId = text(item?.providerTemplateId), name = text(item?.name);
         if (!catalogId || !id || !providerTemplateId || !name) return [];
         const previewKind = item?.previewKind === 'image' || item?.previewKind === 'video' ? item.previewKind : null;
-        return [{
+        const base: Omit<CrunTemplatePreview, 'subjectCategory'> = {
             catalogId,
             id,
             providerTemplateId,
@@ -88,7 +93,9 @@ export function parseCrunTemplateCatalog(body: unknown): CrunTemplateCatalog | n
                 const price = raw as Record<string, unknown>; const resolution = text(price.resolution), credits = nonNegative(price.credits);
                 return resolution && credits !== null && Number.isInteger(credits) ? [{ resolution, credits }] : [];
             }) : [],
-        }];
+        };
+        const subjectCategory = isCrunTemplateSubject(item?.subjectCategory) ? item.subjectCategory : classifyCrunTemplateSubject(base);
+        return [{ ...base, subjectCategory }];
     });
     return { provider: provider as CrunTemplateProvider, total, page, pageSize, templates };
 }

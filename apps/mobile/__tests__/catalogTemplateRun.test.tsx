@@ -181,3 +181,59 @@ test('another account signing in during the uploads stops them and creates no jo
     await leave(); mockOwner = 'owner'; await open();
     expect(text(t('crunTemplates.run.failed'))).toHaveLength(0);
 });
+
+describe('subject guidance and wait time', () => {
+    const guideTitle = () => text(t('crunTemplates.guide.title')).length > 0;
+    const petWarning = () => text(t('crunTemplates.guide.pet')).length > 0;
+    const klingWait = () => text(t('crunTemplates.run.klingWait')).length > 0;
+    async function reopen(extra: Record<string, string>) { await leave(); mockParams = { ...mockParams, ...extra }; await open(); }
+
+    test('a pet-only template warns that it only makes pets and asks for the user\'s own pet, above the photo picker', async () => {
+        await reopen({ subject: 'pet' });
+        expect(guideTitle()).toBe(true);
+        expect(petWarning()).toBe(true);
+        expect(text(t('crunTemplates.guide.petTitle')).length).toBeGreaterThan(0);
+        const order = root.container.queryAll(n => n.children.includes(t('crunTemplates.guide.pet')) || n.props.accessibilityLabel === t('crunTemplates.run.images'));
+        expect(order[0].children).toContain(t('crunTemplates.guide.pet'));
+    });
+
+    test.each([
+        ['person_and_pet', 'crunTemplates.guide.person_and_pet'],
+        ['person', 'crunTemplates.guide.person'],
+        ['couple', 'crunTemplates.guide.couple'],
+        ['person_or_pet', 'crunTemplates.guide.person_or_pet'],
+        ['product', 'crunTemplates.guide.product'],
+        ['general', 'crunTemplates.guide.general'],
+    ])('%s templates get their own upload instructions and no pet warning', async (subject, key) => {
+        await reopen({ subject });
+        expect(guideTitle()).toBe(true);
+        expect(text(t(key)).length).toBeGreaterThan(0);
+        expect(petWarning()).toBe(false);
+    });
+
+    test('an unknown or missing subject falls back to the general instructions', async () => {
+        await reopen({ subject: 'dragon' });
+        expect(text(t('crunTemplates.guide.general')).length).toBeGreaterThan(0);
+        expect(petWarning()).toBe(false);
+    });
+
+    test('a template without images shows no upload guide', async () => {
+        await reopen({ subject: 'pet', min: '0', max: '0' });
+        expect(guideTitle()).toBe(false);
+    });
+
+    test('Kling runs say 4 to 8 minutes before and while the job runs, and drop it once finished', async () => {
+        expect(klingWait()).toBe(true);
+        await ready(); await click(button(generateLabel()));
+        expect(text(t('crunTemplates.run.submitted')).length).toBeGreaterThan(0);
+        expect(klingWait()).toBe(true);
+        mockJob.mockResolvedValue(job('succeeded'));
+        await tick(30_000);
+        expect(klingWait()).toBe(false);
+    });
+
+    test.each(['seedance', 'vidu'])('%s runs make no Kling wait-time promise', async (provider) => {
+        await reopen({ provider });
+        expect(klingWait()).toBe(false);
+    });
+});

@@ -6,6 +6,24 @@
     "ratio": 1.67
   },
   {
+    "id": "crunTemplates.subject.filter.pets",
+    "english": "Pets only",
+    "translation": "Animaux uniquement",
+    "ratio": 2
+  },
+  {
+    "id": "crunTemplates.subject.badge.pet",
+    "english": "Pets only",
+    "translation": "Animaux uniquement",
+    "ratio": 2
+  },
+  {
+    "id": "crunTemplates.guide.petTitle",
+    "english": "Pets only",
+    "translation": "Animaux uniquement",
+    "ratio": 2
+  },
+  {
     "id": "editorAudioTools.previewNote",
     "english": "The phone preview plays volume and fades. EQ, pan, voice, noise and effects are saved but not heard on the phone yet.",
     "translation": "L’aperçu sur le téléphone restitue le volume et les fondus. L’égalisation, le panoramique, la voix, le bruit et les effets sont enregistrés mais ne sont pas encore audibles sur le téléphone.",
