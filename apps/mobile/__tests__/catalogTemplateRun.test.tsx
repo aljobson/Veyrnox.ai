@@ -181,3 +181,125 @@ test('another account signing in during the uploads stops them and creates no jo
     await leave(); mockOwner = 'owner'; await open();
     expect(text(t('crunTemplates.run.failed'))).toHaveLength(0);
 });
+
+describe('subject guidance and wait time', () => {
+    const guideTitle = () => text(t('crunTemplates.guide.title')).length > 0;
+    const petWarning = () => text(t('crunTemplates.guide.pet')).length > 0;
+    const klingWait = () => text(t('crunTemplates.run.klingWait')).length > 0;
+    async function reopen(extra: Record<string, string>) { await leave(); mockParams = { ...mockParams, ...extra }; await open(); }
+
+    test('a pet-only template warns that it only makes pets and asks for the user\'s own pet, above the photo picker', async () => {
+        await reopen({ subject: 'pet' });
+        expect(guideTitle()).toBe(true);
+        expect(petWarning()).toBe(true);
+        expect(text(t('crunTemplates.guide.petTitle')).length).toBeGreaterThan(0);
+        const order = root.container.queryAll(n => n.children.includes(t('crunTemplates.guide.pet')) || n.props.accessibilityLabel === t('crunTemplates.run.images'));
+        expect(order[0].children).toContain(t('crunTemplates.guide.pet'));
+    });
+
+    test.each([
+        ['person_and_pet', 'crunTemplates.guide.person_and_pet'],
+        ['person', 'crunTemplates.guide.person'],
+        ['couple', 'crunTemplates.guide.couple'],
+        ['person_or_pet', 'crunTemplates.guide.person_or_pet'],
+        ['product', 'crunTemplates.guide.product'],
+        ['general', 'crunTemplates.guide.general'],
+    ])('%s templates get their own upload instructions and no pet warning', async (subject, key) => {
+        await reopen({ subject });
+        expect(guideTitle()).toBe(true);
+        expect(text(t(key)).length).toBeGreaterThan(0);
+        expect(petWarning()).toBe(false);
+    });
+
+    test('an unknown or missing subject falls back to the general instructions', async () => {
+        await reopen({ subject: 'dragon' });
+        expect(text(t('crunTemplates.guide.general')).length).toBeGreaterThan(0);
+        expect(petWarning()).toBe(false);
+    });
+
+    test('a template without images shows no upload guide', async () => {
+        await reopen({ subject: 'pet', min: '0', max: '0' });
+        expect(guideTitle()).toBe(false);
+    });
+
+    test('Kling runs say 4 to 8 minutes before and while the job runs, and drop it once finished', async () => {
+        expect(klingWait()).toBe(true);
+        await ready(); await click(button(generateLabel()));
+        expect(text(t('crunTemplates.run.submitted')).length).toBeGreaterThan(0);
+        expect(klingWait()).toBe(true);
+        mockJob.mockResolvedValue(job('succeeded'));
+        await tick(30_000);
+        expect(klingWait()).toBe(false);
+    });
+
+    test.each(['seedance', 'vidu'])('%s runs make no Kling wait-time promise', async (provider) => {
+        await reopen({ provider });
+        expect(klingWait()).toBe(false);
+    });
+});
+
+describe('guidance matches how many photos the template takes (QA-P1-01)', () => {
+    const shows = (key: Parameters<typeof t>[0]) => text(t(key)).length > 0;
+    async function reopen(extra: Record<string, string>) { await leave(); mockParams = { ...mockParams, ...extra }; await open(); }
+    const together = /one photo (?:that shows both|of both people together)|together with their pet/i;
+    const separately = /separate/i;
+    const guideText = () => root.container.queryAll(n => n.children.some((child: unknown) => typeof child === 'string' && /^(?:This template|Upload|One clear|Use clear)/.test(child))).map(n => n.children.join(''));
+
+    test('Kling toss_run and two_hug (couple, 2-2) ask for separate photos and never one photo of both', async () => {
+        for (const catalogId of ['kling:toss_run', 'kling:two_hug']) {
+            await reopen({ provider: 'kling', catalogId, subject: 'couple', min: '2', max: '2' });
+            expect(shows('crunTemplates.guideSeparate.couple')).toBe(true);
+            expect(shows('crunTemplates.guide.couple')).toBe(false);
+            expect(shows('crunTemplates.guideEither.couple')).toBe(false);
+        }
+        expect(t('crunTemplates.guideSeparate.couple')).not.toMatch(/or one photo/i);
+    });
+
+    test('a Seedance couple template with one photo asks for one photo of both and never separate photos', async () => {
+        await reopen({ provider: 'seedance', catalogId: 'seedance:double', subject: 'couple', min: '1', max: '1' });
+        expect(shows('crunTemplates.guide.couple')).toBe(true);
+        expect(guideText().join(' ')).toMatch(together);
+        expect(guideText().join(' ')).not.toMatch(separately);
+    });
+
+    test('a couple template taking 1-2 photos offers both ways', async () => {
+        await reopen({ subject: 'couple', min: '1', max: '2' });
+        expect(shows('crunTemplates.guideEither.couple')).toBe(true);
+        expect(t('crunTemplates.guideEither.couple')).toMatch(together);
+        expect(t('crunTemplates.guideEither.couple')).toMatch(separately);
+    });
+
+    test('person and pet: 2-2 separate, 1-1 together, 1-2 either', async () => {
+        await reopen({ subject: 'person_and_pet', min: '2', max: '2' });
+        expect(shows('crunTemplates.guideSeparate.person_and_pet')).toBe(true);
+        await reopen({ subject: 'person_and_pet', min: '1', max: '1' });
+        expect(shows('crunTemplates.guide.person_and_pet')).toBe(true);
+        expect(t('crunTemplates.guide.person_and_pet')).not.toMatch(separately);
+        await reopen({ subject: 'person_and_pet', min: '1', max: '2' });
+        expect(shows('crunTemplates.guideEither.person_and_pet')).toBe(true);
+    });
+
+    test('person 1-1 keeps the one-person wording', async () => {
+        await reopen({ subject: 'person', min: '1', max: '1' });
+        expect(shows('crunTemplates.guide.person')).toBe(true);
+    });
+
+    test('person 1-2 says one photo is enough and more are optional', async () => {
+        await reopen({ subject: 'person', min: '1', max: '2' });
+        expect(shows('crunTemplates.guideOptional.person')).toBe(true);
+        expect(shows('crunTemplates.guide.person')).toBe(false);
+        expect(t('crunTemplates.guideOptional.person')).toMatch(/one photo is enough/i);
+    });
+
+    test.each([['2', '2'], ['2', '5'], ['3', '3']])('person %s-%s (e.g. daily_ootd) says more than one photo and never "just one person"', async (min, max) => {
+        await reopen({ catalogId: 'kling:daily_ootd', subject: 'person', min, max });
+        expect(shows('crunTemplates.guideMulti.person')).toBe(true);
+        expect(guideText().join(' ')).not.toMatch(/just one person/i);
+    });
+
+    test('a pet template taking several photos keeps the pet-only warning and adds the multi-photo line', async () => {
+        await reopen({ subject: 'pet', min: '2', max: '2' });
+        expect(shows('crunTemplates.guide.pet')).toBe(true);
+        expect(shows('crunTemplates.guideMulti.pet')).toBe(true);
+    });
+});

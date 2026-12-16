@@ -7,13 +7,13 @@ import { catalogTemplateImageBounds } from '../src/lib/catalogTemplateInputs';
 import { t } from '../src/lib/i18n';
 
 jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image }));
-jest.mock('expo-video', () => ({ VideoView: jest.requireActual('react-native').View, useVideoPlayer: () => ({ addListener: () => ({ remove: jest.fn() }) }) }));
+jest.mock('expo-video', () => ({ VideoView: jest.requireActual('react-native').View, useVideoPlayer: () => ({ addListener: () => ({ remove: jest.fn() }), play: jest.fn(), pause: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable];
 
-const template = (credits: number | null): CrunTemplatePreview => ({
+const template = (credits: number | null, extra: Partial<CrunTemplatePreview> = {}): CrunTemplatePreview => ({
     catalogId: 'kling:1:1:test', id: 'test', providerTemplateId: 'test', name: 'Test template', category: 'Effects', tag: null,
     coverUrl: null, previewUrl: null, previewKind: null, inputCount: 1, inputRequirement: null, providerCredits: null,
-    credits, minInputCount: 1, maxInputCount: 1, requirements: [], prices: [],
+    credits, minInputCount: 1, maxInputCount: 1, requirements: [], prices: [], subjectCategory: 'person', ...extra,
 });
 
 let root: Root;
@@ -46,4 +46,38 @@ test('tapping the template picture opens it like Use, and does nothing without a
     expect(onUse).toHaveBeenCalledTimes(1);
     await act(async () => root.render(<CrunTemplateCard template={template(null)} playing={false} onPlay={() => {}} onUse={onUse} />));
     expect(preview().props.accessibilityState.disabled).toBe(true);
+});
+
+const badge = () => root.container.queryAll(node => typeof node.props.testID === 'string' && node.props.testID.startsWith('crun-subject:'))[0];
+const shows = (message: string) => root.container.queryAll(node => node.children.includes(message)).length > 0;
+
+test('a pet-only template carries a warning-styled Pets only badge', async () => {
+    await act(async () => root.render(<CrunTemplateCard template={template(12, { name: 'Wiggle Faces', id: 'wiggle_faces_pets', subjectCategory: 'pet' })} playing={false} onPlay={() => {}} onUse={() => {}} />));
+    expect(badge().props.testID).toBe('crun-subject:pet');
+    expect(shows(t('crunTemplates.subject.badge.pet'))).toBe(true);
+    const petStyle = RN.StyleSheet.flatten(badge().props.style);
+    await act(async () => root.render(<CrunTemplateCard template={template(12, { subjectCategory: 'person' })} playing={false} onPlay={() => {}} onUse={() => {}} />));
+    expect(badge().props.testID).toBe('crun-subject:person');
+    expect(shows(t('crunTemplates.subject.badge.person'))).toBe(true);
+    expect(shows(t('crunTemplates.subject.badge.pet'))).toBe(false);
+    expect(RN.StyleSheet.flatten(badge().props.style).backgroundColor).not.toBe(petStyle.backgroundColor);
+});
+
+test.each([
+    ['person_and_pet', 'crunTemplates.subject.badge.person_and_pet'],
+    ['couple', 'crunTemplates.subject.badge.couple'],
+    ['person_or_pet', 'crunTemplates.subject.badge.person_or_pet'],
+    ['product', 'crunTemplates.subject.badge.product'],
+    ['general', 'crunTemplates.subject.badge.general'],
+] as const)('the %s badge names who the template is for', async (subjectCategory, key) => {
+    await act(async () => root.render(<CrunTemplateCard template={template(12, { subjectCategory })} playing={false} onPlay={() => {}} onUse={() => {}} />));
+    expect(shows(t(key))).toBe(true);
+});
+
+test('the badge keeps the real video preview playable', async () => {
+    const video = { previewKind: 'video' as const, previewUrl: 'https://cdn.example/wiggle.mp4', coverUrl: 'https://cdn.example/wiggle.png', subjectCategory: 'pet' as const };
+    await act(async () => root.render(<CrunTemplateCard template={template(12, video)} playing onPlay={() => {}} onUse={() => {}} />));
+    expect(badge()).toBeDefined();
+    expect(root.container.queryAll(node => node.props.source?.uri === 'https://cdn.example/wiggle.png').length).toBeGreaterThan(0);
+    expect(root.container.queryAll(node => node.props.accessibilityLabel === t('job.playVideo')).length).toBeGreaterThan(0);
 });

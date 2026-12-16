@@ -20,6 +20,8 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () =
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
 jest.mock('../src/lib/presets', () => ({ ...jest.requireActual('../src/lib/presets'), fetchPresets: () => mockFetch() }));
 jest.mock('../src/lib/templateFilters', () => ({ ...jest.requireActual('../src/lib/templateFilters'), fetchPopularIds: () => mockPopular() }));
+const mockCrun = jest.fn();
+jest.mock('../src/lib/crunTemplateSummary', () => ({ ...jest.requireActual('../src/lib/crunTemplateSummary'), fetchCrunTemplateCatalog: (...args: unknown[]) => mockCrun(...args) }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: async () => null }));
 jest.mock('../src/lib/clipboard', () => ({ copyText: (text: string) => mockCopy(text) }));
 jest.mock('../src/components/TemplateCollage', () => ({ TemplateCollage: () => null }));
@@ -191,4 +193,50 @@ test('O1 offer suppresses legacy runs-on, unsupported notice and CTAs even for u
     // With the build switch off (the default) the screen carries no swap node at all, even with an offer.
     mockSwapRuntime = false; mockSwapOffer = null; await act(async () => root.render(<TemplatePage />));
     expect(output()).not.toContain('swap-money-history');
+});
+
+describe('CRUN template subjects', () => {
+    const crunItem = (id: string, name: string, extra: object) => ({ catalogId: `kling:${id}`, id, providerTemplateId: id, name, category: 'Effects', minInputCount: 1, maxInputCount: 1, credits: 40, ...extra });
+    const crunPage = { provider: 'kling', total: 4, page: 1, pageSize: 50, templates: [
+        crunItem('wiggle_faces_pets', 'Wiggle Faces', { category: 'Pet', requirements: [{ label: 'Recommended Image Types', value: 'Single animal' }] }),
+        crunItem('magic_carpet', 'Magic Carpet', { requirements: [{ label: 'Recommended Image Types', value: 'Single person' }] }),
+        crunItem('giant_pet_hug', 'Giant Pet Hug', { minInputCount: 2, maxInputCount: 2, requirements: [{ label: 'Recommended Image Types', value: 'One image of a person, one image of an animal' }] }),
+        crunItem('beverage', 'Bottle Pop', { requirements: [{ label: 'Recommended Image Types', value: 'Beverage product' }] }),
+    ] };
+    const tab = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0];
+    async function press(control: any) { await act(async () => control.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
+    const names = () => mockList.data.map((item: any) => item.name);
+
+    test('subject tabs narrow the loaded templates, show an empty note, and the run screen receives the subject', async () => {
+        mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog(crunPage));
+        await act(async () => root.render(<Templates />));
+        await press(tab(t('label.Templates')));
+        expect(names()).toEqual(['Wiggle Faces', 'Magic Carpet', 'Giant Pet Hug', 'Bottle Pop']);
+        expect(root.container.queryAll(n => n.props.testID === 'crun-subject:pet')).toHaveLength(1);
+        await press(tab(t('crunTemplates.subject.filter.pets'))); expect(names()).toEqual(['Wiggle Faces']);
+        await press(tab(t('crunTemplates.subject.filter.people'))); expect(names()).toEqual(['Magic Carpet']);
+        await press(tab(t('crunTemplates.subject.filter.personPet'))); expect(names()).toEqual(['Giant Pet Hug']);
+        await press(tab(t('crunTemplates.subject.filter.other'))); expect(names()).toEqual(['Bottle Pop']);
+        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.emptyComplete'));
+        await press(tab(t('crunTemplates.subject.filter.pets')));
+        await act(async () => controls(t('crunTemplates.previewLabel', { name: 'Wiggle Faces' }))[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/create/catalog-template', params: expect.objectContaining({ catalogId: 'kling:wiggle_faces_pets', subject: 'pet' }) }));
+    });
+
+    test('the empty-filter note says "loaded yet" only while more pages remain (QA-P3-01)', async () => {
+        const people = crunPage.templates.slice(1, 2);
+        mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, total: 120, templates: people }));
+        await act(async () => root.render(<Templates />));
+        await press(tab(t('label.Templates')));
+        await press(tab(t('crunTemplates.subject.filter.pets')));
+        expect(names()).toEqual([]);
+        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.empty'));
+        await act(async () => root.unmount()); root = createRoot();
+        mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, total: 1, templates: people }));
+        await act(async () => root.render(<Templates />));
+        await press(tab(t('label.Templates')));
+        await press(tab(t('crunTemplates.subject.filter.pets')));
+        expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.emptyComplete'));
+        expect(t('crunTemplates.subject.emptyComplete')).not.toMatch(/loaded yet/i);
+    });
 });

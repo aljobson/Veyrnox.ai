@@ -1,5 +1,11 @@
 [
   {
+    "id": "crunTemplates.subject.filter.all",
+    "english": "All",
+    "translation": "Todas",
+    "ratio": 1.67
+  },
+  {
     "id": "editorAudioTools.low",
     "english": "Low",
     "translation": "Graves",

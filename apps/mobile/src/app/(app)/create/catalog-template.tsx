@@ -4,20 +4,24 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { CreateResult } from '../../../components/create/CreateResult';
-import { Button, Chip, Text, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, Chip, StatusNotice, Text, themedStyles, useThemedStyles } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { catalogTemplateImageBounds } from '../../../lib/catalogTemplateInputs';
 import { dropSettledCatalogRun, forgetCatalogRun, readCatalogRun, settleCatalogRun, submitCatalogTemplate, subscribeCatalogRuns, type CatalogImage } from '../../../lib/catalogTemplateRuns';
 import { refreshBalance } from '../../../lib/createResult';
+import { crunGuideKey, isCrunTemplateSubject } from '../../../lib/crunTemplateSubject';
 import { t } from '../../../lib/i18n';
 type Price = { resolution: string; credits: number };
 
 export default function CatalogTemplateRun() {
     const s = useThemedStyles(sheets); const router = useRouter(); const { api } = useAuth();
-    const params = useLocalSearchParams<{ provider?: string; catalogId?: string; name?: string; min?: string; max?: string; credits?: string; prices?: string; guidance?: string }>();
+    const params = useLocalSearchParams<{ provider?: string; catalogId?: string; name?: string; min?: string; max?: string; credits?: string; prices?: string; guidance?: string; subject?: string }>();
+    const subject = isCrunTemplateSubject(params.subject) ? params.subject : 'general';
+    const klingWait = params.provider === 'kling' ? <Text tone="secondary" accessibilityLiveRegion="polite">{t('crunTemplates.run.klingWait')}</Text> : null;
     const rawMin = Number(params.min), rawMax = Number(params.max);
     const { min, max } = catalogTemplateImageBounds(params.provider, rawMin, rawMax);
+    const guideKey = crunGuideKey(subject, min, max);
     let prices: Price[] = []; try { const parsed = JSON.parse(params.prices || '[]'); if (Array.isArray(parsed)) prices = parsed.filter(item => item && typeof item.resolution === 'string' && Number.isInteger(item.credits) && item.credits > 0); } catch { /* invalid handoff */ }
     let guidance: string[] = []; try { const parsed = JSON.parse(params.guidance || '[]'); if (Array.isArray(parsed)) guidance = parsed.filter(item => typeof item === 'string' && item.trim()).slice(0, 3); } catch { /* invalid handoff */ }
     const [resolution, setResolution] = useState(prices[0]?.resolution || '');
@@ -62,14 +66,18 @@ export default function CatalogTemplateRun() {
         <Text variant="title1" accessibilityRole="header">{params.name || t('crunTemplates.use')}</Text>
         <Text tone="accent">{t('crunTemplates.price', { credits: price })}</Text>
         {run ? <View style={s.card}>
-            {run.settled ? null : <Text accessibilityLiveRegion="polite">{t('crunTemplates.run.submitted')}</Text>}
+            {run.settled ? null : <><Text accessibilityLiveRegion="polite">{t('crunTemplates.run.submitted')}</Text>{klingWait}</>}
             <CreateResult key={run.jobId} api={api} batch={{ ids: [run.jobId], modelId: 'catalog-template', kind: 'video', aspect: '1:1', duration: null, count: 1 }} catalog={[]} onTerminal={terminal} />
             {failed ? <Button label={t('recovery.retry')} onPress={again} /> : null}
             <Button variant="secondary" label={t('crunTemplates.run.library')} onPress={() => router.replace('/library' as never)} />
         </View> : <>
             {prices.length ? <View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.resolution')}</Text><View style={s.row}>{prices.map(item => <Chip key={item.resolution} selected={resolution === item.resolution} label={`${item.resolution} · ${item.credits}`} onPress={() => setResolution(item.resolution)} />)}</View></View> : null}
-            {max > 0 ? <><View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.imageOrder')}</Text>{guidance.map((line, index) => <Text key={`${index}:${line}`} tone="secondary">{line}</Text>)}</View><View style={s.card}><Button variant="secondary" label={t('crunTemplates.run.images')} onPress={() => void choose()} /><Text tone="secondary">{t('crunTemplates.run.selected', { count: files.length, max })}</Text>{files.map(file => <Text key={file.uri} variant="caption">{file.name}</Text>)}</View>
+            {max > 0 ? <><View style={s.card}><Text variant="title3" accessibilityRole="header">{t('crunTemplates.guide.title')}</Text>
+                {subject === 'pet' ? <StatusNotice tone="warning" title={t('crunTemplates.guide.petTitle')} message={t('crunTemplates.guide.pet')} /> : null}
+                {guideKey === 'crunTemplates.guide.pet' ? null : <StatusNotice tone="info" announce={false} message={t(guideKey)} />}</View>
+            <View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.imageOrder')}</Text>{guidance.map((line, index) => <Text key={`${index}:${line}`} tone="secondary">{line}</Text>)}</View><View style={s.card}><Button variant="secondary" label={t('crunTemplates.run.images')} onPress={() => void choose()} /><Text tone="secondary">{t('crunTemplates.run.selected', { count: files.length, max })}</Text>{files.map(file => <Text key={file.uri} variant="caption">{file.name}</Text>)}</View>
             <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: rights }} label={t('crunTemplates.run.rights')} onPress={() => setRights(value => !value)} /></> : <Text tone="secondary">{t('crunTemplates.run.noImages')}</Text>}
+            {klingWait}
             {message ? <Text tone="danger" accessibilityLiveRegion="assertive">{message}</Text> : null}
             <Button loading={sending} disabled={!valid || (files.length > 0 && !rights) || files.length < min || files.length > max} label={t('crunTemplates.run.generate', { credits: price })} onPress={generate} />
         </>}

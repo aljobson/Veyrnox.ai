@@ -6,6 +6,12 @@
     "ratio": 1.65
   },
   {
+    "id": "crunTemplates.subject.filter.all",
+    "english": "All",
+    "translation": "Todos",
+    "ratio": 1.67
+  },
+  {
     "id": "videoShape.all",
     "english": "All shapes",
     "translation": "Todos os formatos",
