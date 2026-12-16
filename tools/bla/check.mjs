@@ -13,9 +13,13 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  copyFileSync,
+  closeSync,
+  constants,
+  fstatSync,
   existsSync,
-  lstatSync,
+  openSync,
+  statSync,
+  writeFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -28,8 +32,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   lintLaneIndependence,
-  lintLaneIndependenceFile,
-  lintPlaintextSecretsFile,
   lintPlaintextSecretsSource,
 } from './node_modules/bla-agents/dist/index.js';
 
@@ -807,6 +809,22 @@ export function parseJsonc(raw) {
   return JSON.parse(cleaned);
 }
 
+// Validate and read the same open file. Never reopen the path for lint or projection.
+function readRepoFile(absPath, repoRealRoot) {
+  const fd = openSync(absPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const opened = fstatSync(fd, { bigint: true });
+    if (!opened.isFile()) return { error: 'non-regular-file' };
+    const resolved = realpathSync(absPath);
+    if (!resolved.startsWith(repoRealRoot + path.sep)) return { error: 'escaping-path' };
+    const current = statSync(resolved, { bigint: true });
+    if (current.dev !== opened.dev || current.ino !== opened.ino) return { error: 'unreadable-file' };
+    return { buffer: readFileSync(fd) };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function loadLocalAliasConfigs(repoRoot, repoRealRoot, target, trackedMap, failures) {
   const candidateConfigs =
     target === 'mobile'
@@ -832,47 +850,18 @@ function loadLocalAliasConfigs(repoRoot, repoRealRoot, target, trackedMap, failu
     }
 
     const absPath = path.resolve(repoRoot, configRelPath);
-    let st;
-    try {
-      st = lstatSync(absPath);
-    } catch {
-      failures.push({
-        code: 'invalid-alias-config',
-        gate: 'import-graph',
-        rule: null,
-        path: configRelPath,
-        severity: 'error',
-        reason: 'alias configuration file is invalid or unreadable',
-      });
-      continue;
-    }
-    if (st.isSymbolicLink() || !st.isFile()) {
-      failures.push({
-        code: 'invalid-alias-config',
-        gate: 'import-graph',
-        rule: null,
-        path: configRelPath,
-        severity: 'error',
-        reason: 'alias configuration file is invalid or unreadable',
-      });
-      continue;
-    }
-    const realAbs = realpathSync(absPath);
-    if (realAbs !== repoRealRoot && !realAbs.startsWith(`${repoRealRoot}${path.sep}`)) {
-      failures.push({
-        code: 'escaping-alias-config',
-        gate: 'import-graph',
-        rule: null,
-        path: configRelPath,
-        severity: 'error',
-        reason: 'alias configuration baseUrl or path target escapes repository root',
-      });
-      continue;
-    }
-
     let parsed;
     try {
-      parsed = parseJsonc(readFileSync(absPath, 'utf8'));
+      const file = readRepoFile(absPath, repoRealRoot);
+      if (file.error === 'escaping-path') {
+        failures.push({
+          code: 'escaping-alias-config', gate: 'import-graph', rule: null, path: configRelPath,
+          severity: 'error', reason: 'alias configuration escapes repository root',
+        });
+        continue;
+      }
+      if (file.error) throw new Error('Invalid alias file');
+      parsed = parseJsonc(file.buffer.toString('utf8'));
     } catch {
       failures.push({
         code: 'invalid-alias-config',
@@ -1082,7 +1071,7 @@ function resolveLocalImport(fromRelPath, rawSpecifier, trackedMap, aliasConfigs)
 
       for (const targetPattern of rule.targets) {
         const substituted = rule.isWildcard && targetPattern.includes('*')
-          ? targetPattern.replace('*', wildcard)
+          ? targetPattern.replaceAll('*', () => wildcard)
           : targetPattern;
         if (substituted.includes('\\') || substituted.startsWith('/') || substituted.includes('\0')) {
           return { escaping: true, resolved: null };
@@ -1112,7 +1101,7 @@ function resolveLocalImport(fromRelPath, rawSpecifier, trackedMap, aliasConfigs)
 
 function runPlaintextCheckOnFile(absPath, source) {
   if (source.length <= PLAINTEXT_CAP_CHARS) {
-    const rep = lintPlaintextSecretsFile(absPath);
+    const rep = lintPlaintextSecretsSource(source, { path: absPath });
     const byRule = {};
     for (const f of rep.findings) {
       byRule[f.id] = (byRule[f.id] || 0) + 1;
@@ -1144,7 +1133,7 @@ function runPlaintextCheckOnFile(absPath, source) {
   }
 
   // Exact count BLA's own 800k-capped lintPlaintextSecretsFile sees (for bla lint reconciliation)
-  const firstWindowRep = lintPlaintextSecretsFile(absPath);
+  const firstWindowRep = lintPlaintextSecretsSource(source, { path: absPath });
   return {
     oversized: true,
     totalFindings,
@@ -1154,9 +1143,9 @@ function runPlaintextCheckOnFile(absPath, source) {
   };
 }
 
-function runLaneCheckOnFile(absPath, source) {
+function runLaneCheckOnFile(source) {
   if (source.length <= LANE_CAP_CHARS) {
-    const rep = lintLaneIndependenceFile(absPath);
+    const rep = lintLaneIndependence(source);
     const byRule = {};
     const originalSeverityByRule = {};
     for (const f of rep.findings) {
@@ -1187,7 +1176,7 @@ function runLaneCheckOnFile(absPath, source) {
     if (pos + LANE_WINDOW_CHARS >= source.length) break;
   }
 
-  const firstWindowRep = lintLaneIndependenceFile(absPath);
+  const firstWindowRep = lintLaneIndependence(source);
   const totalFindings = Object.values(byRule).reduce((sum, n) => sum + n, 0);
   return {
     oversized: true,
@@ -1196,6 +1185,21 @@ function runLaneCheckOnFile(absPath, source) {
     byRule,
     originalSeverityByRule,
   };
+}
+
+// PR-controlled policy may extend this minimum, including for baseline validation.
+function blockingRules(scope) {
+  return new Set([
+    'plaintext-flag-literal',
+    'plaintext-pem-header',
+    'plaintext-derive-keyname',
+    'indexed-lane-oracle-loop',
+    'per-byte-wasm-lane-oracle',
+    'chained-per-index-compare',
+    'split-segment-lane-compare',
+    ...(scope.policy?.hardFailRules?.plaintext || []),
+    ...(scope.policy?.hardFailRules?.lane || []),
+  ]);
 }
 
 export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMap = null) {
@@ -1279,10 +1283,7 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
   }
 
   const maxWindowMs = Math.min(maxDays > 0 && maxDays <= 30 ? maxDays : 30, 30) * 24 * 60 * 60 * 1000;
-  const hardFailSet = new Set([
-    ...(scope.policy?.hardFailRules?.plaintext || []),
-    ...(scope.policy?.hardFailRules?.lane || []),
-  ]);
+  const hardFailSet = blockingRules(scope);
   const advisorySet = new Set(scope.policy?.advisoryRules || []);
   const eligibleByPlatform = {
     web: new Set(scope.policy?.baselineEligibleRules?.web || []),
@@ -1343,7 +1344,7 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
       errors.push({ code: 'malformed-baseline-entry', path: null, rule: safeRule, reason: 'path must be normalized relative path without globs' });
       continue;
     }
-    if (typeof rule !== 'string' || !eligibleByPlatform[platform].has(rule)) {
+    if (typeof rule !== 'string' || hardFailSet.has(rule) || !eligibleByPlatform[platform].has(rule)) {
       errors.push({
         code: 'disallowed-baseline-rule',
         path: safePath,
@@ -1944,35 +1945,20 @@ export function runBlaCheck(options = {}) {
     }
 
     const absPath = path.resolve(repoRoot, relPath);
-    let st;
+    let file;
     try {
-      st = lstatSync(absPath);
-    } catch {
-      failures.push({ code: 'unreadable-file', gate: 'inventory', rule: null, path: relPath, severity: 'error', reason: 'tracked file missing or unreadable on disk' });
+      file = readRepoFile(absPath, repoRealRoot);
+    } catch (err) {
+      file = { error: err.code === 'ELOOP' ? 'symlink-rejected' : 'unreadable-file' };
+    }
+    if (file.error) {
+      failures.push({
+        code: file.error, gate: 'inventory', rule: null, path: relPath, severity: 'error',
+        reason: 'expected a readable regular file inside the repository',
+      });
       return false;
     }
-    if (st.isSymbolicLink()) {
-      failures.push({ code: 'symlink-rejected', gate: 'inventory', rule: null, path: relPath, severity: 'error', reason: 'filesystem symlink in shipping scope' });
-      return false;
-    }
-    if (!st.isFile()) {
-      failures.push({ code: 'non-regular-file', gate: 'inventory', rule: null, path: relPath, severity: 'error', reason: 'non-regular file in shipping scope' });
-      return false;
-    }
-
-    const realAbs = realpathSync(absPath);
-    if (realAbs !== repoRealRoot && !realAbs.startsWith(`${repoRealRoot}${path.sep}`)) {
-      failures.push({ code: 'escaping-path', gate: 'inventory', rule: null, path: relPath, severity: 'error', reason: 'resolved realpath escapes repository root' });
-      return false;
-    }
-
-    let buffer;
-    try {
-      buffer = readFileSync(absPath);
-    } catch {
-      failures.push({ code: 'unreadable-file', gate: 'inventory', rule: null, path: relPath, severity: 'error', reason: 'failed to read file bytes' });
-      return false;
-    }
+    const { buffer } = file;
 
     const isJs = JS_FAMILY_RE.test(relPath);
     const isPackaging = PACKAGING_EXTRA_RE.test(relPath);
@@ -2087,8 +2073,7 @@ export function runBlaCheck(options = {}) {
   }
 
   // 5. Run complete per-file checks across 100% of eligible JS/TS/JSX files
-  const hardFailPlaintext = new Set(scope.policy?.hardFailRules?.plaintext || []);
-  const hardFailLane = new Set(scope.policy?.hardFailRules?.lane || []);
+  const hardFailSet = blockingRules(scope);
   const baselineEligible = new Set(scope.policy?.baselineEligibleRules?.[target] || []);
   const advisoryRules = new Set(scope.policy?.advisoryRules || []);
   const activeBaseline = entriesByPlatform[target] || new Map();
@@ -2098,6 +2083,7 @@ export function runBlaCheck(options = {}) {
   const filePolicyFailures = new Map(); // relPath -> number of blocking policy failures
   const matchedBaselineKeys = new Set();
   const advisoryStats = {};
+  for (const rule of hardFailSet) advisoryRules.delete(rule);
   for (const r of advisoryRules) {
     if (KNOWN_BLA_RULES.has(r)) {
       advisoryStats[r] = { originalSeverity: null, findings: 0, files: 0 };
@@ -2115,7 +2101,7 @@ export function runBlaCheck(options = {}) {
     filePolicyFailures.set(relPath, (filePolicyFailures.get(relPath) || 0) + 1);
   }
 
-  function evaluateRuleMap(relPath, sha256, gateName, ruleMap, originalSeverityByRule, hardFailSet) {
+  function evaluateRuleMap(relPath, sha256, gateName, ruleMap, originalSeverityByRule) {
     for (const [rule, actualCount] of Object.entries(ruleMap)) {
       const origSev = originalSeverityByRule[rule] === 'warning' ? 'warning' : 'error';
 
@@ -2203,7 +2189,7 @@ export function runBlaCheck(options = {}) {
       perFilePlaintext.set(relPath, ptRes);
       plaintextProcessed += 1;
       if (ptRes.oversized) plaintextOversizedCount += 1;
-      evaluateRuleMap(relPath, fileObj.sha256, 'plaintext-secret', ptRes.byRule, ptRes.originalSeverityByRule, hardFailPlaintext);
+      evaluateRuleMap(relPath, fileObj.sha256, 'plaintext-secret', ptRes.byRule, ptRes.originalSeverityByRule);
     } catch {
       recordFileFailure(relPath, {
         code: 'unhandled-oversized-input',
@@ -2215,11 +2201,11 @@ export function runBlaCheck(options = {}) {
     }
 
     try {
-      const lnRes = runLaneCheckOnFile(fileObj.absPath, fileObj.source);
+      const lnRes = runLaneCheckOnFile(fileObj.source);
       perFileLane.set(relPath, lnRes);
       laneProcessed += 1;
       if (lnRes.oversized) laneOversizedCount += 1;
-      evaluateRuleMap(relPath, fileObj.sha256, 'lane-independence', lnRes.byRule, lnRes.originalSeverityByRule, hardFailLane);
+      evaluateRuleMap(relPath, fileObj.sha256, 'lane-independence', lnRes.byRule, lnRes.originalSeverityByRule);
     } catch {
       recordFileFailure(relPath, {
         code: 'lane-scan-error',
@@ -2289,7 +2275,7 @@ export function runBlaCheck(options = {}) {
     for (const f of projectedFiles) {
       const dest = path.join(projectionDir, f.relPath);
       mkdirSync(path.dirname(dest), { recursive: true });
-      copyFileSync(f.absPath, dest);
+      writeFileSync(dest, f.buffer, { flag: 'wx' });
     }
 
     const cliRun = spawnSync(blaBinPath, ['lint', projectionDir, '--intensity', 'bankrupt', '--json'], {

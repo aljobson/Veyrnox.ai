@@ -1370,3 +1370,35 @@ test('PASS 4 CWE-20: standalone validateScopeConfig rejects approved mobile shar
   const okRes = validateScopeConfig(scopeWithAppLibOnly, '3.0.1', nowMs, completeTrackedMap);
   assert.deepEqual(okRes.errors, []);
 });
+
+test('scope cannot downgrade a mandatory finding and can still add a blocker', () => {
+  const scope = makeBaseScope();
+  scope.policy.hardFailRules = { plaintext: ['plaintext-b64-or-hex'] };
+  scope.policy.advisoryRules.push('plaintext-flag-literal');
+  withTempGitRepo({
+    'app/flag.js': `export const sentinel = '${SYNTH_FLAG}';\n`,
+    'lib/digest.js': `export const digest = '${SYNTH_HEX_A}';\n`,
+  }, (repoRoot) => {
+    const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: scope, now: FIXED_NOW });
+    assert.equal(result.ok, false);
+    for (const rule of ['plaintext-flag-literal', 'plaintext-b64-or-hex']) {
+      assert.ok(result.report.failures.some((f) => f.code === 'hard-fail-rule' && f.rule === rule), rule);
+    }
+  });
+});
+
+test('none of the seven mandatory blockers can become baseline exceptions', () => {
+  const rules = Object.values(makeBaseScope().policy.hardFailRules).flat();
+  assert.equal(rules.length, 7);
+  const scope = makeBaseScope(rules.map((rule) => ({
+    platform: 'web', path: 'lib/example.js', rule, blaVersion: '3.0.1',
+    sha256: sha256('example'), count: 1, rationale: 'Synthetic attempted policy downgrade.',
+    owner: 'veyrnox-web-backend-builder', reviewer: 'Veyrnox Security Engineer', expiresAt: VALID_EXPIRY,
+  })));
+  delete scope.policy.hardFailRules;
+  scope.policy.baselineEligibleRules.web = rules;
+  const { errors } = validateScopeConfig(scope, '3.0.1', Date.parse(FIXED_NOW));
+  for (const rule of rules) {
+    assert.ok(errors.some((e) => e.code === 'disallowed-baseline-rule' && e.rule === rule), rule);
+  }
+});
