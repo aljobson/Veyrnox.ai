@@ -1,0 +1,15 @@
+{
+  "name": "veyrnox-bla-ci",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.23.4 || >=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test check.test.mjs"
+  },
+  "devDependencies": {
+    "bla-agents": "3.0.1",
+    "typescript": "6.0.3"
+  }
+}
