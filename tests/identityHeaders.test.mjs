@@ -27,6 +27,7 @@ const IDENTITY_HEADERS = [...middlewareSrc
 
 const SUPABASE_URL = 'http://127.0.0.1:54321';
 const SUB = '33333333-3333-4333-8333-333333333333';
+const SESSION = '44444444-4444-4444-8444-444444444444';
 const now = () => Math.floor(Date.now() / 1000);
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -75,6 +76,7 @@ const FORGED = {
     'x-veyrnox-auth-client-id': 'forged-client',
     'x-veyrnox-auth-aal': 'aal2',
     'x-veyrnox-auth-mfa-at': String(now()),
+    'x-veyrnox-auth-session-id': '88888888-8888-4888-8888-888888888888',
     'x-veyrnox-organisation-id': 'forged-org',
     'x-request-id': 'forged-request',
 };
@@ -87,6 +89,7 @@ test('a token with no email, role or second factor: nothing the client sent surv
         assert.equal(got.get('x-veyrnox-auth-role'), '');
         assert.equal(got.get('x-veyrnox-auth-aal'), 'aal1');
         assert.equal(got.get('x-veyrnox-auth-mfa-at'), '');
+        assert.equal(got.get('x-veyrnox-auth-session-id'), '');
         assert.equal(got.get('x-veyrnox-organisation-id'), '');
         assert.match(got.get('x-request-id'), /^[0-9a-f-]{36}$/);
     }
@@ -104,9 +107,16 @@ test('an aal2 token without a fresh TOTP entry cannot borrow a client timestamp'
 test('verified claims are forwarded as they are', async () => {
     const at = now() - 30;
     const got = await forwarded('/api/v1/account', {
-        authorization: `Bearer ${await token({ email: 'real@example.test', role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: at }] })}`, ...FORGED,
+        authorization: `Bearer ${await token({ email: 'real@example.test', role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: at }], session_id: SESSION })}`, ...FORGED,
     });
-    assert.deepEqual(IDENTITY_HEADERS.map((h) => got.get(h)), [SUB, 'real@example.test', 'authenticated', '', 'aal2', String(at)]);
+    assert.deepEqual(IDENTITY_HEADERS.map((h) => got.get(h)), [SUB, 'real@example.test', 'authenticated', '', 'aal2', String(at), SESSION]);
+});
+
+test('a malformed session claim forwards no session, never the client one', async () => {
+    for (const session_id of ['', 'not-a-session', 42, `${SESSION}\nx`]) {
+        const got = await forwarded('/api/v1/subscriptions/plans', { authorization: `Bearer ${await token({ session_id })}`, ...FORGED });
+        assert.equal(got.get('x-veyrnox-auth-session-id'), '');
+    }
 });
 
 test('pages carry no identity at all, whatever the client sent', async () => {
@@ -119,7 +129,7 @@ test('pages carry no identity at all, whatever the client sent', async () => {
 });
 
 test('every identity header is set on both branches, so none is left to the client', async () => {
-    assert.deepEqual(IDENTITY_HEADERS, ['x-veyrnox-auth-id', 'x-veyrnox-auth-email', 'x-veyrnox-auth-role', 'x-veyrnox-auth-client-id', 'x-veyrnox-auth-aal', 'x-veyrnox-auth-mfa-at']);
+    assert.deepEqual(IDENTITY_HEADERS, ['x-veyrnox-auth-id', 'x-veyrnox-auth-email', 'x-veyrnox-auth-role', 'x-veyrnox-auth-client-id', 'x-veyrnox-auth-aal', 'x-veyrnox-auth-mfa-at', 'x-veyrnox-auth-session-id']);
     const page = await middleware(new Request('http://localhost:3000/pricing'));
     const api = await middleware(new Request('http://localhost:3000/api/v1/balance', { headers: { authorization: `Bearer ${await token({})}` } }));
     for (const response of [page, api]) {

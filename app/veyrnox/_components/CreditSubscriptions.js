@@ -331,7 +331,9 @@ function Billing({ account, recovery, setRecovery }) {
     [offerChanged, setOfferChanged] = useState(false);
   const generation = useRef(0),
     attempt = useRef(null),
-    shownTerms = useRef(null);
+    shownTerms = useRef(null),
+    // A row the server refused before it opened any checkout page: it can never be paid, so it is not a checkout.
+    refusedRow = useRef(null);
   // '' = nothing touched yet: Starter (or the first plan) is preselected. null = a cadence change cleared the choice.
   const offered = catalog?.plans || [];
   const chosen = selected === '' ? defaultPlanId(offered, offered.some((p) => p.billing_interval === 'month') ? 'month' : offered[0]?.billing_interval) : selected;
@@ -343,15 +345,18 @@ function Billing({ account, recovery, setRecovery }) {
       account
         ? gatewayFetch('/subscriptions')
         : Promise.resolve({ subscription: null }),
+      // Checkout quotes come only from the signed-in read: each names this account and sign-in session (CWE-841).
+      account ? gatewayFetch('/subscriptions/plans') : Promise.resolve(null),
     ]);
     if (seq !== generation.current) return;
-    const [plans, packCatalog, own] = results;
+    const [plans, packCatalog, own, signed] = results;
+    const quotes = signed.status === 'fulfilled' && signed.value?.quotes && typeof signed.value.quotes === 'object' ? signed.value.quotes : null;
     setClosed(
       plans.status === 'rejected' &&
         plans.reason.code === 'subscriptions_not_open',
     );
     setCatalog(plans.status === 'fulfilled'
-      ? { ...plans.value, packs: packCatalog.status === 'fulfilled' ? packCatalog.value : null }
+      ? { ...plans.value, packs: packCatalog.status === 'fulfilled' ? packCatalog.value : null, quotes }
       : null);
     // Every catalog read clears the consent tick (PR-3275, CWE-841): a tick never outlives the terms it was given
     // for, so a new price, grant, default plan or terms text always needs a new one. A chosen plan that left the
@@ -366,7 +371,9 @@ function Billing({ account, recovery, setRecovery }) {
     setSelected((was) => (was && !ids.includes(was) ? null : was));
     setUnread(own.status === 'rejected');
     if (own.status === 'fulfilled') {
-      const next = own.value.subscription, delay = checkoutRecheckDelay(next);
+      const read = own.value.subscription,
+        next = read?.status === 'pending' && read.id === refusedRow.current ? null : read,
+        delay = checkoutRecheckDelay(next);
       setSub(next);
       // The server decides; the device clock only words the wait. Rounded up to a full minute.
       setPlansAt(delay === null ? null : Math.ceil((Date.now() + delay) / 60_000) * 60_000);
@@ -458,6 +465,11 @@ function Billing({ account, recovery, setRecovery }) {
       else setError(t('app.credits.subscription.offersUnavailable'));
       return;
     }
+    // The consent was given by this account: if another one is signed in now, nothing is sent (CWE-841).
+    if (identity() !== account) {
+      setAgreedTo(false);
+      return;
+    }
     const { base } = prepared;
     attempt.current = prepared.attempt;
     setBusy(true);
@@ -471,6 +483,12 @@ function Billing({ account, recovery, setRecovery }) {
       if (r.checkout_url) {
         const destination = subscriptionCheckoutUrl(r.checkout_url);
         if (!destination) throw Error(t('app.credits.subscription.errorFallback'));
+        // Checked again before the hand-off: a page opened for one account is never shown to another.
+        if (identity() !== account) {
+          setAgreedTo(false);
+          setBusy(false);
+          return;
+        }
         window.location.assign(destination);
       } else {
         setNotice(t("app.credits.subscription.found"));
@@ -480,6 +498,7 @@ function Billing({ account, recovery, setRecovery }) {
     } catch (e) {
       if (e.code === 'offer_changed') {
         // The server's terms moved: read them again and ask for a new tick. Unchanged terms keep the attempt.
+        if (typeof e.body?.unpaid_subscription_id === 'string') refusedRow.current = e.body.unpaid_subscription_id;
         setAgreedTo(false);
         setOfferChanged(true);
         await load();

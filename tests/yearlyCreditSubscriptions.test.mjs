@@ -6,7 +6,7 @@ import { fixture } from './helpers/publicSiteRender.mjs';
 import { yearlySaving } from '../app/veyrnox/_lib/subscriptionPlans.js';
 import { createCreditSubscriptionCheckout, creditInvoice } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION, SUBSCRIPTION_CONSENT_VERSION_YEARLY } from '../lib/subscriptions/api.js';
-import { offerFor } from './helpers/creditOfferQuote.mjs';
+import { offerFor, signedIn } from './helpers/creditOfferQuote.mjs';
 import { SUBSCRIPTION_CONSENT_VERSION_TRIAL } from '../lib/subscriptions/trial.js';
 
 const ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
@@ -20,7 +20,7 @@ const invoice = (days = 365) => ({ id: 'in_1', object: 'invoice', subscription: 
     amount: 20520, currency: 'usd', proration: false, period: { start: NOW - 60, end: NOW - 60 + days * 86400 },
     price: { unit_amount: 20520, currency: 'usd', recurring: { interval: 'year', interval_count: 1 } }, discount_amounts: [] }] } });
 const request = (body, auth = CALLER_ID) => new Request('https://veyrnox.test/api/v1/subscriptions', {
-  method: body === undefined ? 'GET' : 'POST', headers: { ...(auth ? { 'x-veyrnox-auth-id': auth } : {}), 'content-type': 'application/json' },
+  method: body === undefined ? 'GET' : 'POST', headers: { ...(auth ? signedIn(auth) : {}), 'content-type': 'application/json' },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 const env = () => Object.assign(process.env, { SUBSCRIPTIONS_ENABLED: 'true', STRIPE_SECRET_KEY: cfg.apiKey,
@@ -62,7 +62,7 @@ test('plans lists the yearly plans, and checkout needs the yearly consent versio
   const start = subscriptionHandler({ action: 'start', rpcCall: async (fn) => fn === 'consume_account_read_request' ? { ok: true }
     : fn === 'list_credit_subscription_plans' ? rows : { ok: true, subscription_id: ID, status: 'pending', plan_id: 'starter-yearly', billing_interval: 'year', price_usd_cents: 20520, credits: 398 },
   checkout: async (input) => { supplied = input; return { ok: true, url: 'https://checkout.stripe.com/test' }; } });
-  const body = { plan_id: 'starter-yearly', idempotency_key: 'checkout-key-yearly', consent: true, offer: await offerFor(rows[1]) };
+  const body = { plan_id: 'starter-yearly', idempotency_key: 'checkout-key-yearly', consent: true, offer: await offerFor(rows[1], { auth: CALLER_ID }) };
   const wrong = await start(request({ ...body, consent_version: SUBSCRIPTION_CONSENT_VERSION }));
   assert.equal(wrong.status, 400, 'the monthly consent text does not cover a yearly plan');
   assert.equal((await wrong.json()).consent_version, SUBSCRIPTION_CONSENT_VERSION_YEARLY);

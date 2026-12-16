@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { subscriptionTrialDays, TRIAL_REMINDER_DAYS } from '../lib/subscriptions/trial.js';
 import { createCreditSubscriptionCheckout } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
-import { offerFor } from './helpers/creditOfferQuote.mjs';
+import { offerFor, signedIn } from './helpers/creditOfferQuote.mjs';
 import { sendTrialEndingReminder, shouldRemindTrialEnd } from '../lib/subscriptions/webhook.js';
 import { renderTrialEnding } from '../lib/i18n/email.mjs';
 import { hasIntroSteps, STEP_COUNT } from '../app/veyrnox/_lib/hardPaywall.mjs';
@@ -15,7 +15,7 @@ const SECRET = 'whsec_trial_test';
 const cfg = { apiKey: 'sk_test_x', signingSecret: SECRET, publicHost: 'https://veyrnox.test', idempotencyKey: 'checkout_trial' };
 const checkoutInput = { subscriptionId: ID, planId: 'starter-monthly', interval: 'month', priceUsdCents: 1900, credits: 398 };
 const request = (body) => new Request('https://veyrnox.test/api/v1/subscriptions', {
-  method: body === undefined ? 'GET' : 'POST', headers: { 'x-veyrnox-auth-id': CALLER_ID, 'content-type': 'application/json' },
+  method: body === undefined ? 'GET' : 'POST', headers: { ...signedIn(CALLER_ID), 'content-type': 'application/json' },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 const withEnv = async (vars, run) => {
@@ -52,13 +52,13 @@ test('checkout sends trial_period_days only when a trial is asked for, and refus
 test('plans always reports no trial and checkout uses the paid consent version', async () => {
   const rows = [{ id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 }];
   const rpcCall = async (fn) => fn === 'consume_account_read_request' ? { ok: true }
-    : fn === 'start_credit_subscription' ? { ok: true, status: 'pending', subscription_id: ID, plan_id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 } : rows;
+    : fn === 'start_credit_subscription_at_terms' ? { ok: true, status: 'pending', subscription_id: ID, plan_id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 } : rows;
   const body = (consent_version, offer) => ({ plan_id: 'starter-monthly', idempotency_key: 'trial-key-0001', consent: true, consent_version, offer });
   for (const configured of ['true', 'false']) await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: configured }, async () => {
     const listed = await (await subscriptionHandler({ action: 'plans', authed: false, rpcCall })(request())).json();
     assert.equal(listed.trial_days, 0);
     let input;
-    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(request(body(SUBSCRIPTION_CONSENT_VERSION, await offerFor(rows[0]))));
+    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(request(body(SUBSCRIPTION_CONSENT_VERSION, await offerFor(rows[0], { auth: CALLER_ID }))));
     assert.equal(ok.status, 200);
     assert.equal(input.trialDays, 0);
   });

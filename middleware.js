@@ -70,7 +70,12 @@ const IDENTITY_HEADERS = [
     // handler can demand aal2 without re-parsing the token.
     'x-veyrnox-auth-aal',
     'x-veyrnox-auth-mfa-at',
+    // Supabase's session_id claim: one sign-in, so a consent given in it can be
+    // refused in a replacement session (PR-3275, CWE-841). '' when absent.
+    'x-veyrnox-auth-session-id',
 ];
+
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function middleware(req, event) {
     const requestUrl = new URL(req.url);
@@ -277,6 +282,7 @@ export async function middleware(req, event) {
 
     const mfaAt = recentMfaTimestamp(claims);
     if (mfaAt !== null) headers.set('x-veyrnox-auth-mfa-at', String(mfaAt));
+    if (typeof claims.session_id === 'string' && SESSION_ID.test(claims.session_id)) headers.set('x-veyrnox-auth-session-id', claims.session_id);
     const response = NextResponse.next({ request: { headers } });
     for (const [name, value] of Object.entries(responseHeaders(requestId))) response.headers.set(name, value);
     return response;
