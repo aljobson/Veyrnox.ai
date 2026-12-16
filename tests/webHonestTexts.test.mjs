@@ -56,7 +56,7 @@ test('Refresh prices keeps the choice of Yearly', async () => {
   const shown = () => find(draw('section', CreditSubscriptionOffer), (node) => node.type === Plans)?.props;
   const refresh = () => find(draw('section', CreditSubscriptionOffer), (node) => node.type === 'button').props.onClick();
   const before = globalThis.fetch;
-  globalThis.fetch = async (url) => Response.json(url.includes('packs') ? { packs: [] } : { plans });
+  globalThis.fetch = async (url) => Response.json(url.includes('packs') ? { packs: [] } : { plans, trial_days: 0 });
   try {
     draw('section', CreditSubscriptionOffer);
     stores.section[0] = { phase: 'open', catalog: { plans }, packs: [] };

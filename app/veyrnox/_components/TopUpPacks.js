@@ -107,7 +107,8 @@ export function TopUpReturn() {
     credited: credits == null ? t('app.credits.packs.creditedUnknown') : t(pluralKey(t, locale, 'app.credits.packs.credited', credits), { count: number.format(credits) }),
     slow: t("app.credits.packs.slow"),
     not_found: t("app.credits.packs.notFound"),
-    cancelled: t("cinema.passPanel.checkoutCancelledNothingWasCharged"),
+    // Neutral: the browser cannot know whether a payment went through elsewhere.
+    cancelled: t("app.paywall.checkoutClosed"),
   }[phase];
   const money = new Intl.NumberFormat(localeTag(locale, 'en-US'), { style: 'currency', currency: 'USD' });
   const printed = phase === 'credited' && credits != null && Number.isInteger(receipt?.priceCents) ? (

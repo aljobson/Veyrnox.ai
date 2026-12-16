@@ -15,13 +15,15 @@ import {
 } from 'react';
 import { getSession, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch, notifyBalanceChanged } from '../_lib/gateway';
-import { TRIAL_REMINDER_DAYS } from '../_lib/hardPaywall.mjs';
+import { isPaidOnlyCatalog, defaultPlanId, planForCadence } from '../_lib/paidOffer.mjs';
 import {
   subscriptionCheckoutUrl, canCheckCoolingOffRefund, checkoutRecheckDelay,
   subscriptionReturnFrom,
 } from '../_lib/creditSubscriptionUi';
 import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
 import { VeyCardPeek } from './VeyCardPeek';
+import { OfferHeader, SixToolGuide } from './OfferHeader';
+import { OfferSummary } from './OfferSummary';
 import { Bones } from './Skeleton';
 
 // The plan grid's own columns and top gap, so the plans land where these were.
@@ -63,6 +65,8 @@ async function publicPlans() {
     }),
     b = await r.json();
   if (!r.ok) throw Object.assign(Error('plans unavailable'), { code: b.error });
+  // Paid-only terms (0659): a catalog that does not say zero trial days, as a number, is not sold from.
+  if (!isPaidOnlyCatalog(b)) throw Object.assign(Error('plans unavailable'), { code: 'trial_terms' });
   return { ...b, plans: saleablePlans(b.plans) };
 }
 async function publicPacks() {
@@ -108,34 +112,37 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
               key={value}
               type="button"
               aria-pressed={cadence === value}
-              className={`rounded-full px-4 py-1.5 text-sm font-bold ${cadence === value ? 'bg-vx-accent text-vx-accent-ink' : ''}`}
-              onClick={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(null); }}
+              className={`rounded-full px-4 py-1.5 text-sm font-bold ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}
+              // The tier stays across Monthly/Yearly; when that tier has no plan there, the choice is cleared.
+              onClick={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(planForCadence(selected, plans, value)); }}
             >
               {value === CADENCES[1] ? t('public.subscription.cadence.year') : t('public.subscription.cadence.month')}
             </button>
           ))}
         </div>
       )}
-      <ul className="mt-[4.5rem] grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <ul {...(publicOnly ? {} : { role: 'radiogroup', 'aria-label': t('app.paywall.plans.label') })}
+        className={publicOnly ? 'mt-[4.5rem] grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'mt-6 grid gap-3'}>
         {shown.map((p) => {
           // A yearly plan holds a month of credits: its rate per credit is the yearly price over twelve months.
           const saving = subscriptionSavingPercent(p.billing_interval === 'year' ? { ...p, credits: p.credits * 12 } : p, packs);
           const yearly = p.billing_interval === 'year' ? yearlySaving(p, plans) : null;
           const planName = tOr(t, `app.credits.subscription.plan.${p.id}`, names[p.id] || p.id);
-          return <li key={p.id} className="relative rounded-xl border border-vx-border p-5">
+          const on = !publicOnly && selected === p.id;
+          return <li key={p.id} data-plan-card="" className={`relative rounded-[18px] border p-4 text-[#FAFAFA] ${on ? 'border-[#FFD184] bg-[#29241B]' : 'border-[#85898F]/40 bg-[#1B1D20]'}`}>
             {!publicOnly && selected === p.id && <VeyCardPeek />}
             {saving && (
-              <p className="mb-2 font-vx-mono text-[12px] font-bold text-vx-accent">
+              <p className="mb-2 font-vx-mono text-[12px] font-bold text-[#FFD184]">
                 {t('pricing.subs.saving', { pct: saving })}
               </p>
             )}
             {isRecommendedPlan(p) && (
-              <p className="mb-2 inline-block rounded-full border border-vx-accent/40 bg-vx-accent/[0.07] px-3 py-1 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-vx-accent">
+              <p className="mb-2 inline-block rounded-full border border-[#FFD184]/50 bg-[#FFD184]/[0.08] px-3 py-1 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#FFD184]">
                 {t('pricing.subs.recommended')}
               </p>
             )}
             <h3 className="text-xl font-bold">{planName}</h3>
-            <p className="mt-1 text-sm font-bold text-vx-accent">
+            <p className="mt-1 text-sm font-bold text-[#FFD184]">
               {tOr(t, `cinema.pass.${p.billing_interval}ly`, p.billing_interval)}
             </p>
             <p className="mt-3 font-vx-mono text-2xl">
@@ -143,11 +150,11 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
             </p>
             {p.billing_interval === 'year' ? (
               <>
-                <p className="mt-1 text-sm text-vx-fg-muted">
+                <p className="mt-1 text-sm text-[#C9CBD1]">
                   {t('public.subscription.yearly.perMonth', { amount: money(Math.round(p.price_usd_cents / 12)) })}
                 </p>
                 {yearly && (
-                  <p className="mt-1 text-sm font-bold text-vx-accent">
+                  <p className="mt-1 text-sm font-bold text-[#FFD184]">
                     {t('public.subscription.yearly.save', { amount: money(yearly.amountCents), pct: yearly.pct })}
                   </p>
                 )}
@@ -160,7 +167,7 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
                 {t('public.subscription.cycle', { credits: p.credits.toLocaleString(localeTag(locale)), interval: tOr(t, `cinema.pass.${p.billing_interval}`, p.billing_interval) })}
               </p>
             )}
-            <p className="mt-2 text-sm text-vx-fg-muted">
+            <p className="mt-2 text-sm text-[#C9CBD1]">
               {t('public.subscription.expiry')}
             </p>
             {publicOnly ? (
@@ -171,13 +178,12 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
                 {t('public.subscription.choose', { plan: planName })}
               </Link>
             ) : (
-              <button
-                className="mt-4 rounded-full border border-vx-border px-4 py-2 font-bold"
-                aria-pressed={selected === p.id}
-                onClick={() => onSelect(p.id)}
-              >
-                {selected === p.id ? t('public.subscription.selected') : t('public.subscription.choose', { plan: planName })}
-              </button>
+              // One radio group: choosing a card only selects it. Nothing is charged until checkout.
+              <label className="mt-4 flex cursor-pointer items-center gap-3 font-bold">
+                <input type="radio" name="credit-subscription-plan" checked={on}
+                  className="h-5 w-5 accent-[#FFD184]" onChange={() => onSelect(p.id)} />
+                {on ? t('public.subscription.selected') : t('public.subscription.choose', { plan: planName })}
+              </label>
             )}
           </li>;
         })}
@@ -316,6 +322,9 @@ function Billing({ account, recovery, setRecovery }) {
     [unread, setUnread] = useState(false);
   const generation = useRef(0),
     attempt = useRef(null);
+  // '' = nothing touched yet: Starter (or the first plan) is preselected. null = a cadence change cleared the choice.
+  const offered = catalog?.plans || [];
+  const chosen = selected === '' ? defaultPlanId(offered, offered.some((p) => p.billing_interval === 'month') ? 'month' : offered[0]?.billing_interval) : selected;
   const load = useCallback(async () => {
     const seq = ++generation.current;
     const results = await Promise.allSettled([
@@ -413,12 +422,17 @@ function Billing({ account, recovery, setRecovery }) {
     if (account) recover(recovery);
   }, [account, recovery, recover]);
   async function checkout() {
-    const plan = catalog?.plans.find((p) => p.id === selected);
+    const plan = catalog?.plans.find((p) => p.id === chosen);
     if (!account || !plan || !agreed || busy) return;
+    // Checked again on submit: a stale or trial-bearing catalog never reaches a checkout.
+    if (!isPaidOnlyCatalog(catalog)) {
+      setError(t('app.credits.subscription.offersUnavailable'));
+      return;
+    }
     const base = {
       plan_id: plan.id,
       consent: true,
-      consent_version: catalog.trial_days > 0 ? catalog.consent_version_trial : plan.billing_interval === 'year' ? catalog.consent_version_yearly : catalog.consent_version,
+      consent_version: plan.billing_interval === 'year' ? catalog.consent_version_yearly : catalog.consent_version,
     };
     const signature = JSON.stringify(base);
     if (attempt.current?.signature !== signature)
@@ -494,21 +508,30 @@ function Billing({ account, recovery, setRecovery }) {
     payable = unfinished && sub.checkout_wait_seconds !== 0,
     offering = !current && !payable && !unread && !closed && catalog?.plans?.length > 0,
     subName = sub && tOr(t, `app.credits.subscription.plan.${sub.plan_id}`, names[sub.plan_id] || sub.plan_id),
-    plan = catalog?.plans.find((p) => p.id === selected),
+    plan = catalog?.plans.find((p) => p.id === chosen),
     activePlan = catalog?.plans?.find((candidate) => candidate.id === sub?.plan_id),
     activeInterval = ownedSubscriptionInterval(sub, activePlan);
   return (
     <section
       id="credit-subscriptions"
       data-assistant-target="credits.subscriptions"
-      className="mx-auto max-w-[1200px] px-4 py-8 sm:px-8"
+      className="mx-auto max-w-[1120px] px-4 py-8 sm:px-8"
       aria-labelledby="credit-subscriptions-heading"
     >
-      <h2 id="credit-subscriptions-heading" className="text-3xl font-black">
-        {t("app.credits.subscription.title")}</h2>
-      <p className="mt-3 max-w-2xl text-sm leading-[1.6] text-vx-fg-body">
-        {t('pricing.subs.valueLead')}
-      </p>
+      {current ? (
+        // A subscriber manages an existing plan here, so the sales header and tool guide stay out of the way.
+        <>
+          <h2 id="credit-subscriptions-heading" className="text-3xl font-black">
+            {t("app.credits.subscription.title")}</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-[1.6] text-vx-fg-body">
+            {t('pricing.subs.valueLead')}
+          </p>
+        </>
+      ) : (
+        <OfferHeader surface="generation" id="credit-subscriptions-heading">
+          <SixToolGuide />
+        </OfferHeader>
+      )}
       {!loaded && (
         <>
           <p role="status" className="sr-only">
@@ -655,33 +678,41 @@ function Billing({ account, recovery, setRecovery }) {
         </article>
       )}
       {offering && (
-        <>
-          <Plans
-            intro={(yearly) => (yearly
-              ? <p className="mt-4">{t('app.credits.subscription.introYearly')}</p>
-              : <p className="mt-4">{t('app.credits.subscription.intro')}</p>)}
-            plans={catalog.plans}
-            packs={catalog.packs}
-            selected={selected}
-            onSelect={(id) => {
-              setSelected(id);
-              setAgreed(false);
-            }}
-          />
+        <div className="mt-6 grid gap-10 min-[840px]:grid-cols-[minmax(0,1fr)_36%]">
+          <div>
+            <Plans
+              intro={(yearly) => (yearly
+                ? <p className="mt-4">{t('app.credits.subscription.introYearly')}</p>
+                : <p className="mt-4">{t('app.credits.subscription.intro')}</p>)}
+              plans={catalog.plans}
+              packs={catalog.packs}
+              selected={chosen}
+              onSelect={(id) => {
+                setSelected(id ?? null);
+                setAgreed(false);
+              }}
+            />
+          </div>
           {!account ? (
             <button
-              className="mt-5 underline"
+              className="mt-5 self-start underline"
               onClick={() =>
                 window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))
               }
             >
               {t("app.credits.subscription.signIn")}</button>
           ) : (
-            plan && (
-              <div className="mt-5">
-                {catalog.trial_days > 0 && <p className="mb-3 font-semibold">
-                  {t('app.credits.subscription.trialTerms', { days: catalog.trial_days, price: usd.format(plan.price_usd_cents / 100), interval: tOr(t, `app.credits.subscription.trialInterval.${intervalName(plan.billing_interval)}`, intervalName(plan.billing_interval)), reminder: TRIAL_REMINDER_DAYS })}</p>}
-                {plan.billing_interval === 'year' ? (
+            <div>
+              <OfferSummary
+                plan={plan || null}
+                planName={plan && tOr(t, `app.credits.subscription.plan.${plan.id}`, names[plan.id] || plan.id)}
+                price={plan && formatUsd(plan.price_usd_cents / 100, locale)}
+                interval={plan && tOr(t, `cinema.pass.${plan.billing_interval}`, plan.billing_interval)}
+                grant={plan && t('app.paywall.summary.grant', { count: number(plan.credits) })}
+                ctaDisabled={busy || !agreed}
+                onCheckout={checkout}
+              >
+                {plan && (plan.billing_interval === 'year' ? (
                   <BindingText id="subscriptionYearly" values={{ plan: names[plan.id] || plan.id, price: usd.format(plan.price_usd_cents / 100), interval: intervalName(plan.billing_interval), credits: plan.credits }} ><label lang="en" dir="ltr" className="flex items-start gap-3">
                     <input
                       type="checkbox"
@@ -708,7 +739,7 @@ function Billing({ account, recovery, setRecovery }) {
                     after each confirmed {intervalName(plan.billing_interval)}ly payment; unused cycle Credits
                     expire without rollover.
                   </span>
-                </label></BindingText>)}
+                </label></BindingText>))}
                 <p className="mt-3 text-sm">
                   {t("app.credits.subscription.renewalHelp")}{' '}
                   <LegalLink element="Link" href="/legal/terms" className="underline">
@@ -717,25 +748,10 @@ function Billing({ account, recovery, setRecovery }) {
                   <LegalLink element="Link" href="/legal/privacy" className="underline">
                     {t("cinema.report.privacy")}</LegalLink>
                 </p>
-                {catalog.trial_days > 0 ? (
-                  <button
-                    className="vx-press mt-4 rounded-full bg-vx-accent px-5 py-3 font-bold text-vx-accent-ink disabled:opacity-50"
-                    disabled={busy || !agreed}
-                    onClick={checkout}
-                  >
-                    {t('app.credits.subscription.checkoutTrial', { days: catalog.trial_days })}</button>
-                ) : (
-                  <button
-                    className="vx-press mt-4 rounded-full bg-vx-accent px-5 py-3 font-bold text-vx-accent-ink disabled:opacity-50"
-                    disabled={busy || !agreed}
-                    onClick={checkout}
-                  >
-                    {t("app.credits.subscription.checkout")}</button>
-                )}
-              </div>
-            )
+              </OfferSummary>
+            </div>
           )}
-        </>
+        </div>
       )}
     </section>
   );

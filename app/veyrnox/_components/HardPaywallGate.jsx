@@ -129,7 +129,8 @@ function Locked({ unknown, account: id, firstRun, onRetry }) {
     setLeaving(true);
     try { await signOut(); } finally { window.location.assign('/'); }
   }
-  return <Main className="min-h-dvh py-10">
+  // Dark charcoal canvas (#101113). Still blocking: no Later, no Escape and no store Restore on the web.
+  return <Main className="min-h-dvh bg-[#101113] py-10 text-[#FAFAFA]">
     <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
       <h1 className="vx-display text-[32px] sm:text-[44px]">{t('app.hardPaywall.title')}</h1>
       <p className="mt-3 max-w-2xl text-vx-fg-body">{t('app.hardPaywall.paidBody')}</p>

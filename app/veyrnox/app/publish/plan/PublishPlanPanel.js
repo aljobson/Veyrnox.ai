@@ -7,6 +7,7 @@ import { useI18n } from '../../../../../components/I18nProvider';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { VeyCardPeek } from '../../../_components/VeyCardPeek';
+import { OfferHeader, HEADING } from '../../../_components/OfferHeader';
 import { getSession, onSessionChange } from '../../../../lib/authClient';
 import { cancelPublishPlan, getPublishPlan, openPublishBilling, recoverPublishPlan, startPublishPlan } from '../../../../lib/publishPlanClient';
 
@@ -64,7 +65,7 @@ function Plan() {
         .finally(load);
     } else if (query.get('checkout') === 'cancelled') {
       window.history.replaceState(null, '', window.location.pathname);
-      queueMicrotask(() => setNotice(t("cinema.passPanel.checkoutCancelledNothingWasCharged")));
+      queueMicrotask(() => setNotice(t("app.paywall.checkoutClosed")));
       void Promise.resolve().then(load);
     } else void Promise.resolve().then(load);
   }, [load, t]);
@@ -138,8 +139,9 @@ function Plan() {
     </section>
 
     {!paid && data.plans?.length > 0 && <section aria-labelledby="choose-plan" className="rounded-2xl border border-vx-accent/50 bg-vx-accent/[0.06] p-6">
-      <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("app.publish.plan.advanced")}</p>
-      <h2 id="choose-plan" className="mt-2 text-2xl font-black">{t("publish.plan.colPlan")}</h2>
+      <OfferHeader surface="publish">
+        <h2 id="choose-plan" className={HEADING}>{t("publish.plan.colPlan")}</h2>
+      </OfferHeader>
       <ul className="mt-[4.5rem] grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4">
         {data.plans.map((plan) => {
           const on = selectedPlanId === plan.id;
@@ -150,6 +152,8 @@ function Plan() {
               <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{cadence(plan.billing_interval)}</p>
               {best && <span className="rounded-full bg-vx-accent px-2.5 py-1 text-[0.65rem] font-black uppercase tracking-wide text-vx-accent-ink">{t("app.publish.plan.save")}</span>}
             </div>
+            <p className="mt-2 text-sm font-bold">{t('app.paywall.publish.variant', { interval: interval(plan.billing_interval) })}</p>
+            <p className="mt-1 text-xs text-vx-fg-muted">{t('app.paywall.publish.noCredits')}</p>
             <p className="mt-4 text-[44px] font-black leading-none">{money.format(plan.price_usd_cents / 100)}<span className="text-base font-normal text-vx-fg-muted"> / {interval(plan.billing_interval)}</span></p>
             {best && <p className="mt-2 text-xs text-vx-fg-muted">{t('app.publish.plan.equivalent', { price: money.format(plan.price_usd_cents / 1200) })}</p>}
             <button type="button" aria-pressed={on} className={`${button} mt-5 w-full py-3 ${on ? 'border-vx-accent bg-vx-accent text-vx-accent-ink' : 'hover:border-vx-accent'}`} onClick={() => { setSelectedPlanId(plan.id); setAgreed(false); }}>
