@@ -29,7 +29,7 @@ test('first run asks role, goal and destination, then offers an account or a gue
     await expect(screen.getByRole('button', label)).toBeAttached();
   }
   await app.screenshot('onboarding-destination-colour-grid');
-  const recap = screen.getByText('Veyrnox is ready for you.');
+  const recap = screen.getByText('Veyrnox.ai is ready for you.');
   await tapUntil(screen.getByRole('button', 'YouTube'), recap);
   await expect(recap).toBeVisible({ timeout: 15_000 });
   await app.screenshot('onboarding-personalised-recap');
