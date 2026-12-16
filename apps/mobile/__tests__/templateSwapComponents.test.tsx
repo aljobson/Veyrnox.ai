@@ -28,6 +28,18 @@ test('empty, ready, busy, blocked, offline and signed-out controls are honest', 
         mockOwner = null; mockAttempts = []; await render(); expect(button('signin')).toBeDefined(); expect(button('generate').props.disabled).toBe(true);
     } finally { await act(async () => root.unmount()); }
 });
+test('UAT-FIX-P1-01: Generate enables when server swap offer omits name (unlisted kling-o1-reference)', async () => {
+    const root = createRoot();
+    const unlistedOffer = { id: 'marble-hallway-pose', model: 'kling-o1-reference' as const, credits: 203, durationSeconds: 5 as const, images: 2 as const, role: 'main subject' };
+    mockAttempts = [{ ...ready, templateId: 'marble-hallway-pose' }];
+    try {
+        await act(async () => root.render(<SwapComposer offer={unlistedOffer} />));
+        const gen = root.container.queryAll(n => n.props.label === 'presets.swap.generate')[0];
+        expect(gen.props.disabled).toBe(false);
+        await act(async () => gen.props.onPress());
+        expect(mockActions.submit).toHaveBeenCalledWith('marble-hallway-pose', expect.objectContaining({ id: 'marble-hallway-pose', name: 'Kling O1 · Reference' }));
+    } finally { await act(async () => root.unmount()); }
+});
 test.each(['unknown', 'unresolved', 'refund_pending', 'refunded', 'not_charged', 'queued', 'running', 'succeeded'])('money state %s renders outside composer gate', async state => {
     const root = createRoot(); mockAttempts = [{ ...ready, state, body: { max_charge_credits: 47 } }];
     try {

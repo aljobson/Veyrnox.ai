@@ -12,6 +12,8 @@ export const videoSheets = themedStyles(p => ({
     tight: { gap: ds.space.xs },
     inset: { gap: ds.space.sm, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.lg, padding: ds.space.md },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
+    mediaRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md },
+    mediaCopy: { flex: 1, gap: ds.space.xs },
     switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.md, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.md, padding: ds.space.md },
     line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: ds.space.md, rowGap: ds.space.xs, paddingVertical: ds.space.sm },
     ruled: { borderTopWidth: 1, borderTopColor: p.borderSubtle },

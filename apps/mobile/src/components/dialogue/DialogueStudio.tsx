@@ -12,8 +12,8 @@ import { fetchCatalog, estimateCredits, type CatalogModel } from '../../lib/medi
 import { useBalance } from '../../lib/useBalance';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { plural, t } from '../../lib/i18n';
-import { addDialogueTurn, removeDialogueTurn, emptyDialogueTurns, normalizeDialogueTurns, buildDialogueRequest, dialogueModel, validateDialogue } from '../../lib/speech/dialogue';
-import { compileDialogueTurns, estimatedDialogueSeconds, MAX_DIALOGUE_CHARS, MAX_DIALOGUE_TURNS, moveDialogueTurn,
+import { activeDialogueModel, addDialogueTurn, removeDialogueTurn, emptyDialogueTurns, normalizeDialogueTurns, buildDialogueFallbackRequest, buildDialogueRequest, dialogueCharLimit, validateDialogue, validateDialogueFallback } from '../../lib/speech/dialogue';
+import { compileDialogueTurns, estimatedDialogueSeconds, MAX_DIALOGUE_TURNS, moveDialogueTurn,
     validateDialogueTurns } from '../../lib/speech/dialogueShared';
 import { useDialogueEditor } from './useDialogueEditor';
 import { TurnCard } from './TurnCard';
@@ -35,12 +35,14 @@ export function DialogueStudio({ reopen }: { reopen?: string | string[] }) {
     }, []);
     useAnnouncement(error ?? (busy ? t('dialogue.submitting') : result ? t('dialogue.accepted') : null));
     const clean = normalizeDialogueTurns(turns), disabled = busy || restored.loading;
-    const model = dialogueModel(catalog ?? []);
-    if (!model) return <ModelUnavailable title={t('dialogue.title')} fromTemplate={false}
+    const resolved = activeDialogueModel(catalog ?? []);
+    if (!resolved) return <ModelUnavailable title={t('dialogue.title')} fromTemplate={false}
         recovery={{ label: t('dialogue.back'), onPress: () => router.canGoBack() ? router.back() : router.replace('/audio') }}
         error={catalogError ?? (catalog ? t('form.modelGone') : null)} />;
-    const validation = validateDialogue(turns, assignments);
-    const unpriced = validation ? null : buildDialogueRequest(turns, assignments, model);
+    const { model, fallback } = resolved;
+    const maxChars = dialogueCharLimit(model, fallback);
+    const validation = fallback ? validateDialogueFallback(turns, maxChars) : validateDialogue(turns, assignments);
+    const unpriced = validation ? null : fallback ? buildDialogueFallbackRequest(turns, model) : buildDialogueRequest(turns, assignments, model);
     const unit = priceFor(unpriced, 1) ?? estimateCredits(model, null);
     const request = unpriced ? { ...unpriced, confirmedCredits: unit } : null;
     const quote = request ? pending.current.snapshot(request, 1, unit, 0) : { total: unit, payable: unit, ceilings: [unit] };
@@ -49,21 +51,22 @@ export function DialogueStudio({ reopen }: { reopen?: string | string[] }) {
         <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <SpeechLabel icon="chatsCircle" label={t('dialogue.title')} />
             <Text tone="secondary">{t('dialogue.intro')}</Text>
+            {fallback ? <Text testID="dialogue-fallback-notice" tone="secondary" accessibilityLiveRegion="polite">{t('libraryCreate.runsOn', { model: model.name })}</Text> : null}
             {restored.unavailable && <Text accessibilityLiveRegion="polite">{t('dialogue.restoreUnavailable')}</Text>}
             {result ? <><Text accessibilityLiveRegion="polite">{t('dialogue.accepted')}</Text>
                 <CreateResult api={api} batch={result} catalog={catalog ?? []} onTerminal={settled} />
                 <Button label={t('dialogue.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
                 {turns.map((turn, index) => <TurnCard key={index} turn={turn} index={index} count={turns.length} disabled={disabled}
-                    voice={assignments.find(item => item.speaker.toLowerCase() === turn.speaker.trim().toLowerCase())?.voice ?? t('dialogue.noVoice')}
+                    voice={fallback ? model.name : (assignments.find(item => item.speaker.toLowerCase() === turn.speaker.trim().toLowerCase())?.voice ?? t('dialogue.noVoice'))}
                     onChange={next => editTurn(index, next)}
                     onMove={direction => editTurns(moveDialogueTurn(turns, index, direction))} onRemove={() => editTurns(removeDialogueTurn(turns, index))} />)}
                 <Button icon="plus" variant="secondary" label={t('dialogue.add')} disabled={disabled || turns.length >= MAX_DIALOGUE_TURNS} onPress={() => editTurns(addDialogueTurn(turns))} />
                 <Button variant="secondary" label={t('dialogue.clear')} disabled={disabled} onPress={() => editTurns(emptyDialogueTurns())} />
-                <Text>{plural('dialogue.characters', compileDialogueTurns(clean).length, { max: MAX_DIALOGUE_CHARS })}</Text>
+                <Text>{plural('dialogue.characters', compileDialogueTurns(clean).length, { max: maxChars })}</Text>
                 <Text>{plural('dialogue.seconds', estimatedDialogueSeconds(clean))}</Text>
                 <Text>{plural('dialogue.speakers', validateDialogueTurns(clean).speakers.length)}</Text>
-                <CastMap assignments={assignments} disabled={disabled} onChange={chooseVoice}
-                    onReset={resetCast} />
+                {!fallback ? <CastMap assignments={assignments} disabled={disabled} onChange={chooseVoice}
+                    onReset={resetCast} /> : null}
                 {validation && (validation !== 'dialogue.wordsRequired' || turnEdited) && <Text tone="danger" accessibilityLiveRegion="polite">{t(validation)}</Text>}
                 {error && <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
                 <DialoguePricePanel price={quote.total} payable={quote.payable} balance={balance} busy={busy} disabled={!!validation || restored.loading}

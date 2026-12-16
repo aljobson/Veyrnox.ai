@@ -17,6 +17,7 @@ import { fetchCatalog, type CatalogModel } from '../lib/media';
 import { checkPicked, kindOfMime, pickedProblem, slotsFor, type PickedFile, type SlotKind, type SlotName } from '../lib/sources';
 import { pickedImageFile } from '../lib/pickedImage';
 import { isConsentDeclined, uploadMessage, uploadSource } from '../lib/uploads';
+import { rememberUploadPreview } from './SourcePicker';
 import { ds } from '../theme';
 
 type Source = 'photos' | 'files' | 'library';
@@ -187,6 +188,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
                 setProgress(t('attachFromDevice.uploadingof', { value1: ++done, value2: picked.length }));
                 const key = await uploadSource(api, item.file, item.contentType, () => {}, abort.signal);
                 if (!valid()) return;
+                if (item.kind === 'image' && typeof rememberUploadPreview === 'function') rememberUploadPreview(key, item.file.uri);
                 merged.push({ origin: 'upload', slot, key });
             }
         }
@@ -218,6 +220,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
                     <Text variant="body" accessibilityLiveRegion="polite">{t('attachFromDevice.modelTakesNoFiles', { value1: current.name, value2: offer.model.name })}</Text>
                     {offer.model.id === 'seedance-2.0-reference' ? <Text variant="footnote" tone="tertiary">{t('app.create.referenceLikenessNotice')}</Text> : null}
                     <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
+                    <Button variant="tertiary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => setOffer(null)} label={t('cinema.creatorWorkspace.cancel')} />
                 </View>
             ) : null}
             {error ? <Text variant="body" tone="danger" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}

@@ -31,7 +31,7 @@ export default {
     "speech.generate.other": "Generate · {count} credits",
     "speech.submitting": "Submitting…",
     "speech.accepted": "Your audio is in progress. It also appears in Library.",
-    "speech.adjust": "Adjust and make another",
+    "speech.adjust": "Adjust and create another",
     "speech.counter": "{count}/{max} characters",
     "speech.gender.all": "All voices",
     "speech.gender.female": "Female",

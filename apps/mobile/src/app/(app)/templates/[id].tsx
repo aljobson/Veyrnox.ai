@@ -1,4 +1,5 @@
 import { SwapComposer } from '../../../components/templates/SwapComposer';
+import { swapOfferName } from '../../../../../../app/veyrnox/_lib/templateSwapOffer.js';
 import { SwapTemplatePreview } from '../../../components/templates/SwapTemplatePreview';
 import { SwapAttemptStatus } from '../../../components/templates/SwapAttemptStatus';
 import { useSwapAvailability } from '../../../lib/templateSwap/availability';
@@ -127,13 +128,11 @@ export default function TemplatePage() {
         revealResult.current = false;
         requestAnimationFrame(() => revealNode(resultTarget.current));
     }, [generation.run, generation.error]);
-    return <KeyboardScreen><KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
+    const body = <KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
         <Stack.Screen options={{ title: t('presets.templates') }} />
         {TEMPLATE_SWAP_RUNTIME && !swapOffer && <SwapAttemptStatus templateId={id} />}
         {swapOffer ? <>
-            {preset && <Text variant="title1" accessibilityRole="header">{preset.title}</Text>}
-            <SwapTemplatePreview id={id} title={preset?.title} />
-            <SwapComposer offer={{ ...swapOffer, name: catalog?.find(m => m.id === swapOffer.model)?.name }} revealAttempt={revealAttempt} onReveal={revealNode} />
+            <SwapComposer offer={{ ...swapOffer, name: swapOfferName(swapOffer.model, catalog, swapOffer.name) }} revealAttempt={revealAttempt} onReveal={revealNode} />
             {TEMPLATE_SWAP_RUNTIME && <SwapAttemptStatus templateId={id} revealAttempt={revealAttempt} onReveal={revealNode} />}
         </> : loading ? <LoadingSkeleton label={t('common.loading')} variant="detail" /> : failed ? <><Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={() => setAttempt(n => n + 1)} /></> : !preset ? <><Text>{t('presets.thattemplateisnotavailablerightnow')}</Text><Button label={t('presets.templates')} onPress={() => router.push('/create/presets')} /></> : <>
             <View style={styles.row}><Text variant="caption">{themeTitle(preset.category)}</Text>{preset.isNew ? <Text variant="caption">{t('explore.new')}</Text> : null}</View>
@@ -189,6 +188,13 @@ export default function TemplatePage() {
                 <Button label={t('libraryCreate.useTemplate')} disabled={tooLong || !prompt.trim()} onPress={() => router.push(presetHref(preset, { ...choices, modelId: model?.id, prompt }, catalog))} />
             </> : <Text>{t('presets.notavailablerightnow')}</Text>}
         </>}
-    </KeyboardFormScrollView></KeyboardScreen>;
+    </KeyboardFormScrollView>;
+    return <KeyboardScreen>{swapOffer ? <>
+        <View testID="swap-pinned-preview" style={styles.pinnedPreview}>
+            {preset && <Text variant="title2" accessibilityRole="header" numberOfLines={1}>{preset.title}</Text>}
+            <SwapTemplatePreview id={id} title={preset?.title} previewUrl={preset?.previewUrl} pinned />
+        </View>
+        {body}
+    </> : body}</KeyboardScreen>;
 }
-const sheets = themedStyles(p => ({ screen: { padding: 20, paddingBottom: 80, gap: 12, backgroundColor: p.bg }, row: { flexDirection: 'row', gap: 8 }, promptBox: { maxHeight: 180 }, choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }));
+const sheets = themedStyles(p => ({ screen: { padding: 20, paddingBottom: 80, gap: 12, backgroundColor: p.bg }, pinnedPreview: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 8, backgroundColor: p.bg, borderBottomWidth: 1, borderBottomColor: p.borderSubtle }, row: { flexDirection: 'row', gap: 8 }, promptBox: { maxHeight: 180 }, choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }));

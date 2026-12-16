@@ -45,11 +45,11 @@ test.each([[false, true], [true, false]])('another choice moves the row: reduced
 });
 test('the sentences keep their own capitals, and only Image and Video get one', async () => {
     await show('image');
-    expect(words()).toEqual(['Image', 'Video', 'Make an AI Music Video', 'Make a Song']); expect(names()).toEqual(words());
+    expect(words()).toEqual(['Image', 'Video', 'Create an AI Music Video', 'Create a Song']); expect(names()).toEqual(words());
     for (const node of tabs().flatMap(tab => tab.queryAll(() => true))) expect(RN.StyleSheet.flatten(node.props.style)?.textTransform).toBeUndefined();
 });
-test.each([['de', 'Bild', 'KI-Musikvideo erstellen'], ['fr', 'Image', 'Créer un clip musical IA'], ['ru', 'Изображение', 'Создать музыкальное ИИ-видео'], ['ar', 'صورة', 'إنشاء فيديو موسيقي بالذكاء الاصطناعي']] as const)('in %s too', (locale, image, musicVideo) => {
+test.each([['de', 'Bild', 'Ein KI-Musikvideo erstellen'], ['fr', 'Image', 'Créer un clip musical avec l’IA'], ['ru', 'Изображение', 'Создать музыкальное ИИ-видео'], ['ar', 'صورة', 'إنشاء فيديو موسيقي بالذكاء الاصطناعي']] as const)('in %s too', (locale, image, musicVideo) => {
     chooseLocale(locale);
     expect(createTypeLabel('image')).toBe(image); expect(createTypeLabel('musicVideo')).toBe(musicVideo);
-    expect(ORDER.map(createTypeLabel).slice(2)).toEqual([t('app.create.workflow.musicVideo.label'), t('app.create.workflow.song.label')]);
+    expect(ORDER.map(createTypeLabel).slice(2)).toEqual([t('create.goal.musicVideo'), t('create.goal.song')]);
 });

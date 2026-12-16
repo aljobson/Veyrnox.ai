@@ -114,10 +114,10 @@ export function ChatComposerDeck(props: Props) {
                 <View style={styles.actionRow}>
                     <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
                         <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
-                            disabled={props.sending} containerStyle={styles.plus} onPress={() => { Keyboard.dismiss(); waiting.current = null; setSheet(true); }} />
-                        <Chip label={`${t('agentStudios.mode')} · ${t(props.agentMode === 'confirm' ? 'agentStudios.confirm' : 'agentStudios.auto')}`} trailingIcon="caretDown" selected
+                            disabled={props.sending} containerStyle={styles.plus} style={styles.iconButton} onPress={() => { Keyboard.dismiss(); waiting.current = null; setSheet(true); }} />
+                        <Chip compact label={`${t('agentStudios.mode')} · ${t(props.agentMode === 'confirm' ? 'agentStudios.confirm' : 'agentStudios.auto')}`} trailingIcon="caretDown" selected
                             disabled={props.sending} onPress={props.onAgentMode} />
-                        <Chip label={props.skillName ?? t('agentStudios.skill')} disabled={props.sending} onPress={props.onSkills} />
+                        <Chip testID="chat-composer-skill-chip" compact label={props.skillName ?? t('agentStudios.skill')} disabled={props.sending} onPress={props.onSkills} />
                         <Pressable accessibilityRole="button" accessibilityLabel={t('agentStudios.addSubject')}
                             disabled={props.sending || props.imageExtra === null || props.images.length >= props.maxImages}
                             style={({ pressed }) => [styles.subject, pressed && styles.subjectPressed, (props.sending || props.imageExtra === null || props.images.length >= props.maxImages) && styles.disabled]}
@@ -132,7 +132,7 @@ export function ChatComposerDeck(props: Props) {
                     ) : (
                         <View style={styles.sendGroup}>
                             <Text variant="footnote" style={styles.sendPrice}>{props.free ? t('chatDepth.free') : plural('chat.sendPriceShort', props.price)}</Text>
-                            <Button variant="primary" size="md" icon="arrowUp" iconOnly label={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} accessibilityRole="button" containerStyle={styles.sendAction}
+                            <Button variant="primary" size="md" icon="arrowUp" iconOnly label={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} accessibilityRole="button" containerStyle={styles.sendAction} style={styles.iconButton}
                                 accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend} onPress={props.onSend} />
                         </View>
                     )}
@@ -169,21 +169,22 @@ const sheets = themedStyles((p) => ({
     setupRow: { minHeight: 48, gap: 6, alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: p.borderSubtle },
     field: { paddingHorizontal: ds.space.sm, paddingTop: ds.space.sm },
     input: { fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_LINE_HEIGHT, minHeight: COMPOSER_MIN_HEIGHT, alignSelf: 'stretch' },
-    actionRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.sm },
+    actionRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, paddingHorizontal: ds.space.xs, paddingVertical: ds.space.sm },
     controlScroll: { flex: 1 },
-    controlScrollContent: { alignItems: 'center', gap: ds.space.sm, paddingEnd: ds.space.xs },
-    plus: { minWidth: 44, minHeight: 44 },
+    controlScrollContent: { alignItems: 'center', gap: ds.space.xs, paddingEnd: ds.space.xs },
+    plus: { width: 44, minWidth: 44, minHeight: 44 },
+    iconButton: { width: 44, minWidth: 44, paddingHorizontal: 0 },
     subject: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg },
     subjectPressed: { borderColor: p.accent },
     subjectText: { color: p.accent },
     disabled: { opacity: 0.4 },
-    sendGroup: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
+    sendGroup: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs },
     sendPrice: { color: p.warning, fontVariant: ['tabular-nums'] },
     backdrop: { flex: 1, backgroundColor: p.scrim },
     sheet: { backgroundColor: p.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: 16, gap: 12 },
     types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     action: { minHeight: 44, maxWidth: 150 },
-    sendAction: { minWidth: 44, minHeight: 44, maxWidth: 52 },
+    sendAction: { width: 44, minWidth: 44, minHeight: 44 },
     counter: { textAlign: 'right', paddingHorizontal: ds.space.md, paddingTop: ds.space.xs },
     policy: { paddingHorizontal: 5, paddingTop: 5 },
 }));

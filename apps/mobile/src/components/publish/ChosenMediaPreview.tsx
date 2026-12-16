@@ -14,6 +14,23 @@ import { ds } from '../../theme';
 import { InlineMedia } from '../InlineMedia';
 import { Card, Icon, Text, themedStyles, useThemedStyles } from '../ui';
 
+// Throttle simultaneous signed-asset fetches across the 24-tile Publish grid so bursts never starve or drop tiles.
+let assetActive = 0;
+const assetQueue: (() => void)[] = [];
+function runAssetSlot<T>(task: () => Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+        const start = () => {
+            assetActive++;
+            Promise.resolve().then(task).then(resolve, reject).finally(() => {
+                assetActive--;
+                assetQueue.shift()?.();
+            });
+        };
+        if (assetActive < 4) start();
+        else assetQueue.push(start);
+    });
+}
+
 // Signed links live only in this mounted component; scope changes invalidate pending reads too.
 export function useMediaAsset(api: ApiClient, jobId?: string) {
     const currentApi = useRef(api); currentApi.current = api;
@@ -24,7 +41,13 @@ export function useMediaAsset(api: ApiClient, jobId?: string) {
             const version = ++generation, scope = publishScope();
             setAsset(null);
             if (!jobId) return;
-            Promise.resolve().then(() => mediaApi(api).getAsset(jobId)).then(result => {
+            void runAssetSlot(async () => {
+                try { return await mediaApi(api).getAsset(jobId); }
+                catch {
+                    if (!live || version !== generation || scope !== publishScope() || api !== currentApi.current) throw new Error('stale');
+                    return await mediaApi(api).getAsset(jobId);
+                }
+            }).then(result => {
                 if (live && version === generation && scope === publishScope() && api === currentApi.current) setAsset({ api, id: jobId, scope, url: result.url });
             }).catch(() => {});
         };

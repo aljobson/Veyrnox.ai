@@ -582,12 +582,6 @@
     "ratio": 1.93
   },
   {
-    "id": "chat.make.button",
-    "english": "Make",
-    "translation": "Создать",
-    "ratio": 1.75
-  },
-  {
     "id": "chat.make.kind.image",
     "english": "Image",
     "translation": "Изображения",
@@ -598,12 +592,6 @@
     "english": "Length",
     "translation": "Длительность",
     "ratio": 2
-  },
-  {
-    "id": "chat.make.open",
-    "english": "Make",
-    "translation": "Создать",
-    "ratio": 1.75
   },
   {
     "id": "chat.name",
@@ -922,12 +910,6 @@
     "english": "Edit music",
     "translation": "Редактировать музыку",
     "ratio": 2
-  },
-  {
-    "id": "create.firstRun.journey.make",
-    "english": "Make",
-    "translation": "Создать",
-    "ratio": 1.75
   },
   {
     "id": "create.firstRun.journey.edit",
@@ -2896,12 +2878,6 @@
     "english": "Mostly tidy",
     "translation": "В основном аккуратно",
     "ratio": 1.82
-  },
-  {
-    "id": "vibe.goal.meme",
-    "english": "Make a social ad",
-    "translation": "Создать рекламу для соцсетей",
-    "ratio": 1.75
   },
   {
     "id": "vibe.look.doc_grit",
@@ -5344,6 +5320,12 @@
     "english": "Stop",
     "translation": "Остановить",
     "ratio": 2.5
+  },
+  {
+    "id": "bestCut.tipLabel",
+    "english": "Tip",
+    "translation": "Совет",
+    "ratio": 1.67
   },
   {
     "id": "musicAlbums.addTrack",

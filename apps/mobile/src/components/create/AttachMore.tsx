@@ -24,7 +24,7 @@ export function AttachMore({ hasSlots, ...attach }: Props) {
 
 // States the limits up front: files per creation, and what an account can hold unused.
 export function UploadLimitNote({ model }: { readonly model: CatalogModel }) {
-    // The server takes at most 3 references of one kind (lib/generationSources.js), whatever the model's slots declare.
-    const count = Object.values(attachCapacity(model)).reduce((sum, n) => sum + Math.min(n, 3), 0);
+    // attachCapacity already bounds each media kind by kindCap (matching lib/generationSources.js and SourcePicker).
+    const count = Object.values(attachCapacity(model)).reduce((sum, n) => sum + n, 0);
     return <Text variant="caption" tone="tertiary">{plural('create.workspace.referencesLimit', count)}. {t('uploads.holdLimit', { max: MAX_UNUSED_UPLOADS })}</Text>;
 }

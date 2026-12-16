@@ -2,7 +2,7 @@ import { sameRetainedCaptions } from '../../lib/bestCutCaptions';
 import { OpeningComparison } from './OpeningComparison';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, Switch } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, Switch } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -39,11 +39,21 @@ import type { BestCutSettings as Settings } from '../../lib/bestCutSettings';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { PlaybackPreview } from './EditorPlayback';
+import { BestCutProgressCard } from './BestCutProgressCard';
 import { createFrameStore } from './editorFrameStore';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 type Result = { timeline: Timeline; before: Timeline; plan: BestCutPlan | null; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number };
 type Props = { canvasAspect?: Timeline['aspect']; api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
 type LocalVideo = { uri: string; size?: number | null; durationSeconds?: number | null; mimeType?: string | null; name?: string | null; width?: number | null; height?: number | null };
+export function bestCutVideoMime(asset: Pick<LocalVideo, 'mimeType' | 'name' | 'uri'>): 'video/mp4' | 'video/quicktime' | null {
+    const raw = String(asset.mimeType || '').split(';')[0].trim().toLowerCase();
+    if (raw === 'video/quicktime' || raw === 'video/x-quicktime' || raw === 'public.movie' || raw === 'com.apple.quicktime-movie') return 'video/quicktime';
+    if (raw === 'video/mp4' || raw === 'video/x-m4v' || raw === 'video/m4v' || raw === 'public.mpeg-4') return 'video/mp4';
+    if (!raw || raw === 'application/octet-stream') {
+        return /\.mov(?:\?|$)/i.test(asset.name || asset.uri) ? 'video/quicktime' : 'video/mp4';
+    }
+    return null;
+}
 const messageParameters = (parameters: Readonly<Record<string, unknown>>): Record<string, string | number> => {
     const values: Record<string, string | number> = {};
     for (const [key, value] of Object.entries(parameters)) if (typeof value === 'string' || typeof value === 'number') values[key] = value;
@@ -120,15 +130,30 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             const duration = asset.durationSeconds || await probeDuration(asset.uri);
             if (!duration || duration < .5 || duration > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
             const id = `l-${randomUUID()}`;
-            const type = asset.mimeType || (/\.mov(?:\?|$)/i.test(asset.name || asset.uri) ? 'video/quicktime' : 'video/mp4');
-            if (!['video/mp4', 'video/quicktime'].includes(type)) throw new ApiError(400, 'source_unreadable');
+            const type = bestCutVideoMime(asset);
+            if (!type) throw new ApiError(400, 'source_unreadable');
             // Copy only: never call preparePicked(), which automatically creates a project backup.
             const file = await editorDeviceMedia.copy(projectId, id, asset.uri, type, duration);
             if (!live()) return;
             if (!file) throw new ApiError(400, 'source_unreadable');
-            if (file.size > 100 * 1024 * 1024) throw new ApiError(400, 'source_too_large', { size_mb: Math.round(file.size / 104857.6) / 10, max_mb: 100 });
-            const media = { id, kind: 'video' as const, name: (asset.name || t('bestCut.camera')).slice(0, 60), frames: Math.floor(duration * 30), hasAudio: true, width: Math.max(0, Math.min(16384, Math.round(asset.width || 0))), height: Math.max(0, Math.min(16384, Math.round(asset.height || 0))) };
-            if (validateAgentTimeline(bestCutBefore([...next.map(c => c.media), media]))) throw new ApiError(400, 'source_unsupported');
+            if (file.size > 100 * 1024 * 1024) {
+                void editorDeviceMedia.remove?.(projectId, id);
+                throw new ApiError(400, 'source_too_large', { size_mb: Math.round(file.size / 104857.6) / 10, max_mb: 100 });
+            }
+            const cleanName = String(asset.name || t('bestCut.camera')).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) || t('bestCut.camera');
+            const media = {
+                id,
+                kind: 'video' as const,
+                name: cleanName,
+                frames: Math.max(1, Math.min(18000, Math.floor(duration * 30))),
+                hasAudio: true,
+                width: Math.max(0, Math.min(16384, Math.round(Number(asset.width) || 0))),
+                height: Math.max(0, Math.min(16384, Math.round(Number(asset.height) || 0))),
+            };
+            if (validateAgentTimeline(bestCutBefore([...next.map(c => c.media), media]))) {
+                void editorDeviceMedia.remove?.(projectId, id);
+                throw new ApiError(400, 'source_unsupported');
+            }
             next.push({ media, duration, file });
         }
         if (live()) editClips(next);
@@ -366,10 +391,19 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             <Button variant="tertiary" accessibilityRole="link" label={AI_CONSENT_TEXT.privacyLabel} onPress={() => setReadingPrivacy(true)} />
             <Button label={AI_CONSENT_TEXT.agree} onPress={() => answerAppConsent(true)} />
             <Button variant="secondary" label={AI_CONSENT_TEXT.decline} onPress={() => answerAppConsent(false)} /></View> : null}
-        {busy && !appConsentOpen ? <View style={styles.progressCard}><View style={styles.progressRing}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.progressPercent}>{Math.round(progress.fraction * 100)}%</Text></View><Text variant="title3">{t('editorParity.creatingBestCut')}</Text><Text accessibilityLiveRegion="polite" tone="secondary">{t(`bestCut.${progress.phase}`, { n: progress.index + 1, percent: Math.round(progress.fraction * 100) })}</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.max(8, Math.round(progress.fraction * 100))}%` }]} /></View>
-            <Button variant="secondary" label={t(notifyWhenReady ? 'editorParity.notificationEnabled' : 'editorParity.knowWhenReady')} disabled={notifyWhenReady} onPress={() => void enableReadyNotification()} />
-            <Button variant="tertiary" label={t('editorParity.pauseAddNotes')} onPress={() => { abort.current.abort(); setNotesOpen(true); }} />
-            <Button variant="tertiary" label={t('bestCut.cancel')} onPress={() => abort.current.abort()} /></View> : null}
+        {busy && !appConsentOpen ? (
+            <BestCutProgressCard
+                progress={progress}
+                timeline={timeline?.video.length ? timeline : clips.length ? before() : undefined}
+                api={api}
+                frameStore={previewStore}
+                localMediaUris={{ ...localMediaUris, ...uris() }}
+                notifyWhenReady={notifyWhenReady}
+                onEnableNotifications={() => void enableReadyNotification()}
+                onPauseAddNotes={() => { abort.current.abort(); setNotesOpen(true); }}
+                onCancel={() => abort.current.abort()}
+            />
+        ) : null}
         {!busy && interrupted === 'cancelled' ? <View style={styles.interruptedCard}><Text variant="bodyStrong">{t('editorParity.aiEditPaused')}</Text><Text variant="caption" tone="secondary">{t('editorParity.aiEditPausedDescription')}</Text><Button label={t('editorParity.restartAiEdit')} onPress={() => void run()} /><Button variant="secondary" label={t('editorParity.addNotes')} onPress={() => setNotesOpen(true)} /><Button variant="tertiary" label={t('editorParity.discardAttempt')} onPress={() => { setInterrupted(null); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); setMessage(''); }} /></View> : null}
         {notificationMessage ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{notificationMessage}</Text> : null}
         {progress.refunded > 0 ? <Text>{progress.refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: progress.refunded })}</Text> : null}
@@ -426,12 +460,7 @@ const styles = StyleSheet.create({
     optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     appConsentCard: { gap: 12, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
     consentCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
-    progressCard: { alignItems: 'center', gap: 12, padding: 22, borderRadius: 22, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
-    progressRing: { width: 88, height: 88, alignItems: 'center', justifyContent: 'center', borderRadius: 44, borderWidth: 7, borderColor: colors.accentSoft },
-    progressPercent: { position: 'absolute', color: colors.text, fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] },
     interruptedCard: { gap: 10, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    progressTrack: { width: '100%', height: 7, overflow: 'hidden', borderRadius: 999, backgroundColor: colors.background },
-    progressFill: { height: '100%', borderRadius: 999, backgroundColor: colors.accent },
     createButton: { minHeight: 62, borderRadius: 31 },
     disabled: { opacity: 0.4 },
     pressed: { opacity: 0.7 },

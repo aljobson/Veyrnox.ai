@@ -31,8 +31,11 @@ test('mobile Create exposes exactly four native outcomes', () => {
   const tabs = read('../apps/mobile/src/components/create/CreateTypeTabs.tsx');
   const source = screen + read('../apps/mobile/src/components/create/CreateMoreWays.tsx');
   assert.deepEqual([...tabs.matchAll(/\{ type: '(\w+)'/g)].map(match => match[1]), ['image', 'video', 'musicVideo', 'song']);
-  assert.match(tabs, /type: 'musicVideo'.*app\.create\.workflow\.musicVideo\.label/);
-  assert.match(tabs, /type: 'song'.*app\.create\.workflow\.song\.label/);
+  assert.match(tabs, /type: 'musicVideo'.*create\.goal\.musicVideo/);
+  assert.match(tabs, /type: 'song'.*create\.goal\.song/);
+  const mobileCreateEn = read('../apps/mobile/src/lib/i18n/messages/en/create.ts');
+  assert.match(mobileCreateEn, /'create\.goal\.musicVideo': 'Create an AI Music Video'/);
+  assert.match(mobileCreateEn, /'create\.goal\.song': 'Create a Song'/);
   assert.match(screen, /router\.push\(next === 'song' \? '\/music\/create' : '\/music\/videos\/new'\)/);
   assert.doesNotMatch(source, /router\.push\('\/instruments'\)/);
   assert.doesNotMatch(source, /router\.push\('\/music'\)/);

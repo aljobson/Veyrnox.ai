@@ -21,7 +21,7 @@ export function MusicAddTrackTray({ disabled, reason, busy = false, compact = fa
     const s = useThemedStyles(sheets);
     const hint = disabled ? reason : busy ? t('beat.track.deviceBusy') : undefined;
     const choices = <>
-        <TrackChoice testID="music-add-track-device" icon="arrowUp" title={t(busy ? 'beat.track.deviceBusy' : 'beat.track.device')} compact={compact} disabled={disabled || busy} hint={hint} onPress={onDevice} />
+        <TrackChoice testID="music-add-track-device" icon="arrowUp" title={t(busy ? 'beat.track.deviceBusy' : 'beat.track.device')} displayTitle={busy ? t('beat.track.deviceBusy') : t('beat.track.deviceShort')} compact={compact} disabled={disabled || busy} hint={hint} onPress={onDevice} />
         <TrackChoice testID="music-add-track-record" icon="microphone" title={t('beatTakes.addTrack')} compact={compact} disabled={disabled || busy} hint={hint} onPress={onRecord} />
         <TrackChoice controlRef={instrumentControlRef} testID="music-add-track-instrument" icon="pianoKeys" title={t('beatPiano.library.title')} compact={compact} disabled={disabled || busy} hint={hint} onPress={onInstrument} />
         {onSounds ? <TrackChoice testID="music-add-track-sounds" icon="waveSine" title={t('beatLabs.sounds')} compact={compact} disabled={disabled || busy} hint={hint} onPress={onSounds} /> : null}
@@ -35,14 +35,14 @@ export function MusicAddTrackTray({ disabled, reason, busy = false, compact = fa
     </ScrollView>;
 }
 
-function TrackChoice({ controlRef, testID, icon, title, compact, disabled, hint, onPress }: {
-    controlRef?: Ref<ComponentRef<typeof Pressable>>; testID: string; icon: MenuIcon; title: string; compact: boolean; disabled: boolean; hint?: string; onPress(): void;
+function TrackChoice({ controlRef, testID, icon, title, displayTitle, compact, disabled, hint, onPress }: {
+    controlRef?: Ref<ComponentRef<typeof Pressable>>; testID: string; icon: MenuIcon; title: string; displayTitle?: string; compact: boolean; disabled: boolean; hint?: string; onPress(): void;
 }) {
     const s = useThemedStyles(sheets);
     return <Button ref={controlRef} testID={testID} variant="tertiary" disabled={disabled} accessibilityHint={disabled ? hint : undefined}
         label={title} onPress={onPress} containerStyle={compact ? s.choiceHitCompact : s.choiceHit} style={[s.choice, compact && s.choiceCompact]}>
         {compact ? <Icon name={icon} size={24} /> : <View style={s.label}><Icon name={icon} size={24} />
-            <Text variant="footnote" numberOfLines={1} style={s.choiceLabel}>{title}</Text></View>}
+            <Text variant="footnote" numberOfLines={2} style={s.choiceLabel}>{displayTitle ?? title}</Text></View>}
     </Button>;
 }
 

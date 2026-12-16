@@ -23,6 +23,7 @@ import { rankPresets } from '../../../lib/creatorTaste';
 import { cheapestCredits, isLowBalance } from '../../../lib/lowBalance';
 import { useBalance } from '../../../lib/useBalance';
 import { fetchPresets, type Preset } from '../../../lib/presets';
+import { templateParams } from '../../../lib/templateHandoff';
 import { fetchImageTemplates, type ImageTemplate } from '../../../lib/imageTemplates';
 import { audioTemplateHref, fetchAudioTemplates, type AudioTemplate } from '../../../lib/audioTemplates';
 import { fetchCrunTemplateSummary } from '../../../lib/crunTemplateSummary';
@@ -172,10 +173,10 @@ export default function Explore() {
             router.push(audioTemplateHref({ category: p.category, modelId: p.modelId, name: p.title, prompt: p.prompt }));
             return;
         }
-        // Direct image templates have no template page, so they open Create with their prompt.
+        // Direct image templates have no template page, so they open Create with their prompt and template banner preview.
         if (!isDirectTemplate(p.id)) { router.push(templatePageHref(p)); return; }
         const href = promptHref(p.modelId, p.prompt);
-        router.push(p.modality.endsWith('-to-image') ? { ...href, params: { ...href.params, photoGuide: 'scene' } } : href);
+        router.push({ ...href, params: { ...href.params, ...templateParams(p), tmodel: p.modelId, ...(p.modality.endsWith('-to-image') ? { photoGuide: 'scene' } : {}) } });
     }
 
     const search = query.trim();

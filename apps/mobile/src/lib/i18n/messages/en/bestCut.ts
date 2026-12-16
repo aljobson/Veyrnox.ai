@@ -102,5 +102,15 @@ export default {
     "bestCut.language.ru": "Русский",
     "bestCut.language.ja": "日本語",
     "bestCut.language.de": "Deutsch",
-    "bestCut.language.ko": "한국어"
+    "bestCut.language.ko": "한국어",
+    "bestCut.stagePreparing": "Preparing your edit…",
+    "bestCut.stageCreating": "Creating your edit…",
+    "bestCut.stageFinishing": "Finishing your edit…",
+    "bestCut.elapsed": "{time} elapsed",
+    "bestCut.backgroundSafe": "You can leave Veyrnox.ai while your edit finishes.",
+    "bestCut.tipLabel": "Tip",
+    "bestCut.tip1": "Pause for a moment between takes. It helps AI Edit tell them apart.",
+    "bestCut.tip2": "Record somewhere quiet. Clear audio helps AI Edit catch every word.",
+    "bestCut.tip3": "Playing an instrument? Turn on Music Video to turn one performance into several videos.",
+    "bestCut.tip4": "Several videos to edit? Batch AI Edit works through them all at once."
 } as const;

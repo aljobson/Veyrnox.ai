@@ -147,6 +147,7 @@ export default {
     'beat.track.add': 'Add a track',
     'beat.track.library': 'Veyrnox.ai Library',
     'beat.track.device': 'Import audio from Files or this device',
+    'beat.track.deviceShort': 'Import audio',
     'beat.track.deviceBusy': 'Importing audio…',
     'beat.track.deviceAdded': '{name} imported at {position}.',
     'beat.track.deviceInvalid': 'That audio file could not be read. Choose an MP3, WAV, M4A or AAC file.',

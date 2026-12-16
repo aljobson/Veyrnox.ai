@@ -78,9 +78,13 @@ export function modelChoices(models: readonly CatalogModel[], current: CatalogMo
     const tool = DEFAULT_CREATE_EXCLUDED_IDS.has(current.id);
     const sameStart = (m: CatalogModel) => (needsUpload(current) ? needsUpload(m) : hasInput || !needsUpload(m));
     const family = kind === 'audio' ? audioFamily(current) : null;
-    const offered = new Set((kind === 'audio' || tool || kind === null
-        ? open.filter((m) => kindOf(m.modality) === kind && sameStart(m) && (family === null || audioFamily(m) === family) && (tool || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id)))
-        : listedForGoal(open, kind)).map((m) => m.id));
+    const toolPeers = open.filter((m) => kindOf(m.modality) === kind && sameStart(m) && (family === null || audioFamily(m) === family) && (tool || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id)));
+    // Utility/edit tools keep their siblings plus standard Create models of the same kind so a user is never trapped on a tool.
+    const offered = new Set((kind === 'audio' || kind === null
+        ? toolPeers
+        : tool
+            ? [...toolPeers, ...listedForGoal(open, kind)]
+            : listedForGoal(open, kind)).map((m) => m.id));
     return models.filter((m) => m.id === current.id || offered.has(m.id)).sort(byShortestRun);
 }
 

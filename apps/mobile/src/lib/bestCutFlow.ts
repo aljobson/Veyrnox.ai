@@ -12,7 +12,42 @@ export type BestCutClip = { media: Media; duration: number; file?: DeviceFile; s
 export type BestCutPhase = 'ready' | 'uploading' | 'preflight' | 'transcribing' | 'no-speech' | 'complete';
 export type BestCutPrice = { cached: boolean; credits: number; free?: boolean; paidCredits?: number };
 export const BEST_CUT_MAX_SECONDS = BEST_CUT_SOURCE_MAX_SECONDS;
+const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 2 * 1024 * 1024;
 export type BestCutProgress = { phase: BestCutPhase; index: number; fraction: number; refunded: number; prices?: BestCutPrice[] };
+
+/**
+ * Server upload sniffing allows `declared === 'video/mp4'` for both MP4 (`isom`/`mp42`)
+ * and QuickTime (`qt  `) containers, whereas `declared === 'video/quicktime'` rejects
+ * `.mov` files carrying MP4-family `ftyp` brands. Normalizing QuickTime/MP4 video uploads
+ * to `video/mp4` keeps real iPhone Camera Roll `.mov` clips accepted cleanly.
+ */
+export function speechUploadContentType(type: string | null | undefined): string {
+    const normalized = String(type || '').split(';')[0].trim().toLowerCase();
+    if (normalized === 'video/quicktime' || normalized === 'video/x-quicktime' || normalized === 'video/x-m4v' || normalized === 'video/m4v' || normalized === 'video/mp4') {
+        return 'video/mp4';
+    }
+    return normalized || 'video/mp4';
+}
+
+export function bestCutProgressFraction(clipCount: number, index: number, phase: BestCutPhase, subFraction = 0, pollStep = 0): number {
+    const count = Math.max(1, clipCount);
+    const clampedIndex = Math.max(0, Math.min(count - 1, index));
+    if (phase === 'ready') return 0;
+    if (phase === 'complete' || phase === 'no-speech') return 1;
+    if (phase === 'uploading') {
+        const sub = Number.isFinite(subFraction) ? Math.max(0, Math.min(1, subFraction)) : 0;
+        return 0.02 + ((clampedIndex + sub) / count) * 0.28;
+    }
+    if (phase === 'preflight') {
+        return 0.30 + ((clampedIndex + 0.12) / count) * 0.62;
+    }
+    // Transcribing advances across clips and poll ticks asymptotically without hitting 100% prematurely.
+    const slotStart = 0.36 + (clampedIndex / count) * 0.58;
+    const slotSpan = (0.58 / count) * 0.92;
+    const creep = pollStep <= 0 ? 0.08 : Math.min(0.92, 0.08 + (1 - Math.exp(-pollStep * 0.22)) * 0.84);
+    return Math.min(0.95, slotStart + slotSpan * creep);
+}
+
 export function bestCutPrice(quote: SpeechQuote, count: number, balance: number, prices?: BestCutPrice[]) {
     const total = prices ? prices.reduce((n, p) => n + p.credits, 0) : quote.credits * count;
     return { total, remaining: balance - total, maximum: !prices };
@@ -27,7 +62,12 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
         if (!clips.length || clips.length > 10 || clips.some(c => c.duration < .5 || c.duration > BEST_CUT_MAX_SECONDS)
             || clips.reduce((total, clip) => total + clip.duration, 0) > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
         live(signal); await aiConsent.ensure(SPEECH_PATH, 'POST', askConsent); live(signal);
-        const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[]) => report({ phase, index, fraction, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
+        let highest = 0;
+        const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[]) => {
+            const bounded = phase === 'ready' ? 0 : Math.max(highest, Math.max(0, Math.min(1, fraction)));
+            highest = phase === 'ready' ? 0 : bounded;
+            report({ phase, index, fraction: bounded, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
+        };
         const prices: BestCutPrice[] = [];
         const inputs: BestCutInput[] = [], silent: string[] = [];
         // Uploads are cheap and never billed, so they finish first: a failed upload can never come after a clip was charged.
@@ -39,8 +79,15 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 if (!clip.file) throw new ApiError(400, 'source_unsupported');
                 // The default gate never claims local speech recognition happened.
                 await bestCutSpeechGate().check(clip.file.file); live(signal);
-                notify('uploading', index);
-                const key = await uploadSource(api, { uri: clip.file.file, size: clip.file.size }, clip.file.type, f => notify('uploading', index, f), signal, putFromDisk);
+                notify('uploading', index, bestCutProgressFraction(clips.length, index, 'uploading', 0));
+                const key = await uploadSource(
+                    api,
+                    { uri: clip.file.file, size: clip.file.size },
+                    speechUploadContentType(clip.file.type),
+                    f => notify('uploading', index, bestCutProgressFraction(clips.length, index, 'uploading', f)),
+                    signal,
+                    putFromDisk,
+                );
                 live(signal); source = { type: 'upload', key };
             }
             sources.set(clip.media.id, source); identities.set(id, { source });
@@ -51,10 +98,15 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             live(signal);
             const identity = identities.get(id)!;
             let price: BestCutPrice | undefined;
+            let pollTicks = 0;
+            const reportTranscribing = () => {
+                pollTicks += 1;
+                notify('transcribing', index, bestCutProgressFraction(clips.length, index, 'transcribing', 0, pollTicks), prices);
+            };
             if (identity.key) {
                 try {
                     let recovered = await recoverSpeech(api, identity.key, account, signal);
-                    if (recovered.status === 'queued') recovered = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index, 0, prices));
+                    if (recovered.status === 'queued') recovered = await pollSpeech(api, identity.key, account, signal, reportTranscribing);
                     live(signal); identity.outcome = recovered;
                     // Shown price is what THIS tap still charges: an attempt already started was charged (and deducted from the live balance) earlier.
                     price = { cached: true, credits: 0 };
@@ -63,10 +115,22 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 }
             }
             if (!price) {
-                notify('preflight', index, 0, prices);
-                const response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
-                    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [identity.source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
-                }, { owner: account, timeoutMs: 90000 });
+                notify('preflight', index, bestCutProgressFraction(clips.length, index, 'preflight'), prices);
+                let response: { clips: BestCutPrice[] };
+                try {
+                    response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
+                        method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [identity.source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
+                    }, { owner: account, timeoutMs: 90000 });
+                } catch (error) {
+                    if (error instanceof ApiError && error.code === 'source_unsupported' && clip.file && clip.duration > 0
+                        && clip.file.size > clip.duration * SPEECH_SOURCE_MAX_BYTES_PER_SECOND) {
+                        throw new ApiError(400, 'source_bitrate_too_high', {
+                            size_mb: Math.round(clip.file.size / 104857.6) / 10,
+                            seconds: Math.round(clip.duration * 10) / 10,
+                        });
+                    }
+                    throw error;
+                }
                 live(signal);
                 if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
                 const quoted = response.clips[0];
@@ -84,7 +148,7 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             // false price change at billing boundaries (for example 60.1 seconds
             // reported by the device but 59.9 seconds measured by the server).
             identity.key ||= speechKeyFor(account, `best-cut:${clip.media.id}`, clip.duration, makeKey, language);
-            notify('transcribing', index, 0, prices);
+            notify('transcribing', index, bestCutProgressFraction(clips.length, index, 'transcribing', 0, 0), prices);
             let result = identity.outcome;
             try {
                 if (!result) {
@@ -94,10 +158,10 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                         if (!(error instanceof ApiError) || error.code !== 'outcome_pending') throw error;
                         // The paid POST may time out while the server is still admitting a large upload. Keep checking the
                         // same idempotency key, including the brief not-found window, instead of sending the user back to retry.
-                        result = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index, 0, prices), { retryMissing: true });
+                        result = await pollSpeech(api, identity.key, account, signal, reportTranscribing, { retryMissing: true });
                     }
                     identity.paid ??= result.credits ?? price.credits;
-                    if (result.status === 'queued') result = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index, 0, prices));
+                    if (result.status === 'queued') result = await pollSpeech(api, identity.key, account, signal, reportTranscribing);
                     live(signal); identity.outcome = result;
                 }
                 if (result.credits !== undefined) identity.paid = result.credits;

@@ -1,8 +1,12 @@
 import type { SubmitRequest } from '../generationSubmit';
 import { estimateCredits, isSupported, kindOf, type CatalogModel } from '../media';
+import { speechModel } from './model';
 import { DIALOGUE_MODEL_ID, MAX_DIALOGUE_CHARS, MAX_DIALOGUE_TURNS, MIN_DIALOGUE_SPEAKERS,
     MAX_DIALOGUE_SPEAKERS, compileDialogueTurns, validateDialogueTurns, dialogueCastInputs,
     parseDialogue, dialogueVoiceOrder, resolveDialogueCastAssignments, type DialogueTurn, type CastAssignment } from './dialogueShared';
+
+const QWEN_FALLBACK_CHAR_LIMIT = 600;
+const QWEN_FALLBACK_VOICE = 'Cherry';
 
 export const emptyDialogueTurns = (): DialogueTurn[] => [{ speaker: 'Ana', text: '' }, { speaker: 'Ben', text: '' }];
 export const normalizeDialogueTurns = (turns: readonly DialogueTurn[]): DialogueTurn[] =>
@@ -14,6 +18,43 @@ export const removeDialogueTurn = (turns: readonly DialogueTurn[], index: number
 export function dialogueModel(models: readonly CatalogModel[]): CatalogModel | null {
     return models.find(model => model.id === DIALOGUE_MODEL_ID && isSupported(model)
         && kindOf(model.modality) === 'audio' && Number.isFinite(model.credits) && model.credits >= 0) ?? null;
+}
+/** Returns the dedicated multi-speaker dialogue model when live, or an active speech model fallback so Dialogue Studio stays usable. */
+export function activeDialogueModel(models: readonly CatalogModel[]): { readonly model: CatalogModel; readonly fallback: boolean } | null {
+    const native = dialogueModel(models);
+    if (native) return { model: native, fallback: false };
+    const fallback = speechModel(models);
+    return fallback ? { model: fallback, fallback: true } : null;
+}
+export function dialogueCharLimit(model: CatalogModel, fallback: boolean): number {
+    if (!fallback) return MAX_DIALOGUE_CHARS;
+    const capMax = (model.capabilities?.inputs as Record<string, { max?: unknown } | undefined> | undefined)?.prompt?.max;
+    return typeof capMax === 'number' && capMax > 0 ? Math.min(MAX_DIALOGUE_CHARS, capMax) : QWEN_FALLBACK_CHAR_LIMIT;
+}
+export function validateDialogueFallback(turns: readonly DialogueTurn[], maxChars: number): string | null {
+    const clean = normalizeDialogueTurns(turns), checked = validateDialogueTurns(clean);
+    if (!checked.ok) {
+        if (clean.length < 2 || clean.length > MAX_DIALOGUE_TURNS) return 'dialogue.turnLimit';
+        if (clean.some(turn => !turn.text)) return 'dialogue.wordsRequired';
+        if (checked.speakers.length < MIN_DIALOGUE_SPEAKERS || checked.speakers.length > MAX_DIALOGUE_SPEAKERS) return 'dialogue.speakerLimit';
+        if (checked.characters > maxChars) return 'dialogue.tooLong';
+        return 'dialogue.invalid';
+    }
+    if (checked.characters > maxChars) return 'dialogue.tooLong';
+    return null;
+}
+export function buildDialogueFallbackRequest(turns: readonly DialogueTurn[], model: CatalogModel): SubmitRequest {
+    const maxChars = dialogueCharLimit(model, true);
+    const error = validateDialogueFallback(turns, maxChars);
+    if (error) throw new Error(error);
+    return {
+        modelId: model.id,
+        prompt: compileDialogueTurns(normalizeDialogueTurns(turns)),
+        extraInputs: model.id === 'qwen3-tts' ? { tts_voice: QWEN_FALLBACK_VOICE } : {},
+        durationSeconds: null,
+        confirmedCredits: estimateCredits(model, null),
+        analyticsKind: 'audio',
+    };
 }
 export function validateDialogue(turns: readonly DialogueTurn[], assignments: readonly CastAssignment[]): string | null {
     const clean = normalizeDialogueTurns(turns), checked = validateDialogueTurns(clean);

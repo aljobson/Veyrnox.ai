@@ -1,4 +1,4 @@
-import { HeaderCredits } from '../../../components/HeaderChips';
+import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow, ToggleChip } from '../../../components/create/OptionChip';
 import { MusicModeSwitch } from '../../../components/music/MusicModeSwitch';
@@ -255,7 +255,7 @@ export default function MusicCreate() {
         edit({ lyrics: lyricReview.lyrics }, false); setLyricReview(null); setLyricNotice(t('music.lyricAssistant.applied'));
     };
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
-        <Stack.Screen options={{ title: t('app.create.workflow.song.label'), headerRight: () => <HeaderCredits /> }} />
+        <Stack.Screen options={{ title: t('create.goal.song'), ...headerCreditsOptions() }} />
         {started ? null : <CreateTypeTabs value="song" onChange={openType} onStudio={() => router.push('/beats')} />}
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>

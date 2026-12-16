@@ -56,6 +56,23 @@ const NOUN = { image: 'image', video: 'video', audio: 'audio file' } as const;
 // A held file with no picture of its own (a draft or a model switch kept the upload, not the local copy) shows its kind, never a blank box.
 const KIND_ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
 
+// In-memory local preview URIs for uploaded files in the current account session so main Create tiles show real thumbnails.
+const uploadPreviews = new Map<string, string>();
+let uploadPreviewOwner: string | undefined = getCacheUser();
+subscribeCacheUser(() => {
+    uploadPreviews.clear();
+    uploadPreviewOwner = getCacheUser();
+});
+export function rememberUploadPreview(key: string, uri: string | null): void {
+    const owner = getCacheUser();
+    if (owner !== uploadPreviewOwner) { uploadPreviews.clear(); uploadPreviewOwner = owner; }
+    if (uri) uploadPreviews.set(key, uri); else uploadPreviews.delete(key);
+}
+export function getUploadPreview(key: string): string | null {
+    if (getCacheUser() !== uploadPreviewOwner) { uploadPreviews.clear(); uploadPreviewOwner = getCacheUser(); return null; }
+    return uploadPreviews.get(key) ?? null;
+}
+
 export async function choose(kind: Slot['kind'], onConverting?: () => void): Promise<PickedFile | null> {
     if (kind === 'audio') {
         const res = await DocumentPicker.getDocumentAsync({ type: ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/wave'], copyToCacheDirectory: true });
@@ -122,6 +139,7 @@ function ReferencePicker(props: SourcePickerProps) {
             <SourceFilePicker {...props} slot={{ ...props.slot, required: props.slot.required && index === 0 }}
                 initial={row.id === 0 ? props.initial : null} initialReady={!!row.reference}
                 initialAssetId={row.reference?.origin === 'asset' ? row.reference.asset_id : undefined}
+                initialUploadKey={row.reference?.origin === 'upload' ? row.reference.key : undefined}
                 onChange={key => reference(row.id, key ? { slot: props.slot.slot, origin: 'upload', key } : undefined, 'upload')}
                 onLibrary={props.onLibrary ? asset_id => reference(row.id, asset_id ? { slot: props.slot.slot, origin: 'asset', asset_id } : undefined, 'asset') : undefined}
                 onBusy={value => { if (value) busy.current.add(row.id); else busy.current.delete(row.id); props.onBusy(busy.current.size > 0); }} />
@@ -134,13 +152,14 @@ function ReferencePicker(props: SourcePickerProps) {
     </View>;
 }
 
-function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, replaceable = false, hint, initialReady = false, initialReadyLabel, initialAssetId, frame = '' }: SourcePickerProps & { readonly initialAssetId?: string }) {
+function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, replaceable = false, hint, initialReady = false, initialReadyLabel, initialAssetId, initialUploadKey, frame = '' }: SourcePickerProps & { readonly initialAssetId?: string; readonly initialUploadKey?: string }) {
     const styles = useThemedStyles(sheets);
     const links = useAssetLinks(api);
     // The Library creation in this slot, so its picture shows beside it (nothing is uploaded for it).
     const [libraryJob, setLibraryJob] = useState<string | null>(initialAssetId ?? null);
     const [status, setStatus] = useState<Status>(initialReady ? { step: 'ready' } : { step: 'empty' });
-    const [preview, setPreview] = useState<string | null>(null);
+    const [preview, setPreview] = useState<string | null>(() => (slot.kind === 'image' && initialUploadKey ? getUploadPreview(initialUploadKey) : null));
+    const shownPreview = preview ?? (status.step === 'ready' && slot.kind === 'image' && initialUploadKey ? getUploadPreview(initialUploadKey) : null);
     const [error, setError] = useState<string | null>(null);
     const [choosing, setChoosing] = useState(false);
     const [libraryName, setLibraryName] = useState<string | null>(initialReadyLabel ?? null);
@@ -249,6 +268,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             if (sent !== file) setPreview(sent.uri);
             const key = await uploadSource(api, sent, sent === file ? checked.contentType : 'image/jpeg', (fraction) => { if (!current.signal.aborted) setStatus({ step: 'uploading', fraction }); }, current.signal);
             if (current.signal.aborted || !mounted.current) return;
+            if (slot.kind === 'image') rememberUploadPreview(key, sent.uri);
             setStatus({ step: 'ready' });
             onChange(key);
             uploading.current = false;
@@ -327,7 +347,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('sourcePicker.choosefor', { value1: NOUN[slot.kind], value2: slot.label }))} onPress={pick} icon="paperclip" label={t('sourcePicker.choose', { value1: NOUN[slot.kind] })} />
             ) : (
                 <View style={styles.row}>
-                    {preview ? <Image source={{ uri: preview }} style={frame ? [styles.thumb, { width: Math.round(64 * frameRatio(frame)) }] : styles.thumb} contentFit="cover" /> : libraryJob ? <JobThumb links={links} jobId={libraryJob} size={64} /> : <View style={[styles.thumb, styles.thumbPlain, styles.thumbGlyph]} accessible={false} importantForAccessibility="no-hide-descendants"><Icon name={KIND_ICON[slot.kind]} size={24} /></View>}
+                    {shownPreview ? <Image source={{ uri: shownPreview }} style={frame ? [styles.thumb, { width: Math.round(64 * frameRatio(frame)) }] : styles.thumb} contentFit="cover" /> : libraryJob ? <JobThumb links={links} jobId={libraryJob} size={64} /> : <View style={[styles.thumb, styles.thumbPlain, styles.thumbGlyph]} accessible={false} importantForAccessibility="no-hide-descendants"><Icon name={KIND_ICON[slot.kind]} size={24} /></View>}
                     <View style={styles.grow}>
                         {status.step === 'uploading' ? (
                             <View style={styles.status}>
@@ -345,10 +365,10 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             {status.step === 'empty' && onLibrary ? (
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('libsrc.chooseLabel', { kind: NOUN[slot.kind], slot: slot.label }))} onPress={() => setChoosing(true)} label={t('libsrc.choose')} />
             ) : null}
-            {drawable && DrawScreen && status.step === 'ready' && preview && !libraryName ? (
+            {drawable && DrawScreen && status.step === 'ready' && shownPreview && !libraryName ? (
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={t('draw.open')} onPress={() => setDrawing(++drawEpoch.current)} label={t('draw.open')} />
             ) : null}
-            {drawing !== null && DrawScreen && preview ? <DrawScreen uri={preview} maxPixels={slot.maxPixels} onCancel={() => { drawEpoch.current++; setDrawing(null); }} onDone={file => {
+            {drawing !== null && DrawScreen && shownPreview ? <DrawScreen uri={shownPreview} maxPixels={slot.maxPixels} onCancel={() => { drawEpoch.current++; setDrawing(null); }} onDone={file => {
                 if (!mounted.current || drawing !== drawEpoch.current) { deleteDrawFile(file.uri); return; }
                 drawEpoch.current++;
                 setDrawing(null);

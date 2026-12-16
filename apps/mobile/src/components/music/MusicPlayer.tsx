@@ -4,7 +4,7 @@ import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 import { VeyLoader } from '../VeyLoader';
 import { useMusicPlayer } from '../../lib/music/useMusicPlayer';
 import type { PlaybackInput } from '../../lib/music/player';
-import { t, rawText } from '../../lib/i18n';
+import { plural, t, rawText } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 
@@ -33,7 +33,7 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
         {(() => { const position = Math.floor(Math.max(0, state.position - input.start)), duration = Math.floor(Math.max(0, (input.end ?? state.duration) - input.start));
             // Before the length is known and nothing has played, a bare "0 seconds" says nothing: show no line.
             if (duration <= 0 && position === 0 && (state.state === 'idle' || state.state === 'loading')) return null;
-            return <Text variant="footnote" tone="secondary">{duration > 0 ? t('music.progress', { position, duration }) : t('music.progressUnknown', { position })}</Text>; })()}
+            return <Text variant="footnote" tone="secondary">{duration > 0 ? t('music.progress', { position, duration }) : plural('form.seconds', position)}</Text>; })()}
         <View style={s.controls}>
             <Button variant="secondary" icon="seekBack" iconOnly label={t('music.back10')} accessibilityLabel={named(t('music.back10'))} onPress={() => void player.seek(state.position - 10)} disabled={state.state === 'idle' || state.state === 'loading'} />
             <View style={s.play}>
