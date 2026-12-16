@@ -116,7 +116,7 @@ function MusicPreviewCreateStudio({ initialMode = 'simple', sampleSeed, sampleMi
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Song</p>
-          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Make a Song</h1>
+          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Create a Song</h1>
           <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or add your own lyrics, then review the exact price before creating.</p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-2">

@@ -77,7 +77,7 @@ test('F02-H1 enables the preview, creates a track, plays and reopens it', async 
   await page.goto('/app/music/create');
   await expect(page.getByRole('heading', { name: 'Music Studio is closed here.' })).toBeVisible();
   await page.getByRole('button', { name: 'Enable local Music preview' }).click();
-  await expect(page.getByRole('heading', { name: 'Make a Song' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create a Song' })).toBeVisible();
   await accessibility(page);
 
   await createSimpleTrack(page);

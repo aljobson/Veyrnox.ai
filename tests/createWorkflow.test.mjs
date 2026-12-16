@@ -59,7 +59,7 @@ test('Create presents the complete media workflow with separate destinations', (
   for (const id of ['image', 'video']) assert.match(goals, new RegExp(`id: '${id}'`));
   assert.equal((goals.match(/id:/g) || []).length + (workflow.match(/<Link/g) || []).length, 4);
   assert.match(workflow, /t\(`public.library.\$\{option.id\}`\)/);
-  for (const [key, label] of [['musicVideo', 'Make an AI Music Video'], ['song', 'Make a Song']]) {
+  for (const [key, label] of [['musicVideo', 'Create an AI Music Video'], ['song', 'Create a Song']]) {
     assert.ok(workflow.includes(`app.create.workflow.${key}.label`));
     assert.ok(catalog.includes(`"app.create.workflow.${key}.label": "${label}"`));
   }

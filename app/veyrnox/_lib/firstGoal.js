@@ -4,9 +4,9 @@ export const FIRST_GOAL_VERSION = 1;
 export const FIRST_GOAL_SLOT = `veyrnox.firstGoal.v${FIRST_GOAL_VERSION}`;
 
 export const FIRST_GOALS = [
-  { id: 'image', label: 'Make an image' },
-  { id: 'video', label: 'Make a video' },
-  { id: 'audio', label: 'Make a Song' },
+  { id: 'image', label: 'Create an image' },
+  { id: 'video', label: 'Create a video' },
+  { id: 'audio', label: 'Create a Song' },
   { id: 'edit', label: 'Edit video or music' },
   { id: 'publish', label: 'Publish something' },
   { id: 'unsure', label: 'Not sure yet' },
