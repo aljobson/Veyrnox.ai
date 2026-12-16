@@ -6222,6 +6222,12 @@
     "ratio": 1.9
   },
   {
+    "id": "beatPiano.unique",
+    "english": "Unique copy",
+    "translation": "Créer une copie unique",
+    "ratio": 2
+  },
+  {
     "id": "beatPiano.snap",
     "english": "Snap",
     "translation": "Alignement",

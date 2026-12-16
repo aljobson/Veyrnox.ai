@@ -4062,6 +4062,12 @@
     "ratio": 1.7
   },
   {
+    "id": "beatPiano.unique",
+    "english": "Unique copy",
+    "translation": "Создать отдельную копию",
+    "ratio": 2.09
+  },
+  {
     "id": "beatPiano.snap",
     "english": "Snap",
     "translation": "Привязка",

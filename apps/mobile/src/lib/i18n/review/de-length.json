@@ -4219,9 +4219,9 @@
   },
   {
     "id": "beatPiano.unique",
-    "english": "Create unique copy",
+    "english": "Unique copy",
     "translation": "Eigenständige Kopie erstellen",
-    "ratio": 1.61
+    "ratio": 2.64
   },
   {
     "id": "beatPiano.snap",

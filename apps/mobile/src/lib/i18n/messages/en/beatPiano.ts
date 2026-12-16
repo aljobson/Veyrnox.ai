@@ -1,7 +1,7 @@
 export default {
     "beatPiano.title": "Piano roll",
     "beatPiano.uses": "Regions using this clip: {n}",
-    "beatPiano.unique": "Create unique copy",
+    "beatPiano.unique": "Unique copy",
     "beatPiano.snap": "Snap",
     "beatPiano.snapValue": "1/{n} note",
     "beatPiano.off": "Off",
