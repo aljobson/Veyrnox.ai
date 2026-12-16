@@ -19,8 +19,12 @@ const english = CATALOGS.en as Readonly<Record<string, string>>;
 
 type Found = { file: string; text: string };
 
-// A literal with no space is an id, a catalog key or a route, unless it is exactly one of the words.
-const looksShown = (text: string) => FORBIDDEN.test(text) && (/\s/.test(text.trim()) || WHOLE_WORD.test(text.trim()));
+// A literal with no space is an id, a catalog key or a route, unless punctuation only wraps one forbidden word.
+const looksShown = (text: string) => {
+    const trimmed = text.trim();
+    const unwrapped = trimmed.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '');
+    return FORBIDDEN.test(trimmed) && (/\s/.test(trimmed) || WHOLE_WORD.test(unwrapped));
+};
 
 function sourceLiterals(file: string, source: string): string[] {
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -132,6 +136,7 @@ describe('phone wording for website text', () => {
 
 test.each([
     'Make an image', 'It makes a video', 'Still making it', 'How this was made', 'MADE FOR YOU', 'Make',
+    'Make!', 'Making…', 'Made.', '“Makes”',
 ])('the guard catches "%s"', text => expect(looksShown(text)).toBe(true));
 
 test.each([
