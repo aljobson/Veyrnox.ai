@@ -123,6 +123,7 @@ const ALLOWED_REPORT_GATES = new Set([
 const ALLOWED_FAILURE_CODES = new Set([
   'invalid-scope',
   'invalid-scope-json',
+  'unsafe-scan-coverage',
   'bla-version-mismatch',
   'malformed-baseline-entry',
   'disallowed-baseline-rule',
@@ -168,6 +169,9 @@ const ALLOWED_FAILURE_REASONS = new Set([
   'scope configuration must be an object',
   'scope configuration could not be parsed as valid JSON',
   'unexpected scope schema',
+  'web scan must include all shipping roots and root files',
+  'web scan must follow local imports',
+  'scan exclusions exceed the approved list',
   'scope blaVersion does not match installed bla-agents',
   'maxReviewWindowDays must be between 1 and 30',
   'reviewedFindings must be an array',
@@ -337,6 +341,36 @@ function buildExclusionMatchers(excludes) {
   }
 
   return { isExcluded, isForbiddenSensitive };
+}
+
+// Keep this floor independent of scope.json. Additional roots and fewer
+// exclusions expand coverage. Changes to the floor require checker review.
+const WEB_ROOTS = [
+  'app', 'components', 'lib', 'packages', 'workers', 'public/audio-worklets', 'public/photo-studio/vendor',
+];
+const WEB_ROOT_FILES = ['middleware.js', 'worker.js', 'worker-entry.js', 'instrumentation.js'];
+const ALLOWED_EXCLUDED_SEGMENTS = new Set([
+  '__tests__', '__fixtures__', 'tests', 'fixtures', 'e2e', '__mocks__', 'node_modules',
+  '.git', '.next', '.open-next', 'coverage', 'dist', 'build', 'Pods',
+]);
+const ALLOWED_EXCLUDED_GLOBS = new Set(['*.test.*', '*.spec.*', '*.stories.*', '*.snap', '*.map']);
+
+function validateScanCoverage(scope, errors) {
+  const web = scope.targets?.web;
+  const reject = (reason) => errors.push({ code: 'unsafe-scan-coverage', path: null, rule: null, reason });
+  const covers = (paths, required) => Array.isArray(paths)
+    && paths.every(isSafeRelativePosixPath)
+    && required.every((entry) => paths.includes(entry));
+  if (!covers(web?.roots, WEB_ROOTS) || !covers(web?.rootFiles, WEB_ROOT_FILES)) {
+    reject('web scan must include all shipping roots and root files');
+  }
+  if (web?.followLocalImports !== true) reject('web scan must follow local imports');
+
+  const allowed = (values, approved) => Array.isArray(values) && values.every((v) => approved.has(v));
+  if (!allowed(scope.excludes?.pathSegments, ALLOWED_EXCLUDED_SEGMENTS)
+      || !allowed(scope.excludes?.fileGlobs, ALLOWED_EXCLUDED_GLOBS)) {
+    reject('scan exclusions exceed the approved list');
+  }
 }
 
 function matchesTargetRoot(relPath, targetCfg) {
@@ -1211,6 +1245,7 @@ export function validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMa
       entriesByPlatform,
     };
   }
+  validateScanCoverage(scope, errors);
   if (scope.schema !== 'veyrnox-bla-scope/v1') {
     errors.push({ code: 'invalid-scope', path: null, rule: null, reason: 'unexpected scope schema' });
   }
@@ -1868,6 +1903,8 @@ export function runBlaCheck(options = {}) {
       severity: 'error',
       reason: 'target configuration is missing or invalid',
     });
+  }
+  if (!isPlainObject(targetCfg) || scopeErrors.some((err) => err.code === 'unsafe-scan-coverage')) {
     const report = sanitizeReport(
       {
         schema: CHECK_REPORT_SCHEMA,

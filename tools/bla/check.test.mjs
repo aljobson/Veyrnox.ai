@@ -63,7 +63,7 @@ function makeBaseScope(reviewedFindings = [], { mobileSharedPaths = [] } = {}) {
     },
     targets: {
       web: {
-        roots: ['app', 'components', 'lib', 'packages', 'workers', 'public/audio-worklets'],
+        roots: ['app', 'components', 'lib', 'packages', 'workers', 'public/audio-worklets', 'public/photo-studio/vendor'],
         rootFiles: ['middleware.js', 'worker.js', 'worker-entry.js', 'instrumentation.js'],
         followLocalImports: true,
         sharedPathsCheckedElsewhere: [],
@@ -1401,4 +1401,54 @@ test('none of the seven mandatory blockers can become baseline exceptions', () =
   for (const rule of rules) {
     assert.ok(errors.some((e) => e.code === 'disallowed-baseline-rule' && e.rule === rule), rule);
   }
+});
+
+test('PASS 6 rejects reduced shipping coverage before scanning independent entries', () => {
+  withTempGitRepo({
+    'app/page.js': 'export const page = true;',
+    'lib/independent.js': 'export const independent = true;',
+    'middleware.js': 'export const middleware = true;',
+  }, (repoRoot) => {
+    const run = (scopeConfig) => runBlaCheck({ target: 'web', repoRoot, scopeConfig, now: FIXED_NOW });
+    const control = run(makeBaseScope());
+    assert.equal(control.ok, true);
+    assert.equal(control.report.coverage.eligibleJsFiles, 3);
+
+    function rejects(label, change) {
+      const scope = makeBaseScope();
+      change(scope.targets.web, scope.excludes);
+      const result = run(scope);
+      assert.equal(result.exitCode, 1, label);
+      assert.equal(result.projectionDir, null, label);
+      assert.equal(result.report.coverage, undefined, label);
+      assert.ok(result.report.failures.some((f) =>
+        f.gate === 'scope-policy' && f.code === 'unsafe-scan-coverage'), label);
+    }
+
+    for (const key of ['roots', 'rootFiles']) {
+      for (const entry of makeBaseScope().targets.web[key]) {
+        rejects(entry, (web) => { web[key] = web[key].filter((item) => item !== entry); });
+      }
+    }
+    rejects('root segment', (_, excludes) => excludes.pathSegments.push('lib'));
+    rejects('root file', (_, excludes) => excludes.fileGlobs.push('middleware.js'));
+    rejects('all JS', (_, excludes) => excludes.fileGlobs.push('*.js'));
+    rejects('disabled traversal', (web) => { web.followLocalImports = false; });
+    rejects('omitted traversal', (web) => { delete web.followLocalImports; });
+  });
+});
+
+test('PASS 6 permits expanding coverage with additional roots and fewer exclusions', () => {
+  withTempGitRepo({
+    'app/page.js': 'export const page = true;',
+    'app/example.spec.js': 'export const example = true;',
+    'extra/module.js': 'export const extra = true;',
+  }, (repoRoot) => {
+    const scope = makeBaseScope();
+    scope.targets.web.roots.push('extra');
+    scope.excludes.fileGlobs = scope.excludes.fileGlobs.filter((glob) => glob !== '*.spec.*');
+    const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: scope, now: FIXED_NOW });
+    assert.equal(result.ok, true);
+    assert.equal(result.report.coverage.eligibleJsFiles, 3);
+  });
 });
