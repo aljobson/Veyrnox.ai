@@ -33,7 +33,9 @@ BEGIN
     -- The same user-row lock 0186 takes first, so concurrent starts keep one queue and one lock order.
     SELECT u.id INTO v_user FROM public.users u WHERE u.auth_id = p_auth_id
     FOR NO KEY UPDATE OF u;
-    IF v_user IS NOT NULL AND NOT EXISTS (
+    -- No locked user: stop here, so a user provisioned in between cannot reach 0186 with unchecked terms.
+    IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'code', 'USER_NOT_FOUND'); END IF;
+    IF NOT EXISTS (
         SELECT 1 FROM public.credit_subscriptions x
         WHERE x.user_id = v_user AND x.idempotency_key = p_idempotency_key
     ) THEN
