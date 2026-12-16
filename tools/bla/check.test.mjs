@@ -1817,3 +1817,50 @@ for (const loader of ['import', 'require']) {
       ['./nested.js', './inner.js', './after.js']);
   });
 }
+
+for (const loader of ['import', 'require']) {
+  for (const wrapper of ['VALUE as const', 'VALUE as string', '(VALUE satisfies string)', '(VALUE)!', '<string>VALUE']) {
+    test(loader + ' preserves dependency coverage for ' + wrapper, () => {
+      const call = (literal) => loader + '(' + wrapper.replace('VALUE', literal) + ');';
+      const source = call('"./__tests__/helper.js"') + call('((`../extra/entry.js`))');
+      const plain = loader + '("./__tests__/helper.js");' + loader + '("../extra/entry.js");';
+      const imports = (text) => lexJsSource(text, { extractImports: true }).imports;
+      assert.deepEqual(imports(source), imports(plain));
+      withTempGitRepo({
+        'app/page.ts': source,
+        'app/__tests__/helper.js': 'export const helper = 1;',
+        'extra/entry.js': 'export const entry = 1;',
+      }, (repoRoot) => {
+        const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+        assert.equal(result.ok, false);
+        assert.deepEqual(result.report.failures.map((f) => [f.code, f.path]), [['excluded-test-imported', 'app/page.ts']]);
+        assert.equal(result.report.coverage.eligibleJsFiles, 2);
+      });
+    });
+  }
+
+  test(loader + ' ignores computed targets inside type assertions', () => {
+    const args = ['("a" + name) as string', '(flag ? "a" : "b")!', '("a", "b") satisfies string',
+      '(`./${name}` as const)', 'paths[key]!', '((require("./nested" as const)) as string)'];
+    const source = args.map((arg) => loader + '(' + arg + ');').join('\n');
+    assert.deepEqual(lexJsSource(source, { extractImports: true }).imports, ['./nested']);
+  });
+}
+
+test('line comments end at every JavaScript line terminator', () => {
+  for (const eol of ['\r', '\n', '\r\n', '\u2028', '\u2029']) {
+    const source = '// hidden' + eol + 'import("./a" // close' + eol + '); // next' + eol + 'require(`./b`);';
+    const result = lexJsSource(source, { extractImports: true, extractLiterals: true });
+    assert.deepEqual(result.imports, ['./a', './b']);
+    assert.deepEqual(result.literals, ['"./a"', '`./b`']);
+  }
+});
+
+test('module syntax errors block the graph without exposing source diagnostics', () => {
+  withTempGitRepo({ 'app/broken.ts': 'import("private-syntax-canary" as );' }, (repoRoot) => {
+    const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+    assert.equal(result.ok, false);
+    assert.ok(result.report.failures.some((f) => f.code === 'module-parse-failed' && f.path === 'app/broken.ts'));
+    assert.equal(JSON.stringify(result.report).includes('private-syntax-canary'), false);
+  });
+});

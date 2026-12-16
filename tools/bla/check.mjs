@@ -28,6 +28,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import ts from 'typescript';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -146,6 +147,7 @@ const ALLOWED_FAILURE_CODES = new Set([
   'non-regular-file',
   'invalid-alias-config',
   'escaping-alias-config',
+  'module-parse-failed',
   'escaping-import',
   'excluded-test-imported',
   'empty-target-set',
@@ -218,6 +220,7 @@ const ALLOWED_FAILURE_REASONS = new Set([
   'failed to read file bytes',
   'alias configuration file is invalid or unreadable',
   'alias configuration baseUrl or path target escapes repository root',
+  'cannot parse module dependencies',
   'local import escapes repository root',
   'shipped module imports excluded path',
   'no eligible JS/TS/JSX files found for target',
@@ -423,27 +426,56 @@ function matchesTargetRoot(relPath, targetCfg) {
   return false;
 }
 
-/**
- * Lightweight deterministic JS/TS/JSX lexer that:
- * 1) Extracts complete quote/template string literals for oversized (>800k) files
- *    without ever splitting a literal mid-token.
- * 2) Strips comments outside strings/templates/regexes for accurate import extraction.
- *
- * Throws if an oversized file contains an unclosed literal or a single literal
- * exceeding `maxChunkChars` (fail-closed per Security Architect contract).
- */
-export function lexJsSource(source, { extractLiterals = false, extractImports = false } = {}) {
+// Parse syntax only. Never evaluate modules or load a project configuration.
+function staticImports(source, fileName) {
+  const tree = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest);
+  if (tree.parseDiagnostics.length) throw new Error('cannot parse module dependencies');
+  const imports = new Set();
+
+  function unwrap(node) {
+    while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+      || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)
+      || ts.isTypeAssertionExpression(node))) {
+      node = node.expression;
+    }
+    return node;
+  }
+
+  function visit(node) {
+    let target;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      target = node.moduleSpecifier;
+    } else if (ts.isExternalModuleReference(node)) {
+      target = node.expression;
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      target = node.argument.literal;
+    } else if (ts.isCallExpression(node)) {
+      const callee = unwrap(node.expression);
+      if (callee.kind === ts.SyntaxKind.ImportKeyword
+        || (ts.isIdentifier(callee) && callee.text === 'require')
+        || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'require')) {
+        target = unwrap(node.arguments[0]);
+      }
+    }
+    if (target && (ts.isStringLiteral(target) || ts.isNoSubstitutionTemplateLiteral(target))
+      && target.text) imports.add(target.text);
+    // Computed arguments can contain independent static calls.
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  return [...imports];
+}
+
+// Keep raw oversized-literal extraction separate from decoded module paths.
+export function lexJsSource(source, { extractLiterals = false, extractImports = false, fileName = 'module.ts' } = {}) {
   const len = source.length;
   const literals = [];
-  const imports = [];
+  const imports = extractImports ? staticImports(source, fileName) : [];
   let firstStringDirective = null;
   let sawAnyToken = false;
   let i = 0;
   let prevTokenKind = 'start'; // 'exprEnd' | 'start' | 'op' | 'kw'
   let prevIdent = '';
-  let importExpect = null; // null | 'spec' | 'callParen' | 'callSpec'
-  let callGroups = 0;
-  let pendingArgument = null;
   const templateBraceDepths = [];
 
   function canStartRegex() {
@@ -456,21 +488,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     return raw.slice(1, -1);
   }
 
-  // Decode substitution-free import arguments. Keep literal
-  // extraction raw and never interpret a decoded backslash a second time.
-  function cookCallSpecifier(raw) {
-    const controls = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
-    return raw.replace(/\r\n?/g, '\n').replace(
-      /\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g,
-      (_, escape) => {
-        if (/^[\n\u2028\u2029]$/.test(escape)) return '';
-        if (escape.length === 1) return controls[escape] ?? escape;
-        const digits = escape[1] === '{' ? escape.slice(2, -1) : escape.slice(1);
-        return String.fromCodePoint(Number.parseInt(digits, 16));
-      },
-    );
-  }
-
   while (i < len) {
     const ch = source[i];
     const next = i + 1 < len ? source[i + 1] : '';
@@ -478,7 +495,7 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     // Line comment
     if (ch === '/' && next === '/') {
       i += 2;
-      while (i < len && source[i] !== '\n') i += 1;
+      while (i < len && !/[\r\n\u2028\u2029]/.test(source[i])) i += 1;
       continue;
     }
 
@@ -505,17 +522,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     if (/\s/.test(ch)) {
       i += 1;
       continue;
-    }
-
-    // After a literal, only closing groups and an argument boundary prove
-    // a static target. Process every token normally so nested calls survive.
-    if (pendingArgument !== null) {
-      if (callGroups > 0 && ch === ')') {
-        callGroups -= 1;
-      } else {
-        if (callGroups === 0 && (ch === ')' || ch === ',')) imports.push(pendingArgument);
-        pendingArgument = null;
-      }
     }
 
     // Single- or double-quoted string literal
@@ -546,14 +552,8 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
           firstStringDirective = unquoteSimpleString(raw);
         }
         if (extractLiterals) literals.push(raw);
-        if (extractImports && (importExpect === 'spec' || importExpect === 'callSpec')) {
-          const val = unquoteSimpleString(raw);
-          if (val && importExpect === 'callSpec') pendingArgument = cookCallSpecifier(val);
-          else if (val) imports.push(val);
-        }
       }
       sawAnyToken = true;
-      importExpect = null;
       prevTokenKind = 'exprEnd';
       prevIdent = '';
       continue;
@@ -582,10 +582,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
           break;
         }
         if (c === '`') {
-          if (extractImports && importExpect === 'callSpec') {
-            const spec = cookCallSpecifier(source.slice(quasiStart, i));
-            if (spec) pendingArgument = spec;
-          }
           if (extractLiterals) {
             literals.push('`' + source.slice(quasiStart, i) + '`');
           }
@@ -599,7 +595,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
         if (extractLiterals) throw new Error(`unclosed-template-literal@${start}`);
       }
       sawAnyToken = true;
-      importExpect = null;
       prevTokenKind = hitExpr ? 'op' : 'exprEnd';
       prevIdent = '';
       continue;
@@ -610,7 +605,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
       if (ch === '{') {
         templateBraceDepths[templateBraceDepths.length - 1] += 1;
         sawAnyToken = true;
-        importExpect = null;
         prevTokenKind = 'op';
         prevIdent = '';
         i += 1;
@@ -621,7 +615,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
         if (depth > 0) {
           templateBraceDepths[templateBraceDepths.length - 1] = depth - 1;
           sawAnyToken = true;
-          importExpect = null;
           prevTokenKind = 'exprEnd';
           prevIdent = '';
           i += 1;
@@ -663,7 +656,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
           if (extractLiterals) throw new Error(`unclosed-template-literal@${resumeStart}`);
         }
         sawAnyToken = true;
-        importExpect = null;
         prevTokenKind = hitExpr ? 'op' : 'exprEnd';
         prevIdent = '';
         continue;
@@ -703,14 +695,12 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
       }
       if (closed) {
         sawAnyToken = true;
-        importExpect = null;
         prevTokenKind = 'exprEnd';
         prevIdent = '';
         continue;
       }
       i = start + 1;
       sawAnyToken = true;
-      importExpect = null;
       prevTokenKind = 'op';
       prevIdent = '';
       continue;
@@ -723,15 +713,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
       while (i < len && /[A-Za-z0-9_$]/.test(source[i])) i += 1;
       const ident = source.slice(start, i);
       sawAnyToken = true;
-      if (extractImports) {
-        if (ident === 'from' || ident === 'import') {
-          importExpect = 'spec';
-        } else if (ident === 'require') {
-          importExpect = 'callParen';
-        } else {
-          importExpect = null;
-        }
-      }
       prevTokenKind = REGEX_PREV_KEYWORDS.has(ident) ? 'kw' : 'exprEnd';
       prevIdent = ident;
       continue;
@@ -742,7 +723,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
       i += 1;
       while (i < len && /[0-9a-fA-FxXoObBn._]/.test(source[i])) i += 1;
       sawAnyToken = true;
-      importExpect = null;
       prevTokenKind = 'exprEnd';
       prevIdent = '';
       continue;
@@ -750,26 +730,15 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
 
     // Punctuation / operators
     sawAnyToken = true;
-    if (extractImports) {
-      if (ch === '(' && (importExpect === 'callParen' || (importExpect === 'spec' && prevIdent === 'import'))) {
-        importExpect = 'callSpec';
-        callGroups = 0;
-      } else if (ch === '(' && importExpect === 'callSpec') {
-        callGroups += 1;
-      } else {
-        importExpect = null;
-      }
-    }
     prevTokenKind = ch === ')' || ch === ']' || ch === '}' ? 'exprEnd' : 'op';
     prevIdent = '';
     i += 1;
   }
 
-  const uniqueImports = [...new Set(imports)];
   return {
     literals,
-    imports: uniqueImports,
-    relativeImports: uniqueImports.filter((s) => s.startsWith('.')),
+    imports,
+    relativeImports: imports.filter((s) => s.startsWith('.')),
     isUseClient: firstStringDirective === 'use client',
   };
 }
@@ -829,8 +798,8 @@ export function extractOversizedLiteralChunks(source, maxChunkChars = PLAINTEXT_
   return chunks;
 }
 
-function inspectModuleSyntax(source) {
-  return lexJsSource(source, { extractImports: true });
+function inspectModuleSyntax(source, fileName) {
+  return lexJsSource(source, { extractImports: true, fileName });
 }
 
 /**
@@ -2158,7 +2127,19 @@ export function runBlaCheck(options = {}) {
     const fileObj = eligibleFileMap.get(curPath);
     if (!fileObj || !fileObj.isJs || DECLARATION_RE.test(curPath)) continue;
 
-    const { imports: specs, isUseClient } = inspectModuleSyntax(fileObj.source);
+    let syntax;
+    try {
+      syntax = inspectModuleSyntax(fileObj.source, curPath);
+    } catch {
+      // Block incomplete graphs without exposing parser diagnostics or
+      // preventing the independent plaintext scan of this file.
+      failures.push({
+        code: 'module-parse-failed', gate: 'import-graph', rule: null, path: curPath,
+        severity: 'error', reason: 'cannot parse module dependencies',
+      });
+      continue;
+    }
+    const { imports: specs, isUseClient } = syntax;
     if (isUseClient) useClientSet.add(curPath);
     const edges = [];
     for (const spec of specs) {
