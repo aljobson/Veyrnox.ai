@@ -1777,3 +1777,43 @@ test('static template imports cook escapes once and preserve nested expression i
   assert.deepEqual(lexJsSource(source, { extractImports: true }).imports,
     ['./ab`${c}.js', './\\n.js', './nested.js', './after.js']);
 });
+
+for (const loader of ['import', 'require']) {
+  for (const quote of ["'", '`']) {
+    const label = loader + (quote === "'" ? ' grouped string' : ' grouped template');
+    const literal = (target) => quote + target + quote;
+    test(label + ' rejects excluded dependencies', () => {
+      withTempGitRepo({
+        'app/page.js': loader + '((' + literal('./__tests__/helper.js') + '));',
+        'app/__tests__/helper.js': 'export const value = 1;',
+      }, (repoRoot) => {
+        const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+        assert.equal(result.ok, false);
+        assert.ok(result.report.failures.some((f) => f.code === 'excluded-test-imported' && f.path === 'app/page.js'));
+      });
+    });
+
+    test(label + ' follows nested groups with comments outside roots', () => {
+      withTempGitRepo({
+        'app/page.js': loader + ' /* a */ ( ( // b\n (/* c */' + literal('../extra/entry.js') + ' /* d */) ) /* e */);',
+        'extra/entry.js': 'export const value = 1;',
+      }, (repoRoot) => {
+        const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig: makeBaseScope(), now: FIXED_NOW });
+        assert.equal(result.ok, true);
+        assert.equal(result.report.coverage.eligibleJsFiles, 2);
+      });
+    });
+  }
+
+  test(loader + ' grouped expressions discard partial paths but retain nested calls', () => {
+    const args = [
+      '("./prefix" + suffix)', '((`./prefix`) + suffix)', '("condition" ? "./a" : "./b")',
+      '("./first", "./last")', '(`./${name}.js`)', '("./object").name',
+      '("./x" + require((`./nested.js`)))', '(`./${import(("./inner.js"))}`)',
+      '(("./after.js"))',
+    ];
+    const source = args.map((arg) => loader + '(' + arg + ');').join('\n');
+    assert.deepEqual(lexJsSource(source, { extractImports: true }).imports,
+      ['./nested.js', './inner.js', './after.js']);
+  });
+}

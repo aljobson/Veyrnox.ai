@@ -442,6 +442,8 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
   let prevTokenKind = 'start'; // 'exprEnd' | 'start' | 'op' | 'kw'
   let prevIdent = '';
   let importExpect = null; // null | 'spec' | 'callParen' | 'callSpec'
+  let callGroups = 0;
+  let pendingArgument = null;
   const templateBraceDepths = [];
 
   function canStartRegex() {
@@ -454,9 +456,9 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     return raw.slice(1, -1);
   }
 
-  // Cook only a complete, substitution-free import argument. Keep literal
+  // Decode substitution-free import arguments. Keep literal
   // extraction raw and never interpret a decoded backslash a second time.
-  function cookTemplateSpecifier(raw) {
+  function cookCallSpecifier(raw) {
     const controls = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
     return raw.replace(/\r\n?/g, '\n').replace(
       /\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g,
@@ -500,6 +502,22 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
       continue;
     }
 
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+
+    // After a literal, only closing groups and an argument boundary prove
+    // a static target. Process every token normally so nested calls survive.
+    if (pendingArgument !== null) {
+      if (callGroups > 0 && ch === ')') {
+        callGroups -= 1;
+      } else {
+        if (callGroups === 0 && (ch === ')' || ch === ',')) imports.push(pendingArgument);
+        pendingArgument = null;
+      }
+    }
+
     // Single- or double-quoted string literal
     if (ch === "'" || ch === '"') {
       const quote = ch;
@@ -530,7 +548,8 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
         if (extractLiterals) literals.push(raw);
         if (extractImports && (importExpect === 'spec' || importExpect === 'callSpec')) {
           const val = unquoteSimpleString(raw);
-          if (val.length > 0) imports.push(val);
+          if (val && importExpect === 'callSpec') pendingArgument = cookCallSpecifier(val);
+          else if (val) imports.push(val);
         }
       }
       sawAnyToken = true;
@@ -564,8 +583,8 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
         }
         if (c === '`') {
           if (extractImports && importExpect === 'callSpec') {
-            const spec = cookTemplateSpecifier(source.slice(quasiStart, i));
-            if (spec) imports.push(spec);
+            const spec = cookCallSpecifier(source.slice(quasiStart, i));
+            if (spec) pendingArgument = spec;
           }
           if (extractLiterals) {
             literals.push('`' + source.slice(quasiStart, i) + '`');
@@ -697,12 +716,6 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
       continue;
     }
 
-    // Whitespace
-    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f' || ch === '\v') {
-      i += 1;
-      continue;
-    }
-
     // Identifier / keyword
     if (/[A-Za-z_$]/.test(ch)) {
       const start = i;
@@ -740,6 +753,9 @@ export function lexJsSource(source, { extractLiterals = false, extractImports = 
     if (extractImports) {
       if (ch === '(' && (importExpect === 'callParen' || (importExpect === 'spec' && prevIdent === 'import'))) {
         importExpect = 'callSpec';
+        callGroups = 0;
+      } else if (ch === '(' && importExpect === 'callSpec') {
+        callGroups += 1;
       } else {
         importExpect = null;
       }
