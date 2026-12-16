@@ -35,7 +35,7 @@ jobs:
           submodules: recursive
           fetch-depth: 2
 
-      # Pin the reviewed PASS 8 set for #3263 only. Subsequent PRs must also
+      # Pin the PASS 11 refresh for #3263 only. Subsequent PRs must also
       # match the protected base, even if the candidate edits its local pin.
       # Read committed blobs before installing or executing any PR code.
       - name: Verify reviewed BLA exceptions against the protected base
@@ -46,7 +46,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process';
           import { createHash } from 'node:crypto';
-          const pin = 'fd28a7643171e1c79387e3e447445246d5a92ec4f8868ec56a1211d2ccc23152';
+          const pin = '193b8efd971ef4f6904e6479b5ad9471011b2ed7c19191cda1a1905880c1ebcc';
           const file = 'tools/bla/scope.json';
           const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
           function digest(ref) {
