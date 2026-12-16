@@ -263,7 +263,8 @@ test('other subjects get tailored guidance and no pet warning', () => {
     ['person', 1, 1, /photo of a person with their face easy to see/],
     ['person', 2, 2, /uses more than one photo/],
     ['person_or_pet', 1, 1, /one person or one pet/],
-    ['product', 1, 5, /photos of the product or object/],
+    ['product', 1, 5, /one clear photo of the product or object.+One photo is enough/],
+    ['product', 2, 3, /photos of the product or object/],
     ['general', 1, 1, /main subject described below/],
   ];
   for (const [subjectCategory, min, max, copy] of cases) {
@@ -278,8 +279,8 @@ test('other subjects get tailored guidance and no pet warning', () => {
 });
 
 // The guidance must never tell the customer to do something that leaves Generate disabled.
-const coupleDialog = (min, max, provider = 'kling') => {
-  const page = dialog(new Map(), undefined, undefined, { provider, item: { catalogId: `${provider}:couple:${min}-${max}`, name: 'Two Hug', minInputCount: min, maxInputCount: max, inputCount: max, subjectCategory: 'couple' } });
+const coupleDialog = (min, max, provider = 'kling', subjectCategory = 'couple') => {
+  const page = dialog(new Map(), undefined, undefined, { provider, item: { catalogId: `${provider}:${subjectCategory}:${min}-${max}`, name: 'Two Hug', minInputCount: min, maxInputCount: max, inputCount: max, subjectCategory } });
   page.open();
   const choose = (count) => {
     page.find(page.render(), (node) => node.type === 'input' && node.props.type === 'file').props.onChange({ target: { files: Array.from({ length: count }, (_, i) => ({ name: `p${i}.jpg`, size: 10, lastModified: i })) } });
@@ -318,4 +319,14 @@ test('a Kling template says how long it takes before the customer pays', () => {
   const text = treeText(page.render());
   assert.match(text, /\[template-kling-wait\] Video effects can take 4 to 8 minutes/);
   assert.ok(text.indexOf('4 to 8 minutes') < text.indexOf('Generate'), 'the note precedes the paid button');
+});
+
+test('a flexible one-or-two image person template says one photo is enough and accepts one or two', () => {
+  // Vidu "Single person" + "One or two images" normalises to person, 1–2.
+  const { text, choose } = coupleDialog(1, 2, 'vidu', 'person');
+  assert.match(text, /Upload one clear, well-lit photo of a person with their face easy to see\. One photo is enough; you can add more if you like\./);
+  assert.doesNotMatch(text, /uses more than one photo/);
+  assert.match(text, /Choose 1–2 image\(s\)/);
+  assert.equal(choose(1), true, 'one photo with consent can be submitted');
+  assert.equal(choose(2), true, 'two photos with consent can be submitted');
 });
