@@ -237,14 +237,20 @@ test('an account without a plan keeps the feature on with Music Pro locked', () 
 });
 
 test('a Music test pass unlocks the paid offer without a subscription', () => {
-  const premium = (planPass, crunAvailability = null) => musicEntitlementProjection({
+  const project = (planPass, crunAvailability = null) => musicEntitlementProjection({
     models: [{ id: 'ace-step-1.5', name: 'Premium', modality: 'text-to-audio', credits: 18, gated: false, provider_contract: MUSIC_CRUN_CONTRACT }],
     credits: { balance: 20 }, generationEnabled: true, subscription: null, planPass, crunAvailability,
-  }).models[0];
-  assert.equal(premium(true).available, true);
-  assert.equal(premium(true).total_credits, 18);
-  for (const value of [false, undefined, null, 'true', 1]) assert.equal(premium(value).available, false);
-  assert.equal(premium(true, { admission_open: false }).available, false);
+  });
+  const unlocked = project(true);
+  assert.equal(unlocked.models[0].available, true);
+  assert.equal(unlocked.models[0].total_credits, 18);
+  assert.equal(unlocked.custom_drafts.generation_supported, true);
+  for (const value of [false, undefined, null, 'true', 1]) {
+    const locked = project(value);
+    assert.equal(locked.models[0].available, false);
+    assert.equal(locked.custom_drafts.generation_supported, false);
+  }
+  assert.equal(project(true, { admission_open: false }).models[0].available, false);
 });
 
 test('entitlements fail closed for the shared account, endpoint and selected Suno-model breakers', () => {
