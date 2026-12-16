@@ -128,13 +128,8 @@ export default function TemplatePage() {
         revealResult.current = false;
         requestAnimationFrame(() => revealNode(resultTarget.current));
     }, [generation.run, generation.error]);
-    return <KeyboardScreen>
+    const body = <KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
         <Stack.Screen options={{ title: t('presets.templates') }} />
-        {swapOffer ? <View testID="swap-pinned-preview" style={styles.pinnedPreview}>
-            {preset && <Text variant="title2" accessibilityRole="header" numberOfLines={1}>{preset.title}</Text>}
-            <SwapTemplatePreview id={id} title={preset?.title} previewUrl={preset?.previewUrl} pinned />
-        </View> : null}
-        <KeyboardFormScrollView {...(swapOffer || boundCount ? { ref: scroll, scrollEventThrottle: 32, onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => { scrollY.current = event.nativeEvent.contentOffset.y; } } : {})} contentContainerStyle={styles.screen}>
         {TEMPLATE_SWAP_RUNTIME && !swapOffer && <SwapAttemptStatus templateId={id} />}
         {swapOffer ? <>
             <SwapComposer offer={{ ...swapOffer, name: swapOfferName(swapOffer.model, catalog, swapOffer.name) }} revealAttempt={revealAttempt} onReveal={revealNode} />
@@ -193,6 +188,13 @@ export default function TemplatePage() {
                 <Button label={t('libraryCreate.useTemplate')} disabled={tooLong || !prompt.trim()} onPress={() => router.push(presetHref(preset, { ...choices, modelId: model?.id, prompt }, catalog))} />
             </> : <Text>{t('presets.notavailablerightnow')}</Text>}
         </>}
-    </KeyboardFormScrollView></KeyboardScreen>;
+    </KeyboardFormScrollView>;
+    return <KeyboardScreen>{swapOffer ? <>
+        <View testID="swap-pinned-preview" style={styles.pinnedPreview}>
+            {preset && <Text variant="title2" accessibilityRole="header" numberOfLines={1}>{preset.title}</Text>}
+            <SwapTemplatePreview id={id} title={preset?.title} previewUrl={preset?.previewUrl} pinned />
+        </View>
+        {body}
+    </> : body}</KeyboardScreen>;
 }
 const sheets = themedStyles(p => ({ screen: { padding: 20, paddingBottom: 80, gap: 12, backgroundColor: p.bg }, pinnedPreview: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 8, backgroundColor: p.bg, borderBottomWidth: 1, borderBottomColor: p.borderSubtle }, row: { flexDirection: 'row', gap: 8 }, promptBox: { maxHeight: 180 }, choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }));
