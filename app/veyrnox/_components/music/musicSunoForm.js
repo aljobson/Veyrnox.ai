@@ -4,6 +4,9 @@ export function initialSunoInstrumental(model) {
 
 export const SUNO_CONTRACT = 'crun-suno-v1';
 
+/** Song title bound when the model projection carries no title counter (matches MUSIC_TITLE_MAX). */
+export const MUSIC_SONG_TITLE_MAX = 80;
+
 export const SUNO_CONTROL_DEFAULTS = Object.freeze({
   instrumental: false,
   rightsConfirmed: false,
