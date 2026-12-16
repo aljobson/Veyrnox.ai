@@ -61,6 +61,14 @@ jobs:
           if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
             const base = process.env.BASE_SHA;
             if (!/^[a-f0-9]{40}$/.test(base)) throw Error('Missing trusted base SHA');
+            // The event base can predate the shallow merge checkout's parents.
+            // Only a successful tree lookup may establish an absent scope file.
+            try {
+              git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base);
+              if (git('cat-file', '-t', base) !== 'commit') throw Error('Expected a commit');
+            } catch {
+              throw Error('Trusted base commit unavailable from origin');
+            }
             const trusted = digest(base);
             if (trusted !== pin && !(trusted === null && process.env.PR_NUMBER === '3263')) {
               throw Error('BLA exceptions differ from the protected base');

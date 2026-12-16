@@ -1662,11 +1662,18 @@ test('PASS 9 file-backed approvals bind all records despite copied reviewer stri
   });
 });
 
-test('PASS 9 CI checks committed exceptions against bootstrap pin and trusted base before PR code', () => {
+function verifyWorkflowBase(cwd, base, pr = '4000') {
   const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const job = workflow.slice(workflow.indexOf('  build-test:'), workflow.indexOf('  bla-web:'));
   const script = job.match(/node --input-type=module <<'NODE'\n([\s\S]+?)\n          NODE/);
   assert.ok(script && script.index < job.indexOf('npm ci'));
+  return spawnSync(process.execPath, ['--input-type=module'], {
+    cwd, input: script[1], encoding: 'utf8',
+    env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request', BASE_SHA: base, PR_NUMBER: pr },
+  });
+}
+
+test('PASS 9 CI checks committed exceptions against bootstrap pin and trusted base before PR code', () => {
   const reviewed = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
   withTempGitRepo({ 'README.md': 'empty base' }, (cwd) => {
     const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -1679,12 +1686,10 @@ test('PASS 9 CI checks committed exceptions against bootstrap pin and trusted ba
       git('commit', '-qm', 'fixture');
       return git('rev-parse', 'HEAD');
     }
-    function verify(base, pr = '4000') {
-      const result = spawnSync(process.execPath, ['--input-type=module'], {
-        cwd, input: script[1], encoding: 'utf8',
-        env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request', BASE_SHA: base, PR_NUMBER: pr },
-      });
-      return result.status;
+    function verify(base, pr) {
+      const checkout = mkdtempSync(path.join(cwd, 'checkout-'));
+      git('clone', '-q', '--no-local', '--depth=1', cwd, checkout);
+      return verifyWorkflowBase(checkout, base, pr).status;
     }
     const approved = commit(reviewed);
     assert.equal(verify(initial, '3263'), 0);
@@ -1700,5 +1705,38 @@ test('PASS 9 CI checks committed exceptions against bootstrap pin and trusted ba
     assert.equal(verify(approved), 1);
     commit(reviewed);
     assert.equal(verify(wrongBase), 1);
+  });
+});
+
+test('PASS 10 fetches the exact event base beyond shallow history and fails closed on missing objects', () => {
+  const file = 'tools/bla/scope.json';
+  const reviewed = readFileSync(new URL('./scope.json', import.meta.url), 'utf8');
+  withTempGitRepo({ [file]: reviewed }, (origin) => {
+    const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const base = git(origin, 'rev-parse', 'HEAD');
+    const blob = git(origin, 'rev-parse', 'HEAD:' + file);
+    // The newer parent has different records. Substituting it for the event base must fail.
+    git(origin, 'rm', '-q', file);
+    git(origin, 'commit', '-qm', 'advance base');
+    const parent = git(origin, 'rev-parse', 'HEAD');
+    mkdirSync(path.join(origin, 'tools/bla'), { recursive: true });
+    writeFileSync(path.join(origin, file), reviewed);
+    git(origin, 'add', file);
+    git(origin, 'commit', '-qm', 'candidate');
+    const checkout = path.join(origin, 'shallow');
+    git(origin, 'clone', '-q', '--no-local', '--depth=2', origin, checkout);
+    assert.equal(git(checkout, 'rev-parse', '--is-shallow-repository'), 'true');
+    assert.equal(git(checkout, 'rev-parse', 'HEAD^'), parent);
+    assert.notEqual(spawnSync('git', ['cat-file', '-e', base], { cwd: checkout }).status, 0);
+    const result = verifyWorkflowBase(checkout, base);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(git(checkout, 'cat-file', '-t', base), 'commit');
+    assert.equal(verifyWorkflowBase(checkout, parent).status, 1);
+    assert.equal(verifyWorkflowBase(checkout, parent, '3263').status, 0);
+    for (const invalid of ['f'.repeat(40), blob]) {
+      const failure = verifyWorkflowBase(checkout, invalid, '3263');
+      assert.equal(failure.status, 1);
+      assert.match(failure.stderr, /Trusted base commit unavailable from origin/);
+    }
   });
 });
