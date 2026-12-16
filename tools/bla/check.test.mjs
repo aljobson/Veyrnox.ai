@@ -1664,82 +1664,159 @@ test('PASS 9 file-backed approvals bind all records despite copied reviewer stri
   });
 });
 
-function verifyWorkflowBase(cwd, base, pr = '4000') {
-  const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  const job = workflow.slice(workflow.indexOf('  build-test:'), workflow.indexOf('  bla-web:'));
-  const script = job.match(/node --input-type=module <<'NODE'\n([\s\S]+?)\n          NODE/);
-  assert.ok(script && script.index < job.indexOf('npm ci'));
-  return spawnSync(process.execPath, ['--input-type=module'], {
-    cwd, input: script[1], encoding: 'utf8',
-    env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request', BASE_SHA: base, PR_NUMBER: pr },
+const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+const scopeFile = 'tools/bla/scope.json';
+const ciFile = '.github/workflows/ci.yml';
+const scannerFile = 'tools/bla/check.mjs';
+const testFile = 'tools/bla/check.test.mjs';
+const originalScope = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
+const originalPin = sha256(JSON.stringify(originalScope.reviewedFindings));
+
+test('policy gates each install and preserves clean isolated scan before tests', () => {
+  const guard = workflow.slice(workflow.indexOf('  bla-policy:'), workflow.indexOf('  build-test:'));
+  for (const line of ['fetch-depth: 0', 'persist-credentials: false', 'submodules: false', 'contents: read']) {
+    assert.ok(guard.includes(line));
+  }
+  assert.doesNotMatch(guard, /npm ci|secrets\.|PR_NUMBER|3263/);
+  for (const name of ['build-test', 'worker-smoke', 'bla-web']) {
+    const job = workflow.split('  ' + name + ':\n')[1].split(/\n  [\w-]+:\n/)[0];
+    assert.match(job, /needs: bla-policy[\s\S]*!cancelled\(\)[\s\S]*needs.bla-policy.result != 'success'\s+run: exit 1[\s\S]*npm ci/);
+  }
+  assert.match(workflow.split('  bla-web:\n')[1], /--ignore-scripts[\s\S]*git status --porcelain[\s\S]*git diff --quiet HEAD\s+npm run check:bla:web[\s\S]*node --test tools\/bla\/check.test.mjs/);
+});
+
+const fixtureExpiry = new Date(Date.now() + 86400000).toISOString().slice(0, 10) + 'T17:00:00Z';
+function candidate(first = 'one', second = 'two', edit = () => {}) {
+  const scope = structuredClone(originalScope);
+  scope.reviewedFindings = [first, second].map((value, i) => ({
+    ...scope.reviewedFindings[0], path: 'app/' + i + '.js', sha256: sha256(value),
+    expiresAt: fixtureExpiry,
+  }));
+  edit(scope.reviewedFindings, scope);
+  const digest = sha256(JSON.stringify(scope.reviewedFindings));
+  const files = {
+    'app/0.js': first, 'app/1.js': second,
+    [scopeFile]: JSON.stringify(scope, null, 2) + '\n',
+    [ciFile]: workflow.replace(originalPin, digest),
+  };
+  for (const file of [scannerFile, testFile]) {
+    const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
+    files[file] = source.split('\n').find(line => line.includes(originalPin)).replace(originalPin, digest) + '\n';
+  }
+  return files;
+}
+
+function policyRepo(run, initial = candidate()) {
+  withTempGitRepo(initial, cwd => {
+    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const base = git('rev-parse', 'HEAD');
+    function commit(files, parents = [base], mode) {
+      git('read-tree', '--empty');
+      for (const [file, value] of Object.entries(files)) {
+        mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+        writeFileSync(path.join(cwd, file), value);
+      }
+      git('add', '--', ...Object.keys(files));
+      if (mode) git('update-index', '--chmod=+x', mode);
+      return git('commit-tree', git('write-tree'), ...parents.flatMap(id => ['-p', id]), '-m', 'fixture');
+    }
+    function verify(files, tested, env = {}, pass = false) {
+      git('update-ref', 'HEAD', tested);
+      const script = files[ciFile].match(/node --input-type=module <<'NODE'\n([\s\S]+?)\n          NODE/);
+      assert.ok(script);
+      const result = spawnSync(process.execPath, ['--input-type=module'], {
+        cwd, input: script[1], encoding: 'utf8',
+        env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request', GITHUB_SHA: tested,
+          GITHUB_REF: 'refs/heads/main', BASE_SHA: base, ...env },
+      });
+      assert.equal(result.status, pass ? 0 : 1, result.stderr || result.stdout);
+      return result;
+    }
+    function pr(files, pass = false, { b = base, parent = b, merge = files, mode, env } = {}) {
+      const h = commit(files, [parent], mode);
+      const m = commit(merge, [b, h]);
+      return verify(merge, m, { BASE_SHA: b, HEAD_SHA: h, ...env }, pass);
+    }
+    run({ git, base, commit, verify, pr });
   });
 }
 
-test('PASS 9 CI checks committed exceptions against bootstrap pin and trusted base before PR code', () => {
-  const reviewed = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
-  withTempGitRepo({ 'README.md': 'empty base' }, (cwd) => {
-    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-    const initial = git('rev-parse', 'HEAD');
-    const file = 'tools/bla/scope.json';
-    mkdirSync(path.join(cwd, 'tools/bla'), { recursive: true });
-    function commit(scope) {
-      writeFileSync(path.join(cwd, file), JSON.stringify(scope));
-      git('add', file);
-      git('commit', '-qm', 'fixture');
-      return git('rev-parse', 'HEAD');
+test('policy handles unchanged scope, same-count refreshes requiring review, squash succession and main events', () => {
+  policyRepo(({ base, commit, verify, pr }) => {
+    const unchanged = candidate();
+    pr({ ...unchanged, [testFile]: unchanged[testFile] + '// policy tests\n' }, true);
+    const one = candidate('replacement');
+    assert.match(pr(one, true).stdout, /independent Code Owner review/);
+    const squash = commit(one, [base]);
+    const two = { ...candidate('next', 'other'), 'tests/feature.js': 'ok' };
+    pr(two, true);
+    pr(two, true, { b: squash });
+    for (const event of ['push', 'workflow_dispatch']) {
+      verify(one, squash, { GITHUB_EVENT_NAME: event }, true);
+      verify(one, squash, { GITHUB_EVENT_NAME: event, GITHUB_REF: 'refs/heads/topic' });
     }
-    function verify(base, pr) {
-      const checkout = mkdtempSync(path.join(cwd, 'checkout-'));
-      git('clone', '-q', '--no-local', '--depth=1', cwd, checkout);
-      return verifyWorkflowBase(checkout, base, pr).status;
-    }
-    const approved = commit(reviewed);
-    assert.equal(verify(initial, '3263'), 0);
-    assert.equal(verify(initial), 1);
-    assert.equal(verify(approved), 0);
-    assert.equal(verify(''), 1);
-    const changed = structuredClone(reviewed);
-    changed.reviewedFindings[0].count++;
-    const wrongBase = commit(changed);
-    assert.equal(verify(approved), 1);
-    changed.reviewedFindings.push({ ...reviewed.reviewedFindings[0], path: 'app/new.js' });
-    commit(changed);
-    assert.equal(verify(approved), 1);
-    commit(reviewed);
-    assert.equal(verify(wrongBase), 1);
+    verify(one, squash, { GITHUB_EVENT_NAME: 'other' });
   });
 });
 
-test('PASS 10 fetches the exact event base beyond shallow history and fails closed on missing objects', () => {
-  const file = 'tools/bla/scope.json';
-  const reviewed = readFileSync(new URL('./scope.json', import.meta.url), 'utf8');
-  withTempGitRepo({ [file]: reviewed }, (origin) => {
-    const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-    const base = git(origin, 'rev-parse', 'HEAD');
-    const blob = git(origin, 'rev-parse', 'HEAD:' + file);
-    // The newer parent has different records. Substituting it for the event base must fail.
-    git(origin, 'rm', '-q', file);
-    git(origin, 'commit', '-qm', 'advance base');
-    const parent = git(origin, 'rev-parse', 'HEAD');
-    mkdirSync(path.join(origin, 'tools/bla'), { recursive: true });
-    writeFileSync(path.join(origin, file), reviewed);
-    git(origin, 'add', file);
-    git(origin, 'commit', '-qm', 'candidate');
-    const checkout = path.join(origin, 'shallow');
-    git(origin, 'clone', '-q', '--no-local', '--depth=2', origin, checkout);
-    assert.equal(git(checkout, 'rev-parse', '--is-shallow-repository'), 'true');
-    assert.equal(git(checkout, 'rev-parse', 'HEAD^'), parent);
-    assert.notEqual(spawnSync('git', ['cat-file', '-e', base], { cwd: checkout }).status, 0);
-    const result = verifyWorkflowBase(checkout, base);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(git(checkout, 'cat-file', '-t', base), 'commit');
-    assert.equal(verifyWorkflowBase(checkout, parent).status, 1);
-    assert.equal(verifyWorkflowBase(checkout, parent, '3263').status, 0);
-    for (const invalid of ['f'.repeat(40), blob]) {
-      const failure = verifyWorkflowBase(checkout, invalid, '3263');
-      assert.equal(failure.status, 1);
-      assert.match(failure.stderr, /Trusted base commit unavailable from origin/);
+test('policy rejects missing or stale objects, obsolete bootstrap, wrong ancestry and inconsistent merge', () => {
+  policyRepo(({ base, commit, verify, pr, git }) => {
+    const files = candidate('changed');
+    const h = commit(files);
+    const m = commit(files, [base, h]);
+    for (const id of ['', 'main', 'f'.repeat(40), git('rev-parse', 'HEAD:' + scopeFile)]) {
+      verify(files, m, { BASE_SHA: id, HEAD_SHA: h, PR_NUMBER: '3263' });
     }
+    pr(files, false, { b: commit({ 'README.md': 'empty' }), env: { PR_NUMBER: '3263' } });
+    verify(files, m, { HEAD_SHA: base });
+    verify(files, m, { HEAD_SHA: h, GITHUB_SHA: h });
+    verify(files, commit(files, [h, base]), { HEAD_SHA: h });
+    pr(files, false, { b: commit(candidate()), parent: base });
+    pr(files, false, { merge: candidate('other') });
+    pr(files, false, { merge: candidate() });
+  });
+});
+
+test('policy rejects malformed scopes, drift, policy edits and missing or nonregular inputs', () => {
+  policyRepo(({ pr }) => {
+    const files = candidate();
+    for (const path of [scopeFile, 'app/0.js', scannerFile]) {
+      const missing = { ...files };
+      delete missing[path];
+      pr(missing);
+      pr(files, false, { mode: path });
+    }
+    pr({ ...files, 'app/0.js': 'source only' });
+    pr({ ...files, [scopeFile]: files[scopeFile].replace('{\n', '{\n  "schema": "duplicate",\n') });
+    for (const mutate of [
+      rows => { rows[0].sha256 = sha256('hash only'); },
+      rows => { rows[0].path = 'app/../app/0.js'; },
+      rows => { rows[0].expiresAt = '2000-01-01T00:00:00Z'; },
+      rows => rows.push(rows[0]),
+      rows => rows.push({ ...rows[0], rule: 'plaintext-b64-or-hex' }),
+      rows => rows.reverse(),
+      rows => rows.pop(),
+      rows => { rows[0].count++; },
+      rows => { rows[0].rationale += ' changed'; },
+      (_, scope) => { scope.maxReviewWindowDays++; },
+    ]) pr(candidate('one', 'two', mutate));
+  });
+});
+
+test('policy rejects wrong and duplicate pins and freezes verification inputs on refresh', () => {
+  policyRepo(({ pr }) => {
+    const files = candidate('changed');
+    for (const path of [ciFile, scannerFile, testFile]) {
+      const line = files[path].split('\n').find(value => value.includes(sha256(JSON.stringify(JSON.parse(files[scopeFile]).reviewedFindings))));
+      pr({ ...files, [path]: files[path].replace(line, line.replace(/[a-f0-9]{64}/, originalPin)) });
+      pr({ ...files, [path]: files[path] + line + '\n' });
+      pr({ ...files, [path]: files[path] + '\n' });
+    }
+    for (const path of ['.github/CODEOWNERS', '.github/workflows/extra.yml', 'scripts/check.js',
+      'tools/bla/package-lock.json', 'tools/bla/helper.js', 'package.json', '.npmrc']) {
+      pr({ ...files, [path]: 'edit' });
+    }
+    pr(files, false, { merge: { ...files, 'scripts/extra.js': 'edit' } });
   });
 });
 
