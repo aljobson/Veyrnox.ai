@@ -1,5 +1,23 @@
 [
   {
+    "id": "crunTemplates.subject.filter.pets",
+    "english": "Pets only",
+    "translation": "حيوانات أليفة فقط",
+    "ratio": 1.89
+  },
+  {
+    "id": "crunTemplates.subject.badge.pet",
+    "english": "Pets only",
+    "translation": "حيوانات أليفة فقط",
+    "ratio": 1.89
+  },
+  {
+    "id": "crunTemplates.guide.petTitle",
+    "english": "Pets only",
+    "translation": "حيوانات أليفة فقط",
+    "ratio": 1.89
+  },
+  {
     "id": "editorAudioTools.low",
     "english": "Low",
     "translation": "منخفض",

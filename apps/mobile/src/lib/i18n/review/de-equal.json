@@ -384,5 +384,6 @@
   "app.music.songTool.cover": "Established music term, same as English: Cover.",
   "app.music.songTool.mashup": "Established music term, same as English: Mashup.",
   "app.music.songTool.sample": "Established music term, same as English: Sample.",
-  "musicSectionActions.start": "Established German term or label: Start, followed by the duration."
+  "musicSectionActions.start": "Established German term or label: Start, followed by the duration.",
+  "crunTemplates.subject.badge.person": "Established German term or label: Person."
 }
