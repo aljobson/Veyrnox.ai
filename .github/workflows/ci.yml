@@ -33,6 +33,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
+          fetch-depth: 2
+
+      # Pin the reviewed PASS 8 set for #3263 only. Subsequent PRs must also
+      # match the protected base, even if the candidate edits its local pin.
+      # Read committed blobs before installing or executing any PR code.
+      - name: Verify reviewed BLA exceptions against the protected base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          const pin = 'fd28a7643171e1c79387e3e447445246d5a92ec4f8868ec56a1211d2ccc23152';
+          const file = 'tools/bla/scope.json';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+          function digest(ref) {
+            const entry = git('ls-tree', ref, '--', file);
+            if (!entry) return null;
+            if (!entry.startsWith('100644 blob ')) throw Error('Expected regular BLA scope');
+            const records = JSON.parse(git('show', ref + ':' + file)).reviewedFindings;
+            if (!Array.isArray(records)) throw Error('Missing reviewed exceptions');
+            return createHash('sha256').update(JSON.stringify(records)).digest('hex');
+          }
+          if (digest('HEAD') !== pin) throw Error('BLA exceptions require independent approval');
+          if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+            const base = process.env.BASE_SHA;
+            if (!/^[a-f0-9]{40}$/.test(base)) throw Error('Missing trusted base SHA');
+            const trusted = digest(base);
+            if (trusted !== pin && !(trusted === null && process.env.PR_NUMBER === '3263')) {
+              throw Error('BLA exceptions differ from the protected base');
+            }
+          }
+          NODE
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

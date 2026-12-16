@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -12,7 +12,7 @@ import {
   extractOversizedLiteralChunks,
   isExecutableAppEntry,
   parseJsonc,
-  runBlaCheck,
+  runBlaCheck as checkWithPinnedBaseline,
   sanitizeReport,
   validateScopeConfig,
 } from './check.mjs';
@@ -33,6 +33,14 @@ const SYNTH_HIGH_ENTROPY = 'AlphaBetaGammaDelta!@#$%^&*()_+-=1234567890';
 
 function sha256(str) {
   return createHash('sha256').update(Buffer.from(str, 'utf8')).digest('hex');
+}
+
+// Legacy synthetic fixtures exercise matching and expiry independently of
+// the live 74-record approval. Never supply this expectation for file reads.
+function runBlaCheck(options) {
+  if (!options.scopeConfig) return checkWithPinnedBaseline(options);
+  const fixtureDigest = sha256(JSON.stringify(options.scopeConfig.reviewedFindings));
+  return checkWithPinnedBaseline({ ...options, fixtureDigest });
 }
 
 function makeBaseScope(reviewedFindings = [], { mobileSharedPaths = [] } = {}) {
@@ -1591,3 +1599,106 @@ for (const filename of ['sitemap.ts', 'opengraph-image.tsx', 'opengraph-image2.t
     });
   });
 }
+
+test('PASS 9 sensitive paths stay out of projection with missing, empty, reduced or extended lists', () => {
+  const protectedPaths = [
+    'app/Credentials/value.js', 'app/signing/value.js', 'app/.env', 'app/.ENV.local',
+    'app/.dev.vars', 'app/.dev.vars.preview', 'app/.pem',
+    ...['pem', 'p12', 'p8', 'mobileprovision', 'keystore', 'jks', 'xcarchive', 'ipa', 'apk', 'aab',
+      'zip', 'tar', 'tgz', 'gz'].map((ext) => 'lib/sample.' + ext),
+  ];
+  const extra = ['app/private/value.js', 'app/local-only.js', 'app/sample.custom'];
+  const files = Object.fromEntries([...protectedPaths, ...extra].map((name) => [name, '/* inert */']));
+  withTempGitRepo({ ...files, 'lib/control.js': 'export const ok = true;' }, (repoRoot) => {
+    for (const mode of ['missing', 'empty', 'reduced', 'extended']) {
+      const scopeConfig = makeBaseScope();
+      const ex = scopeConfig.excludes;
+      for (const key of ['forbiddenPathSegments', 'forbiddenBasenames', 'forbiddenExtensions']) {
+        if (mode === 'missing') delete ex[key];
+        if (mode === 'empty') ex[key] = [];
+        if (mode === 'reduced') ex[key] = ex[key].slice(0, 1);
+      }
+      if (mode === 'extended') {
+        ex.forbiddenPathSegments.push('private');
+        ex.forbiddenBasenames.push('local-only.*');
+        ex.forbiddenExtensions.push('.custom');
+      }
+      const result = runBlaCheck({ target: 'web', repoRoot, scopeConfig, now: FIXED_NOW });
+      assert.equal(result.exitCode, 1, mode);
+      const refused = result.report.failures.filter((f) => f.code === 'forbidden-sensitive-file').map((f) => f.path);
+      assert.deepEqual(new Set(refused), new Set(mode === 'extended' ? [...protectedPaths, ...extra] : protectedPaths), mode);
+      assert.equal(result.report.coverage.eligibleFiles, mode === 'extended' ? 1 : 4, mode);
+    }
+  });
+});
+
+test('PASS 9 file-backed approvals bind all records despite copied reviewer strings', () => {
+  const reviewed = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
+  assert.equal(reviewed.reviewedFindings.length, 74);
+  withTempGitRepo({ 'app/control.js': 'export const ok = true;' }, (repoRoot) => {
+    const scopePath = path.join(repoRoot, 'scope.json');
+    const run = (scope) => {
+      writeFileSync(scopePath, JSON.stringify(scope));
+      return checkWithPinnedBaseline({ target: 'web', repoRoot, scopePath, now: FIXED_NOW });
+    };
+    // The real approved files are absent in this fixture, so stale checks must still run.
+    const approved = run(reviewed);
+    assert.ok(approved.report.failures.some((f) => f.code === 'stale-baseline-entry'));
+    assert.ok(!approved.report.failures.some((f) => f.code === 'untrusted-baseline'));
+    for (const mutate of [
+      (rows) => rows.push({ ...rows[0], path: 'app/control.js' }),
+      (rows) => { rows[0].count += 1; },
+      (rows) => { rows[0].sha256 = sha256('different bytes'); },
+      (rows) => { rows[0].rationale = 'Different approval rationale'; },
+      (rows) => rows.pop(),
+    ]) {
+      const changed = structuredClone(reviewed);
+      mutate(changed.reviewedFindings);
+      const rejected = run(changed);
+      assert.equal(rejected.exitCode, 1);
+      assert.equal(rejected.projectionDir, null);
+      assert.ok(rejected.report.failures.some((f) => f.code === 'untrusted-baseline' && f.gate === 'scope-policy'));
+    }
+  });
+});
+
+test('PASS 9 CI checks committed exceptions against bootstrap pin and trusted base before PR code', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const job = workflow.slice(workflow.indexOf('  build-test:'), workflow.indexOf('  bla-web:'));
+  const script = job.match(/node --input-type=module <<'NODE'\n([\s\S]+?)\n          NODE/);
+  assert.ok(script && script.index < job.indexOf('npm ci'));
+  const reviewed = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
+  withTempGitRepo({ 'README.md': 'empty base' }, (cwd) => {
+    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const initial = git('rev-parse', 'HEAD');
+    const file = 'tools/bla/scope.json';
+    mkdirSync(path.join(cwd, 'tools/bla'), { recursive: true });
+    function commit(scope) {
+      writeFileSync(path.join(cwd, file), JSON.stringify(scope));
+      git('add', file);
+      git('commit', '-qm', 'fixture');
+      return git('rev-parse', 'HEAD');
+    }
+    function verify(base, pr = '4000') {
+      const result = spawnSync(process.execPath, ['--input-type=module'], {
+        cwd, input: script[1], encoding: 'utf8',
+        env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request', BASE_SHA: base, PR_NUMBER: pr },
+      });
+      return result.status;
+    }
+    const approved = commit(reviewed);
+    assert.equal(verify(initial, '3263'), 0);
+    assert.equal(verify(initial), 1);
+    assert.equal(verify(approved), 0);
+    assert.equal(verify(''), 1);
+    const changed = structuredClone(reviewed);
+    changed.reviewedFindings[0].count++;
+    const wrongBase = commit(changed);
+    assert.equal(verify(approved), 1);
+    changed.reviewedFindings.push({ ...reviewed.reviewedFindings[0], path: 'app/new.js' });
+    commit(changed);
+    assert.equal(verify(approved), 1);
+    commit(reviewed);
+    assert.equal(verify(wrongBase), 1);
+  });
+});

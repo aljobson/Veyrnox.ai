@@ -125,6 +125,7 @@ const ALLOWED_FAILURE_CODES = new Set([
   'invalid-scope-json',
   'unsafe-scan-coverage',
   'invalid-rule-policy',
+  'untrusted-baseline',
   'bla-version-mismatch',
   'malformed-baseline-entry',
   'disallowed-baseline-rule',
@@ -179,6 +180,7 @@ const ALLOWED_FAILURE_REASONS = new Set([
   'scope blaVersion does not match installed bla-agents',
   'maxReviewWindowDays must be between 1 and 30',
   'reviewedFindings must be an array',
+  'baseline does not match the reviewed exception set',
   'reviewed baseline entry must be an object',
   'reviewed baseline entry has missing or disallowed keys',
   'invalid platform',
@@ -316,12 +318,21 @@ function compileFileGlob(glob) {
   return new RegExp(`^${escaped}$`, 'i');
 }
 
+// Scope may add protections, but cannot remove the sensitive-file floor.
+const SENSITIVE_SEGMENTS = ['credentials', 'signing'];
+const SENSITIVE_BASENAMES = ['.env', '.env.*', '.dev.vars', '.dev.vars.*'];
+const SENSITIVE_EXTENSIONS = [
+  '.pem', '.p12', '.p8', '.mobileprovision', '.keystore', '.jks', '.xcarchive',
+  '.ipa', '.apk', '.aab', '.zip', '.tar', '.tgz', '.gz',
+];
+
 function buildExclusionMatchers(excludes) {
   const segSet = new Set(excludes.pathSegments || []);
   const globRes = (excludes.fileGlobs || []).map(compileFileGlob);
-  const forbiddenSegSet = new Set((excludes.forbiddenPathSegments || []).map((s) => s.toLowerCase()));
-  const forbiddenBaseRes = (excludes.forbiddenBasenames || []).map(compileFileGlob);
-  const forbiddenExtSet = new Set((excludes.forbiddenExtensions || []).map((e) => e.toLowerCase()));
+  const combined = (floor, additions = []) => new Set([...floor, ...additions.map((s) => s.toLowerCase())]);
+  const forbiddenSegSet = combined(SENSITIVE_SEGMENTS, excludes.forbiddenPathSegments);
+  const forbiddenBaseRes = [...combined(SENSITIVE_BASENAMES, excludes.forbiddenBasenames)].map(compileFileGlob);
+  const forbiddenExtSet = combined(SENSITIVE_EXTENSIONS, excludes.forbiddenExtensions);
 
   function isExcluded(relPath) {
     const parts = relPath.split('/');
@@ -341,7 +352,7 @@ function buildExclusionMatchers(excludes) {
     const base = parts[parts.length - 1];
     if (forbiddenBaseRes.some((re) => re.test(base))) return true;
     const ext = path.posix.extname(base).toLowerCase();
-    return ext.length > 0 && forbiddenExtSet.has(ext);
+    return forbiddenExtSet.has(ext || base.toLowerCase());
   }
 
   return { isExcluded, isForbiddenSensitive };
@@ -1862,6 +1873,10 @@ function validatePackagingFinding(item, { requireRefuse }) {
   };
 }
 
+// Pin the complete reviewed records, including owner, reviewer and expiry.
+// CI independently checks committed Git objects before running repository code.
+const REVIEWED_FINDINGS_SHA256 = 'fd28a7643171e1c79387e3e447445246d5a92ec4f8868ec56a1211d2ccc23152';
+
 export function runBlaCheck(options = {}) {
   const target = options.target;
   if (target !== 'web' && target !== 'mobile') {
@@ -1933,6 +1948,18 @@ export function runBlaCheck(options = {}) {
 
   // 2. Validate scope & reviewed baseline schema/expiry/integrity
   const { errors: scopeErrors, entriesByPlatform } = validateScopeConfig(scope, installedBlaVersion, nowMs, trackedMap);
+  // An injected test scope must also have an independently supplied expectation.
+  // File-backed scopes and the project checkout always use the fixed pin.
+  const expectedDigest = options.scopeConfig !== undefined && repoRealRoot !== realpathSync(DEFAULT_REPO_ROOT)
+    ? options.fixtureDigest ?? REVIEWED_FINDINGS_SHA256
+    : REVIEWED_FINDINGS_SHA256;
+  if (!Array.isArray(scope?.reviewedFindings)
+      || sha256Hex(JSON.stringify(scope.reviewedFindings)) !== expectedDigest) {
+    scopeErrors.push({
+      code: 'untrusted-baseline', path: null, rule: null,
+      reason: 'baseline does not match the reviewed exception set',
+    });
+  }
   for (const err of scopeErrors) {
     failures.push({
       code: err.code,
@@ -1956,7 +1983,7 @@ export function runBlaCheck(options = {}) {
     });
   }
   if (!isPlainObject(targetCfg) || scopeErrors.some((err) =>
-    err.code === 'unsafe-scan-coverage' || err.code === 'invalid-rule-policy')) {
+    err.code === 'unsafe-scan-coverage' || err.code === 'invalid-rule-policy' || err.code === 'untrusted-baseline')) {
     const report = sanitizeReport(
       {
         schema: CHECK_REPORT_SCHEMA,
