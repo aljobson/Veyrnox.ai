@@ -861,7 +861,7 @@ const ja = {
     'app.music.suno.structure': '曲の構成',
     'app.music.suno.coWrite': 'Chatで共同執筆',
     'app.music.suno.rights': 'この歌詞は自作、または使用許可を得ています。',
-    'app.music.suno.describeVocalControls': 'ボーカル付きの曲にタイトルや正確な長さを指定するには、「歌詞」を使ってください。',
+    'app.music.suno.describeVocalControls': 'ボーカル付きの曲に正確な長さを指定するには、「歌詞」を使ってください。',
     'app.music.suno.hint.style_required': '価格を確認する前にスタイルを追加してください。',
     'app.music.suno.hint.lyrics_required': '価格を確認する前に歌詞を追加するかインストゥルメンタルを選んでください。',
     'app.music.suno.hint.rights_required': '歌詞を自作したか、使用許可があることを確認してください。',

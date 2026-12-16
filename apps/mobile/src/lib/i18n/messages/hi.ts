@@ -861,7 +861,7 @@ const hi = {
     'app.music.suno.structure': 'गीत की संरचना',
     'app.music.suno.coWrite': 'Chat में मिलकर लिखें',
     'app.music.suno.rights': 'मैंने ये गीत लिखे हैं या मुझे इनके उपयोग की अनुमति है।',
-    'app.music.suno.describeVocalControls': 'गायन के साथ शीर्षक या सटीक अवधि चुनने के लिए गीत के बोल टैब का उपयोग करें।',
+    'app.music.suno.describeVocalControls': 'गायन के साथ सटीक अवधि चुनने के लिए गीत के बोल टैब का उपयोग करें।',
     'app.music.suno.hint.style_required': 'कीमत देखने से पहले शैली दिशा जोड़ें।',
     'app.music.suno.hint.lyrics_required': 'कीमत देखने से पहले गीत जोड़ें या वाद्य चुनें।',
     'app.music.suno.hint.rights_required': 'पुष्टि करें कि आपने गीत लिखे हैं या उन्हें उपयोग करने की अनुमति है।',
