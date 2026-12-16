@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { accountReadLimit } from '../../../../../lib/accountReadLimit.js';
 import { calendarEnabled, publishPlansEnabled } from '../../../../../lib/social/publishFeature.js';
 import { readPublishEntitlement } from '../../../../../lib/social/publishPlanApi.js';
+import { calendarReadUnavailable, ownerCalendarHistory } from '../../../../../lib/social/calendarReadOnly.js';
 import { instant, POST_STATUSES, UUID_RE } from '../../../../../lib/social/calendar.js';
 import {
     assertPinnedBrand,
@@ -68,5 +69,14 @@ export async function GET(req) {
         // Avoid '+' in the UTC query cursor while preserving PostgreSQL microseconds.
         const next=result.next ? {...result.next,at:result.next.at.replace(/\+00:00$/, 'Z')} : null;
         return NextResponse.json({brand_id:result.brand_id,role:result.role,posts:result.posts,next},{headers:NO_STORE});
-    } catch (err) { return mapCalendarRpcException(err); }
+    } catch (err) {
+        if (!afterId && calendarReadUnavailable(err)) {
+            try {
+                const history = await ownerCalendarHistory((name, args) => rpc(name, args, cfg),
+                    { authId, brand, from, to, status, network });
+                if (history) return NextResponse.json(history, { headers: NO_STORE });
+            } catch (readError) { return mapCalendarRpcException(readError); }
+        }
+        return mapCalendarRpcException(err);
+    }
 }

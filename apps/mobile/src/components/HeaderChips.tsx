@@ -1,7 +1,7 @@
 import { rawText } from '../lib/i18n/translate';
 import { useBalance } from '../lib/useBalance';
 import type { ReactNode } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { HEADER_MAX_FONT_SCALE } from '../lib/a11y';
 import { formatLocale, formatNumber, plural, t } from '../lib/i18n';
@@ -29,9 +29,9 @@ export function CreditsChip({ palette: override }: { palette?: Palette }) {
     const { width } = useWindowDimensions();
     const label = balance === null ? t('tabs.creditsUnknown') : plural('home.credits', balance);
     return (
-        <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityHint={t('tabs.creditsHint')} hitSlop={4} style={({ pressed }) => [styles.chip, pressed && styles.pressed]} onPress={() => router.push('/credits')}>
+        <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityHint={t('tabs.creditsHint')} hitSlop={4} style={({ pressed }) => [styles.chip, { borderColor: palette.border }, pressed && styles.pressed]} onPress={() => router.push('/credits')}>
             <Icon name="coins" size={20} tint={palette.text} />
-            <Text variant="caption" style={styles.chipText} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} numberOfLines={1}>
+            <Text variant="caption" style={[styles.chipText, { color: palette.money }]} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} numberOfLines={1}>
                 {balance === null ? '—' : balanceText(balance, width < COMPACT_BALANCE_BELOW)}
             </Text>
         </Pressable>
@@ -76,9 +76,24 @@ export function ThemeButton({ palette: override }: { palette?: Palette }) {
     );
 }
 // Create forms: the credits chip, after an optional icon-only action. Same text cap and 44 pt targets as HeaderRight.
-export function HeaderCredits({ lead }: { lead?: ReactNode }) {
+export function HeaderCredits({ lead, palette }: { lead?: ReactNode; palette?: Palette }) {
     const styles = useThemedStyles(sheets);
-    return <View style={styles.row}>{lead}<CreditsChip /></View>;
+    return <View style={styles.row}>{lead}<CreditsChip palette={palette} /></View>;
+}
+// Native-stack screen options for HeaderCredits: hides iOS 26's shared Liquid Glass outer capsule so the single Credits pill matches the rest of the app.
+export function headerCreditsOptions(options?: { lead?: ReactNode; palette?: Palette; hidden?: boolean }) {
+    if (options?.hidden) {
+        return {
+            headerRight: () => null,
+            ...(Platform.OS === 'ios' ? { unstable_headerRightItems: () => [] } : {}),
+        };
+    }
+    return {
+        headerRight: () => <HeaderCredits lead={options?.lead} palette={options?.palette} />,
+        ...(Platform.OS === 'ios' ? {
+            unstable_headerRightItems: () => [{ type: 'custom' as const, element: <HeaderCredits lead={options?.lead} palette={options?.palette} />, hidesSharedBackground: true }],
+        } : {}),
+    };
 }
 export function HeaderRight({ palette }: { palette?: Palette }) {
     const styles = useThemedStyles(sheets);

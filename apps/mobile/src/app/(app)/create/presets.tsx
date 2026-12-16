@@ -18,6 +18,7 @@ import { plural, t } from '../../../lib/i18n';
 import { templateCountLabel } from '../../../lib/templateCountLabel';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
 import { fetchPresets, searchPresets, themeTitle, type Preset } from '../../../lib/presets';
+import { templateParams } from '../../../lib/templateHandoff';
 import { fetchPopularIds, templateChips, templatesFor, previewRatio, templatePageHref } from '../../../lib/templateFilters';
 import { rankPresets } from '../../../lib/creatorTaste';
 import { useVibeAnswers } from '../../../lib/useVibeAnswers';
@@ -125,7 +126,10 @@ export default function Templates() {
     const audioCredits = useMemo(() => new Map((catalog ?? []).map(m => [m.id, priceLines(m)[0]?.credits])), [catalog]);
     const imageCredits = audioCredits;
     const openAudio = (a: AudioTemplate) => router.push(audioTemplateHref(a));
-    const openImage = (i: ImageTemplate) => { const href = promptHref(i.modelId, i.prompt); router.push({ ...href, params: { ...href.params, photoGuide: 'scene' } }); };
+    const openImage = (i: ImageTemplate) => {
+        const href = promptHref(i.modelId, i.prompt);
+        router.push({ ...href, params: { ...href.params, ...templateParams({ title: i.name, needs: null, posterUrl: i.previewUrl }), tmodel: i.modelId, photoGuide: 'scene' } });
+    };
     const retry = <View><Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={() => setAttempt(n => n + 1)} /></View>;
     const empty = <Text tone="secondary">{t(query ? 'presets.nomatchingeffects' : 'presets.notemplatesavailablerightnow')}</Text>;
     const open = (p: Preset) => { setPlaying(null); router.push(templatePageHref(p)); };

@@ -13,7 +13,7 @@ import { rename } from '../../../_lib/music/beat/beatOps.mjs';
 import * as store from '../../../_lib/music/beat/beatStore.js';
 import { action, button, input } from './beatStyles';
 
-export default function BeatsHome({ v5Writes = false, cloud = false }) {
+export default function BeatsHome({ v5Writes = false, cloud = false, openPicker = false }) {
   const [, setCapability] = useState(capabilityGeneration());
   useLayoutEffect(() => {
     configureBeatWrites(v5Writes); setCapability(capabilityGeneration());
@@ -41,6 +41,12 @@ export default function BeatsHome({ v5Writes = false, cloud = false }) {
     setDamaged(result.damaged || []); setUnsupported(result.unsupported || []);
     setRecords(result.records); setCount(result.count); setPersistent(result.persistent); setLoaded(true);
   }, []);
+  const requestedPicker = useRef(openPicker);
+  useEffect(() => {
+    if (!requestedPicker.current || !loaded || readError || count >= BEAT_LIMITS.projects || !picker.current) return;
+    requestedPicker.current = false;
+    picker.current.showModal();
+  }, [loaded, readError, count]);
   const account = useBeatAccountList(cloud, router, setMessage, refresh);
   useEffect(() => {
     refresh();

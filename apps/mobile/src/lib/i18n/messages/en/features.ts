@@ -36,7 +36,7 @@ export default {
     "features.examplevideo": "{value1} example video",
     "features.creativetools": "Creative tools",
     "features.gUIDEDCREATION": "GUIDED CREATION",
-    "features.maketheexactthingyouneed": "Make the exact thing you need",
+    "features.maketheexactthingyouneed": "Create the exact thing you need",
     "features.chooseaworkflowVeyrnoxsetstheright": "Choose a workflow. Veyrnox.ai sets the right model, prompt shape and required uploads, then opens the final review in Create.",
     "features.tools": "{value1} tools",
     'features.modelCredits.one': "{name} · {count} credit",

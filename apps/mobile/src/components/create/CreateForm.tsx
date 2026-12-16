@@ -401,22 +401,16 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
     const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${action}. ${costLine(price, n, freeLeft, unit)}`;
-    const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => ({ key: s.slot, label: s.label, filled: references.some(ref => ref.slot === s.slot), content: <View pointerEvents={attaching ? 'none' : 'auto'}>
-                            <SourcePicker
-                                key={s.slot}
-                                slot={s}
-                                drawable={canDraw(model) && s.slot === 'image'}
-                                frame={frame.value} tokens={model.id === 'seedance-2.0-reference' || /@(Image|Video|Audio)\d/i.test(prompt)}
-                                api={api}
-                                references={references.filter(ref => ref.slot === s.slot)}
-                                onReferences={files => { setReferences(all => replaceSlotReferences(all, s.slot, files)); }}
-                                onChange={() => {}}
-                                onLibrary={() => {}}
-                                onBusy={(b) => setSending((x) => ({ ...x, [s.slot]: b }))}
-                                initial={s.slot === 'image' ? startFile : null}
-                                initialReady={references.some(ref => ref.slot === s.slot)}
-                                hint={s.slot === 'image' && model.id === 'seedance-2.0-reference' ? t('app.create.referenceLikenessNotice') : s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined}
-                            /></View> }));
+    const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => {
+        const slotRefs = references.filter(ref => ref.slot === s.slot);
+        return { key: s.slot, label: s.label, filled: slotRefs.length > 0, maxFiles: s.maxFiles ?? 1, references: slotRefs, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
+            <SourcePicker key={s.slot} slot={s} drawable={canDraw(model) && s.slot === 'image'} frame={frame.value}
+                tokens={model.id === 'seedance-2.0-reference' || /@(Image|Video|Audio)\d/i.test(prompt)} api={api} references={slotRefs}
+                onReferences={files => { setReferences(all => replaceSlotReferences(all, s.slot, files)); }} onChange={() => {}} onLibrary={() => {}}
+                onBusy={b => setSending(x => ({ ...x, [s.slot]: b }))} initial={s.slot === 'image' ? startFile : null} initialReady={slotRefs.length > 0}
+                hint={s.slot === 'image' && model.id === 'seedance-2.0-reference' ? t('app.create.referenceLikenessNotice') : s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined} />
+        </View> };
+    });
     // Generated sound takes clips up to 8 seconds; a longer Faceless Reel run says so before it is made (web parity).
     const soundPassTooLong = facelessSoundRun && !results && duration !== null && duration > 8;
     const step = journeyStep({ missingPrompt, blocked: !!blockers.length, working: busy || inProgress, failed: !!results && failedBatch === generation, finished: complete && !inProgress });
@@ -435,9 +429,10 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
             </AttachSheet>}>
             {typed ? <CreateTypeTabs value={isVideo ? 'video' : 'image'} onChange={openType} disabled={busy || waiting} /> : null}
             <CreateJourneyRail step={step} />
+            {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
             {results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : null}
             {boundCount && !photosUnavailable ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : null}
-            {sourceItems.length > 0 && <SourceTiles items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}
+            {sourceItems.length > 0 && <SourceTiles api={api} items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}
             {text_ ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
                             value={prompt}
                             onChangeText={value => editDraft(() => setPrompt(value))}
@@ -459,7 +454,6 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 {takesImageCount(model) ? <OptionChip icon="gridFour" setting={t('opt.count')} value={`×${n}`} onPress={() => setSheet('count')} /> : null}
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
-            {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
                 offline ? { text: t('net.offlineAction'), testID: 'create-offline' } : null,

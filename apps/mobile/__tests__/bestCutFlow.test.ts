@@ -168,3 +168,29 @@ test.each(['x', 'different'])('a known job mismatch only vetoes the optional com
     expect(out.inputs[0].analysis.assetId).toBe('x');
     expect(!!out.inputs[0].comparisonBlocked).toBe(jobId !== 'x');
 });
+
+test('real iOS Camera Roll .mov uploads as compatible video/mp4 and reports advancing non-zero progress', async () => {
+    const request = router();
+    const fractions: { phase: string; fraction: number }[] = [];
+    const movClip = clip(1, {
+        media: { id: 'l-mov1', name: 'IMG_0203.mov', kind: 'video', frames: 420, hasAudio: true, width: 1080, height: 1920 },
+        duration: 14,
+        file: { file: 'file:///project/l-mov1.mov', size: 12_000_000, type: 'video/quicktime' } as never,
+    });
+    await createBestCutFlow(api(request), 'acct', key).run([movClip], quote, new AbortController().signal, p => fractions.push({ phase: p.phase, fraction: p.fraction }));
+    expect(mockUpload).toHaveBeenCalledWith(expect.anything(), { uri: 'file:///project/l-mov1.mov', size: 12_000_000 }, 'video/mp4', expect.any(Function), expect.anything(), expect.anything());
+    const preflightEntry = fractions.find(e => e.phase === 'preflight');
+    const transcribingEntry = fractions.find(e => e.phase === 'transcribing');
+    expect(preflightEntry!.fraction).toBeGreaterThan(0.25);
+    expect(transcribingEntry!.fraction).toBeGreaterThan(preflightEntry!.fraction);
+});
+
+test('structured 503 request_unavailable with confirmed 404 fails fast instead of looping in pollSpeech', async () => {
+    const request = jest.fn()
+        .mockResolvedValueOnce({ clips: [{ cached: false, credits: 3 }] })
+        .mockRejectedValueOnce(new ApiError(503, 'request_unavailable', { error: 'request_unavailable' }))
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'));
+    await expect(createBestCutFlow(api(request), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {}))
+        .rejects.toMatchObject({ status: 503, code: 'request_unavailable' });
+    expect(request.mock.calls.filter(call => call[0].includes('/by-key/'))).toHaveLength(1);
+});

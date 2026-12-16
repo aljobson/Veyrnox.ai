@@ -4,8 +4,8 @@ import { Chip } from '../../_components/Chip';
 import { Icon } from '../../_components/Icon';
 
 const JOBS = [
-  { name: 'Neon alley test',       model: 'Wan 2.5',           credits: -16, status: 'done',    when: ['mobile.minutesAgo', 2],  bg: 'linear-gradient(135deg,#1b0632,#5a0e6a,#e4318f)' },
-  { name: 'Sunset drift v2',       model: 'MiniMax Hailuo 02', credits: -14, status: 'done',    when: ['mobile.minutesAgo', 14], bg: 'linear-gradient(135deg,#2b1a0a,#7a4a1e,#f0b060)' },
+  { name: 'Neon alley test',       model: 'Wan 2.5',           credits: -16, status: 'done',    when: ['mobile.minutesAgo', 2], preview: '/showcase/creator-community-alleyway-dance-crew', poster: 'jpg',  bg: 'linear-gradient(135deg,#1b0632,#5a0e6a,#e4318f)' },
+  { name: 'Sunset drift v2',       model: 'MiniMax Hailuo 02', credits: -14, status: 'done',    when: ['mobile.minutesAgo', 14], preview: '/showcase/creator-community-highway-drift-showcase', poster: 'webp', bg: 'linear-gradient(135deg,#2b1a0a,#7a4a1e,#f0b060)' },
   { name: 'Product cut — coffee',  model: 'Seedream v4',       credits: -3,  status: 'running', when: ['mobile.now', 0],     bg: 'linear-gradient(135deg,#0a1a2c,#144a7a,#3ec1e8)' },
   { name: 'CCTV night hero',       model: 'Wan 2.5',           credits: +15, status: 'failed',  when: ['mobile.hoursAgo', 2],  bg: 'linear-gradient(180deg,#08120b,#0e3a1e,#2ea258)' },
 ];
@@ -23,10 +23,11 @@ export default async function MobileLibrary() {
         <div className="flex flex-col gap-2.5">
           {JOBS.map((j, i) => (
             <div key={i} className="flex gap-3 items-center bg-vx-panel border border-vx-border rounded-2xl p-2.5">
-              <div
+              {j.status === 'done' ? <video controls playsInline muted preload="none" aria-label={j.name}
+                className="w-24 h-20 rounded-xl shrink-0 object-cover" poster={`${j.preview}.${j.poster}`} src={`${j.preview}.mp4`} /> : <div
                 className={`w-16 h-16 rounded-xl shrink-0 ${j.status === 'running' ? 'vx-shimmer' : ''}`}
                 style={{ background: j.bg }}
-              />
+              />}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <div className="text-[14px] font-bold truncate">{j.name}</div>

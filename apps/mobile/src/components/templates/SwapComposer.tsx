@@ -23,6 +23,7 @@ export function SwapComposer({ offer, revealAttempt, onReveal }: { offer: SwapOf
         const timer = setTimeout(() => setSlow(true), 3000); return () => clearTimeout(timer);
     }, [busy]);
     const people = offer.people === 2 ? 2 : 1;
+    const offerName = swapOfferName(offer.model, undefined, offer.name);
     const ready = a?.files?.length === people * 2 && ['ready', 'not_charged', 'refunded', 'refund_pending', 'upload_error'].includes(a.state);
     const canReplace = !!accountId && !busy && !picking && !attempts.some(unsettled);
     async function pick(person: 0 | 1 = 0) {
@@ -58,7 +59,7 @@ export function SwapComposer({ offer, revealAttempt, onReveal }: { offer: SwapOf
             <SwapVisionHost />
             <Text variant="title2" accessibilityRole="header">{t('presets.swap.title')}</Text>
             <Text>{people === 2 && offer.roles ? t('presets.swap.roles', { first: offer.roles[0], second: offer.roles[1] }) : t('presets.swap.role', { role: offer.role })}</Text>
-            <Text>{t('presets.swap.model', { model: swapOfferName(offer.model, undefined, offer.name) })}</Text>
+            <Text>{t('presets.swap.model', { model: offerName })}</Text>
             <Text>{t('presets.swap.scene')}</Text>
             <Text>{t('presets.swap.rights')}</Text>
             <Button variant="tertiary" label={t('presets.swap.terms')} onPress={() => router.push('/legal/terms')} />
@@ -85,7 +86,7 @@ export function SwapComposer({ offer, revealAttempt, onReveal }: { offer: SwapOf
             {offline && <Text accessibilityLiveRegion="polite">{t('presets.swap.offline')}</Text>}
             {!accountId && <><Text accessibilityLiveRegion="polite">{t('presets.swap.session')}</Text><Button label={t('presets.swap.signin')} onPress={() => router.push('/sign-in')} /></>}
             <Text tone="warning">{t('presets.swap.price', { credits: offer.credits })}</Text>
-            <Button label={t('presets.swap.generate')} disabled={!accountId || !offer.name || !ready || busy || offline} onPress={() => { if (isOffline()) return; tap.current = a?.body ? { key: null, previous: a.key } : { key: a?.key ?? null, previous: null }; void Promise.resolve(actions.submit(offer.id, offer)).catch(() => { tap.current = null; }); }} />
+            <Button label={t('presets.swap.generate')} disabled={!accountId || !offerName || !ready || busy || offline} onPress={() => { if (isOffline()) return; tap.current = a?.body ? { key: null, previous: a.key } : { key: a?.key ?? null, previous: null }; void Promise.resolve(actions.submit(offer.id, { ...offer, name: offerName })).catch(() => { tap.current = null; }); }} />
             <View ref={feedback} collapsable={false} style={styles.content}>
                 {busy && <Text accessibilityLiveRegion="polite">{t(a?.state === 'processing' ? 'presets.swap.processing' : 'presets.swap.sending')}{slow ? ` ${t('presets.swap.slow')}` : ''}</Text>}
                 {uploadError && <Text tone="danger" accessibilityLiveRegion="polite">{t(errorKey)}</Text>}

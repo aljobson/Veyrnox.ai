@@ -2928,6 +2928,12 @@
     "ratio": 1.96
   },
   {
+    "id": "bestCut.tipLabel",
+    "english": "Tip",
+    "translation": "सुझाव",
+    "ratio": 1.67
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "जोड़ें",

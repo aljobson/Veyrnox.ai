@@ -70,7 +70,10 @@ export async function GET(req) {
     if (!entitlement && plansEnabled) return NextResponse.json({ error: 'internal' }, { status: 502 });
     // Before the unlimited migration, the legacy writer remains limited to one
     // account when plans are disabled. Missing data therefore fails closed.
-    const unlimited = entitlement?.account_limit === null;
+    // A paid entitlement may still carry the retired five-account allowance
+    // during rollout. Connection ownership is always checked by the writer.
+    const unlimited = entitlement?.account_limit === null ||
+        (plansEnabled && entitlement?.tier === 'publish' && entitlement.account_limit === 5);
     const limit = unlimited ? null : (plansEnabled ? entitlement?.account_limit : 1) || 1;
 
     return NextResponse.json({

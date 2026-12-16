@@ -37,6 +37,13 @@ export const DEFAULT_CREATE_EXCLUDED_IDS: ReadonlySet<string> = new Set([
     'kling-avatar-v2', 'latentsync',
 ]);
 
+// Single-purpose utility tools (background removal, upscaling, expand, stems, sound pass, avatar/lipsync) must never be
+// auto-selected when attaching a reference photo in Create; prompt-driven image editors (`edit`) stay eligible.
+export const AUTO_ATTACH_EXCLUDED_IDS: ReadonlySet<string> = new Set([
+    ...TOOL_TASKS.filter((task) => task.key !== 'edit').flatMap((task) => task.ids),
+    'kling-avatar-v2', 'latentsync',
+]);
+
 const OTHER: Omit<ToolTask, 'ids'> = { key: 'other', label: t('toolDirectory.moretools'), blurb: t('toolDirectory.othermodelsthatstartfromyourown') };
 
 const SLOT_WORDS: Readonly<Record<string, string>> = { image: t('toolDirectory.imageInput'), video: t('toolDirectory.videoInput'), audio: t('toolDirectory.audioInput') };

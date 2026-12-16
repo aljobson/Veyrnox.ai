@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { checkPlan as webCheck } from '../app/veyrnox/_lib/editorAgentPlan.mjs';
+import { canvasAspectRatio } from '../app/veyrnox/_lib/editorCanvasFormat.mjs';
 import { validateSequence } from '../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { emptySequence, addSequenceMedia, addSequenceClip, addSequenceText } from '../app/veyrnox/_lib/editorSequence.mjs';
 describe('editor AI parity', () => {
@@ -26,7 +27,11 @@ function load(file, deps) {
     return exports;
 }
 const operations = load('editorAgentOperations', { '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs': { validateSequence } });
-const phone = load('editorAgentPlan', { './editorAgentOperations': operations, './i18n': { t: key => key } });
+const phone = load('editorAgentPlan', {
+    './editorAgentOperations': operations,
+    './i18n': { t: key => key },
+    '../../../../app/veyrnox/_lib/editorCanvasFormat.mjs': { canvasAspectRatio },
+});
 const base = () => {
     let tl = addSequenceMedia(emptySequence(), { id: 'l-media', kind: 'video', frames: 3000, name: 'Fixture', hasAudio: true });
     tl = addSequenceClip(tl, 'video', 'l-media', { len: 120 });
@@ -38,7 +43,7 @@ const commands = [
     { op: 'trim', kind: 'video', id: 'v1', edge: 'out', frames: 30 }, { op: 'move', kind: 'video', id: 'v1', start: 150 },
     { op: 'remove', kind: 'video', id: 'v1', ripple: true }, { op: 'duplicate', kind: 'video', id: 'v1' },
     { op: 'setVolume', kind: 'audio', id: 'a2', volume: .3 }, { op: 'setSpeed', kind: 'video', id: 'v1', rate: 2 },
-    { op: 'addText', text: 'Title', start: 30, len: 90 }, { op: 'setText', id: 't3', text: 'New' },
+    { op: 'addText', text: 'Title', start: 150, len: 90 }, { op: 'setText', id: 't3', text: 'New' },
     { op: 'insertMedia', mediaId: 'l-media', start: 60 }, { op: 'insertMedia', mediaId: 'l-media' },
 ];
 function parity(timeline, plan, expected) {
@@ -101,6 +106,28 @@ test('freshness rejects project/account/revision change even with identical time
 test('documented UTF-8 boundary is deliberately stricter than the legacy web string-length guard', () => {
     const plan = { commands: [commands[0]], extra: '界'.repeat(6000) };
     assert.equal(webCheck(base(), plan).ok, true); assert.equal(phone.checkPlan(base(), plan).ok, false);
+});
+
+const overlappingAddText = { op: 'addText', text: 'Title', start: 30, len: 90 };
+test('overlapping addText moves to an open band on mobile while legacy web keeps default y=0.85', () => {
+    const plan = { commands: [overlappingAddText] };
+    const webTimeline = base(), nativeTimeline = base();
+    const savedWeb = structuredClone(webTimeline), savedNative = structuredClone(nativeTimeline);
+    const web = webCheck(webTimeline, plan);
+    const native = phone.checkPlan(nativeTimeline, plan);
+    assert.equal(web.ok, true);
+    assert.equal(native.ok, true);
+    assert.equal(native.steps.length, web.steps.length);
+    assert.equal(web.steps.length, 1);
+    assert.equal(web.next.text.at(-1).y, 0.85);
+    assert.equal(native.next.text.at(-1).y, 0.2);
+    assert.deepEqual(native.placements, [{ id: 't4', title: 'Title', percent: 20, frame: 30 }]);
+    assert.deepEqual({ ...native.next, text: native.next.text.map((t, i) => (i === 1 ? { ...t, y: 0.85 } : t)) }, web.next);
+    assert.deepEqual(webTimeline, savedWeb, 'web validation must not mutate the document');
+    assert.deepEqual(nativeTimeline, savedNative, 'mobile validation must not mutate the document');
+});
+test('overlapping addText rejects extra fields at frame 30', () => {
+    parity(base(), { commands: [{ ...overlappingAddText, unexpected: 1 }] }, false);
 });
 
 });

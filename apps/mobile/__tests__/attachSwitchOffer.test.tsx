@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { AttachFromDevice } from '../src/components/AttachFromDevice';
+import { getUploadPreview, rememberUploadPreview } from '../src/components/SourcePicker';
 import { t } from '../src/lib/i18n';
 
 const mockReplace = jest.fn();
@@ -54,6 +55,19 @@ test('tapping Switch to <model> reopens Create on that model, keeping the templa
     await click(sw[0]!);
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace.mock.calls[0][0].params).toMatchObject({ modelId: reference.id, prompt: 'template words', tid: 'epic-train', switched: '1' });
+    expect(getUploadPreview('upload-1')).toBe('file:///me.jpg');
+    rememberUploadPreview('upload-1', null);
+});
+
+test('tapping Cancel on a model-switch offer dismisses it without switching models', async () => {
+    await mount();
+    await click(buttons()[0]!);
+    const cancelLabel = t('cinema.creatorWorkspace.cancel');
+    const cancelBtn = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function' && JSON.stringify(n.children).includes(cancelLabel));
+    expect(cancelBtn.length).toBeGreaterThan(0);
+    await click(cancelBtn[0]!);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(root.container.queryAll(n => JSON.stringify(n.children).includes(t('attachFromDevice.switchTo', { value1: reference.name })))).toHaveLength(0);
 });
 
 test('with no model that takes the files, the plain refusal stays', async () => {

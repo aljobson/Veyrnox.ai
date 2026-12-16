@@ -8,8 +8,8 @@ jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('../src/components/ui', () => ({ Text: 'Text' }));
 const body = { template: { id: 'community-billboard-product-swap', name: 'Billboard swap', clip: { video: '/showcase/a.mp4', poster: '/showcase/a.jpg', aspectRatio: '406 / 720' } } };
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; });
-test('poster comes from clip.poster joined to the API origin, ratio is clamped', () => {
-    expect(parseSwapPreview(body, 'https://x.test')).toEqual({ title: 'Billboard swap', posterUrl: 'https://x.test/showcase/a.jpg', ratio: 406 / 720 });
+test('poster and video come from clip joined to the API origin, ratio is clamped', () => {
+    expect(parseSwapPreview(body, 'https://x.test')).toEqual({ title: 'Billboard swap', posterUrl: 'https://x.test/showcase/a.jpg', videoUrl: 'https://x.test/showcase/a.mp4', ratio: 406 / 720 });
     expect(parseSwapPreview({ template: { name: 'n', clip: { poster: '/p.jpg', aspectRatio: '1 / 9' } } }, 'https://x.test')?.ratio).toBe(9 / 16);
     expect(parseSwapPreview({ template: { clip: { poster: '/p.jpg' } } }, 'https://x.test')?.ratio).toBe(9 / 16);
 });

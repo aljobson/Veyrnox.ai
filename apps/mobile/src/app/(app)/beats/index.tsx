@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/EmptyState';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { HeaderAction } from '../../../components/HeaderAction';
+import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { beatStore, hydrateBeats, dropBeat, listBeats, subscribeBeats } from '../../../lib/beatNative/store';
 import { useLocalBeatLifecycle } from '../../../lib/beatNative/useLocalBeatLifecycle';
 import { userIdFromToken } from '../../../lib/appCache';
@@ -71,7 +72,7 @@ export default function MusicEditorHome() {
         <ScrollView style={s.screen} contentContainerStyle={s.content}>
             <Stack.Screen options={{
                 title: t('beat.title'),
-                headerRight: () => <HeaderAction testID="music-editor-new" label={t('beat.home.new')} icon="plus" iconOnly onPress={() => void create()} />,
+                ...headerCreditsOptions({ lead: <HeaderAction testID="music-editor-new" label={t('beat.home.new')} icon="plus" iconOnly onPress={() => void create()} /> }),
             }} />
             {creationFailed ? <MusicNotice message={t('beatLabs.createFailed')} /> : null}
             {state === 'signed_out' ? <MusicNotice message={t('beat.cloud.signed_out')} /> : null}

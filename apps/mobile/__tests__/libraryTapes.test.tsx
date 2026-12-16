@@ -8,6 +8,7 @@ import { rowsInView } from '../src/lib/useRowsOnScreen';
 import { deleteMessage } from '../src/lib/deleteCreation';
 import { ApiError } from '../src/lib/api';
 import { t } from '../src/lib/i18n';
+import type { VideoThumbnail } from 'expo-video';
 import type { Job } from '../src/lib/media';
 
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
@@ -33,18 +34,25 @@ test('a song shows its neutral cover tile and a named 44 pt play control', async
     await act(async () => play.props.onClick({ nativeEvent: {}, stopPropagation() {} }));
     expect(toggle).toHaveBeenCalledTimes(1);
 });
-test('a video shows a clapperboard, never the song tile, and plays silently only while on screen', async () => {
+const poster = { width: 160, height: 90, requestedTime: 1.5, actualTime: 1.5 } as unknown as VideoThumbnail;
+test('a video falls back to a clapperboard without a poster, never shows the song tile, and plays silently only while on screen with a poster', async () => {
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} />);
     expect(byId('video-cover')).toHaveLength(1);
     expect(byId('song-cover')).toHaveLength(0);
     expect(byId('library-video-preview')).toHaveLength(0);
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
+    expect(byId('video-cover')).toHaveLength(1);
+    expect(byId('library-video-preview')).toHaveLength(0);
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={poster} />);
+    expect(byId('video-cover')).toHaveLength(0);
+    expect(byId('library-video-preview')).toHaveLength(0);
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={poster} moving />);
     expect(byId('library-video-preview')).toHaveLength(1);
     await act(async () => setPreviewsPaused(true));
     expect(byId('library-video-preview')).toHaveLength(0);
     await act(async () => setPreviewsPaused(false));
     mockReduced = true;
-    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={poster} moving />);
     expect(byId('library-video-preview')).toHaveLength(0);
     mockReduced = false;
 });
@@ -91,12 +99,16 @@ test('only rows inside the scroll are on screen', () => {
 test.each([['used_by_music', 'deleteCreation.usedByMusic'], ['used_by_music_video', 'deleteCreation.usedByMusicVideo']] as const)('%s says why', (code, key) => {
     expect(deleteMessage(new ApiError(409, code))).toBe(t(key));
 });
-test('a song without cover art is a still waveform tile, the same for every song', async () => {
+test('a song without cover art is a still deterministic artwork tile keyed by job_id', async () => {
     await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} moving audio={{ playing: true, toggle() {} }} />);
     const tile = byId('song-cover');
     expect(tile).toHaveLength(1);
+    expect(byId('song-cover-artwork')).toHaveLength(1);
     expect(tile[0].queryAll(n => (n.type as unknown) === RN.Animated.View)).toHaveLength(0);
     const first = RN.StyleSheet.flatten(tile[0].props.style);
     await render(<LibraryMedia job={{ ...job, job_id: 'b' }} kind="audio" link={link('audio/mpeg')} />);
+    expect(byId('song-cover-artwork')).toHaveLength(1);
+    expect(RN.StyleSheet.flatten(byId('song-cover')[0].props.style)).not.toEqual(first);
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} />);
     expect(RN.StyleSheet.flatten(byId('song-cover')[0].props.style)).toEqual(first);
 });

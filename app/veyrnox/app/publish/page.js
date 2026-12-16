@@ -58,7 +58,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
   const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
   const networkName = value => tOr(t, `app.publish.network.${value}`, networkLabel(value));
   const [accounts, setAccounts] = useState(null);
-  const [accountLimit, setAccountLimit] = useState(null);
+  const [reportedLimit, setAccountLimit] = useState(null);
   const [youtubeVisibilityEnabled, setYoutubeVisibilityEnabled] = useState(false);
   const [carouselEnabled, setCarouselEnabled] = useState(false);
   const [uploadsEnabled, setUploadsEnabled] = useState(false);
@@ -162,6 +162,9 @@ function PublishControls({ initialJobId, initialUploadId }) {
   const active = accounts.filter((a) => a.status === 'active');
   const connectedByNetwork = new Map();
   for (const a of active) connectedByNetwork.set(a.network, (connectedByNetwork.get(a.network) || 0) + 1);
+  // Older entitlement responses still describe the retired five-account Publish plan.
+  // Keep finite free allowances and all brand and network readiness checks.
+  const accountLimit = planTier === 'publish' && reportedLimit === 5 ? null : reportedLimit;
   const atLimit = accountLimit !== null && active.length >= accountLimit;
   const paid = !plansEnabled || planTier === 'publish';
   const canPublish = ['owner', 'manager', 'editor'].includes(brandRole);

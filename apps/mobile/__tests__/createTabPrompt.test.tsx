@@ -312,7 +312,7 @@ test('6: when the model list cannot load, the reason, Retry and the other ways t
     await draw(); await front('tab');
     expect(all().some(n => n.children.includes(t('create.loadError')))).toBe(true);
     expect(control(t('recovery.retry'))).toBeDefined();
-    for (const [label, href] of [[t('label.Templates'), '/create/presets'], [t('beat.title'), '/beats'], [t('musicLicensed.entry'), '/music/licensed'], [t('app.create.workflow.song.label'), '/music/create'], [t('app.create.workflow.musicVideo.label'), '/music/videos/new']]) {
+    for (const [label, href] of [[t('label.Templates'), '/create/presets'], [t('beat.title'), '/beats'], [t('musicLicensed.entry'), '/music/licensed'], [t('create.goal.song'), '/music/create'], [t('create.goal.musicVideo'), '/music/videos/new']]) {
         await press(control(label));
         expect(mockPush).toHaveBeenLastCalledWith(href);
     }

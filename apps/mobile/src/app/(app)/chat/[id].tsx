@@ -401,7 +401,7 @@ export default function Conversation() {
                 <View style={styles.conversationTitle}>
                     <Text variant="callout" numberOfLines={1} style={styles.threadTitle}>{title}</Text>
                     {model ? <Text variant="caption" numberOfLines={1} style={styles.modelMeta}>{model.name}</Text> : null}
-                    {model ? <Text variant="caption" tone="warning" numberOfLines={1}>{plural('chat.perReply', model.credits_per_reply)}</Text> : null}
+                    {model && price !== null ? <Text testID="chat-header-cost" variant="caption" tone="warning" numberOfLines={1}>{isFree ? t('chatDepth.free') : plural('chat.perReply', price)}</Text> : null}
                 </View>
                 <Button accessibilityRole="button" accessibilityLabel={t('chat.settings.open')} disabled={!thread || sending} containerStyle={styles.headerControl} onPress={() => setSettingsOpen(true)} variant="tertiary" size="md" label={t('chat.settings.open')}>
                     <Text variant="footnote" style={styles.headerControlText}>{t('chat.settings.open')}</Text>

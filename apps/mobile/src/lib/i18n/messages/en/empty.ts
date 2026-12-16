@@ -2,7 +2,7 @@
 export default {
 
     'empty.library.title': 'No creations yet',
-    'empty.library.action': 'Make something',
+    'empty.library.action': 'Create something',
     'empty.posts.title': 'No posts yet',
     'empty.posts.body': 'Schedule or publish something and it will show up here.',
     'empty.posts.action': 'New post',

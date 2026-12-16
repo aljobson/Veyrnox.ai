@@ -12,8 +12,8 @@ export type CreateType = 'image' | 'video' | 'musicVideo' | 'song';
 const TABS: readonly { type: CreateType; icon: MenuIcon; label: Parameters<typeof t>[0] }[] = [
     { type: 'image', icon: 'image', label: 'public.library.image' },
     { type: 'video', icon: 'video', label: 'public.library.video' },
-    { type: 'musicVideo', icon: 'slate', label: 'app.create.workflow.musicVideo.label' },
-    { type: 'song', icon: 'musicNote', label: 'app.create.workflow.song.label' },
+    { type: 'musicVideo', icon: 'slate', label: 'create.goal.musicVideo' },
+    { type: 'song', icon: 'musicNote', label: 'create.goal.song' },
 ];
 /** The name on a tab. Only the bare words Image and Video need a capital: the others are sentences and keep their own. */
 export function createTypeLabel(type: CreateType): string {
@@ -26,11 +26,21 @@ export function CreateTypeTabs({ value, onChange, onStudio, disabled = false }: 
     const reduced = useReducedMotion();
     const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
     const size = useRef({ view: 0, content: 0, tabs: {} as Partial<Record<CreateType, { x: number; width: number }>> });
-    // Puts the chosen tab in the middle, as far as the ends allow. `x` is counted from the left in Arabic too, as scrollTo does.
+    const frameRef = useRef<number | null>(null);
+    // Puts the chosen tab in view without ever clipping its leading edge on narrow screens (e.g. "Create an AI Music Video").
     const reveal = (type: CreateType, animated: boolean) => {
+        if (frameRef.current !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(frameRef.current); frameRef.current = null; }
         const { view, content, tabs } = size.current, tab = tabs[type];
-        if (view && content && tab) scroller.current?.scrollTo({ x: Math.max(0, Math.min(content - view, tab.x + tab.width / 2 - view / 2)), animated });
+        if (!view || !content || !tab) return;
+        const centered = tab.x + tab.width / 2 - view / 2;
+        const leadingSafe = Math.max(0, tab.x - ds.space.xs);
+        const x = Math.max(0, Math.min(Math.max(0, content - view), Math.min(centered, leadingSafe)));
+        scroller.current?.scrollTo({ x, animated });
+        if (!animated && typeof requestAnimationFrame === 'function') {
+            frameRef.current = requestAnimationFrame(() => { frameRef.current = null; scroller.current?.scrollTo({ x, animated: false }); });
+        }
     };
+    useEffect(() => () => { if (frameRef.current !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frameRef.current); }, []);
     const shown = useRef(value);
     useEffect(() => {
         if (shown.current === value) return;

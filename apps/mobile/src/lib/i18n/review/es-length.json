@@ -5274,6 +5274,12 @@
     "ratio": 1.75
   },
   {
+    "id": "bestCut.tipLabel",
+    "english": "Tip",
+    "translation": "Consejo",
+    "ratio": 2.33
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",
