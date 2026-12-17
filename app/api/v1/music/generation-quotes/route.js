@@ -51,7 +51,7 @@ export async function POST(request) {
         ? parseMusicQuote(decoded.value, { longSongs: musicRuntimeFlag('longSongs') })
         : parseMusicQuote(decoded.value, { longSongs: musicRuntimeFlag('longSongs'), providerContract });
     if (!input.ok) return reply({ error: input.error }, 400);
-    let policyInput = `${input.title || ''}\n${input.prompt || ''}`;
+    let policyInput = [input.title, input.prompt];
     let customDraft = null;
     if (input.mode === 'custom') {
         try {
@@ -75,8 +75,8 @@ export async function POST(request) {
             && !(typeof customDraft.lyrics === 'string' && customDraft.lyrics.trim())) {
             return reply({ error: 'lyrics_required' }, 400);
         }
-        const metadata = [customDraft.title, customDraft.styles].join('\n');
-        policyInput = input.instrumental ? metadata : `${metadata}\n${customDraft.lyrics || ''}`;
+        const metadata = [customDraft.title, customDraft.styles];
+        policyInput = input.instrumental ? metadata : [...metadata, customDraft.lyrics];
     }
     const policy = musicPromptPolicy(policyInput);
     if (!policy.ok) return reply({ error: policy.error, policy_version: policy.version }, 400);

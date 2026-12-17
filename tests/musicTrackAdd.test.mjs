@@ -122,3 +122,10 @@ test('malformed successful upload is settled as a coupled staged failure', async
   assert.equal(response.status, 200);
   assert.deepEqual(calls, ['job_succeeded', 'music_fail_track_add_upload']);
 });
+
+test('track dialog uses the standard music policy refusal', async () => {
+  const dialog = await readFile(new URL('../app/veyrnox/_components/music/MusicTrackAddDialog.jsx', import.meta.url), 'utf8');
+  assert.match(dialog, /reason\?\.code === 'prompt_not_allowed'\) return musicServerError\(reason\)/);
+  assert.match(dialog, /setError\(trackError\(reason\)\)/);
+  assert.match(dialog, /role="alert"[^>]*>\{error\}/);
+});

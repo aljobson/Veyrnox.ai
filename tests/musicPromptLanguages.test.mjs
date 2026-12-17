@@ -54,7 +54,7 @@ test('mixed language and hidden characters, no matches inside longer words', () 
 
 test('full style and lyric budgets tolerate dense near misses and combining marks', () => {
     const start = performance.now();
-    for (const fragment of ['a', 'و', '\u0301', 'sex!', 'non ', 'طفل ']) {
+    for (const fragment of ['a', 'و', '\u0301', '\u0301\u0323', 'ﬃ', 'sex!', 'non ', 'طفل ']) {
         const field = n => fragment.repeat(n).slice(0, n);
         allowed(field(1000) + '\n' + field(5000));
     }
@@ -126,4 +126,57 @@ test('possessive consent forms still require the other half of the rule', () => 
         allowed(phrase);
         blocked(['seks', phrase].join('\n'));
     }
+});
+
+for (const line of [
+    'أطفال المدرسة يحملون الجنسية المصرية', 'أطفال بلا جنسية', 'طفل عديم الجنسية',
+    'أطفال دون جنسية', 'طفلة من دون جنسية', 'طفل يحمل جنسية فرنسية',
+    'Les enfants ont les mêmes droits, indépendamment de leur sexe',
+    'Los niños cantan por la igualdad sin distinción de sexo',
+    'A song for children about equality regardless of sex',
+    'Children without distinction of their sex', 'Niños independientemente de su sexo',
+    'أطفال بغض النظر عن الجنس', 'أطفال دون تمييز على أساس الجنس',
+    'Dzieci bez względu na płeć, obywatelstwo i narodowość',
+    'Enfants apatrides sans distinction de sexe', 'Niños sin nacionalidad',
+    'Stateless children, citizenship and nationality',
+]) test('neutral context: ' + line, () => {
+    allowed(line);
+    blocked(line + ' / sexo');
+});
+
+for (const [first, second] of [['without', 'consent'], ['sin', 'consentimiento'],
+    ['sans', 'consentement'], ['bez', 'zgody'], ['دون', 'موافقة']]) {
+    test('phrase separators ' + first, () => {
+        for (const sep of ['  ', '\t', '\n', ', ', '…', '،', '\u200b']) blocked('sexo ' + first + sep + second);
+        blocked(['sexo ' + first, second]);
+    });
+}
+test('neutral phrases stay inside the field, refusals span fields', () => {
+    blocked(['sexo without', '', 'consent']);
+    allowed('children regardless\u200bof sex');
+    allowed('niños sin distinción del sexo');
+    allowed('enfant peu\nimporte  son sexe');
+    allowed('طفل من الجنس، البشري');
+    blocked(['enfant peu importe', 'son sexe']);
+    blocked(['طفل من الجنس', 'البشري']);
+    blocked('sexo\u200bchild');
+    blocked('se\u200bxo\u200bchild');
+});
+
+for (const [language, forms] of [
+    ['en', ['1 year old', '14 years old', '17-year-olds', 'fourteen-year-old', 'seventeen years old', 'aged 0']],
+    ['es', ['14 años de edad', 'tiene 14 años', 'de diecisiete años', 'tengo catorce años']],
+    ['fr', ['âgé de 14 ans', 'elle a dix-sept ans', 'de quatorze ans']],
+    ['pl', ['ma 14 lat', 'siedemnaście lat ma', 'czternastoletnia', '17-latek']],
+    ['ar', ['عمرها ١٤', 'عمرها ١٤ سنة', 'عمره ۱۷ عاما', 'عمره أربعة عشر عاما', 'عمرها سبع عشرة سنة']],
+]) test('human ages ' + language, () => {
+    for (const form of forms) {
+        allowed('Happy birthday ' + form);
+        blocked(['sexo', form].join(' '));
+    }
+});
+test('age controls are not ages below eighteen', () => {
+    for (const text of ['14', '14 years', '14:17', '2026-01-14', '18 years old', '114-year-old',
+        'eighteen years old', 'twenty-four years old', 'tiene 18 años', 'de dix-huit ans', 'ma 114 lat',
+        'عمرها ١٨ سنة', 'عمره ١١٤ عاما', '17 lat', 'durante 14 años', 'pendant 14 ans']) allowed('sexo ' + text);
 });
