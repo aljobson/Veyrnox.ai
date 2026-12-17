@@ -212,16 +212,17 @@ test('durable fal admission queues atomically and replay never submits from the 
     assert.equal(admission.p_payload.prompt,'A teapot');
     assert.equal(admission.p_endpoint,'fal-ai/flux-2-pro');
 });
-test('durable fal accepts 30,000 characters and rejects 30,001 before admission', async (t) => {
+test('durable fal accepts the lowest limit among the model's routes and rejects one more before admission', async (t) => {
     durableFlags(t);
     const calls = network(t, { durable: { ok: true } });
-    const acceptedPrompt = 'x'.repeat(30_000);
+    // FLUX.2 Pro also runs on Crun, which takes 5,000 characters.
+    const acceptedPrompt = 'x'.repeat(5_000);
     const accepted = await post(acceptedPrompt, 'fal-prompt-max-ok');
     assert.equal(accepted.status, 202);
     assert.equal(rpc(calls, 'admit_fal_dispatch')[0].body.p_inputs.prompt, acceptedPrompt);
     assert.equal(rpc(calls, 'admit_fal_dispatch')[0].body.p_payload.prompt, acceptedPrompt);
 
-    const rejected = await post('x'.repeat(30_001), 'fal-prompt-max-over');
+    const rejected = await post('x'.repeat(5_001), 'fal-prompt-max-over');
     assert.equal(rejected.status, 400);
     assert.deepEqual(await rejected.json(), { error: 'inputs_invalid:prompt' });
     assert.equal(rpc(calls, 'admit_fal_dispatch').length, 1);
