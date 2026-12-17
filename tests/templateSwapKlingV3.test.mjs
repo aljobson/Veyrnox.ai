@@ -10,7 +10,7 @@ import { templateSwapPrompt } from '../lib/templateSwapClipPrompt.mjs';
 import { templateSwapPilot, TEMPLATE_SWAP_PILOT_MAX_ACCOUNTS } from '../lib/templateSwapPilot.js';
 import { capabilityFor } from '../lib/modelCapabilities.js';
 import { toPublicModels } from '../lib/publicCatalog.js';
-import { clientModelId, isPrivateModelId, TEMPLATE_SWAP_CRUN_MODEL as SD, TEMPLATE_SWAP_CRUN_1080_MODEL as HD, TEMPLATE_SWAP_CRUN_V3_MODEL as V3, TEMPLATE_SWAP_CRUN_V3_ENDPOINT as V3_ENDPOINT } from '../lib/privateModelIds.js';
+import { clientModelId, isPrivateModelId, TEMPLATE_SWAP_CRUN_MODEL as SD, TEMPLATE_SWAP_CRUN_1080_MODEL as HD, TEMPLATE_SWAP_CRUN_V3_MODEL as V3, TEMPLATE_SWAP_CRUN_V3_ENDPOINT as V3_ENDPOINT, TEMPLATE_SWAP_CRUN_V4_MODEL as V4, TEMPLATE_SWAP_CRUN_V4_CREDITS as V4_CREDITS } from '../lib/privateModelIds.js';
 
 const TESTER = '11111111-1111-4111-8111-111111111111', OTHER = '99999999-9999-4999-8999-999999999999';
 const MIGRATION = new URL('../packages/db/schema/supabase/0700_kling_fast_swap_rows.sql', import.meta.url);
@@ -53,21 +53,28 @@ test('a raw account id in the setting names nobody, so one is never worth commit
   for (const accounts of [[TESTER], [hash(TESTER), TESTER]]) assert.equal(templateSwapPilot(TESTER, setting({ ...ON, accounts })), null);
 });
 
-test('production names exactly one hashed account on the v3 route, and staging has no route', () => {
+// The one named test account, as the SHA-256 hash in production (F-4a). Pinned here so a change of account shows in review.
+const PRODUCTION_ACCOUNT_HASH = 'ab892ffbaa5a5f2005702dddf8b8b2976f9bc7db901124f0ef50787b7bcb0dc7';
+
+test('production names the v4 route for exactly that one hashed account, and staging has no route', () => {
   const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
   const raw = config.vars.APP_RUNTIME_FLAGS;
   const { templateSwapRoute: route, ...rest } = JSON.parse(raw);
   assert.deepEqual(Object.keys(route ?? {}).sort(), ['accounts', 'route']);
-  assert.equal(route.route, 'v3-omni');
-  assert.equal(route.accounts.length, 1);
-  assert.match(route.accounts[0], /^[0-9a-f]{64}$/, 'a SHA-256 hex of the account, never the id');
+  assert.equal(route.route, 'v4');
+  assert.deepEqual(route.accounts, [PRODUCTION_ACCOUNT_HASH], 'exactly one account, by its SHA-256 hash');
   assert.doesNotMatch(raw, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, 'no raw account id in the public repository');
   assert.ok(config.env?.staging?.vars, 'the staging block is read, not skipped');
   assert.equal(JSON.stringify(config.env.staging).includes('templateSwapRoute'), false, 'not in staging');
-  // The real production string, not a copy of it: nobody matches it today, and the same string with the one hash swapped for a known account takes v3.
+  // The real production string: nobody matches it in this repository, since the account's id is not written here.
   assert.equal(templateSwapPilot(TESTER, { APP_RUNTIME_FLAGS: raw }), null);
+  // The same string with the hash swapped for a known test account resolves to v4 at 255 credits; every other account gets null.
   const named = { APP_RUNTIME_FLAGS: JSON.stringify({ ...rest, templateSwapRoute: { route: route.route, accounts: [hash(TESTER)] } }) };
-  assert.equal(templateSwapPilot(TESTER, named).model, V3);
+  const pilot = templateSwapPilot(TESTER, named);
+  assert.equal(pilot.model, V4);
+  assert.equal(pilot.credits, V4_CREDITS);
+  assert.equal(V4_CREDITS, 255);
+  assert.equal(templateSwapPilot(OTHER, named), null, 'everyone else stays on O1');
 });
 
 test('everyone outside the setting keeps the exact catalog read and row they have today', async () => {
