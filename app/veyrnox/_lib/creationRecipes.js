@@ -149,7 +149,7 @@ export const CREATION_RECIPES = Object.freeze([
   },
   {
     id: 'ad-remix', family: 'product', title: 'Ad remix', status: 'live', icon: 'product',
-    description: 'Use owned product assets and a creative brief to make original variations—not copies.',
+    description: 'Use owned product assets and a creative brief to create original variations—not copies.',
     outputKind: 'image-or-video', href: '/app/ad-remix?recipe=ad-remix', sourceSlots: ['Product assets', 'Owned reference', 'Brief'],
     steps: ['Verify asset rights', 'Extract abstract creative structure', 'Draft original variants', 'Review claims and similarity'],
     rights: ['product', 'reference', 'brand-claims'], riskLevel: 'high',

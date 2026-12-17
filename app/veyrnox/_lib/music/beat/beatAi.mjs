@@ -34,7 +34,7 @@ function eligibilityEnglish(op, doc, region, asset, song, state) {
   if (state?.status === 'held') return 'This part is held for review';
   if (!song) return 'Checking this song…';
   if (asset.ref.versionId !== song.version_id || asset.ref.versionId !== song.current_version?.id)
-    return "This isn't the song's current version. Make it current in Music to use AI on it.";
+    return "This isn't the song's current version. Set it as current in Music to use AI on it.";
   const action = { stems: 'stems', targetStems: 'target_stem', extend: 'extend', replace: 'replace_section' }[op];
   if (!Array.isArray(song.actions) || !song.actions.includes(action)) return {
     stems: "This song can't be split into stems", targetStems: "This song can't have a stem targeted",

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '../../../components/I18nProvider';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 import { gatewayFetch } from '../_lib/gateway';
 import {
@@ -40,6 +41,7 @@ const currentAccount = () => getStoredUserId() || '';
 const serverAccount = () => '';
 
 export function AudioReferenceShelf({ audio, disabled, onUse }) {
+  const { t } = useI18n();
   const queue = useMusicQueue();
   const router = useRouter();
   const accountId = useSyncExternalStore(onSessionChange, currentAccount, serverAccount);
@@ -274,7 +276,7 @@ export function AudioReferenceShelf({ audio, disabled, onUse }) {
       <button type="submit" disabled={disabled} className="rounded-lg border border-vx-accent px-3 py-2 text-xs font-bold text-vx-accent disabled:opacity-40">Save reference</button>
     </form>}
     {items.length>0&&<div className="mt-3 grid gap-2 rounded-xl border border-vx-border bg-vx-base p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" aria-label="Audio Shelf Finder">
-      <label><span className="sr-only">Search Audio Shelf</span><input type="search" value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search names or purposes" aria-label="Search Audio Shelf" className="min-h-10 w-full rounded-lg border border-vx-border bg-vx-panel px-3 text-xs text-vx-fg"/></label>
+      <label><span className="sr-only">{t('app.audio.shelf.searchLabel')}</span><input type="search" value={query} onChange={(event)=>setQuery(event.target.value)} placeholder={t('app.audio.shelf.searchPlaceholder')} aria-label={t('app.audio.shelf.searchLabel')} className="min-h-10 w-full rounded-lg border border-vx-border bg-vx-panel px-3 text-xs text-vx-fg"/></label>
       <select value={purpose} onChange={(event)=>setPurpose(event.target.value)} aria-label="Filter Audio Shelf by purpose" className="min-h-10 rounded-lg border border-vx-border bg-vx-panel px-3 text-xs text-vx-fg"><option value="all">All production purposes</option>{AUDIO_REFERENCE_PURPOSES.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
       <select value={trait} onChange={(event)=>setTrait(event.target.value)} aria-label="Filter Audio Shelf by Cue Tag" className="min-h-10 rounded-lg border border-vx-border bg-vx-panel px-3 text-xs text-vx-fg"><option value="all">All Cue Tags</option>{AUDIO_REFERENCE_TRAITS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
       <select value={healthFilter} onChange={(event)=>setHealthFilter(event.target.value)} aria-label="Filter Audio Shelf by health" className="min-h-10 rounded-lg border border-vx-border bg-vx-panel px-3 text-xs text-vx-fg"><option value="all">All health states</option><option value="available">Available</option><option value="unavailable">Needs review</option><option value="unchecked">Not checked</option></select>

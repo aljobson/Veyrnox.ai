@@ -22,7 +22,7 @@ const families = {
   'cinema.pass': 'monthly', 'cinema.discovery.empty': 'all',
   'social.role': 'editor', 'social.status': 'pending', 'social.resource': 'Page', 'social.connect': 'channel',
   'presets.cat': 'ALL', 'public.library': 'video', 'public.vey.action': 'open_create',
-  'public.vey.question': 'Help me make my first image', 'public.vey.step': 'recover.title',
+  'public.vey.question': 'Help me create my first image', 'public.vey.step': 'recover.title',
   'search.page': 'home', 'search.group': 'Pages', 'model.mode': 'text-to-video', 'home.models': 'video', 'home.faq': '0.q',
   'mcp': 'title', 'mcp.pub': 'lead', 'mcp.tool': 'list_models', label: 'Generate',
 };

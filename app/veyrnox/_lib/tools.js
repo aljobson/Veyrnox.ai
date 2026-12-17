@@ -8,13 +8,13 @@
 import { translator } from '../../../lib/i18n/translate.mjs';
 
 export const TOOL_TASKS = [
-  { key: 'upscale', label: 'Upscale', blurb: 'Make an image larger and sharper.', ids: ['topaz-upscale', 'upscale-2x-clean'] },
+  { key: 'upscale', label: 'Upscale', blurb: 'A larger, sharper copy of your image.', ids: ['topaz-upscale', 'upscale-2x-clean'] },
   { key: 'background', label: 'Remove background', blurb: 'Cut the subject out of a photo.', ids: ['bria-bg-remove', 'background-remove-fast'] },
   { key: 'expand', label: 'Expand', blurb: 'Extend an image beyond its edges.', ids: ['bria-expand'] },
   { key: 'edit', label: 'Edit with a prompt', blurb: 'Change an image by describing the change.', ids: ['nano-banana-pro-edit', 'nano-banana-pro-edit-grsai'] },
   { key: 'audio-separation', label: 'Separate vocals and instruments', blurb: 'Split your own audio into six separate tracks.', ids: ['demucs-stems'] },
   { key: 'video-sound', label: 'Add sound to a video', blurb: 'Generate sound that fits a short clip.', ids: ['mmaudio-v2-video'] },
-  { key: 'video-upscale', label: 'Upscale video', blurb: 'Make a short clip larger and sharper.', ids: ['topaz-upscale-video'] },
+  { key: 'video-upscale', label: 'Upscale video', blurb: 'A larger, sharper copy of your short clip.', ids: ['topaz-upscale-video'] },
 ];
 
 // Task-led shortcuts inspired by Agent Studios. Every edit shortcut is backed by a live catalog model; unavailable

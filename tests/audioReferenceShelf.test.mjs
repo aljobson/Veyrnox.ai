@@ -412,7 +412,7 @@ test('Audio Reference Shelf can reopen a validated recipe without carrying its s
 test('Audio Reference Shelf exposes searchable production-purpose filters', () => {
   const component = readFileSync(new URL('../app/veyrnox/_components/AudioReferenceShelf.js', import.meta.url), 'utf8');
   assert.match(component, /Audio Shelf Finder/);
-  assert.match(component, /aria-label="Search Audio Shelf"/);
+  assert.match(component, /aria-label=\{t\('app\.audio\.shelf\.searchLabel'\)\}/);
   assert.match(component, /Filter Audio Shelf by purpose/);
   assert.match(component, /Filter Audio Shelf by health/);
   assert.match(component, /All health states/);

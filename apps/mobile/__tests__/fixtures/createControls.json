@@ -13,7 +13,7 @@
     "steps": ["brief", "model", "inputs", "price", "create", "result", "reuse"]
   },
   "song": {
-    "title": "Make a Song",
+    "title": "Create a Song",
     "modeSwitch": [
       { "value": "simple", "label": "Describe", "web": "article", "app": "article" },
       { "value": "custom", "label": "Lyrics", "web": "textLines", "app": "textLines" }

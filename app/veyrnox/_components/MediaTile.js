@@ -91,7 +91,7 @@ export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaSty
         {/* A full player on request: sound and controls, over the tile. The tile stays a link everywhere else. */}
         {playLabel && clipVideo && !failed && !player && (
           <button type="button" aria-label={playLabel} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setPlayer(true); }}
-            className="absolute start-3 bottom-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm hover:bg-black/85">
+            className="absolute start-3 bottom-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/80 text-white hover:bg-black/90">
             <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M8 5v14l11-7z" /></svg>
           </button>
         )}

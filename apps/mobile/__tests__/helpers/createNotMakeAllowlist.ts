@@ -17,7 +17,6 @@ export const SOURCE_ALLOWED: readonly Allowed[] = [
     { file: 'lib/firstProfile.ts', is: 'make', reason: 'Journey step id; its label is create.firstRun.journey.make, which says "Create".' },
     { file: 'lib/featureRegistry.ts', is: 'generate image video audio make', reason: 'Search keywords matched against what a person types; never shown.' },
     { file: 'lib/featureRegistry.ts', is: 'make generate song music', reason: 'Search keywords matched against what a person types; never shown.' },
-    { file: 'lib/oddlings/cast.json', has: 'forecasts that almost make sense', reason: 'Generated from the website Oddlings cast (sync-oddlings-cast.mjs); a hand edit fails the drift test.' },
     { file: 'lib/oddlings/builder.json', has: 'makes the whole silhouette readable', reason: 'Generated from the website Oddlings builder (sync-oddlings-cast.mjs); a hand edit fails the drift test.' },
     { file: 'lib/oddlings/builder.json', has: 'made from domestic materials', reason: 'Generated from the website Oddlings builder (sync-oddlings-cast.mjs); a hand edit fails the drift test.' },
     { file: 'lib/oddlings/builder.json', has: 'made from receipt-like paper', reason: 'Generated from the website Oddlings builder (sync-oddlings-cast.mjs); a hand edit fails the drift test.' },

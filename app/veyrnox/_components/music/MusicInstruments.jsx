@@ -289,7 +289,7 @@ export function MusicInstruments() {
             ))}
           </ul>
         )}
-        <p className="mt-6 text-sm leading-6 text-vx-fg-muted">Want something a keyboard cannot make? <Link href="/app/music/create" className="font-bold text-vx-accent">Generate a full track with AI</Link> or <Link href="/app/music/sounds" className="font-bold text-vx-accent">create a sound or loop</Link>.</p>
+        <p className="mt-6 text-sm leading-6 text-vx-fg-muted">Want something a keyboard cannot play? <Link href="/app/music/create" className="font-bold text-vx-accent">Generate a full track with AI</Link> or <Link href="/app/music/sounds" className="font-bold text-vx-accent">create a sound or loop</Link>.</p>
       </section>
     </div>
   );

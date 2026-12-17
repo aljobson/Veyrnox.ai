@@ -34,7 +34,7 @@ export function MusicSimpleFields({ activeSeed, activeMix, activeTemplate, remov
                   <label className="block font-bold">
                     <span className="flex items-center justify-between gap-3"><span>Style influence</span><output htmlFor="music-style-influence" className="font-vx-mono text-xs text-vx-accent">{styleInfluence}%</output></span>
                     <input id="music-style-influence" aria-label="Style influence" type="range" min="0" max="100" step="1" value={styleInfluence} onChange={change((value) => setStyleInfluence(Number(value)))} className="mt-3 w-full accent-vx-accent" />
-                    <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">Higher values strengthen language-model guidance. Any value above 0 can make provider generation substantially slower; 0 keeps its verified default.</span>
+                    <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">Higher values strengthen language-model guidance. Any value above 0 can slow provider generation substantially; 0 keeps its verified default.</span>
                   </label>
                   <label className="block font-bold">
                     <span className="flex items-center justify-between gap-3"><span>Exclude styles or instruments</span><span className="font-vx-mono text-xs text-vx-fg-faint">{excludeStyles.length}/500</span></span>

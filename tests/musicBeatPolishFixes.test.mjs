@@ -31,7 +31,7 @@ for (const error of ['limit', 'storage']) test(`creation ${error} closes the pic
   await find(h.tree, n => n.props.choose).props.choose('blank'); await h.settle();
   assert.equal(picker.open, false);
   const message = find(h.tree, n => n.props['aria-live'] === 'polite').props.children;
-  assert.equal(message, error === 'limit' ? 'This device has 50 beats. Delete one to make room.' : 'Could not create this beat.');
+  assert.equal(message, error === 'limit' ? 'This device has 50 beats. Delete one to free up space.' : 'Could not create this beat.');
   assert.equal(button(h.tree, 'New beat').props.disabled, false); h.close();
 });
 test('failed cloud listing still offers empty-device templates and Retry', async () => {
@@ -42,7 +42,7 @@ test('failed cloud listing still offers empty-device templates and Retry', async
     '../../../_lib/music/beat/beatDocument.mjs': documentModule, '../../../_lib/music/beat/beatStore.js': {},
   }, 'js');
   const Home = home(h, useBeatAccountList); h.render(() => Home({ cloud: true })); await h.settle();
-  assert.ok(find(h.tree, n => n.type === 'h2' && n.props.children === 'Make your first beat'));
+  assert.ok(find(h.tree, n => n.type === 'h2' && n.props.children === 'Create your first beat'));
   assert.equal([...elements(h.tree)].filter(n => n.props.choose).length, 2);
   assert.ok(button(h.tree, 'Retry'));
   assert.ok(find(h.tree, n => n.props.role === 'status' && n.props.children[0] === 'Could not load account beats. Connect to the internet and Retry.'));

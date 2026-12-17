@@ -71,7 +71,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
       {/* The caption is black in both themes, so the price keeps the dark
           theme's amber here: the light theme's reads 1.8:1 on it. */}
       {roller && (
-        <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-black/75 p-2.5 text-white backdrop-blur-sm [--vx-money:228_169_60]">
+        <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-black/75 p-2.5 text-white [--vx-money:228_169_60]">
           <span className="min-w-0">
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>
             <span className="mt-0.5 block truncate font-vx-mono text-[11px] text-white/70">

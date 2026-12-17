@@ -19,8 +19,8 @@ describe('the tasks match the web /tools page', () => {
     // Owner rule for the phone (MOB-CREATE-COPY-02): app text says "Create", never "Make". These blurbs keep the
     // website's meaning in other words; every other label and blurb is still the website's own.
     const PHONE_WORDING: Record<string, string> = {
-        'Make an image larger and sharper.': 'Enlarge and sharpen an image.',
-        'Make a short clip larger and sharper.': 'Enlarge and sharpen a short clip.',
+        'A larger, sharper copy of your image.': 'Enlarge and sharpen an image.',
+        'A larger, sharper copy of your short clip.': 'Enlarge and sharpen a short clip.',
     };
     test('same tasks, labels, blurbs, models and order', () => {
         expect(theirs.length).toBe(7);

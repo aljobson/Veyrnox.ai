@@ -12,7 +12,7 @@ export function ClipBadge({ clip, label = null }) {
   return (
     <span
       title={label ? disclosure : clip.title}
-      className="absolute start-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white backdrop-blur-sm"
+      className="absolute start-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white"
     >
       {label || disclosure}
     </span>

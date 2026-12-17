@@ -1740,12 +1740,6 @@
     "ratio": 2.38
   },
   {
-    "id": "helpGuides.content.templates.s4.title",
-    "english": "Make it yours",
-    "translation": "Mach sie zu deiner eigenen",
-    "ratio": 2
-  },
-  {
     "id": "helpGuides.content.your-own-files.s2.title",
     "english": "Add your file",
     "translation": "Deine Datei hinzufügen",
@@ -5892,12 +5886,6 @@
     "ratio": 3.33
   },
   {
-    "id": "app.smartCut.entry.title",
-    "english": "Make a first cut in minutes.",
-    "translation": "Mach in wenigen Minuten einen ersten Schnitt.",
-    "ratio": 1.61
-  },
-  {
     "id": "app.smartCut.action.undo",
     "english": "Undo Smart Cut",
     "translation": "Smart Cut rückgängig machen",
@@ -6052,12 +6040,6 @@
     "english": "Remove an overlay from work you own or may alter.",
     "translation": "Entferne eine Überlagerung aus einem Werk, das dir gehört oder das du ändern darfst.",
     "ratio": 1.71
-  },
-  {
-    "id": "app.create.character.title",
-    "english": "Make a creator nobody has met",
-    "translation": "Erschaffe einen Creator, den noch niemand kennt",
-    "ratio": 1.62
   },
   {
     "id": "app.create.readiness.ready",
