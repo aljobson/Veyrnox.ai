@@ -95,7 +95,7 @@ export default async function TemplatePage({ params }) {
             clip cannot open a gap above the recipe. */}
         <TemplateSwapBoundary id={template.id}><div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] lg:gap-y-0">
           <div className="lg:col-start-2 lg:row-start-1">
-            <p className="font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted">
+            <p className="text-sm font-semibold text-vx-fg-muted">
               {tOr(t, `presets.cat.${template.category}`, template.category)}{template.isNew ? t("presets.detail.new") : ''}
             </p>
             <h1 className="mt-2 vx-display vx-title-detail">{presetTitle(template.name)}</h1>

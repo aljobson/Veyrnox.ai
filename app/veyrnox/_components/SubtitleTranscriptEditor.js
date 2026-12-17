@@ -59,11 +59,11 @@ export function SubtitleTranscriptEditor({ script, language, maxSeconds = 40, di
     <section className="rounded-2xl border border-vx-border bg-vx-panel p-4 sm:p-5" aria-labelledby="subtitle-transcript-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">SUBTITLE FILE</p>
+          <p className="text-sm font-semibold text-vx-accent">Subtitle file</p>
           <h2 id="subtitle-transcript-title" className="mt-1 text-lg font-black">Review transcript and timing</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-vx-fg-muted">Create a local timing draft from your reviewed translation, then edit every cue and export SRT or WebVTT. This does not transcribe, translate, burn captions into the video, upload the transcript, or spend credits.</p>
         </div>
-        <span className="rounded-full border border-vx-border px-3 py-1 font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">LOCAL ONLY</span>
+        <span className="rounded-full border border-vx-border px-3 py-1 text-xs font-semibold text-vx-fg-muted">Local only</span>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -79,10 +79,10 @@ export function SubtitleTranscriptEditor({ script, language, maxSeconds = 40, di
           {cues.map((cue, index) => (
             <div key={cue.id} role="listitem" className="rounded-xl border border-vx-border bg-vx-base p-3">
               <div className="grid gap-3 sm:grid-cols-[74px_110px_110px_minmax(0,1fr)_auto] sm:items-start">
-                <span className="pt-2 font-vx-mono text-[10px] font-bold text-vx-fg-muted">CUE {index + 1}</span>
-                <label className="text-[10px] font-bold text-vx-fg-muted">START (S)<input aria-label={`Cue ${index + 1} start seconds`} type="number" min="0" max={maxSeconds} step="0.1" value={cue.start} disabled={disabled} onChange={(event) => update(cue.id, { start: event.target.value })} className={`${field} mt-1`} /></label>
-                <label className="text-[10px] font-bold text-vx-fg-muted">END (S)<input aria-label={`Cue ${index + 1} end seconds`} type="number" min="0" max={maxSeconds} step="0.1" value={cue.end} disabled={disabled} onChange={(event) => update(cue.id, { end: event.target.value })} className={`${field} mt-1`} /></label>
-                <label className="text-[10px] font-bold text-vx-fg-muted">CAPTION<textarea aria-label={`Cue ${index + 1} caption`} rows="2" value={cue.text} disabled={disabled} onChange={(event) => update(cue.id, { text: event.target.value })} className={`${field} mt-1 resize-y`} /></label>
+                <span className="pt-2 text-xs font-semibold text-vx-fg-muted">Cue {index + 1}</span>
+                <label className="text-[10px] font-bold text-vx-fg-muted">Start (s)<input aria-label={`Cue ${index + 1} start seconds`} type="number" min="0" max={maxSeconds} step="0.1" value={cue.start} disabled={disabled} onChange={(event) => update(cue.id, { start: event.target.value })} className={`${field} mt-1`} /></label>
+                <label className="text-[10px] font-bold text-vx-fg-muted">End (s)<input aria-label={`Cue ${index + 1} end seconds`} type="number" min="0" max={maxSeconds} step="0.1" value={cue.end} disabled={disabled} onChange={(event) => update(cue.id, { end: event.target.value })} className={`${field} mt-1`} /></label>
+                <label className="text-[10px] font-bold text-vx-fg-muted">Caption<textarea aria-label={`Cue ${index + 1} caption`} rows="2" value={cue.text} disabled={disabled} onChange={(event) => update(cue.id, { text: event.target.value })} className={`${field} mt-1 resize-y`} /></label>
                 <button type="button" disabled={disabled} onClick={() => setCues((current) => current.filter((item) => item.id !== cue.id))} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted hover:border-vx-danger hover:text-vx-danger disabled:opacity-40">Remove</button>
               </div>
             </div>

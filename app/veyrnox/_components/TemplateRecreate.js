@@ -52,7 +52,7 @@ export function TemplateRecreate({ preset }) {
 
   return (
     <section data-testid="template-recreate" aria-labelledby="template-recreate-title" className="mt-8 rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.06] p-5">
-      <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('presets.recreate.eyebrow')}</p>
+      <p className="text-sm font-semibold text-vx-accent">{t('presets.recreate.eyebrow')}</p>
       <h2 id="template-recreate-title" className="mt-2 text-xl font-black tracking-tight">{t('presets.recreate.title')}</h2>
       <p className="mt-2 text-[13px] leading-6 text-vx-fg-muted">{t('presets.recreate.intro')}</p>
 
@@ -62,7 +62,7 @@ export function TemplateRecreate({ preset }) {
         <li className="rounded-xl border border-vx-border bg-vx-panel/70 px-3 py-2"><span className="font-bold">{t('presets.recreate.image2Label')}</span> · {t('presets.recreate.image2Role')}</li>
       </ol>
 
-      <label htmlFor={`recreate-prompt-${preset.id}`} className="mt-5 block font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-fg-muted">{t('presets.recreate.prompt')}</label>
+      <label htmlFor={`recreate-prompt-${preset.id}`} className="mt-5 block text-xs font-semibold text-vx-fg-muted">{t('presets.recreate.prompt')}</label>
       {promptHidden ? <div className="mt-2 rounded-xl border border-vx-border bg-vx-panel"><TemplatePromptReady onEdit={() => setRevealed(true)} /></div> : <textarea
         autoFocus={revealed}
         id={`recreate-prompt-${preset.id}`}

@@ -14,7 +14,7 @@ export function OddlingMotionPanel({ portrait, priceLine, motionId, onMotion }) 
     <section className="mt-5 rounded-2xl border border-vx-accent/30 bg-vx-accent/[0.04] p-4">
       {portrait && <><Image src={portrait.image} alt={t('app.oddlings.motion.frame', { name: portrait.name })} width={1024} height={1536} className="mx-auto mb-3 h-56 w-full object-contain" /><p className="mb-3 text-xs text-vx-fg-body">{t('app.oddlings.motion.photo', { name: portrait.name })}</p></>}
       <p className="mb-3 text-xs text-vx-accent">{priceLine}</p>
-      <span className="font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-accent">{t("app.oddlings.motion.title")}</span>
+      <span className="text-xs font-semibold text-vx-accent">{t("app.oddlings.motion.title")}</span>
       <div className="mt-3 grid gap-2">
         {ODDLING_MOTIONS.map((motion) => (
           <div key={motion.id} className="min-w-0">

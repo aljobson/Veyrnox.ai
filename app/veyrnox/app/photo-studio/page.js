@@ -13,7 +13,7 @@ export default function PhotoStudio() {
     // upload or record the statement, so it must not reuse the generation-consent store.
     const [rights, setRights] = useState(false), [enabled, setEnabled] = useState(false);
     return <><HardNavigation /><AppNav readAccount={false} /><Main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
-        <p className="mb-2 font-vx-mono text-xs tracking-widest text-vx-accent">{t('app.photoStudio.eyebrow')}</p>
+        <p className="mb-2 text-sm font-semibold text-vx-accent">{t('app.photoStudio.eyebrow')}</p>
         <h1 className="mb-6 font-vx text-4xl">{t('app.photoStudio.title')}</h1>
         {enabled ? <PhotoEditor /> : <section className="rounded-2xl border border-vx-border p-8">
             <p className="text-sm text-vx-fg-muted">{t('app.photoStudio.intro')}</p>

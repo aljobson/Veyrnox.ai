@@ -13,7 +13,7 @@ export function OutputFileDisclosure({ className = '' }) {
       <dl className="grid gap-3 border-t border-vx-border px-3 py-3 sm:grid-cols-2">
         {OUTPUT_FILE_FACTS.map((fact) => (
           <div key={fact.label}>
-            <dt className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-fg-muted">{fact.label}</dt>
+            <dt className="text-xs font-semibold text-vx-fg-muted">{fact.label}</dt>
             <dd className="mt-1 text-xs font-extrabold text-vx-fg">{fact.value}</dd>
             <dd className="mt-0.5 text-[10px] leading-4 text-vx-fg-muted">{fact.detail}</dd>
           </div>

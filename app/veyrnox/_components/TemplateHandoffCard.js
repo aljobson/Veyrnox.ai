@@ -45,7 +45,7 @@ export function TemplateHandoffCard({ preset, canChooseSource = false, onChooseS
         )}
       </div>
       <div className="min-w-0">
-        <div className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t('app.create.templateLinked')}</div>
+        <div className="text-sm font-semibold text-vx-accent">{t('app.create.templateLinked')}</div>
         <h2 className="mt-1 text-sm font-extrabold text-vx-fg">{title}</h2>
         <div
           role="status"
@@ -66,7 +66,7 @@ export function TemplateHandoffCard({ preset, canChooseSource = false, onChooseS
             aria-label={`${t('mobile.prompt')}: ${(settings.prompt || t('app.create.promptOrPreset')).slice(0, 160)}`}
             className="mt-4 w-full rounded-xl border border-vx-border bg-vx-base/70 px-3 py-2.5 text-start hover:border-vx-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent"
           >
-            <span className="block font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-fg-muted">{t('mobile.prompt')}</span>
+            <span className="block text-xs font-semibold text-vx-fg-muted">{t('mobile.prompt')}</span>
             <span className="mt-1 line-clamp-2 block text-xs leading-5 text-vx-fg-body">{settings.prompt || t('app.create.promptOrPreset')}</span>
           </button>
         )}
@@ -81,7 +81,7 @@ export function TemplateHandoffCard({ preset, canChooseSource = false, onChooseS
                 aria-label={`${item.label}: ${item.value}`}
                 className="min-h-14 rounded-xl border border-vx-border bg-vx-base/70 px-3 py-2 text-start hover:border-vx-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent"
               >
-                <span className="block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{item.label}</span>
+                <span className="block text-xs font-semibold text-vx-fg-muted">{item.label}</span>
                 <span className="mt-1 block truncate text-xs font-extrabold text-vx-fg">{item.value}</span>
               </button>
             ))}

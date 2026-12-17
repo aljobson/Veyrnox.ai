@@ -36,18 +36,18 @@ const SUMMARY = {
 };
 
 const BADGES = {
-  'kling-3.0-i2v': ['IMAGE REF', '5 / 10S'],
-  'kling-3.0-standard-i2v': ['IMAGE REF', '5 / 10S'],
-  'kling-avatar-v2': ['IMAGE + AUDIO', '5S'],
-  latentsync: ['VIDEO + AUDIO', 'LIP SYNC'],
-  'nano-banana-pro-edit': ['IMAGE REF', 'EDIT'],
-  'topaz-upscale': ['IMAGE REF', '2×'],
-  'bria-bg-remove': ['IMAGE REF', 'CUTOUT'],
-  'background-remove-fast': ['IMAGE REF', 'CUTOUT'],
-  'upscale-2x-clean': ['IMAGE REF', '2×'],
-  'bria-expand': ['IMAGE REF', 'OUTPAINT'],
-  'mmaudio-v2': ['VIDEO REF', 'SOUND'],
-  'elevenlabs-dialogue': ['SCRIPT', 'MULTI-VOICE'],
+  'kling-3.0-i2v': ['Image ref', '5 / 10s'],
+  'kling-3.0-standard-i2v': ['Image ref', '5 / 10s'],
+  'kling-avatar-v2': ['Image + audio', '5s'],
+  latentsync: ['Video + audio', 'Lip sync'],
+  'nano-banana-pro-edit': ['Image ref', 'Edit'],
+  'topaz-upscale': ['Image ref', '2×'],
+  'bria-bg-remove': ['Image ref', 'Cutout'],
+  'background-remove-fast': ['Image ref', 'Cutout'],
+  'upscale-2x-clean': ['Image ref', '2×'],
+  'bria-expand': ['Image ref', 'Outpaint'],
+  'mmaudio-v2': ['Video ref', 'Sound'],
+  'elevenlabs-dialogue': ['Script', 'Multi-voice'],
 };
 
 const fallbackById = new Map(MODELS.map((model) => [model.id, model]));
@@ -79,16 +79,16 @@ export function modelSummary(model) {
 
 export function modelTag(model) {
   if (!model) return null;
-  return model.tag || fallbackById.get(model.id)?.tag || (model.bestValue ? 'BEST VALUE' : null);
+  return model.tag || fallbackById.get(model.id)?.tag || (model.bestValue ? 'Best value' : null);
 }
 
 export function modelBadges(model) {
   if (!model) return [];
   if (BADGES[model.id]) return BADGES[model.id];
-  if (model.isSpeech) return ['SCRIPT', 'VOICE'];
+  if (model.isSpeech) return ['Script', 'Voice'];
   const durations = model.kind === 'video' && Array.isArray(model.durations)
-    ? `${model.durations.join(' / ')}S`
+    ? `${model.durations.join(' / ')}s`
     : null;
-  return [model.kind === 'video' ? 'TEXT→VIDEO' : model.kind === 'audio' ? 'TEXT→AUDIO' : 'TEXT→IMAGE', durations]
+  return [model.kind === 'video' ? 'Text→video' : model.kind === 'audio' ? 'Text→audio' : 'Text→image', durations]
     .filter(Boolean);
 }

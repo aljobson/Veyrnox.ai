@@ -30,7 +30,7 @@ export function CreateForm({
     <CreateStatus {...state} />
     <section aria-label={t('app.create.readiness.aria')} className="rounded-xl border border-vx-border bg-vx-panel px-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className="font-vx-mono text-[10px] uppercase tracking-[0.1em] text-vx-fg-body">
+        <strong className="text-xs font-semibold text-vx-fg-body">
           {inputBlockers.length ? t(pluralKey(t, locale, 'app.create.readiness.pending', inputBlockers.length), { count: inputBlockers.length }) : t('app.create.readiness.ready')}
         </strong>
         <span className="text-xs text-vx-fg-muted">{t(inputBlockers.length ? 'app.create.readiness.pendingHelp' : 'app.create.readiness.readyHelp')}</span>

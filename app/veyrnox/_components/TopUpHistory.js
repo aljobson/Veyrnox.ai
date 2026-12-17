@@ -73,7 +73,7 @@ export function TopUpHistory() {
                 key={topUp.id}
                 className={`grid grid-cols-[auto_1fr_auto] sm:grid-cols-[140px_1fr_100px_140px] items-center gap-3 px-5 py-3 border-b border-vx-border/60 last:border-b-0 ${credited ? '' : 'text-vx-fg-muted'}`}
               >
-                <div className="font-vx-mono text-[11px] tracking-[0.06em] text-vx-fg-muted">
+                <div className="font-vx-mono text-[11px] text-vx-fg-muted">
                   {new Date(topUp.created_at).toLocaleDateString(localeTag(locale, 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' })}
                 </div>
                 <div className={`font-vx-mono text-[14px] font-bold vx-num whitespace-nowrap ${credited ? 'text-vx-money' : ''}`}>

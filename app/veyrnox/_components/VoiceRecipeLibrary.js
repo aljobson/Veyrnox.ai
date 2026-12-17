@@ -43,9 +43,9 @@ export function VoiceRecipeLibrary({ onApply, acceptedModels, title = 'My Voice 
           const setFull = !signature && signatureIds.length >= MAX_SIGNATURE_VOICE_RECIPES;
           return <li key={item.id} className={`flex min-h-24 items-stretch overflow-hidden rounded-xl border bg-vx-base ${signature ? 'border-vx-accent/50' : 'border-vx-border'}`}>
           <div className="min-w-0 flex-1 p-3">
-            <div className="flex items-center gap-2"><p className="truncate text-sm font-extrabold text-vx-fg">{item.name}</p>{signature&&<span className="shrink-0 rounded-full border border-vx-accent/40 px-2 py-0.5 font-vx-mono text-[8px] font-bold uppercase tracking-[0.08em] text-vx-accent">Signature</span>}</div>
+            <div className="flex items-center gap-2"><p className="truncate text-sm font-extrabold text-vx-fg">{item.name}</p>{signature&&<span className="shrink-0 rounded-full border border-vx-accent/40 px-2 py-0.5 text-xs font-semibold text-vx-accent">Signature</span>}</div>
             <p className="mt-1 text-[11px] leading-4 text-vx-fg-muted">{voiceRecipeSummary(item.voiceRecipe)}</p>
-            <p className="mt-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.08em] text-vx-fg-faint">{purposeLabel(item.purpose)} · Audio Shelf</p>
+            <p className="mt-1 text-xs font-semibold text-vx-fg-faint">{purposeLabel(item.purpose)} · Audio Shelf</p>
           </div>
           <div className="grid w-24 shrink-0 grid-rows-2 border-l border-vx-border">
             <button type="button" disabled={setFull} aria-pressed={signature} aria-label={`${signature ? 'Unpin' : 'Pin'} ${item.name} ${signature ? 'from' : 'to'} Signature Voice Set`} onClick={() => setSignatureIds(toggleSignatureVoiceRecipe(window.localStorage, accountId, item.id))} className="border-b border-vx-border px-2 text-[10px] font-extrabold text-vx-fg-muted hover:bg-vx-accent/[0.08] hover:text-vx-accent disabled:cursor-not-allowed disabled:opacity-35">{signature ? 'Unpin' : setFull ? 'Set full' : 'Pin signature'}</button>

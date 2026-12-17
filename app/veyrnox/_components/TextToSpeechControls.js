@@ -153,7 +153,7 @@ export function TextToSpeechControls({
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-vx-accent/[0.1] text-vx-accent"><SpeakerIcon oneScreen={oneScreen} /></span>
           <div>
-            <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">Voice &amp; delivery</p>
+            <p className="text-sm font-semibold text-vx-accent">Voice &amp; delivery</p>
             <h2 id="speech-controls-title" className="mt-1 text-lg font-black text-balance">Shape the performance</h2>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-vx-fg-muted text-pretty">Choose a stock voice, tune how it speaks, then add timing and natural vocal cues to your script.</p>
           </div>
@@ -164,7 +164,7 @@ export function TextToSpeechControls({
         <button type="button" onClick={() => setVoiceOpen((open) => !open)} aria-expanded={voiceOpen} className={`${pressable} flex min-h-16 w-full items-center gap-3 rounded-xl border border-vx-border bg-vx-base/70 p-3 text-left hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent`}>
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-vx-accent/30 bg-vx-accent/[0.08] font-vx-mono text-xs font-black text-vx-accent">{selectedVoice.label.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
           <span className="min-w-0 flex-1">
-            <span className="block font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-fg-faint">Selected stock voice</span>
+            <span className="block text-xs font-semibold text-vx-fg-faint">Selected stock voice</span>
             <span className="mt-0.5 block text-sm font-extrabold text-pretty break-words text-vx-fg">{selectedVoice.label}</span>
             <span className="mt-0.5 block text-xs text-vx-fg-muted">{genderLabel(selectedVoice)} · {selectedVoice.tone} · {settings.language === 'auto' ? 'Auto-detect language' : settings.language}</span>
           </span>
@@ -204,8 +204,8 @@ export function TextToSpeechControls({
                       <span aria-hidden="true" className="ml-auto h-2.5 w-2.5 shrink-0 rounded-full border border-vx-fg-faint group-aria-pressed:border-vx-accent group-aria-pressed:bg-vx-accent" />
                     </button>
                     <div className={`grid w-14 shrink-0 border-l border-vx-border ${onAuditionVoices ? 'grid-rows-3' : 'grid-rows-2'}`}>
-                      <button type="button" aria-label={`Prepare ${voice.label} audition`} onClick={() => prepareAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[10px] font-black text-vx-fg-faint hover:text-vx-accent`}>TEST</button>
-                      {onAuditionVoices && <button type="button" aria-pressed={auditionVoices.includes(voice.id)} disabled={auditionVoices.length >= MAX_AUDITION_VOICES && !auditionVoices.includes(voice.id)} aria-label={auditionVoices.includes(voice.id) ? `Remove ${voice.label} from Audition Board` : `Add ${voice.label} to Audition Board`} onClick={() => toggleAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[9px] font-black text-vx-fg-faint hover:text-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent disabled:cursor-not-allowed disabled:opacity-30`}>BOARD</button>}
+                      <button type="button" aria-label={`Prepare ${voice.label} audition`} onClick={() => prepareAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[10px] font-black text-vx-fg-faint hover:text-vx-accent`}>Test</button>
+                      {onAuditionVoices && <button type="button" aria-pressed={auditionVoices.includes(voice.id)} disabled={auditionVoices.length >= MAX_AUDITION_VOICES && !auditionVoices.includes(voice.id)} aria-label={auditionVoices.includes(voice.id) ? `Remove ${voice.label} from Audition Board` : `Add ${voice.label} to Audition Board`} onClick={() => toggleAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[9px] font-black text-vx-fg-faint hover:text-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent disabled:cursor-not-allowed disabled:opacity-30`}>Board</button>}
                       <button type="button" aria-pressed={favourites.includes(voice.id)} aria-label={favourites.includes(voice.id) ? `Remove ${voice.label} from favourite voices` : `Add ${voice.label} to favourite voices`} onClick={() => toggleFavourite(voice.id)} className={`${pressable} text-lg text-vx-fg-faint hover:text-vx-accent aria-pressed:text-vx-accent`}><Icon name={favourites.includes(voice.id) ? 'starFill' : 'star'} size={oneScreen ? 20 : 18} /></button>
                     </div>
                   </div>
@@ -221,7 +221,7 @@ export function TextToSpeechControls({
           <section className="mt-3 rounded-xl border border-vx-border bg-vx-base/70 p-4" aria-labelledby="audition-board-title">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-accent">Fair comparison</p>
+                <p className="text-sm font-semibold text-vx-accent">Fair comparison</p>
                 <h3 id="audition-board-title" className="mt-1 text-sm font-extrabold">Audition Board <span className="vx-num text-vx-fg-muted">{auditionVoices.length}/{MAX_AUDITION_VOICES}</span></h3>
               </div>
               {auditionVoices.length > 0 && <button type="button" onClick={() => onAuditionVoices([])} className={`${pressable} min-h-10 px-2 text-xs font-bold text-vx-accent`}>Clear board</button>}
@@ -252,7 +252,7 @@ export function TextToSpeechControls({
           {VOICE_PALETTE_CATEGORIES.map((category) => (
             <div key={category} className="mt-4">
               <div className="flex items-center justify-between gap-3">
-                <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">{category}</p>
+                <p className="text-xs font-semibold text-vx-fg-faint">{category}</p>
                 <button type="button" onClick={() => applySampleLine(category)} className={`${pressable} min-h-8 rounded-lg border border-vx-border px-2.5 text-[10px] font-extrabold text-vx-accent hover:border-vx-accent`}>Use {templateLanguage} sample line</button>
               </div>
               <div className={`mt-2 grid gap-2 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
@@ -263,7 +263,7 @@ export function TextToSpeechControls({
                       <button type="button" onClick={() => applyPalette(palette)} className={`${pressable} min-w-0 flex-1 p-3 text-left`}>
                         <span className="block text-sm font-extrabold text-vx-fg">{palette.name}</span>
                         <span className="mt-1 block text-[11px] leading-4 text-vx-fg-muted">{palette.description}</span>
-                        <span className="mt-1.5 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.08em] text-vx-accent">{voice?.label || 'Stock voice'} · {palette.settings.speed}× · Apply</span>
+                        <span className="mt-1.5 block text-xs font-semibold text-vx-accent">{voice?.label || 'Stock voice'} · {palette.settings.speed}× · Apply</span>
                       </button>
                     </div>
                   );
@@ -272,7 +272,7 @@ export function TextToSpeechControls({
             </div>
           ))}
           {personalPalettes.length > 0 && <div className="mt-4">
-            <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">Personal</p>
+            <p className="text-xs font-semibold text-vx-fg-faint">Personal</p>
             <div className={`mt-2 grid gap-2 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
               {personalPalettes.map((palette) => {
                 const voice = TTS_VOICES.find((item) => item.id === palette.settings.voice);
@@ -281,7 +281,7 @@ export function TextToSpeechControls({
                     <button type="button" onClick={() => applyPalette(palette)} className={`${pressable} min-w-0 flex-1 p-3 text-left`}>
                       <span className="block text-sm font-extrabold text-vx-fg">{palette.name}</span>
                       <span className="mt-1 block text-[11px] leading-4 text-vx-fg-muted">{`${voice?.label || 'Stock voice'} · ${palette.settings.emotion} · ${palette.settings.speed}×`}</span>
-                      <span className="mt-1.5 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.08em] text-vx-accent">Personal · Apply</span>
+                      <span className="mt-1.5 block text-xs font-semibold text-vx-accent">Personal · Apply</span>
                     </button>
                     <button type="button" aria-label={`Delete ${palette.name} voice palette`} onClick={() => setPersonalPalettes(removeVoicePalette(window.localStorage, palette.id).filter(item => recipeModelId(item.settings) === 'minimax-speech-2.6-hd'))} className={`${pressable} w-11 shrink-0 border-l border-vx-border text-lg text-vx-fg-faint hover:text-red-300`}>{oneScreen ? <Icon name="close" size={20} /> : '×'}</button>
                   </div>
@@ -307,7 +307,7 @@ export function TextToSpeechControls({
 
         <div className={`mt-4 grid gap-3 ${oneScreen ? '@lg:grid-cols-2' : 'lg:grid-cols-2'}`}>
           <div className="rounded-xl border border-vx-border bg-vx-base/70 p-4">
-            <div className="flex items-center justify-between gap-3"><p className="text-xs font-extrabold">Insert a pause</p><span className="font-vx-mono text-[9px] uppercase tracking-[0.1em] text-vx-fg-faint">At script end</span></div>
+            <div className="flex items-center justify-between gap-3"><p className="text-xs font-extrabold">Insert a pause</p><span className="text-xs font-semibold text-vx-fg-faint">At script end</span></div>
             <div className="mt-3 flex flex-wrap gap-2">
               {TTS_PAUSES.map((seconds) => <button key={seconds} type="button" onClick={() => insert(pauseCue(seconds))} className={pillClass}>{seconds}s</button>)}
             </div>
@@ -327,7 +327,7 @@ export function TextToSpeechControls({
         </div>
 
         {showExamples && <div className="mt-5 border-t border-vx-border pt-5">
-          <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-extrabold">Example scripts</p><p className="mt-1 text-[11px] text-vx-fg-muted">Replace the current script with an original starting point.</p></div><span className="font-vx-mono text-[9px] uppercase tracking-[0.12em] text-vx-fg-faint">Optional</span></div>
+          <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-extrabold">Example scripts</p><p className="mt-1 text-[11px] text-vx-fg-muted">Replace the current script with an original starting point.</p></div><span className="text-xs font-semibold text-vx-fg-faint">Optional</span></div>
           <div className={`mt-3 grid gap-2 ${oneScreen ? '@lg:grid-cols-3' : 'sm:grid-cols-3'}`}>
             {TTS_EXAMPLES.map((example, index) => (
               <button key={example.title} type="button" onClick={() => onScript(example.text)} className={`${pressable} group rounded-xl border border-vx-border bg-vx-base/70 p-3 text-left hover:border-vx-accent`}>

@@ -6043,8 +6043,8 @@
   },
   {
     "id": "app.create.readiness.ready",
-    "english": "INPUTS READY",
-    "translation": "EINGABEN VOLLSTÄNDIG",
+    "english": "Inputs ready",
+    "translation": "Eingaben vollständig",
     "ratio": 1.67
   },
   {

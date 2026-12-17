@@ -88,7 +88,7 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false,
           {swapSceneAvailable && <Link href={`/app/create?swap=${encodeURIComponent(preset.id)}`} data-swap-scene-cta className="mt-2 block font-bold underline">{t("public.TemplateRecipe.swapSceneCta")}</Link>}
         </div>
       )}
-      <h2 className="mt-8 font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted">{promptLabel}</h2>
+      <h2 className="mt-8 text-sm font-semibold text-vx-fg-muted">{promptLabel}</h2>
       {promptView.hidden ? <div className="mt-2 rounded-xl border border-vx-border bg-vx-panel"><TemplatePromptReady onEdit={promptView.reveal} status={promptView.status} /></div> : <><textarea autoFocus={promptView.revealed || undefined} aria-label={promptLabel} value={displayPrompt} readOnly={templateClip ? true : undefined} onChange={(event) => setPrompt(event.target.value)} rows={hasExactSourcePrompt ? 12 : 8} dir={hasExactSourcePrompt ? "auto" : undefined}
         className="mt-2 w-full rounded-xl border border-vx-border bg-vx-panel px-4 py-3 text-[15px] leading-[1.55] text-vx-fg-body focus:outline-hidden focus:border-vx-accent" />
       <CopyPrompt text={displayPrompt} label={hasExactSourcePrompt ? t("public.TemplateRecipe.copyExactCommunityPrompt") : t("public.TemplateRecipe.copyPrompt")} /></>}

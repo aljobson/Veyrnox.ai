@@ -18,7 +18,7 @@ export default async function TemplatesPage() {
       <AppNav active="templates" />
       <Main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <header className="max-w-4xl">
-          <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.16em] text-vx-accent">{t('app.templates.eyebrow')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.templates.eyebrow')}</p>
           <h1 className="vx-display mt-3 text-balance text-[44px] leading-[0.94] sm:text-[68px]">{t('app.templates.title')}</h1>
           <p className="mt-5 max-w-3xl text-pretty text-base leading-7 text-vx-fg-muted">
             {t('app.templates.intro')}

@@ -39,7 +39,7 @@ export function SocialCinema() {
   const preview = useCinemaPreview();
   return <div className="mx-auto max-w-[1300px] px-4 py-10 pb-40 sm:px-6 sm:py-16 sm:pb-32"><div className="max-w-[1052px]">
     <header className="max-w-2xl">
-      <p className="mb-4 font-vx-mono text-xs tracking-widest text-vx-accent">{t('streaming.kicker')}{viewingOpen ? '' : t("cinema.socialCinema.inDevelopment")}</p>
+      <p className="mb-4 text-sm font-semibold text-vx-accent">{t('streaming.kicker')}{viewingOpen ? '' : t("cinema.socialCinema.inDevelopment")}</p>
       <h1 className="vx-display vx-title-detail">{t('streaming.title.first')}<br />{t('streaming.title.second')}</h1>
       <p className="mt-6 text-lg leading-relaxed text-vx-fg-body">{t('streaming.description')}</p>
       <p className="mt-3 text-sm text-vx-fg-muted">{t('streaming.privateByDefault')}</p>

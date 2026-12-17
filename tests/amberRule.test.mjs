@@ -35,9 +35,9 @@ test('U3: debits and tile prices are amber', () => {
 
 test('U8: the design-system page shows the receipt slip and the warn colour', () => {
   const page = read('app/veyrnox/design-system/page.js');
-  assert.match(page, /num="09" title="RECEIPT SLIP/);
+  assert.match(page, /num="09" title="Receipt slip/);
   for (const cls of ['vx-paper-shadow', 'vx-paper ', 'vx-leader', 'vx-perf']) assert.ok(page.includes(cls), cls);
   assert.match(page, /token: 'warn'/);
   assert.doesNotMatch(page, /amber △/);
-  assert.match(page, /text-vx-warn bg-vx-warn\/\[0\.07\]">\s*<Icon name="warning" size=\{10\} \/>ATTENTION/);
+  assert.match(page, /text-vx-warn bg-vx-warn\/\[0\.07\]">\s*<Icon name="warning" size=\{10\} \/>Attention/);
 });

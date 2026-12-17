@@ -64,7 +64,7 @@ function BeatCard({ beat, playing, progress, onToggle, onMix }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0"><p className="font-vx-mono text-[10px] font-bold uppercase tracking-widest text-vx-accent">{beat.mood}</p><h3 className="mt-1 truncate font-vx text-xl font-black">{beat.title}</h3><p className="mt-1 text-sm text-vx-fg-muted">{beat.creator}</p></div>
+            <div className="min-w-0"><p className="text-sm font-semibold text-vx-accent">{beat.mood}</p><h3 className="mt-1 truncate font-vx text-xl font-black">{beat.title}</h3><p className="mt-1 text-sm text-vx-fg-muted">{beat.creator}</p></div>
             <span className="rounded-full border border-vx-border px-2 py-1 font-vx-mono text-[10px] font-bold text-vx-fg-muted">{beat.duration}</span>
           </div>
         </div>
@@ -104,7 +104,7 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-vx-panel-raised"><Image src={beat.artwork} alt="" fill sizes="80px" className="object-cover" /></div>
-          <div className="min-w-0"><p className="font-vx-mono text-[10px] font-bold uppercase tracking-widest text-vx-accent">Sample mixer</p><h2 className="mt-1 truncate font-vx text-2xl font-black">Shape {beat.title}</h2><p className="mt-1 text-sm text-vx-fg-muted">Hear every change before carrying the recipe into Create.</p></div>
+          <div className="min-w-0"><p className="text-sm font-semibold text-vx-accent">Sample mixer</p><h2 className="mt-1 truncate font-vx text-2xl font-black">Shape {beat.title}</h2><p className="mt-1 text-sm text-vx-fg-muted">Hear every change before carrying the recipe into Create.</p></div>
         </div>
         <button type="button" onClick={onClose} className="min-h-10 self-start rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg-muted hover:border-vx-border-boost hover:text-vx-fg">Close mixer</button>
       </div>
@@ -232,7 +232,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       <header className="max-w-3xl">
-        <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{t('musicDiscover.eyebrow')}</p>
+        <p className="text-sm font-semibold text-vx-accent">{t('musicDiscover.eyebrow')}</p>
         <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-6xl">{t('musicDiscover.title')}</h1>
         <p className="mt-4 text-lg leading-8 text-vx-fg-body">{t('musicDiscover.lead')}</p>
         <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold text-vx-fg-muted"><span className="rounded-full border border-vx-border px-3 py-1.5">{MUSIC_DISCOVER_LISTED_BEATS.length} original samples</span><span className="rounded-full border border-vx-border px-3 py-1.5">{MUSIC_DISCOVER_MOODS.length - 1} genres</span><span className="rounded-full border border-vx-border px-3 py-1.5">Tempo + 3-layer mixer</span></div>
@@ -241,7 +241,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
       {dailyChallenge ? <section data-testid="music-daily-challenge" aria-labelledby="music-daily-challenge-title" className="mt-8 overflow-hidden rounded-2xl border border-vx-accent/60 bg-vx-panel p-5 shadow-2xl sm:p-7">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-3xl">
-            <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{t('music.dailyChallenge.eyebrow')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('music.dailyChallenge.eyebrow')}</p>
             <h2 id="music-daily-challenge-title" className="mt-2 font-vx text-3xl font-black">{t(dailyChallenge.title_key)}</h2>
             <p className="mt-3 leading-7 text-vx-fg-body">{t(dailyChallenge.prompt_key)}</p>
             <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('music.dailyChallenge.noReward')}</p>
@@ -259,7 +259,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
           </div>
           <label className="relative block lg:w-72"><span className="sr-only">{t('musicDiscover.searchLabel')}</span><input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleCount(PAGE_SIZE); }} placeholder={t('musicDiscover.searchPlaceholder')} className="min-h-11 w-full rounded-full border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" /></label>
         </div>
-        <p className="mt-3 font-vx-mono text-[11px] font-bold text-vx-fg-faint">Showing {displayed.length} of {visible.length} matching sample beats · {MUSIC_DISCOVER_LISTED_BEATS.length} total</p>
+        <p className="mt-3 text-xs font-semibold text-vx-fg-faint">Showing {displayed.length} of {visible.length} matching sample beats · {MUSIC_DISCOVER_LISTED_BEATS.length} total</p>
       </section>
 
       {audioError ? <p role="alert" className="mt-5 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger">{audioError}</p> : null}
@@ -269,7 +269,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
       {MUSIC_DISCOVER_SECTIONS.map((section) => {
         const beats = displayed.filter((beat) => beat.section === section);
         if (!beats.length) return null;
-        return <section key={section} aria-labelledby={`discover-${section.replace(/\s/g, '-').toLowerCase()}`} className="mt-10"><div className="mb-5 flex items-end justify-between gap-4"><div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{t('musicDiscover.curated')}</p><h2 id={`discover-${section.replace(/\s/g, '-').toLowerCase()}`} className="mt-1 font-vx text-3xl font-black">{tOr(t, `musicDiscover.section.${SECTION_KEYS[section]}`, section)}</h2></div><p className="hidden text-sm text-vx-fg-muted sm:block">{t('musicDiscover.sketches')}</p></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{beats.map((beat) => <BeatCard key={beat.id} beat={beat} playing={playingKey === beat.id} progress={playingKey === beat.id ? progress : 0} onToggle={() => toggle(beat, DEFAULT_MIX, beat.id)} onMix={() => openMixer(beat)} />)}</div></section>;
+        return <section key={section} aria-labelledby={`discover-${section.replace(/\s/g, '-').toLowerCase()}`} className="mt-10"><div className="mb-5 flex items-end justify-between gap-4"><div><p className="text-sm font-semibold text-vx-accent">{t('musicDiscover.curated')}</p><h2 id={`discover-${section.replace(/\s/g, '-').toLowerCase()}`} className="mt-1 font-vx text-3xl font-black">{tOr(t, `musicDiscover.section.${SECTION_KEYS[section]}`, section)}</h2></div><p className="hidden text-sm text-vx-fg-muted sm:block">{t('musicDiscover.sketches')}</p></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{beats.map((beat) => <BeatCard key={beat.id} beat={beat} playing={playingKey === beat.id} progress={playingKey === beat.id ? progress : 0} onToggle={() => toggle(beat, DEFAULT_MIX, beat.id)} onMix={() => openMixer(beat)} />)}</div></section>;
       })}
 
       {displayed.length < visible.length ? <button type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} className="mx-auto mt-8 block min-h-11 rounded-full border border-vx-border-boost px-6 text-sm font-extrabold text-vx-fg hover:border-vx-accent hover:text-vx-accent">Show {Math.min(PAGE_SIZE, visible.length - displayed.length)} more sample beats</button> : null}

@@ -1691,7 +1691,7 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
   const modelChip = page.getByTestId('create-model-chip');
   await expect(modelChip).toHaveAttribute('data-model-id', 'suno-sounds');
   await page.getByRole('button', { name: 'More: More' }).click();
-  await page.getByText('SETTINGS', { exact: true }).click();
+  await page.getByText('Settings', { exact: true }).click();
   const loop = page.getByRole('checkbox', { name: /Seamless loop/ });
   await expect(loop).toBeVisible();
   await loop.check();

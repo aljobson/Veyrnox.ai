@@ -16,6 +16,6 @@ export function TemplateImage({ preset, className = '', photoNotice = true }) {
       onError={() => setFailedSource(preset.previewImage)}
     />}
     {needsPhoto && <p className="hidden @xs:block absolute inset-x-4 bottom-4 rounded-xl bg-vx-base p-3 text-sm text-vx-fg">{t('presets.use.photoRequired')}</p>}
-    {needsPhoto && <p className="@xs:hidden absolute start-2 end-2 bottom-2 w-fit truncate rounded-full bg-vx-base px-2 py-0.5 font-vx-mono text-[10px] font-bold text-vx-fg">{t('presets.use.photoRequiredShort')}</p>}
+    {needsPhoto && <p className="@xs:hidden absolute start-2 end-2 bottom-2 w-fit truncate rounded-full bg-vx-base px-2 py-0.5 text-xs font-semibold text-vx-fg">{t('presets.use.photoRequiredShort')}</p>}
   </div>;
 }

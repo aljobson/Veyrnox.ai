@@ -53,7 +53,7 @@ function StarterCard({ href, label, description, icon, suggested }) {
       <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${hue}`}>
         <StarterIcon name={icon} />
       </span>
-      {suggested && <span data-testid="explore-starter-suggested" className="mb-2 mt-4 w-fit rounded-full bg-vx-fg/10 px-2.5 py-1 font-vx-mono text-[11px] font-bold tracking-[0.12em] text-vx-fg-body">{suggested}</span>}
+      {suggested && <span data-testid="explore-starter-suggested" className="mb-2 mt-4 w-fit rounded-full bg-vx-fg/10 px-2.5 py-1 text-xs font-semibold text-vx-fg-body">{suggested}</span>}
       <span className={`${suggested ? 'mt-1' : 'mt-5'} text-xl font-bold tracking-[-0.02em]`}>{label}</span>
       <span className="mt-2 text-pretty text-sm leading-6 text-vx-fg-body">{description}</span>
       <span aria-hidden="true" className="mt-auto pt-5 text-lg leading-none text-vx-accent transition-transform duration-150 ease-(--vx-ease-out) group-hover:translate-x-1 rtl:group-hover:-translate-x-1"><Icon name="arrowRight" size={16} className="rtl:-scale-x-100" /></span>
@@ -105,10 +105,10 @@ export default function Explore() {
               className="absolute inset-0 h-full w-full object-cover outline -outline-offset-1 outline-white/10 transition-transform duration-300 ease-(--vx-ease-out) motion-safe:group-hover:scale-[1.02]"
             />
             <div className="absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-transparent" />
-            <span className="absolute bottom-4 start-4 rounded-full border border-white/20 bg-black/45 px-3 py-1.5 font-vx-mono text-[9px] font-bold tracking-[0.14em] text-white backdrop-blur-sm">{t("app.explore.cast")}</span>
+            <span className="absolute bottom-4 start-4 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">{t("app.explore.cast")}</span>
           </div>
           <span className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
-            <span className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t("app.explore.new")}</span>
+            <span className="text-xs font-semibold text-vx-accent">{t("app.explore.new")}</span>
             <span className="vx-display mt-3 text-[34px] sm:text-[42px]">{t("app.explore.silhouette")}</span>
             <span className="mt-4 max-w-[38ch] leading-relaxed text-vx-fg-body">{t("app.explore.oddlings")}</span>
             <span className="mt-5 font-bold text-vx-accent">{t("app.explore.openOddlings")}</span>

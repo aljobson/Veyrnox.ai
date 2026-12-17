@@ -83,7 +83,7 @@ test('Create and compact Chat label fixed video output duration without multiply
   const page = resolveI18nSource(readCreateSource());
   const composer = read('app/veyrnox/_components/chat/MediaComposer.js');
   assert.match(page, /model\?\.presentation\?\.fixedDurationLabel/);
-  assert.match(page, /FIXED OUTPUT/);
+  assert.match(page, /Fixed output/);
   assert.match(composer, /label=\{actualLength\}/);
   assert.match(composer, /outputDurationLabel\(model, seconds\)/);
 });

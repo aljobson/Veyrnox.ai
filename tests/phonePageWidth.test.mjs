@@ -36,13 +36,13 @@ test('the text beside a chosen picture keeps a readable width and the buttons wr
 
 test('a refused file is never called ready', async () => {
   const one = { image: { assetId: 'one', label: 'One', previewUrl: 'https://example.test/one.png' } };
-  assert.match(await pickers({ sources: one }), /READY · USING YOUR LIBRARY ASSET/);
+  assert.match(await pickers({ sources: one }), /Ready · using your library asset/);
   const refused = await pickers({ sources: one, refused: true });
-  assert.doesNotMatch(refused, /READY/);
+  assert.doesNotMatch(refused, /Ready/);
   assert.match(refused, /File not accepted\. Choose another one\./);
   const two = { image: [one.image, { file: { name: 'two.png', size: 2048 }, previewUrl: 'blob:two' }] };
   const several = await pickers({ media: { image: { maxFiles: 3 } }, sources: two, refused: true });
-  assert.doesNotMatch(several, /READY|File not accepted/, 'the server does not say which of several files it was');
+  assert.doesNotMatch(several, /Ready ·|File not accepted/, 'the server does not say which of several files it was');
 });
 
 test('a long legal heading breaks inside a word instead of leaving the screen', async () => {

@@ -57,7 +57,7 @@ export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
               {i + 1}
               {past && <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 size-3 rounded-full bg-vx-accent" />}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-vx-fg-muted">{i === 5 ? t('checkin.lastDay') : t('checkin.day', { day: i + 1 })}</span>
+            <span className="text-xs font-semibold text-vx-fg-muted">{i === 5 ? t('checkin.lastDay') : t('checkin.day', { day: i + 1 })}</span>
             <span className="text-xs text-vx-fg-muted">{t(pluralKey(t, locale, 'checkin.credits', credits), { credits })}</span>
             <span className="h-4">{status.claimed_today && current && <><Icon name="check" size={16} /><span className="sr-only">{t('checkin.claimed')}</span></>}</span>
           </li>;

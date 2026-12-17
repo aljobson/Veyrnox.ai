@@ -90,7 +90,7 @@ async function loadCatalog() {
       takesTopic: !!m.capabilities?.inputs?.topic,
       premium: m.gated,
       gated: m.gated,
-      tag: m.gated ? 'PREMIUM' : undefined,
+      tag: m.gated ? 'Premium' : undefined,
     }));
   } catch {
     return MODELS_FALLBACK.filter((model) => !model.staged);

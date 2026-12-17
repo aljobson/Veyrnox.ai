@@ -61,7 +61,7 @@ export function MusicLabsRank() {
         <div className="mt-5 grid gap-3 md:grid-cols-2">
           {['a', 'b'].map((side) => (
             <div key={side} className="rounded-2xl border border-vx-border bg-vx-base p-4">
-              <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-fg-muted">Track {side.toUpperCase()}</p>
+              <p className="text-xs font-semibold text-vx-fg-muted">Track {side.toUpperCase()}</p>
               <p className="mt-1 break-words font-bold text-vx-fg">{pair[side].title}</p>
               <VxAudio preload="none" src={pair[side].audio_url} aria-label={`Play track ${side.toUpperCase()}`} className="mt-3 w-full" />
               <button type="button" disabled={!ready || busy} onClick={() => vote(side)} className="mt-3 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{ready ? `I prefer ${side.toUpperCase()}` : 'Listen first…'}</button>

@@ -40,7 +40,7 @@ export default async function SmartLinkPage({ params }) {
       <nav aria-label={t('smartlink.links', { title: link.title })} className="mt-8 grid gap-3">
         {result.items.map((item) => <a key={item.id} href={`/s/${encodeURIComponent(slug)}/go/${item.id}`} rel="nofollow" className="rounded-2xl border border-current/20 bg-current/10 px-5 py-4 font-bold backdrop-blur transition hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-2">{item.label}</a>)}
       </nav>
-      <a href="https://veyrnox.ai" className="mt-10 inline-block text-xs font-bold uppercase tracking-[0.2em] opacity-60">{t('smartlink.madeWith')}</a>
+      <a href="https://veyrnox.ai" className="mt-10 inline-block text-xs font-semibold opacity-60">{t('smartlink.madeWith')}</a>
     </div>
   </Main>;
 }

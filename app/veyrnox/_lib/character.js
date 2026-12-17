@@ -32,7 +32,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Duchess Volume',
     hook: 'A maximalist creator reviewing tiny snacks with royal seriousness.',
-    accent: 'MORE IS MORE',
+    accent: 'More is more',
     picks: { character_type: 'Human', body_type: 'Fat', hair: 'Sculpted Waves', accessories: 'Tiny Handbag', rendering_style: 'Hyper-Realistic', oddling_name: 'Duchess Volume', oddling_obsession: 'tiny snacks, enormous entrances, and whether a room has enough drama', oddling_voice: 'Grand ceremony', oddling_show: 'Five-second verdicts', oddling_rule: 'large soft body, circular ivory quilted couture, miniature silver handbag, tiny crown, pearl details' },
   },
   {
@@ -40,7 +40,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Major Minor',
     hook: 'A bodybuilder curating the world’s smallest objects.',
-    accent: 'TINY THINGS UNIT',
+    accent: 'Tiny things unit',
     picks: { character_type: 'Human', body_type: 'Hyper-Muscular', hair: 'Short Hair', accessories: 'Tiny Teacup', rendering_style: 'Hyper-Realistic', oddling_name: 'Major Minor', oddling_obsession: 'miniature teacups, model furniture, and objects too delicate for his hands', oddling_voice: 'Dry oracle', oddling_show: 'Human object reviews', oddling_rule: 'extreme bodybuilder silhouette, miniature brown office tailoring, round glasses, tiny porcelain teacup' },
   },
   {
@@ -48,7 +48,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Bughead Brenda',
     hook: 'A human etiquette coach who never removes her enormous beetle mask.',
-    accent: 'MASK ON · MANNERS UP',
+    accent: 'Mask on · manners up',
     picks: { character_type: 'Human', body_type: 'Athletic', hair: 'Bald', accessories: 'Bug Head Mask', rendering_style: 'Hyper-Realistic', oddling_name: 'Bughead Brenda', oddling_obsession: 'awkward greetings, personal space, and surviving dinner parties in a huge helmet', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'ordinary human body and hands, enormous iridescent jewel-beetle fashion helmet, orange utility jumpsuit, holographic boots' },
   },
   {
@@ -56,7 +56,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Pam Bouffant',
     hook: 'A weather presenter whose hair is usually the biggest system on screen.',
-    accent: 'HAIR PRESSURE',
+    accent: 'Hair pressure',
     picks: { character_type: 'Human', hair: 'Monumental Hair', accessories: 'Tiny Sunglasses', rendering_style: 'Hyper-Realistic', oddling_name: 'Pam Bouffant', oddling_obsession: 'wind direction, hairspray pressure, and forecasts that threaten the silhouette', oddling_voice: 'Tender menace', oddling_show: 'Impossible weather', oddling_rule: 'monumental cloud-shaped platinum hair three times wider than shoulders, tiny sunglasses, powder-blue cloud suit, miniature wind meter' },
   },
   {
@@ -64,7 +64,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Vera Static',
     hook: 'A radio mystic whose static halo receives extremely unhelpful life advice.',
-    accent: 'HAIR ON AIR',
+    accent: 'Hair on air',
     picks: { character_type: 'Human', gender: 'Female', age: '50s', body_type: 'Very Skinny', proportions: 'Wide Shoulders', hair: 'Zigzag Cut', hair_color: 'Black', wardrobe_style: 'Office Surrealist', accessories: 'Geometric Veil', distinctive_features: 'Pocket Weather Station', rendering_style: 'Hyper-Realistic', oddling_name: 'Vera Static', oddling_obsession: 'the private omens hiding in dead air, hold music, and crossed wires', oddling_voice: 'Dry oracle', oddling_show: 'Impossible weather', oddling_rule: 'very slim human, enormous black radio-static halo with two antenna peaks, fitted silver turtleneck, cropped black trousers, tiny vintage radio' },
   },
   {
@@ -72,7 +72,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Mister Monday',
     hook: 'A human filing cabinet with a stapler pompadour and one catastrophic tie.',
-    accent: 'MONDAY, BUT SQUARE',
+    accent: 'Monday, but square',
     picks: { character_type: 'Human', gender: 'Male', age: '50s', body_type: 'Barrel', height: 'Short', proportions: 'Wide Shoulders', hair: 'Anvil Cut', hair_color: 'Black', wardrobe_style: 'Office Surrealist', accessories: 'Object Jewellery', distinctive_features: 'Sacred Stapler', rendering_style: 'Hyper-Realistic', oddling_name: 'Mister Monday', oddling_obsession: 'staplers, beige mugs, calendar etiquette, and tiny workplace dramas', oddling_voice: 'Grand ceremony', oddling_show: 'Human object reviews', oddling_rule: 'short barrel-shaped human, colossal square pinstripe shoulders, stapler-shaped black pompadour, floor-length tie, tiny beige mug, stapler lapel pin' },
   },
   {
@@ -80,7 +80,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Bloom Service',
     hook: 'A tiny gardener carrying an entire flowerbed on her head for emergencies.',
-    accent: 'FULL BLOOM PANIC',
+    accent: 'Full bloom panic',
     picks: { character_type: 'Human', gender: 'Female', age: '60s', body_type: 'Compact', height: 'Very Short', proportions: 'Tiny Torso', hair: 'Flowers', wardrobe_style: 'Utility Pop', accessories: 'Chrome Brows', distinctive_features: 'Impossible Handbag', rendering_style: 'Hyper-Realistic', oddling_name: 'Bloom Service', oddling_obsession: 'plants with bad boundaries and the rituals people invent to keep them alive', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'tiny compact human under an enormous round flower canopy three times wider than her shoulders, cream gardener coverall, green gloves, tiny shears' },
   },
   {
@@ -88,7 +88,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Coupon Saint',
     hook: 'A supermarket philosopher finding cosmic meaning in tiny savings.',
-    accent: 'AISLE VISION',
+    accent: 'Aisle vision',
     picks: { character_type: 'Human', hair: 'Short Hair', accessories: 'Receipt Ribbons', rendering_style: 'Hyper-Realistic', oddling_name: 'Coupon Saint', oddling_obsession: 'discount rituals, loyalty points, and purchases that become personality tests', oddling_voice: 'Tender menace', oddling_show: 'Five-second verdicts', oddling_rule: 'receipt-ribbon couture, metallic grocery-label crown, pearl makeup, restrained gold tailoring' },
   },
   {
@@ -96,7 +96,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Olive Orbit',
     hook: 'A seven-foot etiquette oracle deciding whether rooms deserve an entrance.',
-    accent: 'DOORWAY REVIEW',
+    accent: 'Doorway review',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'African', age: '60s', skin_tone: 'Deep', body_type: 'Very Skinny', height: 'Very Tall', proportions: 'Long Neck', hair: 'Sphere Cut', hair_color: 'Silver', wardrobe_style: 'Office Surrealist', accessories: 'Impossible Handbag', distinctive_features: 'Pocket Weather Station', rendering_style: 'Hyper-Realistic', oddling_name: 'Olive Orbit', oddling_obsession: 'doorways, entrances, and rooms that have not earned the right to contain her', oddling_voice: 'Dry oracle', oddling_show: 'Five-second verdicts', oddling_rule: 'seven-foot extremely slim silhouette, perfect silver sphere hair, emerald floor-length tailoring, tiny silver orb handbag' },
   },
   {
@@ -104,7 +104,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Brick Picnic',
     hook: 'A compact lunch critic judging sandwiches by structural integrity.',
-    accent: 'LOAD-BEARING LUNCH',
+    accent: 'Load-bearing lunch',
     picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'Asian', age: '40s', skin_tone: 'Golden', body_type: 'Barrel', height: 'Very Short', proportions: 'No Visible Neck', hair: 'Cube Cut', hair_color: 'Black', wardrobe_style: 'Office Surrealist', accessories: 'Tiny Sunglasses', distinctive_features: 'Miniature Thermos', rendering_style: 'Hyper-Realistic', oddling_name: 'Brick Picnic', oddling_obsession: 'sandwich engineering, tiny thermoses, and lunches that could survive an earthquake', oddling_voice: 'Chaotic expert', oddling_show: 'Human object reviews', oddling_rule: 'short rounded torso, glossy black cube haircut, brown checkerboard suit, miniature chrome thermos' },
   },
   {
@@ -112,7 +112,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Madame Scissors',
     hook: 'A fashion commentator exploring expressive silhouettes and dramatic tailoring.',
-    accent: 'SHAPE AUTHORITY',
+    accent: 'Shape authority',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'Indian', age: '50s', skin_tone: 'Warm Brown', body_type: 'Pear', height: 'Tall', proportions: 'Narrow Shoulders', hair: 'Wedge Cut', hair_color: 'Black', wardrobe_style: 'Soft Sculpture', accessories: 'Object Jewellery', distinctive_features: 'Impossible Handbag', rendering_style: 'Hyper-Realistic', oddling_name: 'Madame Scissors', oddling_obsession: 'sculptural silhouettes, dramatic hems, and the expressive details of tailoring', oddling_voice: 'Tender menace', oddling_show: 'Five-second verdicts', oddling_rule: 'tall pear-shaped silhouette, enormous black triangular wedge hair, pleated rust architectural coat, sharp gold jewellery' },
   },
   {
@@ -120,7 +120,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Pocket Atlas',
     hook: 'A compact colossus explaining tiny objects with globe-sized confidence.',
-    accent: 'SMALL WORLD STRONGMAN',
+    accent: 'Small world strongman',
     picks: { character_type: 'Human', gender: 'Non-binary', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Rich Brown', body_type: 'Hyper-Muscular', height: 'Short', proportions: 'Huge Hands', hair: 'Short Hair', hair_color: 'Black', wardrobe_style: 'Ceremonial Sportswear', accessories: 'Object Jewellery', distinctive_features: 'Miniature Chair', rendering_style: 'Hyper-Realistic', oddling_name: 'Pocket Atlas', oddling_obsession: 'pocket globes, tiny furniture, and feats of strength too small for anyone else to notice', oddling_voice: 'Grand ceremony', oddling_show: 'Tiny field reports', oddling_rule: 'short hyper-muscular body, deliberately tiny head, cobalt suit with globe buttons, enormous hands holding a miniature chair' },
   },
   {
@@ -128,7 +128,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Noodle Duke',
     hook: 'A theatrical aristocrat solving everyday problems with elaborate ceremony.',
-    accent: 'LONG FORM LIVING',
+    accent: 'Long form living',
     picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'Middle Eastern', age: '30s', skin_tone: 'Olive', body_type: 'Lanky', height: 'Very Tall', proportions: 'Tiny Torso', hair: 'Spiral Tower', hair_color: 'Black', wardrobe_style: 'Tiny Formalwear', accessories: 'Object Jewellery', distinctive_features: 'Sacred Stapler', rendering_style: 'Hyper-Realistic', oddling_name: 'Noodle Duke', oddling_obsession: 'long corridors, tiny jackets, and turning trivial errands into royal processions', oddling_voice: 'Grand ceremony', oddling_show: 'Tiny field reports', oddling_rule: 'tall slender body with long limbs, towering spiral hair, shrunken burgundy formal jacket, floor-length tie' },
   },
   {
@@ -136,7 +136,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Taffy Tessa',
     hook: 'A soft-sculpture rain correspondent dressed for weather that does not exist.',
-    accent: 'BUBBLE WARNING',
+    accent: 'Bubble warning',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'European', age: '40s', skin_tone: 'Fair', body_type: 'Fat', height: 'Average', proportions: 'Natural', hair: 'Twin Discs', hair_color: 'Brown', wardrobe_style: 'Soft Sculpture', accessories: 'Tiny Handbag', distinctive_features: 'Pocket Weather Station', rendering_style: 'Hyper-Realistic', oddling_name: 'Taffy Tessa', oddling_obsession: 'indoor drizzle, inflatable coats, and forecasts delivered from inside emotional bubbles', oddling_voice: 'Cosmic neighbour', oddling_show: 'Impossible weather', oddling_rule: 'confident full-bodied adult, two enormous brown hair discs, glossy orange bubble raincoat, tiny violet handbag' },
   },
   {
@@ -144,7 +144,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Tuesday Triangle',
     hook: 'A broad-shouldered coach teaching one-move dances for difficult weekdays.',
-    accent: 'SHARP MOVES ONLY',
+    accent: 'Sharp moves only',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Warm Brown', body_type: 'Inverted Triangle', height: 'Tall', proportions: 'Wide Shoulders', hair: 'Crescent Cut', hair_color: 'Black', wardrobe_style: 'Ceremonial Sportswear', accessories: 'Chrome Brows', distinctive_features: 'Giant Comb', rendering_style: 'Hyper-Realistic', oddling_name: 'Tuesday Triangle', oddling_obsession: 'one-move dances, shoulder geometry, and defeating the emotional shape of Tuesday', oddling_voice: 'Chaotic expert', oddling_show: 'Five-second verdicts', oddling_rule: 'powerful inverted-triangle body, enormous black crescent hair, black-and-yellow origami suit, geometric chrome eyebrows' },
   },
   {
@@ -152,7 +152,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Colonel Crumb',
     hook: 'A ceremonial cake reviewer presenting desserts smaller than his sleeves.',
-    accent: 'CRUMB COMMAND',
+    accent: 'Crumb command',
     picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'European', age: '70+', skin_tone: 'Fair', body_type: 'Very Skinny', height: 'Very Tall', proportions: 'Huge Hands', hair: 'Tabletop', hair_color: 'White', wardrobe_style: 'Tiny Formalwear', accessories: 'Object Jewellery', distinctive_features: 'Miniature Cake', rendering_style: 'Hyper-Realistic', oddling_name: 'Colonel Crumb', oddling_obsession: 'tiny cakes, dramatic cuffs, and desserts that maintain military discipline', oddling_voice: 'Grand ceremony', oddling_show: 'Human object reviews', oddling_rule: 'very tall slender older man, enormous white tabletop hair, tiny plum waistcoat, gigantic cream sleeves, miniature cake' },
   },
   {
@@ -160,7 +160,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Disco Anvil',
     hook: 'An athletic nightlife mechanic hammering broken moods back into shape.',
-    accent: 'HEAVY HAIR ENERGY',
+    accent: 'Heavy hair energy',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'African', age: '20s', skin_tone: 'Deep', body_type: 'Athletic', height: 'Tall', proportions: 'Wide Shoulders', hair: 'Anvil Cut', hair_color: 'Electric Blue', wardrobe_style: 'Ceremonial Sportswear', accessories: 'Chrome Brows', distinctive_features: 'Tiny Microphone', rendering_style: 'Hyper-Realistic', oddling_name: 'Disco Anvil', oddling_obsession: 'repairing bad parties, heavy beats, and hairstyles with industrial load ratings', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'tall athletic body, electric-blue hair sculpted like a steel anvil, chrome-and-magenta ceremonial tracksuit, tiny microphone' },
   },
   {
@@ -168,7 +168,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Cloudette Forecast',
     hook: 'A weather presenter predicting social pressure with sculptural cloud-shaped hair.',
-    accent: 'CLOUDS WITH OPINIONS',
+    accent: 'Clouds with opinions',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'Asian', age: '50s', skin_tone: 'Golden', body_type: 'Curvy', height: 'Short', proportions: 'No Visible Neck', hair: 'Monumental Hair', hair_color: 'White', wardrobe_style: 'Weather Couture', accessories: 'Tiny Sunglasses', distinctive_features: 'Pocket Weather Station', rendering_style: 'Hyper-Realistic', oddling_name: 'Cloudette Forecast', oddling_obsession: 'social pressure systems, indoor fog, and storms caused by unspoken family opinions', oddling_voice: 'Tender menace', oddling_show: 'Impossible weather', oddling_rule: 'short curvy older woman, monumental white cloud hair, powder-blue weather-map suit, tiny oval sunglasses' },
   },
   {
@@ -176,7 +176,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Ziggy Receipt',
     hook: 'A lightning-haired auditor exposing the emotional cost of every purchase.',
-    accent: 'TOTAL: TOO MUCH',
+    accent: 'Total: too much',
     picks: { character_type: 'Human', gender: 'Non-binary', ethnicity_origin_base: 'Mixed', age: '20s', skin_tone: 'Olive', body_type: 'Slim', height: 'Tall', proportions: 'Long Torso', hair: 'Zigzag Cut', hair_color: 'Copper', wardrobe_style: 'Office Surrealist', accessories: 'Receipt Ribbons', distinctive_features: 'Receipt Train', rendering_style: 'Hyper-Realistic', oddling_name: 'Ziggy Receipt', oddling_obsession: 'hidden costs, loyalty-card confessions, and purchases that arrive with emotional paperwork', oddling_voice: 'Dry oracle', oddling_show: 'Five-second verdicts', oddling_rule: 'tall slim silhouette, copper lightning-bolt hair, ivory-and-red receipt couture, very long printed paper train' },
   },
   {
@@ -184,7 +184,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Baron Bouclé',
     hook: 'A luxury detective investigating the stories behind unusual textures.',
-    accent: 'TACTILE JUSTICE',
+    accent: 'Tactile justice',
     picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'Indian', age: '60s', skin_tone: 'Warm Brown', body_type: 'Fat', height: 'Short', proportions: 'No Visible Neck', hair: 'Donut Halo', hair_color: 'Burgundy', wardrobe_style: 'Soft Sculpture', accessories: 'Tiny Monocle', distinctive_features: 'Impossible Handbag', rendering_style: 'Hyper-Realistic', oddling_name: 'Baron Bouclé', oddling_obsession: 'luxury texture, suspicious upholstery, and tailoring that fails the fingertip test', oddling_voice: 'Dry oracle', oddling_show: 'Human object reviews', oddling_rule: 'short full-bodied older man, giant burgundy donut-halo hair, tiny monocle, velvet jacket and enormous burgundy balloon trousers' },
   },
   {
@@ -192,7 +192,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Tall Order',
     hook: 'A long-limbed basics critic testing whether ordinary clothes can keep up.',
-    accent: 'EXTRA LONG EDITION',
+    accent: 'Extra long edition',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'Asian', age: '20s', skin_tone: 'Golden', body_type: 'Very Skinny', height: 'Tall', proportions: 'Natural', hair: 'Tube Tower', hair_color: 'Copper', wardrobe_style: 'Modern Basics', rendering_style: 'Hyper-Realistic', oddling_name: 'Tall Order', oddling_obsession: 'plain white T-shirts, impossible inseams, and door frames that interrupt the outfit', oddling_voice: 'Dry oracle', oddling_show: 'Five-second verdicts', oddling_rule: 'tall very slender adult with natural human proportions, copper tube hair, fitted white T-shirt, indigo skinny jeans, white sneakers' },
   },
   {
@@ -200,7 +200,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Bubble Barry',
     hook: 'A cheerful denim enthusiast finding creative possibilities in everyday outfits.',
-    accent: 'BIG HAIR · BASIC FIT',
+    accent: 'Big hair · basic fit',
     picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'African', age: '30s', skin_tone: 'Deep', body_type: 'Fat', height: 'Short', proportions: 'No Visible Neck', hair: 'Sphere Cut', hair_color: 'Pink', wardrobe_style: 'Modern Basics', rendering_style: 'Hyper-Realistic', oddling_name: 'Bubble Barry', oddling_obsession: 'perfect T-shirt weight, black denim, and whether a basic outfit can still enter a room first', oddling_voice: 'Cosmic neighbour', oddling_show: 'Human object reviews', oddling_rule: 'short full-bodied man with a rounded build, enormous bubblegum-pink spherical afro, fitted mustard T-shirt, black tight jeans, ankle boots' },
   },
   {
@@ -208,7 +208,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Max Rep',
     hook: 'A sportswear creator reviewing sleeves and stretch fabrics.',
-    accent: 'THE STRETCH TEST',
+    accent: 'The stretch test',
     picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Warm Brown', body_type: 'Hyper-Muscular', height: 'Tall', proportions: 'Wide Shoulders', hair: 'Sculptural Wave Tower', hair_color: 'Black', wardrobe_style: 'Modern Basics', rendering_style: 'Hyper-Realistic', oddling_name: 'Max Rep', oddling_obsession: 'sleeve tension, stretch denim, and clothes designed for a muscular build', oddling_voice: 'Chaotic expert', oddling_show: 'Five-second verdicts', oddling_rule: 'very muscular woman, towering black S-wave hair sculpture, blue fitted T-shirt, acid-green tight jeans, white trainers' },
   },
   {
@@ -216,7 +216,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Shelf Life',
     hook: 'A compact street-style archivist with a haircut wider than the trend cycle.',
-    accent: 'BASICS ON DISPLAY',
+    accent: 'Basics on display',
     picks: { character_type: 'Human', gender: 'Non-binary', ethnicity_origin_base: 'Indian', age: '30s', skin_tone: 'Warm Brown', body_type: 'Pear', height: 'Very Short', proportions: 'Narrow Shoulders', hair: 'Shelf Cut', hair_color: 'Black', wardrobe_style: 'Modern Basics', rendering_style: 'Hyper-Realistic', oddling_name: 'Shelf Life', oddling_obsession: 'perfectly plain tees, red sneakers, and storing unpopular opinions in a very wide haircut', oddling_voice: 'Tender menace', oddling_show: 'Tiny field reports', oddling_rule: 'very short pear-shaped body with wide hips and sturdy legs, enormous flat black shelf hair, fitted lilac T-shirt, dark tight jeans, red sneakers' },
   },
   {
@@ -224,7 +224,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Pip Parcel',
     hook: 'A long-legged courier with parcel-box hair and sleeves bigger than the delivery van.',
-    accent: 'SPECIAL HAIR DELIVERY',
+    accent: 'Special hair delivery',
     picks: { character_type: 'Human', torso_size: 'Small', gender: 'Female', age: '40s', skin_tone: 'Warm Brown', body_type: 'Long Legs', proportions: 'Tiny Torso', hair: 'Cube Cut', hair_color: 'Black', wardrobe_style: 'Utility Pop', distinctive_features: 'Impossible Handbag', rendering_style: 'Hyper-Realistic', oddling_name: 'Pip Parcel', oddling_obsession: 'the stories behind everyday deliveries', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'tiny torso, very long legs, enormous parcel-box hair, burnt-orange jacket with giant sleeves, tight charcoal trousers, tiny parcel' },
   },
   {
@@ -232,7 +232,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Mira Measure',
     hook: 'A perfectly upright tailor wearing twelve metres of measuring tape as hair.',
-    accent: 'COIL BEFORE YOU CUT',
+    accent: 'Coil before you cut',
     picks: { character_type: 'Human', torso_size: 'Medium', gender: 'Female', age: '40s', skin_tone: 'Fair', body_type: 'Curvy', hair: 'Spiral Tower', hair_color: 'Electric Blue', wardrobe_style: 'Modern Basics', distinctive_features: 'Giant Comb', rendering_style: 'Hyper-Realistic', oddling_name: 'Mira Measure', oddling_obsession: 'thoughtful design hidden in everyday objects', oddling_voice: 'Dry oracle', oddling_show: 'Human object reviews', oddling_rule: 'sturdy human, ruler-straight posture, enormous cobalt measuring-tape hair halo, fitted blue T-shirt, tight graphite jeans, tiny gold ruler' },
   },
   {
@@ -240,7 +240,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Arlo Archive',
     hook: 'A giant-handed archivist who catalogues furniture small enough to lose in a pocket.',
-    accent: 'HUGE HANDS · TINY CHAIR',
+    accent: 'Huge hands · tiny chair',
     picks: { character_type: 'Human', torso_size: 'Large', gender: 'Male', age: '50s', skin_tone: 'Fair', body_type: 'Long Torso', proportions: 'Huge Hands', head_shape: 'Tiny Head', hair: 'Cube Cut', hair_color: 'Black', wardrobe_style: 'Tiny Formalwear', distinctive_features: 'Miniature Chair', rendering_style: 'Hyper-Realistic', oddling_name: 'Arlo Archive', oddling_obsession: 'forgotten inventions and the people who imagined them', oddling_voice: 'Grand ceremony', oddling_show: 'Human object reviews', oddling_rule: 'rigid rectangular long torso, short legs, enormous hands, tiny head, index-card cube hair, green waistcoat, miniature wooden chair' },
   },
   {
@@ -248,7 +248,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'human',
     name: 'Orla Overture',
     hook: 'A barrel-shaped conductor whose gramophone hair is louder than the orchestra.',
-    accent: 'BIG HAIR · TINY TUNING FORK',
+    accent: 'Big hair · tiny tuning fork',
     picks: { character_type: 'Human', torso_size: 'Extra Large', gender: 'Female', age: '50s', skin_tone: 'Fair', body_type: 'Barrel', height: 'Short', proportions: 'No Visible Neck', hair: 'Donut Halo', hair_color: 'Silver', wardrobe_style: 'Ceremonial Sportswear', distinctive_features: 'Tiny Microphone', rendering_style: 'Hyper-Realistic', oddling_name: 'Orla Overture', oddling_obsession: 'everyday sounds that deserve an opening night', oddling_voice: 'Grand ceremony', oddling_show: 'Tiny field reports', oddling_rule: 'huge oval barrel torso, no neck, short legs, monumental silver-black gramophone hair, fitted plum jumpsuit, tiny tuning fork sceptre' },
   },
   ...ODDLING_FEATURE_CHARACTERS,
@@ -257,7 +257,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'creature',
     name: 'Auntie Antenna',
     hook: 'A velvet moth oracle forecasting moods instead of weather.',
-    accent: 'LILAC SIGNAL',
+    accent: 'Lilac signal',
     picks: { character_type: 'Moth', face_skin_material: 'Fur', hair: 'Antennae', eye_color: 'Amber', rendering_style: 'Hyper-Realistic', oddling_name: 'Auntie Antenna', oddling_obsession: 'the emotional weather hiding inside ordinary days', oddling_voice: 'Dry oracle', oddling_show: 'Impossible weather', oddling_rule: 'velvet plum coat, copper antennae, amber compound eyes' },
   },
   {
@@ -265,7 +265,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'creature',
     name: 'Brine Minister',
     hook: 'An octopus diplomat reviewing painfully mundane public spaces.',
-    accent: 'TIDAL OFFICE',
+    accent: 'Tidal office',
     picks: { character_type: 'Octopus', face_skin_material: 'Amphibian', face_surface_pattern: 'Gradient', rendering_style: 'Hyper-Realistic', oddling_name: 'Brine Minister', oddling_obsession: 'public seating, service stations, and minor diplomatic incidents', oddling_voice: 'Grand ceremony', oddling_show: 'Human object reviews', oddling_rule: 'translucent sea-glass skin, eight elegant limbs, navy ceremonial sash' },
   },
   {
@@ -273,7 +273,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'creature',
     name: 'Mossbyte',
     hook: 'A botanical machine issuing unreliable plant-care bulletins.',
-    accent: 'GARDEN ERROR',
+    accent: 'Garden error',
     picks: { character_type: 'Alien', eyes_type: 'Mechanical', face_skin_material: 'Metallic', hair: 'Flowers', face_surface_pattern: 'Veins', rendering_style: 'Hyper-Realistic', oddling_name: 'Mossbyte', oddling_obsession: 'plants, obsolete screens, and forecasts that almost add up', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'brushed chrome face, living flowers for antennae, acid-green light seams' },
   },
   {
@@ -281,7 +281,7 @@ const ALL_ODDLING_ARCHETYPES = [
     kind: 'creature',
     name: 'Receipt Wraith',
     hook: 'A spectral accountant auditing absurd little luxuries.',
-    accent: 'VOID LEDGER',
+    accent: 'Void ledger',
     picks: { character_type: 'Spectre', eye_color: 'Solid Black', face_skin_material: 'Porcelain', face_surface_pattern: 'Cracked', rendering_style: 'Hyper-Realistic', oddling_name: 'Receipt Wraith', oddling_obsession: 'tiny purchases with catastrophic emotional overhead', oddling_voice: 'Tender menace', oddling_show: 'Five-second verdicts', oddling_rule: 'cracked white porcelain face, ink-black eyes, thermal-paper veil' },
   },
 ];

@@ -77,7 +77,7 @@ export function ModelsMenu({ active = false }) {
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-[13px] font-bold text-vx-fg">{model.name}</span>
                       {tag && (
-                        <span className={`shrink-0 rounded-full bg-vx-base px-1.5 py-0.5 font-vx-mono text-[9px] font-black ${
+                        <span className={`shrink-0 rounded-full bg-vx-base px-1.5 py-0.5 text-xs font-semibold ${
                           model.premium ? 'text-vx-money' : 'text-vx-accent'
                         }`}>
                           {tag}

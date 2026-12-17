@@ -16,9 +16,9 @@ test('model summaries explain the job in plain language', () => {
 });
 
 test('model metadata keeps useful new and input signals', () => {
-  assert.equal(modelTag({ id: 'latentsync' }), 'NEW');
-  assert.deepEqual(modelBadges({ id: 'latentsync', kind: 'video' }), ['VIDEO + AUDIO', 'LIP SYNC']);
-  assert.deepEqual(modelBadges({ id: 'future-video', kind: 'video', durations: [5, 10] }), ['TEXT→VIDEO', '5 / 10S']);
+  assert.equal(modelTag({ id: 'latentsync' }), 'New');
+  assert.deepEqual(modelBadges({ id: 'latentsync', kind: 'video' }), ['Video + audio', 'Lip sync']);
+  assert.deepEqual(modelBadges({ id: 'future-video', kind: 'video', durations: [5, 10] }), ['Text→video', '5 / 10s']);
 });
 
 test('every fallback model has a concise summary and at least one capability badge', () => {

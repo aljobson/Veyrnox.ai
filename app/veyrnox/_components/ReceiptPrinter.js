@@ -20,7 +20,7 @@ export function ReceiptPrinter({ title, rows, footer }) {
           transition={FEED}
           className="[mask:conic-gradient(from_-45deg_at_bottom,#0000,#000_1deg_89deg,#0000_90deg)_50%/12px_100%] bg-[#f5f1e8] px-5 pb-6 pt-5 font-vx-mono text-[12px] leading-relaxed text-[#1d1b17]"
         >
-          <p aria-hidden="true" className="text-center text-[11px] font-bold uppercase tracking-[0.2em]">{title}</p>
+          <p aria-hidden="true" className="text-center text-xs font-semibold">{title}</p>
           <hr className="my-2 border-dashed border-[#1d1b17]/35" />
           <dl className="space-y-1">
             {rows.map((row) => (

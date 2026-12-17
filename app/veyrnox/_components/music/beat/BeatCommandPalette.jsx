@@ -37,7 +37,7 @@ export default function BeatCommandPalette({ open, close, commands, run }) {
       {GROUPS.flatMap((group) => {
         const rows = results.map((item, index) => ({ item, index })).filter(({ item }) => item.group === group);
         return rows.length ? [
-          <li key={`h-${group}`} role="presentation" className="px-3 pt-2 text-xs font-bold uppercase tracking-wide text-vx-fg-muted">{t(`app.music.beat.palette.group.${group}`)}</li>,
+          <li key={`h-${group}`} role="presentation" className="px-3 pt-2 text-xs font-semibold text-vx-fg-muted">{t(`app.music.beat.palette.group.${group}`)}</li>,
           ...rows.map(({ item, index }) => <li key={item.id} id={`${listId}-${index}`} role="option" aria-selected={index === active}
             className={`${button} w-full cursor-pointer border-0 text-start ${index === active ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`}
             onMouseMove={() => setActive(index)} onClick={() => choose(item)}>{item.label}</li>),

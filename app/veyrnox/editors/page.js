@@ -34,7 +34,7 @@ function TimelinePreview({ t }) {
     <div className="rounded-[1.75rem] border border-vx-border bg-vx-panel p-4 shadow-2xl sm:p-6" aria-label={t('editors.preview.aria')}>
       <div className="flex items-center justify-between gap-3 border-b border-vx-border pb-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('editors.preview.kicker')}</p>
+          <p className="text-xs font-semibold text-vx-accent">{t('editors.preview.kicker')}</p>
           <p className="mt-1 text-sm font-extrabold text-vx-fg">{t('editors.preview.title')}</p>
         </div>
         <span className="rounded-full border border-vx-border px-3 py-1.5 font-vx-mono text-[10px] font-bold text-vx-fg-muted">00:38</span>
@@ -51,12 +51,12 @@ function TimelinePreview({ t }) {
           <span className="h-12 rounded-lg border border-vx-danger/50 bg-vx-danger/10" />
           <span className="h-12 rounded-lg bg-vx-panel-raised" />
         </div>
-        <div className="mt-2 flex gap-3 font-vx-mono text-[9px] font-bold tracking-wide text-vx-fg-faint">
+        <div className="mt-2 flex gap-3 text-xs font-semibold text-vx-fg-faint">
           <span>{t('editors.preview.take')}</span><span className="text-vx-danger">{t('editors.preview.pause')}</span><span>{t('editors.preview.take')}</span><span className="text-vx-danger">{t('editors.preview.review')}</span>
         </div>
       </div>
 
-      <div className="my-3 flex items-center justify-center gap-2 font-vx-mono text-[10px] font-bold text-vx-accent">
+      <div className="my-3 flex items-center justify-center gap-2 text-xs font-semibold text-vx-accent">
         <Icon name="arrowDown" size={14} className="inline-block" /> {t('editors.preview.plan')} <Icon name="arrowDown" size={14} className="inline-block" />
       </div>
 
@@ -86,7 +86,7 @@ export default async function EditorsPage() {
       <Main>
         <section className="mx-auto grid max-w-[1300px] gap-10 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)] lg:items-center lg:gap-16">
           <div>
-            <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] text-vx-accent">{t('editors.hero.kicker')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('editors.hero.kicker')}</p>
             <h1 className="vx-display vx-title-index mt-4 max-w-[11ch]">{t('editors.hero.title')}</h1>
             <p className="mt-6 max-w-[54ch] text-lg leading-8 text-vx-fg-body sm:text-xl">{t('editors.hero.lead')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -98,7 +98,7 @@ export default async function EditorsPage() {
               </a>
             </div>
             <dl className="mt-9 grid max-w-[42rem] grid-cols-3 gap-px overflow-hidden rounded-2xl border border-vx-border bg-vx-border">
-              {['video', 'audio', 'spend'].map((stat) => <div key={stat} className="bg-vx-panel p-4"><dt className="font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-faint">{t(`editors.stat.${stat}.label`)}</dt><dd className="mt-1 text-sm font-black">{t(`editors.stat.${stat}.value`)}</dd></div>)}
+              {['video', 'audio', 'spend'].map((stat) => <div key={stat} className="bg-vx-panel p-4"><dt className="text-xs font-semibold text-vx-fg-faint">{t(`editors.stat.${stat}.label`)}</dt><dd className="mt-1 text-sm font-black">{t(`editors.stat.${stat}.value`)}</dd></div>)}
             </dl>
           </div>
           <TimelinePreview t={t} />
@@ -107,7 +107,7 @@ export default async function EditorsPage() {
         <section id="editor-suite" aria-labelledby="editor-suite-heading" className="scroll-mt-24 border-y border-vx-border bg-vx-panel/45">
           <div className="mx-auto max-w-[1300px] px-4 py-16 sm:px-6 sm:py-20">
             <div className="max-w-3xl">
-              <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] text-vx-accent">{t('editors.suite.kicker')}</p>
+              <p className="text-sm font-semibold text-vx-accent">{t('editors.suite.kicker')}</p>
               <h2 id="editor-suite-heading" className="vx-display mt-3 text-[42px] leading-none sm:text-[60px]">{t('editors.suite.title')}</h2>
               <p className="mt-5 max-w-[60ch] text-base leading-7 text-vx-fg-body">{t('editors.suite.lead')}</p>
             </div>
@@ -116,7 +116,7 @@ export default async function EditorsPage() {
               {editorCards.map((editor) => (
                 <article key={editor.id} className="flex min-h-full flex-col rounded-2xl border border-vx-border bg-vx-panel p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-4">
-                    <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">{t(`editors.card.${editor.id}.eyebrow`)}</p>
+                    <p className="text-xs font-semibold text-vx-accent">{t(`editors.card.${editor.id}.eyebrow`)}</p>
                     <span className="font-vx-mono text-xl font-black text-vx-fg-muted">{editor.number}</span>
                   </div>
                   <h3 className="mt-5 text-3xl font-black tracking-[-0.03em]">{t(`editors.card.${editor.id}.title`)}</h3>
@@ -136,7 +136,7 @@ export default async function EditorsPage() {
 
         <section aria-labelledby="workflow-heading" className="mx-auto grid max-w-[1300px] gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[.75fr_1.25fr] lg:gap-16">
           <div>
-            <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] text-vx-accent">{t('editors.workflow.kicker')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('editors.workflow.kicker')}</p>
             <h2 id="workflow-heading" className="vx-display mt-3 text-[42px] leading-none sm:text-[56px]">{t('editors.workflow.title')}</h2>
             <p className="mt-5 text-base leading-7 text-vx-fg-body">{t('editors.workflow.lead')}</p>
           </div>
@@ -155,7 +155,7 @@ export default async function EditorsPage() {
           <div className="mx-auto max-w-[1300px] px-4 py-16 sm:px-6 sm:py-20">
             <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
               <div>
-                <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] text-vx-accent">{t('editors.principles.kicker')}</p>
+                <p className="text-sm font-semibold text-vx-accent">{t('editors.principles.kicker')}</p>
                 <h2 id="editor-principles-heading" className="mt-3 text-3xl font-black tracking-[-0.03em]">{t('editors.principles.title')}</h2>
               </div>
               <dl className="grid gap-4 sm:grid-cols-2">
@@ -164,7 +164,7 @@ export default async function EditorsPage() {
             </div>
 
             <div className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-6 sm:flex-row sm:items-center sm:p-8">
-              <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('editors.final.kicker')}</p><p className="mt-2 text-xl font-black">{t('editors.final.text')}</p></div>
+              <div><p className="text-xs font-semibold text-vx-accent">{t('editors.final.kicker')}</p><p className="mt-2 text-xl font-black">{t('editors.final.text')}</p></div>
               <Link href="/app/library#smart-cut" className="vx-press inline-flex min-h-11 shrink-0 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t('editors.final.action')} <Icon name="arrowRight" size={16} className="ms-2 inline-block rtl:-scale-x-100" /></Link>
             </div>
           </div>

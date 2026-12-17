@@ -39,12 +39,12 @@ export default function MobileCreate() {
         />
 
         <div className="flex gap-1.5 flex-wrap mb-3">
-          <span className="font-vx-mono text-[9.5px] tracking-[0.1em] font-bold px-3.5 py-2 rounded-full text-vx-accent border border-vx-accent/40 bg-vx-accent/[0.07]">
+          <span className="text-xs font-semibold px-3.5 py-2 rounded-full text-vx-accent border border-vx-accent/40 bg-vx-accent/[0.07]">
             {t('mobile.recommended')}</span>
-          <button className="font-vx-mono text-[9.5px] tracking-[0.1em] font-bold px-3.5 py-2 rounded-full text-vx-fg-muted border border-vx-border">
+          <button className="font-vx-mono text-[9.5px] font-bold px-3.5 py-2 rounded-full text-vx-fg-muted border border-vx-border">
             5s
           </button>
-          <button className="font-vx-mono text-[9.5px] tracking-[0.1em] font-bold px-3.5 py-2 rounded-full text-vx-fg-muted border border-vx-border">
+          <button className="font-vx-mono text-[9.5px] font-bold px-3.5 py-2 rounded-full text-vx-fg-muted border border-vx-border">
             16:9
           </button>
         </div>
@@ -58,7 +58,7 @@ export default function MobileCreate() {
           <span>{t('mobile.generate')}</span>
           <span className="font-vx-mono text-[13px]">−16 cr</span>
         </Link>
-        <div className="font-vx-mono text-[8.5px] tracking-[0.1em] text-vx-fg-faint text-center mt-2">
+        <div className="text-xs font-semibold text-vx-fg-faint text-center mt-2">
           {t('mobile.refund')}</div>
       </div>
       <MobileTabs />

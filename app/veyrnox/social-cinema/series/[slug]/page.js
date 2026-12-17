@@ -35,10 +35,10 @@ export default async function Page({ params }) {
   if (!series) notFound();
 
   return <><MarketingNav /><Main><div className="mx-auto max-w-[1300px] px-4 py-10 pb-40 sm:px-6 sm:py-16 sm:pb-32"><div className="max-w-[1052px]">
-    <p className="mb-4 font-vx-mono text-xs tracking-widest text-vx-accent">{t('cinema.series.kicker')}</p>
+    <p className="mb-4 text-xs font-semibold text-vx-accent">{t('cinema.series.kicker')}</p>
     <CinemaPoster id={series.posterId || series.slug} src={series.posterUrl} title={series.title} eager sizes="(min-width: 1024px) 1052px, 100vw" className="mb-8" />
     <h1 className="vx-display vx-title-detail wrap-break-word">{series.title}</h1>
-    <p className="mt-3 font-vx-mono text-xs tracking-widest text-vx-accent uppercase">{t('cinema.series.season', { season: series.season, title: series.seasonTitle, n: series.episodes.length })}</p>
+    <p className="mt-3 text-xs font-semibold text-vx-accent">{t('cinema.series.season', { season: series.season, title: series.seasonTitle, n: series.episodes.length })}</p>
     <p className="mt-6 max-w-2xl leading-relaxed text-vx-fg-body">{series.description}</p>
     {series.creator && <p className="mt-3 text-sm text-vx-fg-muted">{rich(t('cinema.series.creator'), { creator: <a href={localizedHref(locale, series.creator.url)} target="_blank" rel="noreferrer" className="underline">{series.creator.name}</a>, source: series.source.name })}</p>}
     <Link href={localizedHref(locale, `/social-cinema/watch/${series.episodes[0].id}?series=${series.slug}`)} className="mt-7 inline-flex rounded-full bg-vx-accent px-5 py-3 text-sm font-bold text-vx-accent-ink">{t('cinema.series.playFirst')}</Link>
@@ -49,7 +49,7 @@ export default async function Page({ params }) {
         {series.episodes.map((episode) => <li key={episode.id} className="flex flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-base/60">
           <CinemaPoster id={episode.id} src={episode.posterUrl || series.posterUrl} title={episode.title} href={localizedHref(locale, `/social-cinema/watch/${episode.id}?series=${series.slug}`)} />
           <div className="flex flex-1 flex-col p-5">
-            <p className="font-vx-mono text-xs tracking-widest text-vx-accent uppercase">{t('cinema.series.episode', { position: episode.position, duration: duration(episode.durationSeconds) })}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('cinema.series.episode', { position: episode.position, duration: duration(episode.durationSeconds) })}</p>
             <h3 className="mt-2 text-xl font-bold wrap-break-word">{episode.title}</h3>
             {episode.description && <p className="mt-3 text-sm text-vx-fg-body">{episode.description}</p>}
             <Link href={localizedHref(locale, `/social-cinema/watch/${episode.id}?series=${series.slug}`)} className="mt-5 inline-flex self-start rounded-full bg-vx-accent px-4 py-2 text-sm font-bold text-vx-accent-ink">{t('cinema.series.watch', { position: episode.position })}</Link>

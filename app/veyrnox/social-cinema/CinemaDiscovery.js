@@ -74,7 +74,7 @@ function Inventory({ mode, onAvailability, fixedCategory, heading }) {
         return <li key={item.id} className="flex flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-base/60" data-testid={`cinema-title-${item.id}`}>
           <CinemaPoster id={item.poster_id || item.id} src={item.poster_src} title={item.title} href={localize(href)} eager={index === 0} />
           <div className="flex flex-1 flex-col p-5">
-          <p className="font-vx-mono text-xs tracking-widest text-vx-accent uppercase">{tOr(t, `cinema.type.${item.content_type}`, item.content_type)}{item.content_type === 'SERIES' ? t('cinema.discovery.episodes', { count: item.episode_count }) : item.duration_seconds ? t('cinema.discovery.duration', { n: Math.max(1, Math.round(item.duration_seconds / 60)) }) : ''}</p>
+          <p className="text-sm font-semibold text-vx-accent">{tOr(t, `cinema.type.${item.content_type}`, item.content_type)}{item.content_type === 'SERIES' ? t('cinema.discovery.episodes', { count: item.episode_count }) : item.duration_seconds ? t('cinema.discovery.duration', { n: Math.max(1, Math.round(item.duration_seconds / 60)) }) : ''}</p>
           <h3 className="mt-2 text-xl font-bold wrap-break-word"><Link href={localize(href)} className="hover:underline">{item.title}</Link></h3>
           {item.series_title && <Link href={localize(`/social-cinema/title/${item.root_id}`)} className="mt-1 text-sm underline">{item.series_title}</Link>}
           <p className="mt-1 text-sm text-vx-fg-muted">{item.display_name}{item.categories.length ? ` · ${item.categories.map(slug => tOr(t, `cinema.category.${slug}`, categories.find(c => c.slug === slug)?.label || slug)).join(', ')}` : ''}</p>

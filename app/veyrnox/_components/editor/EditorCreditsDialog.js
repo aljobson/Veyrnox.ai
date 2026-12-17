@@ -58,7 +58,7 @@ function PackCard({ pack }) {
   const usd = usdFor(locale), credits = new Intl.NumberFormat(localeTag(locale, 'en-US'));
   return (
     <article className="flex min-h-[245px] flex-col rounded-2xl border border-vx-border bg-vx-panel/55 p-5 transition-colors hover:border-vx-money/70">
-      <p className="text-[10px] font-black uppercase tracking-[0.15em] text-vx-fg-muted">{t("app.editor.credits.pack")}</p>
+      <p className="text-xs font-semibold text-vx-fg-muted">{t("app.editor.credits.pack")}</p>
       <p className="mt-4 font-vx-mono text-4xl font-black tracking-[-0.05em] text-vx-money">
         {credits.format(pack.credits)}
         <span className="ms-2 text-lg text-vx-fg-muted">cr</span>
@@ -136,7 +136,7 @@ export function EditorCreditsDialog({ open, onClose }) {
       >
         <header className="flex items-center gap-4 border-b border-vx-border px-5 py-4 sm:px-7">
           <Logo wordmark />
-          <span className="rounded-full bg-vx-panel px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-vx-fg-muted">{t("app.editor.credits.title")}</span>
+          <span className="rounded-full bg-vx-panel px-3 py-1 text-xs font-semibold text-vx-fg-muted">{t("app.editor.credits.title")}</span>
           <button
             ref={closeRef}
             type="button"
@@ -150,7 +150,7 @@ export function EditorCreditsDialog({ open, onClose }) {
 
         <div className="px-5 py-7 sm:px-7 sm:py-9">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-vx-accent">{t("app.editor.credits.included")}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t("app.editor.credits.included")}</p>
             <h2
               id="editor-credits-title"
               className="mt-2 text-3xl font-black tracking-[-0.04em] sm:text-5xl"
@@ -161,7 +161,7 @@ export function EditorCreditsDialog({ open, onClose }) {
           <section className="mt-8 rounded-2xl border border-vx-accent/45 bg-vx-accent/[0.06] p-5 sm:p-6">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs font-black uppercase tracking-[0.14em] text-vx-accent">{t("app.editor.credits.includedLabel")}</p>
+                <p className="text-sm font-semibold text-vx-accent">{t("app.editor.credits.includedLabel")}</p>
                 <h3 className="mt-1 text-2xl font-black">{t("app.editor.credits.brand")}</h3>
               </div>
               <p className="font-vx-mono text-2xl font-black">{usdFor(locale).format(0)}</p>

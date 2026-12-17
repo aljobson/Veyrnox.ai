@@ -148,7 +148,7 @@ function CalendarControls({today,client,planTier,brandRole}) {
         if(!loading)focusRefresh.current=false;
     },[edit,cancelPost,loading]);
     if(planTier===null)return <p className="text-sm text-vx-fg-muted">{t("app.publish.analytics.loadingPlan")}</p>;
-    if(planTier!=='publish')return <section className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-6"><p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("publish.plan.colPlan")}</p><h2 className="mt-2 text-2xl font-black">{t("app.publish.calendar.unlock")}</h2><p className="mt-3 text-sm text-vx-fg-body">{t("app.publish.calendar.planIncludes")}</p><Link href="/app/publish/plan" className="mt-5 inline-block rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-vx-accent-ink">{t("app.publish.smartlink.viewPlan")}</Link></section>;
+    if(planTier!=='publish')return <section className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-6"><p className="text-sm font-semibold text-vx-accent">{t("publish.plan.colPlan")}</p><h2 className="mt-2 text-2xl font-black">{t("app.publish.calendar.unlock")}</h2><p className="mt-3 text-sm text-vx-fg-body">{t("app.publish.calendar.planIncludes")}</p><Link href="/app/publish/plan" className="mt-5 inline-block rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-vx-accent-ink">{t("app.publish.smartlink.viewPlan")}</Link></section>;
     const posts=loading?[]:result.posts;
     const currentDay=dateKey(new Date());
     const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone;

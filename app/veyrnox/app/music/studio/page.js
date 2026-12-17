@@ -9,7 +9,7 @@ export default function MusicStudioHubPage() {
   if (musicBeatEditorEnabled()) redirect('/app/music/beats');
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Local session workspace</p>
+      <p className="text-sm font-semibold text-vx-accent">Local session workspace</p>
       <h1 className="mt-3 font-vx text-4xl font-black tracking-tight sm:text-5xl">Studio</h1>
       <p className="mt-4 max-w-2xl leading-7 text-vx-fg-body">Open an owned song from its More Actions menu to inspect versions and audition one audio track with local transport and project-grid guides.</p>
       <section className="mt-8 rounded-2xl border border-vx-border bg-vx-panel p-6">

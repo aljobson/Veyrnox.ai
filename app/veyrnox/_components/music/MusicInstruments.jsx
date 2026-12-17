@@ -193,7 +193,7 @@ export function MusicInstruments() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <header>
-        <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Instruments</p>
+        <p className="text-sm font-semibold text-vx-accent">Instruments</p>
         <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Play it. Record it. Keep the sample.</h1>
         <p className="mt-3 max-w-2xl leading-7 text-vx-fg-body">Pick an instrument and a sound template, then play on screen with touch, mouse or your keyboard. Everything is made in your browser, so it costs no credits. Download any take as a WAV file to use in your own projects.</p>
       </header>

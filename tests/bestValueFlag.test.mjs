@@ -14,7 +14,7 @@ test('a model whose lowest-cost supply serves it is flagged bestValue, and no su
 });
 
 test('the model tag and the assistant list carry it', () => {
-  assert.equal(modelTag({ id: 'x', bestValue: true }), 'BEST VALUE');
+  assert.equal(modelTag({ id: 'x', bestValue: true }), 'Best value');
   assert.equal(modelTag({ id: 'x', bestValue: false }), null);
   const lines = catalogLines([{ id: 'a', kind: 'video', credits: 5, bestValue: true, media: {} }, { id: 'b', kind: 'video', credits: 9, media: {} }]);
   assert.ok(lines[0].endsWith('|best value'));
