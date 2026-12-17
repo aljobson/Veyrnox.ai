@@ -16,6 +16,7 @@ import { RIGHTS_TEXT, SAFETY_TEXT, MALWARE_TEXT } from '../src/lib/cinemaDrafts'
 import { APP_CATALOGS, CATALOGS, getLocale, setLocaleFromDevice, t, type LocaleCode } from '../src/lib/i18n';
 import { english, BINDING_ENGLISH_KEYS } from '../src/lib/i18n/binding';
 import { renewalTerms } from '../src/lib/billing';
+import { englishRun } from '../src/components/paywall/OfferSummary';
 import en from '../src/lib/i18n/messages/en';
 import webKeys from '../src/lib/i18n/webKeys.json';
 
@@ -128,7 +129,9 @@ for (const locale of Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALOGS)[])
         await act(async () => root.render(screen()));
         const statement = renewalTerms(interval, '9,99 €', RN.Platform.OS === 'ios' ? 'ios' : 'android');
         expect(statement).toContain(`9,99 € per ${interval}. Renews automatically each ${interval}`);
-        expect(root.container.queryAll(n => n.props.accessibilityLanguage === 'en' && textOf(n) === statement).length).toBeGreaterThan(0);
+        // The Credits terms take the same right-to-left isolation as the paywall footer (englishRun); the others stay plain.
+        const expected = _name === 'Credits' ? englishRun(statement) : statement;
+        expect(root.container.queryAll(n => n.props.accessibilityLanguage === 'en' && textOf(n) === expected).length).toBeGreaterThan(0);
     });
     test(`${locale}: versioned Cinema declarations render English on the actual checkbox`, async () => {
         setLocaleFromDevice([locale]);
