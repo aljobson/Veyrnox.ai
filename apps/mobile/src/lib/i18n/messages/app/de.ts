@@ -2069,7 +2069,7 @@ export default {
   "credits.cancelled": "Kauf abgebrochen. Dir wurde nichts berechnet.",
   "credits.error": "Nicht abgeschlossen. Falls dir etwas berechnet wurde, kommen die Credits noch an. Kontaktiere den Support, falls sie ausbleiben.",
   "credits.history": "Deinen Credit-Verlauf ansehen",
-  "credits.lead": "Wähle einen monatlichen Kreativplan oder kaufe einmalig Credits. Käufe laufen über den App-Store deines Handys.",
+  "credits.lead": "Wähle einen monatlichen oder jährlichen Kreativplan oder kaufe einmalig Credits. Käufe laufen über den App-Store deines Handys.",
   "credits.manage": "Abonnement verwalten",
   "credits.notOpen": "Käufe sind noch nicht freigeschaltet.",
   "credits.pack.one": "{count} Credits",

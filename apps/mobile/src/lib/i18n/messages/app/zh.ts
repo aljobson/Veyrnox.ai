@@ -2035,7 +2035,7 @@ export default {
   "credits.cancelled": "购买已取消。未扣费。",
   "credits.error": "操作未完成。如果已扣费，积分会到账；如未到账，请联系支持。",
   "credits.history": "查看积分记录",
-  "credits.lead": "选择每月创作套餐或购买一次性积分。购买通过你手机的应用商店完成。",
+  "credits.lead": "选择月付或年付创作套餐，或购买一次性积分。购买通过你手机的应用商店完成。",
   "credits.manage": "管理订阅",
   "credits.notOpen": "购买功能尚未开放。",
   "credits.pack.other": "{count} 积分",

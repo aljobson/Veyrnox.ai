@@ -33,7 +33,7 @@ import { CurrentPlanCard } from '../../components/credits/CurrentPlanCard';
 import { useBalanceDetails } from '../../lib/useBalance';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { publishBalance } from '../../lib/balanceEvents';
-import { bestPackId, packSavingPercent, typicalCosts } from '../../lib/creditOffers';
+import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
 import { ApiError } from '../../lib/api';
 import { cancelSubscription, creditsRemoved, readSubscription, subscriptionErrorKey, visibleSubscription, type CancelMode, type CreditSubscription } from '../../lib/creditSubscription';
@@ -133,6 +133,10 @@ export default function Credits() {
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
         ?? (cadenceChoice === null ? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence) ?? plans.find(plan => plan.interval === cadence) : null)
         ?? null;
+    // The plan button names the chosen plan, price and period, the same words the gate's button uses.
+    const planButtonLabel = chosenPlan
+        ? t(chosenPlan.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosenPlan.generationPlan), price: chosenPlan.priceString })
+        : t('credits.subscriptions.continue');
     const catalogCredits = new Map(catalog.map((plan) => [plan.id, plan.credits]));
     // The store as a whole is unavailable only when it offers nothing at all. While the server catalogs load or fail, each
     // section shows its own loading state or notice with a Retry, so nothing flickers to "unavailable" on open.
@@ -250,7 +254,7 @@ export default function Credits() {
                     </View>
                 )}
                 {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)}</Text> : null}
-                {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} label={t('credits.subscriptions.continue')} loading={busyId === chosenPlan?.id} /> : null}
+                {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} label={planButtonLabel} loading={busyId === chosenPlan?.id} /> : null}
             </View>
 
             <View style={styles.section}>

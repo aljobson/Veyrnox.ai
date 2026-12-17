@@ -161,8 +161,11 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy} canRestore={!purchase.busy && billing.canRestore}
         bottomInset={safe.paddingBottom} onBuy={buy} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />;
     return <View style={styles.screen} testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: Math.max(48, insets.top + OFFER.inset) }]}>
-            <View style={styles.close}><OfferButton variant="link" label={t('credits.paywall.later')} onPress={onClose} /></View>
+        {/* Fixed above the scroll area: its opaque band covers the clock area, and "Not now" stays reachable while the page scrolls. */}
+        <View testID="hard-paywall-top" style={[styles.topBar, { paddingTop: Math.max(20, insets.top) + 4, paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight }]}>
+            <OfferButton variant="link" label={t('credits.paywall.later')} onPress={onClose} />
+        </View>
+        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: OFFER.inset }]}>
             <View style={styles.header}>
                 <View style={styles.rule} />
                 <Text variant="title1" accessibilityRole="header" style={styles.fg}>{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
@@ -235,7 +238,7 @@ const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: OFFER.canvas },
     scroll: { flex: 1 },
     content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
-    close: { alignItems: 'flex-end' },
+    topBar: { alignItems: 'flex-end', backgroundColor: OFFER.canvas, paddingBottom: 4 },
     header: { gap: 8 },
     rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: OFFER.amber },
     block: { gap: 8 },

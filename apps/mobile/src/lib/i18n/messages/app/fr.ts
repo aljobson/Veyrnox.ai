@@ -2102,7 +2102,7 @@ export default {
   "credits.cancelled": "Achat annulé. Rien ne vous a été facturé.",
   "credits.error": "L’opération n’a pas abouti. Si vous avez été débité, les crédits arriveront ; contactez l’assistance si ce n’est pas le cas.",
   "credits.history": "Voir votre historique de crédits",
-  "credits.lead": "Choisissez un forfait mensuel de création ou ajoutez des crédits ponctuels. Les achats passent par la boutique d’applications de votre téléphone.",
+  "credits.lead": "Choisissez un forfait de création mensuel ou annuel, ou ajoutez des crédits ponctuels. Les achats passent par la boutique d’applications de votre téléphone.",
   "credits.manage": "Gérer l’abonnement",
   "credits.notOpen": "Les achats ne sont pas encore disponibles.",
   "credits.pack.many": "{count} crédits",

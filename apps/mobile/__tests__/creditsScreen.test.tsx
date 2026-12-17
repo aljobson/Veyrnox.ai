@@ -5,6 +5,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import Credits from '../src/app/(app)/credits';
 import { publishBalance } from '../src/lib/balanceEvents';
 import { ApiError } from '../src/lib/api';
+import { planName } from '../src/lib/creditOffers';
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 import { markOffline, markOnline } from '../src/lib/network';
@@ -39,6 +40,8 @@ let root: Root, serial = 0;
 let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const textOf = (node: TestInstance): string => node.props.accessibilityElementsHidden ? '' : node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
 const text = () => textOf(root.container);
+// The plan button names the chosen plan, price and period (the gate's own words).
+const planCta = (interval: 'month' | 'year', price: string) => t(interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName('starter'), price });
 const controls = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole === 'button');
 async function click(node: TestInstance) { await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function press(label: string) { const nodes = controls(label); expect(nodes).toHaveLength(1); await click(nodes[0]); }
@@ -77,13 +80,13 @@ test('switching cadence clears selection and renewal terms until the exact visib
     expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(true);
     expect(text()).not.toContain('Renews automatically'); expect(mockBilling.purchase).not.toHaveBeenCalled();
     const radios = root.container.queryAll(n => n.props.accessibilityRole === 'radio'); expect(radios).toHaveLength(1);
-    expect(textOf(radios[0])).toContain('£100.00'); await click(radios[0]); await press(t('credits.subscriptions.continue'));
+    expect(textOf(radios[0])).toContain('£100.00'); await click(radios[0]); await press(planCta('year', '£100.00'));
     expect(mockBilling.purchase).toHaveBeenCalledWith(annual, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
 });
 test.each([monthly, annual])('single cadence $identifier hides tabs and remains buyable', async plan => {
     mockBilling.offerings.all.generation.availablePackages = [plan]; await mount();
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'tab')).toHaveLength(0);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(plan, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
+    await press(planCta(plan === annual ? 'year' : 'month', plan.product.priceString)); expect(mockBilling.purchase).toHaveBeenCalledWith(plan,expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
 });
 test.each(['pending','flagged','active','past_due','ended'])('status %s is independent of generationActive', async status => {
     mockRow = { ...baseRow, status, end_reason: status === 'ended' ? 'cancelled_cooling_off' : null }; await mount();
@@ -181,10 +184,10 @@ test('tapping the active cadence preserves selection, renewal terms and Continue
     const before = text();
     await click(root.container.queryAll(n => n.props.accessibilityRole === 'tab' && textOf(n) === 'Monthly')[0]);
     expect(text()).toBe(before);
-    expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(false);
+    expect(controls(planCta('month', '£10.00'))[0].props.accessibilityState.disabled).toBe(false);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio')[0].props.accessibilityState.checked).toBe(true);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
+    await press(planCta('month', '£10.00')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
     expect(announce).toHaveBeenCalledWith(t('credits.subscriptions.started'));
 });
 test('a previously ended cooling-off row shows neutral refund guidance until an action returns a result', async () => {

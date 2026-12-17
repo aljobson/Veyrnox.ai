@@ -2102,7 +2102,7 @@ export default {
   "credits.cancelled": "Compra cancelada. No se te cobró.",
   "credits.error": "No se completó. Si se te cobró, los créditos llegarán; contacta con soporte si no llegan.",
   "credits.history": "Ver tu historial de créditos",
-  "credits.lead": "Elige un plan mensual de creación o añade créditos con una compra única. Las compras se hacen en la tienda de apps de tu teléfono.",
+  "credits.lead": "Elige un plan mensual o anual de creación o añade créditos con una compra única. Las compras se hacen en la tienda de apps de tu teléfono.",
   "credits.manage": "Gestionar suscripción",
   "credits.notOpen": "Las compras aún no están disponibles.",
   "credits.pack.many": "{count} créditos",

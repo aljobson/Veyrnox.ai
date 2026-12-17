@@ -2100,7 +2100,7 @@ export default {
   "credits.cancelled": "Compra cancelada. Nada foi cobrado.",
   "credits.error": "A operação não foi concluída. Se houve cobrança, os créditos chegarão; fale com o suporte se não chegarem.",
   "credits.history": "Ver seu histórico de créditos",
-  "credits.lead": "Escolha um plano mensal de criação ou adicione créditos avulsos. As compras são feitas pela loja de apps do seu celular.",
+  "credits.lead": "Escolha um plano mensal ou anual de criação ou adicione créditos avulsos. As compras são feitas pela loja de apps do seu celular.",
   "credits.manage": "Gerenciar assinatura",
   "credits.notOpen": "As compras ainda não estão disponíveis.",
   "credits.pack.many": "{count} créditos",

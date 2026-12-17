@@ -19,6 +19,8 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, re
     const example = videos && images ? t('creditsPage.examples', { videos, images }) : videos ? t('creditsPage.videos', { videos }) : images ? t('creditsPage.images', { images }) : null;
     const save = saving != null && saving >= 1 ? t('creditsPage.save', { pct: saving }) : null;
     const isSelected = !!(chosen || selected);
+    // The visible buy control is a label on the card itself: the card is the one pressable, so one tap starts one purchase.
+    const buyLabel = !readOnly && selectionMode === 'button' && onPress ? `${t('pricing.packs.buy')} · ${pack.priceString}` : null;
     return <Card onPress={readOnly ? undefined : () => { if (!disabled) onPress?.(); }} disabled={disabled} accessibilityRole={readOnly ? undefined : selectionMode}
         selected={isSelected} accessibilityState={{ disabled: !!disabled, busy: !!busy, ...(selectionMode === 'radio' ? { checked: isSelected } : {}) }}
         accessibilityLabel={rawText([credits, pack.priceString, best && t('creditsPage.best'), save].filter(Boolean).join(', '))} style={[s.card, compact && s.compact, isSelected && s.selected, isSelected && s.peek]}>
@@ -31,6 +33,9 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, re
         </View></View>
         <View style={s.band}><Icon name="coins" tint={s.value.color} /><Text variant="title2" tone="primary" style={s.value}>{credits}</Text></View>
         <View style={s.row}>{busy ? <ActivityIndicator color={s.money.color} /> : <Text variant="title3" tone="primary">{pack.priceString}</Text>}{save ? <Text variant="footnote" tone="secondary">{save}</Text> : null}</View>
+        {buyLabel ? <View testID="pack-buy-control" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.buy}>
+            <Text variant="bodyStrong" style={s.buyInk}>{buyLabel}</Text>
+        </View> : null}
         <View style={s.divider}>{[compact ? null : t('credits.packs.neverExpire'), example].filter(Boolean).map(line => <View key={line} style={s.check}><Icon name="check" size={16} /><Text variant="footnote" tone="secondary" style={s.copy}>{line}</Text></View>)}</View>
     </Card>;
 }
@@ -41,6 +46,8 @@ const sheets = themedStyles(p => ({
     badges: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: ds.space.xs, flexWrap: 'wrap' },
     selectedMark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent }, selectedInk: { color: p.onAccent },
     band: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
+    buy: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.accent },
+    buyInk: { color: p.onAccent, textAlign: 'center' },
     value: { color: p.textPrimary }, money: { color: p.textPrimary }, copy: { flex: 1 }, check: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.borderSubtle, paddingTop: ds.space.md, gap: ds.space.sm },
 }));

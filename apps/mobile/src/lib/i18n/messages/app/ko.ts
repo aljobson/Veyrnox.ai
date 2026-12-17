@@ -2035,7 +2035,7 @@ export default {
   "credits.cancelled": "구매가 취소되었습니다. 비용은 청구되지 않았습니다.",
   "credits.error": "완료되지 않았습니다. 청구되었다면 크레딧이 지급됩니다. 지급되지 않으면 고객 지원에 문의하세요.",
   "credits.history": "크레딧 내역 보기",
-  "credits.lead": "월간 생성 요금제를 선택하거나 일회성 크레딧을 추가하세요. 구매는 휴대폰의 앱 스토어에서 진행됩니다.",
+  "credits.lead": "월간 또는 연간 생성 요금제를 선택하거나 일회성 크레딧을 추가하세요. 구매는 휴대폰의 앱 스토어에서 진행됩니다.",
   "credits.manage": "구독 관리",
   "credits.notOpen": "구매 기능이 아직 열리지 않았습니다.",
   "credits.pack.other": "{count} 크레딧",
