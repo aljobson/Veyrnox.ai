@@ -322,13 +322,16 @@ export async function POST(req) {
         || !/^[a-z0-9][a-z0-9-]{0,127}$/.test(body.template_swap))) return NextResponse.json({ error: 'template_swap_not_found' }, { status: 404 });
     // S1: the model key is checked before any read or debit; absent means o1.
     const keyedSwitch = hasTemplateSwap && templateSwapOptionsOn(process.env);
-    const swapOption = keyedSwitch ? parseSwapOption(body.swap_option) : { ok: true, key: 'o1' };
+    const swapOption = hasTemplateSwap ? parseSwapOption(body.swap_option) : { ok: true, key: 'o1' };
     if (keyedSwitch && !swapOption.ok) return NextResponse.json({ error: 'model_key_invalid' }, { status: 400 });
     const swapClipReplay = hasTemplateSwap ? await replayTemplateSwapClip(authId, body, cfg, { r2cfg: r2EnvConfig() }) : null;
     if (swapClipReplay) return NextResponse.json(swapClipReplay.body, { status: swapClipReplay.status });
-    // D3: with the switch off, an explicit v4 is refused before any debit; it is never run as O1. D8: the replay above runs first, so a
-    // v4 job already charged still answers its retry after the switch goes off; only a new request is refused here.
-    if (hasTemplateSwap && !keyedSwitch && body.swap_option === 'v4') return NextResponse.json({ error: 'model_key_unavailable' }, { status: 400 });
+    // D3, SEC-KV4-1: with the switch off, accept only an absent key or o1; v4 is unavailable and anything else is invalid, all 400 before
+    // any debit. D8: the replay above runs first, so a v4 job already charged still answers its retry after the switch goes off.
+    if (hasTemplateSwap && !keyedSwitch) {
+        if (!swapOption.ok) return NextResponse.json({ error: 'model_key_invalid' }, { status: 400 });
+        if (swapOption.key === 'v4') return NextResponse.json({ error: 'model_key_unavailable' }, { status: 400 });
+    }
     const templateSwap = hasTemplateSwap ? await loadTemplateSwapClip(body.template_swap, cfg, { r2cfg: r2EnvConfig() }) : null;
     if (hasTemplateSwap && !templateSwap) return NextResponse.json({ error: 'template_swap_not_found' }, { status: 404 });
     const swapPeople = templateSwap?.template.people === 2 ? 2 : 1;

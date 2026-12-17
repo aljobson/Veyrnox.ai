@@ -64,14 +64,18 @@ test('MAX_CHARGE on and off give the same answer: a client ceiling below 255 is 
 
 test('a clip over 5.00 s is refused for v4 before debit, and O1 still runs on it', async t => {
   keyOn(t); const net = network(t, { manifest: { [ID]: { ...fixtureSource, seconds: 5.01, videoSeconds: 5.01 } } });
-  assert.equal((await v4Post()).status, 400);
+  const refused = await v4Post();
+  assert.equal(refused.status, 400);
+  assert.deepEqual(await json(refused), { error: 'model_key_unavailable' });
   assert.equal(net.debits.length, 0); assert.equal(net.submits.length, 0);
   assert.equal((await post({ references: two, idempotency_key: 'long-o1-clip', swap_option: 'o1', confirmed_credits: 203 })).status, 200);
 });
 
 test('a two-person clip is refused for v4 before debit', async t => {
   keyOn(t, { templateSwapOptions: true, templateSwapPeople: true }); const net = network(t, { manifest: { [PEOPLE_ID]: { ...fixtureSource, key: `template-swap-clips/${PEOPLE_ID}/${'a'.repeat(64)}.mp4` } } });
-  assert.equal((await v4Post({ template_swap: PEOPLE_ID, references: four })).status, 400);
+  const refused = await v4Post({ template_swap: PEOPLE_ID, references: four });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(await json(refused), { error: 'model_key_unavailable' });
   assert.equal(net.debits.length, 0); assert.equal(net.submits.length, 0);
 });
 
@@ -120,6 +124,22 @@ test('switch off: the answers are the base answers and the v4 key is refused bef
   assert.deepEqual(await json(await get(ID)), { id: ID, model: 'kling-o1-reference', credits: 203, durationSeconds: 5, role: ROLE, images: 2 });
   assert.deepEqual(await json(await v4Post({ confirmed_credits: undefined })), { error: 'model_key_unavailable' });
   assert.equal(net.debits.length, 0); assert.equal(net.submits.length, 0);
+});
+
+test('switch off: invalid swap_option keys are refused before any debit, while absent and o1 still run at 203 (SEC-KV4-1)', async t => {
+  const net = network(t);
+  for (const [index, bad] of ['V4', 'v3', '', null, 5].entries()) {
+    const res = await post({ references: two, idempotency_key: `off-bad-key-${index}`, swap_option: bad });
+    assert.equal(res.status, 400, `bad key ${JSON.stringify(bad)}`);
+    assert.deepEqual(await json(res), { error: 'model_key_invalid' }, `bad key ${JSON.stringify(bad)}`);
+  }
+  assert.equal(net.debits.length, 0); assert.equal(net.submits.length, 0);
+  const absent = await post({ references: two, idempotency_key: 'off-absent-key' });
+  assert.equal(absent.status, 200, JSON.stringify(await json(absent)));
+  const o1 = await post({ references: two, idempotency_key: 'off-o1-key', swap_option: 'o1' });
+  assert.equal(o1.status, 200, JSON.stringify(await json(o1)));
+  assert.deepEqual(net.debits.map(d => [d.p_credits, d.p_model_id]), [[203, O1_PRIVATE_ID], [203, O1_PRIVATE_ID]]);
+  assert.equal(net.submits.length, 2);
 });
 
 test('switch off after a charged v4 job: its retry still answers the same job, and a new v4 request is refused before any debit (D8)', async t => {
