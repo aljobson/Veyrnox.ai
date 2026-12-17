@@ -124,7 +124,7 @@ test.each(['post','access','balance'])('refreshes independent pieces despite %s 
 test('top-up updates the mounted focused balance card and refreshes free fields', async () => {
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     await mount(); mockBilling.purchase.mockImplementation(async () => { mockBalance = { balance: 1443, free_credits: 30, free_expires_at: '2026-12-01T00:00:00Z' }; return 'purchased'; });
-    await press('156 credits, £10.00'); expect(text()).toContain('1,443'); expect(text()).toContain('30 credits'); expect(text()).toContain('Dec 1, 2026');
+    await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`); expect(text()).toContain('1,443'); expect(text()).toContain('30 credits'); expect(text()).toContain('Dec 1, 2026');
     // Without per-transaction proof from the server a pack is held as pending, never announced as credited.
     expect(announce).toHaveBeenCalledWith(t('credits.pending'));
     expect(announce).not.toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
@@ -225,7 +225,7 @@ test('restore failure retains the existing error path', async () => {
 });
 test('sales closure is announced once through the shared outcome state', async () => {
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
-    mockBilling.purchase.mockRejectedValue(new Error('sales_closed')); await mount(); await press('156 credits, £10.00');
+    mockBilling.purchase.mockRejectedValue(new Error('sales_closed')); await mount(); await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`);
     expect(text()).toContain(t('credits.notOpen'));
     expect(announce).toHaveBeenCalledWith(t('credits.notOpen'));
 });
@@ -240,7 +240,7 @@ test.each(['pending', 'throwAfterPurchase', 'cancelled', 'failed'])('purchase re
         return result === 'throwAfterPurchase' ? 'purchased' : result;
     });
     try {
-        await press('156 credits, £10.00');
+        await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`);
         const key = result === 'cancelled' ? 'credits.cancelled' : result === 'failed' ? 'credits.error' : 'credits.pending';
         expect(text()).toContain(t(key));
         if (key !== 'credits.error') expect(text()).not.toContain(t('credits.error'));
@@ -362,5 +362,36 @@ describe('Pass 3 UI/UX: catalog loading and failure never flicker the store to u
         await press(t('credits.hardPaywall.retry'));
         expect(mockBilling.retryOfferings).toHaveBeenCalledTimes(1);
         expect(planRequests()).toBe(before + 1);
+    });
+});
+
+// Each charged pack gets the message its kind allows: a store charge is checked, a RevenueCat-only charge is not.
+describe('R2: charged packs say only what the app can check', () => {
+    const charged = (transactionKind: 'store' | 'rc') => ({ productId: 'ai.veyrnox.credits.156', transactionId: transactionKind === 'store' ? 'S7' : 'rc_1', transactionKind });
+    afterEach(() => { mockBilling.chargedPacks = []; });
+
+    test('a RevenueCat-only pack shows the support message, with no confirming copy and no Check again', async () => {
+        mockBilling.chargedPacks = [charged('rc')];
+        await mount();
+        expect(text()).toContain(t('paywallOffer.notConfirmed'));
+        expect(text()).not.toContain(t('paywallOffer.creditsOnTheWay'));
+        expect(controls(t('paywallOffer.checkAgain'))).toHaveLength(0);
+    });
+
+    test('a store pack shows the confirming copy and Check again', async () => {
+        mockBilling.chargedPacks = [charged('store')];
+        await mount();
+        expect(text()).toContain(t('paywallOffer.creditsOnTheWay'));
+        expect(text()).not.toContain(t('paywallOffer.notConfirmed'));
+        expect(controls(t('paywallOffer.checkAgain'))).toHaveLength(1);
+    });
+
+    test('with both kinds pending, each message appears once and Check again still asks the store-kind pack', async () => {
+        mockBilling.chargedPacks = [charged('store'), charged('rc')];
+        await mount();
+        expect(text()).toContain(t('paywallOffer.creditsOnTheWay'));
+        expect(text()).toContain(t('paywallOffer.notConfirmed'));
+        await press(t('paywallOffer.checkAgain'));
+        expect(mockBilling.checkChargedPacks).toHaveBeenCalledTimes(1);
     });
 });

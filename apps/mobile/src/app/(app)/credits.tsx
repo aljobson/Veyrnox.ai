@@ -28,6 +28,7 @@ import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
 import { PurchaseState } from '../../components/credits/PurchaseState';
 import { PurchaseOutcomeState } from '../../components/credits/PurchaseOutcomeState';
 import { ChargedPackNotice } from '../../components/credits/ChargedPackNotice';
+import { UnconfirmedPackNotice } from '../../components/credits/UnconfirmedPackNotice';
 import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { CurrentPlanCard } from '../../components/credits/CurrentPlanCard';
 import { useBalanceDetails } from '../../lib/useBalance';
@@ -217,7 +218,9 @@ export default function Credits() {
             <BalanceCard details={balance.details} failed={balance.failed}>
                 <Link href="/history" asChild><Button variant="tertiary" label={t('credits.history')} /></Link>
             </BalanceCard>
-            {billing.chargedPacks.length > 0 ? <ChargedPackNotice busy={checkingCharged} onCheck={() => void checkCharged()} /> : null}
+            {/* Each charged pack gets the message its kind allows: only a store charge can be checked. */}
+            {billing.chargedPacks.some(pack => pack.transactionKind === 'store') ? <ChargedPackNotice busy={checkingCharged} onCheck={() => void checkCharged()} /> : null}
+            {billing.chargedPacks.some(pack => pack.transactionKind !== 'store') ? <UnconfirmedPackNotice /> : null}
             {!billing.canPurchase && billing.status !== 'loading' && !storeUnavailable ? <Text variant="body" tone="secondary" style={styles.notice}>{t('credits.notOpen')}</Text> : null}
             {billing.status === 'loading' ? <PurchaseState kind="loading" text={t('common.loading')} /> : storeUnavailable ? (
                 <PurchaseState kind="unavailable" text={billing.status === 'off' ? t('billing.paywall.unavailableBuild')

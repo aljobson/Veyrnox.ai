@@ -184,7 +184,7 @@ test('store blocks dismissal and every control; confirmation allows dismissal an
     await press(t('credits.paywall.later')); expect(nodes('radio')).toHaveLength(0);
     await act(async () => root.render(<Credits />));
     expect(getPurchaseSnapshot().phase).toBe('confirming'); expect(button(t('credits.restore')).props.accessibilityState.disabled).toBe(true);
-    const pack = button('156 credits, £10.00'); expect(pack.props.accessibilityState.disabled).toBe(true); await click(pack); expect(mockBilling.purchase).toHaveBeenCalledTimes(1);
+    const pack = button(`${t('pricing.packs.buy')}, 156 credits, £10.00`); expect(pack.props.accessibilityState.disabled).toBe(true); await click(pack); expect(mockBilling.purchase).toHaveBeenCalledTimes(1);
     mockBalance = 1571; await tick(2000); expect(text()).toContain(t('credits.pending'));
     expect(text()).not.toContain(t('credits.added', { balance: 1571 }));
 });
