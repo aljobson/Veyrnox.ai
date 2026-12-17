@@ -86,7 +86,7 @@ export default {
     "bestCut.noChange": "No safe plan fits these clips. Your timeline is unchanged.",
     "bestCut.captionsOmitted": "Some captions were left out.",
     "bestCut.stale": "This project changed while the cut was prepared. Close and open Best Cut again.",
-    "bestCut.cooldown": "The daily no-speech refund limit is reached. Try again tomorrow; no new charge was made.",
+    "bestCut.cooldown": "The daily no-speech refund limit is reached. Try again tomorrow; there was no new charge.",
     "bestCut.before": "Before",
     "bestCut.afterView": "After",
     "bestCut.readOnly": "Read-only comparison. Your applied result stays saved.",

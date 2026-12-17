@@ -1,10 +1,10 @@
 export default {
     "studioSkills.promptwriter": "Prompt writer",
     "studioSkills.turnaroughideaintoastrong": "Turn a rough idea into a strong prompt and the right model.",
-    "studioSkills.describewhatyouwanttomake": "Describe what you want to make",
+    "studioSkills.describewhatyouwanttomake": "Describe what you want to create",
     "studioSkills.modelpicker": "Model picker",
     "studioSkills.findthecheapestmodelthatdoesthe": "Find the cheapest model that does the job for your budget.",
-    "studioSkills.whatdoyouwanttomakeand": "What do you want to make, and how many Credits can you spend?",
+    "studioSkills.whatdoyouwanttomakeand": "What do you want to create, and how many Credits can you spend?",
     "studioSkills.fixthisphoto": "Fix this photo",
     "studioSkills.upscalecutoutexpandorchangea": "Upscale, cut out, expand or change a photo, with the cheapest tool.",
     "studioSkills.attachyourphotoorsaywhatis": "Attach your photo, or say what is wrong with it",

@@ -445,9 +445,9 @@
   },
   {
     "id": "autolists.noQueues",
-    "english": "Make a queue first.",
+    "english": "Create a queue first.",
     "translation": "Erstelle zuerst eine Warteschlange.",
-    "ratio": 1.84
+    "ratio": 1.67
   },
   {
     "id": "autolists.queue",
@@ -622,12 +622,6 @@
     "english": "Edit",
     "translation": "Bearbeiten",
     "ratio": 2.5
-  },
-  {
-    "id": "chat.skills.group.Make",
-    "english": "Make",
-    "translation": "Erstellen",
-    "ratio": 2.25
   },
   {
     "id": "chat.stop",
@@ -1519,9 +1513,9 @@
   },
   {
     "id": "explore.promptPlaceholder",
-    "english": "Describe what to make",
+    "english": "Describe what to create",
     "translation": "Beschreibe, was du erstellen möchtest",
-    "ratio": 1.76
+    "ratio": 1.61
   },
   {
     "id": "explore.seeAllShort",
@@ -1597,9 +1591,9 @@
   },
   {
     "id": "film.makethisshot",
-    "english": "Make this shot",
+    "english": "Create this shot",
     "translation": "Diese Einstellung erstellen",
-    "ratio": 1.93
+    "ratio": 1.69
   },
   {
     "id": "film.savedonphone",
@@ -2262,12 +2256,6 @@
     "ratio": 2
   },
   {
-    "id": "optionLabels1.option455",
-    "english": "Make",
-    "translation": "Erstellen",
-    "ratio": 2.25
-  },
-  {
     "id": "optionLabels1.option456",
     "english": "Edit",
     "translation": "Bearbeiten",
@@ -2344,12 +2332,6 @@
     "english": "Save",
     "translation": "Speichern",
     "ratio": 2.25
-  },
-  {
-    "id": "prov.when",
-    "english": "Made {date}",
-    "translation": "Am {date} erstellt",
-    "ratio": 1.64
   },
   {
     "id": "publish.4When",
@@ -4237,7 +4219,7 @@
   },
   {
     "id": "beatPiano.unique",
-    "english": "Make unique",
+    "english": "Unique copy",
     "translation": "Eigenständige Kopie erstellen",
     "ratio": 2.64
   },

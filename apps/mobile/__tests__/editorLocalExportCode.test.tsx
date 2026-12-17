@@ -91,7 +91,7 @@ test('the code goes away with the next try, and the person’s own Cancel shows 
 });
 
 const failedWith = (stage: string, code: string, reason?: string) => ({ ok: false, code: 'native-media', nativeCode: code, detail: { stage, code, ...(reason ? { reason } : {}) } });
-const PICTURE = 'We could not make this video on your phone. Your edit is safe. Try again, or contact support with the code below.';
+const PICTURE = 'We could not create this video on your phone. Your edit is safe. Try again, or contact support with the code below.';
 const SOUND = 'We could not prepare the sound for this video. Your edit is safe. Try again, or contact support with the code below.';
 const FULL = 'There is not enough free space on your phone. Free some space and try again.';
 const INTERRUPTED = 'The export was interrupted before the file was ready. Your edit is safe. Please try again and keep the app open.';

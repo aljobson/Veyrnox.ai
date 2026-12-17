@@ -15,7 +15,7 @@ export default {
     "publish.schedule": "Schedule",
     "publish.newpost": "New post",
     "publish.1Creation": "1. Creation",
-    "publish.nofinishedimagesorvideosyetMake": "No finished images or videos yet. Make one in Create first.",
+    "publish.nofinishedimagesorvideosyetMake": "No finished images or videos yet. Create one in the Create tab first.",
     "publish.2Accounts": "2. Accounts",
     "publish.noconnectedaccountcanpostayet": "No connected account can post {value1} files yet. Connect one on veyrnox.ai.",
     "publish.3Text": "3. Text",

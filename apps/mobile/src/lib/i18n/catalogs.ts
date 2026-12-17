@@ -11,6 +11,7 @@ import musicLyricistByLocale from './messages/musicLyricist';
 import musicLyricAssistantByLocale from './messages/musicLyricAssistant';
 import type { LocaleCode } from './locales';
 import type { Catalogs, Messages } from './translate';
+import { PHONE_ENGLISH } from './phoneEnglish';
 import { MUSIC_STUDIO_ASSISTANT_NATIVE_TRANSLATIONS } from '../../../../../lib/i18n/musicStudioAssistantTranslations.mjs';
 
 // Static requires are intentionally inside functions: Metro includes every locale,
@@ -29,7 +30,12 @@ export const CATALOG_LOADERS = {
 } satisfies Record<Exclude<LocaleCode, 'en'>, { app(): Messages; web(): Messages }>;
 
 type TranslatedLocale = keyof typeof CATALOG_LOADERS;
+// The phone's own wording is laid over the English it may not edit in place (see phoneEnglish.ts).
 const merged: Partial<Record<LocaleCode, Messages>> = { en: { ...en, ...MUSIC_STUDIO_ASSISTANT_NATIVE_TRANSLATIONS.en, ...musicSourcesByLocale.en } };
+merged.en = { ...merged.en!, ...PHONE_ENGLISH };
+// A value that is still the website's English was never translated, so it gets the phone's English too.
+const untranslated = (catalog: Messages): Messages =>
+    Object.fromEntries(Object.entries(PHONE_ENGLISH).filter(([key]) => catalog[key] === (en as Messages)[key]));
 export const WEB_CATALOGS: Catalogs = {};
 export const APP_CATALOGS = {} as Readonly<Record<TranslatedLocale, Messages>>;
 export const CATALOGS: Catalogs = { en: merged.en! };
@@ -37,7 +43,8 @@ export const CATALOGS: Catalogs = { en: merged.en! };
 export function loadCatalog(locale: LocaleCode): Messages {
     if (!merged[locale]) {
         // Website keys always win; generated catalogs remain byte-for-byte copies.
-        merged[locale] = { ...APP_CATALOGS[locale as TranslatedLocale], ...WEB_CATALOGS[locale] };
+        const catalog: Messages = { ...APP_CATALOGS[locale as TranslatedLocale], ...WEB_CATALOGS[locale] };
+        merged[locale] = { ...catalog, ...untranslated(catalog) };
     }
     return merged[locale]!;
 }

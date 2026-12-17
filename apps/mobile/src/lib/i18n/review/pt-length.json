@@ -1836,12 +1836,6 @@
     "ratio": 1.9
   },
   {
-    "id": "oddlings.handoff.short",
-    "english": "Make a short",
-    "translation": "Criar um vídeo curto",
-    "ratio": 1.67
-  },
-  {
     "id": "oddlings.show",
     "english": "Show",
     "translation": "Programa",

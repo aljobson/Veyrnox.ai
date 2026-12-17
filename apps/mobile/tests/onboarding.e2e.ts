@@ -15,10 +15,10 @@ test('first run asks role, goal and destination, then offers an account or a gue
     await expect(screen.getByRole('button', label)).toBeAttached();
   }
   await app.screenshot('onboarding-role-colour-grid');
-  const goal = screen.getByText('What do you want to make first?');
+  const goal = screen.getByText('What do you want to create first?');
   await tapUntil(screen.getByRole('button', 'Content creator'), goal);
   await expect(goal).toBeVisible({ timeout: 15_000 });
-  for (const label of ['Make an image', 'Make a video', 'Make a Song', 'Edit something', 'Publish something', 'Not sure yet']) {
+  for (const label of ['Create an image', 'Create a video', 'Create a Song', 'Edit video or music', 'Publish something', 'Not sure yet']) {
     await expect(screen.getByRole('button', label)).toBeAttached();
   }
   await app.screenshot('onboarding-goal-colour-grid');
@@ -29,7 +29,7 @@ test('first run asks role, goal and destination, then offers an account or a gue
     await expect(screen.getByRole('button', label)).toBeAttached();
   }
   await app.screenshot('onboarding-destination-colour-grid');
-  const recap = screen.getByText('Veyrnox is ready for you.');
+  const recap = screen.getByText('Veyrnox.ai is ready for you.');
   await tapUntil(screen.getByRole('button', 'YouTube'), recap);
   await expect(recap).toBeVisible({ timeout: 15_000 });
   await app.screenshot('onboarding-personalised-recap');

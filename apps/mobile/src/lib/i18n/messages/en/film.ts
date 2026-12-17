@@ -20,7 +20,7 @@ export default {
     "film.noassetsnamed": "No assets named.",
     "film.locked": "locked",
     "film.draft": "draft",
-    "film.makethisshot": "Make this shot",
+    "film.makethisshot": "Create this shot",
     "film.nopromptyet": "No prompt yet.",
     "film.creditsseconds": "{value1} credits · {value2} · {value3} seconds",
     "film.thisopensCreatewiththepromptfilled": "This opens Create with the prompt filled in. You see the price there too, and nothing is charged until you press Generate.",

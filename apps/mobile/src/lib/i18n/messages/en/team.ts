@@ -31,7 +31,7 @@ export default {
     'team.revokeLabel': 'Cancel the invitation to {email}',
     'team.revoked': 'The invitation to {email} was cancelled.',
     'team.err.gone': 'That person or invitation is no longer there.',
-    'team.err.cannot': 'You cannot make that change. Managers cannot change other managers or the owner.',
+    'team.err.cannot': 'You cannot change that. Managers cannot change other managers or the owner.',
     'team.err.invalid': 'The server did not accept that change.',
     // Invite a person (ADR-0239).
     'team.inviteHeading': 'Invite someone',
@@ -39,7 +39,7 @@ export default {
     'team.inviteTitle': 'Invite {email}?',
     'team.inviteBody': 'They will join this brand as {role} when they open the invitation link while signed in with this email.',
     'team.inviteAction': 'Send invitation',
-    'team.invitedDone': 'Invitation made for {email}.',
+    'team.invitedDone': 'Invitation created for {email}.',
     'team.inviteLinkNote': 'Share the private link with {email} now. It is not kept in the app; anyone signed in as that email can use it.',
     'team.shareInvite': 'Share invitation link',
     'team.shareInviteFor': 'Share the invitation link for {email}',

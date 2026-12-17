@@ -1,6 +1,6 @@
 export default {
     'editorLocalExport.title': 'Export on this device',
-    'editorLocalExport.help': 'Makes a private MP4 on this device for supported projects up to 30 seconds. Saving or exporting an imported edit uses a one-time 5-credit manual-edit fee.',
+    'editorLocalExport.help': 'Creates a private MP4 on this device for supported projects up to 30 seconds. Saving or exporting an imported edit uses a one-time 5-credit manual-edit fee.',
     'editorLocalExport.start': 'Export on this device',
     'editorLocalExport.quality': 'Quality',
     'editorLocalExport.quality.compact': 'Compact',
@@ -36,7 +36,7 @@ export default {
     'editorLocalExport.download-failed': 'A project source could not be downloaded. Check your connection and try again.',
     'editorLocalExport.invalid-timeline': 'This project is longer than 30 seconds or outside the supported local export size.',
     'editorLocalExport.unsupported-frame': 'This project uses an edit that local export cannot reproduce yet. Use cloud export for the exact result.',
-    'editorLocalExport.picture-failed': 'We could not make this video on your phone. Your edit is safe. Try again, or contact support with the code below.',
+    'editorLocalExport.picture-failed': 'We could not create this video on your phone. Your edit is safe. Try again, or contact support with the code below.',
     'editorLocalExport.sound-failed': 'We could not prepare the sound for this video. Your edit is safe. Try again, or contact support with the code below.',
     'editorLocalExport.disk-full': 'There is not enough free space on your phone. Free some space and try again.',
     'editorLocalExport.work-limit': 'The editor’s own working files reached their limit. Your edit is safe. Close the app, open it again and try once more.',

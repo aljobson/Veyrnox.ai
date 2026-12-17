@@ -69,9 +69,9 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   // A tap during a transition is lost, so each answer is tapped until the next question shows.
   await tapUntil(screen.getByRole('button', 'Personalise my studio'), screen.getByText('Which sounds most like you?'));
   await snap('first-run-role');
-  await tapUntil(screen.getByRole('button', 'Creative pro'), screen.getByText('What do you want to make first?'));
+  await tapUntil(screen.getByRole('button', 'Creative pro'), screen.getByText('What do you want to create first?'));
   await snap('first-run-goal');
-  await tapUntil(screen.getByRole('button', 'Make a Song'), screen.getByText('Where will your work live?'));
+  await tapUntil(screen.getByRole('button', 'Create a Song'), screen.getByText('Where will your work live?'));
   await snap('first-run-destination');
   const recap = screen.getByText('Veyrnox.ai is ready for you.');
   await tapUntil(screen.getByRole('button', 'YouTube'), recap);

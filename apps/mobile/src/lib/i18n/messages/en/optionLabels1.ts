@@ -155,7 +155,7 @@ export default {
     "optionLabels1.option452": "YouTube",
     "optionLabels1.option453": "Cinema",
     "optionLabels1.option454": "Camera roll",
-    "optionLabels1.option455": "Make",
+    "optionLabels1.option455": "Create",
     "optionLabels1.option456": "Edit",
     "optionLabels1.option457": "Plan",
     "optionLabels1.option458": "Film",

@@ -1,6 +1,6 @@
 export default {
     'musicRender.title': 'Edit master',
-    'musicRender.body': 'Make a new version. The original stays unchanged. No credits or download allowance are used.',
+    'musicRender.body': 'Create a new version. The original stays unchanged. No credits or download allowance are used.',
     'musicRender.operation': 'Edit type',
     'musicRender.fade': 'Fade',
     'musicRender.speed': 'Speed',

@@ -23,7 +23,7 @@ export default {
     'editorScenes.apply': 'Split at {value1} cuts',
     'editorScenes.choose': 'Select at least one scene change.',
     'editorScenes.error': 'Scene detection could not finish. Try again.',
-    'editorScenes.sourceError': 'Make this video available on this iPhone, then try again.',
+    'editorScenes.sourceError': 'Check that this video is available on this iPhone, then try again.',
     'editorScenes.invalidError': 'This video is outside the supported size or format.',
     'editorScenes.spaceError': 'Free some storage on this iPhone, then try again.',
     'editorScenes.applied': 'Split at {value1} scene changes. You can undo this in one step.',

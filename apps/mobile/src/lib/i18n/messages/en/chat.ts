@@ -82,8 +82,8 @@ export default {
     'chat.draft.price.other': '{count} credits',
     'chat.draft.needs': 'Needs a file you choose in Create.',
     'chat.skills.title': 'Studio skills',
-    'chat.skills.help': 'Helpers that prepare one thing to make. Making it is a separate step in Create, with its price shown first.',
-    'chat.skills.group.Make': 'Make',
+    'chat.skills.help': 'Helpers that prepare one thing to create. Creating it is a separate step in Create, with its price shown first.',
+    'chat.skills.group.Make': 'Create',
     'chat.skills.group.Edit': 'Edit',
     'chat.skills.group.Plan': 'Plan',
     'chat.skills.start': 'Start {name}',
@@ -91,11 +91,11 @@ export default {
     // Chat reply recovered after the app was in the background (ADR-0181)
     'chat.resume.saved': 'Your reply finished while the app was in the background. It is saved below and charged once.',
     'chat.resume.unsaved': 'Your reply finished while the app was in the background. It was charged but could not be saved.',
-    'chat.resume.nothing': 'The connection was lost and no reply was made. No credits were used.',
+    'chat.resume.nothing': 'The connection was lost and no reply was generated. No credits were used.',
     'chat.resume.pending': 'We are still checking whether your reply finished. If it did, it is charged once and will appear in this chat.',
     // Film skill chats (ADR-0182)
     'chat.skills.group.Film': 'Film',
-    "chat.skills.filmNote": "Film Studio is in the app. These chats help you write what it needs; they never make, approve or lock anything.",
+    "chat.skills.filmNote": "Film Studio is in the app. These chats help you write what it needs; they never create, approve or lock anything.",
 
     // Make from chat (ADR-0180)
     'chat.make.open': 'Create',

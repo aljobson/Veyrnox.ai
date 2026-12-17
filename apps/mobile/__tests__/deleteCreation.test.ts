@@ -61,7 +61,7 @@ describe('confirm text', () => {
 
 describe('deleteMessage', () => {
     test('words each refusal plainly and says nothing was deleted', () => {
-        expect(deleteMessage(new ApiError(409, 'job_in_progress'))).toMatch(/still being made/i);
+        expect(deleteMessage(new ApiError(409, 'job_in_progress'))).toMatch(/still in progress/i);
         expect(deleteMessage(new ApiError(409, 'job_on_hold'))).toMatch(/held for review/i);
         expect(deleteMessage(new ApiError(403, 'account_frozen'))).toMatch(/account is on hold/i);
         expect(deleteMessage(new ApiError(409, 'used_by_post'))).toMatch(/Publish post/);

@@ -10,6 +10,7 @@ import { OfflineError, OFFLINE_PAID_MESSAGE } from '../src/lib/network';
 import { chooseLocale, LOCALE_CODES, WEB_CATALOGS, plural, t } from '../src/lib/i18n';
 import en from '../src/lib/i18n/messages/en';
 import webKeys from '../src/lib/i18n/webKeys.json';
+import { PHONE_ENGLISH } from '../src/lib/i18n/phoneEnglish';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 jest.mock('../src/lib/media', () => ({ mediaApi: jest.fn() }));
@@ -64,7 +65,9 @@ test.each(LOCALE_CODES)('%s preserves specific reasons and changes only the unco
     chooseLocale(locale);
     const web = webCatalog(locale);
     for (const code of CREATE_ERROR_CODES) {
-        const copy = web[`app.create.error.${code}`];
+        // The phone shows its own English where the website's says "make" (phoneEnglish.ts); the refund fragment is kept.
+        const key = `app.create.error.${code}`, untranslated = web[key] === (en as Record<string, string>)[key];
+        const copy = (untranslated ? PHONE_ENGLISH[key] : undefined) ?? web[key];
         const refundBearing = refundCodes.includes(code);
         if (refundBearing) expect(copy.split(web['app.data.refunded'])).toHaveLength(2);
         const pending = refundBearing ? copy.replace(web['app.data.refunded'], web['app.data.refundPending']) : copy;
