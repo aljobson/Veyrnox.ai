@@ -1,0 +1,204 @@
+import { act } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root, type TestInstance } from 'test-renderer';
+import { HardPaywallGate } from '../src/components/HardPaywallGate';
+import { setLocaleFromDevice, t } from '../src/lib/i18n';
+
+// PAYWALL-6PILLAR-MOBILE-01: the hard paywall's six-tool guide, paid-only plan cards, renewal summary and states.
+type Product = { identifier: string; title: string; price: number; priceString: string; currencyCode: string; introPrice?: unknown; pricePerMonthString?: string };
+const pkg = (tier: string, cadence: 'monthly' | 'annual', price: number, extra: Partial<Product> = {}) => ({
+    identifier: `${tier}-${cadence}`,
+    product: { identifier: `ai.veyrnox.generation.${tier}.${cadence}`, title: tier, price, priceString: `£${price.toFixed(2)}`, currencyCode: 'GBP', ...extra },
+});
+const CATALOG = { trial_days: 0, plans: [
+    { id: 'lite-monthly', credits: 100, billing_interval: 'month' }, { id: 'starter-monthly', credits: 200, billing_interval: 'month' },
+    { id: 'plus-monthly', credits: 500, billing_interval: 'month' },
+    { id: 'lite-yearly', credits: 100, billing_interval: 'year' }, { id: 'starter-yearly', credits: 200, billing_interval: 'year' },
+] };
+const MONTHLY = [pkg('lite', 'monthly', 5), pkg('starter', 'monthly', 10), pkg('plus', 'monthly', 25)];
+const YEARLY = [pkg('lite', 'annual', 50), pkg('starter', 'annual', 100, { pricePerMonthString: '£8.33' })];
+let mockPackages: unknown[] = [];
+const mockStart = jest.fn();
+let mockOperation: { phase: string; kind: string | null; outcome: { kind: string } | null } = { phase: 'idle', kind: null, outcome: null };
+let mockBusy = false;
+const mockBilling = {
+    status: 'ready', paidAccess: false, accessResolved: true, canPurchase: true, canRestore: true, generationPurchaseReady: true,
+    refreshSales: jest.fn(), refreshGenerationAccess: jest.fn(),
+    get offerings() { return { all: { generation: { availablePackages: mockPackages } } }; },
+};
+jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => true }));
+const mockApi = { request: jest.fn(async (_path: string): Promise<unknown> => CATALOG), getBalance: async () => ({ balance: 0, free_credits: 0, free_expires_at: null }) };
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn', signOut: jest.fn() }) }));
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
+jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({ busy: mockBusy, start: mockStart, operation: mockOperation,
+    actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
+jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
+jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
+jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ push: jest.fn() }) }));
+void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
+
+let root: Root;
+const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
+const all = () => textOf(root.container);
+const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 'radio' && n.props.onClick && n.props.testID?.startsWith('plan-'));
+const radio = (id: string) => radios().find(n => n.props.testID === `plan-${id}`)!;
+const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
+const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+const render = () => act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+
+beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    setLocaleFromDevice(['en']);
+    mockPackages = [...MONTHLY, ...YEARLY];
+    mockStart.mockReset();
+    mockOperation = { phase: 'idle', kind: null, outcome: null };
+    mockBusy = false;
+    mockBilling.status = 'ready';
+    mockApi.request.mockReset().mockImplementation(async () => CATALOG);
+    root = createRoot();
+});
+afterEach(async () => act(async () => root.unmount()));
+
+test('shows the header and all six tools in their three groups, with no icons', async () => {
+    await render();
+    for (const key of ['paywallOffer.title', 'paywallOffer.body', 'paywallOffer.publishSeparate', 'paywallOffer.guide.title',
+        'paywallOffer.guide.credits', 'paywallOffer.guide.tools', 'paywallOffer.guide.toolsNote', 'paywallOffer.guide.discover',
+        'paywallOffer.guide.video', 'paywallOffer.guide.videoBody', 'paywallOffer.guide.audio', 'paywallOffer.guide.audioBody',
+        'paywallOffer.guide.image', 'paywallOffer.guide.imageBody', 'paywallOffer.guide.editing', 'paywallOffer.guide.editingBody',
+        'paywallOffer.guide.studio', 'paywallOffer.guide.studioBody', 'paywallOffer.guide.streaming', 'paywallOffer.guide.streamingBody'] as const) {
+        expect(all()).toContain(t(key));
+    }
+    const guide = root.container.queryAll(n => n.props.testID === 'six-pillar-guide')[0];
+    expect(guide.queryAll(n => typeof n.type === 'string' && /icon|image|video/i.test(n.type))).toHaveLength(0);
+});
+
+test('three monthly cards show the store price verbatim and the server grant, with Starter recommended and selected', async () => {
+    await render();
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-monthly', 'plan-starter-monthly', 'plan-plus-monthly']);
+    expect(all()).toContain('£10.00 / month');
+    expect(all()).toContain('200 creation credits each month');
+    expect(all()).toContain('500 creation credits each month');
+    expect(textOf(radio('starter-monthly'))).toContain(t('paywallOffer.recommended'));
+    expect(textOf(radio('lite-monthly'))).not.toContain(t('paywallOffer.recommended'));
+    expect(radio('starter-monthly').props.accessibilityState).toMatchObject({ checked: true });
+    expect(radio('lite-monthly').props.accessibilityState).toMatchObject({ checked: false });
+    expect(all()).not.toContain(t('paywallOffer.summaryMonthly'));
+    expect(all()).toContain(t('paywallOffer.noRollover'));
+    expect(all()).not.toMatch(/save|saving|%/i);
+    expect(textOf(cta())).toBe(t('paywallOffer.ctaMonthly', { plan: t('credits.plan.starter'), price: '£10.00' }));
+});
+
+test('selecting a card never charges; only the CTA starts the chosen package', async () => {
+    await render();
+    await press(radio('plus-monthly'));
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(radio('plus-monthly').props.accessibilityState).toMatchObject({ checked: true });
+    await press(cta());
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: MONTHLY[2], accepted: expect.objectContaining({ kind: 'generation', productId: MONTHLY[2].product.identifier, grant: 500 }) });
+});
+
+test('switching to yearly keeps the tier and shows yearly terms with the store monthly equivalent', async () => {
+    await render();
+    const yearly = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
+    await press(yearly);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-annual', 'plan-starter-annual']);
+    expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
+    expect(all()).toContain(t('paywallOffer.billedYearly'));
+    expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
+    expect(all()).not.toContain(t('paywallOffer.summaryYearly'));
+    await press(cta());
+    expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: YEARLY[1], accepted: expect.objectContaining({ kind: 'generation', productId: YEARLY[1].product.identifier, grant: 200 }) });
+});
+
+test('a tier missing in the new period clears the choice and disables the CTA', async () => {
+    await render();
+    await press(radio('plus-monthly'));
+    await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
+    expect(radios().every(n => n.props.accessibilityState.checked === false)).toBe(true);
+    expect(all()).toContain(t('paywallOffer.choose'));
+    expect(cta().props.accessibilityState).toMatchObject({ disabled: true });
+    await press(cta());
+    expect(mockStart).not.toHaveBeenCalled();
+});
+
+test('the cadence switch is hidden when only one period is offered', async () => {
+    mockPackages = [...MONTHLY];
+    await render();
+    expect(root.container.queryAll(n => n.props.testID === 'cadence-year')).toHaveLength(0);
+});
+
+test.each([
+    ['a free trial', { introPrice: { price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1 } }],
+    ['a paid intro price', { introPrice: { price: 1.99, periodUnit: 'MONTH', periodNumberOfUnits: 1 } }],
+    ['a malformed intro', { introPrice: { price: 0 } }],
+])('a plan carrying %s is withheld, never shown as a trial', async (_name, extra) => {
+    mockPackages = [pkg('lite', 'monthly', 5), pkg('starter', 'monthly', 10, extra), pkg('plus', 'monthly', 25)];
+    await render();
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-monthly', 'plan-plus-monthly']);
+    expect(all()).not.toMatch(/trial|free for|free week|free month/i);
+});
+
+test('a plan with no server grant is withheld; with none left the paywall says plans could not load', async () => {
+    mockApi.request.mockImplementation(async () => ({ trial_days: 0, plans: [{ id: 'plus-monthly', credits: 500, billing_interval: 'month' }] }));
+    await render();
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-plus-monthly']);
+    mockApi.request.mockImplementation(async () => ({ trial_days: 0, plans: [{ id: 'other', credits: 1, billing_interval: 'month' }] }));
+    await act(async () => root.unmount());
+    root = createRoot();
+    await render();
+    expect(radios()).toHaveLength(0);
+    expect(all()).toContain(t('paywallOffer.loadFailed'));
+});
+
+test('a changed price for the chosen plan asks for a fresh review before buying', async () => {
+    await render();
+    mockPackages = [pkg('lite', 'monthly', 5), pkg('starter', 'monthly', 12), pkg('plus', 'monthly', 25)];
+    await render();
+    expect(all()).toContain(t('paywallOffer.offerChanged'));
+    expect(cta().props.accessibilityState).toMatchObject({ disabled: true });
+    await press(radio('starter-monthly'));
+    expect(all()).not.toContain(t('paywallOffer.offerChanged'));
+    await press(cta());
+    expect(mockStart).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+    [{ phase: 'store', kind: 'plan', outcome: null }, 'paywallOffer.waitingStore'],
+    [{ phase: 'preparing', kind: 'restore', outcome: null }, 'paywallOffer.restoring'],
+    [{ phase: 'done', kind: 'plan', outcome: { kind: 'cancelled' } }, 'paywallOffer.cancelled'],
+    [{ phase: 'done', kind: 'plan', outcome: { kind: 'pending' } }, 'paywallOffer.pending'],
+    [{ phase: 'done', kind: 'restore', outcome: { kind: 'pending' } }, 'paywallOffer.restorePending'],
+    [{ phase: 'done', kind: 'restore', outcome: { kind: 'nothingToRestore' } }, 'paywallOffer.none'],
+    [{ phase: 'done', kind: 'plan', outcome: { kind: 'subscribed' } }, 'paywallOffer.active'],
+    [{ phase: 'done', kind: 'plan', outcome: { kind: 'sales_closed' } }, 'paywallOffer.storeUnavailable'],
+] as const)('operation %p shows %s', async (operation, key) => {
+    mockOperation = operation as typeof mockOperation;
+    mockBusy = operation.phase !== 'done';
+    await render();
+    expect(all()).toContain(t(key));
+});
+
+test('store unavailable says so and offers no checkout', async () => {
+    mockBilling.status = 'unavailable';
+    await render();
+    expect(all()).toContain(t('paywallOffer.storeUnavailable'));
+    expect(cta()?.props.accessibilityState?.disabled ?? true).toBe(true);
+});
+
+test('Restore starts the tracked, exclusive restore and the legal links stay reachable', async () => {
+    await render();
+    const restore = root.container.queryAll(n => n.props.accessibilityLabel === t('credits.restore') && n.props.onClick)[0];
+    await press(restore);
+    expect(mockStart).toHaveBeenCalledWith({ kind: 'restore' });
+    expect(all()).toContain(t('account.legal.terms'));
+});
+
+test.each([
+    ['no trial length', { plans: CATALOG.plans }], ['a 7-day trial', { ...CATALOG, trial_days: 7 }], ['a text trial length', { ...CATALOG, trial_days: '0' }],
+])('a server catalog with %s withholds every Generation plan', async (_name, catalog) => {
+    mockApi.request.mockImplementation(async () => catalog);
+    await render();
+    expect(radios()).toHaveLength(0);
+    expect(all()).not.toMatch(/trial|free for|free week|free month/i);
+});

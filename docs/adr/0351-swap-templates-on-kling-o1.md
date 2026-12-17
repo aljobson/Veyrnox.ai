@@ -696,7 +696,7 @@ END $$;
 
 ## Amendment 24 (2026-12-17): two faster Kling models for named test accounts, now on for one test account
 
-**Status (2026-12-17).** The v3 Omni route is now on in production for one named test account, at the owner's word. Every other account stays on Kling O1, and no account is on v4 yet. Staging has no such setting.
+**Status (2026-12-17).** The v4 route is now on in production for one named test account, at the owner's word. Before it, v3 Omni was on for that account. Every other account stays on Kling O1. Staging has no such setting.
 
 **Why.** A swap on Kling O1 takes minutes. The owner asked to wire up two newer Kling models ("wire them up") and compare them on the same templates.
 
@@ -708,10 +708,12 @@ END $$;
 5. **A job keeps its model.** Replay returns the job on the row it was admitted on and never reads the setting. A refused job is refunded and is never sent to a second model.
 6. **v4, own request.** v4 has no edit mode: it makes a new clip from the template's clip (`video_urls`) and one named subject (`elements`, 2 to 4 pictures). The reviewed prompt is unchanged apart from its tags, `@Video1` to `@video_1` and `@Element1` to `@subject`, because Crun refuses a mention that names no material. It always applies a frame shape, so the server sends the nearest of 1:1, 16:9 and 9:16 to the clip's own size. 720p, 5 s, audio off.
 7. **v4, own price.** Crun bills the clip's seconds, rounded up, plus the output's: (5 + 5) x 17 = 170 credits, x 1.5 = 255. A clip over 5.00 s would bill 11 seconds, so it is refused before any debit (`source_too_long`).
-8. **Shown price equals the debit.** `GET /api/v1/template-swaps/:id/offer` gives a named account its own price, and the web template page shows it. Every other account gets `{ offer: null }` with no database read and keeps the public offer. Each refusal happens before any debit. A request whose `confirmed_credits` differs from the price is refused with `credit_confirmation_mismatch` (409, with `expected_credits`) while the charge ceiling is on. The web page's `max_charge_credits` below the price is refused with `price_changed` (409, with `expected_credits`). A request that names no price gets `confirmed_credits_required` (400). Template cards and the phone app still show the public price, so a v4 swap from the phone is refused and nothing is charged.
+8. **Shown price equals the debit.** `GET /api/v1/template-swaps/:id/offer` gives a named account its own price, and the web template page shows it. Every other account gets `{ offer: null }` with no database read and keeps the public offer. Each refusal happens before any debit. On the named account's swap, a `confirmed_credits` that differs from its own price is refused with `credit_confirmation_mismatch` (409, with `expected_credits`), with the charge ceiling on or off. On other swaps that check runs only while the charge ceiling is off. A `max_charge_credits` below the price, as the web page sends it, is refused with `price_changed` (409, with `expected_credits`) with the ceiling on or off. A request that names no price gets `confirmed_credits_required` (400). Template cards and the phone app still show the public price, so a v4 swap from the phone is refused with one of these codes and nothing is charged.
 
 **To test.** Needs, each with the owner's word: the code deployed, then 0700 applied, then the setting. The code must come first: older code does not know the new ids are private and would list the active rows in the public catalog.
 
 **To turn off.** Remove the setting. The rows stay, so jobs already at Crun still poll, complete or refund. Before rolling the code back past this change, set both rows inactive with a guarded migration.
 
-**Not proven.** No v3 Omni or v4 job has run. Crun publishes no price for v3 Omni with a reference video: the $0.4854 in 0700 is O1's and an assumption. At 203 credits the 50 percent floor allows up to $0.6587, which is 135 Crun credits a job; the first run's real charge is read, and above 135 the test stops. The v4 cost is Crun's documented rate, not a charge we have read. Wait-time copy and model names are unchanged until times are measured.
+**Measured.** On the named test account, v3 Omni ran twice: CRUN charged 100 CRUN credits each time, taking 155 s and 403 s by CRUN's log. O1 charged 90 credits twice, taking 471 s and 362 s.
+
+**Not proven.** No v4 job has run yet. The 170 Crun credits (255 credits here) is Crun's documented rate, not a charge we have read. The first v4 charge is read in CRUN's log before any second run. Wait-time copy and model names are unchanged.

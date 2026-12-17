@@ -16,18 +16,20 @@ import { RIGHTS_TEXT, SAFETY_TEXT, MALWARE_TEXT } from '../src/lib/cinemaDrafts'
 import { APP_CATALOGS, CATALOGS, getLocale, setLocaleFromDevice, t, type LocaleCode } from '../src/lib/i18n';
 import { english, BINDING_ENGLISH_KEYS } from '../src/lib/i18n/binding';
 import { renewalTerms } from '../src/lib/billing';
+import { englishRun } from '../src/components/paywall/OfferSummary';
 import en from '../src/lib/i18n/messages/en';
 import webKeys from '../src/lib/i18n/webKeys.json';
 
 declare const require: (id: string) => any;
-const mockApi = { request: jest.fn(async () => ({})), getBalance: async () => ({ balance: 100 }) };
+const mockApi = { request: jest.fn(async (path?: string): Promise<unknown> => path === '/api/credit-subscription-plans'
+    ? { trial_days: 0, plans: [{ id: 'starter-monthly', credits: 99, billing_interval: 'month' }] } : {}), getBalance: async () => ({ balance: 100 }) };
 const mockRouter = { canGoBack: () => false, push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
-const mockPackages = (product: string) => [{ identifier: product, product: { identifier: product, title: 'Store product', priceString: '9,99 €' } }];
+const mockPackages = (product: string) => [{ identifier: product, product: { identifier: product, title: 'Store product', priceString: '9,99 €', price: 9.99, currencyCode: 'EUR', introPrice: null } }];
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedOut', api: mockApi, generation: 0, beginSessionTask: () => {
     const owner = jest.requireActual('../src/lib/appCache').getCacheUser();
     return { gen: 0, user: owner, current: () => owner === jest.requireActual('../src/lib/appCache').getCacheUser() };
 }, canReloadSession: () => true }) }));
-jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationChecked: true, publishActive: false, offerings: { all: {
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', chargedPacks: [], checkChargedPacks: jest.fn(), canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationChecked: true, publishActive: false, offerings: { all: {
     generation: { availablePackages: mockPackages('ai.veyrnox.generation.starter.monthly') },
     publish: { availablePackages: mockPackages('ai.veyrnox.publish.annual') },
 } }, purchase: jest.fn(), restore: jest.fn() }) }));
@@ -127,7 +129,9 @@ for (const locale of Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALOGS)[])
         await act(async () => root.render(screen()));
         const statement = renewalTerms(interval, '9,99 €', RN.Platform.OS === 'ios' ? 'ios' : 'android');
         expect(statement).toContain(`9,99 € per ${interval}. Renews automatically each ${interval}`);
-        expect(root.container.queryAll(n => n.props.accessibilityLanguage === 'en' && textOf(n) === statement).length).toBeGreaterThan(0);
+        // The Credits terms take the same right-to-left isolation as the paywall footer (englishRun); the others stay plain.
+        const expected = _name === 'Credits' ? englishRun(statement) : statement;
+        expect(root.container.queryAll(n => n.props.accessibilityLanguage === 'en' && textOf(n) === expected).length).toBeGreaterThan(0);
     });
     test(`${locale}: versioned Cinema declarations render English on the actual checkbox`, async () => {
         setLocaleFromDevice([locale]);

@@ -1,0 +1,71 @@
+import { ScrollView, StyleSheet, View } from 'react-native';
+import type { PaidPlan } from '../../billing/paidOffer';
+import { LEGAL_LINKS } from '../../lib/account';
+import { planName } from '../../lib/creditOffers';
+import { isRtlLocale, t } from '../../lib/i18n';
+import { Text } from '../ui';
+import { OfferButton } from './OfferButton';
+import { OFFER } from './offerPalette';
+
+interface OfferSummaryProps {
+    chosen: PaidPlan | null;
+    terms: string | null;
+    notice: string | null;
+    status: string | null;
+    canBuy: boolean;
+    showCta: boolean;
+    canRestore: boolean;
+    bottomInset: number;
+    onBuy: () => void;
+    onRestore: () => void;
+    onLink: (route: (typeof LEGAL_LINKS)[number]['route']) => void;
+    /** Rendered in the page's own scroll (short landscape screens, very large text) instead of pinned to the bottom. */
+    inline?: boolean;
+}
+
+/** The English renewal terms, isolated in Arabic so their price and words keep their order inside the right-to-left line. */
+export function englishRun(text: string): string {
+    return isRtlLocale() ? `\u2066${text}\u2069` : text;
+}
+
+/** A pinned footer would crowd out the plans or push its own buttons off screen: short viewports and AX text go inline. */
+export function offerSummaryInline({ height, fontScale }: { height: number; fontScale: number }): boolean {
+    return height < 520 || fontScale >= 1.6;
+}
+
+// The sticky footer: what renews and when, the one charging action, and Restore with the legal links. Pinned, its
+// details scroll inside a capped height while the CTA and links stay visible; inline, everything scrolls with the page
+// so nothing is ever out of reach.
+export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, canRestore, bottomInset, onBuy, onRestore, onLink, inline = false }: OfferSummaryProps) {
+    const label = chosen
+        ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
+        : t('paywallOffer.subscribe');
+    const Details = inline ? View : ScrollView;
+    const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
+    return <View testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
+        <Details {...detailProps}>
+            {chosen ? <>
+                <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
+                {terms ? <Text variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
+            </> : null}
+            {notice ? <Text variant="footnote" style={styles.fg}>{notice}</Text> : null}
+            {status ? <Text variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
+        </Details>
+        {showCta ? <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} /> : null}
+        <View style={styles.links}>
+            <OfferButton variant="link" label={t('credits.restore')} disabled={!canRestore} onPress={onRestore} />
+            {LEGAL_LINKS.slice(0, 2).map(item => <OfferButton key={item.route} variant="link" accessibilityRole="link" label={t(item.labelKey)} onPress={() => onLink(item.route)} />)}
+        </View>
+    </View>;
+}
+
+const styles = StyleSheet.create({
+    footer: { gap: 8, paddingHorizontal: OFFER.inset, paddingTop: OFFER.gap, backgroundColor: OFFER.canvas, borderTopWidth: 1, borderTopColor: OFFER.outline, maxHeight: '55%' },
+    inline: { gap: 8, paddingTop: OFFER.gap, borderTopWidth: 1, borderTopColor: OFFER.outline },
+    scroll: { flexGrow: 0, flexShrink: 1 },
+    body: { gap: 4 },
+    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+    fg: { color: OFFER.fg },
+    secondary: { color: OFFER.secondary },
+    amber: { color: OFFER.amber },
+});
