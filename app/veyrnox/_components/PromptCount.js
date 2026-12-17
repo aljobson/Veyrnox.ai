@@ -25,8 +25,19 @@ export function promptOverText(t, locale, used, max) {
   return t('public.PromptCount.over', { over: number(used - max), max: number(max) });
 }
 
-/** The words are kept whole; this says how far over they are. Nothing while they fit. */
+/**
+ * What a screen reader is told when the limit is crossed. It leaves out the overage, so typing on does not change it and it is
+ * spoken once; choosing a model with another limit does change it, so that is spoken too.
+ */
+export function promptCrossedText(t, locale, max) {
+  return t('public.PromptCount.crossed', { max: format(locale)(max) });
+}
+
+/** The words are kept whole; this says how far over they are, live for sight and once for a screen reader. Nothing while they fit. */
 export function PromptOver({ t, locale, used, max, className = '' }) {
   if (used <= max) return null;
-  return <p role="alert" className={`text-vx-danger ${className}`}>{promptOverText(t, locale, used, max)}</p>;
+  return <p data-prompt-over className={`text-vx-danger ${className}`}>
+    {promptOverText(t, locale, used, max)}
+    <span role="alert" className="sr-only">{promptCrossedText(t, locale, max)}</span>
+  </p>;
 }

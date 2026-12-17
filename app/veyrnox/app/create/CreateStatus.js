@@ -5,7 +5,7 @@ import { veyErrorSituation } from '../../../../lib/veyMood';
 import { StatusLine } from '../../_components/create/StatusLine';
 import { tOr, pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
-import { promptOverText } from '../../_components/PromptCount';
+import { promptCrossedText, promptOverText } from '../../_components/PromptCount';
 import { ERROR_COPY } from '../../_lib/createErrors';
 import { swapTemplateHref } from '../../_lib/createSwapTemplate';
 
@@ -30,6 +30,7 @@ export function CreateStatus({ t, locale, online, draftRecovery, promptTooLong, 
     if (draftRecovery.failed) action = <button type="button" onClick={draftRecovery.retry} className="min-h-11 text-vx-accent underline">{t('app.create.retryDraft')}</button>;
   } else if (promptTooLong) {
     tone = 'danger'; message = promptOverText(t, locale, preparedPromptLength, promptLimit);
+    attributes = { announce: promptCrossedText(t, locale, promptLimit) };
   } else if (unsupportedSource) {
     tone = 'danger'; message = t('app.create.error.source_type_unsupported');
     action = <button type="button" onClick={() => pickSource('image', null)} className="min-h-11 text-vx-accent underline">{t('app.create.sources.image.remove')}</button>;

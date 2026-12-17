@@ -16,7 +16,7 @@ export const promptCount = compiled.exports;
 export function withoutPromptCount(html) {
   return html
     .replace(/<p id="[^"]*" data-prompt-count="true"[^>]*>.*?<\/p>/g, '')
-    .replace(/<p role="alert"[^>]*>Over the [\d,]+-character limit by [\d,]+\. Shorten it to create\.<\/p>/g, '')
+    .replace(/<p data-prompt-over="true"[^>]*>.*?<\/p>/g, '')
     .replace(/ aria-describedby="[a-z-]*prompt-count"/g, '')
     .replace(/(<textarea[^>]*?) aria-invalid="(?:true|false)"/g, '$1')
     .replace('<div class="min-w-0 lg:col-start-2 lg:row-start-2">', '<div class="lg:col-start-2 lg:row-start-2">')

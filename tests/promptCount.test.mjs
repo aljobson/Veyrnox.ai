@@ -33,10 +33,19 @@ test('the count names the used characters and the limit, for sight and for a scr
 test('the over-limit message says how far over, and is absent at the limit', () => {
   assert.equal(PromptOver({ t: english, locale: 'en', used: 3500, max: 3500 }), null);
   const tree = PromptOver({ t: english, locale: 'en', used: 4750, max: 3500 });
-  assert.equal(tree.props.role, 'alert');
   assert.match(text(tree), /3,500/);
   assert.match(text(tree), /1,250/);
   assert.match(text(tree), /to create/);
+});
+
+const spoken = tree => nodes(tree).filter(node => node.props?.role === 'alert').map(text);
+test('a screen reader hears the limit being crossed once, not every character after it', () => {
+  const at = (used, max = 3500) => PromptOver({ t: english, locale: 'en', used, max });
+  assert.equal(at(3501).props.role, undefined, 'the line that changes as you type is not a live region');
+  assert.deepEqual(spoken(at(3501)), ['Over the 3,500-character limit. Shorten it to create.']);
+  assert.deepEqual(spoken(at(3502)), spoken(at(3501)), 'the spoken words stay the same while typing on');
+  assert.notEqual(text(at(3502)), text(at(3501)), 'the visible words still count up');
+  assert.notDeepEqual(spoken(at(3501, 2000)), spoken(at(3501)), 'another limit is news');
 });
 
 test('every language has its own count and over-limit words', async () => {
@@ -46,6 +55,8 @@ test('every language has its own count and over-limit words', async () => {
     const number = value => Number(value).toLocaleString(locales.localeTag(locale));
     for (const value of [number(1234), number(3500)]) assert.ok(used.includes(value), `${locale}: ${used}`);
     for (const value of [number(1250), number(3500)]) assert.ok(over.includes(value), `${locale}: ${over}`);
+    const [crossed] = spoken(PromptOver({ t, locale, used: 4750, max: 3500 }));
+    assert.ok(crossed.includes(number(3500)) && !crossed.includes(number(1250)), `${locale}: ${crossed}`);
     assert.doesNotMatch(used + over, /[{}]|public\./, locale);
     if (locale !== 'en') assert.notEqual(over, text(PromptOver({ t: english, locale: 'en', used: 4750, max: 3500 })), locale);
   }
@@ -71,6 +82,7 @@ test('Create: a model with a smaller limit keeps the words and blocks; switching
     assert.equal(prompt(tree).props['aria-invalid'], true);
     assert.equal(generate(tree).props.disabled, true);
     assert.match(why(tree), /PromptCount\.over/);
+    assert.match(why(tree), /PromptCount\.crossed/);
     await generate(tree).props.onClick();
     assert.equal(h.requests.length, 0);
     pick(tree, wide.id);
