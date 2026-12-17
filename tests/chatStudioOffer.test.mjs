@@ -90,7 +90,7 @@ test('the text: short enough for its place, no price, songs go to Music Studio, 
     // The short form is on top of the priced input, so it stays small. It speaks to the person in whole sentences, as the full form does.
     assert.ok(estimateTokens(STUDIO_OFFER_SHORT) <= 70, `${estimateTokens(STUDIO_OFFER_SHORT)} tokens`);
     assert.doesNotMatch(STUDIO_OFFER_SHORT, /point to Create|```/i);
-    assert.match(STUDIO_OFFER_SHORT, /they can make it in Create, or a song in Music Studio\./);
+    assert.match(STUDIO_OFFER_SHORT, /they can create it in Create, or a song in Music Studio\./);
     assert.match(STUDIO_OFFER_SHORT, /"Open Create and add your photo there\." in their language/);
 });
 
@@ -107,9 +107,22 @@ test('the text names only listed ids, each kind that has no open model, the squa
         assert.doesNotMatch(text, /point to Create/i, 'the person could be shown these words as they are');
         const said = /No model is open for ([a-z, ]+)\./.exec(text)?.[1].split(', ') ?? [];
         assert.deepEqual(said, closed);
-        if (closed.length) assert.match(text, /No model is open for [^.]+\. If asked, give no block; say only "Make it in Create\." in their language\./);
+        if (closed.length) assert.match(text, /No model is open for [^.]+\. If asked, give no block; say only "Open Create to start it\." in their language\./);
         for (const m of models) assert.ok(text.includes(`\n${m.id}|${m.kind}`));
     }
+});
+
+test('no reply the chat is told to give says "make": the website says Create', () => {
+    const models = [{ id: 'a', kind: 'image' }, { id: 'b', kind: 'video' }, { id: 'c', kind: 'speech' }];
+    const texts = [STUDIO_OFFER_SHORT, ...[false, true].flatMap((confirm) => [0, 1, 2, 3].map((n) => studioOfferInstruction(models.slice(0, n), { confirm })))];
+    for (const text of texts) {
+        // What the person reads: a quoted sentence (it starts with a capital letter), or what follows "say (in one short line) that they can".
+        const replies = [...text.matchAll(/"([A-Z][^"]*)"/g), ...text.matchAll(/\bsay (?:in one short line )?(?:that )?(they can [^.]*)\./g)].map((m) => m[1]);
+        assert.ok(replies.length, 'the text gives the chat something to say');
+        for (const reply of replies) assert.doesNotMatch(reply, /\bmak(?:e|es|ing)\b/i);
+    }
+    assert.match(STUDIO_OFFER_SHORT, /say they can create it in Create/);
+    assert.match(studioOfferInstruction([]), /say in one short line that they can create it in Create\./);
 });
 
 const turn = (over = {}) => ({ text: 'make a picture of a fox', options: {}, studioCards: true, ...over });
@@ -153,7 +166,7 @@ test('with a file of the person\'s own, now or earlier, no model is named and no
     for (const [why, text] of Object.entries(cases)) {
         assert.equal(text, studioOfferInstruction([], { ownMedia: true }), why);
         assert.doesNotMatch(text, /```|nano-banana|\|image|block/, why);
-        assert.match(text, /they can make it in Create\./); assert.match(text, /"Open Create and add your photo there\." in their language/);
+        assert.match(text, /they can create it in Create\./); assert.match(text, /"Open Create and add your photo there\." in their language/);
         assert.ok(estimateTokens(text) <= 250, why);
     }
     assert.match(await offer({ earlierMedia: async () => false }), /nano-banana\|image/);
@@ -168,7 +181,7 @@ test('a client that does not say it can show the cards gets no model and no bloc
             const text = await studioOfferFor({ turn: turn({ studioCards, options }), systemPrompt: 'Be brief.', history: [], read: models, earlierMedia: earlier });
             assert.equal(text, studioOfferInstruction([], { ownMedia: true }), String(studioCards));
             assert.doesNotMatch(text, /```|nano-banana|\|image|block/);
-            assert.match(text, /they can make it in Create\./); assert.match(text, /"Open Create and add your photo there\."/);
+            assert.match(text, /they can create it in Create\./); assert.match(text, /"Open Create and add your photo there\."/);
             assert.ok(estimateTokens(text) <= 250);
             assert.deepEqual([models.n, earlier.n], [0, 0], 'nothing is read');
         }

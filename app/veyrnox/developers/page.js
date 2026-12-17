@@ -55,7 +55,7 @@ export default async function DevelopersPage() {
           <ol className="mt-4 divide-y divide-vx-border border-y border-vx-border">
             {[INSTALL, 'veyrnox auth login', 'veyrnox models list', 'veyrnox generations create --model nano-banana-a1 --prompt "A blue fox"'].map((value) =>
               <li key={value} className="flex items-center justify-between gap-3 py-3">
-                <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{value}</code>
+                <code dir="ltr" className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-vx-mono text-[12px] text-vx-fg-body">{value}</code>
                 <CopyButton value={value} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
               </li>)}
           </ol>
