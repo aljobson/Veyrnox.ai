@@ -297,7 +297,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
       </div>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.smartCut.name')} · {t(analysisReady ? 'app.smartCut.mode.speechReady' : 'app.smartCut.mode.localPreview')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('app.smartCut.name')} · {t(analysisReady ? 'app.smartCut.mode.speechReady' : 'app.smartCut.mode.localPreview')}</p>
             <h3 id="smart-cut-heading" className="mt-1 text-base font-black">{t('app.smartCut.summary.title')}</h3>
             <p className="mt-1 max-w-xl text-xs leading-5 text-vx-fg-muted">{t(analysisReady ? 'app.smartCut.summary.speech' : 'app.smartCut.summary.local')}</p>
           </div>
@@ -321,7 +321,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
       </div>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.smartCut.name')} · {modeLabel}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.smartCut.name')} · {modeLabel}</p>
           <h3 id="smart-cut-heading" className="mt-1 text-lg font-black">{t(plan ? 'app.smartCut.review.title' : 'app.smartCut.shape.title')}</h3>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-vx-fg-muted">{t(analysisReady ? 'app.smartCut.explainer.speech' : 'app.smartCut.explainer.local')}</p>
         </div>
@@ -387,7 +387,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
         <div className="mt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-2" role="group" aria-label={t('app.smartCut.compare')}>
-              {Object.keys({ raw: true, cut: true }).map((mode) => <button key={mode} type="button" disabled={disabled} aria-pressed={view === mode} onClick={() => setView(mode)} className="min-h-11 rounded-full border border-vx-border px-4 text-xs font-bold uppercase tracking-wide aria-pressed:border-vx-accent aria-pressed:bg-vx-accent aria-pressed:text-vx-accent-ink disabled:opacity-40">{t(`app.smartCut.view.${mode}`)}</button>)}
+              {Object.keys({ raw: true, cut: true }).map((mode) => <button key={mode} type="button" disabled={disabled} aria-pressed={view === mode} onClick={() => setView(mode)} className="min-h-11 rounded-full border border-vx-border px-4 text-xs font-semibold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent aria-pressed:text-vx-accent-ink disabled:opacity-40">{t(`app.smartCut.view.${mode}`)}</button>)}
             </div>
             <span className="font-vx-mono text-[11px] font-bold text-vx-fg-muted vx-num">{t('app.smartCut.planSummary', {
               duration: number(plan.totalDuration, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
@@ -410,7 +410,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
                 return (
                   <li key={segment.id} className="rounded-xl border border-vx-border bg-vx-base p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1"><p className="font-vx-mono text-[9px] font-bold text-vx-accent">{t('app.smartCut.section', { count: number(index + 1) })}</p><p className="mt-1 line-clamp-2 text-sm font-bold">{segment.label}</p></div>
+                      <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-vx-accent">{t('app.smartCut.section', { count: number(index + 1) })}</p><p className="mt-1 line-clamp-2 text-sm font-bold">{segment.label}</p></div>
                       <span className="font-vx-mono text-[10px] text-vx-fg-muted vx-num">{t('app.smartCut.range', { start: number(segment.start, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), end: number(segment.end, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
                     </div>
                     <div className="mt-3 block text-[10px] font-bold text-vx-fg-muted">{t('app.smartCut.take')}
@@ -421,7 +421,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
                         </select>}
                     </div>
                     <SmartCutSegmentPreview clip={clips.find((clip) => String(clip.uid || clip.job_id) === segment.takeId)} start={segment.start} end={segment.end} />
-                    <p className={`mt-2 text-[10px] font-bold uppercase tracking-wide ${plan.mode === 'transcript-silence' ? 'text-vx-accent' : 'text-vx-danger'}`}>{segmentMatchText(t, number, segment)}</p>
+                    <p className={`mt-2 text-xs font-semibold ${plan.mode === 'transcript-silence' ? 'text-vx-accent' : 'text-vx-danger'}`}>{segmentMatchText(t, number, segment)}</p>
                     <p className="mt-2 text-xs leading-5 text-vx-fg-muted"><span className="font-bold text-vx-fg-body">{t('app.smartCut.why')}</span> {segmentReasonText(t, number, segment, take)}</p>
                   </li>
                 );

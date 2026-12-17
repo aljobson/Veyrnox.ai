@@ -1,6 +1,6 @@
 import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
-import { previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
+import { previousLabelStyle, previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
 import { presetStep } from '../lib/i18n/presetSteps.mjs';
 import { translator } from '../lib/i18n/translate.mjs';
 import { duplicateKeeperId } from '../app/veyrnox/_lib/duplicateTemplateIds.js';
@@ -119,15 +119,16 @@ test('bound detail differs only in model link/name and reviewed crop guidance; l
   const changed = [], cropChanges = [];
   for (const preset of PRESETS.filter(p => !duplicateKeeperId(p.id) && templateContract(p.id)?.class === 'bound')) {
     const params = Promise.resolve({ id: preset.id });
-    const before = old.render(await old.load(page).default({ params }));
+    // Labels moved to the sentence-case style; both sides compare in the older one.
+    const before = previousLabelStyle(old.render(await old.load(page).default({ params })));
     const after = now.render(await now.load(page).default({ params }));
-    if (before !== after) changed.push(preset.id);
+    if (before !== previousLabelStyle(after)) changed.push(preset.id);
     let expected = normalize(before);
     if (!preset.sourceAspect && old.load(framing).templateSourceAspect(preset) && !templateSourceAspect(preset)) {
       cropChanges.push(preset.id);
       expected = expected.replace(/<div class="mt-4 rounded-xl border border-vx-border px-4 py-3 text-\[14px\] text-vx-fg-body"><p>(.*?)<\/p><p class="mt-2 font-bold">[^<]+<\/p><\/div>/s, '<p class="mt-4 rounded-xl border border-vx-border px-4 py-3 text-[14px] text-vx-fg-body">$1</p>');
     }
-    assert.equal(normalize(after), expected, preset.id);
+    assert.equal(previousLabelStyle(normalize(after)), expected, preset.id);
     // ADR-0309 amendment 3: long one-photo recipes run on the kie Seedance offer; the link names the contract's model.
     const bound = MODELS.find(m => m.id === templateContract(preset.id).modelId);
     assert.ok(after.includes(`href="/models/${publicModelId(bound.id)}" class="font-bold underline underline-offset-4">${bound.name}</a>`), preset.id);

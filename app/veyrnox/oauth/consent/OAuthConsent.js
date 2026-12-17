@@ -62,7 +62,7 @@ export function OAuthConsent({ authorizationId, publishOpen = false }) {
   const busy = state === 'approving' || state === 'denying';
   return (
     <Panel>
-      <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] uppercase text-vx-accent">{t('oauth.connection')}</p>
+      <p className="text-sm font-semibold text-vx-accent">{t('oauth.connection')}</p>
       <h1 className="vx-display mt-4 text-[40px] sm:text-[52px] leading-[1]">{t('oauth.connectName', { name: shown.name })}</h1>
       <p className="mt-5 text-vx-fg-body leading-[1.65]">{publishOpen ? t('oauth.summaryPublish') : t('oauth.summary')}</p>
       <div className="mt-7 rounded-2xl border border-vx-border bg-vx-base p-5">

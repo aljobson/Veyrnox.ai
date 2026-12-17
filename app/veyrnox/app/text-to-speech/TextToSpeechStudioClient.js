@@ -180,7 +180,7 @@ export default function TextToSpeechStudio() {
         <CreatePageLayout title={t('label.Text to Speech')} balance={balance} results={
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-vx-border px-5 py-4">
-                <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">RESULT</p><h2 className="mt-1 font-black">{auditionResults ? 'Audition results' : 'Stock-voice audio'}</h2></div>
+                <div><p className="text-sm font-semibold text-vx-fg-muted">Result</p><h2 className="mt-1 font-black">{auditionResults ? 'Audition results' : 'Stock-voice audio'}</h2></div>
                 {job && !auditionResults && <Chip tone={job.state === 'failed' ? 'danger' : 'accent'}>{jobStateUi(job).label}</Chip>}
               </div>
               <div className="bg-vx-base p-4 lg:min-h-44">

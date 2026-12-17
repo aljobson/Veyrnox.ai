@@ -135,7 +135,7 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
 
   return <section {...(showHeader ? { 'aria-labelledby': 'film-canvas-title' } : { 'aria-label': t('app.film.canvas.workspace') })} className="space-y-4">
     {showHeader && <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="font-vx-mono text-[10px] uppercase tracking-[0.16em] text-vx-fg-faint">{t('app.film.canvas.eyebrow')}</p><h2 id="film-canvas-title" className="mt-1 text-xl font-black">{t('app.film.canvas.title')}</h2><p className="mt-1 max-w-2xl text-sm text-vx-fg-muted">{t('app.film.canvas.intro')}</p></div>
+      <div><p className="text-sm font-semibold text-vx-fg-faint">{t('app.film.canvas.eyebrow')}</p><h2 id="film-canvas-title" className="mt-1 text-xl font-black">{t('app.film.canvas.title')}</h2><p className="mt-1 max-w-2xl text-sm text-vx-fg-muted">{t('app.film.canvas.intro')}</p></div>
       {!canvas.nodes.length && <Button size="sm" onClick={() => { const next = starterFilmCanvas(film, { prompt: t('app.film.canvas.starterTitle.prompt'), reference: t('app.film.canvas.starterTitle.reference'), image: t('app.film.canvas.starterTitle.image'), video: t('app.film.canvas.starterTitle.video') }); commit(next); setSelected(next.nodes[0].id); setNotice(t('app.film.canvas.notice.starter')); }}>{t('app.film.canvas.starter')}</Button>}
     </div>}
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-vx-border bg-vx-panel p-2" aria-label={t('app.film.canvas.toolbar')}>
@@ -173,12 +173,12 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
                   className={`absolute -left-3 top-[54px] h-6 w-6 rounded-full border-2 bg-vx-base focus-visible:outline-2 focus-visible:outline-vx-accent ${connecting ? 'border-vx-accent' : 'border-vx-border'}`}/>}
                 <button type="button" onPointerDown={event => startDrag(event, node)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={() => { setSelected(node.id); setDeleteArmed(''); }}
                   className="flex w-full cursor-grab touch-none items-center justify-between gap-3 rounded-t-2xl border-b border-vx-border px-4 py-3 text-left active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-vx-accent">
-                  <span className="min-w-0"><span dir="auto" className="block font-vx-mono text-[9px] uppercase tracking-[0.14em] text-vx-fg-faint">{nodeLabel(node.type)}</span><span dir="auto" className="mt-1 block truncate text-sm font-black">{node.title || t('app.film.canvas.untitled')}</span></span>
+                  <span className="min-w-0"><span dir="auto" className="block text-xs font-semibold text-vx-fg-faint">{nodeLabel(node.type)}</span><span dir="auto" className="mt-1 block truncate text-sm font-black">{node.title || t('app.film.canvas.untitled')}</span></span>
                   <span aria-hidden="true" className="font-vx-mono text-xs text-vx-fg-faint">⠿</span>
                 </button>
                 <button type="button" onClick={() => { setSelected(node.id); setDeleteArmed(''); }} className="block min-h-24 w-full rounded-b-2xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-vx-accent">
                   <span dir="auto" className="line-clamp-3 text-start text-xs leading-5 text-vx-fg-muted">{node.body || (node.type === 'reference' ? t('app.film.canvas.referencePlaceholder') : t('app.film.canvas.directionPlaceholder'))}</span>
-                  <span className="mt-3 flex items-center justify-between gap-2 font-vx-mono text-[9px] uppercase tracking-[0.1em] text-vx-fg-faint"><span dir="auto">{incoming} {incoming === 1 ? t('app.film.canvas.input') : t('app.film.canvas.inputs')}</span>{node.model && <span className="max-w-32 truncate">{publicModelId(node.model)}</span>}</span>
+                  <span className="mt-3 flex items-center justify-between gap-2 text-xs font-semibold text-vx-fg-faint"><span dir="auto">{incoming} {incoming === 1 ? t('app.film.canvas.input') : t('app.film.canvas.inputs')}</span>{node.model && <span className="max-w-32 truncate">{publicModelId(node.model)}</span>}</span>
                 </button>
                 <button type="button" onPointerDown={event => event.stopPropagation()} onClick={() => { setConnecting(connecting === node.id ? '' : node.id); setNotice(''); }} aria-label={t('app.film.canvas.startConnectionAria', { title: node.title })}
                   className={`absolute -right-3 top-[54px] h-6 w-6 rounded-full border-2 bg-vx-base focus-visible:outline-2 focus-visible:outline-vx-accent ${connecting === node.id ? 'border-vx-accent' : 'border-vx-border'}`}/>
@@ -189,7 +189,7 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
       </div>
       <aside aria-label={t('app.film.canvas.inspector')} className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel p-4 xl:max-h-[68dvh] xl:min-h-[560px] xl:overflow-auto">
         {!selectedNode ? <div><h3 className="font-bold">{t('app.film.canvas.inspectorTitle')}</h3></div> : <div className="space-y-4">
-          <div><p className="font-vx-mono text-[9px] uppercase tracking-[0.14em] text-vx-fg-faint">{nodeLabel(selectedNode.type)} {t('app.film.canvas.node')}</p><h3 className="mt-1 text-lg font-black">{t('app.film.canvas.editNode')}</h3></div>
+          <div><p className="text-sm font-semibold text-vx-fg-faint">{nodeLabel(selectedNode.type)} {t('app.film.canvas.node')}</p><h3 className="mt-1 text-lg font-black">{t('app.film.canvas.editNode')}</h3></div>
           <FilmField label={t('app.film.canvas.nodeTitle')} value={selectedNode.title} onChange={title => edit({ title })}/>
           <FilmField label={bodyLabel(selectedNode.type)} multiline rows={6} value={selectedNode.body} onChange={body => edit({ body })} hint={selectedNode.type === 'reference' ? t('app.film.canvas.referenceHint') : t('app.film.canvas.promptHint')}/>
           {FILM_CANVAS_GENERATION_TYPES.includes(selectedNode.type) && <>

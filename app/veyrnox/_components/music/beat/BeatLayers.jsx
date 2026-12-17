@@ -28,7 +28,7 @@ function Layer({ track, doc, edit, selected, onSelect, recording }) {
     <div className={`relative flex min-h-28 min-w-0 flex-1 items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r p-4 text-vx-fg ${tone[track.kind] || tone.audio} ${selected ? 'ring-2 ring-vx-accent' : ''} ${track.mute ? 'opacity-60' : ''}`}>
       <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-2xl bg-vx-base/50"><svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon[track.kind] || icon.audio} /></svg></span>
       <div className="min-w-0 flex-1">
-        <button data-beat-read className="block max-w-full truncate text-start text-lg font-black uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent" aria-pressed={selected} onClick={onSelect}>{track.name}</button>
+        <button data-beat-read className="block max-w-full truncate text-start text-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent" aria-pressed={selected} onClick={onSelect}>{track.name}</button>
         <p className="text-sm text-vx-fg-body">{t(`app.music.beat.layers.kind.${kindOf(track.kind)}`)} · {track.regions.length}</p>
         <input data-beat-live className="mt-2 w-full max-w-xs accent-vx-accent focus-visible:outline-vx-accent" type="range" min="0" max="100" value={track.gain * 100} disabled={gain.disabled}
           aria-label={t('app.music.beat.labels.l7', { p0: track.name })} onChange={(e) => field(ops.setTrackGain, Number(e.target.value) / 100, BEAT_ACTIONS.a55, 'gain')} />

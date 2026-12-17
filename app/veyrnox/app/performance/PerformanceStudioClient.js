@@ -101,7 +101,7 @@ function TalkingPhotoSamples({ selectedId, loadingId, onSelect, disabled }) {
     <div className="mt-4 border-t border-vx-border pt-4" aria-labelledby="talking-photo-samples-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">FICTIONAL STARTERS</p>
+          <p className="text-sm font-semibold text-vx-accent">Fictional starters</p>
           <h3 id="talking-photo-samples-title" className="mt-1 text-sm font-black">Choose a Veyrnox.ai-original portrait</h3>
         </div>
         <p className="max-w-sm text-[10px] leading-4 text-vx-fg-muted">Original fictional adults · selecting costs nothing</p>
@@ -115,7 +115,7 @@ function TalkingPhotoSamples({ selectedId, loadingId, onSelect, disabled }) {
               <button type="button" disabled={disabled} aria-pressed={selected} onClick={() => onSelect(sample.id)} className="group h-full w-full overflow-hidden rounded-xl border border-vx-border bg-vx-base text-left transition-colors hover:border-vx-accent disabled:opacity-45 aria-pressed:border-vx-accent aria-pressed:ring-2 aria-pressed:ring-vx-accent/25">
                 <img src={sample.src} alt={sample.alt} width="1254" height="1254" className="aspect-square w-full object-cover" />
                 <span className="block px-3 py-2.5">
-                  <span className="flex items-center justify-between gap-2 text-xs font-black"><span>{sample.name}</span><span className="font-vx-mono text-[9px] text-vx-accent">{loading ? 'LOADING' : selected ? 'SELECTED' : 'USE'}</span></span>
+                  <span className="flex items-center justify-between gap-2 text-xs font-black"><span>{sample.name}</span><span className="text-xs text-vx-accent font-semibold">{loading ? 'Loading' : selected ? 'Selected' : 'Use'}</span></span>
                   <span className="mt-0.5 block text-[10px] text-vx-fg-muted">{sample.role}</span>
                 </span>
               </button>
@@ -142,7 +142,7 @@ function SourceCard({ workflow, source, onPick, onLibrary, onSample, sampleLoadi
     <section className={`${card} p-4 sm:p-5`} aria-labelledby="performance-source-title">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">STEP 1</p>
+          <p className="text-sm font-semibold text-vx-accent">Step 1</p>
           <h2 id="performance-source-title" className="mt-1 text-lg font-black">{title}</h2>
           <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{sourceHint(workflow)}</p>
         </div>
@@ -221,7 +221,7 @@ function AvatarPassportPicker({ profiles, selectedId, requestedMissing, onSelect
     <section className={`${card} p-4 sm:p-5`} aria-labelledby="avatar-passports-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">SAVED AVATAR</p>
+          <p className="text-sm font-semibold text-vx-accent">Saved avatar</p>
           <h2 id="avatar-passports-title" className="mt-1 text-lg font-black">Reuse an identity passport</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-vx-fg-muted">Bring the avatar&apos;s name, role, identity canon, latest-look brief, stock voice and linked owned portrait into this performance. The passport stores only the portrait&apos;s Library job ID—never pixels or a temporary signed URL. If no portrait is linked, choose one from Library or upload it below.</p>
         </div>
@@ -232,7 +232,7 @@ function AvatarPassportPicker({ profiles, selectedId, requestedMissing, onSelect
 
       {profiles.length ? (
         <>
-          <label htmlFor="avatar-passport-search" className="mt-4 block font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-fg-muted">SEARCH SAVED AVATARS</label>
+          <label htmlFor="avatar-passport-search" className="mt-4 block text-xs font-semibold text-vx-fg-muted">Search saved avatars</label>
           <input id="avatar-passport-search" type="search" value={query} disabled={disabled} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, role, or canon" className={`${input} mt-2`} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2" role="list" aria-label="Saved avatar passports">
             {visibleProfiles.map((profile) => {
@@ -250,7 +250,7 @@ function AvatarPassportPicker({ profiles, selectedId, requestedMissing, onSelect
                     <span className={`text-[11px] font-semibold ${selected ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{selected ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />Active</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />Select</>}</span>
                   </span>
                   <span className="mt-3 block text-xs font-bold text-vx-fg-body">Latest look · {look.label}</span>
-                  <span className={`mt-1 block font-vx-mono text-[9px] font-bold tracking-[0.08em] ${look.assetJobId ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{look.assetJobId ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />OWNED PORTRAIT LINKED</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />PORTRAIT NOT LINKED</>}</span>
+                  <span className={`mt-1 block text-xs font-semibold ${look.assetJobId ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{look.assetJobId ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />Owned portrait linked</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />Portrait not linked</>}</span>
                   <span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-vx-fg-muted">{look.appearance}</span>
                   {profile.canon && <span className="mt-2 line-clamp-2 block text-[11px] leading-4 text-vx-fg-faint">Canon: {profile.canon}</span>}
                 </button>
@@ -273,7 +273,7 @@ function DubbingBrief({ settings, onSettings, disabled, importedSpeakerCount = 1
     <section className={`${card} p-4 sm:p-5`} aria-labelledby="dubbing-brief-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">LOCALISATION CONTRACT</p>
+          <p className="text-sm font-semibold text-vx-accent">Localisation contract</p>
           <h2 id="dubbing-brief-title" className="mt-1 text-lg font-black">Reviewed translation, single locale or batch</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-vx-fg-muted">Choose the language of your approved translation. Veyrnox.ai creates stock-voice speech first, then lip-syncs that reusable audio to the source video.</p>
         </div>
@@ -340,7 +340,7 @@ function SpeechCard({
     <section className={`${card} p-4 sm:p-5`} aria-labelledby="performance-speech-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">STEP 2</p>
+          <p className="text-sm font-semibold text-vx-accent">Step 2</p>
           <h2 id="performance-speech-title" className="mt-1 text-lg font-black">{isSong ? 'Song' : isDubbing ? 'Target-language audio' : 'Speech'}</h2>
           <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{isSong ? 'Upload or record a song clip you are allowed to use. Nothing is submitted until you approve the quote.' : isDubbing ? 'Paste a reviewed translation, upload an owned dub, or record one here. Nothing is submitted until you approve the quote.' : isBabyPodcast ? 'Write the synthetic character’s line, upload cleared adult audio, or record an adult performance. Never use a real child’s voice.' : isAnimal ? 'Write the animal’s line, upload owned audio, or record it here. Nothing is submitted until you approve the quote.' : isCartoon ? 'Write the character’s line, upload owned audio, or record it here. Nothing is submitted until you approve the quote.' : 'Choose one source. Nothing is submitted until you approve the quote.'}</p>
         </div>
@@ -364,7 +364,7 @@ function SpeechCard({
 
       {mode === 'script' && (
         <div className="mt-4">
-          <label htmlFor="performance-script" className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">{isDubbing ? 'REVIEWED TRANSLATION' : 'SCRIPT'}</label>
+          <label htmlFor="performance-script" className="text-xs font-semibold text-vx-fg-muted">{isDubbing ? 'Reviewed translation' : 'Script'}</label>
           <PromptBox
             id="performance-script"
             value={script}
@@ -451,7 +451,7 @@ function PreviewGate() {
       <AppNav active="performance" />
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-8 sm:py-16">
         <section className={`${card} p-8 sm:p-10`}>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t('app.performance.preview.badge')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.performance.preview.badge')}</p>
           <h1 className="mt-3 text-3xl font-black sm:text-4xl">{t('app.performance.preview.title')}</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">
             {t('app.performance.preview.body')}
@@ -1727,7 +1727,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
         <header className="flex flex-col gap-6 border-b border-vx-border pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{dedicatedCharacterWorkflow === 'talking-cartoon' ? 'TALKING ILLUSTRATION STUDIO' : dedicatedCharacterWorkflow === 'talking-animal' ? 'TALKING ANIMALS STUDIO' : dedicatedCharacterWorkflow === 'baby-podcast' ? 'SYNTHETIC BABY PODCAST STUDIO' : dedicatedProductPresenter ? 'PRODUCT AVATAR ANIMATION STUDIO' : dedicatedDubbing ? 'VIDEO DUBBING STUDIO' : dedicatedSingingPhoto ? 'SINGING PHOTO STUDIO' : dedicatedTalkingAvatar ? 'TALKING AVATAR STUDIO' : dedicatedLipSync ? 'LIP SYNC STUDIO' : 'PERFORMANCE STUDIO · PREVIEW'}</p>
+              <p className="text-xs font-semibold text-vx-accent">{dedicatedCharacterWorkflow === 'talking-cartoon' ? 'Talking illustration studio' : dedicatedCharacterWorkflow === 'talking-animal' ? 'Talking animals studio' : dedicatedCharacterWorkflow === 'baby-podcast' ? 'Synthetic baby podcast studio' : dedicatedProductPresenter ? 'Product avatar animation studio' : dedicatedDubbing ? 'Video dubbing studio' : dedicatedSingingPhoto ? 'Singing photo studio' : dedicatedTalkingAvatar ? 'Talking avatar studio' : dedicatedLipSync ? 'Lip sync studio' : 'Performance studio · preview'}</p>
               <Chip tone="neutral">{live ? 'Live catalog' : 'Cached catalog'}</Chip>
             </div>
             <h1 className="vx-display mt-3 text-[40px] leading-[0.95] sm:text-[58px]">{dedicatedTalkingAvatar ? 'Reuse the face. Change the message.' : dedicatedLipSync ? (workflow.id === 'video-lip-sync' ? 'Keep the performance. Change the words.' : 'Turn one portrait into a speaker.') : workflow.id === 'singing-photo' ? 'Turn a portrait into a performance.' : workflow.id === 'video-dubbing' ? 'Localise the voice. Keep the performance.' : workflow.id === 'product-presenter' ? 'Give the product pitch a human feel.' : workflow.id === 'baby-podcast' ? 'Host a tiny podcast—synthetically.' : workflow.id === 'talking-animal' ? 'Give an animal a voice.' : workflow.id === 'talking-cartoon' ? 'Give an illustration a voice.' : 'Give a face the right words.'}</h1>
@@ -1745,11 +1745,11 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
           <section aria-label={`${activeRecipe.title} recipe`} className="mt-6 rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.06] p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">Selected recipe</p>
+                <p className="text-sm font-semibold text-vx-accent">Selected recipe</p>
                 <h2 className="mt-1 text-xl font-black">{activeRecipe.title}</h2>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-vx-fg-muted">{activeRecipe.description}</p>
               </div>
-              <span className="rounded-full border border-vx-border bg-vx-panel px-3 py-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] text-vx-fg-muted">{activeRecipe.status}</span>
+              <span className="rounded-full border border-vx-border bg-vx-panel px-3 py-1 text-xs font-semibold text-vx-fg-muted">{activeRecipe.status}</span>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {activeRecipe.sourceSlots.map((slot) => <span key={slot} className="rounded-full border border-vx-border bg-vx-panel px-3 py-1.5 text-xs text-vx-fg-body">{slot}</span>)}
@@ -1761,7 +1761,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
         {dedicatedLipSync && (
           <section aria-labelledby="lip-sync-engine-title" className="mt-6 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
             <div className="border-b border-vx-border px-4 py-4 sm:px-5">
-              <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">Available model contracts</p>
+              <p className="text-sm font-semibold text-vx-accent">Available model contracts</p>
               <h2 id="lip-sync-engine-title" className="mt-1 text-xl font-black">Choose the source—not a vague quality toggle.</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-vx-fg-muted">These are separate engines. Video Lip Sync preserves an existing performance; Talking Photo creates a new one from a still portrait. Only an engine backed by the live catalog can be selected.</p>
             </div>
@@ -1774,13 +1774,13 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                     <button type="button" aria-pressed={selected} disabled={busy || !available} onClick={() => chooseWorkflow(contract.workflowId)} className="w-full rounded-xl border border-vx-border bg-vx-base p-4 text-left transition-colors hover:border-vx-accent disabled:opacity-55 aria-pressed:border-vx-accent aria-pressed:ring-2 aria-pressed:ring-vx-accent/20">
                       <span className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-base font-black">{workflowById(contract.workflowId).label}</span>
-                        <span className={`rounded-full px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] ${selected && available ? 'bg-vx-accent text-vx-accent-ink' : 'border border-vx-border text-vx-fg-muted'}`}>{!available ? 'Unavailable' : selected ? 'Selected' : contract.badge}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${selected && available ? 'bg-vx-accent text-vx-accent-ink' : 'border border-vx-border text-vx-fg-muted'}`}>{!available ? 'Unavailable' : selected ? 'Selected' : contract.badge}</span>
                       </span>
                       <span className="mt-3 block text-sm leading-5 text-vx-fg-body">{contract.summary}</span>
                       <span className="mt-4 grid grid-cols-3 gap-2 border-y border-vx-border py-3">
-                        <span><span className="block font-vx-mono text-[8px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">Model</span><span className="mt-1 block text-[11px] font-bold">{contract.modelLabel}</span></span>
-                        <span><span className="block font-vx-mono text-[8px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">Source</span><span className="mt-1 block text-[11px] font-bold">{contract.sourceLabel}</span></span>
-                        <span><span className="block font-vx-mono text-[8px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">Maximum</span><span className="mt-1 block text-[11px] font-bold">{contract.maxSeconds}s</span></span>
+                        <span><span className="block text-xs font-semibold text-vx-fg-faint">Model</span><span className="mt-1 block text-[11px] font-bold">{contract.modelLabel}</span></span>
+                        <span><span className="block text-xs font-semibold text-vx-fg-faint">Source</span><span className="mt-1 block text-[11px] font-bold">{contract.sourceLabel}</span></span>
+                        <span><span className="block text-xs font-semibold text-vx-fg-faint">Maximum</span><span className="mt-1 block text-[11px] font-bold">{contract.maxSeconds}s</span></span>
                       </span>
                       <span className="mt-3 block text-[11px] leading-4 text-vx-fg-muted">{contract.boundary}</span>
                     </button>
@@ -1795,7 +1795,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
         <section className="mt-8" aria-labelledby="performance-workflow-title">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">WORKFLOWS</p>
+              <p className="text-sm font-semibold text-vx-fg-muted">Workflows</p>
               <h2 id="performance-workflow-title" className="mt-2 text-2xl font-black">{dedicatedLipSync ? 'Configure the selected workflow' : 'Choose the performance'}</h2>
             </div>
             <p className="hidden text-xs text-vx-fg-muted sm:block">{dedicatedCharacterWorkflow === 'baby-podcast' ? 'One fully synthetic character and one adult-provided or stock speech source per render.' : dedicatedCharacterWorkflow ? 'One approved character image and one reviewed speech source per render.' : dedicatedProductPresenter ? 'One approved presenter-product composite and one reviewed speech source per render.' : dedicatedDubbing ? 'One reviewed locale per paid render.' : dedicatedSingingPhoto ? 'One permitted portrait and one cleared song clip per render.' : dedicatedTalkingAvatar ? 'One approved avatar and one reviewed speech source per render.' : dedicatedLipSync ? 'Choose video preservation or portrait animation.' : 'Available workflows run today. Planned ones are honest placeholders.'}</p>
@@ -1806,12 +1806,12 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
               const available = item.status === 'available' && availablePerformanceModels(models, item).length > 0;
               const content = (
                 <>
-                  <span className="font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-fg-faint">{item.eyebrow}</span>
+                  <span className="text-xs font-semibold text-vx-fg-faint">{item.eyebrow}</span>
                   <span className="mt-2 block text-sm font-black">{item.label}</span>
                   <span className="mt-2 block text-[11px] leading-4 text-vx-fg-muted">{item.description}</span>
-                  {engineContract && <span className="mt-2 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.08em] text-vx-fg-faint">{engineContract.modelLabel} · {engineContract.maxSeconds}s max</span>}
-                  <span className={`mt-3 block font-vx-mono text-[9px] font-bold tracking-[0.1em] ${item.status === 'planned' ? 'text-vx-fg-faint' : 'text-vx-accent'}`}>
-                    {item.status === 'available' ? available ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />AVAILABLE</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />UNAVAILABLE</> : item.href ? <><Icon name="arrowUpRight" size={10} className="me-1 inline-block align-[-1px]" />OPEN TOOL</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />PLANNED</>}
+                  {engineContract && <span className="mt-2 block text-xs font-semibold text-vx-fg-faint">{engineContract.modelLabel} · {engineContract.maxSeconds}s max</span>}
+                  <span className={`mt-3 block text-xs font-semibold ${item.status === 'planned' ? 'text-vx-fg-faint' : 'text-vx-accent'}`}>
+                    {item.status === 'available' ? available ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />Available</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />Unavailable</> : item.href ? <><Icon name="arrowUpRight" size={10} className="me-1 inline-block align-[-1px]" />Open tool</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />Planned</>}
                   </span>
                 </>
               );
@@ -1828,11 +1828,11 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
               <section className={`${card} p-4 sm:p-5`} aria-labelledby="talking-photo-model-title">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">Talking Photo model</p>
+                    <p className="text-sm font-semibold text-vx-accent">Talking Photo model</p>
                     <h2 id="talking-photo-model-title" className="mt-1 text-lg font-black">Choose speed, fidelity and price</h2>
                     <p className="mt-1 max-w-2xl text-xs leading-5 text-vx-fg-muted">Both models accept one permitted image and speech up to ten seconds. Each card uses its own live catalog price.</p>
                   </div>
-                  <span className="rounded-full border border-vx-border px-3 py-1.5 font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-fg-muted">{performanceModels.length} available</span>
+                  <span className="rounded-full border border-vx-border px-3 py-1 text-xs font-semibold text-vx-fg-muted">{performanceModels.length} available</span>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2" role="list" aria-label="Talking Photo models">
                   {TALKING_PHOTO_MODEL_CONTRACTS.map((contract) => {
@@ -1842,7 +1842,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                       <div key={contract.id} role="listitem">
                         <button type="button" aria-pressed={selected} disabled={busy || !model} onClick={() => { setPerformanceModelId(contract.id); setConsent(false); setError(null); startAgain(); }} className="h-full w-full rounded-xl border border-vx-border bg-vx-base p-4 text-left transition-colors hover:border-vx-accent disabled:opacity-45 aria-pressed:border-vx-accent aria-pressed:ring-2 aria-pressed:ring-vx-accent/20">
                           <span className="flex items-center justify-between gap-3"><span className="text-sm font-black">{contract.label}</span><span className="font-vx-mono text-[10px] font-bold text-vx-money">{model ? `${model.credits} cr` : 'Unavailable'}</span></span>
-                          <span className="mt-1 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-accent">{contract.badge} · {contract.maxSeconds}s max</span>
+                          <span className="mt-1 block text-xs font-semibold text-vx-accent">{contract.badge} · {contract.maxSeconds}s max</span>
                           <span className="mt-3 block text-xs leading-5 text-vx-fg-body">{contract.summary}</span>
                           <span className="mt-2 block text-[10px] leading-4 text-vx-fg-muted">Best fit: {contract.sourceFit}</span>
                         </button>
@@ -1856,11 +1856,11 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
               <section className={`${card} p-4 sm:p-5`} aria-labelledby="video-lip-sync-model-title">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{dedicatedDubbing ? 'Video Dubbing engine' : 'Video Lip Sync model'}</p>
+                    <p className="text-sm font-semibold text-vx-accent">{dedicatedDubbing ? 'Video Dubbing engine' : 'Video Lip Sync model'}</p>
                     <h2 id="video-lip-sync-model-title" className="mt-1 text-lg font-black">Choose duration, cost and mismatch handling</h2>
                     <p className="mt-1 max-w-2xl text-xs leading-5 text-vx-fg-muted">{dedicatedDubbing ? 'Quick clip is the lower-cost 40-second path. Long-form accepts an owned video and speech track up to three minutes; reviewed text remains bounded by the editor’s script limit.' : 'Both models preserve an existing performance. Long-form expands the server-enforced source limit from 40 seconds to three minutes.'}</p>
                   </div>
-                  <span className="rounded-full border border-vx-border px-3 py-1.5 font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-fg-muted">{performanceModels.length} available</span>
+                  <span className="rounded-full border border-vx-border px-3 py-1 text-xs font-semibold text-vx-fg-muted">{performanceModels.length} available</span>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2" role="list" aria-label={dedicatedDubbing ? 'Video Dubbing engines' : 'Video Lip Sync models'}>
                   {VIDEO_LIP_SYNC_MODEL_CONTRACTS.map((contract) => {
@@ -1870,7 +1870,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                       <div key={contract.id} role="listitem">
                         <button type="button" aria-pressed={selected} disabled={busy || !model} onClick={() => { setPerformanceModelId(contract.id); setConsent(false); setError(null); startAgain(); }} className="h-full w-full rounded-xl border border-vx-border bg-vx-base p-4 text-left transition-colors hover:border-vx-accent disabled:opacity-45 aria-pressed:border-vx-accent aria-pressed:ring-2 aria-pressed:ring-vx-accent/20">
                           <span className="flex items-center justify-between gap-3"><span className="text-sm font-black">{contract.label}</span><span className="font-vx-mono text-[10px] font-bold text-vx-money">{model ? `${model.credits} cr` : 'Unavailable'}</span></span>
-                          <span className="mt-1 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-accent">{contract.badge} · {contract.maxSeconds}s max</span>
+                          <span className="mt-1 block text-xs font-semibold text-vx-accent">{contract.badge} · {contract.maxSeconds}s max</span>
                           <span className="mt-3 block text-xs leading-5 text-vx-fg-body">{contract.summary}</span>
                           <span className="mt-2 block text-[10px] leading-4 text-vx-fg-muted">Best fit: {contract.sourceFit}</span>
                         </button>
@@ -1908,11 +1908,11 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
               <section className={`${card} p-4 sm:p-5`} aria-labelledby="dubbing-batch-progress-title">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">LOCALIZED OUTPUTS</p>
+                    <p className="text-sm font-semibold text-vx-accent">Localized outputs</p>
                     <h2 id="dubbing-batch-progress-title" className="mt-1 text-lg font-black">{dubbingBatchRun.projectName}</h2>
                     <p className="mt-1 text-xs leading-5 text-vx-fg-muted">One {dubbingBatchRun.workflowId === 'product-presenter' ? 'approved composite' : 'source'} · {dubbingBatchRun.items.length} reviewed languages · separately tracked speech, {dubbingBatchRun.workflowId === 'product-presenter' ? 'presenter-animation' : 'lip-sync'}{dubbingBatchRun.caption?.enabled ? ' and subtitle' : ''} jobs.</p>
                   </div>
-                  <span className="rounded-full border border-vx-border px-3 py-1 font-vx-mono text-[10px] font-bold text-vx-money">{dubbingBatchRun.quote.totalCredits} CR APPROVED</span>
+                  <span className="rounded-full border border-vx-border px-3 py-1 font-vx-mono text-[10px] font-bold text-vx-money">{dubbingBatchRun.quote.totalCredits} cr approved</span>
                 </div>
                 <ol className="mt-4 space-y-3" aria-label="Dubbing batch job status">
                   {dubbingBatchRun.items.map((item, index) => {
@@ -1934,7 +1934,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-vx-accent/40 font-vx-mono text-[9px] font-bold text-vx-accent">{String(index + 1).padStart(2, '0')}</span>
                             <div className="min-w-0">
                               <p className="truncate text-sm font-black">{item.targetLanguage}</p>
-                              <p className="mt-0.5 font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-fg-muted">{label}</p>
+                              <p className="mt-0.5 text-xs font-semibold text-vx-fg-muted">{label}</p>
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -2003,7 +2003,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                 disabled={busy}
                 subtitlesAvailable={captionRendererAvailable}
                 showPictureInPicture={!dedicatedLipSync && workflow.id !== 'video-dubbing'}
-                eyebrow={(dedicatedLipSync || workflow.id === 'video-dubbing') ? 'FINISHING' : undefined}
+                eyebrow={(dedicatedLipSync || workflow.id === 'video-dubbing') ? 'Finishing' : undefined}
                 title={workflow.id === 'video-dubbing' ? 'Add burned subtitles to every dub' : dedicatedLipSync ? 'Finish the exported video' : undefined}
                 description={workflow.id === 'video-dubbing' ? 'Optional burned subtitles run after each locale’s lip sync as a separately priced and refunded finishing job.' : dedicatedLipSync ? 'Add burned subtitles as a separate finishing render. Its price, progress and refund stay separate from speech and lip sync.' : undefined}
               />
@@ -2011,7 +2011,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
             {compositionError && <p role="alert" className="rounded-xl border border-vx-danger/35 bg-vx-danger/[0.05] px-4 py-3 text-xs text-vx-danger">{compositionError}</p>}
 
             <section className={`${card} p-4 sm:p-5`} aria-labelledby="performance-rights-title">
-              <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">STEP 3</p>
+              <p className="text-sm font-semibold text-vx-accent">Step 3</p>
               <h2 id="performance-rights-title" className="mt-1 text-lg font-black">Rights and consent</h2>
               <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-6 text-vx-fg-body">
                 <input type="checkbox" className="mt-1 accent-vx-accent" checked={consent} disabled={busy}
@@ -2052,7 +2052,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-vx-border px-5 py-4">
                 <div>
-                  <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">RESULT</p>
+                  <p className="text-sm font-semibold text-vx-fg-muted">Result</p>
                   <h2 className="mt-1 font-black">{workflow.label}</h2>
                 </div>
                 {job && <Chip tone={job.state === 'failed' ? 'danger' : 'accent'}>{jobStateUi(job).label}</Chip>}
@@ -2105,7 +2105,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
             <section className={`${card} p-5`}>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">MODEL</p>
+                  <p className="text-xs font-semibold text-vx-fg-muted">Model</p>
                   <p className="mt-2 text-sm font-black">{lipModel?.name || 'Model unavailable'}</p>
                   <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{activeMaxSeconds}s maximum · {workflow.id === 'product-presenter' ? 'product composite' : workflow.id === 'baby-podcast' ? 'synthetic baby character' : workflow.id === 'talking-animal' ? 'animal image' : workflow.id === 'talking-cartoon' ? 'illustration' : workflow.sourceKind === 'image' ? 'portrait' : 'video'} + {workflow.id === 'singing-photo' ? 'cleared song' : 'speech'}</p>
                 </div>
@@ -2134,7 +2134,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
 
             <section className={`${card} p-5`}>
               <div className="flex items-baseline justify-between">
-                <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">APPROVE TOTAL</p>
+                <p className="text-xs font-semibold text-vx-fg-muted">Approve total</p>
                 <p className="font-vx-mono text-[11px] text-vx-fg-muted">balance {balance ?? '—'} cr</p>
               </div>
               <p className="mt-2 font-vx-mono text-[38px] font-black text-vx-money">{quoteAvailable ? `−${quote.totalCredits} cr` : 'Unavailable'}</p>
@@ -2153,7 +2153,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
               {visual && speechReady && !consent && <p className="mt-3 text-xs text-vx-fg-muted">Confirm the rights statement to continue.</p>}
               {!compositionStatus.ready && <p className="mt-3 rounded-xl border border-vx-money/35 bg-vx-money/[0.05] px-3 py-2 text-xs leading-5 text-vx-fg-muted">{compositionStatus.code === 'background_required' ? 'Add the required background video before picture-in-picture can be composed.' : 'The live caption renderer is unavailable in this environment.'}</p>}
               {balance != null && quote.totalCredits > balance && <p className="mt-3 text-xs text-vx-danger">You need {quote.totalCredits - balance} more credits. <Link href="/app/credits" className="underline">Add credits</Link>.</p>}
-              <p className="mt-3 text-center font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-faint">PRICE PINNED PER JOB · REFUND ON FAILED JOBS</p>
+              <p className="mt-3 text-center text-xs font-semibold text-vx-fg-faint">Price pinned per job · refund on failed jobs</p>
             </section>
           </aside>
         </div>

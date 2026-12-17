@@ -36,7 +36,7 @@ export function MusicStudioInstrumentTakes({ sourceAudioRef }) {
 
   return (
     <section aria-label="Instrument takes" className="border-t border-vx-border bg-vx-base/80 p-4">
-      <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Instrument takes</p>
+      <p className="text-sm font-semibold text-vx-accent">Instrument takes</p>
       <h2 className="mt-1 font-vx text-xl font-black">Audition your playing against this song</h2>
       {takes.length === 0 ? (
         <p className="mt-2 text-sm text-vx-fg-muted">No takes on the shelf. <Link href="/app/music/instruments" className="font-bold text-vx-accent">Play an instrument</Link>, record a take and choose Send to Studio.</p>

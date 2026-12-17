@@ -159,7 +159,7 @@ export default function DeviceUploads({ selected = [], max = 1, onSelect, onBusy
     return <section aria-label={t('app.publish.uploads.device')} aria-busy={busy} className="space-y-3 rounded-2xl border border-vx-border bg-vx-panel-raised p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
             <div><h3 className="text-sm font-bold">{t('app.publish.uploads.title')}</h3><p className="mt-1 text-xs text-vx-fg-muted">{t('app.publish.uploads.limits')}</p></div>
-            <span className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-accent">{t('app.publish.uploads.transfer.readyCount', { count: files.length })}</span>
+            <span className="text-xs font-semibold text-vx-accent">{t('app.publish.uploads.transfer.readyCount', { count: files.length })}</span>
         </div>
         <p id={helpId} className="text-xs leading-5 text-vx-fg-muted">{t('app.publish.uploads.transfer.help')}</p>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,video/mp4" onChange={chooseFile} className="sr-only" tabIndex={-1} aria-hidden="true" />

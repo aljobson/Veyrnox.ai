@@ -29,7 +29,7 @@ export function OfferHeader({ surface, id, as: Heading = 'h2', children }) {
   if (!copy) return null;
   return (
     <header data-offer-surface={surface} className="relative overflow-hidden rounded-[18px] border border-[#85898F]/30 p-4 text-[#FAFAFA] sm:p-6" style={BACKDROP}>
-      <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#FFD184]">{t(copy.eyebrow)}</p>
+      <p className="text-xs font-semibold text-[#FFD184]">{t(copy.eyebrow)}</p>
       {copy.heading ? <Heading id={id} className={HEADING}>{t(copy.heading)}</Heading> : children}
       <p className="mt-3 max-w-[58ch] leading-[1.6] text-[#C9CBD1]">{t(copy.body)}</p>
       {copy.note && <p className="mt-2 text-sm font-bold text-[#FAFAFA]">{t(copy.note)}</p>}

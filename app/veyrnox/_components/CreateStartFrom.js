@@ -11,7 +11,7 @@ export function CreateStartFrom() {
   const { t } = useI18n();
   return (
     <section aria-labelledby="create-start-from-title" className="rounded-2xl border border-vx-border bg-vx-panel p-5">
-      <h2 id="create-start-from-title" className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">
+      <h2 id="create-start-from-title" className="text-sm font-semibold text-vx-fg-muted">
         {t('app.create.startFrom')}
       </h2>
       <Link

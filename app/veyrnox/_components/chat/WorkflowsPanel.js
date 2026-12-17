@@ -25,10 +25,10 @@ export function WorkflowsPanel() {
     <section aria-labelledby="studio-workflows-title" className="mx-auto mt-10 w-full max-w-[960px] text-start">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.chat.workflows.kicker')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.chat.workflows.kicker')}</p>
           <h2 id="studio-workflows-title" className="vx-display mt-2 text-3xl leading-none sm:text-4xl">{t('app.chat.workflows.title')}</h2>
         </div>
-        <span className="rounded-full border border-vx-border px-3 py-1.5 font-vx-mono text-[10px] uppercase text-vx-fg-muted">{t('app.chat.workflows.control')}</span>
+        <span className="rounded-full border border-vx-border px-3 py-1 text-xs font-semibold text-vx-fg-muted">{t('app.chat.workflows.control')}</span>
       </div>
 
       <ul className="mt-5 grid gap-3 md:grid-cols-2">
@@ -40,7 +40,7 @@ export function WorkflowsPanel() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-3">
                     <span className="text-base font-bold">{tOr(t, `app.chat.workflow.${workflow.id}.name`, workflow.name)}</span>
-                    <span className="font-vx-mono text-[10px] uppercase text-vx-fg-muted">{t('app.chat.workflows.steps', { count: workflow.steps.length })}</span>
+                    <span className="text-xs font-semibold text-vx-fg-muted">{t('app.chat.workflows.steps', { count: workflow.steps.length })}</span>
                   </span>
                   <span className="mt-1 block text-xs leading-5 text-vx-fg-muted">{tOr(t, `app.chat.workflow.${workflow.id}.blurb`, workflow.blurb)}</span>
                 </span>

@@ -176,7 +176,7 @@ export default function FeatureTour() {
   return <>
     {box && <div aria-hidden="true" data-feature-tour-ring className="pointer-events-none fixed z-[70] rounded-xl border-2 border-vx-accent shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" style={box} />}
     <section role="dialog" aria-modal="false" aria-label={t('app.tours.label')} ref={cardRef} data-feature-tour data-dock={dock} className={`fixed inset-x-3 z-[71] rounded-xl border border-vx-accent/40 bg-vx-panel p-4 shadow-2xl sm:inset-x-auto sm:end-4 sm:w-[340px] ${dock === 'top' ? 'top-[max(12px,env(safe-area-inset-top))] sm:top-4' : 'bottom-[max(12px,env(safe-area-inset-bottom))] sm:bottom-4'}`}>
-      <p className="font-vx-mono text-[10px] font-bold uppercase tracking-wide text-vx-accent">{t('app.tours.progress', { name: run.tour.name, n: index + 1, total: run.steps.length })}</p>
+      <p className="text-sm font-semibold text-vx-accent">{t('app.tours.progress', { name: run.tour.name, n: index + 1, total: run.steps.length })}</p>
       <h3 className="mt-1 text-base font-bold">{title}</h3>
       <p role="status" className="mt-2 text-sm leading-6 text-vx-fg-body">{message}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">

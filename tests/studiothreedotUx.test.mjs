@@ -27,8 +27,8 @@ test('the Library picker distinguishes loading, empty and error recovery', () =>
 });
 
 test('source selection states exactly when transfer begins', () => {
-  assert.match(appCopy, /READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATION/);
-  assert.match(appCopy, /READY · USING YOUR LIBRARY ASSET/);
+  assert.match(appCopy, /Ready on this device · upload starts after price confirmation/);
+  assert.match(appCopy, /Ready · using your library asset/);
   assert.match(pickers, /function fileSize\(bytes, t\)/);
   assert.match(pickers, /picked\.file\.size/);
 });

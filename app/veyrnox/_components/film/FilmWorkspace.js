@@ -43,7 +43,7 @@ function SelectedTemplate({ templateId, targetSeconds, pending = false }) {
   return <div className={`grid overflow-hidden rounded-xl border ${pending ? 'mt-3 border-vx-border bg-vx-base/60' : 'mb-7 border-vx-accent bg-vx-panel/50'} sm:grid-cols-[9rem_minmax(0,1fr)]`}>
     {clip?.poster ? <img src={clip.poster} alt={t('app.film.workspace.preview', { name: presetTitle(template.name) })} className="h-36 w-full object-cover sm:h-full" style={{objectPosition:clip.objectPosition || '50% 50%'}}/> : <div className="h-28 bg-vx-panel"/>}
     <div className="p-4">
-      <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{pending ? t("app.film.workspace.readyToStart") : t("app.film.workspace.selected")}</p>
+      <p className="text-sm font-semibold text-vx-accent">{pending ? t("app.film.workspace.readyToStart") : t("app.film.workspace.selected")}</p>
       <h2 className="mt-1 text-lg font-black">{presetTitle(template.name)}</h2>
       <p className="mt-1 text-xs text-vx-fg-muted">{template.category} · {template.model} · {t('app.film.workspace.duration', { count: number(targetSeconds) })}</p>
       <p className="mt-2 text-sm text-vx-fg-body">{t("app.film.workspace.linked")}</p>
@@ -113,7 +113,7 @@ export function FilmWorkspace({cloud=false}) {
   const issues=stageIssues(film,current);
   if(!ready) return <p role="status" className="p-8">{t("app.film.workspace.loading")}</p>;
   return <div className={`mx-auto px-4 py-8 sm:px-8 ${view==='canvas'?'max-w-[96rem]':'max-w-6xl'}`}>
-    <header className="mb-8"><p className="font-vx-mono text-xs tracking-widest text-vx-fg-muted">{t('label.Film Studio').toLocaleUpperCase(localeTag(locale))}</p><h1 className="mt-2 text-3xl font-black">{t("app.film.workspace.title")}</h1>
+    <header className="mb-8"><p className="text-sm font-semibold text-vx-fg-muted">{t('label.Film Studio')}</p><h1 className="mt-2 text-3xl font-black">{t("app.film.workspace.title")}</h1>
       <p className="mt-3 max-w-2xl text-sm text-vx-fg-muted">{t("app.film.workspace.intro")}</p>
       <section aria-labelledby="film-studio-how-to" className="mt-5 max-w-4xl rounded-xl border border-vx-border bg-vx-panel p-4">
         <h2 id="film-studio-how-to" className="text-sm font-bold">{t("app.film.workspace.how")}</h2>

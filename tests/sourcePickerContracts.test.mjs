@@ -27,7 +27,7 @@ const render = (media, sources = {}) => renderToStaticMarkup(createElement(modul
 
 test('all declared source slots expose typed uploads and Library, including optional end frames', () => {
   const html = render({ image: { required: true }, endImage: { required: false }, video: { required: true }, audio: { required: true }, private: {} });
-  assert.match(html, /END IMAGE · OPTIONAL/);
+  assert.match(html, /End image · optional/);
   assert.equal((html.match(/>From library<\/button>/g) || []).length, 4);
   assert.equal((html.match(/type="file"/g) || []).length, 4, 'unknown slots remain unavailable');
   for (const kind of ['image', 'video', 'audio']) assert.ok(html.includes(`accept="${inputTypes.pickerAccept(kind)}"`), kind);
@@ -36,9 +36,9 @@ test('all declared source slots expose typed uploads and Library, including opti
 
 test('source hints are MIME facts, not assumptions about speech or faces', () => {
   const html = render({ audio: { required: true, maxSeconds: 120, label: 'Mixed audio' }, video: { required: true, maxSeconds: 40 } });
-  assert.match(html, /Mixed audio · REQUIRED/);
+  assert.match(html, /Mixed audio · required/);
   assert.match(html, /MP3 or WAV, up to 20 MB, up to 120s/);
-  assert.doesNotMatch(html, /SPEECH|visible face/);
+  assert.doesNotMatch(html, /speech|visible face/i);
 });
 
 test('reference video hints show duration and per-side bounds while existing slots keep their copy', () => {

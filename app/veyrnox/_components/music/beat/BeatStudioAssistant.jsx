@@ -61,7 +61,7 @@ export default function BeatStudioAssistant({ doc, magicBar, readOnly, recording
     </form>
     {history.length ? <ol className="space-y-1 text-sm text-vx-fg-muted" aria-label={t(key('title'))}>{history.map((entry, index) => <li key={`${index}-${entry.code}`}>{message(entry)}{entry.code === 'tracks' && entry.tracks?.map(track => <span className="block" key={track.index}>{t(key('track_line'), { ...track, mute: t(key(track.mute ? 'state_yes' : 'state_no')), solo: t(key(track.solo ? 'state_yes' : 'state_no')) })}</span>)}</li>)}</ol> : null}
     {visibleResult?.kind === 'proposal' ? <div className="space-y-2 rounded-xl border border-vx-accent/50 bg-vx-base p-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-vx-accent">{t(key('local'))}</p><p>{message(visibleResult)}</p>
+      <p className="text-xs font-semibold text-vx-accent">{t(key('local'))}</p><p>{message(visibleResult)}</p>
       <div className="flex flex-wrap gap-2"><button {...(liveMix ? { 'data-beat-live': true } : {})} className={action} disabled={applyBlocked} onClick={apply} type="button">{t(key('apply'))}</button><button data-beat-read data-beat-live className={button} onClick={cancel} type="button">{t(key('cancel'))}</button></div>
     </div> : visibleResult && !questionAnswer ? <p className="text-sm">{visibleMessage}</p> : null}
     <p role="status" className={questionAnswer ? 'text-sm' : 'sr-only'}>{questionAnswer ? visibleMessage : null}</p>

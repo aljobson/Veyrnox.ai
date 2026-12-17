@@ -23,7 +23,7 @@ export function MediaCanvas({ kind, media }) {
     );
     return (
       <div className="mx-auto w-full max-w-[760px] space-y-3 px-4 py-6">
-        <div><p className="font-vx-mono text-[10px] uppercase tracking-[0.14em] text-vx-fg-muted">{media.model?.name}</p><h1 className="mt-1 text-xl font-black">{media.generating ? t('app.music.suno.generatingPair') : t('app.music.suno.pairReady')}</h1></div>
+        <div><p className="text-sm font-semibold text-vx-fg-muted">{media.model?.name}</p><h1 className="mt-1 text-xl font-black">{media.generating ? t('app.music.suno.generatingPair') : t('app.music.suno.pairReady')}</h1></div>
         {(latest.candidates || []).map((candidate) => <MusicServerCandidate key={candidate.job_id || candidate.ordinal} candidate={candidate} title={latest.title} onCancelled={() => media.refreshGeneration(latest.id)} />)}
       </div>
     );
@@ -48,7 +48,7 @@ export function MediaCanvas({ kind, media }) {
     <div className="mx-auto w-full max-w-[760px] space-y-3 px-4 py-6">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="font-vx-mono text-[10px] uppercase tracking-[0.14em] text-vx-fg-muted">{model?.name || t("app.credits.statement.generation")}</p>
+          <p className="text-sm font-semibold text-vx-fg-muted">{model?.name || t("app.credits.statement.generation")}</p>
           <h1 className="mt-1 text-xl font-black">{generating ? t("app.chat.media.creating",{kind:label}) : job?.state === 'failed' ? t("public.vey.step.failed.title") : t("app.chat.media.ready",{kind:locale === 'en' ? label[0].toUpperCase()+label.slice(1) : label})}</h1>
         </div>
         {!generating && <button type="button" onClick={clearJobs} className="rounded-full border border-vx-border px-3 py-1.5 text-xs font-semibold text-vx-fg-muted hover:text-vx-fg">{t("app.chat.media.clear")}</button>}

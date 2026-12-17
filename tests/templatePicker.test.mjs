@@ -69,7 +69,7 @@ test('Create lists the gallery video templates, each with its poster and a link 
   const html = renderPicker('video', models, cards);
   assert.match(html, /<dialog[^>]*aria-labelledby="create-template-picker-title"/);
   assert.equal(templateButtons(html), runnable.length);
-  assert.match(html, new RegExp(`TEMPLATES · ${runnable.length}`));
+  assert.match(html, new RegExp(`Templates · ${runnable.length}`));
   assert.doesNotMatch(html, /create-template-picker-empty/);
   assert.match(html, /<video src="\/showcase\/[^"]+\.mp4" poster="\/showcase\/[^"]+\.jpg" controls=""/);
   assert.match(html, /href="\/app\/templates"[^>]*>Open the template gallery</);
@@ -103,14 +103,14 @@ test('the picker keeps failures visible and prevents duplicate picks while loadi
 
 test('Create offers exactly three image templates using bundled Veyrnox images', () => {
   const html = renderPicker('image');
-  assert.match(html, /TEMPLATES · 3/);
+  assert.match(html, /Templates · 3/);
   assert.equal(templateButtons(html), 3);
   for (const source of ['cinematic-portrait.webp', 'hotel-corridor.webp', 'ripple-light-portrait.webp']) assert.match(html, new RegExp(source));
 });
 
 test('Create offers six runnable Sound Effects templates without retired music previews', () => {
   const html = renderPicker('audio');
-  assert.match(html, /TEMPLATES · 6/);
+  assert.match(html, /Templates · 6/);
   assert.equal(templateButtons(html), 6);
   assert.equal([...html.matchAll(/<audio /g)].length, 0);
   assert.match(html, /Suno Sound Effects · 4 credits/);

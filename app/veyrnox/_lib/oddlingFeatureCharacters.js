@@ -49,7 +49,7 @@ export const ODDLING_FEATURE_CHARACTERS = [
 ].map(([id, name, feature, size, canon, index]) => ({
   id, kind: 'human', name,
   hook: 'An original design correspondent finding stories in everyday details.',
-  accent: `${size.toUpperCase()} ${feature.replace('_size', '').toUpperCase()} · DESIGN NOTES`,
+  accent: `${size[0]}${size.slice(1).toLowerCase()} ${feature.replace('_size', '')} · design notes`,
   picks: {
     character_type: 'Human', gender: index % 2 ? 'Male' : 'Female',
     age: ['40s', '40s', '50s', '50s'][index],

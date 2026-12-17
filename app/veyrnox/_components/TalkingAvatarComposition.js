@@ -29,7 +29,7 @@ export function TalkingAvatarComposition({
   disabled,
   subtitlesAvailable,
   showPictureInPicture = true,
-  eyebrow = 'LAYOUT & ACCESSIBILITY',
+  eyebrow = 'Layout & accessibility',
   title = 'Plan subtitles and picture-in-picture',
   description = 'Burned subtitles use a separately refunded render. Picture-in-picture is composed locally after the performance succeeds, with no additional credit charge or upload.',
 }) {
@@ -44,11 +44,11 @@ export function TalkingAvatarComposition({
     <section className={`${card} p-4 sm:p-5`} aria-labelledby="talking-avatar-composition-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{eyebrow}</p>
+          <p className="text-sm font-semibold text-vx-accent">{eyebrow}</p>
           <h2 id="talking-avatar-composition-title" className="mt-1 text-lg font-black">{title}</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-vx-fg-muted">{description}</p>
         </div>
-        <span className="rounded-full border border-vx-money/40 bg-vx-money/[0.06] px-3 py-1.5 font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-money">{showPictureInPicture ? 'Subtitles + local PIP' : 'Burned subtitles'}</span>
+        <span className="rounded-full border border-vx-money/40 bg-vx-money/[0.06] px-3 py-1 text-xs font-semibold text-vx-money">{showPictureInPicture ? 'Subtitles + local PIP' : 'Burned subtitles'}</span>
       </div>
 
       {settings.subtitles && (
@@ -125,7 +125,7 @@ export function TalkingAvatarCompositionPreview({ settings, background, visual, 
       {settings.pictureInPicture && background?.previewUrl && <video src={background.previewUrl} muted loop autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />}
       {settings.pictureInPicture && (
         <div className={`absolute ${positionClass[settings.position]} ${settings.shape === 'circle' ? 'h-24 w-24 overflow-hidden rounded-full' : 'h-28 w-20 overflow-hidden rounded-xl'} border-2 border-white/80 bg-vx-panel shadow-2xl`}>
-          {visual ? <img src={visual.previewUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center px-2 text-center text-[9px] font-bold text-white/65">AVATAR</span>}
+          {visual ? <img src={visual.previewUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center px-2 text-center text-[9px] font-bold text-white/65">Avatar</span>}
         </div>
       )}
       {settings.subtitles && <div className="absolute inset-x-5 bottom-4 flex justify-center"><span className="max-w-[90%] rounded-lg bg-black/80 px-3 py-2 text-center text-xs font-bold leading-5 text-white shadow-xl">{previewText.slice(0, 110)}</span></div>}

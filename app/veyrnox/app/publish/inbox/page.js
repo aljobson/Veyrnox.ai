@@ -206,7 +206,7 @@ function InboxDashboard() {
 function Upgrade() {
   const { t } = useI18n();
   return <section className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-6">
-    <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("publish.plan.colPlan")}</p>
+    <p className="text-sm font-semibold text-vx-accent">{t("publish.plan.colPlan")}</p>
     <h2 className="mt-2 text-2xl font-black">{t("app.publish.inbox.unlock")}</h2>
     <p className="mt-3 text-sm text-vx-fg-body">{t("app.publish.inbox.planIncludes")}</p>
     <Link href="/app/publish/plan" className="mt-5 inline-block rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-vx-accent-ink">{t("app.publish.smartlink.viewPlan")}</Link>

@@ -13,7 +13,7 @@ export function VoiceDescription({ value, onChange }) {
   const { t } = useI18n();
   return (
     <div className="mt-3">
-      <label htmlFor="vx-voice" className="block font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">
+      <label htmlFor="vx-voice" className="block text-xs font-semibold text-vx-fg-muted">
         {t("app.oddlings.voice")}<span aria-hidden="true">{t("app.create.voice.required")}</span>
       </label>
       <textarea

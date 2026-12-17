@@ -107,18 +107,18 @@ test('Oddling passport save/load and styling remix preserve the local character 
   const fixture = await fixtureFor(page);
   await fixture.open('/app/oddlings');
   await expect(page.getByTestId('oddling-title')).toHaveText('Design the whole character.');
-  await page.getByRole('textbox', { name: 'NAME', exact: true }).fill('Synthetic QA character');
-  await page.getByRole('textbox', { name: 'NEVER DRIFT · VISUAL CANON', exact: true }).fill('Synthetic canon stays locked.');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic QA character');
+  await page.getByRole('textbox', { name: 'Never drift · visual canon', exact: true }).fill('Synthetic canon stays locked.');
   await page.getByRole('button', { name: 'Randomize styling', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'NAME', exact: true })).toHaveValue('Synthetic QA character');
-  await expect(page.getByRole('textbox', { name: 'NEVER DRIFT · VISUAL CANON', exact: true })).toHaveValue('Synthetic canon stays locked.');
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Synthetic QA character');
+  await expect(page.getByRole('textbox', { name: 'Never drift · visual canon', exact: true })).toHaveValue('Synthetic canon stays locked.');
   await page.getByRole('button', { name: 'Save passport', exact: true }).click();
   await expect(page.getByText('Passport saved to History on this browser.', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'History · 1', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic QA character', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: 'NAME', exact: true }).fill('Unsaved temporary name');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Unsaved temporary name');
   await page.getByRole('button', { name: 'Load and edit', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'NAME', exact: true })).toHaveValue('Synthetic QA character');
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Synthetic QA character');
   expect(writes(fixture)).toEqual([]);
 });
 
@@ -173,7 +173,7 @@ test('Library server rows filter by real catalog type and local favourites witho
   expect(writes(fixture)).toEqual([]);
 });
 
-for (const [path, label] of [['/m', 'Create'], ['/m/create', 'Create'], ['/m/job', 'Job running'], ['/m/credits', 'CURRENT BALANCE'], ['/m/explore', 'CACHED FREE'], ['/m/library', 'FAILS REFUND']]) {
+for (const [path, label] of [['/m', 'Create'], ['/m/create', 'Create'], ['/m/job', 'Job running'], ['/m/credits', 'Current balance'], ['/m/explore', 'Cached free'], ['/m/library', 'Fails refund']]) {
   test(`Mobile design prototype ${path} is clearly sample data, not authenticated account feature coverage`, async ({ page }, testInfo) => {
     const fixture = await fixtureFor(page);
     const response = await fixture.open(path); expect(response.status()).toBe(200);
@@ -182,8 +182,8 @@ for (const [path, label] of [['/m', 'Create'], ['/m/create', 'Create'], ['/m/job
     expect(geometry.layoutWidth, 'Fixed phone bezel must not expand the mobile layout viewport').toBe(testInfo.project.use.viewport.width);
     expect(geometry.overflow, 'Prototype remains within the actual viewport').toBeLessThanOrEqual(2);
     expect(geometry.scale, 'Prototype must not auto-scale the browser and misalign touch targets').toBeGreaterThanOrEqual(0.99);
-    await expect(page.getByRole('note')).toContainText('DESIGN PROTOTYPE · SAMPLE DATA, NOT YOUR ACCOUNT');
-    await expect(page.getByRole('note').getByRole('link', { name: 'OPEN THE APP', exact: true })).toHaveAttribute('href', '/app');
+    await expect(page.getByRole('note')).toContainText('Design prototype · sample data, not your account');
+    await expect(page.getByRole('note').getByRole('link', { name: 'Open the app', exact: true })).toHaveAttribute('href', '/app');
     await expect(page.getByRole('main')).toContainText(label);
     if (path === '/m/create') {
       await page.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Synthetic editable prototype draft');

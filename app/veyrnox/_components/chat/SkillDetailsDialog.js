@@ -48,7 +48,7 @@ export function SkillDetailsDialog({ skill, onClose }) {
           <div className="flex min-w-0 items-start gap-4 sm:gap-5">
             <StudioSkillIcon skillId={skill.id} size="detail" className="mt-0.5" />
             <div className="min-w-0">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.chat.skills.title')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('app.chat.skills.title')}</p>
             <h2 id="skill-detail-title" className="vx-display mt-2 text-[34px] leading-none sm:text-[44px]">{title}</h2>
             <p className="mt-3 max-w-[50ch] text-sm leading-6 text-vx-fg-muted">{introduction}</p>
             </div>
@@ -58,17 +58,17 @@ export function SkillDetailsDialog({ skill, onClose }) {
 
         <div className="grid gap-6 py-6 sm:grid-cols-2">
           <section>
-            <h3 className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-fg-faint">{t('app.chat.skillDetails.bestFor')}</h3>
+            <h3 className="text-sm font-semibold text-vx-fg-faint">{t('app.chat.skillDetails.bestFor')}</h3>
             <p className="mt-2 text-sm leading-6 text-vx-fg-body">{bestFor}</p>
           </section>
           <section>
-            <h3 className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-fg-faint">{t('app.chat.skillDetails.output')}</h3>
+            <h3 className="text-sm font-semibold text-vx-fg-faint">{t('app.chat.skillDetails.output')}</h3>
             <p className="mt-2 text-sm leading-6 text-vx-fg-body">{output}</p>
           </section>
         </div>
 
         <section className="rounded-2xl bg-vx-panel p-5">
-          <h3 className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">{t('app.film.workspace.how')}</h3>
+          <h3 className="text-sm font-semibold text-vx-accent">{t('app.film.workspace.how')}</h3>
           <ol className="mt-4 space-y-4">
             {howTo.map((step, index) => (
               <li key={step} className="flex gap-3 text-sm leading-6 text-vx-fg-body">

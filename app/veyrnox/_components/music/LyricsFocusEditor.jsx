@@ -66,7 +66,7 @@ export function LyricsFocusEditor({ value, onChange, maxLength, onSelectionAssis
         <Modal onCancel={close} instant className="overflow-y-auto bg-vx-base p-4 text-vx-fg sm:p-8" aria-labelledby="lyrics-editor-title">
           <div className="mx-auto flex min-h-full max-w-5xl flex-col">
             <header className="flex flex-wrap items-start justify-between gap-4 border-b border-vx-border pb-5">
-              <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Private writing workspace</p><h2 id="lyrics-editor-title" className="mt-1 font-vx text-3xl font-black">Focus lyrics</h2><p className="mt-2 text-sm text-vx-fg-muted">Edits use the same revision-safe private autosave as Custom.</p></div>
+              <div><p className="text-sm font-semibold text-vx-accent">Private writing workspace</p><h2 id="lyrics-editor-title" className="mt-1 font-vx text-3xl font-black">Focus lyrics</h2><p className="mt-2 text-sm text-vx-fg-muted">Edits use the same revision-safe private autosave as Custom.</p></div>
               <button type="button" onClick={close} className="min-h-11 rounded-full border border-vx-border px-5 font-bold">Done</button>
             </header>
             <div className="mt-5 flex flex-wrap gap-2" aria-label="Song structure labels">

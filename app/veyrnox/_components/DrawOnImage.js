@@ -79,14 +79,14 @@ export function DrawOnImage({ file, onDone, onCancel }) {
     }, 'image/png');
   }
 
-  const btn = 'font-vx-mono text-[11px] font-bold rounded-full px-3.5 py-1.5 border border-vx-border text-vx-fg-muted hover:text-vx-fg disabled:opacity-40';
+  const btn = 'text-xs font-semibold rounded-full px-3.5 py-1.5 border border-vx-border text-vx-fg-muted hover:text-vx-fg disabled:opacity-40';
   return (
     // The shared Modal supplies the focus trap, Escape, the inert background and focus return. Drawing itself
     // is pointer-only; Cancel (also Escape) is the keyboard path out, and it leaves the original image unchanged.
     <Modal onCancel={onCancel} aria-label={t("app.create.draw.dialog")} className="items-center justify-center p-4">
       <div className="w-full max-w-4xl rounded-2xl border border-vx-border bg-vx-panel p-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted me-2">{t("app.create.draw.title")}</span>
+          <span className="text-xs font-semibold text-vx-fg-muted me-2">{t("app.create.draw.title")}</span>
           {COLORS.map((c) => (
             <button key={c} onClick={() => setColor(c)} aria-label={t("app.create.draw.color",{color:c})} aria-pressed={color === c}
               className={`w-6 h-6 rounded-full border-2 ${color === c ? 'border-vx-accent' : 'border-vx-border'}`}

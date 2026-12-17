@@ -142,7 +142,7 @@ test('model details explain the real inputs, price, workflow and failure refund'
     assert.match(detail.steps[0].body, /required image/);
     assert.match(detail.steps[2].body, /34-credit/);
     assert.match(detail.faq.at(-1).answer, /refunds/i);
-    assert.ok(detail.badges.includes('IMAGE REF'));
+    assert.ok(detail.badges.includes('Image ref'));
 });
 
 test('model template matches use exact model ids and respect the limit', () => {

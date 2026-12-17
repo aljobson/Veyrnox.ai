@@ -3,6 +3,7 @@ import { beforeCreditReprice } from './helpers/templateCreditReprice.mjs';
 import { HF_REPLACEMENTS_TEMPLATES } from '../app/veyrnox/_lib/sourceTemplateExpansion17.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { previousLabelText } from './helpers/templateSurfaceLayout.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as React from 'react';
 import ts from 'typescript';
@@ -142,8 +143,8 @@ test('Genjutsu recipe SSR shows only the exact source prompt and hands that same
     } },
   } });
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }));
-  assert.ok(html.includes('EXACT COMMUNITY PROMPT'));
-  assert.ok(!html.includes('GENERATION PROMPT'));
+  assert.ok(html.includes('Exact community prompt'));
+  assert.ok(!html.includes('Generation prompt'));
   assert.ok(!html.includes(template.prompt.slice(0, 80)) || sourcePrompt.includes(template.prompt.slice(0, 80)));
   assert.ok(!html.includes(sourcePrompt.slice(0, 80)), 'hidden until Edit');
   assert.ok(html.includes('template-prompt-ready'));
@@ -170,7 +171,7 @@ test('Syntx recipe SSR hands its exact prompt to Create even when references can
   assert.ok(!exactHtml.includes(exactPrompt.slice(0, 80)), 'hidden until Edit');
   assert.ok(exactHtml.includes('template-prompt-ready'));
   assert.equal(exactTemplate.prompt, exactPrompt);
-  assert.ok(!exactHtml.includes('GENERATION PROMPT'));
+  assert.ok(!exactHtml.includes('Generation prompt'));
   assert.doesNotMatch(exactHtml, /readonly=""|data-source-prompt-runnable/i);
 });
 
@@ -185,8 +186,8 @@ test('a runnable community prompt is the only prompt shown and handed off, with 
     './UseTemplate': { UseTemplate: (props) => { handoff = props; return React.createElement('div'); } },
   } });
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }));
-  assert.ok(html.includes('EXACT COMMUNITY PROMPT'));
-  assert.ok(!html.includes('GENERATION PROMPT'));
+  assert.ok(html.includes('Exact community prompt'));
+  assert.ok(!html.includes('Generation prompt'));
   assert.doesNotMatch(html, /data-runnable-adaptation/);
   assert.equal(handoff.prompt, exactPrompt);
   assert.equal(handoff.preset.prompt, exactPrompt);
@@ -210,7 +211,7 @@ test('an exact source prompt over the former limit is hidden until Edit and stil
   assert.ok(!html.includes(`This prompt is ${exactPrompt.length} characters`));
   assert.doesNotMatch(html, /data-source-prompt-runnable="false"/);
   assert.doesNotMatch(html, /data-runnable-adaptation/);
-  assert.ok(!html.includes('GENERATION PROMPT'));
+  assert.ok(!html.includes('Generation prompt'));
   assert.doesNotMatch(html, /readonly=""/i);
   assert.equal(handoff.prompt, exactPrompt);
   assert.equal(handoff.generationBlocked, undefined);
@@ -308,8 +309,8 @@ test('English recipe and detail markup match the reviewed baseline', async () =>
       '../_lib/useCatalog': { useCatalog: () => ({ live: false, loading: true, models: fromFallback().map(model => model.id === 'kling-3.0-i2v' ? { ...model, credits: beforeCreditReprice({ id:model.id, model:'Kling 3.0 · I2V', credits:model.credits }).credits } : model) }) },
       '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
     } });
-    assert.equal(hash(f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }))), baseline.recipe);
-    assert.equal(hash(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: preset.id }) }))), baseline.detail);
+    assert.equal(hash(previousLabelText(f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset })))), baseline.recipe);
+    assert.equal(hash(previousLabelText(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: preset.id }) })))), baseline.detail);
   } finally { if (old === undefined) delete process.env.LOCALES_ENABLED; else process.env.LOCALES_ENABLED = old; }
 });
 

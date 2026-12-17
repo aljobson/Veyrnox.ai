@@ -128,7 +128,7 @@ export default function Projects() {
     <AppNav active="projects" />
     <Main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
-        <div><p className="mb-2 font-vx-mono text-xs uppercase tracking-widest text-vx-accent">{t("app.projects.yourWorkspace")}</p>
+        <div><p className="mb-2 text-sm font-semibold text-vx-accent">{t("app.projects.yourWorkspace")}</p>
           <h1 className="text-3xl font-black sm:text-4xl">{t("label.Projects")}</h1>
           </div>
         {enabled && <Button data-testid="project-new" disabled={loading || !!error || !workspace} onClick={() => { setNotice(''); setDialog({ mode: 'create' }); }}>{t("cinema.creator.newProject")}</Button>}

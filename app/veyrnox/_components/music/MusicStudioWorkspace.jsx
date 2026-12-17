@@ -73,7 +73,7 @@ export function MusicStudioWorkspace({ id }) {
   }
   return (
     <div className={`mx-auto max-w-7xl px-3 py-6 sm:px-6 ${contrast === 'high' ? 'contrast-125' : ''}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><Link href={`/app/music/songs/${song.id}`} className="text-sm font-bold text-vx-fg-muted hover:text-vx-fg"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Song details</Link><p className="mt-3 font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Unsaved local session</p><h1 className="mt-1 font-vx text-3xl font-black sm:text-4xl">{song.title}</h1></div><span className="rounded-full border border-vx-warn/40 bg-vx-warn/[0.07] px-3 py-2 text-xs font-bold text-vx-fg-body">No project save</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><Link href={`/app/music/songs/${song.id}`} className="text-sm font-bold text-vx-fg-muted hover:text-vx-fg"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Song details</Link><p className="mt-3 text-sm font-semibold text-vx-accent">Unsaved local session</p><h1 className="mt-1 font-vx text-3xl font-black sm:text-4xl">{song.title}</h1></div><span className="rounded-full border border-vx-warn/40 bg-vx-warn/[0.07] px-3 py-2 text-xs font-bold text-vx-fg-body">No project save</span></div>
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-label="Studio timeline" className="min-w-0 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-2xl">
           <div className="flex flex-wrap items-center gap-2 border-b border-vx-border p-3">
@@ -110,7 +110,7 @@ export function MusicStudioWorkspace({ id }) {
           <MusicStudioInstrumentTakes sourceAudioRef={audioRef} />
         </section>
         <aside aria-label="Studio Library dock" className="rounded-2xl border border-vx-border bg-vx-panel p-4">
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Library dock</p><h2 className="mt-2 font-vx text-xl font-black">Owned versions</h2>
+          <p className="text-sm font-semibold text-vx-accent">Library dock</p><h2 className="mt-2 font-vx text-xl font-black">Owned versions</h2>
           <p className="mt-2 text-xs leading-5 text-vx-fg-muted">Read-only in this slice. Opening a prior version does not change the current song.</p>
           <ol className="mt-4 max-h-72 space-y-2 overflow-y-auto">{versions.map((version) => <li key={version.id} className="rounded-xl border border-vx-border bg-vx-base p-3 text-sm"><strong>Version {version.version_number}</strong><span className="mt-1 block text-xs capitalize text-vx-fg-muted">{String(version.operation || 'generation').replaceAll('_', ' ')}{version.is_current ? ' · current' : ''}</span></li>)}</ol>
           <div className="mt-5 rounded-2xl border border-vx-warn/40 bg-vx-warn/[0.07] p-3 text-xs leading-5 text-vx-fg-body"><strong className="block text-vx-fg">Session-only controls</strong>Tempo and time signature guide the grid and metronome; they do not stretch the source. Local clip renders, microphone takes, measured latency, MIDI notes, effects and automation are unsaved. Calibration reports delay but does not align takes. No pitch-preserving stretch, saved arrangement, custom plugin or Studio mix export is available yet.</div>

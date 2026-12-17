@@ -238,7 +238,7 @@ export default function Credits() {
                   key={l.job_id}
                   className="flex flex-col gap-2 px-4 py-3 sm:grid sm:grid-cols-[120px_minmax(0,1fr)_auto_90px] sm:items-center sm:gap-3 sm:px-5 border-b border-vx-border/60 last:border-b-0"
                 >
-                  <div className="order-2 font-vx-mono text-[11px] tracking-[0.06em] text-vx-fg-muted sm:order-none">
+                  <div className="order-2 font-vx-mono text-[11px] text-vx-fg-muted sm:order-none">
                     {formatWhen(l.submitted_at, t, locale)}
                   </div>
                   <div className="order-1 min-w-0 sm:order-none">

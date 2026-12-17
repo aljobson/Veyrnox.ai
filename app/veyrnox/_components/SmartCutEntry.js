@@ -13,7 +13,7 @@ export function SmartCutEntry({ enabled, selectedCount, onEnable }) {
       <div className="overflow-hidden rounded-[1.75rem] border border-vx-accent/40 bg-vx-panel-raised shadow-[0_1px_0_rgb(var(--vx-border)),0_18px_48px_rgb(0_0_0/0.12)]">
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="p-5 sm:p-7">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.15em] text-vx-accent">{t('app.smartCut.entry.eyebrow')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('app.smartCut.entry.eyebrow')}</p>
             <h1 id="smart-cut-entry-title" className="vx-display mt-2 max-w-[13ch] text-[34px] sm:text-[44px]">{t('app.smartCut.entry.title')}</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-vx-fg-body">
               {t('app.smartCut.entry.intro')}
@@ -30,7 +30,7 @@ export function SmartCutEntry({ enabled, selectedCount, onEnable }) {
           </div>
 
           <div className="flex flex-col justify-center border-t border-vx-border bg-vx-base/60 p-5 lg:border-l lg:border-t-0 sm:p-7">
-            <span className="font-vx-mono text-[10px] font-bold tracking-[0.13em] text-vx-fg-muted">{t(enabled ? 'app.smartCut.entry.ready' : 'app.smartCut.entry.switch')}</span>
+            <span className="text-xs font-semibold text-vx-fg-muted">{t(enabled ? 'app.smartCut.entry.ready' : 'app.smartCut.entry.switch')}</span>
             <p className="mt-2 text-sm leading-6 text-vx-fg-body">
               {enabled
                 ? selectedCount > 0

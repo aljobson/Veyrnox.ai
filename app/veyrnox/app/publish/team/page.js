@@ -85,7 +85,7 @@ function TeamDashboard() {
     const canGrantManagers = team.actor_role === 'owner';
     return <div className="space-y-6">
         <section className="rounded-2xl border border-vx-border p-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-vx-fg-muted">{t("social.brand")}</p><h2 className="mt-1 text-xl font-black">{team.brand_name}</h2><p className="mt-1 text-sm text-vx-fg-muted">{t('app.publish.team.yourRole', { role: roleLabel(team.actor_role) })}</p>
+            <p className="text-sm font-semibold text-vx-fg-muted">{t("social.brand")}</p><h2 className="mt-1 text-xl font-black">{team.brand_name}</h2><p className="mt-1 text-sm text-vx-fg-muted">{t('app.publish.team.yourRole', { role: roleLabel(team.actor_role) })}</p>
         </section>
         <form data-testid="publish-team-form" onSubmit={invite} className="rounded-2xl border border-vx-border p-5">
             <h2 className="font-black">{t("app.publish.team.invite")}</h2><p className="mt-1 text-sm text-vx-fg-muted">{t("app.publish.team.expiry")}</p>

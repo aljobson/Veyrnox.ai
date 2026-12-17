@@ -71,7 +71,7 @@ test('the preview exposes eight runnable performance workflows and labels the re
   assert.deepEqual(workflowById('dialogue'), {
     id: 'dialogue',
     label: 'Dialogue',
-    eyebrow: '2–4 SPEAKERS',
+    eyebrow: '2–4 speakers',
     description: 'Stage ordered turns, distinct stock voices and reusable audio.',
     status: 'tool',
     href: '/app/dialogue',

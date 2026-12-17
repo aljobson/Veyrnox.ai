@@ -17,7 +17,7 @@ export default async function MobileLibrary() {
       <div className="flex-1 overflow-y-auto p-[14px_18px_16px]">
         <div className="flex justify-between items-center mb-3">
           <span className="text-[22px] font-extrabold tracking-[-0.02em]">{t('label.Library')}</span>
-          <span className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t('mobile.failsRefund')}</span>
+          <span className="text-xs font-semibold text-vx-fg-muted">{t('mobile.failsRefund')}</span>
         </div>
 
         <div className="flex flex-col gap-2.5">

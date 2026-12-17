@@ -2,7 +2,7 @@ export default {
     "tools.choosewhatyourreferenceshouldguideYou": "Choose what your reference should guide. You will pick the actual image on the next screen.",
     "tools.choosewhattodowithyourphoto": "Choose what to do with your photo. You will pick the actual image on the next screen.",
     "tools.choosewhattodowithyourvideo": "Choose what to do with your video. You will pick the actual clip on the next screen.",
-    "tools.guided.kicker": "GUIDED AI TOOLS",
+    "tools.guided.kicker": "Guided AI tools",
     "tools.guided.title": "Start with the result you want",
     "tools.guided.lead": "Each shortcut opens a real Veyrnox.ai workflow. Review the live model and Credit price before generating.",
     "tools.guided.needs": "Needs {what}.",
@@ -31,5 +31,5 @@ export default {
     "tools.guided.videoEnhancer.title": "Video enhancer",
     "tools.guided.videoEnhancer.blurb": "Bring a short clip into the editor for colour, timing, and finishing.",
     "tools.guided.videoEnhancer.needs": "a short video",
-    "tools.guided.livePrice": "LIVE PRICE INSIDE",
+    "tools.guided.livePrice": "Live price inside",
 } as const;

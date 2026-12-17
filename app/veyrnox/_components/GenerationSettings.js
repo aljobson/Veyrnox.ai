@@ -15,7 +15,7 @@ export function GenerationSettings({ model, seed, onSeed, negative, onNegative, 
   const bad = seedIsInvalid(seed);
   return (
     <details className="rounded-2xl border border-vx-border bg-vx-panel p-5">
-      <summary className="cursor-pointer font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.settings.title")}</summary>
+      <summary className="cursor-pointer text-xs font-semibold text-vx-fg-muted">{t("app.create.settings.title")}</summary>
       {model.takesSeed && (
         <div className="mt-4">
           <label htmlFor="vx-seed" className="block text-[13px] text-vx-fg-body">{t("app.create.settings.seed")}</label>
@@ -33,7 +33,7 @@ export function GenerationSettings({ model, seed, onSeed, negative, onNegative, 
             <button
               type="button"
               onClick={() => onSeed(String(Math.floor(Math.random() * SEED_MAX)))}
-              className="font-vx-mono text-[11px] font-bold rounded-full px-3.5 py-1.5 border border-vx-border text-vx-fg-muted hover:text-vx-fg"
+              className="text-xs font-semibold rounded-full px-3.5 py-1.5 border border-vx-border text-vx-fg-muted hover:text-vx-fg"
             >
               {t("app.create.settings.roll")}</button>
           </div>

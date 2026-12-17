@@ -10,7 +10,7 @@ export default async function LoadingTools() {
     <div className="min-h-dvh" aria-busy="true" aria-live="polite">
       <MarketingNav />
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
-        <p className="font-vx-mono text-sm font-bold uppercase tracking-[0.14em] text-vx-fg-muted">{t('label.Tools')}</p>
+        <p className="text-sm font-semibold text-vx-fg-muted">{t('label.Tools')}</p>
         <h1 className="vx-display vx-title-index mt-3 max-w-[12ch]">{t('chrome.toolsLoading')}</h1>
         <p className="mt-6 mb-12 text-lg sm:text-xl text-vx-fg-body max-w-[46ch] leading-[1.5] text-pretty">
           {t('chrome.toolsPrices')}</p>

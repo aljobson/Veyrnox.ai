@@ -29,7 +29,7 @@ export function MusicLibrary() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Persistent in this browser</p><h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Music Library</h1><p className="mt-3 text-vx-fg-body">Every candidate remains traceable to its original request and charge.</p></div>
+        <div><p className="text-sm font-semibold text-vx-accent">Persistent in this browser</p><h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Music Library</h1><p className="mt-3 text-vx-fg-body">Every candidate remains traceable to its original request and charge.</p></div>
         <p className="font-vx-mono text-sm text-vx-money">{state?.credits ?? '—'} preview credits</p>
       </div>
 
