@@ -504,3 +504,48 @@ describe('F-Q4: Arabic Credits terms keep the English price and sentence order',
         expect(terms[0].props.children).not.toContain('\u2066');
     });
 });
+
+// F-Q7 (Mobile QA pass 7): a RevenueCat-only card is disabled and its spoken label says why, but nothing visible on the
+// card did. Its own grey panel now says the existing not-confirmed sentence, hidden from screen readers like its neighbours.
+describe('F-Q7: the RevenueCat-only card says why, in its own visible panel', () => {
+    afterEach(() => { mockBilling.chargedPacks = []; setLocaleFromDevice(['en']); });
+    const ownText = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : ownText(c)).join('');
+    const panels = () => root.container.queryAll(n => n.props.testID === 'pack-not-confirmed');
+    const onItsWayPanels = () => root.container.queryAll(n => n.props.testID === 'pack-on-its-way');
+    const buyControls = () => root.container.queryAll(n => n.props.testID === 'pack-buy-control');
+
+    test('a RevenueCat-only card shows the not-confirmed sentence in its own panel, hidden from screen readers', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'rc_1', transactionKind: 'rc' }];
+        await mount();
+        expect(panels()).toHaveLength(1);
+        expect(ownText(panels()[0])).toBe(t('paywallOffer.notConfirmed'));
+        expect(panels()[0].props.accessibilityElementsHidden).toBe(true);
+        expect(onItsWayPanels()).toHaveLength(0);
+        expect(buyControls().filter(n => ownText(n).includes('£10.00'))).toHaveLength(0);
+    });
+
+    test('a store-charged card shows On its way, and no not-confirmed panel', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' }];
+        await mount();
+        expect(panels()).toHaveLength(0);
+        expect(onItsWayPanels()).toHaveLength(1);
+        expect(ownText(onItsWayPanels()[0])).toBe(t('credits.packs.onItsWay'));
+    });
+
+    test('a normal pack shows neither panel and keeps its buy control', async () => {
+        await mount();
+        expect(panels()).toHaveLength(0);
+        expect(onItsWayPanels()).toHaveLength(0);
+        expect(buyControls().filter(n => ownText(n).includes('£10.00'))).toHaveLength(1);
+    });
+
+    test('when one product has both a store and a RevenueCat charge, On its way wins and no not-confirmed panel shows', async () => {
+        mockBilling.chargedPacks = [
+            { productId: 'ai.veyrnox.credits.156', transactionId: 'rc_1', transactionKind: 'rc' },
+            { productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' },
+        ];
+        await mount();
+        expect(panels()).toHaveLength(0);
+        expect(onItsWayPanels()).toHaveLength(1);
+    });
+});

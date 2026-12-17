@@ -46,6 +46,8 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, on
         <View style={s.row}>{busy ? <ActivityIndicator color={s.money.color} /> : <Text variant="title3" tone="primary">{pack.priceString}</Text>}{save ? <Text variant="footnote" tone="secondary">{save}</Text> : null}</View>
         {onItsWay ? <View testID="pack-on-its-way" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.onItsWay}>
             <Text variant="bodyStrong" style={s.onItsWayInk}>{t('credits.packs.onItsWay')}</Text>
+        </View> : unconfirmed ? <View testID="pack-not-confirmed" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.onItsWay}>
+            <Text variant="bodyStrong" style={s.heldInk}>{t('paywallOffer.notConfirmed')}</Text>
         </View> : buyLabel ? <View testID="pack-buy-control" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.buy}>
             <Text variant="bodyStrong" style={s.buyInk}>{buyLabel}</Text>
         </View> : null}
@@ -63,6 +65,8 @@ const sheets = themedStyles(p => ({
     buyInk: { color: p.onAccent, textAlign: 'center' },
     onItsWay: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
     onItsWayInk: { color: p.textSecondary, textAlign: 'center' },
+    // The not-confirmed sentence may be long: it takes the panel's full width and wraps, still centred.
+    heldInk: { color: p.textSecondary, textAlign: 'center', alignSelf: 'stretch' },
     value: { color: p.textPrimary }, money: { color: p.textPrimary }, copy: { flex: 1 }, check: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.borderSubtle, paddingTop: ds.space.md, gap: ds.space.sm },
 }));
