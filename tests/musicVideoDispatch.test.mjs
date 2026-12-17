@@ -224,7 +224,7 @@ test('a shot discovered through its Crun route fails and refunds through real co
             if (u.pathname === '/rest/v1/model_routes') {
                 routeReads += 1;
                 assert.equal(u.searchParams.get('supplier'), 'eq.crun');
-                assert.equal(u.searchParams.get('limit'), '50');
+                assert.equal(u.searchParams.get('limit'), '1000');
                 return Response.json([{ model_id: job.model_id, supplier: 'crun', state: 'active', endpoint: claim.endpoint }]);
             }
             if (u.pathname === '/rest/v1/jobs') {

@@ -52,8 +52,10 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
             WHERE template_credit_markup IS NOT NULL ORDER BY id`)).rows;
         assert.deepEqual(rows, ['kling', 'seedance', 'vidu'].map(p => ({ id: `crun-catalog-${p}-template`, m: 1.5 })));
         const swaps = (await pool.query(`SELECT credits_5s FROM public.model_catalog
-            WHERE id IN ('kling-o1-reference','kling-o1-swap-crun','kling-o1-swap-crun-1080')`)).rows;
-        assert.deepEqual(swaps.map(r => r.credits_5s), [203, 203, 203]);
+            WHERE id IN ('kling-o1-reference','kling-o1-swap-crun','kling-o1-swap-crun-1080','kling-v3-omni-swap-crun')`)).rows;
+        assert.deepEqual(swaps.map(r => r.credits_5s), [203, 203, 203, 203]);
+        // 0700: Kling 4.0 has its own price, so it is not a 203 offer.
+        assert.deepEqual((await pool.query(`SELECT credits_5s FROM public.model_catalog WHERE id = 'kling-v4-swap-crun'`)).rows, [{ credits_5s: 255 }]);
     });
 
     it('debits 57 for a 37.63 CRUN-credit template, once', async () => {
