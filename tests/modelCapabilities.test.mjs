@@ -55,7 +55,7 @@ const CATALOG = [
     'crun:google/nano-banana', 'crun:google/nano-banana-pro', 'crun:google/nano-banana-pro-edit',
     'crun:qwen3-tts/voice-design', 'crun:bytedance/seedream-4',
     // Crun Kling, staged standby (2026-11-03).
-    'crun:kling/v3', 'crun:kling/v3-std', 'crun:kling/v2-6', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/o1-r2v-ref', 'crun:image-background-remove', 'crun:image-upscale', 'crun:image-upscale-pro',
+    'crun:kling/v3', 'crun:kling/v3-std', 'crun:kling/v2-6', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/v3-omni-r2v', 'crun:kling/o1-r2v-ref', 'crun:image-background-remove', 'crun:image-upscale', 'crun:image-upscale-pro',
     // Private dispatch rows for the customer-facing template catalogue (0622).
     'crun:kling/template', 'crun:bytedance/template', 'crun:vidu/template',
     // Crun first for FLUX.2 Pro and Kling Avatar (0581).

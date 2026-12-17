@@ -373,7 +373,7 @@ export async function POST(req) {
         if (!consent) return NextResponse.json({ error: 'consent_required' }, { status: 400 });
     }
     // The client still names the public offer; the server picks the row that is charged and dispatched (ADR-0351 amendment 21).
-    const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg) : null;
+    const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg, { authId }) : null;
     if (swapDispatch && !swapDispatch.ok) return NextResponse.json({ error: 'catalog_lookup_failed' }, { status: 502 });
     if (swapDispatch && isPrivateModelId(swapDispatch.row.id) && swapPeople === 2) return NextResponse.json({ error: 'template_swap_people_unsupported' }, { status: 400 });
     // Veo sources must be owned uploads/Library assets; never silently discard a supplied URL.

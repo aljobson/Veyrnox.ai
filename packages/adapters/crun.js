@@ -102,8 +102,12 @@ export const VIDU_LIP_SYNC_MODEL = 'vidu/lip-sync';
 const WAN_ANIMATE_MODEL = 'wan/2-2-animate-replace';
 // Template swaps only (ADR-0351 amendment 21); the public Kling O1 offer stays on fal and never reaches this builder.
 const KLING_O1_SWAP_MODEL = 'kling/o1-r2v';
-// Our endpoint name -> the resolution sent to Crun's one model id (ADR-0351 amendment 22).
-const KLING_O1_SWAP_TIERS = Object.freeze({ [KLING_O1_SWAP_MODEL]: '720p', 'kling/o1-r2v-1080': '1080p' });
+// Our endpoint name -> Crun's model id and the resolution sent (ADR-0351 amendment 22). v3 Omni takes the same request (amendment 24).
+const KLING_O1_SWAP_TIERS = Object.freeze({
+    [KLING_O1_SWAP_MODEL]: { model: KLING_O1_SWAP_MODEL, resolution: '720p' },
+    'kling/o1-r2v-1080': { model: KLING_O1_SWAP_MODEL, resolution: '1080p' },
+    'kling/v3-omni-r2v': { model: 'kling/v3-omni-r2v', resolution: '720p' },
+});
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
@@ -391,7 +395,7 @@ function klingO1SwapPrompt(prompt, imageCount) {
         .replaceAll('the element images', 'the reference images');
 }
 
-function buildKlingO1SwapRequest(inputs, resolution) {
+function buildKlingO1SwapRequest(inputs, { model, resolution }) {
     const allowed = new Set(['prompt', 'duration_seconds', 'video_url', 'elements']);
     for (const key of Object.keys(inputs)) {
         if (!allowed.has(key)) return { ok: false, error: `inputs_key_not_allowed:${key.slice(0, 32)}` };
@@ -409,7 +413,7 @@ function buildKlingO1SwapRequest(inputs, resolution) {
     if (!source) return { ok: false, error: 'prompt_required' };
     const prompt = klingO1SwapPrompt(source, images.length);
     if (prompt.length > KLING_PROMPT_MAX || /@(?:video|element|image)/i.test(prompt)) return { ok: false, error: 'inputs_invalid:prompt' };
-    return { ok: true, body: { model: KLING_O1_SWAP_MODEL, input: {
+    return { ok: true, body: { model, input: {
         prompt, reference_videos: [inputs.video_url], reference_video_type: 'base_video', reference_images: images,
         resolution, aspect_ratio: 'auto', audio: false,
     } } };

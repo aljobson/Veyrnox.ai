@@ -693,3 +693,20 @@ END $$;
 **Older clients.** A web tab or phone build from before this change still runs a template with the key on, because it sends whatever its feed gave it and the server resolves the placeholder. What degrades: its prompt box (after Edit, on builds that have it) shows the placeholder instead of the words, an edit made around the placeholder is kept and the words are filled in where it stands, and a bound template's photo-slot hints come out blank. So turn the key on after the new web and phone builds are out.
 
 **To turn on.** Add `"templatePromptsPrivate": true` to `APP_RUNTIME_FLAGS` through the production runtime-flags change, with the owner's word. To turn off, set it to `false` or remove it.
+
+## Amendment 24 (2026-12-17): a faster Kling model for named test accounts, dark
+
+**Why.** A swap on Kling O1 takes minutes. The owner asked to wire up a faster Kling model ("wire them up") and compare it on the same templates.
+
+**Decision.**
+1. **Own private row.** Migration 0700 adds `kling-v3-omni-swap-crun` (`crun:kling/v3-omni-r2v`) at 203 credits, inactive, with its one route on standby. Clients keep sending and receiving `kling-o1-reference`.
+2. **Same request.** v3 Omni takes the O1 swap request with only the model name changed: `base_video` mode, 720p, `aspect_ratio: auto`, audio off. It edits the template's own clip.
+3. **One setting names the route and the accounts.** `templateSwapRoute` in `APP_RUNTIME_FLAGS`, for example `{"route":"v3-omni","accounts":["<auth id>"]}`, at most 20 ids. It is read on the server, and the account is the verified session's. No request field can choose a route. An absent or malformed setting, or any other account, makes the same catalog read, row, request and job as before.
+4. **Order of checks.** The O1 row must be active and match first, so turning O1 off also stops the test route. An absent or inactive test row keeps O1. An active test row that does not match the offer refuses before any debit. For a named account the test route comes before the 1080p key.
+5. **A job keeps its model.** Replay returns the job on the row it was admitted on and never reads the setting. A refused job is refunded and is never sent to a second model.
+
+**To test.** Needs, each with the owner's word: the code deployed, 0700 applied, a guarded forward migration that sets the row active, and the setting. `APP_RUNTIME_FLAGS` is in the committed `wrangler.jsonc`, so account ids written there are in the repository's history; use a test account, or decide on another home for the value first.
+
+**To turn off.** Remove the setting. The rows stay, so jobs already at Crun still poll, complete or refund.
+
+**Not proven.** No v3 Omni job has run. Crun publishes no price for it with a reference video: the $0.4854 in 0700 is O1's and an assumption. At 203 credits the 50 percent floor allows up to $0.6587, which is 135 Crun credits a job. Wait-time copy and model names are unchanged until times are measured.
