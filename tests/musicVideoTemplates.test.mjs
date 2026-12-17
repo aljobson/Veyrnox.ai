@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MUSIC_VIDEO_TEMPLATES, templateById } from '../app/veyrnox/_lib/music/video/templates.mjs';
-import { LOOK_INPUT_MAX, MUSIC_VIDEO_MODES, SHOT_MAX, buildStoryboard, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { LOOK_MAX, MUSIC_VIDEO_MODES, SHOT_MAX, buildStoryboard, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { CAPTION_STYLES } from '../app/veyrnox/_lib/music/video/cutsCaptions.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { LOCALES } from '../lib/i18n/locales.mjs';
@@ -33,7 +33,7 @@ test('every template is worded in every app language, within the server limits',
     const t = tOf(await appMessagesFor(code));
     for (const tpl of MUSIC_VIDEO_TEMPLATES) {
       for (const field of ['name', 'blurb']) assert.ok(t(`app.music.video.template.${tpl.id}.${field}`).length > 0, `${code} ${tpl.id} ${field}`);
-      assert.equal(textProblem(t(`app.music.video.template.${tpl.id}.look`), LOOK_INPUT_MAX), null, `${code} ${tpl.id} look`);
+      assert.equal(textProblem(t(`app.music.video.template.${tpl.id}.look`), LOOK_MAX), null, `${code} ${tpl.id} look`);
       for (let n = 1; n <= 4; n++) assert.ok(t(`app.music.video.template.${tpl.id}.frame.${n}`).length > 0, `${code} ${tpl.id} frame ${n}`);
     }
   }
@@ -69,7 +69,8 @@ test('the template row sets the form and the beat choices, and a draft remembers
   assert.match(page, /MUSIC_VIDEO_TEMPLATES\.map\(\(tpl\) =>/);
   assert.match(page, /onClick=\{\(\) => applyTemplate\(tpl\)\}/);
   assert.match(page, /cutsOn: tpl\.cuts, wordsOn: tpl\.captions !== null/);
-  assert.match(page, /refit\(song, part, null, lyricGuide, tpl\.mode, tpl\.id\)/);
+  // A template keeps the typed prompt, the character and any edited shot: the refit reads the current board (A1).
+  assert.match(page, /refit\(song, part, current, lyricGuide, tpl\.mode, tpl\.id\)/);
   const draft = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoDraft.js', import.meta.url), 'utf8');
   assert.match(draft, /templateId: templateById\(d\.templateId\)\?\.id \?\? null,/);
 });

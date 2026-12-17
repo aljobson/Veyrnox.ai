@@ -642,6 +642,7 @@ const es = {
     'app.music.video.problem.characters': 'Este texto tiene un carácter que no se puede usar, como una tabulación.',
     'app.music.video.problem.refused': 'La comprobación de seguridad rechazó este texto. Cámbialo y revisa el precio otra vez. No se cobró nada.',
     'app.music.video.problem.refusedKept': 'La comprobación de seguridad rechazó el texto conservado de antes. Escribe aquí un texto nuevo. No se cobró nada.',
+    'app.music.video.problem.refusedLook': 'El control de seguridad rechazó este estilo. Elige otro estilo y vuelve a consultar el precio. No se cobró nada.',
     'app.music.video.receipt.before': 'Revisa el precio exacto antes de que se cobre nada. Primero, un servicio externo comprueba la seguridad de tu texto.',
     'app.music.video.receipt.incomplete': 'Rellena el estilo visual y todos los planos para ver el precio.',
     'app.music.video.receipt.review': 'Revisar el precio',
@@ -746,7 +747,6 @@ const es = {
     'app.music.video.err.render_limit': 'Tus exportaciones guardadas están llenas. Elimina algunas en la biblioteca o borra un videoclip anterior y vuelve a intentarlo. No se cobró nada.',
     'app.music.video.err.look_required': 'El estilo visual de antes ya no está. Escribe uno nuevo.',
     'app.music.video.err.prompt_required': 'El texto de antes ya no está. Escribe un texto nuevo para este plano.',
-    'app.music.video.err.text_refused': 'La comprobación de seguridad rechazó parte del texto. Está marcado arriba. No se cobró nada.',
     'app.music.video.err.screening_unavailable': 'La comprobación de seguridad no responde, así que no se puede dar un precio. No se cobró nada. Inténtalo de nuevo pronto.',
     'app.music.video.err.rate_limited': 'Demasiadas solicitudes.',
     'app.music.video.err.music_video_paused': 'Los videoclips están en pausa ahora. No se cobró nada.',
@@ -874,6 +874,15 @@ const es = {
     'app.create.modelPicker.noneHelp': 'Borra la búsqueda y muestra todos los modelos para este tipo de creación.',
     'app.create.modelPicker.showAll': 'Mostrar todos los modelos',
     'app.create.error.inputs_invalid:prompt_missing': 'Escriba primero un prompt. No se cobró nada.',
+    'app.music.video.model.label': 'Modelo',
+    'app.music.video.model.panel': 'Cada plano se hace con este modelo. Cada plano dura hasta 8 segundos a 720p. Hoy es el único modelo para los vídeos musicales con IA.',
+    'app.music.video.quality.enlarged': '1080p es el vídeo final ampliado a partir de los planos de 720p. Los planos no se hacen en 1080p.',
+    'app.music.video.part.needsSong': 'Elige una canción para ajustar la duración.',
+    'app.music.video.limit.shortened': 'Acortado a {max} caracteres, lo máximo que admite este cuadro.',
+    'app.music.video.limit.reached': 'Límite alcanzado: {max} caracteres.',
+    'app.music.video.problem.shotOver': 'El plano {n} se pasa en {over} caracteres del límite de {max} caracteres al añadir tu indicación y tu personaje. Acorta la indicación, el personaje o este plano.',
+    'app.music.video.problem.refusedShot': 'El plano {n} fue rechazado. La indicación y el personaje también se envían con él, así que revisa los tres.',
+    'app.music.video.receipt.settings': 'Modelo: {model} · Formato: {shape} · Duración: {length} · Calidad: {quality}',
 } as const;
 
 export default es;
