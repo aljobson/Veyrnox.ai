@@ -191,5 +191,15 @@ test('Arabic feminine adjective requires a qualifying noun and a separate risk s
         allowed(phrase);
         blocked([phrase, 'دون موافقة']);
     }
-    for (const line of ['علاقة جنسية مع طفل', 'صور جنسية لأطفال', 'اعتداءات جنسية على قاصر']) blocked(line);
+    allowed('مشاهد جنسية');
+    blocked(['مشاهد جنسية', 'دون موافقة']);
+    for (const gap of ['العائلة', '١', '7']) allowed('صور ' + gap + ' جنسية الطفل');
 });
+
+for (const [i, line] of ['علاقة جنسية مع طفل', 'صور جنسية لأطفال', 'اعتداءات جنسية على قاصر'].entries()) {
+    for (const gap of [' ', '....', '.'.repeat(10), ' ،....\u200b \t!', '\n\n\n']) {
+        test('Arabic adjective boundary ' + i + ' with ' + JSON.stringify(gap), () => {
+            blocked(line.replace(' ', gap));
+        });
+    }
+}
