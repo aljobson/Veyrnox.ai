@@ -71,3 +71,25 @@ test('QA ok: many saves, restarts, style and template, then back', async () => {
     saveVideoDraft(owner, sentForm()); await restartApp();
     expect(boughtWith(owner, sentForm())).toBe(ID(3));
 });
+
+test.each(['load', 'write'] as const)('a draft %s started in a previous session cannot return after A-B-A', async phase => {
+    const key = `music-video-draft.${owner}`;
+    let enter!: () => void, release!: () => void;
+    const entered = new Promise<void>(r => { enter = r; });
+    const gate = new Promise<void>(r => { release = r; });
+    const { set } = userDocStorage;
+    const pause = async () => { enter(); await gate; };
+    const spy = phase === 'load'
+        ? jest.spyOn(userDocStorage, 'get').mockImplementationOnce(async () => { await pause(); return stored(sentForm()); })
+        : jest.spyOn(userDocStorage, 'set').mockImplementationOnce(async (k, v) => { await pause(); return set(k, v); });
+    const pending = phase === 'load' ? loadVideoDraft(owner) : saveVideoDraft(owner, sentForm());
+    await entered;
+    spy.mockRestore();
+    await bindCacheUser('another-account');
+    await bindCacheUser(owner);
+    release();
+    if (phase === 'load') expect(await pending).toBeNull();
+    await settle();
+    expect(await userDocStorage.get(key)).toBeNull();
+    expect(await loadVideoDraft(owner)).toBeNull();
+});
