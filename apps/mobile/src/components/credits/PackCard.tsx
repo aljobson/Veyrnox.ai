@@ -23,7 +23,7 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, re
     const buyLabel = !readOnly && selectionMode === 'button' && onPress ? `${t('pricing.packs.buy')} · ${pack.priceString}` : null;
     return <Card onPress={readOnly ? undefined : () => { if (!disabled) onPress?.(); }} disabled={disabled} accessibilityRole={readOnly ? undefined : selectionMode}
         selected={isSelected} accessibilityState={{ disabled: !!disabled, busy: !!busy, ...(selectionMode === 'radio' ? { checked: isSelected } : {}) }}
-        accessibilityLabel={rawText([credits, pack.priceString, best && t('creditsPage.best'), save].filter(Boolean).join(', '))} style={[s.card, compact && s.compact, isSelected && s.selected, isSelected && s.peek]}>
+        accessibilityLabel={rawText([buyLabel ? t('pricing.packs.buy') : null, credits, pack.priceString, best && t('creditsPage.best'), save].filter(Boolean).join(', '))} style={[s.card, compact && s.compact, isSelected && s.selected, isSelected && s.peek]}>
         {children}
         <View style={s.row}><Text variant="caption" tone="tertiary">{t('creditsPage.pack')}</Text><View style={s.badges}>
             {best ? <Chip label={t('creditsPage.best')} /> : null}

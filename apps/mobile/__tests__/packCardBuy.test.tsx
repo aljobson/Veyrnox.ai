@@ -54,3 +54,25 @@ test('read-only pack cards (pricing list) show no buy control and no button', as
     expect(root.container.queryAll(n => n.props.testID === 'pack-buy-control')).toHaveLength(0);
     expect(buttons()).toHaveLength(0);
 });
+
+// Screen readers hear the accessible name, not the hidden visual label: a buy card must say it is a purchase.
+const namesOf = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string').map(n => n.props.accessibilityLabel as string);
+
+test('a buy card is named with the buy text, its credits and its price', async () => {
+    await act(async () => root.render(<PackCard pack={pack} onPress={() => undefined} />));
+    const name = buttons()[0].props.accessibilityLabel as string;
+    expect(name.startsWith(`${t('pricing.packs.buy')}, `)).toBe(true);
+    expect(name).toContain('156');
+    expect(name).toContain('£10.00');
+});
+
+test('a radio pack card does not say buy in its name', async () => {
+    await act(async () => root.render(<PackCard pack={pack} selectionMode="radio" selected onPress={() => undefined} />));
+    expect(namesOf().some(name => name.includes(t('pricing.packs.buy')))).toBe(false);
+    expect(namesOf().some(name => name.includes('£10.00'))).toBe(true);
+});
+
+test('a read-only pack card does not say buy in its name', async () => {
+    await act(async () => root.render(<PackCard pack={pack} readOnly />));
+    expect(namesOf().some(name => name.includes(t('pricing.packs.buy')))).toBe(false);
+});
