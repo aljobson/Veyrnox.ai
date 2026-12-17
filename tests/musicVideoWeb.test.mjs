@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { buildProductionLook, CHARACTER_MAX, LOOK_INPUT_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { buildProductionLook, CHARACTER_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
@@ -68,27 +68,27 @@ test('Sondo-style direction controls compile to the accepted production look', (
   assert.deepEqual(MUSIC_VIDEO_IDEAS.map(({ id, mode, lookId }) => [id, mode, lookId]), [
     ['after-hours', 'story', 'neon'], ['studio-memory', 'sing-story', 'film'], ['one-take', 'sing', 'cinematic'], ['elemental', 'scenery', 'nature'],
   ]);
-  const look = buildProductionLook({ mode: 'sing-story', character: 'x'.repeat(CHARACTER_MAX), look: 'y'.repeat(LOOK_INPUT_MAX) });
+  const look = buildProductionLook({ mode: 'sing-story', character: 'x'.repeat(CHARACTER_MAX), style: 'y'.repeat(79) });
   assert.equal(textProblem(look, 200), null);
-  assert.match(look, /^Performance woven through narrative\. Main character:/);
-  assert.equal(buildProductionLook({ mode: 'unknown', character: '', look: 'Noir' }), 'Narrative music video. Noir');
+  assert.match(look, /^Performance woven through narrative\./);
+  assert.doesNotMatch(look, /Main character/, 'the character goes into each shot, not the look');
+  assert.equal(buildProductionLook({ mode: 'unknown', character: '', style: 'Noir' }), 'Narrative music video. Noir');
 });
 
 test('a singing video without a typed character still pins one performer in every shot', () => {
   for (const mode of ['sing', 'sing-story']) {
-    const look = buildProductionLook({ mode, character: '', look: 'y'.repeat(LOOK_INPUT_MAX) });
+    const look = buildProductionLook({ mode, character: '', style: 'y'.repeat(79) });
     assert.match(look, /Same performer in every shot/);
     assert.equal(textProblem(look, 200), null, `${mode} default must fit the server look limit`);
   }
   // A typed character wins over the default; scenery and story have no performer to pin.
-  const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', look: 'Noir' });
-  assert.match(typed, /Main character: Red-haired drummer/);
+  const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', style: 'Noir' });
+  assert.doesNotMatch(typed, /Same performer/);
   assert.match(typed, /Singing to camera, face visible/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Singing to camera/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Singing to camera/);
-  assert.doesNotMatch(typed, /Same performer in every shot: dark hair, jacket/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Same performer/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Same performer/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', style: 'Noir' }), /Singing to camera/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', style: 'Noir' }), /Singing to camera/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', style: 'Noir' }), /Same performer/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', style: 'Noir' }), /Same performer/);
 });
 
 const memory = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
@@ -283,7 +283,7 @@ test('production gates protect new work while the Music workflow stays visible',
 test('the clean composer keeps history reachable and reveals hidden scene errors', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
-  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\)\)/);
+  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\) \|\| overflow\.length\)/);
   assert.match(source, /if \(hiddenProblem\) setMoreOpen\(true\)/);
   assert.match(source, /if \(fresh\.at !== 'look'\) setMoreOpen\(true\)/);
 });
@@ -292,9 +292,11 @@ test('aspect ratio and render quality remain available through their control chi
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(source, /ControlPopover[^>]* icon="frameCorners" label=\{t\('app\.music\.video\.part\.shape'\)\}/);
   assert.match(source, /form\.changePart\(\{ aspect \}\)/);
+  // Quality is a chip on the form before a song is picked (MUSIC-VIDEO-FORM-01, S1 and S5), not a select in More.
+  assert.match(source, /ControlPopover[^>]* icon="sparkle" label=\{t\('app\.music\.video\.output\.quality'\)\}/);
+  assert.match(source, /MUSIC_VIDEO_RESOLUTIONS\.map\(res => <button[^>]*onClick=\{\(\) => form\.changePart\(\{ resolution: res \}\)\}/);
   const more = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoMoreControls.jsx', import.meta.url), 'utf8');
-  assert.match(more, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);
-  assert.match(more, /option value="720p"[\s\S]*option value="1080p"/);
+  assert.doesNotMatch(more, /option value="1080p"/);
 });
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),

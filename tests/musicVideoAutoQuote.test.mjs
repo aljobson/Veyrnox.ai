@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as storyboard from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import * as promptRules from '../app/veyrnox/_lib/music/video/promptRules.mjs';
+import * as model from '../app/veyrnox/_lib/music/video/model.mjs';
+import englishMusicVideo from '../lib/i18n/messages/app/en/music-video.mjs';
 const require = createRequire(import.meta.url);
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const find = (node, predicate) => Array.isArray(node) ? node.map(child => find(child, predicate)).find(Boolean) : node && typeof node === 'object' ? predicate(node) ? node : find(node.props?.children, predicate) : null;
@@ -23,8 +26,11 @@ function harness() {
     './VideoParts': { useVideoText: () => ({ t: key => key }) },
     './useVideoBalance': { useVideoBalance: () => ({ balance: 100, captureBalance: () => 1, seedBalance() {} }) },
     './useVideoPress': { useVideoPress: () => press },
-    './VideoDraft': { pressedWith: () => null },
+    './VideoDraft': { DRAFT_FORMAT: 2, pressedWith: () => null, readVideoDraft: () => null, saveVideoDraft() {}, clearVideoDraft() {}, saveVideoWords() {} },
     '../../../_lib/music/video/storyboard.mjs': storyboard,
+    '../../../_lib/music/video/promptRules.mjs': promptRules,
+    '../../../_lib/music/video/model.mjs': model,
+    '../../../../../lib/i18n/messages/app/en/music-video.mjs': { __esModule: true, default: englishMusicVideo },
     '../../../_lib/gateway': { gatewayFetch(path, options) { assert.equal(path, '/music/videos/quote'); return new Promise((resolve, reject) => calls.push({ body: options.body, resolve, reject })); } },
   };
   let source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
