@@ -10,6 +10,13 @@ export function KeyboardScreen({ children, style, onViewportHeightChange }: {
     const sheet = useContext(SheetFocusContext);
     const origin = useRef<ComponentRef<typeof View>>(null);
     const [offset, setOffset] = useState(0);
+    // A collapsing pin moves the scroll area while the keyboard is already open. Keep the
+    // avoiding view directly under the sheet so its own layout includes the new y immediately.
+    if (sheet?.adaptive && Platform.OS === 'ios') return (
+        <KeyboardAvoidingView style={[{ flex: 1 }, style]} behavior="padding" keyboardVerticalOffset={sheet.offset}>
+            <View style={{ flex: 1 }} onLayout={event => onViewportHeightChange?.(event.nativeEvent.layout.height)}>{children}</View>
+        </KeyboardAvoidingView>
+    );
     return <View ref={origin} style={[{ flex: 1 }, style]} onLayout={() => {
         origin.current?.measureInWindow((_x, y) => setOffset(y));
     }}>
