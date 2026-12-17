@@ -21,9 +21,23 @@ export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { re
             // React Native places the field as if the scroll view began at the top of the window. Below a header it
             // begins lower, so without the scroll view's own top the field ended that far under the keyboard (paid QA
             // 2026-12-06: the Create prompt). Adding it puts the field's bottom REVEAL_GAP above the keyboard.
-            view.measureInWindow((_x, top) => {
+            view.measureInWindow((_x, top, _width, height) => {
                 const [target, origin] = keyboardTarget(sheet, field, top);
-                if (scroll.current === view) view.scrollResponderScrollNativeHandleToKeyboard(target, REVEAL_GAP + origin, true);
+                const show = (node: typeof target, gap = REVEAL_GAP) => {
+                    if (scroll.current === view && (!sheet?.adaptive || TextInput.State.currentlyFocusedInput() === field))
+                        view.scrollResponderScrollNativeHandleToKeyboard(node, gap + origin, true);
+                };
+                // Keep the input in view when its help and error would push it above the viewport.
+                if (sheet?.adaptive && target !== field) {
+                    target.measureInWindow((_left, y, _w, groupHeight) => {
+                        if (groupHeight + REVEAL_GAP <= height) return show(target);
+                        // Spend spare room below the box on feedback, without scrolling its first line away.
+                        field.measureInWindow((_x, fieldY, _width, fieldHeight) => {
+                            const feedback = y + groupHeight - fieldY - fieldHeight;
+                            show(field, Math.max(0, Math.min(height - fieldHeight, feedback + REVEAL_GAP)));
+                        });
+                    });
+                } else show(target);
             });
         }, 0);
     }, [sheet]);

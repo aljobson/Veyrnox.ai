@@ -162,6 +162,26 @@ describe('making one', () => {
         await act(async () => input.props.onChangeText('a'.repeat(300)));
         expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.shortened', { max: '240' }));
     }, 30000);
+    test('Look measures three complete lines and collapses only for typing below the pin', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        await act(async () => fields().find(x => x.props.testID === 'video-look')!.props.onChangeText('Rain on the bridge'));
+        await openSheet(SHEET.look);
+        const measure = nodes(p => p.testID === 'video-three-lines')[0];
+        await act(async () => measure.props.onLayout({ nativeEvent: { layout: { height: 96 } } }));
+        const pin = () => fields().find(x => x.props.testID === 'video-look-pinned')!;
+        expect(RN.StyleSheet.flatten(pin().props.style)).toMatchObject({ maxHeight: 96, paddingVertical: 0 });
+        const field = fields().find(x => x.props.testID === 'video-character')!;
+        await act(async () => field.props.onFocus({ nativeEvent: {} }));
+        const compact = () => nodes(p => p.testID === 'video-compact-prompt');
+        expect(compact()).toHaveLength(0);
+        await act(async () => RN.DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 407 } }));
+        expect(compact()[0].props.numberOfLines).toBe(1);
+        expect(pin().props.value).toBe('Rain on the bridge');
+        await act(async () => RN.DeviceEventEmitter.emit('keyboardDidHide', {}));
+        expect(compact()).toHaveLength(0);
+    });
     test('A7: every music video panel shows the prompt above it, as the same text as the box', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);

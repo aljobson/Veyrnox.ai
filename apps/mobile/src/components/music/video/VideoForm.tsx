@@ -187,7 +187,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         <OptionSheet title={t('app.music.video.part.length')} visible={sheet === 'part'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             {song ? <PartPicker song={song} durationMs={song.durationMs} part={part} onPart={form.changePart} /> : <Text>{t('app.music.video.locked')}</Text>}
         </OptionSheet>
-        <OptionSheet title={t('app.music.video.step.look')} visible={sheet === 'look'} onClose={() => setSheet(null)}
+        <OptionSheet title={t('app.music.video.step.look')} compactPrompt={look} visible={sheet === 'look'} onClose={() => setSheet(null)}
             pinned={<VideoTextField pinned testID="video-look-pinned" label={t('app.music.video.look.label')} value={look} max={PROMPT_MAX} onChange={form.setLook}
                 problem={problem(lookProblem)} />}>
             <Text variant="bodyStrong">{t('app.music.video.mode.title')}</Text>
@@ -206,7 +206,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
             <VideoTextField testID="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter}
                 problem={character ? problem(characterProblem) : null} />
         </OptionSheet>
-        <OptionSheet title={t('app.music.video.step.storyboard')} visible={sheet === 'shots'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
+        <OptionSheet title={t('app.music.video.step.storyboard')} compactPrompt={look} visible={sheet === 'shots'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             {(board?.shots ?? []).map((text, i) => <VideoTextField key={i} testID={`video-shot-${i + 1}`} label={shotName(i + 1)} value={text} max={SHOT_MAX} onChange={value => form.editShot(i, value)}
                 problem={fresh?.at === i ? t('app.music.video.problem.refusedShot', { n: number(i + 1) }) : shotProblems[i]} />)}
             <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />

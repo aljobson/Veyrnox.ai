@@ -5,7 +5,7 @@ export const KeyboardFocusContext = createContext<(() => void) | null>(null);
 
 // Only an option sheet supplies this target. Its fields can reveal their entire group, including feedback.
 type Group = ComponentRef<typeof View> | null;
-export type SheetFocus = { offset: number; target(): Group; focus(group: Group): void };
+export type SheetFocus = { offset: number; target(): Group; focus(group: Group, active?: boolean): void; adaptive?: boolean };
 export const pageSheetOffset = (windowHeight: number, sheetHeight: number) => sheetHeight ? Math.max(0, windowHeight - sheetHeight) : 0;
 export const keyboardTarget = (sheet: SheetFocus | null, field: ComponentRef<typeof View>, top: number) =>
     [sheet?.target() ?? field, Math.max(0, top || 0) + (sheet?.offset ?? 0)] as const;

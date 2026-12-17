@@ -48,19 +48,22 @@ export function VideoTextField({ label, help, value, max, onChange, onBlur, prob
     const group = useRef<ComponentRef<typeof View>>(null);
     const scale = Math.min(useWindowDimensions().fontScale, BODY_MAX_FONT_SCALE);
     const [shortened, setShortened] = useState(false);
+    const [threeLines, setThreeLines] = useState<number>();
     const length = [...value].length;
     const count = `${number(length)}/${number(max)}`;
     return <View ref={group} collapsable={false} style={s.tight} onLayout={() => {
         if (sheet && sheet.target() === group.current) reveal?.();
     }}>
+        {pinned ? <Text testID="video-three-lines" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            variant="body" style={{ position: 'absolute', opacity: 0 }} onLayout={e => setThreeLines(e.nativeEvent.layout.height)}>{'M\nM\nM'}</Text> : null}
         <TextField testID={testID}
-            onFocus={() => { sheet?.focus(group.current); }}
-            style={sheet || pinned ? { maxHeight: Math.ceil((s.promptLine.lineHeight ?? 22) * scale) * 3 + 2 * ds.space.md } : undefined} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
-            accessibilityHint={help} onBlur={() => { if (sheet && sheet.target() === group.current) sheet.focus(null); onBlur?.(); }} onChangeText={text => { const cut = limitText(text, max); setShortened(cut.cut); onChange(cut.text); }} />
+            onFocus={() => { sheet?.focus(group.current, true); }}
+            style={pinned ? { paddingVertical: 0, maxHeight: threeLines } : sheet ? { maxHeight: Math.ceil((s.promptLine.lineHeight ?? 22) * scale) * 3 + 2 * ds.space.md } : undefined} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
+            accessibilityHint={help} onBlur={() => { if (sheet && sheet.target() === group.current) sheet.focus(null, false); onBlur?.(); }} onChangeText={text => { const cut = limitText(text, max); setShortened(cut.cut); onChange(cut.text); }} />
+        <Text variant="caption" tone="tertiary" accessibilityLabel={t('musicVideo.characters', { count: number(length), max: number(max) })}>{count}</Text>
         {help ? <Text variant="footnote" tone="secondary">{help}</Text> : null}
         {shortened ? <Text variant="footnote" tone="warning" accessibilityRole="alert">{t('app.music.video.limit.shortened', { max: number(max) })}</Text> : null}
         {!shortened && length >= max ? <Text variant="footnote" tone="warning">{t('app.music.video.limit.reached', { max: number(max) })}</Text> : null}
-        <Text variant="caption" tone="tertiary" accessibilityLabel={t('musicVideo.characters', { count: number(length), max: number(max) })}>{count}</Text>
     </View>;
 }
 
