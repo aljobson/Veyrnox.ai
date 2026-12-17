@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ID, TWO, TESTER, OTHER, accountHash, JOB, refs, fourRefs, crunRow, o1Row, publicCredits, network, post, setSwapRoute } from './fixtures/templateSwapRouteHarness.mjs';
+import { source } from './fixtures/templateSwapClips.mjs';
 const { GET } = await import('../app/api/v1/template-swaps/[id]/offer/route.js');
 
 const V4 = 'kling-v4-swap-crun', O1 = 'kling-o1-swap-crun';
@@ -24,6 +25,9 @@ test('the shown price, the debit and the row are all 255 for a named account', a
   assert.equal(res.status, 200, body);
   assert.deepEqual(net.debits.map(d => [d.p_model_id, d.p_credits]), [[V4, 255]]);
   assert.deepEqual(net.crun.map(c => [c.model, c.input.duration, c.input.resolution, c.input.audio, c.input.elements.length]), [['kling/v4-r2v', 5, '720p', false, 1]]);
+  // The template's own clip and this person's photos, in order, are what Crun receives.
+  const path = url => new URL(url).pathname.replace('/test/', '');
+  assert.deepEqual([net.crun[0].input.video_urls.map(path), net.crun[0].input.elements[0].image_urls.map(path)], [[source.key], refs.map(ref => `jobs/${ref.asset_id}/output.png`)]);
   assert.ok(['1:1', '16:9', '9:16'].includes(net.crun[0].input.aspect_ratio));
   assert.equal(net.fal.length, 0);
   assert.doesNotMatch(body, /v4|swap-crun/);
@@ -39,6 +43,25 @@ test('v4 never charges 255 to a screen that showed another price, or none', asyn
   assert.equal(none.status, 400);
   assert.deepEqual(await none.json(), { error: 'confirmed_credits_required' });
   assert.equal(spent(net), 0);
+});
+
+test('with the charge ceiling on, a confirmed v4 price is still compared; O1 keeps the ceiling rule', async t => {
+  process.env.MAX_CHARGE_ENABLED = 'true';
+  t.after(() => { process.env.MAX_CHARGE_ENABLED = 'false'; });
+  setSwapRoute(t, ON);
+  const net = network(t, { rows: [o1Row, v4Row], clip: five });
+  const old = await post({ confirmed_credits: 203, max_charge_credits: 255 });
+  assert.equal(old.status, 409);
+  assert.deepEqual(await old.json(), { error: 'credit_confirmation_mismatch', confirmed_credits: 203, expected_credits: 255 });
+  assert.equal(spent(net), 0);
+  for (const [n, price] of [{ confirmed_credits: 255, max_charge_credits: 255 }, { max_charge_credits: 255 }].entries()) {
+    const res = await post({ ...price, idempotency_key: `ceiling-${n}-key` });
+    assert.equal(res.status, 200, await res.text());
+    assert.deepEqual([net.debits.at(-1).p_model_id, net.debits.at(-1).p_credits, net.debits.length, net.crun.length], [V4, 255, n + 1, n + 1]);
+  }
+  const o1 = await post({ confirmed_credits: publicCredits - 1, max_charge_credits: publicCredits, idempotency_key: 'ceiling-o1-key' }, { auth: OTHER });
+  assert.equal(o1.status, 200, await o1.text());
+  assert.deepEqual([net.debits.at(-1).p_model_id, net.debits.at(-1).p_credits], [O1, publicCredits]);
 });
 
 test('a clip over 5.00 s is refused before any debit, and is not offered', async t => {

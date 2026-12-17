@@ -544,7 +544,9 @@ export async function POST(req) {
     if (catalogTemplate) storedInputs = { ...storedInputs, catalog_template_billing: catalogTemplate.billing };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
-    if ((maxCharge === undefined || seedance25Billing || catalogTemplate) && confirmedCredits !== undefined && confirmedCredits !== quotedCredits) {
+    // A swap on a row with its own price always has its confirmed price compared: a ceiling may not stand in for the price shown.
+    const ownPriceSwap = !!swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s;
+    if ((maxCharge === undefined || seedance25Billing || catalogTemplate || ownPriceSwap) && confirmedCredits !== undefined && confirmedCredits !== quotedCredits) {
         return NextResponse.json({
             error: 'credit_confirmation_mismatch',
             confirmed_credits: confirmedCredits,
