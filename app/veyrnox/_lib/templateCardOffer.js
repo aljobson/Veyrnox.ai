@@ -16,7 +16,7 @@ import { TEMPLATE_SWAP_CLIPS } from './templateSwapClips.js';
  */
 function swapCardOffer(preset, catalog, swaps) {
   const swap = swaps instanceof Map ? swaps.get(preset.id) : null;
-  if (swap) return { credits: swap.credits, model: swapOfferName(swap.model, catalog), showDuration: false };
+  if (swap) return { credits: swap.credits, model: swap.name || swapOfferName(swap.model, catalog), showDuration: false };
   if ((swaps == null || swaps === TEMPLATE_SWAPS_UNAVAILABLE) && preset.kind !== 'image' && TEMPLATE_SWAP_CLIPS.includes(preset.id)) {
     return { credits: null, model: null, pending: true, showDuration: false };
   }

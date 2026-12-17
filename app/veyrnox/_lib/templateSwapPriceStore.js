@@ -17,7 +17,7 @@ export function createTemplateSwapPriceStore({ fetcher = (...args) => fetch(...a
     publish(cached);
     pending = Promise.resolve().then(async () => {
       try {
-        const response = await fetcher('/api/catalog?template_swaps=1', { signal: AbortSignal.timeout(4000) });
+        const response = await fetcher('/api/catalog?template_swaps=1&options=1', { signal: AbortSignal.timeout(4000) });
         if (!response.ok) throw new Error('template_swaps_unavailable');
         const body = await response.json();
         if (!Array.isArray(body?.items)) throw new Error('template_swaps_unavailable');

@@ -216,7 +216,7 @@ test('production APP_RUNTIME_FLAGS turns the long templates on beside the existi
     const { parseJsonc } = await import('../scripts/check-migration-ledger.mjs');
     const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
     const flags = JSON.parse(config.vars.APP_RUNTIME_FLAGS);
-    delete flags.templateSwapRoute; // ADR-0351 amendment 24: pinned by tests/templateSwapKlingV3.test.mjs
+    delete flags.templateSwapRoute; // ADR-0351 amendment 24: the named-account setting was removed with the pilot
     assert.deepEqual(flags, { checkin: true, push: true, templateSwap: true, seedanceLongTemplates: true, templateSwapCrun1080: false, chatCrun: true, musicVideo: true, montageLiveness: true });
     assert.equal(seedanceLongModelOpen(SEEDANCE_LONG_MODEL_ID, { APP_RUNTIME_FLAGS: config.vars.APP_RUNTIME_FLAGS }), true);
     assert.equal(galleryVideoPresets({ APP_RUNTIME_FLAGS: config.vars.APP_RUNTIME_FLAGS }).length, GALLERY_PRESETS.length + 15);

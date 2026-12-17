@@ -37,6 +37,7 @@ const composer=load('app/veyrnox/_components/SwapComposer.js',{
   ...shared,'../_lib/useSwapDraft.js':{useSwapDraft:()=>({accountId:'A',attempts:swapAttempts})},
   '../_lib/templateSwapRuntime.js':{swapActions:{}},'../_lib/templateSwapClient.mjs':{swapErrorKey:()=>'',unsettled:()=>false,swapImageCounts,swapFullBody},
   '../_lib/useOnlineStatus.js':{useOnlineStatus:()=>true},'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},
+  './TemplateSwapBoundary.js':{useResolvedSwap:()=>null},
 });
 const recipe=load('app/veyrnox/_components/TemplateRecipe.js',{
   ...shared,'./TemplateSwapBoundary.js':boundary,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},

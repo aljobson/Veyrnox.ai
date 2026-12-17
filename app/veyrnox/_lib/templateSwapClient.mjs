@@ -2,19 +2,25 @@ import { checkFaces } from '../../../lib/templateSwapCutout.mjs';
 import { JOB_STATES, publicJobState } from '../../../lib/jobState.js';
 import { submitErrorCode } from './imageBatch.js';
 import { templateSwapImageCounts } from '../../../lib/templateSwapFullBody.mjs';
+import { selectedSwapOption, validSwapOptions } from './templateSwapOffer.js';
 
 export async function fetchSwapAvailability(id, fetcher = fetch, signal) {
   if (!id) return null;
   try {
     // A hung catalog request must not block the existing template and Create pages: give up after 4 s.
     const limit = AbortSignal.timeout(4000), joined = signal ? AbortSignal.any([signal, limit]) : limit;
-    const response = await fetcher(`/api/catalog?template_swap=${encodeURIComponent(id)}`, { cache: 'no-store', signal: joined });
+    const response = await fetcher(`/api/catalog?template_swap=${encodeURIComponent(id)}&options=1`, { cache: 'no-store', signal: joined });
     if (response.status !== 200) return null;
     const c = await response.json();
-    return c?.id === id && c.model === 'kling-o1-reference' && Number.isInteger(c.credits) && c.credits > 0
+    const shapeOk = c?.id === id && c.model === 'kling-o1-reference' && Number.isInteger(c.credits) && c.credits > 0
       && c.durationSeconds === 5 && typeof c.role === 'string' && c.role.trim()
       && ((c.images === 2 && c.people === undefined && (c.fullBody === undefined || c.fullBody === true))
-        || (c.images === 4 && c.fullBody === undefined && c.people === 2 && Array.isArray(c.roles) && c.roles.length === 2 && c.roles.every(r => typeof r === 'string' && r.trim()))) ? c : null;
+        || (c.images === 4 && c.fullBody === undefined && c.people === 2 && Array.isArray(c.roles) && c.roles.length === 2 && c.roles.every(r => typeof r === 'string' && r.trim())));
+    if (!shapeOk) return null;
+    // KLING-V4-DEFAULT-01: with the option list, the offer's name, credits and key are the selected (default) option's; malformed list fails closed.
+    if (c.options === undefined) return c;
+    const options = validSwapOptions(c.options), picked = selectedSwapOption({ options });
+    return options ? { ...c, options, swapOption: picked.key, name: picked.name, credits: picked.credits } : null;
   } catch { return null; }
 }
 
@@ -38,12 +44,19 @@ export const swapFullBody = offer => offer?.people !== 2 && offer?.fullBody === 
 
 export function swapRequest(offer, key, references) {
   if (!offer?.id || !offer.model || !Number.isInteger(offer.credits) || !key || !swapImageCounts(offer).includes(references?.length)
-      || references.some(r => r.slot !== 'image' || r.origin !== 'upload' || typeof r.key !== 'string' || !r.key)) throw Error('invalid_swap_request');
+      || references.some(r => r.slot !== 'image' || r.origin !== 'upload' || typeof r.key !== 'string' || !r.key)
+      || (offer.options !== undefined && !offer.options.some(o => o.key === offer.swapOption && o.credits === offer.credits))) throw Error('invalid_swap_request');
+  // With an option list the request names the option and the price shown (server checks both, S4); without one it is byte-identical to before.
   return { template_swap: offer.id, model_id: offer.model, idempotency_key: key, inputs: {},
-    max_charge_credits: offer.credits, references: references.map(r => ({ ...r })), consent: true };
+    max_charge_credits: offer.credits, references: references.map(r => ({ ...r })), consent: true,
+    ...(offer.options !== undefined ? { swap_option: offer.swapOption, confirmed_credits: offer.credits } : {}) };
 }
+// KLING-V4-DEFAULT-01 (D7): the model-key and price refusals are answered before any debit, so the attempt is not charged.
+const KEY_AND_PRICE_REFUSALS = ['model_key_unavailable', 'model_key_invalid', 'confirmed_credits_required', 'credit_confirmation_mismatch'];
+/** Refusals after which the page reads the offer again, so the person sees the current model and price. */
+export const OFFER_REFRESH_CODES = new Set(['price_changed', ...KEY_AND_PRICE_REFUSALS]);
 const PRE_DEBIT = new Set(['template_swap_people_unsupported', 'template_swap_image_size', 'template_swap_image_type', 'template_swap_photo_count',
-  'template_swap_not_found', 'template_blocked', 'consent_required', 'price_changed', 'insufficient_balance', 'rate_limited', 'unauthenticated', 'no_token']);
+  'template_swap_not_found', 'template_blocked', 'consent_required', 'price_changed', 'insufficient_balance', 'rate_limited', 'unauthenticated', 'no_token', ...KEY_AND_PRICE_REFUSALS]);
 const PROVIDER_REFUSAL = new Set(['provider_moderation', 'provider_input_rejected', 'provider_submit_failed']);
 export const unsettled = a => ['submitting', 'unknown', 'unresolved', 'refund_pending', 'queued', 'running'].includes(a.state);
 export function reduceAttempt(attempt, event) {
@@ -85,7 +98,8 @@ export function swapErrorKey(code) {
     template_swap_not_found: 'unavailable', consent_required: 'rights', no_person: 'busy_background', person_coverage: 'busy_background',
     invalid_mask: 'cutout_failed', invalid_face: 'no_face', no_token: 'session', unauthenticated: 'session',
     NotAllowedError: 'permission', SecurityError: 'permission', network_error: 'offline', upload_failed: 'upload_failed', insufficient_balance: 'insufficient_balance', rate_limited: 'rate_limited',
-    mfa_required: 'access_denied', account_frozen: 'access_denied', forbidden: 'access_denied', provider_input_rejected: 'rejected', provider_moderation: 'rejected', provider_submit_failed: 'rejected' };
+    mfa_required: 'access_denied', account_frozen: 'access_denied', forbidden: 'access_denied', provider_input_rejected: 'rejected', provider_moderation: 'rejected', provider_submit_failed: 'rejected',
+    model_key_unavailable: 'unavailable', model_key_invalid: 'unavailable', confirmed_credits_required: 'price_changed', credit_confirmation_mismatch: 'price_changed' };
   const allowed = ['busy_background', 'ragged_matte', 'several_people', 'no_face', 'face_too_small', 'face_too_small_full', 'photo_too_large', 'photo_too_small', 'invalid_image', 'price_changed'];
   return `presets.swap.${aliases[code] || (allowed.includes(code) ? code : 'cutout_failed')}`;
 }
