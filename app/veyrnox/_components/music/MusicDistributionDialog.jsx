@@ -165,7 +165,7 @@ export function MusicDistributionDialog({ mode, song, onClose }) {
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="music-distribution-title" className="w-full max-w-lg rounded-2xl border border-vx-border bg-vx-panel p-6 shadow-2xl sm:p-8">
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
-            <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{mode === 'share' ? 'Link-only sharing' : 'Owned audio download'}</p>
+            <p className="text-sm font-semibold text-vx-accent">{mode === 'share' ? 'Link-only sharing' : 'Owned audio download'}</p>
             <h2 id="music-distribution-title" className="mt-2 break-words font-vx text-2xl font-black">{mode === 'share' ? `Share “${song.title}” privately` : `Download “${song.title}”`}</h2>
           </div>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border font-bold hover:border-vx-border-boost focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent">×</button>

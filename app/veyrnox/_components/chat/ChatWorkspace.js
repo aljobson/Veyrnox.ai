@@ -612,7 +612,7 @@ export function ChatWorkspace() {
                 <p className="mt-2 text-vx-fg-muted">{t("app.chat.priceHelp")}</p>
                 {oddlingContext && (
                   <div data-testid="oddling-canon-banner" className="mx-auto mt-4 max-w-xl rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.07] px-4 py-3 text-start">
-                    <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">{t('app.chat.oddlingCanon.label', { name: oddlingHandoffName(oddlingContext) })}</p>
+                    <p className="text-xs font-semibold text-vx-accent">{t('app.chat.oddlingCanon.label', { name: oddlingHandoffName(oddlingContext) })}</p>
                     <p className="mt-1 text-xs leading-relaxed text-vx-fg-body">{t('app.chat.oddlingCanon.help')}</p>
                   </div>
                 )}

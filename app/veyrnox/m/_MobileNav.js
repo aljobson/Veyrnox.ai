@@ -29,7 +29,7 @@ export function MobileTabs() {
               }`}
             >
               <Icon name={t.icon} size={20} className={active ? 'text-vx-accent' : ''} />
-              <span className="font-vx-mono text-[9px] tracking-[0.1em] font-bold">{translate.label(t.label).toLocaleUpperCase()}</span>
+              <span className="text-xs font-semibold">{translate.label(t.label)}</span>
             </Link>
           );
         })}
@@ -42,11 +42,11 @@ export function MobileJumps() {
   const { t: translate, href } = useI18n();
   const path = splitLocalePath(usePathname()).rest.replace(/^\/veyrnox/, '');
   const jumps = [
-    { href: '/m/create',  label: 'CREATE' },
-    { href: '/m/job',     label: 'JOB' },
-    { href: '/m/explore', label: 'EXPLORE' },
-    { href: '/m/library', label: 'LIBRARY' },
-    { href: '/m/credits', label: 'CREDITS' },
+    { href: '/m/create',  label: 'Create' },
+    { href: '/m/job',     label: 'Job' },
+    { href: '/m/explore', label: 'Explore' },
+    { href: '/m/library', label: 'Library' },
+    { href: '/m/credits', label: 'Credits' },
   ];
   return (
     <div className="flex gap-1.5 flex-wrap justify-center py-4 px-3">
@@ -56,13 +56,13 @@ export function MobileJumps() {
           <Link
             key={j.href}
             href={href(j.href)}
-            className={`font-vx-mono text-[10px] font-bold tracking-[0.12em] px-3.5 py-2 rounded-full border ${
+            className={`text-xs font-semibold px-3.5 py-2 rounded-full border ${
               active
                 ? 'bg-vx-accent text-vx-accent-ink border-transparent'
                 : 'border-vx-border text-vx-fg-muted'
             }`}
           >
-            {j.label === 'JOB' ? translate('mobile.job').toLocaleUpperCase() : translate.label(j.label[0] + j.label.slice(1).toLowerCase()).toLocaleUpperCase()}
+            {j.label === 'Job' ? translate('mobile.job') : translate.label(j.label)}
           </Link>
         );
       })}

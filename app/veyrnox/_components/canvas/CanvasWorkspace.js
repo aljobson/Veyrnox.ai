@@ -103,7 +103,7 @@ export function CanvasWorkspace({ requestedStarter = 'blank' }) {
   return <div className="mx-auto max-w-[112rem] px-4 pb-24 pt-6 sm:px-8 sm:pt-9">
     <header className="mb-5 flex flex-wrap items-end justify-between gap-5">
       <div className="max-w-3xl">
-        <p className="font-vx-mono text-[10px] uppercase tracking-[0.18em] text-vx-accent">{t('app.film.canvas.studios')}</p>
+        <p className="text-sm font-semibold text-vx-accent">{t('app.film.canvas.studios')}</p>
         <h1 className="mt-2 text-3xl font-black sm:text-5xl">{t('app.film.canvas.pageTitle')}</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('app.film.canvas.pageIntro')}</p>
       </div>

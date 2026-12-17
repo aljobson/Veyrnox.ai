@@ -28,12 +28,12 @@ export default function DesignSystem() {
         <b className="text-vx-money">amber is money</b>.
         Chrome stays monochrome; content thumbnails carry the color.
       </p>
-      <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-faint mt-3">
-        TARGET: NEXT.JS + TAILWIND · WEB 1440 · MOBILE 390 · WCAG 4.5:1 BODY TEXT
+      <div className="text-xs font-semibold text-vx-fg-faint mt-3">
+        Target: Next.js + Tailwind · web 1440 · mobile 390 · WCAG 4.5:1 body text
       </div>
 
       {/* 01 COLOR */}
-      <Section num="01" title="COLOR TOKENS">
+      <Section num="01" title="Color tokens">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {COLORS.map((c) => (
             <div key={c.name} className="border border-vx-border rounded-2xl overflow-hidden">
@@ -42,35 +42,35 @@ export default function DesignSystem() {
                 <div className="text-[13px] font-bold">{c.name}</div>
                 <div className="flex justify-between mt-1">
                   <span className="font-vx-mono text-[10.5px] text-vx-fg-muted">{c.hex}</span>
-                  <span className="font-vx-mono text-[9px] tracking-[0.08em] text-vx-fg-faint">{c.token}</span>
+                  <span className="font-vx-mono text-[10px] text-vx-fg-faint">{c.token}</span>
                 </div>
                 <div className="text-[11px] text-vx-fg-muted mt-1.5 leading-[1.45]">{c.use}</div>
               </div>
             </div>
           ))}
         </div>
-        <div className="flex flex-wrap gap-6 mt-4 font-vx-mono text-[10px] tracking-[0.1em] text-vx-fg-muted">
-          <span>PROHIBITED: LIME / CHARTREUSE FAMILY (#B0FF00–#D8FF80) — ANYWHERE</span>
-          <span>AQUA ON BLACK: LARGE TEXT + BUTTONS ONLY · BODY TEXT STAYS NEUTRAL</span>
+        <div className="flex flex-wrap gap-6 mt-4 text-xs font-semibold text-vx-fg-muted">
+          <span>Prohibited: lime / chartreuse family (#B0FF00–#D8FF80) — anywhere</span>
+          <span>Aqua on black: large text + buttons only · body text stays neutral</span>
         </div>
       </Section>
 
       {/* 02 TYPE */}
-      <Section num="02" title="TYPE — ARCHIVO + JETBRAINS MONO">
+      <Section num="02" title="Type — Archivo + JetBrains Mono">
         <div className="border border-vx-border rounded-2xl p-7 flex flex-col gap-5">
           {/* Page titles come in two sizes and no third (veyrnox.css). */}
-          <TypeRow sample="Index title 52 / 76 / 92" klass="vx-display vx-title-index" spec="ARCHIVO 900 · −0.04EM · 0.94 · PRICING, MODELS, TEMPLATES, TOOLS, GUIDES · THE HOME PAGE'S HERO AND CLOSING LINES" />
-          <TypeRow sample="Detail title 40 / 56" klass="vx-display vx-title-detail" spec="ARCHIVO 900 · −0.04EM · 0.94 · ONE MODEL, TEMPLATE, GUIDE OR LEGAL PAGE · SECTION HEADINGS" />
-          <TypeRow sample="Studio screen title 24–30" klass="text-3xl font-black tracking-[-0.02em]" spec="ARCHIVO 900 · −0.02EM" />
-          <TypeRow sample="Card / section title 15–17" klass="text-[17px] font-bold"                        spec="ARCHIVO 700" />
-          <TypeRow sample="Body 13–14 / 1.55 — neutral #C9C9CF on black, never aqua" klass="text-[14px] text-vx-fg-body leading-[1.6]" spec="ARCHIVO 500" />
-          <TypeRow sample="MICRO-LABEL 10–11 · +0.12EM TRACKING · UPPERCASE" klass="font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted" spec="JETBRAINS MONO 700" />
-          <TypeRow sample="−122 cr · 96 / 1,000" klass="font-vx-mono text-[20px] font-bold text-vx-money vx-num" spec="ALL CREDIT NUMERALS + JOB STATES: MONO, TABULAR FIGURES — NON-NEGOTIABLE" />
+          <TypeRow sample="Index title 52 / 76 / 92" klass="vx-display vx-title-index" spec="Archivo 900 · −0.04em · 0.94 · pricing, models, templates, tools, guides · the home page's hero and closing lines" />
+          <TypeRow sample="Detail title 40 / 56" klass="vx-display vx-title-detail" spec="Archivo 900 · −0.04em · 0.94 · one model, template, guide or legal page · section headings" />
+          <TypeRow sample="Studio screen title 24–30" klass="text-3xl font-black tracking-[-0.02em]" spec="Archivo 900 · −0.02em" />
+          <TypeRow sample="Card / section title 15–17" klass="text-[17px] font-bold"                        spec="Archivo 700" />
+          <TypeRow sample="Body 13–14 / 1.55 — neutral #C9C9CF on black, never aqua" klass="text-[14px] text-vx-fg-body leading-[1.6]" spec="Archivo 500" />
+          <TypeRow sample="Label 12 · sentence case · no added spacing" klass="text-xs font-semibold text-vx-fg-muted" spec="Archivo 600" />
+          <TypeRow sample="−122 cr · 96 / 1,000" klass="font-vx-mono text-[20px] font-bold text-vx-money vx-num" spec="All credit numerals + job states: mono, tabular figures — non-negotiable" />
         </div>
       </Section>
 
       {/* 03 BUTTONS */}
-      <Section num="03" title="BUTTONS — PILL (999PX), COST RIDES THE PRIMARY">
+      <Section num="03" title="Buttons — pill (999px), cost rides the primary">
         <div className="border border-vx-border rounded-2xl p-7 flex flex-wrap gap-4 items-center">
           <button className="flex items-center gap-10 bg-vx-accent text-vx-accent-ink rounded-full px-6 py-3.5 font-extrabold hover:bg-vx-accent-hover">
             <span>Generate</span>
@@ -84,7 +84,7 @@ export default function DesignSystem() {
       </Section>
 
       {/* 04 CHIPS */}
-      <Section num="04" title="CHIPS, BADGES">
+      <Section num="04" title="Chips, badges">
         <div className="border border-vx-border rounded-2xl p-7 flex flex-wrap gap-3 items-center">
           <span className="inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-border text-vx-fg-muted">Neutral</span>
           <span className="inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">Recommended</span>
@@ -95,11 +95,11 @@ export default function DesignSystem() {
       </Section>
 
       {/* 05 PRESET CARD */}
-      <Section num="05" title="PRESET CARD ANATOMY">
+      <Section num="05" title="Preset card anatomy">
         <div className="border border-vx-border rounded-2xl p-7">
           <div className="max-w-[300px] rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
             <div className="h-48 relative" style={{ background: 'linear-gradient(135deg,#1b0632,#5a0e6a,#e4318f)' }}>
-              <span className="absolute top-3 left-3 inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-border text-vx-fg-muted bg-black/45 backdrop-blur-sm">CACHED</span>
+              <span className="absolute top-3 left-3 inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-border text-vx-fg-muted bg-black/45 backdrop-blur-sm">Cached</span>
               <span className="absolute top-3 right-3 font-vx-mono text-[11px] font-bold text-white/85 bg-black/45 backdrop-blur-sm rounded-full px-2.5 py-1 vx-num inline-flex items-center gap-1"><Icon name="play" size={10} />5.8k</span>
             </div>
             <div className="px-4 py-3 flex items-start justify-between gap-3">
@@ -119,7 +119,7 @@ export default function DesignSystem() {
       </Section>
 
       {/* 06 BALANCE PILL */}
-      <Section num="06" title="BALANCE PILL">
+      <Section num="06" title="Balance pill">
         <div className="border border-vx-border rounded-2xl p-7 flex gap-4 items-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 py-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-vx-money" />
@@ -132,10 +132,10 @@ export default function DesignSystem() {
       </Section>
 
       {/* 08 ACCESSIBILITY */}
-      <Section num="08" title="ACCESSIBILITY — COLOUR-BLIND SAFE">
+      <Section num="08" title="Accessibility — colour-blind safe">
         <div className="border border-vx-border rounded-2xl p-7 grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-6">
           <div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">NEVER COLOUR ALONE</div>
+            <div className="text-xs font-semibold text-vx-fg-muted">Never colour alone</div>
             <p className="mt-2 text-[13px] text-vx-fg-body leading-[1.6]">
               Every semantic state carries an unambiguous Phosphor icon. Aqua check (action / success),
               amber diamond (money / premium), red x (failure), blue warning (warning), amber star (featured).
@@ -153,39 +153,39 @@ export default function DesignSystem() {
             </ul>
           </div>
           <div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted mb-3">STATE CHIPS · WITH ICON</div>
+            <div className="text-xs font-semibold text-vx-fg-muted mb-3">State chips · with icon</div>
             <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border px-3 py-1 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">
                 <Icon name="check" size={10} />DONE
               </span>
-              <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border px-3 py-1 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">
                 <Icon name="dot" size={10} />RUNNING
               </span>
-              <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-danger/40 text-vx-danger bg-vx-danger/[0.07]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border px-3 py-1 border-vx-danger/40 text-vx-danger bg-vx-danger/[0.07]">
                 <Icon name="close" size={10} />FAILED · REFUNDED
               </span>
-              <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-money/40 text-vx-money bg-vx-money/[0.07]">
-                <Icon name="diamond" size={10} />PREMIUM
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border px-3 py-1 border-vx-money/40 text-vx-money bg-vx-money/[0.07]">
+                <Icon name="diamond" size={10} />Premium
               </span>
-              <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-warn/40 text-vx-warn bg-vx-warn/[0.07]">
-                <Icon name="warning" size={10} />ATTENTION
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border px-3 py-1 border-vx-warn/40 text-vx-warn bg-vx-warn/[0.07]">
+                <Icon name="warning" size={10} />Attention
               </span>
-              <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full px-3 py-1.5 bg-vx-money text-vx-money-ink">
-                <Icon name="starFill" size={10} />MOST PICKED
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3 py-1 bg-vx-money text-vx-money-ink">
+                <Icon name="starFill" size={10} />Most picked
               </span>
             </div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-faint mt-6">
-              PROHIBITED — RED / GREEN AS ONLY DIFFERENTIATOR · AQUA-ON-BLACK BODY TEXT · LIME (#B0FF00–#D8FF80)
+            <div className="text-xs font-semibold text-vx-fg-faint mt-6">
+              Prohibited — red / green as only differentiator · aqua-on-black body text · lime (#B0FF00–#D8FF80)
             </div>
           </div>
         </div>
       </Section>
 
       {/* 07 SHAPE MOTION */}
-      <Section num="07" title="SHAPE, MOTION">
+      <Section num="07" title="Shape, motion">
         <div className="border border-vx-border rounded-2xl p-7 grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">RADII</div>
+            <div className="text-xs font-semibold text-vx-fg-muted">Radii</div>
             <ul className="mt-2 text-[13px] text-vx-fg-body space-y-1">
               <li>Cards · 12–16px</li>
               <li>Inputs · 8px</li>
@@ -195,7 +195,7 @@ export default function DesignSystem() {
             </ul>
           </div>
           <div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">MOTION</div>
+            <div className="text-xs font-semibold text-vx-fg-muted">Motion</div>
             <ul className="mt-2 text-[13px] text-vx-fg-body space-y-1">
               <li>Hover / selection · 150–200ms ease-out</li>
               <li>Generating shimmer · 1.6s linear infinite</li>
@@ -209,7 +209,7 @@ export default function DesignSystem() {
       </Section>
 
       {/* 09 RECEIPT SLIP */}
-      <Section num="09" title="RECEIPT SLIP — THE ONE MATERIAL">
+      <Section num="09" title="Receipt slip — the one material">
         <div className="border border-vx-border rounded-2xl p-7 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-8 items-start">
           <div className="vx-paper-shadow max-w-[420px]">
             <div className="vx-paper px-6 pt-9 pb-10">
@@ -231,7 +231,7 @@ export default function DesignSystem() {
             </div>
           </div>
           <div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">HOW IT IS BUILT</div>
+            <div className="text-xs font-semibold text-vx-fg-muted">How it is built</div>
             <ul className="mt-2 text-[13px] text-vx-fg-body space-y-1.5 leading-[1.6]">
               <li><code>.vx-paper</code> re-points the colour tokens at a paper palette and tears the top and bottom edge. Any component works inside it unchanged, in both themes.</li>
               <li><code>.vx-paper-shadow</code> goes on a wrapper: the torn-edge mask would clip a shadow on the slip itself.</li>
@@ -249,7 +249,7 @@ export default function DesignSystem() {
 function Section({ num, title, children }) {
   return (
     <section className="mt-14">
-      <div className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-accent mb-4">
+      <div className="text-sm font-semibold text-vx-accent mb-4">
         {num} · {title}
       </div>
       {children}

@@ -38,7 +38,7 @@ export function PromptAssetPicker({
         {hint ? <p className="min-w-56 flex-1 text-xs leading-5 text-vx-fg-muted">{hint}</p> : null}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-vx-border pt-3 text-[10px] font-bold uppercase tracking-[0.1em]">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-vx-border pt-3 text-xs font-semibold">
         <span className="text-vx-fg-muted">{assets.length ? t(pluralKey(t, locale, 'app.music.promptAssets.count', assets.length), { count: assets.length }) : t('app.music.promptAssets.none')}</span>
         <span className="break-words text-vx-fg-body"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {t('app.music.promptAssets.local')}</span>
       </div>

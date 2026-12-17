@@ -19,7 +19,7 @@ const SLOTS = {
   audio: { labelKey: 'app.create.sources.audio.label', hint: 'app.create.sources.audio.hint', add: 'app.create.sources.audio.add' },
 };
 
-const pill = 'inline-flex min-h-11 items-center font-vx-mono text-[11px] font-bold rounded-full px-3.5 py-1.5 border border-vx-border text-vx-fg-muted hover:text-vx-fg shrink-0 disabled:opacity-50 has-disabled:opacity-50';
+const pill = 'inline-flex min-h-11 items-center text-xs font-semibold rounded-full px-3.5 py-1.5 border border-vx-border text-vx-fg-muted hover:text-vx-fg shrink-0 disabled:opacity-50 has-disabled:opacity-50';
 
 /**
  * @param {object} props
@@ -134,14 +134,14 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         )}
         {/* On a phone the text keeps the rest of the picture's line and the buttons wrap below it. */}
         <div className="min-w-0 grow basis-[calc(100%-5rem)] sm:basis-40">
-          <div className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">
+          <div className="text-xs font-semibold text-vx-fg-muted">
             {(spec.label ? tOr(t, `label.${spec.label}`, spec.label) : t(ui.labelKey))}{spec.required ? t("app.create.sources.required") : t("app.create.sources.optional")}
             {showTokens && picked && slot !== 'endImage' && <span className="ms-2 text-vx-fg-body">{promptToken(kind, 1)}</span>}
           </div>
           <div className={`text-xs text-vx-fg-body mt-1 ${picked ? 'truncate' : ''}`}>
             {picked ? (picked.file ? picked.file.name : picked.sourceKey ? picked.label : t('app.create.sources.libraryName', {name: tOr(t, `app.helpers.message.${picked.labelCode}`, picked.label)})) : [hint, ...limits].join(', ')}
           </div>
-          {picked ? <p id={helpId} className="mt-1 break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body">
+          {picked ? <p id={helpId} className="mt-1 break-words text-xs font-semibold text-vx-fg-body">
             {ready(picked)}
           </p> : null}
           {picked && (spec.minSeconds || spec.minSide || spec.maxSide) ? <p className="text-xs text-vx-fg-muted mt-1">{(mp4Only ? [hint, ...limits] : limits).join(', ')}</p> : null}
@@ -175,7 +175,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         {kind === 'image' && picked.previewUrl && <img src={picked.previewUrl} alt={t(slot === 'endImage' ? 'app.create.sources.endAlt' : 'app.create.sources.startAlt')} className="w-16 h-16 rounded-sm object-cover" />}
         {showTokens && <span className="font-vx-mono text-[10px] text-vx-fg-muted shrink-0">{promptToken(kind, index + 1)}</span>}
         <span className="min-w-0 flex-1 truncate text-xs">{picked.file?.name || picked.label || t('app.create.sources.image.label')}</span>
-        <span className="basis-full break-words text-[10px] font-bold uppercase tracking-[0.06em] text-vx-fg-body">{ready(picked)}</span>
+        <span className="basis-full break-words text-xs font-semibold text-vx-fg-body">{ready(picked)}</span>
         {picked.needsUpload && <label className={pill}><Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{t('app.create.reattach')}<input type="file" className="sr-only" accept={accept} disabled={hold} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pickFile(slot, file, entries[index].index); }} /></label>}
         {picked.file && slot === 'image' && entries[index].index === 0 && onDraw && <button type="button" onClick={onDraw} disabled={hold} className={pill}>{t('app.create.sources.draw')}</button>}
         {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, entries[index].index, entries[index - 1].index)} aria-label={t('app.create.sources.moveEarlier')}><Icon name="arrowUp" size={14} /></button>}

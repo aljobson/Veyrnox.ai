@@ -122,7 +122,7 @@ function DashboardView({ report }) {
 
   if (planTier === null) return <p className="text-sm text-vx-fg-muted">{t("app.publish.analytics.loadingPlan")}</p>;
   if (planTier === 'free') return <section className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-6">
-    <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("publish.plan.colPlan")}</p>
+    <p className="text-sm font-semibold text-vx-accent">{t("publish.plan.colPlan")}</p>
     <h2 className="mt-2 text-2xl font-black">{t("app.publish.analytics.unlock")}</h2>
     <p className="mt-3 text-sm text-vx-fg-body">{t("app.publish.analytics.planIncludes")}</p>
     <Link href="/app/publish/plan" className="mt-5 inline-block rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-vx-accent-ink">{t("app.publish.smartlink.viewPlan")}</Link>
@@ -134,7 +134,7 @@ function DashboardView({ report }) {
   const ranges = RANGES.filter((range) => !range.paid || planTier === 'publish');
   const comparisonRange = comparePrevious ? previousRange(range) : null;
   return <div className="space-y-6">
-    {report.title&&<section className="rounded-2xl border border-vx-border p-5" style={{borderInlineStartColor:report.accent,borderInlineStartWidth:4}}><p className="text-xs font-bold uppercase tracking-widest text-vx-fg-muted">{t("app.publish.analytics.savedReport")}</p><h2 className="mt-1 text-2xl font-black">{report.title}</h2></section>}
+    {report.title&&<section className="rounded-2xl border border-vx-border p-5" style={{borderInlineStartColor:report.accent,borderInlineStartWidth:4}}><p className="text-sm font-semibold text-vx-fg-muted">{t("app.publish.analytics.savedReport")}</p><h2 className="mt-1 text-2xl font-black">{report.title}</h2></section>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="inline-flex items-center gap-2 text-sm font-bold text-vx-fg">
         {showPortfolio ? <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-vx-accent/15 text-vx-accent">Σ</span> : <NetworkLogo network={selected.network} />}

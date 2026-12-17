@@ -29,7 +29,7 @@ export default function VeyConversation({ messages, answer, plan, busy, showButt
       className="ms-1 mt-1.5 min-h-8 rounded-lg border border-vx-border px-2 py-1 text-[11px] font-semibold text-vx-fg-muted hover:text-vx-fg">{t("public.vey.park")}</button>}
     {plan && !busy && (
       <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-vx-border/70 pt-1">
-        <span className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">
+        <span className="text-xs font-semibold text-vx-fg-faint">
           {answerSource === 'local' ? t("public.vey.sourceLocal") : answerSource === 'ai' ? t("public.vey.sourceAI") : t("public.vey.sourceGuide")}
         </span>
         <div className="flex items-center gap-1" aria-label={t("public.vey.useful")}>

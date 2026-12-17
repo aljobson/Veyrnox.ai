@@ -17,8 +17,8 @@ const errors = read('../app/veyrnox/_lib/createErrors.js');
 const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));
 const sendOne = submit.slice(submit.indexOf('await sendInOrder('));
 
-test('the IMAGES control is shown for image models only', () => {
-    assert.match(page, /\{takesImageCount\(model\) && <ChipSelect assistantTarget="create.count" aria-label="IMAGES" options=\{IMAGE_COUNTS\} value=\{count\} onChange=\{setCount\}/);
+test('the Images control is shown for image models only', () => {
+    assert.match(page, /\{takesImageCount\(model\) && <ChipSelect assistantTarget="create.count" aria-label="Images" options=\{IMAGE_COUNTS\} value=\{count\} onChange=\{setCount\}/);
     assert.equal((page.match(/assistantTarget="create.count"/g) || []).length, 1);
     assert.match(page, /const n = imageCount\(model, count\);/);
 });

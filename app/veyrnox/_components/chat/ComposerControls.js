@@ -168,7 +168,7 @@ export function AgentComposerBar({ agentMode, onAgentMode, skillIds, onSkill, sk
         {skillsOpen && (
           <div className="absolute bottom-[calc(100%+0.5rem)] inset-x-3 z-30 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel-raised shadow-[0_20px_60px_rgb(0_0_0/0.38)] sm:inset-x-auto sm:start-0 sm:w-[23rem]">
             <div className="border-b border-vx-border px-4 py-3">
-              <p className="font-vx-mono text-[9px] font-bold tracking-[0.13em] text-vx-accent">{t('app.chat.agent.usableSkills')}</p>
+              <p className="text-xs font-semibold text-vx-accent">{t('app.chat.agent.usableSkills')}</p>
               <p className="mt-1 text-xs text-vx-fg-muted">{t('app.chat.agent.skillsHelp', { count: MAX_SELECTED_SKILLS })}</p>
             </div>
             <ul className="max-h-72 overflow-y-auto p-2">

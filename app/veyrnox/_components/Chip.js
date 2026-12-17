@@ -1,6 +1,6 @@
 import { Icon } from './Icon';
 
-// Micro-label chip: JetBrains Mono, uppercase, tracking, 10-11px.
+// Label chip: 12px semibold in sentence case, with no added letter spacing.
 // Every tone carries an icon so meaning survives color-blindness (deutan/protan/tritan)
 // and monochrome print. Set `noGlyph` to opt out only when the surrounding text
 // already carries an equivalent signal.
@@ -15,7 +15,7 @@ export function Chip({ tone = 'neutral', children, className = '', noGlyph = fal
   };
   const t = tones[tone] || tones.neutral;
   return (
-    <span className={`inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 ${t.cls} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border px-3 py-1 ${t.cls} ${className}`}>
       {!noGlyph && t.icon && <Icon name={t.icon} size={10} />}
       {children}
     </span>

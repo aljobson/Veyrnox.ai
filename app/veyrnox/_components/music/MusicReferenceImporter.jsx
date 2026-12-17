@@ -95,7 +95,7 @@ function ReferenceCard({ reference, active, removing, sourcesEnabled, onOpenPlay
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><h3 className="truncate font-vx text-xl font-black">{reference.title}</h3><p className="mt-1 truncate text-sm text-vx-fg-muted">{reference.creator}</p></div>
-          <span className="shrink-0 rounded-full border border-vx-border px-2.5 py-1 text-[11px] font-black uppercase tracking-wide">{provider}</span>
+          <span className="shrink-0 rounded-full border border-vx-border px-2.5 py-1 text-xs font-semibold">{provider}</span>
         </div>
         <p className="mt-4 text-xs leading-5 text-vx-fg-muted">{owned ? sourcesEnabled ? 'You marked this recording and composition as owned or licensed.' : 'Owned-master upload is not available yet; this remains a playback reference.' : 'Saved for inspiration only. This media is never sent to generation.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -210,7 +210,7 @@ export function MusicReferenceImporter({ referencesEnabled = false, sourcesEnabl
   return (
     <section aria-labelledby="reference-import-title" className="mt-8 rounded-2xl border border-vx-border bg-vx-panel p-5 sm:p-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)] lg:items-start">
-        <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Your reference shelf</p><h2 id="reference-import-title" className="mt-1 font-vx text-3xl font-black">Bring a YouTube or SoundCloud link</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-vx-fg-body">Save official artwork and playback beside your Veyrnox.ai beats. Audio and thumbnail files stay with the provider; Veyrnox.ai stores only the link and public metadata.</p></div>
+        <div><p className="text-sm font-semibold text-vx-accent">Your reference shelf</p><h2 id="reference-import-title" className="mt-1 font-vx text-3xl font-black">Bring a YouTube or SoundCloud link</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-vx-fg-body">Save official artwork and playback beside your Veyrnox.ai beats. Audio and thumbnail files stay with the provider; Veyrnox.ai stores only the link and public metadata.</p></div>
         {unavailable ? <div role="status" className="rounded-2xl border border-vx-border bg-vx-base p-5 text-sm text-vx-fg-muted">New reference saves are not available yet. You can still view and remove saved links, and explore Veyrnox.ai beats below.</div> : <form onSubmit={add} className="rounded-2xl border border-vx-border bg-vx-base p-4">
           <label className="block text-sm font-bold">Public track URL<input type="url" required value={url} onChange={(event) => { setUrl(event.target.value); setError(''); }} placeholder="https://youtube.com/watch?v=… or https://soundcloud.com/…" className="mt-2 min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-panel px-3 text-sm placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" /></label>
           <fieldset className="mt-4"><legend className="text-sm font-bold">How may you use it?</legend><div className="mt-2 space-y-2 text-xs leading-5 text-vx-fg-body">

@@ -65,7 +65,7 @@ function TurnCard({ turn, index, total, voice, side, onChange, onMove, onRemove,
         <div className="flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-full border border-vx-accent/50 bg-vx-accent/[0.08] font-vx-mono text-[10px] font-black text-vx-accent">{side}</span>
           <div>
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">TURN {String(index + 1).padStart(2, '0')}</p>
+            <p className="text-xs font-semibold text-vx-accent">Turn {String(index + 1).padStart(2, '0')}</p>
             <p className="mt-0.5 text-[10px] text-vx-fg-muted">{voice ? `Stock voice · ${voice}` : 'Name the speaker to assign a stock voice'}</p>
           </div>
         </div>
@@ -77,11 +77,11 @@ function TurnCard({ turn, index, total, voice, side, onChange, onMove, onRemove,
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
         <label className="text-xs font-bold text-vx-fg-muted">
-          SPEAKER
+          Speaker
           <input className={`${field} mt-2`} value={turn.speaker} maxLength={30} disabled={disabled} onChange={(event) => onChange(turn.id, 'speaker', event.target.value)} placeholder="Ana" />
         </label>
         <label className="text-xs font-bold text-vx-fg-muted">
-          <span className="flex items-center justify-between gap-3"><span>WORDS</span><span className="font-vx-mono font-normal text-vx-fg-faint">{turn.text.length} chars</span></span>
+          <span className="flex items-center justify-between gap-3"><span>Words</span><span className="font-vx-mono font-normal text-vx-fg-faint">{turn.text.length} chars</span></span>
           <textarea className={`${field} mt-2 min-h-20 resize-y`} value={turn.text} disabled={disabled} onChange={(event) => onChange(turn.id, 'text', event.target.value)} placeholder="Write exactly what this speaker says…" />
         </label>
       </div>
@@ -318,7 +318,7 @@ export default function DialogueStudio() {
       <div className="mx-auto w-full max-w-[1280px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
         <header className="border-b border-vx-border pb-8">
           <div className="flex flex-wrap items-center gap-3">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">DIALOGUE STUDIO</p>
+            <p className="text-xs font-semibold text-vx-accent">Dialogue studio</p>
             <Chip tone="neutral">{live ? 'Live catalog' : 'Cached catalog'}</Chip>
           </div>
           <h1 className="vx-display mt-3 text-[40px] leading-[0.95] sm:text-[58px]">Direct the conversation.</h1>
@@ -329,7 +329,7 @@ export default function DialogueStudio() {
         <section className="mt-6" aria-labelledby="dialogue-mode-title">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">CREATION MODE</p>
+              <p className="text-sm font-semibold text-vx-fg-muted">Creation mode</p>
               <h2 id="dialogue-mode-title" className="mt-1 text-xl font-black">Choose the deliverable</h2>
             </div>
             <p className="max-w-xl text-xs leading-5 text-vx-fg-muted">Photo dialogue is a native two-person render, not two single-person clips stitched together. Reviewed dialogue audio can continue into Video Dubbing; automatic diarization, face mapping, overlap and per-turn uploaded audio remain unavailable.</p>
@@ -340,7 +340,7 @@ export default function DialogueStudio() {
               const available = mode.status === 'available' && Boolean(modeModel);
               return (
                 <button key={mode.id} type="button" disabled={!available || busy} onClick={() => chooseMode(mode.id)} aria-pressed={modeId === mode.id} className="min-h-36 rounded-2xl border border-vx-border bg-vx-panel p-4 text-left disabled:cursor-not-allowed disabled:opacity-55 aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/[0.07]">
-                  <span className={`font-vx-mono text-[9px] font-bold tracking-[0.12em] ${available ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{available ? mode.eyebrow : mode.status === 'planned' ? mode.eyebrow : 'UNAVAILABLE'}</span>
+                  <span className={`text-xs font-semibold ${available ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{available ? mode.eyebrow : mode.status === 'planned' ? mode.eyebrow : 'Unavailable'}</span>
                   <span className="mt-2 block text-sm font-black">{mode.label}</span>
                   <span className="mt-2 block text-[11px] leading-5 text-vx-fg-muted">{mode.description}</span>
                 </button>
@@ -355,7 +355,7 @@ export default function DialogueStudio() {
             <section className={`${card} p-4 sm:p-5`} aria-labelledby="portrait-dialogue-title">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">TWO-PERSON SOURCE</p>
+                  <p className="text-sm font-semibold text-vx-accent">Two-person source</p>
                   <h2 id="portrait-dialogue-title" className="mt-1 text-xl font-black">One photo, two visible adults</h2>
                   <p className="mt-1 max-w-2xl text-xs leading-5 text-vx-fg-muted">Use a clear, front-facing scene containing exactly two people. The render is fixed to about {MAX_PHOTO_DIALOGUE_SECONDS} seconds at 480p with safety screening enabled.</p>
                 </div>
@@ -368,7 +368,7 @@ export default function DialogueStudio() {
                 <div className="flex min-h-40 items-center justify-center overflow-hidden rounded-xl border border-dashed border-vx-border bg-vx-base">
                   <span className="break-all px-5 text-center text-xs text-vx-fg-muted">{portrait ? `Selected: ${portrait.name}` : 'JPEG, PNG or WebP · 20 MB max'}</span>
                 </div>
-                <label className="text-xs font-bold text-vx-fg-muted">SCENE DIRECTION
+                <label className="text-xs font-bold text-vx-fg-muted">Scene direction
                   <textarea className={`${field} mt-2 min-h-28 resize-y`} value={scene} maxLength={2000} disabled={busy} onChange={(event) => { setScene(event.target.value); setError(null); }} />
                   <span className="mt-2 block font-normal leading-5 text-vx-fg-faint">Describe the shared setting and interaction. Do not request a real person without permission.</span>
                 </label>
@@ -383,7 +383,7 @@ export default function DialogueStudio() {
           <section className={`${card} p-4 sm:p-5`} aria-labelledby="dialogue-turns-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">ORDERED SCRIPT</p>
+                <p className="text-sm font-semibold text-vx-accent">Ordered script</p>
                 <h2 id="dialogue-turns-title" className="mt-1 text-xl font-black">Speaker turns</h2>
                 <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{modeId === 'photo-dialogue' ? `Write exactly one contribution for the person on the left and one for the person on the right. Keep the combined speech near ${MAX_PHOTO_DIALOGUE_SECONDS} seconds.` : 'Each distinct name appears in Cast Map, where its provider stock voice can be chosen and remembered.'}</p>
               </div>
@@ -418,7 +418,7 @@ export default function DialogueStudio() {
           <aside className="space-y-5 lg:sticky lg:top-24">
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-vx-border px-5 py-4">
-                <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">RESULT</p><h2 className="mt-1 font-black">{modeId === 'photo-dialogue' ? 'Two-person video' : 'Multi-speaker audio'}</h2></div>
+                <div><p className="text-sm font-semibold text-vx-fg-muted">Result</p><h2 className="mt-1 font-black">{modeId === 'photo-dialogue' ? 'Two-person video' : 'Multi-speaker audio'}</h2></div>
                 {job && <Chip tone={job.state === 'failed' ? 'danger' : 'accent'}>{jobStateUi(job).label}</Chip>}
               </div>
               <div className="min-h-44 bg-vx-base p-5">
@@ -442,7 +442,7 @@ export default function DialogueStudio() {
 
             <section className={`${card} p-5`}>
               <div className="flex items-center justify-between gap-3">
-                <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">{modeId === 'photo-dialogue' ? 'PERSON VOICES' : 'CAST MAP'}</p>
+                <p className="text-xs font-semibold text-vx-fg-muted">{modeId === 'photo-dialogue' ? 'Person voices' : 'Cast map'}</p>
                 {modeId !== 'photo-dialogue' && audioAssignments.length > 0 && <button type="button" disabled={busy} onClick={resetCurrentCast} className="min-h-8 text-[10px] font-bold text-vx-accent underline disabled:opacity-40">Reset this cast</button>}
               </div>
               <div className="mt-3 space-y-2">
@@ -458,7 +458,7 @@ export default function DialogueStudio() {
             {modeId !== 'photo-dialogue' && (
               <section className={`${card} p-5`} aria-labelledby="project-casts-title">
                 <div>
-                  <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">REUSABLE ENSEMBLES</p>
+                  <p className="text-sm font-semibold text-vx-fg-muted">Reusable ensembles</p>
                   <h2 id="project-casts-title" className="mt-1 text-sm font-black">Project Casts</h2>
                   <p className="mt-1 text-[10px] leading-4 text-vx-fg-faint">Save the current two-to-four-character Cast Map. Optionally link each member to one owned Library portrait.</p>
                 </div>
@@ -501,7 +501,7 @@ export default function DialogueStudio() {
             )}
 
             <section className={`${card} p-5`}>
-              <div className="flex items-baseline justify-between"><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">APPROVE TOTAL</p><p className="font-vx-mono text-[11px] text-vx-fg-muted">balance {balance ?? '—'} cr</p></div>
+              <div className="flex items-baseline justify-between"><p className="text-xs font-semibold text-vx-fg-muted">Approve total</p><p className="font-vx-mono text-[11px] text-vx-fg-muted">balance {balance ?? '—'} cr</p></div>
               <p className="mt-2 font-vx-mono text-[38px] font-black text-vx-money">{model ? `−${model.credits} cr` : 'Unavailable'}</p>
               <p className="mt-2 text-xs leading-5 text-vx-fg-muted">One {modeId === 'photo-dialogue' ? 'short 480p video' : 'audio'} job. A failed job follows the existing refund path; nothing is spent while editing.</p>
               <Button className="mt-5 w-full justify-between" cost={model?.credits} disabled={blocked} onClick={submit}>{!model ? 'Model unavailable' : sending ? 'Submitting…' : generating ? 'Creating dialogue…' : modeId === 'photo-dialogue' ? 'Create video dialogue' : 'Create dialogue audio'}</Button>
@@ -511,7 +511,7 @@ export default function DialogueStudio() {
               {modeId === 'photo-dialogue' && portrait && !consent && <p className="mt-3 text-xs text-vx-fg-muted">Confirm permission from both depicted adults.</p>}
               {balance != null && model && model.credits > balance && <p className="mt-3 text-xs text-vx-danger">You need {model.credits - balance} more credits. <Link href="/app/credits" className="underline">Add credits</Link>.</p>}
               {error && <p role="alert" className="mt-3 text-xs text-vx-danger">{errorCopy}{error.retryAfter ? ` Retry in ${error.retryAfter}s.` : ''}</p>}
-              <p className="mt-3 text-center font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-faint">PRICE PINNED · STOCK VOICES · SAFETY CHECKED · NO CLONING</p>
+              <p className="mt-3 text-center text-xs font-semibold text-vx-fg-faint">Price pinned · stock voices · safety checked · no cloning</p>
             </section>
           </aside>
         </div>

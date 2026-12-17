@@ -30,8 +30,8 @@ test('English rendered text stays on the approved baseline outside intentional O
     const text = visibleText(renderScenario(scenario, 'en', messages));
     if (scenario.area === 'oddlings') {
       assert.match(text, /Start fresh/);
-      assert.match(text, /IMAGE TO TRANSFORM · OPTIONAL/);
-      assert.match(text, /BEST FIT SELECTED · Flux\.2 \[pro\]/);
+      assert.match(text, /Image to transform · optional/);
+      assert.match(text, /Best fit selected · Flux\.2 \[pro\]/);
       assert.doesNotMatch(text, /Duchess Volume|Local moodboard preview/);
       continue;
     }

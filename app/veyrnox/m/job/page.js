@@ -28,7 +28,7 @@ export default async function MobileJob() {
 
         <div className="mt-4 rounded-2xl border border-vx-border bg-vx-panel p-4">
           <div className="flex justify-between items-baseline">
-            <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t('mobile.state')}</span>
+            <span className="text-xs font-semibold text-vx-fg-muted">{t('mobile.state')}</span>
             <span className="font-vx-mono text-[11px] font-bold text-vx-accent">{t('mobile.rendering')}</span>
           </div>
           <div className="mt-3 h-1.5 rounded-full bg-vx-border overflow-hidden">

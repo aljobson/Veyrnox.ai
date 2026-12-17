@@ -139,7 +139,7 @@ export function MusicVoices({ enrollmentInitiallyAvailable = false }) {
 
   return <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Private voice ownership</p>
+      <div><p className="text-sm font-semibold text-vx-accent">Private voice ownership</p>
         <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Verify your music voice</h1>
         <p className="mt-3 max-w-2xl text-vx-fg-body">Prove that a reusable singing or rap voice belongs to you. Veyrnox.ai reviews two private recordings; this does not create a provider persona.</p></div>
       <Link href="/app/music/library" className="text-sm font-bold text-vx-accent underline underline-offset-4">Back to Music Library</Link>
@@ -148,7 +148,7 @@ export function MusicVoices({ enrollmentInitiallyAvailable = false }) {
     <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-6">
         {terminal ? <section data-testid={`music-voice-${terminal.status}`} className={card}>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Previous verification</p>
+          <p className="text-sm font-semibold text-vx-accent">Previous verification</p>
           <h2 className="mt-2 text-2xl font-black">{terminal.status === 'rejected' ? 'Not verified' : terminal.status === 'revoked' ? 'Voice revoked' : 'Verification expired'}</h2>
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{terminal.status === 'rejected'
             ? `Review result: ${String(terminal.reason_code || 'policy_failed').replaceAll('_', ' ')}. You can submit a new reference below.`
@@ -156,7 +156,7 @@ export function MusicVoices({ enrollmentInitiallyAvailable = false }) {
               : 'This verification is no longer active. You can start a new verification below.'}</p>
         </section> : null}
         {!active && enrollmentAvailable ? <form onSubmit={enroll} className={card}>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">1 · Reference</p>
+          <p className="text-sm font-semibold text-vx-accent">1 · Reference</p>
           <h2 className="mt-2 text-2xl font-black">Add a recording of your own voice</h2>
           <p className="mt-2 text-sm leading-6 text-vx-fg-muted">Choose a clear 2-second to 5-minute MP3 or WAV recording where your voice is easy to identify.</p>
           <label className="mt-5 block text-sm font-bold">Voice name<input data-testid="music-voice-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-vx-field bg-vx-base px-4" /></label>
@@ -168,13 +168,13 @@ export function MusicVoices({ enrollmentInitiallyAvailable = false }) {
           <button data-testid="music-voice-enroll" disabled={busy || !name.trim() || !reference || !attestations.owner || !attestations.adult || !attestations.region} className="mt-6 min-h-12 rounded-full bg-vx-accent px-6 font-black text-vx-accent-ink disabled:opacity-40">{busy === 'enroll' ? 'Securing recording…' : 'Start private verification'}</button>
         </form> : null}
         {!active && !enrollmentAvailable ? <section data-testid="music-voice-enrollment-paused" className={card}>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Voice management remains available</p>
+          <p className="text-sm font-semibold text-vx-accent">Voice management remains available</p>
           <h2 className="mt-2 text-2xl font-black">New voice verification is paused</h2>
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">Existing voice status and consent withdrawal remain available while new enrollment is turned off.</p>
         </section> : null}
 
         {active?.status === 'challenge_issued' ? <section className={card}>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">2 · Live challenge</p>
+          <p className="text-sm font-semibold text-vx-accent">2 · Live challenge</p>
           <h2 className="mt-2 text-2xl font-black">Record the exact phrase now</h2>
           {!challenge ? <><p className="mt-3 text-sm leading-6 text-vx-fg-muted">For privacy, a phrase is shown only when issued. Generate a new one after a reload.</p><button data-testid="music-voice-new-challenge" disabled={busy} onClick={reissue} className="mt-5 min-h-11 rounded-full border border-vx-accent px-5 font-bold text-vx-accent">Issue a new phrase</button></>
             : <><p data-testid="music-voice-phrase" className="mt-5 rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-5 font-vx text-xl font-black leading-8">{challenge.phrase}</p>
@@ -184,8 +184,8 @@ export function MusicVoices({ enrollmentInitiallyAvailable = false }) {
               <button data-testid="music-voice-submit" type="button" disabled={busy || !liveRecording || !attestations.live} onClick={submit} className="mt-6 min-h-12 rounded-full bg-vx-accent px-6 font-black text-vx-accent-ink disabled:opacity-40">{busy === 'submit' ? 'Submitting securely…' : 'Submit for human review'}</button></>}
         </section> : null}
 
-        {active?.status === 'pending_review' ? <section data-testid="music-voice-pending" className={card}><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Review pending</p><h2 className="mt-2 text-2xl font-black">Your recordings are in the private review queue</h2><p className="mt-3 text-sm leading-6 text-vx-fg-muted">A different authorized reviewer checks the phrase and voice consistency. The request expires after seven days if it is not decided.</p></section> : null}
-        {active?.status === 'verified' ? <section data-testid="music-voice-verified" className={card}><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Verified</p><h2 className="mt-2 text-2xl font-black">{active.name}</h2><p className="mt-3 text-sm text-vx-fg-muted">Ownership verification expires {active.verification_expires_at ? new Date(active.verification_expires_at).toLocaleDateString() : 'after 30 days'}.</p></section> : null}
+        {active?.status === 'pending_review' ? <section data-testid="music-voice-pending" className={card}><p className="text-sm font-semibold text-vx-accent">Review pending</p><h2 className="mt-2 text-2xl font-black">Your recordings are in the private review queue</h2><p className="mt-3 text-sm leading-6 text-vx-fg-muted">A different authorized reviewer checks the phrase and voice consistency. The request expires after seven days if it is not decided.</p></section> : null}
+        {active?.status === 'verified' ? <section data-testid="music-voice-verified" className={card}><p className="text-sm font-semibold text-vx-accent">Verified</p><h2 className="mt-2 text-2xl font-black">{active.name}</h2><p className="mt-3 text-sm text-vx-fg-muted">Ownership verification expires {active.verification_expires_at ? new Date(active.verification_expires_at).toLocaleDateString() : 'after 30 days'}.</p></section> : null}
         {error ? <p role="alert" className="rounded-2xl border border-vx-danger/40 bg-vx-danger/10 p-4 text-sm text-vx-danger">{error}</p> : null}
       </div>
 

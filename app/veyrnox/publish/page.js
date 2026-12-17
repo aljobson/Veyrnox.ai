@@ -46,7 +46,7 @@ export default async function PublishPage() {
       <MarketingNav />
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
         <article className="max-w-[860px]">
-          <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{t('publish.kicker')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('publish.kicker')}</p>
           <h1 className="vx-display vx-title-index mt-5">{t('publish.title')}</h1>
           <p className="mt-7 text-lg sm:text-xl text-vx-fg-body leading-[1.6]">{t('publish.lead')}</p>
           <p className="mt-8">
@@ -89,7 +89,7 @@ export default async function PublishPage() {
             <h2 id="plans" className="text-2xl font-black">{t('publish.plan.title')}</h2>
             <ul className="mt-6 grid gap-4 md:grid-cols-2">
               <li className="flex flex-col border border-vx-border p-6">
-                <p className="font-vx-mono text-[12px] font-bold uppercase tracking-[0.16em] text-vx-fg-muted">{t('publish.plan.colFree')}</p>
+                <p className="text-sm font-semibold text-vx-fg-muted">{t('publish.plan.colFree')}</p>
                 <h3 className="mt-3 text-[44px] font-black leading-none">{money.format(0)}</h3>
                 <p className="mt-3 text-sm text-vx-fg-muted">{t('app.publish.plan.freeIncluded')}</p>
                 <ul className="my-6 space-y-3 border-t border-vx-border pt-5 text-sm text-vx-fg-body">
@@ -103,8 +103,8 @@ export default async function PublishPage() {
               {PUBLISH_PLANS.map((plan) => (
                 <li key={plan.id} className={`flex flex-col border p-6 ${plan.bestValue ? 'border-vx-accent' : 'border-vx-border'}`}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="font-vx-mono text-[12px] font-bold uppercase tracking-[0.16em] text-vx-accent">{t(`app.publish.plan.cadence.${plan.billingInterval}`)}</p>
-                    {plan.bestValue && <span className="bg-vx-accent px-2.5 py-1 text-[0.65rem] font-black uppercase tracking-wide text-black">{t('app.publish.plan.save')}</span>}
+                    <p className="text-xs font-semibold text-vx-accent">{t(`app.publish.plan.cadence.${plan.billingInterval}`)}</p>
+                    {plan.bestValue && <span className="bg-vx-accent px-2.5 py-1 text-xs font-semibold text-black">{t('app.publish.plan.save')}</span>}
                   </div>
                   <h3 className="mt-3 text-[44px] font-black leading-none">{money.format(plan.priceUsdCents / 100)}<span className="text-base font-normal text-vx-fg-muted"> / {t(`app.publish.plan.interval.${plan.billingInterval}`)}</span></h3>
                   {plan.bestValue

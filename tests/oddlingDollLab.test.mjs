@@ -10,12 +10,12 @@ const preview = resolveI18nSource(await readFile(new URL('../app/veyrnox/_compon
 
 test('Oddling Studio presents a Sims-style catalog and a price-forward action', () => {
   assert.match(source, /<OddlingCatalog picks=\{picks\} onPick=\{setPick\}/);
-  assert.match(catalog, /ODDLING CATALOG/);
+  assert.match(catalog, /Oddling catalog/);
   assert.match(catalog, /The final picture is made by AI from these choices/);
   assert.match(source, /Generate portrait/);
   assert.match(source, /Animate character/);
-  assert.match(source, /LIVE PRICE/);
-  assert.match(source, /NO CHARGE UNTIL CONFIRMED/);
+  assert.match(source, /Live price/);
+  assert.match(source, /no charge until confirmed/);
   assert.match(source, /oddlingPicks: picks/);
   assert.match(source, /router\.push\(destination\)/);
   assert.match(source, /Opening Create/);
@@ -28,7 +28,7 @@ test('Create keeps an Oddling handoff focused on the selected pipeline', async (
   const create = resolveI18nSource(await readCreateSource());
   assert.match(create, /storedDraft\?\.oddlingPicks/);
   assert.match(create, /setCharacter\(imported\)/);
-  assert.match(create, /ODDLING LOADED/);
+  assert.match(create, /Oddling loaded/);
   assert.match(create, /is linked to this generation/);
   assert.match(create, /\{oddlingTransfer && \(/, 'motion drafts keep a visible read-only passport summary');
   assert.match(create, /data-testid="oddling-generation-pipeline"/);

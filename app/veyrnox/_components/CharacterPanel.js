@@ -17,7 +17,7 @@ import {
   writeOddlingDraft,
 } from '../_lib/character';
 
-const pill = (on) => `font-vx-mono text-[10px] font-bold rounded-full px-3 py-1.5 border transition-colors ${
+const pill = (on) => `text-xs font-semibold rounded-full px-3 py-1.5 border transition-colors ${
   on ? 'border-vx-accent text-vx-accent bg-vx-accent/[0.07]' : 'border-vx-border text-vx-fg-muted hover:text-vx-fg hover:border-vx-fg/30'}`;
 
 const MUTABLE_GROUPS = new Set([
@@ -91,11 +91,11 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
       <div className="flex items-start justify-between gap-3 p-5">
         <div>
           <div className="flex items-center gap-2">
-            <span id="vx-character-title" className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t("app.create.character.studio")}</span>
-            <span className="rounded-full bg-vx-fg/[0.06] px-2 py-0.5 font-vx-mono text-[8px] tracking-[0.12em] text-vx-fg-muted">{t("app.create.character.fictional")}</span>
+            <span id="vx-character-title" className="text-xs font-semibold text-vx-accent">{t("app.create.character.studio")}</span>
+            <span className="rounded-full bg-vx-fg/[0.06] px-2 py-0.5 text-xs font-semibold text-vx-fg-muted">{t("app.create.character.fictional")}</span>
           </div>
           <h2 className="mt-1 text-lg font-extrabold">{t("app.create.character.title")}</h2>
-          <Link href="/app/oddlings" className="mt-2 inline-block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-accent hover:underline">{t("app.create.character.open")}</Link>
+          <Link href="/app/oddlings" className="mt-2 inline-block text-xs font-semibold text-vx-accent hover:underline">{t("app.create.character.open")}</Link>
         </div>
         <button id="vx-character-switch" aria-labelledby="vx-character-title vx-character-switch" onClick={() => onToggle(!enabled)} aria-pressed={enabled} className={pill(enabled)}>
           {enabled ? t("app.create.character.on") : t("app.create.character.start")}
@@ -112,14 +112,14 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
               alt={t('app.create.character.portrait', { name: original.name })}
               className="h-72 w-full object-contain"
             />
-            <figcaption className="absolute inset-x-2 bottom-2 rounded-lg bg-black/70 px-2.5 py-1.5 font-vx-mono text-[8px] tracking-[0.1em] text-white/80 backdrop-blur-sm">
+            <figcaption className="absolute inset-x-2 bottom-2 rounded-lg bg-black/70 px-2.5 py-1.5 text-xs font-semibold text-white/80 backdrop-blur-sm">
               {original.name}{' '}{t("app.create.character.portraitCaption")}</figcaption>
           </figure>}
 
           <div className="space-y-5 p-5">
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-fg-muted">{t("app.create.character.signal")}</span>
+                <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.character.signal")}</span>
                 <span className="font-vx-mono text-[9px] text-vx-fg-faint">{t(pluralKey(t, locale, 'app.create.character.starters', starters.length), { count: starters.length.toLocaleString(localeTag(locale, 'en-US')) })}</span>
               </div>
               <div className="mb-2 flex gap-2" aria-label={t("app.create.character.starterType")}>
@@ -135,7 +135,7 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
                     aria-pressed={picks.oddling_name === oddling.name}
                     className={`rounded-xl border p-3 text-start transition-colors ${picks.oddling_name === oddling.name ? 'border-vx-accent bg-vx-accent/[0.07]' : 'border-vx-border bg-vx-base hover:border-vx-fg/30'}`}
                   >
-                    <span className="block font-vx-mono text-[8px] font-bold tracking-[0.14em] text-vx-accent">{oddling.accent}</span>
+                    <span className="block text-xs font-semibold text-vx-accent">{oddling.accent}</span>
                     <span className="mt-1 block text-sm font-bold">{oddling.name}</span>
                     <span className="mt-1 block text-[11px] leading-snug text-vx-fg-muted">{oddling.hook}</span>
                   </button>
@@ -144,25 +144,25 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
             </div>
 
             <div className="space-y-2.5">
-              <span className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-fg-muted">{t("app.create.character.pov")}</span>
+              <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.character.pov")}</span>
               <label className="block">
-                <span className="mb-1 block font-vx-mono text-[8px] tracking-[0.1em] text-vx-fg-faint">{t("app.oddlings.name")}</span>
+                <span className="mb-1 block text-xs font-semibold text-vx-fg-faint">{t("app.oddlings.name")}</span>
                 <input className="w-full rounded-xl border border-vx-field bg-vx-base px-3 py-2 text-xs text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden" value={picks.oddling_name || ''} onChange={(event) => setPick('oddling_name', event.target.value)} maxLength={40} placeholder={t("app.create.character.nameExample")} />
               </label>
               <label className="block">
-                <span className="mb-1 block font-vx-mono text-[8px] tracking-[0.1em] text-vx-fg-faint">{t("app.oddlings.followReason")}</span>
+                <span className="mb-1 block text-xs font-semibold text-vx-fg-faint">{t("app.oddlings.followReason")}</span>
                 <input className="w-full rounded-xl border border-vx-field bg-vx-base px-3 py-2 text-xs text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden" value={picks.oddling_obsession || ''} onChange={(event) => setPick('oddling_obsession', event.target.value)} maxLength={140} placeholder={t("app.create.character.followExample")} />
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label>
-                  <span className="mb-1 block font-vx-mono text-[8px] tracking-[0.1em] text-vx-fg-faint">{t("app.oddlings.voice")}</span>
+                  <span className="mb-1 block text-xs font-semibold text-vx-fg-faint">{t("app.oddlings.voice")}</span>
                   <select className="w-full rounded-xl border border-vx-field bg-vx-base px-3 py-2 text-xs text-vx-fg focus:border-vx-accent focus:outline-hidden" value={picks.oddling_voice || ''} onChange={(event) => setPick('oddling_voice', event.target.value)}>
                     <option value="">{t("app.create.character.chooseVoice")}</option>
                     {ODDLING_TONES.map(([label]) => <option key={label}>{label}</option>)}
                   </select>
                 </label>
                 <label>
-                  <span className="mb-1 block font-vx-mono text-[8px] tracking-[0.1em] text-vx-fg-faint">{t("app.oddlings.show")}</span>
+                  <span className="mb-1 block text-xs font-semibold text-vx-fg-faint">{t("app.oddlings.show")}</span>
                   <select className="w-full rounded-xl border border-vx-field bg-vx-base px-3 py-2 text-xs text-vx-fg focus:border-vx-accent focus:outline-hidden" value={picks.oddling_show || ''} onChange={(event) => setPick('oddling_show', event.target.value)}>
                     <option value="">{t("app.oddlings.chooseFormat")}</option>
                     {ODDLING_SHOWS.map(([label]) => <option key={label}>{label}</option>)}
@@ -170,7 +170,7 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
                 </label>
               </div>
               <label className="block">
-                <span className="mb-1 block font-vx-mono text-[8px] tracking-[0.1em] text-vx-fg-faint">{t("app.oddlings.canon")}</span>
+                <span className="mb-1 block text-xs font-semibold text-vx-fg-faint">{t("app.oddlings.canon")}</span>
                 <input className="w-full rounded-xl border border-vx-field bg-vx-base px-3 py-2 text-xs text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden" value={picks.oddling_rule || ''} onChange={(event) => setPick('oddling_rule', event.target.value)} maxLength={160} placeholder={t("app.create.character.canonExample")} />
               </label>
             </div>
@@ -187,7 +187,7 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {CHARACTER_GROUPS.filter((group) => group.tab === tab).map((group) => (
                   <label key={group.id} className="flex flex-col gap-1">
-                    <span className="font-vx-mono text-[8px] tracking-[0.1em] text-vx-fg-faint uppercase">{tOr(t, `app.data.character.${group.id}`, group.label)}</span>
+                    <span className="text-xs font-semibold text-vx-fg-faint">{tOr(t, `app.data.character.${group.id}`, group.label)}</span>
                     <select
                       value={picks[group.id] || ''}
                       onChange={(event) => {
@@ -207,7 +207,7 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
             <div className="rounded-xl border border-vx-border bg-vx-base p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="font-vx-mono text-[8px] font-bold tracking-[0.14em] text-vx-accent">{t("app.create.character.passport")}</span>
+                  <span className="text-sm font-semibold text-vx-accent">{t("app.create.character.passport")}</span>
                   <h3 className="mt-1 truncate text-base font-extrabold">{named}</h3>
                   <p className="mt-1 text-[11px] leading-relaxed text-vx-fg-muted">{picks.oddling_obsession || t("app.create.character.reason")}</p>
                 </div>

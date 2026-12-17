@@ -119,7 +119,7 @@ function Plan() {
     <section aria-labelledby="current-plan" className="rounded-2xl border border-vx-border p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("app.publish.plan.current")}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t("app.publish.plan.current")}</p>
           <h2 id="current-plan" className="mt-2 text-2xl font-black">{paid ? t("publish.plan.colPlan") : t("publish.plan.colFree")}</h2>
           <p className="mt-2 text-sm text-vx-fg-muted">{entitlement?.account_limit === null ? t('app.publish.plan.unlimited') : paid
             ? t('app.publish.plan.included', { count: locale === 'en' ? entitlement?.account_limit || 5 : (entitlement?.account_limit || 5).toLocaleString(localeTag(locale)) })
@@ -149,8 +149,8 @@ function Plan() {
           return <li key={plan.id} className={`relative flex flex-col rounded-2xl border p-6 transition-[border-color,box-shadow] duration-150 ${on || best ? 'border-vx-accent' : 'border-vx-border'} ${on ? 'shadow-[inset_0_0_0_1px_rgb(var(--vx-accent))]' : ''} bg-vx-base/60`}>
             {on && <VeyCardPeek />}
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{cadence(plan.billing_interval)}</p>
-              {best && <span className="rounded-full bg-vx-accent px-2.5 py-1 text-[0.65rem] font-black uppercase tracking-wide text-vx-accent-ink">{t("app.publish.plan.save")}</span>}
+              <p className="text-xs font-semibold text-vx-accent">{cadence(plan.billing_interval)}</p>
+              {best && <span className="rounded-full bg-vx-accent px-2.5 py-1 text-xs font-semibold text-vx-accent-ink">{t("app.publish.plan.save")}</span>}
             </div>
             <p className="mt-2 text-sm font-bold">{t('app.paywall.publish.variant', { interval: interval(plan.billing_interval) })}</p>
             <p className="mt-1 text-xs text-vx-fg-muted">{t('app.paywall.publish.noCredits')}</p>

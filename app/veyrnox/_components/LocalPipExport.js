@@ -59,7 +59,7 @@ export function LocalPipExport({ jobId, background, settings }) {
     <div className="basis-full rounded-xl border border-vx-accent/35 bg-vx-accent/[0.06] p-4" aria-label="Local picture-in-picture export">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-accent">Local finishing step</p>
+          <p className="text-xs font-semibold text-vx-accent">Local finishing step</p>
           <p className="mt-1 text-sm font-black">Compose picture-in-picture</p>
           <p className="mt-1 max-w-xl text-[11px] leading-5 text-vx-fg-muted">Combines the completed performance with your background in this browser. The WebM download is not uploaded, added to Library or charged again.</p>
         </div>

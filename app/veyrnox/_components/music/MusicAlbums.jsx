@@ -70,7 +70,7 @@ export function MusicAlbums() {
       : current.length < 50 ? [...current, publicationId] : current);
   }
   return <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-    <header><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{t('music.album.owner.eyebrow')}</p>
+    <header><p className="text-sm font-semibold text-vx-accent">{t('music.album.owner.eyebrow')}</p>
       <h1 className="mt-2 font-vx text-4xl font-black sm:text-5xl">{t('music.album.owner.title')}</h1>
       <p className="mt-3 max-w-3xl text-vx-fg-body">{t('music.album.owner.description')}</p></header>
     {error ? <p role="alert" className="mt-6 rounded-xl border border-vx-danger/40 bg-vx-danger/10 p-3 text-sm text-vx-danger">{error}</p> : null}

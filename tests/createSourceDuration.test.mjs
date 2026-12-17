@@ -22,10 +22,10 @@ test('Avatar, LatentSync and Demucs describe source duration without offering a 
     const record = capabilityFor(endpoint);
     const model = { kind: record.kind, capabilities: publicCapabilities(record) };
     const html = SourceDurationCard({ model });
-    assert.match(html, /SOURCE DURATION/);
+    assert.match(html, /Source duration/);
     assert.match(html, /Follows your uploaded source/);
     assert.ok(html.includes(`Up to ${max} seconds`), endpoint);
-    assert.doesNotMatch(html, /<button|5s|FIXED OUTPUT/);
+    assert.doesNotMatch(html, /<button|5s|Fixed output/);
     assert.deepEqual(lengthsFor(record), [5], 'the priced internal request unit is preserved');
     const sourceInputs = Object.fromEntries(Object.keys(record.media).map((slot) => [`${slot}_url`, `https://uploads.test/${slot}`]));
     assert.deepEqual(checkInputs(record, { duration_seconds: 5, ...sourceInputs }), { ok: true });

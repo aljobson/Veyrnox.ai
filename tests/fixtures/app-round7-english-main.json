@@ -23,12 +23,12 @@
   },
   {
     "area": "sources",
-    "text": "START IMAGE · REQUIREDJPEG, PNG, WebP, HEIC, AVIF or GIF, up to 20 MB, up to 4 MPFrom libraryAdd imageEND IMAGE · OPTIONALJPEG, PNG, WebP, HEIC, AVIF or GIF, up to 20 MBFrom libraryAdd end imageVIDEO · OPTIONALMP4, MOV or WebM, up to 100 MB, up to 20sFrom libraryAdd videoAUDIO · OPTIONALMP3 or WAV, up to 20 MBFrom libraryAdd audio",
+    "text": "Start image · requiredJPEG, PNG, WebP, HEIC, AVIF or GIF, up to 20 MB, up to 4 MPFrom libraryAdd imageEnd image · optionalJPEG, PNG, WebP, HEIC, AVIF or GIF, up to 20 MBFrom libraryAdd end imageVideo · optionalMP4, MOV or WebM, up to 100 MB, up to 20sFrom libraryAdd videoAudio · optionalMP3 or WAV, up to 20 MBFrom libraryAdd audio",
     "labels": []
   },
   {
     "area": "sources",
-    "text": "START IMAGE · OPTIONALUser file.png READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATIONDrawReplaceEND IMAGE · OPTIONALFrom library: User image READY · USING YOUR LIBRARY ASSETReplaceVIDEO · OPTIONALFrom library: User video READY · USING YOUR LIBRARY ASSETReplaceAUDIO · OPTIONALUser audio.wav READY ON THIS DEVICE · UPLOAD STARTS AFTER PRICE CONFIRMATIONReplace",
+    "text": "Start image · optionalUser file.png Ready on this device · upload starts after price confirmationDrawReplaceEnd image · optionalFrom library: User image Ready · using your library assetReplaceVideo · optionalFrom library: User video Ready · using your library assetReplaceAudio · optionalUser audio.wav Ready on this device · upload starts after price confirmationReplace",
     "labels": [
       "alt=\"Start image\"",
       "aria-label=\"Remove start image\"",
@@ -501,7 +501,7 @@
   },
   {
     "area": "oddling",
-    "text": "ODDLING CATALOGPick it, see it.Hairuser-hairOutfitAnyBodyAnyA simple preview. The final picture is made by AI from these choices.1 chosenClear allWhoBodySkinHead &amp; faceEyesHair1ClothesHats &amp; extrasLimbsFinishKind of character, age and heritage",
+    "text": "Oddling catalogPick it, see it.Hairuser-hairOutfitAnyBodyAnyA simple preview. The final picture is made by AI from these choices.1 chosenClear allWhoBodySkinHead &amp; faceEyesHair1ClothesHats &amp; extrasLimbsFinishKind of character, age and heritage",
     "labels": [
       "aria-label=\"Oddling catalog\"",
       "aria-label=\"Preview figure of your Oddling\"",

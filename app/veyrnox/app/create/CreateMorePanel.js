@@ -23,14 +23,14 @@ export function CreateMorePanel({
               <FrameChoice modelId={model?.id} value={frame} onChange={setFrame} />
           {(model?.kind === 'video' || model?.kind === 'audio') && fixedDurationLabel && (
             <div data-assistant-target="create.duration" tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-vx-border bg-vx-panel p-5">
-              <div className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.fixedOutput")}</div>
+              <div className="text-xs font-semibold text-vx-fg-muted">{t("app.create.fixedOutput")}</div>
               <div className="mt-3 font-vx-mono text-lg font-bold text-vx-fg">{fixedDurationLabel}</div>
               <p className="mt-1 text-xs text-vx-fg-muted">{t("app.create.fixedOutputHelp")}</p>
             </div>
           )}
           {model?.kind === 'audio' && audioDurationControl && (
             <div data-assistant-target="create.duration" className="scroll-mt-24 rounded-2xl border border-vx-border bg-vx-panel p-5">
-              <label htmlFor="audio-duration" className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.durationHeading")}</label>
+              <label htmlFor="audio-duration" className="text-xs font-semibold text-vx-fg-muted">{t("app.create.durationHeading")}</label>
               <div className="mt-3 flex items-center gap-3">
                 <input id="audio-duration" aria-label={t("app.create.audioDuration")} type="number" inputMode="numeric" step="1"
                   min={audioDurationControl.min} max={audioDurationControl.max} value={audioDuration}

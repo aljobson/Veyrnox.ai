@@ -35,7 +35,7 @@ export function WorkflowDetailsDialog({ workflow, onClose }) {
           <div className="flex min-w-0 items-start gap-4 sm:gap-5">
             <StudioWorkflowIcon workflow={workflow} size="detail" />
             <div className="min-w-0">
-              <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.chat.workflows.guided')}</p>
+              <p className="text-sm font-semibold text-vx-accent">{t('app.chat.workflows.guided')}</p>
               <h2 id="workflow-detail-title" className="vx-display mt-2 text-[34px] leading-none sm:text-[44px]">{tOr(t, `app.chat.workflow.${workflow.id}.name`, workflow.name)}</h2>
               <p className="mt-3 max-w-[48ch] text-sm leading-6 text-vx-fg-muted">{tOr(t, `app.chat.workflow.${workflow.id}.blurb`, workflow.blurb)}</p>
             </div>
@@ -45,7 +45,7 @@ export function WorkflowDetailsDialog({ workflow, onClose }) {
 
         <section className="py-6">
           <div className="flex items-center justify-between gap-4">
-            <h3 className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-vx-fg-faint">{t('app.chat.workflows.steps', { count: steps.length })}</h3>
+            <h3 className="text-sm font-semibold text-vx-fg-faint">{t('app.chat.workflows.steps', { count: steps.length })}</h3>
             <p className="text-end text-xs text-vx-fg-muted">{t('app.chat.workflows.approve')}</p>
           </div>
           <ol className="mt-4 divide-y divide-vx-border border-y border-vx-border">
@@ -57,14 +57,14 @@ export function WorkflowDetailsDialog({ workflow, onClose }) {
                   <span className="block text-sm font-semibold">{tOr(t, `app.chat.skill.${step.id}.name`, step.name)}</span>
                   <span className="mt-0.5 block text-xs text-vx-fg-muted">{tOr(t, `app.chat.skill.${step.id}.blurb`, step.blurb)}</span>
                 </span>
-                <Link href={`/app/chat?skill=${encodeURIComponent(step.id)}`} className="shrink-0 rounded-full border border-vx-border px-3 py-1.5 text-[10px] font-bold uppercase hover:border-vx-accent">{t('app.chat.workflows.open')}</Link>
+                <Link href={`/app/chat?skill=${encodeURIComponent(step.id)}`} className="shrink-0 rounded-full border border-vx-border px-3 py-1.5 text-xs font-semibold hover:border-vx-accent">{t('app.chat.workflows.open')}</Link>
               </li>
             ))}
           </ol>
         </section>
 
         <section className="rounded-2xl bg-vx-panel p-5">
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-vx-accent">{t('app.chat.workflows.outcome')}</p>
+          <p className="text-xs font-semibold text-vx-accent">{t('app.chat.workflows.outcome')}</p>
           <p className="mt-2 text-sm leading-6 text-vx-fg-body">{tOr(t, `app.chat.workflow.${workflow.id}.outcome`, workflow.outcome)}</p>
         </section>
 

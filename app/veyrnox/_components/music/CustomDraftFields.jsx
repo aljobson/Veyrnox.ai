@@ -186,7 +186,7 @@ export function CustomDraftFields({ custom, entitlements, busy, clearQuote, quot
       {generationError ? <p role="alert" className="text-sm text-vx-danger">{generationError}</p> : null}
       {!customSupported ? (
         <section aria-label="Custom generation availability" className="rounded-2xl border border-vx-border bg-vx-base p-4 sm:p-5">
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-money">Writing workspace ready</p>
+          <p className="text-sm font-semibold text-vx-money">Writing workspace ready</p>
           <h2 className="mt-2 font-vx text-xl font-black">{availableCustomModel ? 'Custom generation is already available.' : 'Custom generation is unavailable right now.'}</h2>
           <p className="mt-2 text-sm leading-6 text-vx-fg-muted">
             {availableCustomModel

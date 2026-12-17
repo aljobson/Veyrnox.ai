@@ -38,13 +38,13 @@ function OddlingHeroStrip({ onSheet }) {
   const { t } = useI18n();
   return (
     <section aria-label={t("app.oddlings.explore.featured")} className="mt-8">
-      <p className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-fg-faint sm:text-center">{t("app.oddlings.explore.cast")}</p>
+      <p className="text-xs font-semibold text-vx-fg-faint sm:text-center">{t("app.oddlings.explore.cast")}</p>
       <ul className="mt-3 grid grid-cols-3 gap-2 sm:flex sm:items-end sm:justify-center sm:gap-0 sm:pb-4">
         {heroCharacters().map((oddling, index) => (
           <li key={oddling.id} className={`${index > 2 ? 'hidden sm:block ' : ''}${HERO_FAN[index] || ''}`}>
             <button type="button" onClick={() => onSheet(oddling)} aria-label={t('app.oddlings.explore.hero', { name: oddling.name })} className="group block w-full overflow-hidden rounded-xl border border-vx-border bg-vx-panel text-start motion-safe:transition-[border-color,translate] motion-safe:duration-200 hover:border-vx-accent motion-safe:hover:-translate-y-0.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
               <span className="block aspect-[2/3] bg-vx-base"><CharacterPortrait oddling={oddling} sizes="(max-width: 640px) 30vw, 140px" /></span>
-              <span className="block truncate px-2 py-1.5 sm:whitespace-normal sm:px-6 sm:text-center sm:text-clip font-vx-mono text-[9px] font-bold text-vx-fg-muted group-hover:text-vx-fg">{oddling.name}</span>
+              <span className="block truncate px-2 py-1.5 sm:whitespace-normal sm:px-6 sm:text-center sm:text-clip text-xs font-semibold text-vx-fg-muted group-hover:text-vx-fg">{oddling.name}</span>
             </button>
           </li>
         ))}
@@ -65,7 +65,7 @@ function GalleryCard({ oddling, onSheet, onRecreate, onAnimate, previewsPlaying 
         <CharacterPortrait oddling={oddling} />
       </OddlingGalleryPreview>
       <div className="p-4">
-        <span className="font-vx-mono text-[8px] font-bold tracking-[0.14em] text-vx-accent">{oddling.accent}</span>
+        <span className="text-sm font-semibold text-vx-accent">{oddling.accent}</span>
         <h3 className="mt-1 text-lg font-extrabold">{oddling.name}</h3>
         <p className="mt-1 min-h-10 text-xs leading-relaxed text-vx-fg-muted">{oddling.hook}</p>
         <button type="button" onClick={() => onSheet(oddling)} aria-label={t('app.oddlings.explore.card', { name: oddling.name })} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-solid focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-vx-accent" />
@@ -88,7 +88,7 @@ export function OddlingExplore({ explore, onSheet, onRecreate, onAnimate }) {
       <OddlingHeroStrip onSheet={onSheet} />
       <OddlingExploreFilters source={explore.source} kind={explore.kind} onSource={explore.selectSource} onKind={explore.selectKind} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-fg-faint">{t(pluralKey(t, locale, 'app.oddlings.explore.count', gallery.length), { count: locale === 'en' ? gallery.length : gallery.length.toLocaleString(localeTag(locale)) })}</p>
+        <p className="text-xs font-semibold text-vx-fg-faint">{t(pluralKey(t, locale, 'app.oddlings.explore.count', gallery.length), { count: locale === 'en' ? gallery.length : gallery.length.toLocaleString(localeTag(locale)) })}</p>
         <button type="button" aria-pressed={previewsPlaying} onClick={explore.togglePreviews} className={chip(previewsPlaying)}>{previewsPlaying ? t("app.oddlings.explore.pause") : t("app.oddlings.explore.play")}</button>
       </div>
       <p className="mt-2 text-xs text-vx-fg-muted">{t("app.oddlings.explore.help")}</p>

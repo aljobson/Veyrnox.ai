@@ -18,7 +18,7 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
   return (
     <aside data-offer-summary aria-label={t('app.paywall.summary.title')}
       className="rounded-[18px] border-2 border-[#85898F] bg-[#1B1D20] p-4 text-[#FAFAFA] lg:sticky lg:top-6">
-      <h3 className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#FFD184]">{t('app.paywall.summary.title')}</h3>
+      <h3 className="text-sm font-semibold text-[#FFD184]">{t('app.paywall.summary.title')}</h3>
       {plan ? (
         <>
           <p className="mt-2 text-xl font-black">{planName}</p>

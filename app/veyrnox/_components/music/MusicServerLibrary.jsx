@@ -199,7 +199,7 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Private server Library</p>
+          <p className="text-sm font-semibold text-vx-accent">Private server Library</p>
           <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Music Library</h1>
           <p className="mt-3 max-w-2xl text-vx-fg-body">Find, play and organize every completed private version.</p>
         </div>

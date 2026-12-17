@@ -1,7 +1,7 @@
 export const IDENTITY_STUDIO_MODES = Object.freeze({
   'synthetic-avatar': Object.freeze({
     recipe: 'synthetic-avatar',
-    eyebrow: 'AVATAR STUDIO · ORIGINAL IDENTITY',
+    eyebrow: 'Avatar studio · original identity',
     title: 'One identity. More than one look.',
     description: 'Design an original fictional adult or use a permitted adult portrait, bind a stock voice, save the visual canon, and reuse the profile across future portraits and talking videos.',
     scenarioLabel: 'First look',
@@ -15,7 +15,7 @@ export const IDENTITY_STUDIO_MODES = Object.freeze({
   }),
   'synthetic-presenter': Object.freeze({
     recipe: 'synthetic-presenter',
-    eyebrow: 'HUMAN STUDIO · SHORT PRESENTER SCENE',
+    eyebrow: 'Human studio · short presenter scene',
     title: 'Direct a believable digital presenter.',
     description: 'Plan an original or consented adult presenter, choose the scene and framing, save the identity, then create the approved portrait before animating it with speech.',
     scenarioLabel: 'Presenter scenario',
@@ -29,7 +29,7 @@ export const IDENTITY_STUDIO_MODES = Object.freeze({
   }),
   'synthetic-creator': Object.freeze({
     recipe: 'synthetic-creator',
-    eyebrow: 'CREATOR STUDIO · DISCLOSED SYNTHETIC PERSONA',
+    eyebrow: 'Creator studio · disclosed synthetic persona',
     title: 'Build a creator people can recognize.',
     description: 'Define an original disclosed creator identity, content niche, platform framing and stock voice, then reuse the same passport across campaigns and social posts.',
     scenarioLabel: 'Content lane',

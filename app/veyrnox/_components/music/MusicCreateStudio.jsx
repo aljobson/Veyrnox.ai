@@ -115,7 +115,7 @@ function MusicPreviewCreateStudio({ initialMode = 'simple', sampleSeed, sampleMi
     <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Song</p>
+          <p className="text-sm font-semibold text-vx-accent">Song</p>
           <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Create a Song</h1>
           <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or add your own lyrics, then review the exact price before creating.</p>
         </div>
@@ -190,7 +190,7 @@ function MusicPreviewCreateStudio({ initialMode = 'simple', sampleSeed, sampleMi
 
         <section aria-labelledby="results-title" className="min-w-0 lg:col-span-3">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Your track</p><h2 id="results-title" className="mt-1 font-vx text-2xl font-black">Current workspace</h2></div>
+            <div><p className="text-sm font-semibold text-vx-accent">Your track</p><h2 id="results-title" className="mt-1 font-vx text-2xl font-black">Current workspace</h2></div>
             {rows.length > 0 && process.env.NODE_ENV === 'development' ? <button type="button" onClick={reset} className="min-h-10 rounded-full border border-vx-border px-4 text-xs font-bold text-vx-fg-muted hover:border-vx-danger hover:text-vx-danger">Reset preview</button> : null}
           </div>
           {!state ? (

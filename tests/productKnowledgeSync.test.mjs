@@ -301,6 +301,7 @@ const rewordedCopyKnowledge = new Map([
     ["What should it make?", "What do you want to create?"],
     ["Create makes images and video. Music, speech and sound use dedicated workspaces on the same credit balance, with every price shown before you run it.", "Images, video, music and speech on one credit balance. Every price is shown before you create."],
     ["Make it here. Schedule it everywhere.", "Create it here. Schedule it everywhere."],
+    ["Fifteen attempts missed. Simplify the shot card: split the shot, remove an action or change its angle before making another prompt.", "Fifteen attempts missed. Simplify the shot card: split the shot, remove an action or change its angle before creating another prompt."],
     ["Tell us about the films or series you want to make. Your application is private and reviewed by the Cinema team. Do not include payment or identity documents.", "Tell us about the films or series you want to create. Your application is private and reviewed by the Cinema team. Do not include payment or identity documents."],
 ]);
 

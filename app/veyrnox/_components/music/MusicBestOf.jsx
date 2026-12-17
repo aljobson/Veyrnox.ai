@@ -30,7 +30,7 @@ export function MusicBestOf({ emptyMessage = '' }) {
         const id = `best-of-${playlist.genre}`;
         return (
           <section key={playlist.genre} aria-labelledby={id}>
-            <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{tOr(t, 'music.bestOf.eyebrow', 'Best of')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{tOr(t, 'music.bestOf.eyebrow', 'Best of')}</p>
             <h2 id={id} className="mt-1 font-vx text-3xl font-black">{tOr(t, 'music.bestOf.eyebrow', 'Best of')} {genre}</h2>
             <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {playlist.tracks.map((track, index) => (

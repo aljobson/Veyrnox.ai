@@ -74,7 +74,7 @@ export default async function GuidePage({ params }) {
         <ol className="mt-10 space-y-6">
           {g.steps.map((s, i) => (
             <li key={s.title} className={s.chapter ? 'pt-5 first:pt-0' : ''}>
-              {s.chapter && <p className="mb-4 font-vx-mono text-[11px] font-bold uppercase tracking-[0.16em] text-vx-accent">{say(`guide.${g.id}.s${i + 1}.chapter`, s.chapter)}</p>}
+              {s.chapter && <p className="mb-4 text-xs font-semibold text-vx-accent">{say(`guide.${g.id}.s${i + 1}.chapter`, s.chapter)}</p>}
               <div className="flex gap-4">
                 <span aria-hidden className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-accent pt-1 w-6">{i + 1}</span>
                 <div>

@@ -39,7 +39,7 @@ export function MusicPublicPrompt({ available = false }) {
       <div>
         <section className="mx-auto grid min-h-[70dvh] max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:py-20">
           <div>
-            <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{t('music.public.eyebrow')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('music.public.eyebrow')}</p>
             <h1 className="mt-4 max-w-3xl font-vx text-5xl font-black tracking-tight sm:text-6xl">{t('music.public.title')}</h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-vx-fg-body">{t('music.public.description')}</p>
             <ol aria-label={t('music.public.howItWorks')} className="mt-8 grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
