@@ -150,8 +150,7 @@
     // chatCrun: ADR-0385, CRUN answers chat first and OpenRouter if CRUN gives no text; on 2026-11-30 at the owner's word.
     // musicVideo: ADR-0381, the paid song-to-video workflow; on 2026-12-03 after the privacy disclosure launch gate was completed.
     // Remove that key to stop new quotes and purchases; already-paid videos remain reachable.
-    // ADR-0351 amendment 24, Kling v4 swaps for one named test account (v3 Omni before it), on 2026-12-17 at the owner's word. Rollback: remove the templateSwapRoute key and deploy; set both 0700 rows inactive first only when rolling code back past #3286.
-    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"montageLiveness\":true,\"templateSwapRoute\":{\"route\":\"v4\",\"accounts\":[\"ab892ffbaa5a5f2005702dddf8b8b2976f9bc7db901124f0ef50787b7bcb0dc7\"]}}",
+    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"montageLiveness\":true}",
     // docs/editor/CAPTIONS.md: the Clip Editor's captions step. On 2026-10-08 at the owner's request: 0225 is applied on production, both
     // paths passed on staging. The edit sheet still hides it behind localStorage.veyrnox_editor_captions. Rollback: set "false" and deploy.
     "CLIP_EDIT_CAPTIONS_ENABLED": "true",

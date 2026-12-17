@@ -23,6 +23,7 @@ import { jobReadLimitResponse } from '../../../../lib/jobReadLimit.js';
 import { rpc, envConfig } from '../../../../packages/db/supabase-client.js';
 import { jobCursorTimestamp } from '../../../../lib/jobListCursor.js';
 import { clientModelId } from '../../../../lib/privateModelIds.js';
+import { swapModelNameFor } from '../../../../lib/templateSwapOptions.js';
 
 import { isUuidLoose } from '../../../../lib/validate.js';
 import { outputFields, storedOutputKinds } from '../../../../lib/jobOutputKind.js';
@@ -117,6 +118,7 @@ export async function GET(req) {
         refunded: j.state === 'REFUNDED',
         credits: j.credits,
         model_id: clientModelId(j.model_id),
+        ...(swapModelNameFor(j.model_id) ? { swap_model_name: swapModelNameFor(j.model_id) } : {}),
         ...outputFields(kinds.get(j.job_id), clientModelId(j.model_id)),
         error_code: publicErrorCode(j.error_code),
         created_at: j.created_at,

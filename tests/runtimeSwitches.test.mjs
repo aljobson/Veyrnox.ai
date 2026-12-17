@@ -133,8 +133,8 @@ test('registry agrees with SQL key constraint, and other wrangler bindings are u
     '    // answers them (lib/showcaseVideo.js). Everything else stays edge-served:',
     '    // answers them (lib/showcaseVideo.js). ADR-0338 also admits the two pinned\n    // vision prefixes here before ASSETS.fetch for gates/CSP. Other assets stay edge-served:',
   ).replace('"run_worker_first": ["/showcase/*.mp4"]','"run_worker_first": ["/showcase/*.mp4", "/editor-vision/*"]');
-  // ADR-0351 amendment 24: the named test account's route is pinned by tests/templateSwapKlingV3.test.mjs, so its comment line and
-  // its key are set aside on both sides before the byte comparison. Every other byte stays pinned.
+  // ADR-0351 amendment 24: the named-account setting was removed; its comment line and key are still set aside
+  // on both sides so an older binding (pre-removal) still compares. Every other byte stays pinned.
   const withoutRoute=text=>text.replace(/    \/\/ ADR-0351 amendment 24[^\n]*\n/,'').replace(/,\\"templateSwapRoute\\":\{[^\n]*?\}(?=\}")/,'');
   assert.equal(withoutRoute(await readFile(new URL('../wrangler.jsonc',import.meta.url),'utf8')),withoutRoute(expected));
 });
