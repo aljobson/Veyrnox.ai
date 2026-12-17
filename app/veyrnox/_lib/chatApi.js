@@ -56,11 +56,11 @@ export function chatErrorCopy(code, { credits } = {}) {
     case 'search_no_results': return 'No pages came back for that. Try again without Web search. No Credits were used.';
     case 'folder_not_found': return 'That folder no longer exists.';
     case 'folder_exists': return 'You already have a folder with that name.';
-    case 'folder_limit': return 'You can have up to 50 folders. Delete one to make another.';
+    case 'folder_limit': return 'You can have up to 50 folders. Delete one to create another.';
     case 'invalid_name': return 'Folder names can be 1 to 60 characters.';
     case 'persona_not_found': return 'That persona no longer exists.';
     case 'persona_exists': return 'You already have a persona with that name.';
-    case 'persona_limit': return 'You can have up to 20 personas. Delete one to make another.';
+    case 'persona_limit': return 'You can have up to 20 personas. Delete one to create another.';
     case 'invalid_persona_name': return 'Persona names can be 1 to 60 characters.';
     case 'invalid_instructions': return 'Instructions can be 1 to 4,000 characters.';
     case 'personas_unavailable': return 'Personas are not available yet.';

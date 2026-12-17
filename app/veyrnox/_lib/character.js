@@ -274,7 +274,7 @@ const ALL_ODDLING_ARCHETYPES = [
     name: 'Mossbyte',
     hook: 'A botanical machine issuing unreliable plant-care bulletins.',
     accent: 'GARDEN ERROR',
-    picks: { character_type: 'Alien', eyes_type: 'Mechanical', face_skin_material: 'Metallic', hair: 'Flowers', face_surface_pattern: 'Veins', rendering_style: 'Hyper-Realistic', oddling_name: 'Mossbyte', oddling_obsession: 'plants, obsolete screens, and forecasts that almost make sense', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'brushed chrome face, living flowers for antennae, acid-green light seams' },
+    picks: { character_type: 'Alien', eyes_type: 'Mechanical', face_skin_material: 'Metallic', hair: 'Flowers', face_surface_pattern: 'Veins', rendering_style: 'Hyper-Realistic', oddling_name: 'Mossbyte', oddling_obsession: 'plants, obsolete screens, and forecasts that almost add up', oddling_voice: 'Chaotic expert', oddling_show: 'Tiny field reports', oddling_rule: 'brushed chrome face, living flowers for antennae, acid-green light seams' },
   },
   {
     id: 'receipt-wraith',

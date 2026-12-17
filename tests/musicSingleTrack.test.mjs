@@ -24,8 +24,8 @@ test('create surfaces use direct smart controls and one-track language', async (
   assert.doesNotMatch(web + server + advanced + controls, /<select\b/);
   assert.match(advanced, /boundedJoin/);
   assert.match(advanced, /max - suffixText\.length - separator\.length/);
-  assert.match(web, /Make a Song/);
-  assert.match(server, /Make a Song/);
+  assert.match(web, /Create a Song/);
+  assert.match(server, /Create a Song/);
   assert.match(web, /PromptAssetPicker/);
   assert.match(web, /Attach your audio/);
   assert.match(server, /MusicSourceUploadPanel/);

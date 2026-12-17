@@ -26,7 +26,7 @@ export default function MusicSoundsPage() {
       </section>
       <section aria-labelledby="sound-loop-status" className="mt-6 rounded-2xl border border-vx-border bg-vx-base p-6">
         <h2 id="sound-loop-status" className="font-vx text-xl font-black">Looping is available on Suno Sound Effects.</h2>
-        <p className="mt-2 text-sm leading-6 text-vx-fg-muted">Enable Seamless loop in Settings when the sound needs to repeat. BPM and musical key are prompt directions, not guaranteed structured controls.</p>
+        <p className="mt-2 text-sm leading-6 text-vx-fg-muted">Enable Seamless loop in Settings when the sound needs to repeat. BPM and key are hints for the AI, not exact settings.</p>
       </section>
     </div>
   );

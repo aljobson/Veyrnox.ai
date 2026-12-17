@@ -368,7 +368,7 @@ export const MORE_FEATURES = [
   ] },
 ];
 
-export const FOOTER_TAGLINE = 'Credit-metered AI generation for creators. Price on the Receipt, refund on failure, always.';
+export const FOOTER_TAGLINE = 'AI images, video, music and speech. See the price before you create; failed jobs are refunded.';
 
 // A function, not a constant. `new Date()` at module scope is evaluated once
 // per Worker isolate — the footer showed whatever year the bundle happened to

@@ -13,7 +13,7 @@ test('Music Sounds exposes the admitted CRUN looping model without inventing BPM
   assert.doesNotMatch(page, /model=(elevenlabs-sfx-v2|mmaudio-v2)/);
   assert.match(page, /Looping is available on Suno Sound Effects/);
   assert.match(page, /Seamless loop/);
-  assert.match(page, /BPM and musical key are prompt directions/);
+  assert.match(page, /BPM and key are hints for the AI, not exact settings/);
   assert.match(page, /MusicCreationTypeNav active="sound-effect"/);
   assert.doesNotMatch(page, /bpm=|key=/i);
 });

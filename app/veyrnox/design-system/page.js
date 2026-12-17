@@ -86,11 +86,11 @@ export default function DesignSystem() {
       {/* 04 CHIPS */}
       <Section num="04" title="CHIPS, BADGES">
         <div className="border border-vx-border rounded-2xl p-7 flex flex-wrap gap-3 items-center">
-          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-border text-vx-fg-muted">NEUTRAL</span>
-          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">RECOMMENDED</span>
-          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-money/40 text-vx-money bg-vx-money/[0.07] gap-1.5">PREMIUM <Icon name="diamond" size={10} /></span>
-          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full px-3 py-1.5 bg-vx-money text-vx-money-ink">MOST PICKED</span>
-          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-danger/40 text-vx-danger bg-vx-danger/[0.07]">FAILED · REFUNDED</span>
+          <span className="inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-border text-vx-fg-muted">Neutral</span>
+          <span className="inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">Recommended</span>
+          <span className="inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-money/40 text-vx-money bg-vx-money/[0.07] gap-1.5">Premium <Icon name="diamond" size={10} /></span>
+          <span className="inline-flex items-center text-xs font-semibold rounded-full px-3 py-1 bg-vx-money text-vx-money-ink">Most picked</span>
+          <span className="inline-flex items-center text-xs font-semibold rounded-full border px-3 py-1 border-vx-danger/40 text-vx-danger bg-vx-danger/[0.07]">Failed · refunded</span>
         </div>
       </Section>
 

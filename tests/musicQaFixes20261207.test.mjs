@@ -86,7 +86,7 @@ test('singular video paths redirect only valid list, new and UUID paths', async 
 test('default music metadata uses plain product copy', () => {
   const messages = read('lib/i18n/musicEnglish.mjs');
   assert.match(messages, /"music.meta.preview": "Music"/);
-  assert.match(messages, /"music.meta.previewDescription": "Make and organise your music on Veyrnox.ai\."/);
+  assert.match(messages, /"music.meta.previewDescription": "Create and organise your music on Veyrnox.ai\."/);
 });
 
 test('video phase appears once inside a mounted polite live wrapper', () => {

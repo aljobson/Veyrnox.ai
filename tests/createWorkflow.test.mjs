@@ -59,7 +59,7 @@ test('Create presents the complete media workflow with separate destinations', (
   for (const id of ['image', 'video']) assert.match(goals, new RegExp(`id: '${id}'`));
   assert.equal((goals.match(/id:/g) || []).length + (workflow.match(/<Link/g) || []).length, 4);
   assert.match(workflow, /t\(`public.library.\$\{option.id\}`\)/);
-  for (const [key, label] of [['musicVideo', 'Make an AI Music Video'], ['song', 'Make a Song']]) {
+  for (const [key, label] of [['musicVideo', 'Create an AI Music Video'], ['song', 'Create a Song']]) {
     assert.ok(workflow.includes(`app.create.workflow.${key}.label`));
     assert.ok(catalog.includes(`"app.create.workflow.${key}.label": "${label}"`));
   }
@@ -84,7 +84,7 @@ test('mobile Create mirrors the workflow with compact icon surfaces', () => {
   assert.match(create, /<CreateTypeTabs value=\{type\}/);
   assert.match(tabs, /minHeight: MIN_TARGET/);
   assert.deepEqual([...tabs.matchAll(/type: '(\w+)', icon: '\w+'/g)].map(match => match[1]), ['image', 'video', 'musicVideo', 'song']);
-  const phoneEnglish = read('apps/mobile/src/lib/i18n/phoneEnglish.ts');
+  const phoneEnglish = read('apps/mobile/src/lib/i18n/messages/en/app.ts');
   assert.match(phoneEnglish, /'app\.create\.workflow\.musicVideo\.label': 'Create an AI Music Video'/);
   assert.match(phoneEnglish, /'app\.create\.workflow\.song\.label': 'Create a Song'/);
   for (const destination of ['/music/videos/new', '/music/create']) assert.ok(create.includes(`'${destination}'`), destination);

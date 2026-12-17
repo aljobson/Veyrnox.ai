@@ -16,9 +16,6 @@ export async function Hero({ models }) {
     <section className="vx-hero-stage relative overflow-hidden">
       <div className="px-4 sm:px-6 max-w-[1300px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,0.92fr)_minmax(420px,0.78fr)] gap-x-14 gap-y-12 lg:items-start pt-10 sm:pt-14 pb-14 lg:pb-20">
         <div className="min-w-0">
-          <p className="font-vx-mono text-[12px] font-bold uppercase tracking-[0.14em] text-vx-money vx-num">
-            {models.length} · {t('home.models.every')}
-          </p>
           <h1 className="vx-display vx-title-index">
             {t('home.hero.title')}
           </h1>
@@ -38,15 +35,7 @@ export async function Hero({ models }) {
             <span>{t('home.cta.paidNote')}</span>
           </div>
         </div>
-        <div className="vx-printer-dock mx-auto w-full max-w-[580px] rounded-[2rem] p-4 sm:p-6 lg:mt-1">
-          <div className="mb-4 flex items-center justify-between gap-3 px-1 font-vx-mono text-[11px] font-bold uppercase tracking-[0.12em] text-vx-fg-muted">
-            <Link
-              href={localizedHref(locale, '/app/create?model=nano-banana-a1')}
-              className="underline decoration-vx-border decoration-2 underline-offset-4 hover:text-vx-fg hover:decoration-vx-accent"
-            >
-              {t('home.hero.start')}
-            </Link>
-          </div>
+        <div className="mx-auto w-full max-w-[580px] lg:mt-1">
           <PriceSlip models={models} />
         </div>
       </div>

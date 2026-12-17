@@ -37,7 +37,7 @@ export const IDENTITY_STUDIO_MODES = Object.freeze({
     aspects: ['9:16', '1:1', '16:9'],
     durationOptions: [5, 10],
     primaryLabel: 'Create creator portrait',
-    performanceLabel: 'Make an influencer video',
+    performanceLabel: 'Create an influencer video',
     performanceHref: '/app/talking-avatar?recipe=talking-avatar',
     sceneInstruction: 'Use a credible creator-style composition that remains clearly synthetic and avoids false endorsements.',
   }),

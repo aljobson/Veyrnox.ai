@@ -32,8 +32,8 @@ function friendlyError(reason, kind) {
   if (code === 'plan_unavailable') return 'Mashup and Sample need an active paid plan.';
   if (code === 'model_unavailable') return 'This provider is not switched on yet. Nothing was charged.';
   if (code === 'format_unavailable' || code === 'edit_unavailable_for_format') return kind === 'sample'
-    ? 'This song must be a WAV master. Make a WAV copy from Download first.'
-    : 'Both songs must be WAV masters. Make a WAV copy from Download first.';
+    ? 'This song must be a WAV master. Create a WAV copy from Download first.'
+    : 'Both songs must be WAV masters. Create a WAV copy from Download first.';
   if (code === 'mix_format_mismatch') return 'These two songs use different audio formats, so they cannot be mixed.';
   if (code === 'source_duration_invalid') return 'Each song must be at least 5 seconds long.';
   if (code === 'sample_range_invalid') return 'Choose a range of 5 to 30 seconds inside the song.';

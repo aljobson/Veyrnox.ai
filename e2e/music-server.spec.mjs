@@ -392,7 +392,7 @@ test('F02-H2 server Simple quotes before spending and tracks one candidate', asy
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/create');
-  await expect(page.getByRole('heading', { level: 1, name: 'Make a Song' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Create a Song' })).toBeVisible();
   await expect(page.getByText('23 cr')).toBeVisible();
   await showMusicControl(page, 'Model');
   await page.getByRole('button', { name: 'ACE-Step 1.5', exact: true }).click();

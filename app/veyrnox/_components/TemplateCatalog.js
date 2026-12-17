@@ -54,7 +54,7 @@ function SubjectBadge({ subjectCategory, t }) {
   const label = t(subject.badge);
   return (
     <span data-subject={subject.subject}
-      className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] ${subject.petOnly ? 'bg-vx-warn text-vx-base shadow-lg' : 'border border-white/20 bg-black/55 text-white backdrop-blur-sm'}`}>
+      className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] ${subject.petOnly ? 'bg-vx-warn text-vx-base shadow-lg' : 'border border-white/20 bg-black/75 text-white'}`}>
       {subject.petOnly && <Icon name="warning" size={11} />}
       <span className="sr-only">{t('app.templates.subject.badgeLabel', { subject: label })}</span>
       <span aria-hidden="true">{label}</span>
@@ -69,7 +69,7 @@ function ReadyCard({ item, badge, offer, t }) {
       <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_58%),linear-gradient(145deg,#0d1824,#152d3f)]">
         {item.video ? <TemplatePreview src={item.video} poster={item.poster} name={item.name} />
           : item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}
-        <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{badge}</span>
+        <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white">{badge}</span>
       </div>
       <div className="p-4">
         <h3 className="text-base font-black">{item.name}</h3>
@@ -100,11 +100,11 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
       <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
         {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={item.name} />
           : stillPreview ? <img src={stillPreview} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (
-          <div role="img" aria-label={t('app.templates.previewUnavailable', { name: item.name })} className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_55%),linear-gradient(145deg,#0d1824,#152d3f)] px-6 text-center font-vx-mono text-xs font-bold uppercase tracking-[0.12em] text-white/75">{t('app.templates.previewUnavailableShort')}</div>
+          <div role="img" aria-label={t('app.templates.previewUnavailable', { name: item.name })} className="flex h-full items-center justify-center bg-vx-panel px-6 text-center text-sm font-semibold text-vx-fg-muted">{t('app.templates.previewUnavailableShort')}</div>
         )}
         {/* One wrapping row: provider at the start, subject at the end; on a narrow card the subject drops under the provider. */}
         <div data-testid="template-card-badges" className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-1.5">
-          <span className="max-w-full rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{t('app.templates.effect', { provider })}</span>
+          <span className="max-w-full rounded-full border border-white/20 bg-black/75 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white">{t('app.templates.effect', { provider })}</span>
           <SubjectBadge subjectCategory={item.subjectCategory} t={t} />
         </div>
       </div>

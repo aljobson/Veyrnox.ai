@@ -21,9 +21,9 @@ const html = (Component, props) => renderToStaticMarkup(React.createElement(Comp
 
 test('the shared button shows the supplied price once, including zero, and blocks busy requests', () => {
   const { PricedCreateButton } = load('create/PricedCreateButton.jsx');
-  const paid = html(PricedCreateButton, { label: 'Approve and make it', creditsText: '165 credits', testId: 'agent-approve' });
+  const paid = html(PricedCreateButton, { label: 'Approve and create it', creditsText: '165 credits', testId: 'agent-approve' });
   assert.equal((paid.match(/165/g) || []).length, 1);
-  assert.match(paid, /Approve and make it · /);
+  assert.match(paid, /Approve and create it · /);
   assert.match(paid, /data-testid="agent-approve"/);
   assert.match(html(PricedCreateButton, { label: 'Make', creditsText: '0 credits' }), /Make · 0 credits</);
   assert.doesNotMatch(html(PricedCreateButton, { label: 'Make plan' }), /credits/);

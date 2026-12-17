@@ -22,7 +22,7 @@ test('browser, storage and HTTP exception text never becomes error copy', () => 
     }
   }
   const error = beatFailure('device-limit');
-  assert.equal(error.message, 'This device has 50 beats. Delete one to make room.');
+  assert.equal(error.message, 'This device has 50 beats. Delete one to free up space.');
   assert.equal(beatErrorMessage(error), error.message);
 });
 for (const locale of ['es', 'ar', 'de']) test(`${locale}: helper labels and typed recovery messages use the requested catalog`, async () => {

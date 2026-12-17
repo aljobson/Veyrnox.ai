@@ -28,7 +28,7 @@ test('the root Ready arbiter owns a persistent actionable card', () => {
   assert.match(gen, /gatewayFetchFresh\('\/balance'\)/);
   assert.doesNotMatch(gen, /detail\.batch_id \|\| detail\.non_job/, 'explicit batches still run first-result arbitration');
   assert.match(gen, /public\.jobs\.readyCard\.free/);
-  assert.match(gen, /pathname === '\/app\/create'.*READY_AGAIN_EVENT/s, 'Make another notifies an already-mounted Create page');
+  assert.match(gen, /pathname === '\/app\/create'.*READY_AGAIN_EVENT/s, 'Create another notifies an already-mounted Create page');
   const create = readFileSync(new URL('../app/veyrnox/app/create/useCreateState.js', import.meta.url), 'utf8');
   assert.match(create, /addEventListener\('veyrnox:ready-make-another', makeAnother\)/);
   assert.match(create, /cancelRef\.current\(\);[\s\S]*setReadyArrival/);

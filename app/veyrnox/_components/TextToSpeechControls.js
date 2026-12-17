@@ -175,11 +175,11 @@ export function TextToSpeechControls({
           <div className="mt-3 rounded-2xl border border-vx-border bg-vx-base p-3 sm:p-4" aria-label="Stock voice library">
             <div className={`flex flex-col gap-2 ${oneScreen ? '@lg:flex-row' : 'lg:flex-row'}`}>
               <label className="relative min-w-0 flex-1">
-                <span className="sr-only">Search stock voices</span>
+                <span className="sr-only">{t('app.audio.tts.searchLabel')}</span>
                 {oneScreen ? <Icon name="search" size={20} className="pointer-events-none absolute left-3 top-3 text-vx-fg-faint" /> : <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-vx-fg-faint" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13 13 4 4" /></svg>}
-                <input aria-label="Search stock voices" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search voice or tone" className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel pl-10 pr-3 text-sm text-vx-fg outline-hidden transition-[border-color,box-shadow] placeholder:text-vx-fg-faint focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]" />
+                <input aria-label={t('app.audio.tts.searchLabel')} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('app.audio.tts.searchPlaceholder')} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel pl-10 pr-3 text-sm text-vx-fg outline-hidden transition-[border-color,box-shadow] placeholder:text-vx-fg-faint focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]" />
               </label>
-              <select aria-label="Voice presentation" value={gender} onChange={(event) => setGender(event.target.value)} className={`${selectClass} ${oneScreen ? '@lg:w-40' : 'lg:w-40'}`}>
+              <select aria-label={t('app.audio.tts.voicePresentation')} value={gender} onChange={(event) => setGender(event.target.value)} className={`${selectClass} ${oneScreen ? '@lg:w-40' : 'lg:w-40'}`}>
                 <option value="all">All voices</option>
                 {voiceGenderOptions().map((option) => <option key={option} value={option}>{t(`app.audio.voice.gender.${option}`)}</option>)}
               </select>

@@ -168,7 +168,7 @@ const retiredOneScreenKnowledge = {
     },
     '/app/video-agent': {
         headings: new Set(['Before you start', 'Money', 'What happens after you approve', 'Writing a good brief']),
-        controls: new Set(['How Video Agent works', 'Approve and make it · {credits} cr']),
+        controls: new Set(['How Video Agent works', 'Approve and create it · {credits} cr']),
         descriptions: new Set([
             'Describe the video you want. The agent plans it, shows you the price, and only makes it after you approve.',
             'Making a video can take several minutes. It keeps running if you leave this page, and your finished video appears on this page when it is ready.',
@@ -264,6 +264,46 @@ const retiredIntroKnowledge = {
     ]),
 };
 
+// WEB-UI-SMELLS-01 reworded these items (Create, not Make; plainer ledger and
+// error copy). Each old line must be replaced by its new wording, never dropped.
+const rewordedCopyKnowledge = new Map([
+    ["Lines are never edited.", "Your full history stays in your account."],
+    ["Your balance is the sum of them, and the full history is in your account.", "Every charge and refund is listed there."],
+    ["Nothing in Music is available right now. You can still make an image or a video. Create", "Nothing in Music is available right now. You can still create an image or a video. Create"],
+    ["You have 20, the most you can keep. Delete one to make another.", "You have 20, the most you can keep. Delete one to create another."],
+    ["What do you want to make first?", "What do you want to create first?"],
+    ["Make a creator nobody has met", "Create a creator nobody has met"],
+    ["See the price. Then make it.", "See the price. Then create it."],
+    ["This model cannot make {shape}.", "This model cannot create {shape}."],
+    ["Only a style direction is used. The track's audio is not copied or used to make music.", "Only a style direction is used. The track's audio is not copied or used to create music."],
+    ["Film Studio helps you keep characters, locations and style consistent. It prepares each shot for generation; it does not make or edit the whole film for you.", "Film Studio helps you keep characters, locations and style consistent. It prepares each shot for generation; it does not create or edit the whole film for you."],
+    ["Make a first cut in minutes.", "Create a first cut in minutes."],
+    ["Adjust and make another", "Adjust and create another"],
+    ["Make a portrait speak or sing, or change the words in a video. You see the price before anything is created. Turn the preview on for this browser to try it.", "Have a portrait speak or sing, or change the words in a video. You see the price before anything is created. Turn the preview on for this browser to try it."],
+    ["Sign in to make a music video", "Sign in to create a music video"],
+    ["Tap steps to make a beat, or drag a loop in.", "Tap steps to build a beat, or drag a loop in."],
+    ["Make your first beat", "Create your first beat"],
+    ["This device has 50 beats. Delete one to make room.", "This device has 50 beats. Delete one to free up space."],
+    ["Build a drum groove, make it yours, and keep it on this device.", "Build a drum groove, shape it your way, and keep it on this device."],
+    ["Hear it. Shape it. Make it yours.", "Hear it. Shape it. Create with it."],
+    ["Want something a keyboard cannot make? Generate a full track with AI or create a sound or loop .", "Want something a keyboard cannot play? Generate a full track with AI or create a sound or loop ."],
+    ["You have no finished images yet. Use Make new artwork.", "You have no finished images yet. Choose Create new artwork to start one."],
+    ["Enable Seamless loop in Settings when the sound needs to repeat. BPM and musical key are prompt directions, not guaranteed structured controls.", "Enable Seamless loop in Settings when the sound needs to repeat. BPM and key are hints for the AI, not exact settings."],
+    ["No points. Add one at the current playhead to make the live master gain follow this lane.", "No points. Add one at the current playhead so the live master gain follows this lane."],
+    ["Choose the workspace that fits the job. Make one asset, or plan with AI.", "Choose the workspace that fits the job. Create one asset, or plan with AI."],
+    ["Make a video from a brief", "Create a video from a brief"],
+    ["Approve and make it", "Approve and create it"],
+    ["This plan expired. Make a new plan to continue. Nothing was charged.", "This plan expired. Create a new plan to continue. Nothing was charged."],
+    ["The brief changed after the plan was made. Make a new plan. Nothing was charged.", "The brief changed after the plan was made. Create a new plan. Nothing was charged."],
+    ["Idempotency keys make safe retries reuse the same generation. Existing ownership checks, account holds, rate limits, moderation, refunds and provider controls remain in force.", "With idempotency keys, a retry safely reuses the same generation. Existing ownership checks, account holds, rate limits, moderation, refunds and provider controls remain in force."],
+    ["Make media from your assistant.", "Create media from your assistant."],
+    ["Templates, priced before you tap.", "Ready-made templates, each with its price."],
+    ["What should it make?", "What do you want to create?"],
+    ["Create makes images and video. Music, speech and sound use dedicated workspaces on the same credit balance, with every price shown before you run it.", "Images, video, music and speech on one credit balance. Every price is shown before you create."],
+    ["Make it here. Schedule it everywhere.", "Create it here. Schedule it everywhere."],
+    ["Tell us about the films or series you want to make. Your application is private and reviewed by the Cinema team. Do not include payment or identity documents.", "Tell us about the films or series you want to create. Your application is private and reviewed by the Cinema team. Do not include payment or identity documents."],
+]);
+
 test('phase B retains every app route knowledge item from origin/main', async () => {
     const baseline = JSON.parse(await readFile(path.join(root, 'tests/fixtures/app-knowledge-main.json'), 'utf8'));
     assert.equal(baseline.routes.length, 31);
@@ -280,6 +320,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 // deliberately. Keep each removed item explicit so later
                 // knowledge loss still requires a conscious decision.
                 if (entry.route === '/app/film-studio' && retiredFilmStudioKnowledge[field]?.has(value)) continue;
+                if (rewordedCopyKnowledge.has(value) && actual.has(normal(rewordedCopyKnowledge.get(value)))) continue;
                 // Oddlings now uploads a source image for the recommended edit
                 // pipeline instead of treating it as a local-only moodboard.
                 if (entry.route === '/app/oddlings' && retiredOddlingsKnowledge[field]?.has(value)) continue;
@@ -396,6 +437,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 // series. Do not restore nonexistent HTTP-200 fallback copy.
                 if (route === '/social-cinema/series/[slug]' && field === 'descriptions' && expected === 'This series is not available.') continue;
                 if (route === '/app/film-studio' && retiredFilmStudioKnowledge[field]?.has(expected)) continue;
+                if (rewordedCopyKnowledge.has(expected) && actual.has(normal(rewordedCopyKnowledge.get(expected)))) continue;
                 if (route === '/app/oddlings' && retiredOddlingsKnowledge[field]?.has(expected)) continue;
                 if (route === '/social-cinema' && retiredSocialCinemaKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/publish' && retiredPublishKnowledge[field]?.has(expected)) continue;
@@ -425,7 +467,7 @@ test('all main route knowledge survives localization except the retired unknown-
 });
 
 test('shared CreateShell titles remain route headings in generated knowledge', () => {
-    for (const [route, title] of [['/app/text-to-speech', 'Text to Speech'], ['/app/video-agent', 'Make a video from a brief']]) {
+    for (const [route, title] of [['/app/text-to-speech', 'Text to Speech'], ['/app/video-agent', 'Create a video from a brief']]) {
         const entry = AUTO_PRODUCT_INVENTORY.find(row => row.route === route);
         assert.equal(entry.title, title);
         assert.ok(entry.headings.includes(title));

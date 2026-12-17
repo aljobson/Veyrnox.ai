@@ -67,7 +67,7 @@ export function SkillDetailsDialog({ skill, onClose }) {
           </section>
         </div>
 
-        <section className="rounded-2xl border border-vx-border bg-vx-panel p-5">
+        <section className="rounded-2xl bg-vx-panel p-5">
           <h3 className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">{t('app.film.workspace.how')}</h3>
           <ol className="mt-4 space-y-4">
             {howTo.map((step, index) => (

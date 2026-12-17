@@ -28,7 +28,7 @@ export const GUIDES = [
   {
     id: 'first-generation',
     updated: '2026-11-01',
-    title: 'Make your first image or video',
+    title: 'Create your first image or video',
     summary: 'Pick a model, see the price, generate.',
     // English-only lead that answers the question in two sentences (not in the
     // translation catalogs, so it is shown on the English page only).
@@ -54,7 +54,7 @@ export const GUIDES = [
       { title: 'Browse the templates', body: 'Filter by category. Each card shows the model it runs on and its price.' },
       { title: 'Open one', body: 'The template page shows the full prompt, the cost and, if the model needs one, what you have to upload.' },
       { title: 'Use it', body: 'Use this template opens the studio with the prompt, model and aspect ratio filled in. Nothing is charged until you press Generate.' },
-      { title: 'Make it yours', body: 'Edit the prompt before you generate. The template is a starting point, not a fixed recipe.' },
+      { title: 'Change it to suit you', body: 'Edit the prompt before you generate. The template is a starting point, not a fixed recipe.' },
     ],
     links: [{ label: 'Browse templates', href: '/presets' }],
   },

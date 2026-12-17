@@ -1,8 +1,8 @@
 import { DEFAULT_CREATE_EXCLUDED_IDS } from './tools.js';
 
 export const CREATE_GOALS = [
-  { id: 'image', label: 'Make an image' },
-  { id: 'video', label: 'Make a video' },
+  { id: 'image', label: 'Create an image' },
+  { id: 'video', label: 'Create a video' },
 ];
 
 export function modelsForGoal(models, goal) {
