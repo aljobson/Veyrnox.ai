@@ -63,7 +63,7 @@ const sheets = themedStyles(p => ({
     band: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
     buy: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.accent },
     buyInk: { color: p.onAccent, textAlign: 'center' },
-    onItsWay: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
+    onItsWay: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
     onItsWayInk: { color: p.textSecondary, textAlign: 'center' },
     // The not-confirmed sentence may be long: it takes the panel's full width and wraps, still centred.
     heldInk: { color: p.textSecondary, textAlign: 'center', alignSelf: 'stretch' },
