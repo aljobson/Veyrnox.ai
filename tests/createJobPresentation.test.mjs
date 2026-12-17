@@ -115,8 +115,8 @@ test('Kling O1 keeps the real Create duration ControlRow for both 5s and 10s', (
 
 test('changing the draft goal cannot relabel the running submitted image as audio', () => {
   const page = harness([{ job_id: 'qa-image', model_id: image.id, state: 'running' }]);
-  assert.match(text(result(page.render())), /RUNNING\s+·\s+NANO BANANA/);
-  assert.doesNotMatch(text(result(page.render())), /ACE-STEP/);
+  assert.match(text(result(page.render())), /RUNNING\s+·\s+Nano Banana/);
+  assert.doesNotMatch(text(result(page.render())), /ace-step/i);
 });
 
 test('the submitted model owns its wait hint even after an audio selection', () => {
@@ -132,7 +132,7 @@ test('the running result retains its submitted aspect when the draft model chang
 
 test('a model absent from the refreshed catalog uses the job name, never the draft model', () => {
   const page = harness([{ job_id: 'qa-retired', model_id: 'retired', model_name: 'Submitted model', state: 'running' }]);
-  assert.match(text(result(page.render())), /RUNNING\s+·\s+SUBMITTED MODEL/);
+  assert.match(text(result(page.render())), /RUNNING\s+·\s+Submitted model/);
 });
 
 test('Create another remains a non-billable reset if the job finishes before the click', async () => {
