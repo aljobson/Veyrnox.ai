@@ -9288,4 +9288,6 @@ export default {
     "paywallOffer.active": "套餐已生效。",
     "paywallOffer.busy": "另一笔购买仍在进行中。请等待其完成。",
     "paywallOffer.retry": "重试",
+  "paywallOffer.creditsOnTheWay": "付款已完成。您的积分正在到账途中。",
+  "paywallOffer.checkAgain": "再次检查",
 } as const;

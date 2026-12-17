@@ -9288,4 +9288,6 @@ export default {
     "paywallOffer.active": "플랜이 활성화되었습니다.",
     "paywallOffer.busy": "다른 구매가 아직 진행 중입니다. 완료될 때까지 기다리세요.",
     "paywallOffer.retry": "다시 시도",
+  "paywallOffer.creditsOnTheWay": "결제가 완료되었습니다. 크레딧이 곧 반영됩니다.",
+  "paywallOffer.checkAgain": "다시 확인",
 } as const;

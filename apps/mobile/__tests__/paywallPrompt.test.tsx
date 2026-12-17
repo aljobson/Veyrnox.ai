@@ -24,7 +24,7 @@ const mockApi = { getBalance: jest.fn(async () => ({ balance: mockBalance, free_
     // The server's plan list: no trial, and each listed Starter cadence grants its credits.
     return { trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }, { id: 'starter-yearly', credits: 2400, billing_interval: 'year' }] };
 }) };
-const mockBilling = { status: 'ready', canPurchase: true, canRestore: true, salesOpen: true, paidAccess: false, generationActive: false,
+const mockBilling = { status: 'ready', chargedPacks: [] as any[], checkChargedPacks: jest.fn(), canPurchase: true, canRestore: true, salesOpen: true, paidAccess: false, generationActive: false,
     generationSource: null as 'store' | 'web' | 'both' | 'complimentary' | null, generationPeriodEnd: null as string | null,
     generationPurchaseReady: true, generationAccessResolved: true, refreshSales: jest.fn(async () => true), refreshGenerationAccess: jest.fn(async () => false),
     retryOfferings: jest.fn(), managementURL: null as string | null,

@@ -9527,4 +9527,6 @@ export default {
     "paywallOffer.active": "Plano ativo.",
     "paywallOffer.busy": "Outra compra ainda está em andamento. Aguarde a conclusão.",
     "paywallOffer.retry": "Tentar novamente",
+  "paywallOffer.creditsOnTheWay": "Pagamento concluído. Seus créditos estão a caminho.",
+  "paywallOffer.checkAgain": "Verificar novamente",
 } as const;

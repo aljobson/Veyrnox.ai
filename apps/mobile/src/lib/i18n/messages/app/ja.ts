@@ -9288,4 +9288,6 @@ export default {
     "paywallOffer.active": "プランは有効です。",
     "paywallOffer.busy": "別の購入が処理中です。完了するまでお待ちください。",
     "paywallOffer.retry": "再試行",
+  "paywallOffer.creditsOnTheWay": "お支払いが完了しました。クレジットを反映中です。",
+  "paywallOffer.checkAgain": "再確認",
 } as const;

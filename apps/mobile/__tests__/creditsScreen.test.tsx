@@ -22,7 +22,7 @@ const mockApi = { getBalance: jest.fn(async () => mockBalance), request: jest.fn
     if (path === '/api/v1/subscriptions') return { subscription: mockRow };
     return mockPlans();
 }) };
-const mockBilling = { status: 'ready', salesOpen: true, canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationAccessResolved: true, generationPurchaseReady: true,
+const mockBilling = { status: 'ready', chargedPacks: [] as any[], checkChargedPacks: jest.fn(), salesOpen: true, canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationAccessResolved: true, generationPurchaseReady: true,
     activeProductIds: [] as string[], managementURL: null, offerings: { all: { generation: { availablePackages: [monthly, annual] }, credits: { availablePackages: [pkg('pack', 'ai.veyrnox.credits.156', 10), pkg('large', 'ai.veyrnox.credits.1177', 70)] } } },
     purchase: jest.fn(), restore: jest.fn(), refreshGenerationAccess: jest.fn(), retryOfferings: jest.fn(),
 };

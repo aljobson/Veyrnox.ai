@@ -26,18 +26,25 @@ export interface PendingAttempt {
     readonly startedAt: number;
     /** Store transaction ids for this product that already existed when the attempt began (packs). */
     readonly baseline: readonly string[];
-    /** The exact store transaction that charged this attempt, once proven (packs). */
+    /** The exact transaction that charged this attempt, once proven (packs). */
     readonly transactionId: string | null;
+    /**
+     * Which id space `transactionId` is in: 'store' (the store's own transaction id, the only kind the status route
+     * accepts) or 'rc' (a RevenueCat transaction id from the account record). Null while no charge is recorded.
+     */
+    readonly transactionKind: IdKind | null;
     /** Credits the pack grants and the balance before it (packs; informational). */
     readonly credits: number | null;
     readonly balanceBefore: number | null;
 }
+/** The two id spaces a pack's charge can be recorded in. They never mix: the status route only takes 'store'. */
+export type IdKind = 'store' | 'rc';
 export interface PendingStorage {
     get(): Promise<string | null | undefined>;
     set(value: string): Promise<void>;
 }
 export type BlockingResult = PendingAttempt | 'unresolved' | null;
-type Consumed = { readonly owner: string; readonly transactionId: string };
+type Consumed = { readonly owner: string; readonly transactionId: string; readonly kind: IdKind };
 
 const SLOT = 'veyrnox.billing.pending.v1';
 const VERSION = 2;
@@ -62,6 +69,9 @@ let now: () => number = Date.now;
 let serial = 0;
 
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
+const isKind = (value: unknown): value is IdKind => value === 'store' || value === 'rc';
+// A saved id with no kind (written before kinds existed) is a RevenueCat id: it is never sent to the status route.
+const kindOrLegacy = (value: unknown): IdKind => (isKind(value) ? value : 'rc');
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const newAttemptId = () => `${now().toString(36)}-${(++serial).toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -70,22 +80,25 @@ class Malformed extends Error { constructor() { super('pending_malformed'); } }
 /** One saved attempt, validated field by field. Optional fields may be absent (older releases) but never malformed. */
 function parseAttempt(item: unknown): PendingAttempt {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Malformed();
-    const { attemptId, owner, productId, kind, startedAt, baseline, transactionId, credits, balanceBefore } = item as Record<string, unknown>;
+    const { attemptId, owner, productId, kind, startedAt, baseline, transactionId, transactionKind, credits, balanceBefore } = item as Record<string, unknown>;
     if (!text(owner) || !text(productId) || (kind !== 'pack' && kind !== 'plan') || typeof startedAt !== 'number' || !Number.isFinite(startedAt)) throw new Malformed();
     if (attemptId !== undefined && !text(attemptId)) throw new Malformed();
     if (baseline !== undefined && (!Array.isArray(baseline) || !baseline.every(text))) throw new Malformed();
     if (transactionId !== undefined && transactionId !== null && !text(transactionId)) throw new Malformed();
+    if (transactionKind !== undefined && transactionKind !== null && !isKind(transactionKind)) throw new Malformed();
     if (credits !== undefined && credits !== null && !isCount(credits)) throw new Malformed();
     if (balanceBefore !== undefined && balanceBefore !== null && !isCount(balanceBefore)) throw new Malformed();
     if (kind === 'plan' && text(transactionId)) throw new Malformed(); // Only packs are tied to a transaction.
     return { attemptId: text(attemptId) ? attemptId : `legacy:${owner}:${productId}:${startedAt}`, owner, productId, kind, startedAt,
         baseline: Array.isArray(baseline) ? [...baseline] as string[] : [], transactionId: text(transactionId) ? transactionId : null,
+        transactionKind: text(transactionId) ? kindOrLegacy(transactionKind) : null,
         credits: isCount(credits) ? credits : null, balanceBefore: isCount(balanceBefore) ? balanceBefore : null };
 }
 function parseConsumed(item: unknown): Consumed {
-    const { owner, transactionId } = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const { owner, transactionId, kind } = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
     if (!text(owner) || !text(transactionId)) throw new Malformed();
-    return { owner, transactionId };
+    if (kind !== undefined && !isKind(kind)) throw new Malformed();
+    return { owner, transactionId, kind: kindOrLegacy(kind) };
 }
 
 /** Null when the saved value is not wholly a valid ledger: that is unresolved, not empty. */
@@ -189,7 +202,7 @@ export async function recordPendingAttempt(owner: string, productId: string, kin
     if (blockingAttempt(owner, productId) !== null) return null;
     const attemptId = newAttemptId();
     const saved = await persist([...attempts, { attemptId, owner, productId, kind, startedAt: now(), baseline: (evidence.baseline ?? []).filter(text),
-        transactionId: null, credits: isCount(evidence.credits) ? evidence.credits : null,
+        transactionId: null, transactionKind: null, credits: isCount(evidence.credits) ? evidence.credits : null,
         balanceBefore: isCount(evidence.balanceBefore) ? evidence.balanceBefore : null }]);
     return saved ? attemptId : null;
 }
@@ -206,18 +219,33 @@ export async function clearPendingAttempt(owner: string, attemptId: string | nul
 }
 
 /**
- * Ties one pack attempt to the exact store transaction that charged it. Refused for a transaction the attempt had
- * already seen before it began, or one that already settled another attempt for this account. True only once the tie
- * has reached storage (retried); on false the in-memory tie still blocks, and the saved handoff never expires.
+ * Ties one pack attempt to the transaction that charged it, in the id space given by `kind`. A transaction id is
+ * refused when the attempt had seen it before it began, or when any attempt of this account already used it, in either
+ * id space (a store id and a RevenueCat id are different strings, but one purchase may be seen as both).
+ *
+ * `related` (store proofs only) lists the RevenueCat ids the same purchase already shows in the account record. They are
+ * recorded as used, so a later record refresh can never match that purchase to a second attempt for the same pack.
+ * A store proof may also upgrade an attempt that a RevenueCat id matched earlier, when that id is one of `related`.
+ *
+ * True only once the tie has reached storage (retried); on false the in-memory tie still blocks, and the saved handoff
+ * never expires.
  */
-export async function markPackCharged(owner: string, productId: string, transactionId: string | null | undefined): Promise<boolean> {
+export async function markPackCharged(owner: string, productId: string, transactionId: string | null | undefined,
+    kind: IdKind, related: readonly string[] = []): Promise<boolean> {
     if (!text(transactionId)) return false;
     const attempt = attempts.find(item => keyOf(item) === keyOf({ owner, productId }) && item.kind === 'pack');
     if (!attempt) return false;
     if (attempt.transactionId === transactionId) return persistDurably(attempts, consumed);
-    if (attempt.transactionId !== null || attempt.baseline.includes(transactionId)) return false;
+    const upgrade = kind === 'store' && attempt.transactionKind === 'rc' && attempt.transactionId !== null && related.includes(attempt.transactionId);
+    if (attempt.transactionId !== null && !upgrade) return false;
+    if (attempt.baseline.includes(transactionId)) return false;
     if (consumed.some(item => item.owner === owner && item.transactionId === transactionId)) return false;
-    return persistDurably(attempts.map(item => item === attempt ? { ...item, transactionId } : item), [...consumed, { owner, transactionId }]);
+    const used = (id: string) => consumed.some(item => item.owner === owner && item.transactionId === id);
+    const links: Consumed[] = related.filter(id => text(id) && id !== transactionId && !attempt.baseline.includes(id) && !used(id))
+        .map(id => ({ owner, transactionId: id, kind: 'rc' as const }));
+    const claimed: Consumed = { owner, transactionId, kind };
+    return persistDurably(attempts.map(item => item === attempt ? { ...item, transactionId, transactionKind: kind } : item),
+        [...consumed, claimed, ...links]);
 }
 
 /**
@@ -230,6 +258,28 @@ export function settleFulfilledPack(owner: string, transactionId: string | null 
     if (fulfilled.length === 0) return false;
     void persistDurably(attempts.filter(item => !fulfilled.includes(item)));
     return true;
+}
+
+/** A pack whose charge is recorded, and whose credits the server has not yet confirmed. */
+export interface ChargedPack { readonly productId: string; readonly transactionId: string; readonly transactionKind: IdKind }
+
+/** The account's packs that are charged but not yet settled. They keep blocking a repeat purchase of the same pack. */
+export function chargedPacks(owner: string): ChargedPack[] {
+    return attempts.flatMap(item => item.owner === owner && item.kind === 'pack' && item.transactionId !== null
+        ? [{ productId: item.productId, transactionId: item.transactionId, transactionKind: item.transactionKind ?? 'rc' }] : []);
+}
+
+/**
+ * Releases the one pack this account's own charge proves, once the server has confirmed its credits. Awaits the save,
+ * so a false result means the release did not reach storage and the pack stays pending. The transaction stays in the
+ * consumed list, so it can never settle another attempt. Only a charge recorded in the same id space as `kind` matches.
+ */
+export async function settleCreditedPackDurably(owner: string, transactionId: string | null | undefined, kind: IdKind): Promise<boolean> {
+    if (!text(transactionId)) return false;
+    const credited = attempts.filter(item => item.owner === owner && item.kind === 'pack' && item.transactionId === transactionId
+        && item.transactionKind === kind);
+    if (credited.length === 0) return false;
+    return persistDurably(attempts.filter(item => !credited.includes(item)));
 }
 
 interface ReconcileInfo {
@@ -260,7 +310,7 @@ export async function reconcilePendingAttempts(owner: string, info: ReconcileInf
             && !attempt.baseline.includes(tx.transactionIdentifier)
             && !consumed.some(item => item.owner === owner && item.transactionId === tx.transactionIdentifier)
             && typeof tx.purchaseDate === 'string' && Date.parse(tx.purchaseDate) >= attempt.startedAt - 60_000);
-        if (match) await markPackCharged(owner, attempt.productId, match.transactionIdentifier as string);
+        if (match) await markPackCharged(owner, attempt.productId, match.transactionIdentifier as string, 'rc');
     }
 }
 

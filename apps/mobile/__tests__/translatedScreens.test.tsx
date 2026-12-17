@@ -28,7 +28,7 @@ jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signed
     const owner = jest.requireActual('../src/lib/appCache').getCacheUser();
     return { gen: 0, user: owner, current: () => owner === jest.requireActual('../src/lib/appCache').getCacheUser() };
 }, canReloadSession: () => true }) }));
-jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationChecked: true, publishActive: false, offerings: { all: {
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', chargedPacks: [], checkChargedPacks: jest.fn(), canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationChecked: true, publishActive: false, offerings: { all: {
     generation: { availablePackages: mockPackages('ai.veyrnox.generation.starter.monthly') },
     publish: { availablePackages: mockPackages('ai.veyrnox.publish.annual') },
 } }, purchase: jest.fn(), restore: jest.fn() }) }));

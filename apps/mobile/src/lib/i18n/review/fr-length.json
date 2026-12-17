@@ -8022,6 +8022,12 @@
     "ratio": 1.73
   },
   {
+    "id": "paywallOffer.checkAgain",
+    "english": "Check again",
+    "translation": "Vérifier à nouveau",
+    "ratio": 1.64
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

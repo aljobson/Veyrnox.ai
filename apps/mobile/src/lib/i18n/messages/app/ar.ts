@@ -9883,4 +9883,6 @@ export default {
     "paywallOffer.active": "الخطة نشطة.",
     "paywallOffer.busy": "هناك عملية شراء أخرى قيد التنفيذ. انتظر حتى تنتهي.",
     "paywallOffer.retry": "حاول مرة أخرى",
+  "paywallOffer.creditsOnTheWay": "تمّ الدفع. رصيدك في الطريق إليك.",
+  "paywallOffer.checkAgain": "تحقّق مجددًا",
 } as const;

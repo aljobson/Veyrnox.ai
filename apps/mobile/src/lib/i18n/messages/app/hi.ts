@@ -9407,4 +9407,6 @@ export default {
     "paywallOffer.active": "प्लान सक्रिय है।",
     "paywallOffer.busy": "एक और खरीदारी अभी चल रही है। उसके पूरा होने का इंतज़ार करें।",
     "paywallOffer.retry": "फिर से कोशिश करें",
+  "paywallOffer.creditsOnTheWay": "भुगतान हो गया। आपके क्रेडिट रास्ते में हैं।",
+  "paywallOffer.checkAgain": "फिर से जाँचें",
 } as const;

@@ -9408,4 +9408,6 @@ export default {
     "paywallOffer.active": "Plan aktiv.",
     "paywallOffer.busy": "Ein anderer Kauf läuft noch. Warte, bis er abgeschlossen ist.",
     "paywallOffer.retry": "Erneut versuchen",
+  "paywallOffer.creditsOnTheWay": "Zahlung erfolgreich. Deine Credits sind unterwegs.",
+  "paywallOffer.checkAgain": "Erneut prüfen",
 } as const;

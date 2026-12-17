@@ -6,7 +6,7 @@ import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
 import type { AcceptedOffer } from './acceptedOffer';
 import { planEntitled, type RestoreVerdict } from './paidOffer';
-import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged, pendingAttemptId } from './pendingAttempts';
+import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged, pendingAttemptId, transactionIdsFor } from './pendingAttempts';
 
 // `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string. No path
 // produces 'credited' while the server has no per-transaction fulfilment proof: a charged pack ends 'pending'.
@@ -406,7 +406,7 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
                 let proven: boolean;
                 try {
                     proven = request.kind === 'plan' ? planEntitled(evidence.info, id)
-                        : await markPackCharged(core.owner, id, evidence.transactionId);
+                        : await markPackCharged(core.owner, id, evidence.transactionId, 'store', transactionIdsFor(evidence.info, id));
                 } finally { claiming = false; }
                 if (!live() || current.phase !== 'store' || claimUsed) return 'ignored';
                 if (!proven) return 'unproven';

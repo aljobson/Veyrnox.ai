@@ -9645,4 +9645,6 @@ export default {
     "paywallOffer.active": "Тариф активен.",
     "paywallOffer.busy": "Другая покупка ещё выполняется. Дождитесь её завершения.",
     "paywallOffer.retry": "Повторить",
+  "paywallOffer.creditsOnTheWay": "Оплата прошла. Кредиты скоро будут начислены.",
+  "paywallOffer.checkAgain": "Проверить снова",
 } as const;

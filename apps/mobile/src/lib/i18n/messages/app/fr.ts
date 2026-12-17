@@ -9529,4 +9529,6 @@ export default {
     "paywallOffer.active": "Forfait actif.",
     "paywallOffer.busy": "Un autre achat est en cours. Attendez qu’il se termine.",
     "paywallOffer.retry": "Réessayer",
+  "paywallOffer.creditsOnTheWay": "Paiement effectué. Vos crédits arrivent.",
+  "paywallOffer.checkAgain": "Vérifier à nouveau",
 } as const;

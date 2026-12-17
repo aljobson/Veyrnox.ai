@@ -3,6 +3,8 @@ export default {
     'paywallOffer.title': 'Choose your creation plan',
     'paywallOffer.body': 'Get credits each month for AI tools. The cost depends on the model and settings.',
     'paywallOffer.publishSeparate': 'Publishing is a separate subscription.',
+    'paywallOffer.creditsOnTheWay': 'Payment went through. Your credits are on their way.',
+    'paywallOffer.checkAgain': 'Check again',
     'paywallOffer.guide.title': 'Explore all six tools',
     'paywallOffer.guide.credits': 'Create with credits',
     'paywallOffer.guide.video': 'AI Video',

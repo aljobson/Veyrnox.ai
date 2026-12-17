@@ -27,6 +27,7 @@ import { PlanCards, initialCadence, type Cadence } from '../../components/credit
 import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
 import { PurchaseState } from '../../components/credits/PurchaseState';
 import { PurchaseOutcomeState } from '../../components/credits/PurchaseOutcomeState';
+import { ChargedPackNotice } from '../../components/credits/ChargedPackNotice';
 import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { CurrentPlanCard } from '../../components/credits/CurrentPlanCard';
 import { useBalanceDetails } from '../../lib/useBalance';
@@ -61,6 +62,7 @@ export default function Credits() {
     const [chosenId, setChosenId] = useState<string | null>(null);
     const [chosenPlanId, setChosenPlanId] = useState<string | null>(null);
     const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
+    const [checkingCharged, setCheckingCharged] = useState(false);
     const balance = useBalanceDetails();
     const [owner, setOwner] = useState(getCacheUser());
     const [subscription, setSubscription] = useState<CreditSubscription | null>(null);
@@ -175,6 +177,14 @@ export default function Credits() {
         void billing.refreshSales();
     }
 
+    // Asks the server about each charged pack now; a pack leaves the notice only once its credits are confirmed.
+    async function checkCharged() {
+        if (checkingCharged) return;
+        setCheckingCharged(true);
+        try { await billing.checkChargedPacks(); }
+        finally { setCheckingCharged(false); }
+    }
+
     async function retryGenerationAccess() {
         if (busyId) return;
         const release = purchase.acquireAuxiliary();
@@ -203,6 +213,7 @@ export default function Credits() {
             <BalanceCard details={balance.details} failed={balance.failed}>
                 <Link href="/history" asChild><Button variant="tertiary" label={t('credits.history')} /></Link>
             </BalanceCard>
+            {billing.chargedPacks.length > 0 ? <ChargedPackNotice busy={checkingCharged} onCheck={() => void checkCharged()} /> : null}
             {!billing.canPurchase && billing.status !== 'loading' && !storeUnavailable ? <Text variant="body" tone="secondary" style={styles.notice}>{t('credits.notOpen')}</Text> : null}
             {billing.status === 'loading' ? <PurchaseState kind="loading" text={t('common.loading')} /> : storeUnavailable ? (
                 <PurchaseState kind="unavailable" text={billing.status === 'off' ? t('billing.paywall.unavailableBuild')

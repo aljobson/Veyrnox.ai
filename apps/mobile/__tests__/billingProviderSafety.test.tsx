@@ -379,7 +379,7 @@ test('one store transaction proves one attempt only', async () => {
     ledger.settleFulfilledPack('alice', 'tx-5');
     await act(async () => { await expect(buy(pack)).resolves.toBe('pending'); });
     expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
-    expect(ledger.consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-5' }]);
+    expect(ledger.consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-5', kind: 'store' }]);
 });
 
 test('a balance rise without the pack\'s own transaction never settles it', async () => {

@@ -5292,6 +5292,12 @@
     "ratio": 1.63
   },
   {
+    "id": "paywallOffer.checkAgain",
+    "english": "Check again",
+    "translation": "Volver a comprobar",
+    "ratio": 1.64
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",

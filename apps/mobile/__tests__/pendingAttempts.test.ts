@@ -142,7 +142,7 @@ test('an old pack handoff stays blocked across a failed charge save, a restart, 
     expect(await recordPendingAttempt('alice', PACK, 'pack', { baseline: ['tx-old'], credits: 156, balanceBefore: 10 })).toEqual(expect.any(String));
     // The store charges; saving the charge fails on every retry, so it is never reported as saved.
     failWrites = true;
-    expect(await markPackCharged('alice', PACK, 'tx-new')).toBe(false);
+    expect(await markPackCharged('alice', PACK, 'tx-new', 'store')).toBe(false);
     expect(disk.set).toHaveBeenCalledTimes(4);
     // Relaunch: the ledger holds the uncharged reservation; the store history is stale (no tx-new); a day has passed.
     failWrites = false;
@@ -188,7 +188,7 @@ test('clearing removes only the attempt with that durable id, for that account, 
 test('a charged attempt can never be cleared by a terminal event, even with its own id', async () => {
     resetPendingAttemptsForTests(memory().storage, () => clock);
     const pack = await recordPendingAttempt('alice', PACK, 'pack');
-    expect(await markPackCharged('alice', PACK, 'tx-new')).toBe(true);
+    expect(await markPackCharged('alice', PACK, 'tx-new', 'store')).toBe(true);
     expect(await clearPendingAttempt('alice', pack)).toBe(false);
     expect(blockingAttempt('alice', PACK)).toMatchObject({ attemptId: pack, transactionId: 'tx-new' });
 });
@@ -210,18 +210,18 @@ describe('pack fulfilment is tied to one transaction', () => {
     });
 
     test('a transaction that existed before the attempt cannot settle it', async () => {
-        expect(await markPackCharged('alice', PACK, 'tx-old')).toBe(false);
-        expect(await markPackCharged('alice', PACK, undefined)).toBe(false);
-        expect(await markPackCharged('alice', PACK, '')).toBe(false);
+        expect(await markPackCharged('alice', PACK, 'tx-old', 'store')).toBe(false);
+        expect(await markPackCharged('alice', PACK, undefined, 'store')).toBe(false);
+        expect(await markPackCharged('alice', PACK, '', 'store')).toBe(false);
     });
     test('one transaction proves one attempt, and is remembered', async () => {
-        expect(await markPackCharged('alice', PACK, 'tx-new')).toBe(true);
-        expect(await markPackCharged('alice', PACK, 'tx-new')).toBe(true); // the same proof again is idempotent
-        expect(await markPackCharged('alice', PACK, 'tx-other')).toBe(false); // a second transaction cannot re-tie it
-        expect(consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-new' }]);
+        expect(await markPackCharged('alice', PACK, 'tx-new', 'store')).toBe(true);
+        expect(await markPackCharged('alice', PACK, 'tx-new', 'store')).toBe(true); // the same proof again is idempotent
+        expect(await markPackCharged('alice', PACK, 'tx-other', 'store')).toBe(false); // a second transaction cannot re-tie it
+        expect(consumedTransactionsSnapshot()).toEqual([{ owner: 'alice', transactionId: 'tx-new', kind: 'store' }]);
         expect(settleFulfilledPack('alice', 'tx-new')).toBe(true);
         await recordPendingAttempt('alice', PACK, 'pack', { baseline: [], credits: 156, balanceBefore: 166 });
-        expect(await markPackCharged('alice', PACK, 'tx-new')).toBe(false);
+        expect(await markPackCharged('alice', PACK, 'tx-new', 'store')).toBe(false);
     });
     test('the charge is reported saved only after storage has it, retrying a failed write', async () => {
         let fails = 2;
@@ -232,21 +232,21 @@ describe('pack fulfilment is tied to one transaction', () => {
         fails = 0;
         await recordPendingAttempt('alice', PACK, 'pack', { baseline: [] });
         fails = 2;
-        expect(await markPackCharged('alice', PACK, 'tx-new')).toBe(true);
+        expect(await markPackCharged('alice', PACK, 'tx-new', 'store')).toBe(true);
         expect(JSON.parse(disk.read() as string).attempts[0].transactionId).toBe('tx-new');
     });
     test('no balance reading exists that can release a pack, charged or not', async () => {
         expect(Object.keys(jest.requireActual('../src/billing/pendingAttempts'))).not.toContain('releaseDeliveredPacks');
-        await markPackCharged('alice', PACK, 'tx-new');
+        await markPackCharged('alice', PACK, 'tx-new', 'store');
         expect(blockingAttempt('alice', PACK)).toMatchObject({ productId: PACK, transactionId: 'tx-new' });
     });
     test('a charged pack never expires while its fulfilment is unresolved', async () => {
-        await markPackCharged('alice', PACK, 'tx-new');
+        await markPackCharged('alice', PACK, 'tx-new', 'store');
         clock += PENDING_ATTEMPT_TTL_MS * 30;
         expect(blockingAttempt('alice', PACK)).toMatchObject({ transactionId: 'tx-new' });
     });
     test('only proof for its own transaction and account releases a charged pack', async () => {
-        await markPackCharged('alice', PACK, 'tx-new');
+        await markPackCharged('alice', PACK, 'tx-new', 'store');
         expect(settleFulfilledPack('alice', 'tx-other')).toBe(false);
         expect(settleFulfilledPack('bob', 'tx-new')).toBe(false);
         expect(settleFulfilledPack('alice', '')).toBe(false);

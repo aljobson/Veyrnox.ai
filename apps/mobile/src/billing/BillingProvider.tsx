@@ -11,9 +11,10 @@ import { confirmAccepted, matchesAccepted, type AcceptedOffer } from './accepted
 import { storeChargedNothing } from './storeErrors';
 import { entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
-    blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged, recordPendingAttempt, reconcilePendingAttempts,
-    transactionIdsFor, type AttemptEvidence,
+    blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markPackCharged, recordPendingAttempt, reconcilePendingAttempts,
+    transactionIdsFor, type AttemptEvidence, type ChargedPack,
 } from './pendingAttempts';
+import { awaitPackCredit, checkChargedPacks as checkCharged } from './packCredit';
 import {
     consumeClaim, currentEpoch, holdsNative, releaseNative, reserveNative, transactionMatches,
     type HandoffResult, type NativeLease, type StoreClaim,
@@ -73,7 +74,13 @@ interface BillingValue {
     refreshAccess(): Promise<boolean>;
     // Re-runs the store offerings load after it failed (the paywall's Retry).
     retryOfferings(): void;
+    // Packs charged but not yet confirmed as credited. Each keeps blocking its own repeat purchase until the server says so.
+    readonly chargedPacks: readonly ChargedPack[];
+    // Asks the server once about every charged pack of the signed-in account (the Check again control).
+    checkChargedPacks(): Promise<void>;
 }
+
+const NO_CHARGED: readonly ChargedPack[] = [];
 
 const BillingContext = createContext<BillingValue>({
     status: 'off', offerings: null, canPurchase: false, canRestore: false, salesOpen: false, refreshSales: async () => false,
@@ -83,6 +90,7 @@ const BillingContext = createContext<BillingValue>({
     purchase: async () => 'cancelled', purchaseStayOffer: async () => 'cancelled', prepareStoreHandoff: async () => 'cancelled' as HandoffResult,
     restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false, refreshStoreRecord: async () => undefined,
     refreshGenerationAccess: async () => false, refreshPublishAccess: async () => false, refreshAccess: async () => false, retryOfferings: () => undefined,
+    chargedPacks: NO_CHARGED, checkChargedPacks: async () => undefined,
 });
 
 export const useBilling = () => useContext(BillingContext);
@@ -186,12 +194,30 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         throw new Error('sales_closed');
     }, [readCustomer]);
 
+    // Charged packs whose credits the server has not confirmed. Only the server's own `credited` answer releases one.
+    const [charged, setCharged] = useState<{ gen: number; packs: readonly ChargedPack[] }>({ gen: -1, packs: NO_CHARGED });
+    const chargedNow = charged.gen === generation ? charged.packs : NO_CHARGED;
+    const publishCharged = useCallback((task: SessionTask, owner: string) => {
+        if (task.current() && owner === getCacheUser()) setCharged({ gen: task.gen, packs: chargedPacks(owner) });
+    }, []);
+    const followCharged = useCallback(async (task: SessionTask = beginSessionTask()): Promise<void> => {
+        const owner = getCacheUser();
+        if (!owner || authStatus !== 'signedIn' || !task.current()) return;
+        await checkCharged(api, owner);
+        publishCharged(task, owner);
+    }, [api, authStatus, beginSessionTask, publishCharged]);
+
     useEffect(() => {
         const subscription = AppState.addEventListener('change', state => {
-            if (state === 'active') void refreshSales();
+            if (state !== 'active') return;
+            void refreshSales();
+            void followCharged().catch(() => undefined);
         });
         return () => subscription.remove();
-    }, [refreshSales]);
+    }, [refreshSales, followCharged]);
+
+    // App start and every sign-in: check the account's charged packs once.
+    useEffect(() => { void followCharged().catch(() => undefined); }, [followCharged, generation]);
 
 
     const refreshGenerationAccess = useCallback(async (task: SessionTask = beginSessionTask()): Promise<boolean> => {
@@ -463,14 +489,24 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         const proven = kind === 'plan' ? planEntitled(result.customerInfo, productId)
             // True only once the tie to this exact transaction has reached storage.
             : transactionMatches(result.transaction?.productIdentifier, productId)
-                && await markPackCharged(owner, productId, result.transaction?.transactionIdentifier);
+                && await markPackCharged(owner, productId, result.transaction?.transactionIdentifier, 'store',
+                    transactionIdsFor(result.customerInfo, productId));
         captureEvent('purchase_finished', { product: kind === 'plan' ? 'subscription' : 'pack', outcome: 'succeeded' });
         if (!proven) { void refreshStoreRecord(task); return 'pending'; }
         setStore(storeInfo(task.gen, result.customerInfo));
-        // A plan settles on its exact entitlement; a pack's attempt stays until its credits are seen in the balance.
+        // A plan settles on its exact entitlement. A pack stays charged until the server confirms its credits, polled on
+        // a bounded schedule; the account's pending state shows the charged pack meanwhile.
         if (kind === 'plan') await clearPendingAttempt(owner, attemptId);
+        else {
+            publishCharged(task, owner);
+            const transactionId = result.transaction?.transactionIdentifier;
+            if (typeof transactionId === 'string') {
+                void awaitPackCredit(api, owner, transactionId, 'store', { stillOwner: () => task.current() && owner === getCacheUser() })
+                    .then(() => publishCharged(task, owner)).catch(() => undefined);
+            }
+        }
         return 'purchased';
-    }, [refreshStoreRecord]);
+    }, [api, publishCharged, refreshStoreRecord]);
 
     const purchase = useCallback(async (pkg: PurchasesPackage, lease: NativeLease | undefined, accepted: AcceptedOffer): Promise<PurchaseResult> => {
         const productId = pkg.product.identifier;
@@ -563,11 +599,11 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             generationActive: generationEntitled, generationAccessResolved: serverGenerationResolved, generationSource, generationPeriodEnd,
             generationPurchaseReady, paidAccess, accessResolved: paidAccessResolved, activeProductIds, managementURL, debug,
             purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
-            refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings }),
+            refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedPacks: chargedNow, checkChargedPacks: followCharged }),
         [status, offerings, canPurchase, canRestore, salesOpen, refreshSales, publishEntitled, publishAccessResolved, publishSource, publishPeriodEnd,
             generationEntitled, serverGenerationResolved, generationSource, generationPeriodEnd, generationPurchaseReady, paidAccess, paidAccessResolved,
             activeProductIds, managementURL, debug, purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
-            refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings],
+            refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedNow, followCharged],
     );
     return <BillingContext.Provider value={value}>{children}</BillingContext.Provider>;
 }
