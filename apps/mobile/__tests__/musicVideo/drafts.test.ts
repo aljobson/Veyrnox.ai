@@ -10,7 +10,7 @@ jest.mock('expo-file-system', () => {
         create() {} async text() { return mockFiles.get(this.uri); } async write(v: string) { mockFiles.set(this.uri, v); } writeSync(v: string) { mockFiles.set(this.uri, v); } delete() { mockFiles.delete(this.uri); } }
     return { Directory, File, Paths: { cache: 'cache', document: 'docs' } };
 });
-const draft = (over: Partial<VideoDraft> = {}): VideoDraft => ({ song: { versionId: ID(5), songId: ID(4), jobId: ID(6), title: 'Salt' }, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16' }, lookId: 'neon', look: 'mine', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a', 'b'], edited: [true, false] }, ...over });
+const draft = (over: Partial<VideoDraft> = {}): VideoDraft => ({ song: { versionId: ID(5), songId: ID(4), jobId: ID(6), title: 'Salt' }, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' }, lookId: 'neon', look: 'mine', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a', 'b'], edited: [true, false] }, ...over });
 let n = 0, owner = '';
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); await new Promise(r => setTimeout(r, 5)); };
 beforeEach(async () => { mockFiles.clear(); resetCacheUser(); owner = `draft-${++n}`; await bindCacheUser(owner); });

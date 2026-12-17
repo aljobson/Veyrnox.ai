@@ -116,7 +116,7 @@ describe('words', () => {
     test('no look is put into shot text, and no display mark reaches it, in any language', () => {
         for (const code of LOCALE_CODES) {
             const tr = createTranslator(code, CATALOGS), words = (k: string, v?: Record<string, string | number>) => rawText(tr.t(k, v));
-            const shots = buildStoryboard(words, { lyrics: 'a line\nanother line', part: { startMs: 0, lengthSeconds: 30, aspect: '9:16', durationMs: 60_000 } });
+            const shots = buildStoryboard(words, { lyrics: 'a line\nanother line', part: { startMs: 0, lengthSeconds: 30, aspect: '9:16', resolution: '720p', durationMs: 60_000 } });
             expect(shots).toHaveLength(4);
             for (const text of shots) { expect(text).not.toMatch(/[⁨⁩]/); expect(text).not.toContain('app.music'); for (const look of LOOKS) expect(text).not.toContain(tr.t(`app.music.video.look.${look}.text`)); }
         }

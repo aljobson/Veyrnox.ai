@@ -874,6 +874,15 @@ const fr = {
     'app.create.modelPicker.noneHelp': 'Effacez la recherche pour voir tous les modèles de ce type de création.',
     'app.create.modelPicker.showAll': 'Afficher tous les modèles',
     'app.create.error.inputs_invalid:prompt_missing': 'Écrivez d’abord un prompt. Rien n’a été facturé.',
+    'app.music.video.model.label': 'Modèle',
+    'app.music.video.model.panel': 'Chaque plan est réalisé avec ce modèle. Chaque plan dure jusqu’à 8 secondes en 720p. C’est le seul modèle pour les clips musicaux IA aujourd’hui.',
+    'app.music.video.quality.enlarged': '1080p est la vidéo finale agrandie à partir des plans en 720p. Les plans eux-mêmes ne sont pas réalisés en 1080p.',
+    'app.music.video.part.needsSong': 'Choisissez une chanson pour régler la durée.',
+    'app.music.video.limit.shortened': 'Raccourci à {max} caractères, la limite de cette case.',
+    'app.music.video.limit.reached': 'Limite atteinte : {max} caractères.',
+    'app.music.video.problem.shotOver': 'Le plan {n} dépasse de {over} caractères la limite de {max} caractères une fois votre consigne et votre personnage ajoutés. Raccourcissez la consigne, le personnage ou ce plan.',
+    'app.music.video.problem.refusedShot': 'Le plan {n} a été refusé. La consigne et le personnage sont aussi envoyés avec lui : vérifiez les trois.',
+    'app.music.video.receipt.settings': 'Modèle : {model} · Format : {shape} · Durée : {length} · Qualité : {quality}',
 } as const;
 
 export default fr;

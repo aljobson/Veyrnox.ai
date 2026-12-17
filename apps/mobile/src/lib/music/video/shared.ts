@@ -5,6 +5,8 @@ import * as boardRules from '../../../../../../app/veyrnox/_lib/music/video/stor
 import * as viewRules from '../../../../../../app/veyrnox/_lib/music/video/view.mjs';
 import * as errorRules from '../../../../../../app/veyrnox/_lib/music/video/errors.mjs';
 import * as templateRules from '../../../../../../app/veyrnox/_lib/music/video/templates.mjs';
+import * as promptRulesModule from '../../../../../../app/veyrnox/_lib/music/video/promptRules.mjs';
+import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/model.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
 import { noteLibraryChanged } from '../../libraryChanges';
 
@@ -24,7 +26,7 @@ export interface PressStore {
 export type PressResult = { kind: 'accepted'; requestId: string; quoteId: string }
     | { kind: 'refused' | 'unknown'; error?: VideoError } | { kind: 'busy' | 'gone' | 'missing' };
 export interface PressStorage { readonly length: number; key(i: number): string | null; getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void }
-export interface Part { readonly startMs: number; readonly lengthSeconds: number; readonly aspect: '9:16' | '16:9' }
+export interface Part { readonly startMs: number; readonly lengthSeconds: number; readonly aspect: '9:16' | '16:9'; readonly resolution: '720p' | '1080p' }
 export interface Board { readonly shots: string[]; readonly edited: boolean[] }
 export type MusicVideoMode = 'story' | 'sing-story' | 'sing' | 'scenery';
 export type Singer = 'female' | 'male';
@@ -64,8 +66,6 @@ const board = boardRules as unknown as {
 export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, songSinger, refitStoryboard, partBounds } = board;
 
 // Prompt, character and request rules (MUSIC-VIDEO-FORM-01): the same module the website uses.
-import * as promptRulesModule from '../../../../../../app/veyrnox/_lib/music/video/promptRules.mjs';
-import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/model.mjs';
 export const { limitText, composeShot, composeShots, overflowingShots, styleKey, styleDirection, afterStyleChoice, afterTemplateChoice, migrateLegacyForm, hasVisual, videoRequest } = promptRulesModule as unknown as {
     limitText(value: string, max: number): { text: string; cut: boolean };
     composeShot(shot: string, words: { prompt?: string; character?: string }): string;

@@ -870,5 +870,14 @@
   "app.create.modelPicker.none",
   "app.create.modelPicker.noneHelp",
   "app.create.modelPicker.showAll",
-  "app.create.error.inputs_invalid:prompt_missing"
+  "app.create.error.inputs_invalid:prompt_missing",
+  "app.music.video.model.label",
+  "app.music.video.model.panel",
+  "app.music.video.quality.enlarged",
+  "app.music.video.part.needsSong",
+  "app.music.video.limit.shortened",
+  "app.music.video.limit.reached",
+  "app.music.video.problem.shotOver",
+  "app.music.video.problem.refusedShot",
+  "app.music.video.receipt.settings"
 ]

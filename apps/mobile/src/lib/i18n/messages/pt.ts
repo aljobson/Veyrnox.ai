@@ -874,6 +874,15 @@ const pt = {
     'app.create.modelPicker.noneHelp': 'Limpe a pesquisa e veja todos os modelos para este tipo de criação.',
     'app.create.modelPicker.showAll': 'Mostrar todos os modelos',
     'app.create.error.inputs_invalid:prompt_missing': 'Escreva primeiro um prompt. Nada foi cobrado.',
+    'app.music.video.model.label': 'Modelo',
+    'app.music.video.model.panel': 'Cada plano é feito com este modelo. Cada plano dura até 8 segundos em 720p. Hoje é o único modelo para vídeos musicais com IA.',
+    'app.music.video.quality.enlarged': '1080p é o vídeo final ampliado a partir dos planos em 720p. Os planos em si não são feitos em 1080p.',
+    'app.music.video.part.needsSong': 'Escolha uma música para definir a duração.',
+    'app.music.video.limit.shortened': 'Encurtado para {max} caracteres, o máximo desta caixa.',
+    'app.music.video.limit.reached': 'Limite atingido: {max} caracteres.',
+    'app.music.video.problem.shotOver': 'O plano {n} passa {over} caracteres do limite de {max} caracteres depois de somar o seu prompt e o personagem. Encurte o prompt, o personagem ou este plano.',
+    'app.music.video.problem.refusedShot': 'O plano {n} foi recusado. O prompt e o personagem também são enviados com ele, por isso verifique os três.',
+    'app.music.video.receipt.settings': 'Modelo: {model} · Formato: {shape} · Duração: {length} · Qualidade: {quality}',
 } as const;
 
 export default pt;

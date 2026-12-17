@@ -874,6 +874,15 @@ const ru = {
     'app.create.modelPicker.noneHelp': 'Очистите поиск, чтобы увидеть все модели для этого типа контента.',
     'app.create.modelPicker.showAll': 'Показать все модели',
     'app.create.error.inputs_invalid:prompt_missing': 'Сначала напишите промпт. Ничего не списано.',
+    'app.music.video.model.label': 'Модель',
+    'app.music.video.model.panel': 'Каждый кадр создаётся этой моделью. Каждый кадр до 8 секунд в 720p. Сегодня это единственная модель для клипов с ИИ-музыкой.',
+    'app.music.video.quality.enlarged': '1080p — готовое видео, увеличенное из кадров 720p. Сами кадры не создаются в 1080p.',
+    'app.music.video.part.needsSong': 'Выберите песню, чтобы задать длительность.',
+    'app.music.video.limit.shortened': 'Сокращено до {max} символов — столько помещается в этом поле.',
+    'app.music.video.limit.reached': 'Достигнут предел: {max} символов.',
+    'app.music.video.problem.shotOver': 'Кадр {n} превышает предел в {max} символов на {over}, когда добавлены ваш запрос и персонаж. Сократите запрос, персонажа или этот кадр.',
+    'app.music.video.problem.refusedShot': 'Кадр {n} отклонён. Запрос и персонаж отправляются вместе с ним, проверьте все три.',
+    'app.music.video.receipt.settings': 'Модель: {model} · Формат: {shape} · Длительность: {length} · Качество: {quality}',
 } as const;
 
 export default ru;

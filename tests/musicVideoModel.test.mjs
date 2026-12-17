@@ -30,3 +30,17 @@ test('S5: resolutions are 720p and 1080p, and anything else reads as 720p', () =
   assert.equal(validResolution(null), '720p');
   assert.equal(validResolution('4k'), '720p');
 });
+
+const newFormSource = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+
+test('S1: Model, Length, Shape and Quality are on the form in that order, before a song is picked', () => {
+  const at = ['app.music.video.model.label', 'app.music.video.part.length', 'app.music.video.part.shape', 'app.music.video.output.quality']
+    .map((key) => newFormSource.indexOf(key));
+  for (const index of at) assert.ok(index > 0, 'every setting is on the form');
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'the four settings keep their order');
+});
+
+test('S4: Length waits for a song and says why, while Shape and Quality stay open', () => {
+  assert.match(newFormSource, /app\.music\.video\.part\.needsSong/);
+  assert.match(newFormSource, /song \? null : <p[^>]*>\{t\('app\.music\.video\.part\.needsSong'\)\}/);
+});

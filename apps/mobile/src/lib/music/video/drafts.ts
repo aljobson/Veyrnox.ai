@@ -1,18 +1,27 @@
 import { validSavedAt } from '../../../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
 import { getCacheUser, subscribeCacheUser, userDocStorage } from '../../appCache';
-import { LOOKS, templateById, validMusicVideoMode, type Board, type MusicVideoMode, type Part, type Singer } from './shared';
+import { LOOKS, migrateLegacyForm, templateById, validMusicVideoMode, validResolution, type Board, type MusicVideoMode, type Part, type Singer } from './shared';
+import { plainT } from './text';
 
 // The unsent form, per account. It holds no key and no price. The copy in memory is the one that is read while rendering;
 // the file brings it back after a restart and is wiped with the account's other documents on sign-out.
+/** Format 2 is the prompt, character and style rules of MUSIC-VIDEO-FORM-01. A form without it was saved by an earlier build. */
+export const DRAFT_FORMAT = 2;
 export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string; readonly singer?: Singer | null }
-export interface VideoDraft { readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly templateId?: string | null; readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string }
+export interface VideoWords { readonly prompt: string; readonly character: string }
+export interface VideoDraft {
+    readonly format?: number; readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly templateId?: string | null;
+    readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string; readonly pressedWords?: VideoWords;
+}
 export interface RedoDraft { readonly chosen: readonly number[]; readonly texts: Readonly<Record<string, string>>; readonly look: string; readonly pressed?: string; readonly pressedForm?: string }
 
 const slot = (account: string) => `music-video-draft.${account}`;
-let memory: { account: string; draft: VideoDraft | null; redo: Map<string, RedoDraft> } | null = null;
+const wordsSlot = (account: string) => `music-video-words.${account}`;
+const WORDS_KEEP = 100;
+let memory: { account: string; draft: VideoDraft | null; redo: Map<string, RedoDraft>; words: Map<string, VideoWords>; wordsLoaded: boolean } | null = null;
 subscribeCacheUser(() => { memory = null; });
 const mine = (account: string) => {
-    if (memory?.account !== account) memory = { account, draft: null, redo: new Map() };
+    if (memory?.account !== account) memory = { account, draft: null, redo: new Map(), words: new Map(), wordsLoaded: false };
     return memory;
 };
 const isText = (v: unknown): v is string => typeof v === 'string';
@@ -23,7 +32,19 @@ function parse(raw: string | null, account: string): VideoDraft | null {
         if (owner !== account || !d || ![d.song?.versionId, d.song?.songId, d.song?.jobId, d.song?.title].every(isText)) return null;
         if (!Array.isArray(d.board?.shots) || !d.board.shots.every(isText) || !Array.isArray(d.board.edited)) return null;
         if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
-        return { ...d, savedAt: validSavedAt(d.savedAt) ? d.savedAt : undefined, song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null }, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode), character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, templateId: templateById(d.templateId) ? d.templateId : null, pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
+        const base = {
+            ...d, savedAt: validSavedAt(d.savedAt) ? d.savedAt : undefined,
+            song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null },
+            part: { startMs: d.part.startMs, lengthSeconds: d.part.lengthSeconds, aspect: d.part.aspect, resolution: validResolution(d.part.resolution) },
+            lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode),
+            character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, templateId: templateById(d.templateId) ? d.templateId : null,
+            pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined,
+        };
+        // A press sent by an earlier build keeps its own key, so the quote it bought still matches (see pressedWith).
+        if (d.format === DRAFT_FORMAT || isText(d.pressed)) return { ...base, format: d.format === DRAFT_FORMAT ? DRAFT_FORMAT : undefined };
+        // An unsent form from an earlier build may hold a style's own text in the prompt box: it becomes the style with an empty prompt (A9).
+        const migrated = migrateLegacyForm({ lookId: base.lookId, look: base.look, templateId: base.templateId }, plainT);
+        return { ...base, ...migrated, format: DRAFT_FORMAT };
     } catch { return null; }
 }
 // Writes land in order, and never after the account is gone.
@@ -46,19 +67,24 @@ export async function loadVideoDraft(account: string): Promise<VideoDraft | null
     return mine(account).draft;
 }
 export const readVideoDraft = (account: string): VideoDraft | null => mine(account).draft;
-type Form = Pick<VideoDraft, 'song' | 'part' | 'look' | 'mvMode' | 'character' | 'lyricGuide' | 'board' | 'templateId'>;
-// The template is added only when it is set, so a form kept by an older app still matches the quote it was sent with.
-const form = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.mvMode, d.character, d.lyricGuide, d.look, d.board.shots,
+
+type Form = Pick<VideoDraft, 'song' | 'part' | 'lookId' | 'look' | 'mvMode' | 'character' | 'lyricGuide' | 'board' | 'templateId'>;
+// The key of a form made by an earlier build: the same text as before, so a press it bought still matches.
+const legacyForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.mvMode, d.character, d.lyricGuide, d.look, d.board.shots,
     ...(d.templateId ? [d.templateId] : [])]);
+// The template and the style are added to the key, and so is the resolution: the quote says what was sent.
+const currentForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.part.resolution, d.mvMode, d.character, d.lyricGuide,
+    d.lookId ?? null, d.templateId ?? null, d.look, d.board.shots]);
+const formOf = (d: Form, format?: number) => (format === DRAFT_FORMAT ? currentForm(d) : legacyForm(d));
 /** The quote exactly this form was sent with, if it was. A form that was changed and changed back is that form again. */
 export function pressedWith(account: string, draft: Form): string | null {
     const old = readVideoDraft(account);
-    return old?.pressed && old.pressedForm === form(draft) ? old.pressed : null;
+    return old?.pressed && old.pressedForm === formOf(draft, old.format) ? old.pressed : null;
 }
 /** The video that exactly this form bought. Kept with the form, so it does not depend on how long outcomes are kept. */
 export function boughtWith(account: string, draft: Form): string | null {
     const old = readVideoDraft(account);
-    return old?.bought && old.pressedForm === form(draft) ? old.bought : null;
+    return old?.bought && old.pressedForm === formOf(draft, old.format) ? old.bought : null;
 }
 function write(account: string, next: VideoDraft): Promise<unknown> {
     mine(account).draft = next;
@@ -69,12 +95,16 @@ function write(account: string, next: VideoDraft): Promise<unknown> {
 }
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const old = readVideoDraft(account);
+    // A press from an earlier build keeps its own key until the form is pressed again.
+    const format = old?.pressed && old.format !== DRAFT_FORMAT ? undefined : DRAFT_FORMAT;
     // An unsent form that was not kept is only an unsent form.
-    write(account, { ...draft, savedAt: old && form(old) === form(draft) ? old.savedAt : new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought }).catch(ignore);
+    const same = Boolean(old && formOf(old, old.format) === formOf(draft, format));
+    write(account, { ...draft, format, savedAt: same ? old?.savedAt : new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought, pressedWords: old?.pressedWords }).catch(ignore);
 }
 /** Resolves when the form on this phone knows the quote it is about to be sent with. Rejects when it could not be kept: then nothing may be sent. */
 export async function markDraftPressed(account: string, draft: VideoDraft, quoteId: string): Promise<void> {
-    const before = readVideoDraft(account), next = { ...draft, savedAt: new Date().toISOString(), pressed: quoteId, pressedForm: form(draft), bought: undefined };
+    const before = readVideoDraft(account);
+    const next: VideoDraft = { ...draft, format: DRAFT_FORMAT, savedAt: new Date().toISOString(), pressed: quoteId, pressedForm: currentForm(draft), bought: undefined, pressedWords: { prompt: draft.look, character: draft.character } };
     try { await write(account, next); }
     catch (error) { if (mine(account).draft === next) mine(account).draft = before; throw error; }
 }
@@ -87,6 +117,31 @@ export function clearVideoDraft(account: string): void {
     mine(account).draft = null;
     queue(account, () => userDocStorage.remove(slot(account))).catch(ignore);
 }
+
+// The words of each video, so that a redo keeps the prompt and character of that video (A10). Newest 100 are kept.
+/** Brings back the saved words of this account (call before readVideoWords on a new run of the app). */
+export async function loadVideoWords(account: string): Promise<void> {
+    const store = mine(account);
+    if (store.wordsLoaded) return;
+    await tail;
+    const raw = await userDocStorage.get(wordsSlot(account)).catch(() => null);
+    if (getCacheUser() !== account) return;
+    try {
+        for (const [id, words] of JSON.parse(raw ?? '[]') as [string, VideoWords][]) {
+            if (isText(id) && !store.words.has(id)) store.words.set(id, { prompt: isText(words?.prompt) ? words.prompt : '', character: isText(words?.character) ? words.character : '' });
+        }
+    } catch { /* an unreadable list is the same as an empty one */ }
+    store.wordsLoaded = true;
+}
+export function saveVideoWords(account: string, videoId: string, words: VideoWords | null | undefined): void {
+    if (!videoId || !words) return;
+    const store = mine(account);
+    store.words.delete(videoId);
+    store.words.set(videoId, { prompt: words.prompt ?? '', character: words.character ?? '' });
+    while (store.words.size > WORDS_KEEP) store.words.delete(store.words.keys().next().value as string);
+    queue(account, () => userDocStorage.set(wordsSlot(account), JSON.stringify([...store.words]))).catch(ignore);
+}
+export const readVideoWords = (account: string, videoId: string): VideoWords | null => mine(account).words.get(videoId) ?? null;
 
 const redoForm = (d: Pick<RedoDraft, 'chosen' | 'texts' | 'look'>) => JSON.stringify([[...d.chosen].sort(), d.texts, d.look]);
 export const readRedoDraft = (account: string, id: string): RedoDraft | null => mine(account).redo.get(id) ?? null;

@@ -550,3 +550,27 @@ refused body spends nothing. A missing or malformed `APP_RUNTIME_FLAGS` counts a
 not refused: without captions the quote ignores it. The web now also drops a restored draft's captions and caption
 style when `musicVideoCaptions` is off, so it never sends what the server refuses; `feature_unavailable` shows the
 generic error text. No schema, price or flag change.
+
+## Amendment: prompt and character in every shot; model and resolution on the form (2026-12-17)
+
+Scope: MUSIC-VIDEO-FORM-01. No server, API, database, price or model change.
+
+- **Where the words go.** The typed prompt and the character are sent inside the text of every shot (`composeShot`
+  in `app/veyrnox/_lib/music/video/promptRules.mjs`, mirrored in `apps/mobile/src/lib/music/video/shared.ts`). The
+  `look` holds the mode, the style, the default performer only when no character is typed, and the singing line.
+  Every sent text is still screened by the server.
+- **Limits.** The prompt is 240 characters and the character is 200, counted by code point. Each is one shared
+  constant (`PROMPT_MAX`, `CHARACTER_MAX` in `storyboard.mjs`); the app and the website read the same constants. The
+  server limits are unchanged: `look` at most 200 and each shot at most 800. A shot that the prompt and character
+  push past 800 is named with how far over it is; nothing is cut silently.
+- **Choices do not overwrite words.** Choosing a style, idea, mode or template never changes or clears the typed
+  prompt, the character or an edited shot. The style is kept apart and shown as its own chip.
+- **Model and resolution.** One model id (`veo-3.1-lite-kie`, name from the registry) is used for every shot: up to
+  8 seconds at 720p. The form sends `resolution` (`720p` or `1080p`, default `720p`); 1080p is the finished video
+  enlarged from the 720p shots. Older drafts without it open as 720p. The quote, press and draft match use the
+  resolution.
+- **Drafts.** Draft format 2 keeps the resolution. A draft from before this change whose prompt equals its style's
+  text becomes that style with an empty prompt. A redo keeps the prompt and character of each video in a local words
+  store (the newest 100 videos).
+- **Limitation.** A draft from before this change matches a press by its old key, so a legacy press keeps the quote it
+  bought; a legacy draft whose text was edited after the press may not match and is quoted again.

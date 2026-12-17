@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { Card, Checkbox, Text, useThemedStyles } from '../../ui';
 import { rawText, t } from '../../../lib/i18n';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
-import { clearRedoDraft, readRedoDraft, redoPressedWith, saveRedoDraft } from '../../../lib/music/video/drafts';
-import { LOOK_MAX, SHOT_MAX, describeVideo, textProblem } from '../../../lib/music/video/shared';
+import { clearRedoDraft, loadVideoWords, readRedoDraft, readVideoWords, redoPressedWith, saveRedoDraft } from '../../../lib/music/video/drafts';
+import { LOOK_MAX, SHOT_MAX, composeShot, describeVideo, overflowingShots, textProblem } from '../../../lib/music/video/shared';
 import { number } from '../../../lib/music/video/text';
 import type { MusicVideo, VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -38,20 +38,28 @@ export function VideoRedo({ who, video, press, pick = null }: { who: VideoAccoun
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<{ forBody: string; error: VideoError } | null>(null);
     const asked = useRef(0);
+    // The words of this video (its prompt and character) are kept with each redone shot (A10). They load from the phone's store.
+    const [wordsReady, setWordsReady] = useState(false);
+    useEffect(() => { let live = true; void loadVideoWords(account).then(() => { if (live) setWordsReady(true); }); return () => { live = false; }; }, [account]);
+    const words = (wordsReady ? readVideoWords(account, video.id) : null) ?? {};
     const locked = (n: number) => failed.includes(n) || required.includes(n);
     const ordinals = video.shots.map(shot => shot.ordinal).filter(n => locked(n) || chosen.includes(n));
-    const prompts = Object.fromEntries(ordinals.filter(n => filled(texts[n])).map(n => [n, texts[n]]));
+    // Each typed shot is sent with the prompt and character of the video, as the first quote of the video was (A3).
+    const prompts = Object.fromEntries(ordinals.filter(n => filled(texts[n])).map(n => [n, composeShot(texts[n], words)]));
     const body = JSON.stringify({ request_id: video.id, ordinals, prompts, ...(filled(look) && ordinals.length ? { look } : {}) });
     const quote = quoted?.body === body ? quoted.quote : null;
-    const problems = Object.fromEntries(Object.entries(prompts).map(([n, text]) => [n, textProblem(text, SHOT_MAX)]));
+    // A shot that is too long with the prompt and character is named, and by how much; nothing is cut silently (A4).
+    const overs = Object.fromEntries(ordinals.filter(n => filled(texts[n])).map(n => [n, overflowingShots([texts[n]], words)[0]?.over ?? 0]));
+    const problems = Object.fromEntries(ordinals.filter(n => filled(texts[n])).map(n => [n, textProblem(texts[n], SHOT_MAX)]));
     // The look is sent, and its box is there, only when a shot is redone.
     const lookProblem = filled(look) && ordinals.length ? textProblem(look, LOOK_MAX) : null;
-    const canQuote = !lookProblem && Object.values(problems).every(p => !p);
+    const canQuote = !lookProblem && Object.values(problems).every(p => !p) && Object.values(overs).every(over => !over);
     const at = quoteError && quoteError.forBody === body && !press.held ? quoteError.error : null;
     const refused = (text: string | undefined) => t(filled(text) ? 'app.music.video.problem.refused' : 'app.music.video.problem.refusedKept');
     const shotError = (n: number) => {
         if (at?.code === 'text_refused' && at.body?.field === 'shot' && at.body.ordinal === n) return refused(texts[n]);
         if (at?.code === 'prompt_required' && at.body?.ordinal === n) return t('app.music.video.err.prompt_required');
+        if (overs[n]) return t('app.music.video.problem.shotOver', { n: number(n), over: number(overs[n]), max: number(SHOT_MAX) });
         return problems[n] ? t(`app.music.video.problem.${problems[n]}`) : null;
     };
     const lookError = at?.code === 'text_refused' && at.body?.field === 'look' ? refused(look)

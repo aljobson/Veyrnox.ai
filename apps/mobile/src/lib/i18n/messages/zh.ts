@@ -874,6 +874,15 @@ const zh = {
     'app.create.modelPicker.noneHelp': '清除搜索，显示此创作类型的所有模型。',
     'app.create.modelPicker.showAll': '显示所有模型',
     'app.create.error.inputs_invalid:prompt_missing': '请先输入提示词。未扣费。',
+    'app.music.video.model.label': '模型',
+    'app.music.video.model.panel': '每个镜头都用此模型制作。每个镜头最长 8 秒，720p。这是目前 AI 音乐视频唯一的模型。',
+    'app.music.video.quality.enlarged': '1080p 是由 720p 镜头放大得到的成片，镜头本身并非以 1080p 制作。',
+    'app.music.video.part.needsSong': '请先选择一首歌来设置时长。',
+    'app.music.video.limit.shortened': '已缩短至 {max} 个字符，这是此框的上限。',
+    'app.music.video.limit.reached': '已达上限：{max} 个字符。',
+    'app.music.video.problem.shotOver': '加入提示词和角色后，镜头 {n} 超出 {max} 个字符的上限 {over} 个字符。请缩短提示词、角色或此镜头。',
+    'app.music.video.problem.refusedShot': '镜头 {n} 被拒绝。提示词和角色也会随它一起发送，请检查这三项。',
+    'app.music.video.receipt.settings': '模型：{model} · 形状：{shape} · 时长：{length} · 画质：{quality}',
 } as const;
 
 export default zh;

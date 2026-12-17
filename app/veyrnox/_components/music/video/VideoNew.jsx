@@ -249,7 +249,9 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
   const fresh = refused && refused.body === body && !press.held ? refused : null;
-  const lookProblem = textProblem(look, PROMPT_MAX);
+  // The prompt is optional: a style alone is enough to continue (A9), so an empty prompt is no problem on its own.
+  const lookProblem = look.trim() ? textProblem(look, PROMPT_MAX) : null;
+  const hasWords = look.trim() !== '' || styleDirection(form, englishText) !== '';
   const characterProblem = character ? textProblem(character, CHARACTER_MAX) : null;
   const productionLookProblem = textProblem(productionLook, LOOK_MAX);
   const shotProblems = (board?.shots || []).map((shot) => textProblem(shot, SHOT_MAX));
@@ -259,7 +261,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
     return over ? t('app.music.video.problem.shotOver', { n: number(i + 1), over: number(over.over), max: number(SHOT_MAX) }) : null;
   });
   const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean) || overflow.length);
-  const complete = Boolean(body) && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every((p) => !p) && overflow.length === 0;
+  const complete = Boolean(body) && hasWords && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every((p) => !p) && overflow.length === 0;
   const clearPressError = press.clearError;
   useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearPressError(); }, [body, clearPressError]);
   useEffect(() => {

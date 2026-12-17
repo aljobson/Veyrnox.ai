@@ -874,6 +874,15 @@ const ar = {
     'app.create.modelPicker.noneHelp': 'امسح البحث واعرض كل النماذج لهذا النوع من الإبداع.',
     'app.create.modelPicker.showAll': 'عرض كل النماذج',
     'app.create.error.inputs_invalid:prompt_missing': 'اكتب نص التوجيه أولًا. لم تُخصم أي تكلفة.',
+    'app.music.video.model.label': 'النموذج',
+    'app.music.video.model.panel': 'يُصنع كل مشهد بهذا النموذج. كل مشهد يصل إلى 8 ثوانٍ بدقة 720p. وهو النموذج الوحيد لمقاطع الموسيقى بالذكاء الاصطناعي اليوم.',
+    'app.music.video.quality.enlarged': '1080p هو الفيديو النهائي المكبَّر من مشاهد 720p. لا تُصنع المشاهد نفسها بدقة 1080p.',
+    'app.music.video.part.needsSong': 'اختر أغنية لضبط المدة.',
+    'app.music.video.limit.shortened': 'تم الاختصار إلى {max} حرفًا، وهو أقصى ما يتسع له هذا الحقل.',
+    'app.music.video.limit.reached': 'تم بلوغ الحد: {max} حرفًا.',
+    'app.music.video.problem.shotOver': 'المشهد {n} يتجاوز الحد البالغ {max} حرفًا بمقدار {over} حرفًا بعد إضافة الوصف والشخصية. اختصر الوصف أو الشخصية أو هذا المشهد.',
+    'app.music.video.problem.refusedShot': 'تم رفض المشهد {n}. يُرسل الوصف والشخصية معه أيضًا، فتحقق من الثلاثة.',
+    'app.music.video.receipt.settings': 'النموذج: {model} · الشكل: {shape} · المدة: {length} · الجودة: {quality}',
 } as const;
 
 export default ar;
