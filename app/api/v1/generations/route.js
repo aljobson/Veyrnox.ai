@@ -376,6 +376,8 @@ export async function POST(req) {
     const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg, { authId }) : null;
     if (swapDispatch && !swapDispatch.ok) return NextResponse.json({ error: 'catalog_lookup_failed' }, { status: 502 });
     if (swapDispatch && isPrivateModelId(swapDispatch.row.id) && swapPeople === 2) return NextResponse.json({ error: 'template_swap_people_unsupported' }, { status: 400 });
+    // A swap charged at another price than the public offer (amendment 24) needs the price its caller saw; a lower one is refused at the debit.
+    if (swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s && requestedMaxCharge === undefined && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // Veo sources must be owned uploads/Library assets; never silently discard a supplied URL.
     if (veoI2vOffer(modelId) && suppliedInputKeys.some(key => ['image_url', 'video_url'].includes(key))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });

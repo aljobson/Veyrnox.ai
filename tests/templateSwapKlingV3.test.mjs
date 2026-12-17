@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { buildRequest, endpointKind, parseEndpoint, submitTask } from '../packages/adapters/crun.js';
 import { loadTemplateSwapDispatch } from '../lib/templateSwapClipGate.js';
@@ -14,7 +15,8 @@ const TESTER = '11111111-1111-4111-8111-111111111111', OTHER = '99999999-9999-49
 const MIGRATION = new URL('../packages/db/schema/supabase/0700_kling_fast_swap_rows.sql', import.meta.url);
 const COST = 0.4854;
 const setting = (value, rest = {}) => ({ APP_RUNTIME_FLAGS: JSON.stringify({ ...rest, templateSwapRoute: value }) });
-const ON = { route: 'v3-omni', accounts: [TESTER] };
+const hash = id => createHash('sha256').update(id).digest('hex');
+const ON = { route: 'v3-omni', accounts: [hash(TESTER)] };
 const pub = { id: 'kling-o1-reference', provider: 'fal', modality: 'video-to-video', credits_5s: 203 };
 const row = (id, endpoint, over = {}) => ({ id, provider: 'crun', provider_endpoint: endpoint, modality: 'video-to-video', credits_5s: 203, gated_flag: false, active: true, ...over });
 const sd = row(SD, 'crun:kling/o1-r2v'), hd = row(HD, 'crun:kling/o1-r2v-1080'), v3 = row(V3, V3_ENDPOINT);
@@ -26,19 +28,30 @@ const dispatch = async (rows, { env = setting(ON), authId = TESTER } = {}) => {
 const inputs = (over = {}) => ({ prompt: templateSwapPrompt('the main character'), duration_seconds: 5, video_url: 'https://r2.test/clip.mp4',
   elements: [{ frontal_image_url: 'https://r2.test/1.png', reference_image_urls: ['https://r2.test/2.png'] }], ...over });
 
-test('the setting names one known route and a short list of account ids; anything else is off', () => {
+test('the setting names one known route and a short list of account hashes; anything else is off', () => {
+  const named = hash(TESTER);
+  // Fixed vector, so whoever fills in the setting can check their own command: printf '%s' <lowercase auth id> | shasum -a 256
+  assert.equal(named, 'bd7662a5eeb41614e720d477abfcb2272e19a8a70a93b7e3bc8560d44ad326e9');
   assert.equal(templateSwapPilot(TESTER, setting(ON)).model, V3);
-  assert.equal(templateSwapPilot(TESTER.toUpperCase(), setting({ ...ON, accounts: [TESTER.toUpperCase()] })).model, V3);
+  const lettered = 'abcdefab-1111-4111-8111-11111111abcd';
+  assert.equal(templateSwapPilot(lettered.toUpperCase(), setting({ ...ON, accounts: [hash(lettered)] })).model, V3, 'the id is lowercased before it is hashed');
   assert.equal(templateSwapPilot(OTHER, setting(ON)), null, 'another account');
-  const ids = n => Array.from({ length: n }, (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, '0')}`);
-  for (const value of [undefined, null, true, 'v3-omni', [], {}, { route: 'v3-omni' }, { accounts: [TESTER] }, { route: 'v3', accounts: [TESTER] },
-    { route: 'constructor', accounts: [TESTER] }, { route: ['v3-omni'], accounts: [TESTER] }, { route: 'v3-omni', accounts: TESTER }, { route: 'v3-omni', accounts: [] },
-    { route: 'v3-omni', accounts: ['*'] }, { route: 'v3-omni', accounts: [TESTER, 'all'] }, { route: 'v3-omni', accounts: [TESTER, 7] },
-    { ...ON, everyone: true }, { route: 'v3-omni', accounts: [TESTER, ...ids(TEMPLATE_SWAP_PILOT_MAX_ACCOUNTS)] }]) {
+  const hashes = n => Array.from({ length: n }, (_, i) => hash(String(i)));
+  for (const value of [undefined, null, true, 'v3-omni', [], {}, { route: 'v3-omni' }, { accounts: [named] }, { route: 'v3', accounts: [named] },
+    { route: 'constructor', accounts: [named] }, { route: ['v3-omni'], accounts: [named] }, { route: 'v3-omni', accounts: named }, { route: 'v3-omni', accounts: [] },
+    { route: 'v3-omni', accounts: ['*'] }, { route: 'v3-omni', accounts: [named, 'all'] }, { route: 'v3-omni', accounts: [named, 7] },
+    { route: 'v3-omni', accounts: [named.toUpperCase()] }, { route: 'v3-omni', accounts: [named.slice(0, 16)] }, { route: 'v3-omni', accounts: [`${named} `] },
+    { ...ON, everyone: true }, { route: 'v3-omni', accounts: [named, ...hashes(TEMPLATE_SWAP_PILOT_MAX_ACCOUNTS)] }]) {
     assert.equal(templateSwapPilot(TESTER, setting(value)), null, JSON.stringify(value));
   }
   for (const env of [undefined, {}, { APP_RUNTIME_FLAGS: '{bad' }, { APP_RUNTIME_FLAGS: '[]' }]) assert.equal(templateSwapPilot(TESTER, env ?? {}), null);
-  for (const id of [undefined, null, '', 'x', [TESTER], { toString: () => TESTER }]) assert.equal(templateSwapPilot(id, setting(ON)), null);
+  for (const id of [undefined, null, '', 'x', [TESTER], { toString: () => TESTER }, named]) assert.equal(templateSwapPilot(id, setting(ON)), null);
+});
+
+test('a raw account id in the setting names nobody, so one is never worth committing', () => {
+  for (const accounts of [[TESTER], [hash(TESTER), TESTER]]) assert.equal(templateSwapPilot(TESTER, setting({ ...ON, accounts })), null);
+  const flags = JSON.stringify(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  assert.doesNotMatch(flags, /templateSwapRoute/, 'off in this repository');
 });
 
 test('everyone outside the setting keeps the exact catalog read and row they have today', async () => {
@@ -131,12 +144,12 @@ test('a retry returns the v3 job whatever the setting says now, and never a seco
   assert.equal(other.status, 409);
 });
 
-test('migration 0700 adds the v3 row switched off, inside the margin floor, and touches nothing else', () => {
+test('migration 0700 adds the v3 row active, reachable only through the setting, inside the margin floor, and touches nothing else', () => {
   assert.ok(existsSync(MIGRATION));
   const code = readFileSync(MIGRATION, 'utf8').split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
-  assert.match(code, /'kling-v3-omni-swap-crun', 'Kling O1 · Reference', 'crun', 'crun:kling\/v3-omni-r2v', 'video-to-video', 203, 0\.4854, 'per_second', 5, false, false\)/);
+  assert.match(code, /'kling-v3-omni-swap-crun', 'Kling 3.0 Omni · Reference', 'crun', 'crun:kling\/v3-omni-r2v', 'video-to-video', 203, 0\.4854, 'per_second', 5, false, true\)/);
   assert.match(code, /ASSUMPTION/);
-  assert.match(code, /'standby'/);
+  assert.equal(code.match(/5, 1, 'standby', 'licensed_reseller'/g).length, 2, 'Security C2: the routes stay on standby');
   assert.doesNotMatch(code, /'active'|UPDATE public\.|DELETE |ledger_entries|credit_balances|model_route_reorder/);
   assert.ok(COST * 1_000_000 <= 203 * 3245, 'the 50 percent floor of migration 0641');
 });

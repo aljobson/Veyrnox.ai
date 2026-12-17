@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TESTER, OTHER, TWO, JOB, refs, fourRefs, crunRow, o1Row, publicCredits, network, post, setSwapRoute } from './fixtures/templateSwapRouteHarness.mjs';
+import { TESTER, OTHER, accountHash, TWO, JOB, refs, fourRefs, crunRow, o1Row, publicCredits, network, post, setSwapRoute } from './fixtures/templateSwapRouteHarness.mjs';
 
 const V3 = 'kling-v3-omni-swap-crun', O1 = 'kling-o1-swap-crun';
 const v3Row = crunRow(V3, 'crun:kling/v3-omni-r2v', publicCredits);
-const ON = { route: 'v3-omni', accounts: [TESTER] };
+const ON = { route: 'v3-omni', accounts: [accountHash(TESTER)] };
 const spent = net => net.debits.length + net.crun.length + net.fal.length;
 
 test('a named account is charged once, at the shown price, on the v3 row, and only v3 is called', async t => {

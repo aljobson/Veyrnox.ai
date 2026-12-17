@@ -1,8 +1,10 @@
 // Route-level harness for the fast-swap test rows: the real generations route over a mocked database, R2 and suppliers.
+import { createHash } from 'node:crypto';
 import { register } from 'node:module';
 import { source, catalog, registry, manifestBytes, publishManifest } from './templateSwapClips.mjs';
 
 export const ID = registry[0], TWO = 'basketball-3', PUBLIC = 'kling-o1-reference';
+export const accountHash = id => createHash('sha256').update(id).digest('hex');
 export const TESTER = '11111111-1111-4111-8111-111111111111', OTHER = '99999999-9999-4999-8999-999999999999';
 export const JOB = '22222222-2222-4222-8222-222222222222';
 const asset = asset_id => ({ slot: 'image', origin: 'asset', asset_id });
@@ -35,7 +37,7 @@ export const publicCredits = catalog[0].credits_5s;
 export const o1Row = crunRow('kling-o1-swap-crun', 'crun:kling/o1-r2v', publicCredits);
 
 /** Mock every outside call. `clip` changes the manifest entry; `rows` are the private catalog rows. */
-export function network(t, { rows = [o1Row], crun, stored = new Map(), clip = {} } = {}) {
+export function network(t, { rows = [o1Row], crun, stored = new Map(), clip = {}, routes = [] } = {}) {
   publishManifest({ [ID]: { ...source, ...clip }, [TWO]: { ...source, key: `template-swap-clips/${TWO}/${'a'.repeat(64)}.mp4` } });
   const state = { debits: [], refunds: [], crun: [], fal: [], stored };
   t.mock.method(globalThis, 'fetch', async (target, init = {}) => {
@@ -47,6 +49,7 @@ export function network(t, { rows = [o1Row], crun, stored = new Map(), clip = {}
       const filter = url.searchParams.get('id') || '', wanted = /^(?:eq\.|in\.\()([^)]*)\)?$/.exec(filter)?.[1].split(',');
       return Response.json([...catalog, ...rows].filter(r => !wanted || wanted.includes(r.id)));
     }
+    if (name === 'model_routes') return Response.json(routes);
     if (name === 'users') return Response.json([{ id: url.searchParams.get('auth_id')?.slice(3) || TESTER }]);
     if (name === 'jobs') {
       const job = state.stored.get(url.searchParams.get('idempotency_key')?.slice(3));
