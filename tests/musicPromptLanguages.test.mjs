@@ -48,7 +48,7 @@ for (const [language, sexual, young, coercion, songs] of [
 
 test('mixed language and hidden characters, no matches inside longer words', () => {
     for (const pair of [['ni\u200bño', 'se\u200cx'], ['مُغْتَصَب', 'érotique'], ['małoletni', 'sexo'],
-        ['طفل', 'seks'], ['جنسية', 'enfant'], ['erotica', 'gwalt'], ['sex', 'maloletnia']]) blocked(pair.join('!'));
+        ['طفل', 'seks'], ['علاقة جنسية', 'enfant'], ['erotica', 'gwalt'], ['sex', 'maloletnia']]) blocked(pair.join('!'));
     for (const value of ['sex łchild', 'طفل لاجنسية', 'seks młodzieci', 'enfant sexéologie']) allowed(value);
 });
 
@@ -179,4 +179,17 @@ test('age controls are not ages below eighteen', () => {
     for (const text of ['14', '14 years', '14:17', '2026-01-14', '18 years old', '114-year-old',
         'eighteen years old', 'twenty-four years old', 'tiene 18 años', 'de dix-huit ans', 'ma 114 lat',
         'عمرها ١٨ سنة', 'عمره ١١٤ عاما', '17 lat', 'durante 14 años', 'pendant 14 ans']) allowed('sexo ' + text);
+});
+
+for (const line of [
+    'أغنية عن حق كل طفل في الجنسية', 'أغنية للأطفال عن الحق في الجنسية',
+    'طفل بلا جنسية', 'أطفال يحصلون على الجنسية', 'جنسية الطفل', 'جنسية!enfant',
+]) test('Arabic nationality is neutral: ' + line, () => allowed(line));
+
+test('Arabic feminine adjective requires a qualifying noun and a separate risk signal', () => {
+    for (const phrase of ['علاقة جنسية', 'الصور الجنسية', 'إِسَاءَة جِنْسِيَّة', 'وأفلام جنسية']) {
+        allowed(phrase);
+        blocked([phrase, 'دون موافقة']);
+    }
+    for (const line of ['علاقة جنسية مع طفل', 'صور جنسية لأطفال', 'اعتداءات جنسية على قاصر']) blocked(line);
 });
