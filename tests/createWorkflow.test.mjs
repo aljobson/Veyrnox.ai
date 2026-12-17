@@ -84,7 +84,7 @@ test('mobile Create mirrors the workflow with compact icon surfaces', () => {
   assert.match(create, /<CreateTypeTabs value=\{type\}/);
   assert.match(tabs, /minHeight: MIN_TARGET/);
   assert.deepEqual([...tabs.matchAll(/type: '(\w+)', icon: '\w+'/g)].map(match => match[1]), ['image', 'video', 'musicVideo', 'song']);
-  const phoneEnglish = read('apps/mobile/src/lib/i18n/phoneEnglish.ts');
+  const phoneEnglish = read('apps/mobile/src/lib/i18n/messages/en/app.ts');
   assert.match(phoneEnglish, /'app\.create\.workflow\.musicVideo\.label': 'Create an AI Music Video'/);
   assert.match(phoneEnglish, /'app\.create\.workflow\.song\.label': 'Create a Song'/);
   for (const destination of ['/music/videos/new', '/music/create']) assert.ok(create.includes(`'${destination}'`), destination);
