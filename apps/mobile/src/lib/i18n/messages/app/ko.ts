@@ -6277,7 +6277,8 @@ export default {
   "billing.paywall.vey.cancelled": "괜찮아요. 결제되지 않았어요.",
   "billing.paywall.vey.failed": "완료되지 않았어요. 잠시 후 다시 시도해 주세요.",
   "billing.paywall.vey.done.generation": "완료! 월간 크레딧이 곧 도착해요.",
-  "billing.paywall.vey.done.credits": "완료! 크레딧이 몇 초 안에 도착해요.",
+  "billing.paywall.vey.done.credits": "결제가 접수되었습니다. 크레딧을 확인하고 있습니다.",
+
   "billing.paywall.vey.done.publish": "완료! Publish가 열렸어요.",
   "wins.title": "나의 성과",
   "wins.week": "이번 주",
@@ -9288,6 +9289,8 @@ export default {
     "paywallOffer.active": "플랜이 활성화되었습니다.",
     "paywallOffer.busy": "다른 구매가 아직 진행 중입니다. 완료될 때까지 기다리세요.",
     "paywallOffer.retry": "다시 시도",
-  "paywallOffer.creditsOnTheWay": "결제가 완료되었습니다. 크레딧이 곧 반영됩니다.",
+  "paywallOffer.creditsOnTheWay": "결제가 접수되었습니다. 크레딧을 확인하고 있습니다.",
+  "paywallOffer.notConfirmed": "아직 이 구매를 확인하지 못했습니다. 이 팩을 다시 구매하기 전에 고객지원에 문의해 주세요.",
+
   "paywallOffer.checkAgain": "다시 확인",
 } as const;

@@ -6360,7 +6360,8 @@ export default {
   "billing.paywall.vey.cancelled": "कोई बात नहीं। कोई शुल्क नहीं लगा।",
   "billing.paywall.vey.failed": "यह पूरा नहीं हुआ। थोड़ी देर बाद फिर कोशिश करें।",
   "billing.paywall.vey.done.generation": "हो गया! आपके मासिक क्रेडिट रास्ते में हैं।",
-  "billing.paywall.vey.done.credits": "हो गया! आपके क्रेडिट कुछ सेकंड में आ जाएँगे।",
+  "billing.paywall.vey.done.credits": "भुगतान प्राप्त हुआ। हम आपके क्रेडिट की पुष्टि कर रहे हैं।",
+
   "billing.paywall.vey.done.publish": "हो गया! Publish अनलॉक हो गया।",
   "wins.title": "आपकी उपलब्धियाँ",
   "wins.week": "इस सप्ताह",
@@ -9407,6 +9408,8 @@ export default {
     "paywallOffer.active": "प्लान सक्रिय है।",
     "paywallOffer.busy": "एक और खरीदारी अभी चल रही है। उसके पूरा होने का इंतज़ार करें।",
     "paywallOffer.retry": "फिर से कोशिश करें",
-  "paywallOffer.creditsOnTheWay": "भुगतान हो गया। आपके क्रेडिट रास्ते में हैं।",
+  "paywallOffer.creditsOnTheWay": "भुगतान प्राप्त हुआ। हम आपके क्रेडिट की पुष्टि कर रहे हैं।",
+  "paywallOffer.notConfirmed": "हम यह खरीदारी अभी तक पुष्टि नहीं कर पाए। इस पैक को दोबारा खरीदने से पहले सहायता से संपर्क करें।",
+
   "paywallOffer.checkAgain": "फिर से जाँचें",
 } as const;

@@ -6687,7 +6687,8 @@ export default {
   "billing.paywall.vey.cancelled": "لا مشكلة. لم يتم خصم أي مبلغ.",
   "billing.paywall.vey.failed": "لم تكتمل العملية. حاول مرة أخرى بعد قليل.",
   "billing.paywall.vey.done.generation": "تم! رصيدك الشهري في الطريق.",
-  "billing.paywall.vey.done.credits": "تم! سيصل رصيدك خلال ثوانٍ.",
+  "billing.paywall.vey.done.credits": "تم استلام الدفعة. جارٍ تأكيد الكريديت الخاص بك.",
+
   "billing.paywall.vey.done.publish": "تم! تم فتح Publish.",
   "wins.title": "إنجازاتك",
   "wins.week": "هذا الأسبوع",
@@ -9883,6 +9884,8 @@ export default {
     "paywallOffer.active": "الخطة نشطة.",
     "paywallOffer.busy": "هناك عملية شراء أخرى قيد التنفيذ. انتظر حتى تنتهي.",
     "paywallOffer.retry": "حاول مرة أخرى",
-  "paywallOffer.creditsOnTheWay": "تمّ الدفع. رصيدك في الطريق إليك.",
+  "paywallOffer.creditsOnTheWay": "تم استلام الدفعة. جارٍ تأكيد الكريديت الخاص بك.",
+  "paywallOffer.notConfirmed": "لم نتمكن من تأكيد هذه العملية بعد. يُرجى التواصل مع الدعم قبل شراء هذه الحزمة مرة أخرى.",
+
   "paywallOffer.checkAgain": "تحقّق مجددًا",
 } as const;

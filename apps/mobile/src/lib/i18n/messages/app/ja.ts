@@ -6277,7 +6277,8 @@ export default {
   "billing.paywall.vey.cancelled": "大丈夫、請求はされていないよ。",
   "billing.paywall.vey.failed": "うまくいかなかったみたい。少ししてからもう一度試してね。",
   "billing.paywall.vey.done.generation": "完了！毎月のクレジットがもうすぐ届くよ。",
-  "billing.paywall.vey.done.credits": "完了！クレジットは数秒で届くよ。",
+  "billing.paywall.vey.done.credits": "お支払いを受け付けました。クレジットを確認しています。",
+
   "billing.paywall.vey.done.publish": "完了！Publish が使えるようになったよ。",
   "wins.title": "あなたの成果",
   "wins.week": "今週",
@@ -9288,6 +9289,8 @@ export default {
     "paywallOffer.active": "プランは有効です。",
     "paywallOffer.busy": "別の購入が処理中です。完了するまでお待ちください。",
     "paywallOffer.retry": "再試行",
-  "paywallOffer.creditsOnTheWay": "お支払いが完了しました。クレジットを反映中です。",
+  "paywallOffer.creditsOnTheWay": "お支払いを受け付けました。クレジットを確認しています。",
+  "paywallOffer.notConfirmed": "この購入はまだ確認できませんでした。このパックを再度購入する前にサポートにお問い合わせください。",
+
   "paywallOffer.checkAgain": "再確認",
 } as const;

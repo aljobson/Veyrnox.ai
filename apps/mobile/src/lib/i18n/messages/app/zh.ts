@@ -6277,7 +6277,8 @@ export default {
   "billing.paywall.vey.cancelled": "没关系，没有扣费。",
   "billing.paywall.vey.failed": "没有成功，请稍后再试。",
   "billing.paywall.vey.done.generation": "搞定！你的月度积分正在路上。",
-  "billing.paywall.vey.done.credits": "完成！积分几秒内到账。",
+  "billing.paywall.vey.done.credits": "已收到付款。我们正在确认您的积分。",
+
   "billing.paywall.vey.done.publish": "搞定！Publish 已解锁。",
   "wins.title": "你的成果",
   "wins.week": "本周",
@@ -9288,6 +9289,8 @@ export default {
     "paywallOffer.active": "套餐已生效。",
     "paywallOffer.busy": "另一笔购买仍在进行中。请等待其完成。",
     "paywallOffer.retry": "重试",
-  "paywallOffer.creditsOnTheWay": "付款已完成。您的积分正在到账途中。",
+  "paywallOffer.creditsOnTheWay": "已收到付款。我们正在确认您的积分。",
+  "paywallOffer.notConfirmed": "暂时无法确认此次购买。再次购买此套餐前，请联系客服。",
+
   "paywallOffer.checkAgain": "再次检查",
 } as const;

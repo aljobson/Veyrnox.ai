@@ -6523,7 +6523,8 @@ export default {
   "billing.paywall.vey.cancelled": "Ничего страшного. Деньги не списаны.",
   "billing.paywall.vey.failed": "Не получилось. Попробуйте чуть позже.",
   "billing.paywall.vey.done.generation": "Готово! Ежемесячные кредиты уже в пути.",
-  "billing.paywall.vey.done.credits": "Готово! Кредиты поступят через несколько секунд.",
+  "billing.paywall.vey.done.credits": "Оплата получена. Мы подтверждаем ваши кредиты.",
+
   "billing.paywall.vey.done.publish": "Готово! Publish открыт.",
   "wins.title": "Ваши достижения",
   "wins.week": "Эта неделя",
@@ -9645,6 +9646,8 @@ export default {
     "paywallOffer.active": "Тариф активен.",
     "paywallOffer.busy": "Другая покупка ещё выполняется. Дождитесь её завершения.",
     "paywallOffer.retry": "Повторить",
-  "paywallOffer.creditsOnTheWay": "Оплата прошла. Кредиты скоро будут начислены.",
+  "paywallOffer.creditsOnTheWay": "Оплата получена. Мы подтверждаем ваши кредиты.",
+  "paywallOffer.notConfirmed": "Пока не удалось подтвердить эту покупку. Прежде чем покупать этот пакет снова, обратитесь в поддержку.",
+
   "paywallOffer.checkAgain": "Проверить снова",
 } as const;

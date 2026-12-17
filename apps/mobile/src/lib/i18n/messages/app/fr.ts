@@ -6444,7 +6444,8 @@ export default {
   "billing.paywall.vey.cancelled": "Pas de souci. Rien n’a été facturé.",
   "billing.paywall.vey.failed": "Ça n’a pas abouti. Réessaie dans un instant.",
   "billing.paywall.vey.done.generation": "C’est fait ! Tes crédits mensuels arrivent.",
-  "billing.paywall.vey.done.credits": "Terminé ! Tes crédits arrivent dans quelques secondes.",
+  "billing.paywall.vey.done.credits": "Paiement reçu. Nous confirmons vos crédits.",
+
   "billing.paywall.vey.done.publish": "C’est fait ! Publish est débloqué.",
   "wins.title": "Vos réussites",
   "wins.week": "Cette semaine",
@@ -9529,6 +9530,8 @@ export default {
     "paywallOffer.active": "Forfait actif.",
     "paywallOffer.busy": "Un autre achat est en cours. Attendez qu’il se termine.",
     "paywallOffer.retry": "Réessayer",
-  "paywallOffer.creditsOnTheWay": "Paiement effectué. Vos crédits arrivent.",
+  "paywallOffer.creditsOnTheWay": "Paiement reçu. Nous confirmons vos crédits.",
+  "paywallOffer.notConfirmed": "Nous n'avons pas encore pu confirmer cet achat. Contactez le support avant de racheter ce pack.",
+
   "paywallOffer.checkAgain": "Vérifier à nouveau",
 } as const;
