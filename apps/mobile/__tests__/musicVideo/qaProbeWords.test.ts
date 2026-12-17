@@ -25,3 +25,37 @@ test('QA W1: the prompt and character of a created video are still there after a
     resetCacheUser(); await bindCacheUser('another-owner');
     expect(await userDocStorage.get(`music-video-words.${owner}`)).toBeNull();
 });
+
+describe.each(['switch', 'sign-out', 'return'])('session change: %s', change => {
+    test.each(['get', 'set'] as const)('words paused at %s cannot survive', async phase => {
+        await bindCacheUser('A');
+        let resume!: () => void, entered!: () => void;
+        const paused = new Promise<void>(r => { entered = r; });
+        const gate = new Promise<void>(r => { resume = r; });
+        const { get, set } = userDocStorage;
+        const pause = async () => { entered(); await gate; };
+        const spy = phase === 'get'
+            ? jest.spyOn(userDocStorage, 'get').mockImplementationOnce(async key => { await pause(); return get(key); })
+            : jest.spyOn(userDocStorage, 'set').mockImplementationOnce(async (key, value) => { await pause(); return set(key, value); });
+        saveVideoWords('A', ID(2), { prompt: 'Private', character: '' });
+        await paused;
+        spy.mockRestore();
+        if (change === 'sign-out') resetCacheUser();
+        else await bindCacheUser('B');
+        if (change === 'return') await bindCacheUser('A');
+        const other = JSON.stringify({ owner: 'B', words: [] });
+        await set('music-video-words.B', other);
+        resume();
+        await settle();
+        expect(await get('music-video-words.B')).toBe(other);
+        expect(await get('music-video-words.A')).toBeNull();
+    });
+});
+test('a misfiled document belonging to another owner is left alone', async () => {
+    await bindCacheUser('A');
+    const other = JSON.stringify({ owner: 'B', words: [] });
+    await userDocStorage.set('music-video-words.A', other);
+    saveVideoWords('A', ID(2), { prompt: 'Private', character: '' });
+    await settle();
+    expect(await userDocStorage.get('music-video-words.A')).toBe(other);
+});

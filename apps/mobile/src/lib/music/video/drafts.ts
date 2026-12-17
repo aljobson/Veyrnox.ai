@@ -19,7 +19,29 @@ const slot = (account: string) => `music-video-draft.${account}`;
 const wordsSlot = (account: string) => `music-video-words.${account}`;
 const WORDS_KEEP = 100;
 let memory: { account: string; draft: VideoDraft | null; redo: Map<string, RedoDraft>; words: Map<string, VideoWords>; wordsLoaded: boolean } | null = null;
-subscribeCacheUser(() => { memory = null; });
+let generation = 0;
+subscribeCacheUser(() => { generation++; memory = null; });
+function session(account: string) {
+    const started = generation;
+    return () => generation === started && getCacheUser() === account;
+}
+
+async function owned(key: string, account: string) {
+    const raw = await userDocStorage.get(key);
+    let owner;
+    try { owner = JSON.parse(raw ?? 'null')?.owner; } catch { return raw; }
+    if (owner != null && owner !== account) throw new Error('owner_mismatch');
+    return raw;
+}
+
+async function persist(key: string, data: string, current: () => boolean) {
+    if (!current()) throw new Error('account_changed');
+    await userDocStorage.set(key, data);
+    if (!current()) {
+        await userDocStorage.remove(key);
+        throw new Error('account_changed');
+    }
+}
 const mine = (account: string) => {
     if (memory?.account !== account) memory = { account, draft: null, redo: new Map(), words: new Map(), wordsLoaded: false };
     return memory;
@@ -51,8 +73,9 @@ function parse(raw: string | null, account: string): VideoDraft | null {
 // Writes land in order, and never after the account is gone.
 let tail: Promise<unknown> = Promise.resolve();
 // The caller learns that its own write failed; the next one is not held up by it.
-const queue = (account: string, work: () => Promise<unknown>): Promise<unknown> => {
-    const mineOnly = tail.then(() => { if (getCacheUser() !== account) throw new Error('account_changed'); return work(); });
+const queue = (account: string, work: (current: () => boolean) => Promise<unknown>): Promise<unknown> => {
+    const current = session(account);
+    const mineOnly = tail.then(() => { if (!current()) throw new Error('account_changed'); return work(current); });
     tail = mineOnly.catch(() => undefined);
     return mineOnly;
 };
@@ -60,10 +83,13 @@ const ignore = () => undefined;
 
 /** Brings back the form of an earlier run of the app. */
 export async function loadVideoDraft(account: string): Promise<VideoDraft | null> {
+    const current = session(account);
+    if (!current()) return null;
     if (mine(account).draft) return mine(account).draft;
     await tail;
+    if (!current()) return null;
     const saved = parse(await userDocStorage.get(slot(account)).catch(() => null), account);
-    if (getCacheUser() !== account) return null;
+    if (!current()) return null;
     if (!mine(account).draft) mine(account).draft = saved;
     return mine(account).draft;
 }
@@ -97,9 +123,9 @@ export function boughtWith(account: string, draft: Form): string | null {
 }
 function write(account: string, next: VideoDraft): Promise<unknown> {
     mine(account).draft = next;
-    return queue(account, async () => {
-        await userDocStorage.set(slot(account), JSON.stringify({ owner: account, draft: next }));
-        if (getCacheUser() !== account) await userDocStorage.remove(slot(account));
+    return queue(account, async current => {
+        await owned(slot(account), account);
+        await persist(slot(account), JSON.stringify({ owner: account, draft: next }), current);
     });
 }
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
@@ -117,7 +143,7 @@ export async function markDraftPressed(account: string, draft: VideoDraft, quote
     const before = readVideoDraft(account);
     const next: VideoDraft = { ...draft, format: DRAFT_FORMAT, savedAt: new Date().toISOString(), pressed: quoteId, pressedForm: currentForm(draft), pressedStyle: undefined, bought: undefined, pressedWords: { prompt: draft.look, character: draft.character } };
     try { await write(account, next); }
-    catch (error) { if (mine(account).draft === next) mine(account).draft = before; throw error; }
+    catch (error) { if (memory?.draft === next) memory.draft = before; throw error; }
 }
 /** The press of this quote was bought, wherever it was settled. Another quote's press says nothing of this form. */
 export async function markDraftBought(account: string, quoteId: string, requestId: string): Promise<void> {
@@ -132,17 +158,20 @@ export function clearVideoDraft(account: string): void {
 // The words of each video, so that a redo keeps the prompt and character of that video (A10). Newest 100 are kept.
 /** Brings back the saved words of this account (call before readVideoWords on a new run of the app). */
 export async function loadVideoWords(account: string): Promise<void> {
+    const current = session(account);
+    if (!current()) return;
     const store = mine(account);
     if (store.wordsLoaded) return;
     await tail;
+    if (!current()) return;
     const saved = await storedWords(account).catch(() => null);
-    if (!saved || getCacheUser() !== account) return;
+    if (!saved || !current()) return;
     for (const [id, words] of saved) if (!store.words.has(id)) store.words.set(id, words);
     store.wordsLoaded = true;
 }
 // The stored list as it is when the write happens. A failed read throws, so nothing is written over the list; unreadable content counts as empty.
 async function storedWords(account: string): Promise<Map<string, VideoWords>> {
-    const raw = await userDocStorage.get(wordsSlot(account));
+    const raw = await owned(wordsSlot(account), account);
     const words = new Map<string, VideoWords>();
     let list: unknown = [];
     try {
@@ -165,14 +194,15 @@ export function saveVideoWords(account: string, videoId: string, words: VideoWor
     store.words.delete(videoId);
     store.words.set(videoId, entry);
     while (store.words.size > WORDS_KEEP) store.words.delete(store.words.keys().next().value as string);
-    queue(account, async () => {
+    queue(account, async current => {
         // Merged with the list as stored now, so the videos of earlier runs of the app are kept. This run's entries win; this video is the newest.
         const merged = await storedWords(account);
+        if (!current()) return;
         for (const [id, saved] of store.words) { merged.delete(id); merged.set(id, saved); }
         merged.delete(videoId);
         merged.set(videoId, entry);
         while (merged.size > WORDS_KEEP) merged.delete(merged.keys().next().value as string);
-        await userDocStorage.set(wordsSlot(account), JSON.stringify({ owner: account, words: [...merged] }));
+        await persist(wordsSlot(account), JSON.stringify({ owner: account, words: [...merged] }), current);
     }).catch(ignore);
 }
 export const readVideoWords = (account: string, videoId: string): VideoWords | null => mine(account).words.get(videoId) ?? null;
