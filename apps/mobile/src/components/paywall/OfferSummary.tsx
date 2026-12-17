@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import type { PaidPlan } from '../../billing/paidOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import { planName } from '../../lib/creditOffers';
-import { t } from '../../lib/i18n';
+import { isRtlLocale, t } from '../../lib/i18n';
 import { Text } from '../ui';
 import { OfferButton } from './OfferButton';
 import { OFFER } from './offerPalette';
@@ -23,6 +23,11 @@ interface OfferSummaryProps {
     inline?: boolean;
 }
 
+/** The English renewal terms, isolated in Arabic so their price and words keep their order inside the right-to-left line. */
+export function englishRun(text: string): string {
+    return isRtlLocale() ? `\u2066${text}\u2069` : text;
+}
+
 /** A pinned footer would crowd out the plans or push its own buttons off screen: short viewports and AX text go inline. */
 export function offerSummaryInline({ height, fontScale }: { height: number; fontScale: number }): boolean {
     return height < 520 || fontScale >= 1.6;
@@ -40,9 +45,8 @@ export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, c
     return <View testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
             {chosen ? <>
-                <Text variant="footnote" style={styles.secondary}>{t(chosen.interval === 'year' ? 'paywallOffer.summaryYearly' : 'paywallOffer.summaryMonthly')}</Text>
                 <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
-                {terms ? <Text variant="caption" accessibilityLanguage="en" style={styles.secondary}>{terms}</Text> : null}
+                {terms ? <Text variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
             </> : null}
             {notice ? <Text variant="footnote" style={styles.fg}>{notice}</Text> : null}
             {status ? <Text variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}

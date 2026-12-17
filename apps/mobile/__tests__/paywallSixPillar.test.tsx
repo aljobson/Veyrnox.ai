@@ -82,7 +82,7 @@ test('three monthly cards show the store price verbatim and the server grant, wi
     expect(textOf(radio('lite-monthly'))).not.toContain(t('paywallOffer.recommended'));
     expect(radio('starter-monthly').props.accessibilityState).toMatchObject({ checked: true });
     expect(radio('lite-monthly').props.accessibilityState).toMatchObject({ checked: false });
-    expect(all()).toContain(t('paywallOffer.summaryMonthly'));
+    expect(all()).not.toContain(t('paywallOffer.summaryMonthly'));
     expect(all()).toContain(t('paywallOffer.noRollover'));
     expect(all()).not.toMatch(/save|saving|%/i);
     expect(textOf(cta())).toBe(t('paywallOffer.ctaMonthly', { plan: t('credits.plan.starter'), price: '£10.00' }));
@@ -106,7 +106,7 @@ test('switching to yearly keeps the tier and shows yearly terms with the store m
     expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
     expect(all()).toContain(t('paywallOffer.billedYearly'));
     expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
-    expect(all()).toContain(t('paywallOffer.summaryYearly'));
+    expect(all()).not.toContain(t('paywallOffer.summaryYearly'));
     await press(cta());
     expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: YEARLY[1], accepted: expect.objectContaining({ kind: 'generation', productId: YEARLY[1].product.identifier, grant: 200 }) });
 });
