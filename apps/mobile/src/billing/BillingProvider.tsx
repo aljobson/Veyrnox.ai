@@ -14,7 +14,7 @@ import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markPackCharged, recordPendingAttempt, reconcilePendingAttempts,
     transactionIdsFor, type AttemptEvidence, type ChargedPack,
 } from './pendingAttempts';
-import { awaitPackCredit, checkChargedPacks as checkCharged } from './packCredit';
+import { awaitPackCredit, checkChargedPacks as checkCharged, publishBalanceAfterCredit } from './packCredit';
 import {
     consumeClaim, currentEpoch, holdsNative, releaseNative, reserveNative, transactionMatches,
     type HandoffResult, type NativeLease, type StoreClaim,
@@ -203,8 +203,9 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     const followCharged = useCallback(async (task: SessionTask = beginSessionTask()): Promise<void> => {
         const owner = getCacheUser();
         if (!owner || authStatus !== 'signedIn' || !task.current()) return;
-        await checkCharged(api, owner);
+        const released = await checkCharged(api, owner);
         publishCharged(task, owner);
+        if (task.current()) await publishBalanceAfterCredit(api, owner, released);
     }, [api, authStatus, beginSessionTask, publishCharged]);
 
     useEffect(() => {
@@ -502,7 +503,10 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             const transactionId = result.transaction?.transactionIdentifier;
             if (typeof transactionId === 'string') {
                 void awaitPackCredit(api, owner, transactionId, 'store', { stillOwner: () => task.current() && owner === getCacheUser() })
-                    .then(() => publishCharged(task, owner)).catch(() => undefined);
+                    .then(async credited => {
+                        publishCharged(task, owner);
+                        if (task.current()) await publishBalanceAfterCredit(api, owner, credited ? 1 : 0);
+                    }).catch(() => undefined);
             }
         }
         return 'purchased';

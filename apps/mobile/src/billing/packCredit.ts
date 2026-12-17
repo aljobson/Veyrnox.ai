@@ -1,4 +1,5 @@
 import type { CallOptions } from '../lib/api';
+import { publishBalance } from '../lib/balanceEvents';
 import { chargedPacks, loadPendingAttempts, settleCreditedPackDurably, type IdKind } from './pendingAttempts';
 
 // A charged credit pack is released only when the server says its credits are granted (`credited`). Every other answer
@@ -66,17 +67,38 @@ export async function awaitPackCredit(api: PackStatusClient, owner: string, tran
 
 /**
  * Checks every charged store-kind pack of this account once (app start, foreground, or the Check again control).
- * RevenueCat-kind charges are skipped: they stay pending and blocking, with no request.
+ * RevenueCat-kind charges are skipped: they stay pending and blocking, with no request. Returns how many packs this
+ * check released, so the caller can refresh the balance when credits arrived.
  */
-export async function checkChargedPacks(api: PackStatusClient, owner: string): Promise<void> {
-    if (inFlight.has(owner)) return;
+export async function checkChargedPacks(api: PackStatusClient, owner: string): Promise<number> {
+    if (inFlight.has(owner)) return 0;
     inFlight.add(owner);
+    let released = 0;
     try {
-        if (!(await loadPendingAttempts())) return; // An unreadable ledger is checked again later, never guessed at.
+        if (!(await loadPendingAttempts())) return 0; // An unreadable ledger is checked again later, never guessed at.
         for (const pack of chargedPacks(owner)) {
-            if (pack.transactionKind === 'store') await settleCreditedPack(api, owner, pack.transactionId, 'store');
+            if (pack.transactionKind === 'store' && await settleCreditedPack(api, owner, pack.transactionId, 'store')) released += 1;
         }
+        return released;
     } finally {
         inFlight.delete(owner);
+    }
+}
+
+export interface BalanceClient {
+    getBalance(): Promise<{ balance: number }>;
+}
+
+/**
+ * Re-reads the server balance after a pack was released, so mounted balance views (the Credits screen included) show the
+ * new credits at once, without a visit elsewhere. Nothing is read when nothing was released. A failed read is not an
+ * error: the next balance read corrects the figure.
+ */
+export async function publishBalanceAfterCredit(api: BalanceClient, owner: string, released: number): Promise<void> {
+    if (released <= 0) return;
+    try {
+        publishBalance(owner, (await api.getBalance()).balance);
+    } catch {
+        // Offline or refused: the balance views keep their last figure until the next read.
     }
 }

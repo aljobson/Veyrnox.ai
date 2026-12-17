@@ -1,8 +1,9 @@
 import { ApiError } from '../src/lib/api';
 import {
-    PACK_CREDIT_POLL_DELAYS_MS, PACK_STATUS_TIMEOUT_MS, awaitPackCredit, checkChargedPacks, readPackStatus, settleCreditedPack,
-    type PackStatusClient,
+    PACK_CREDIT_POLL_DELAYS_MS, PACK_STATUS_TIMEOUT_MS, awaitPackCredit, checkChargedPacks, publishBalanceAfterCredit, readPackStatus,
+    settleCreditedPack, type PackStatusClient,
 } from '../src/billing/packCredit';
+import { subscribeBalance } from '../src/lib/balanceEvents';
 import {
     blockingAttempt, chargedPacks, loadPendingAttempts, markPackCharged, pendingAttemptsSnapshot, recordPendingAttempt,
     resetPendingAttemptsForTests,
@@ -159,4 +160,33 @@ test('a check on app start or foreground settles only the bound account\'s credi
     expect(api.request.mock.calls[0][0]).toBe('/api/v1/store-purchases/status?transactionId=tx-1');
     expect(blockingAttempt(OWNER, PACK)).toBeNull();
     expect(blockingAttempt('bob', PACK)).not.toBeNull();
+});
+
+test('checkChargedPacks reports how many packs it released, so the balance can follow at once', async () => {
+    resetPendingAttemptsForTests(memory().storage, () => clock);
+    expect(await loadPendingAttempts()).toBe(true);
+    await chargedPack('tx-1');
+    const api = fakeApi(async () => ({ status: 'credited' }));
+
+    expect(await checkChargedPacks(api, OWNER)).toBe(1);
+});
+
+test('a released pack publishes the server balance to mounted balance views, and nothing is published otherwise', async () => {
+    const seen: [string, number][] = [];
+    const unsubscribe = subscribeBalance((user, balance) => { seen.push([user, balance]); });
+    const api = { getBalance: jest.fn(async () => ({ balance: 1050 })) };
+    try {
+        await publishBalanceAfterCredit(api, OWNER, 0);
+        expect(api.getBalance).not.toHaveBeenCalled();
+        await publishBalanceAfterCredit(api, OWNER, 1);
+    } finally {
+        unsubscribe();
+    }
+    expect(api.getBalance).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([[OWNER, 1050]]);
+});
+
+test('a failed balance read after a release does not throw; the next balance read still corrects it', async () => {
+    const api = { getBalance: jest.fn(async () => { throw new Error('offline'); }) };
+    await expect(publishBalanceAfterCredit(api, OWNER, 1)).resolves.toBeUndefined();
 });
