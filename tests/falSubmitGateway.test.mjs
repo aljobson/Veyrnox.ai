@@ -212,7 +212,7 @@ test('durable fal admission queues atomically and replay never submits from the 
     assert.equal(admission.p_payload.prompt,'A teapot');
     assert.equal(admission.p_endpoint,'fal-ai/flux-2-pro');
 });
-test('durable fal accepts the lowest limit among the model's routes and rejects one more before admission', async (t) => {
+test('durable fal accepts the lowest limit among all routes and rejects one more before admission', async (t) => {
     durableFlags(t);
     const calls = network(t, { durable: { ok: true } });
     // FLUX.2 Pro also runs on Crun, which takes 5,000 characters.
