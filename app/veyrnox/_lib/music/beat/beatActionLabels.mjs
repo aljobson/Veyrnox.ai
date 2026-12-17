@@ -24,7 +24,7 @@ export const BEAT_ACTIONS = Object.freeze({
   "a17": "rename beat",
   "a18": "Change master",
   "a19": "change clip length",
-  "a20": "make clip unique",
+  "a20": "separate clip",
   "a21": "change fade",
   "a22": "change region gain",
   "a23": "reverse region",

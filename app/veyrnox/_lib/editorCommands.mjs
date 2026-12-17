@@ -8,7 +8,7 @@ export function insertMedia(tl, mediaId) {
     const media = tl.media[mediaId];
     if (!media) return { error: 'Add a file first.' };
     const room = MAX_FRAMES - (media.kind === 'video' ? videoFrames(tl) : audioEnd(tl));
-    if (room < 1) return { error: 'The timeline is full. Trim or remove a clip to make room.' };
+    if (room < 1) return { error: 'The timeline is full. Trim or remove a clip to free up space.' };
     const len = Math.min(media.frames, room);
     return media.kind === 'video' ? addVideoClip(tl, mediaId, { len }) : addAudioClip(tl, mediaId, { len });
 }

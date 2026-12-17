@@ -227,7 +227,7 @@ export function MusicCoverArtCollection({ active, songs, onChanged }) {
   }
 
   return (
-    <Shell id="music-covers-title" title="Cover Art" intro="Give each song a cover from your own finished images." action={<Link href="/app/create" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink">Make new artwork</Link>}>
+    <Shell id="music-covers-title" title="Cover Art" intro="Give each song a cover from your own finished images." action={<Link href="/app/create" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink">Create new artwork</Link>}>
       <p className="mb-4 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">New artwork is made in Create with any image model, at that model&apos;s usual price. Choosing a cover here is free.</p>
       {error ? <p role="alert" className="mb-4 rounded-xl border border-vx-danger/40 bg-vx-danger/10 p-3 text-sm text-vx-danger">{error}</p> : null}
       {state === 'error' ? <Failure what="Cover art" onRetry={() => load({ promptOnAuth: true })} /> : null}
@@ -243,7 +243,7 @@ export function MusicCoverArtCollection({ active, songs, onChanged }) {
                 <option value="">No cover</option>
                 {images.map((image, index) => <option key={image.job_id} value={image.job_id}>Image {index + 1} · {new Date(image.created_at).toLocaleDateString()}</option>)}
               </select></label>
-            ) : <p className="mt-2 text-sm text-vx-fg-muted">You have no finished images yet. Use Make new artwork.</p>}
+            ) : <p className="mt-2 text-sm text-vx-fg-muted">You have no finished images yet. Choose Create new artwork to start one.</p>}
           </div>
         </li>
       ))}</ul> : null}

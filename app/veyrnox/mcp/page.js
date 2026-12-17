@@ -46,7 +46,7 @@ export default async function McpPage() {
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-24">
         <div className="grid lg:grid-cols-[1.15fr_.85fr] gap-14 lg:gap-20 items-start">
           <div>
-            <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{t('mcp.kicker')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('mcp.kicker')}</p>
             <h1 className="vx-display vx-title-index mt-5 max-w-[11ch] leading-[.92]">
               {t('mcp.title')}
             </h1>
@@ -64,7 +64,7 @@ export default async function McpPage() {
           </div>
 
           <aside className="rounded-[28px] border border-vx-border bg-vx-panel p-5 sm:p-7" aria-labelledby="connect-heading">
-            <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] uppercase text-vx-fg-muted">{t('mcp.endpoint')}</p>
+            <p className="text-sm font-semibold text-vx-fg-muted">{t('mcp.endpoint')}</p>
             <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-base px-4 py-3">
               <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{ENDPOINT}</code>
               <CopyButton value={ENDPOINT} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
@@ -90,7 +90,7 @@ export default async function McpPage() {
 
         <section className="mt-24 sm:mt-32" aria-labelledby="tools-heading">
           <div className="max-w-[720px]">
-            <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{t('mcp.what.kicker')}</p>
+            <p className="text-sm font-semibold text-vx-fg-muted">{t('mcp.what.kicker')}</p>
             <h2 id="tools-heading" className="vx-display mt-4 text-[40px] sm:text-[58px]">{c('what.title')}</h2>
             <p className="mt-4 text-vx-fg-body leading-[1.65]">{c('what.p')}</p>
           </div>
@@ -106,7 +106,7 @@ export default async function McpPage() {
 
         <section className="mt-24 rounded-[32px] border border-vx-border p-7 sm:p-10 lg:p-14 grid lg:grid-cols-2 gap-10" aria-labelledby="spend-heading">
           <div>
-            <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{c('safe.kicker')}</p>
+            <p className="text-sm font-semibold text-vx-fg-muted">{c('safe.kicker')}</p>
             <h2 id="spend-heading" className="vx-display mt-4 text-[40px] sm:text-[56px]">{c('safe.title')}</h2>
           </div>
           <div className="space-y-4 text-vx-fg-body leading-[1.65]">

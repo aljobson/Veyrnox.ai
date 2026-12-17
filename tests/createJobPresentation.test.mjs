@@ -135,18 +135,18 @@ test('a model absent from the refreshed catalog uses the job name, never the dra
   assert.match(text(result(page.render())), /RUNNING\s+·\s+SUBMITTED MODEL/);
 });
 
-test('Make another remains a non-billable reset if the job finishes before the click', async () => {
+test('Create another remains a non-billable reset if the job finishes before the click', async () => {
   const page = harness([{ job_id: 'qa-image', model_id: image.id, state: 'running' }]);
-  assert.match(text(button(page.render())), /Make another/);
+  assert.match(text(button(page.render())), /Create another/);
   page.settle();
   const settledButton = button(page.render());
-  assert.match(text(settledButton), /Make another/);
+  assert.match(text(settledButton), /Create another/);
   assert.doesNotMatch(text(settledButton), /No charge|cr\b/, 'the reset shows no price; the Ready card holds the receipt');
   assert.equal(settledButton.props.disabled, false, 'reset does not require a priced, valid draft');
   await settledButton.props.onClick();
   assert.equal(page.cleared(), 1);
   assert.equal(page.submitted(), 0);
-  assert.doesNotMatch(text(button(page.render())), /Make another/);
+  assert.doesNotMatch(text(button(page.render())), /Create another/);
 });
 
 // Paid QA 2026-12-06: after a result, a changed model kept "New generation · No charge" beside a Total of 9.
@@ -154,12 +154,12 @@ test('after a result, changing the model makes the primary button Generate at th
   const page = harness([{ job_id: 'qa-image', model_id: image.id, state: 'succeeded' }], image);
   page.render();
   const before = button(page.render());
-  assert.match(text(before), /Make another/);
+  assert.match(text(before), /Create another/);
   assert.doesNotMatch(text(before), /No charge/);
   page.selectModel(slow.id);
   page.render();
   const after = button(page.render());
-  assert.doesNotMatch(text(after), /Make another|No charge/);
+  assert.doesNotMatch(text(after), /Create another|No charge/);
   assert.match(text(after), /−9 cr/, "the price the Total shows");
 });
 
@@ -171,7 +171,7 @@ test('a model changed while the job runs still settles on the no-charge reset, n
   page.settle();
   page.render();
   const settled = button(page.render());
-  assert.match(text(settled), /Make another/);
+  assert.match(text(settled), /Create another/);
   assert.doesNotMatch(text(settled), /No charge/);
   await settled.props.onClick();
   assert.equal(page.submitted(), 0);

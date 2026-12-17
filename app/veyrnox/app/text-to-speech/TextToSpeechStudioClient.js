@@ -207,7 +207,7 @@ export default function TextToSpeechStudio() {
                   
                   <SaveToAudioShelfButton jobId={job.job_id} name={`Stock voice · ${speechContractFor(job.model_id)?.voices.find((item) => item.id === (job.voice_recipe?.voice || settings.voice))?.label || 'Speech'}`} purpose="narration-presenter" queueSource="speech" voiceRecipe={job.voice_recipe} offerSignature className="inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-xs font-extrabold disabled:opacity-60"/>
                   <Link href={`/app/performance?audio=${encodeURIComponent(job.job_id)}`} className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">Use for lip sync</Link>
-                  <button type="button" onClick={startAgain} className="min-h-11 px-2 text-xs font-bold text-vx-fg-muted underline focus-visible:outline-2 focus-visible:outline-vx-accent">Adjust and make another</button>
+                  <button type="button" onClick={startAgain} className="min-h-11 px-2 text-xs font-bold text-vx-fg-muted underline focus-visible:outline-2 focus-visible:outline-vx-accent">Adjust and create another</button>
                 </div>
               )}
               {auditionResults && !generating && <div className="border-t border-vx-border px-5 py-4"><button type="button" onClick={startAgain} className="min-h-11 text-xs font-bold text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">Adjust and audition again</button></div>}

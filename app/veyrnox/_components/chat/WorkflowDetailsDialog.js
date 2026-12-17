@@ -48,9 +48,9 @@ export function WorkflowDetailsDialog({ workflow, onClose }) {
             <h3 className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-vx-fg-faint">{t('app.chat.workflows.steps', { count: steps.length })}</h3>
             <p className="text-end text-xs text-vx-fg-muted">{t('app.chat.workflows.approve')}</p>
           </div>
-          <ol className="mt-4 space-y-2">
+          <ol className="mt-4 divide-y divide-vx-border border-y border-vx-border">
             {steps.map((step, index) => (
-              <li key={step.id} className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel p-3">
+              <li key={step.id} className="flex items-center gap-3 py-3">
                 <span className="grid size-6 shrink-0 place-items-center rounded-full border border-vx-border font-vx-mono text-[10px] font-bold text-vx-accent">{index + 1}</span>
                 <StudioSkillIcon skillId={step.id} />
                 <span className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export function WorkflowDetailsDialog({ workflow, onClose }) {
           </ol>
         </section>
 
-        <section className="rounded-2xl border border-vx-border bg-vx-panel p-5">
+        <section className="rounded-2xl bg-vx-panel p-5">
           <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-vx-accent">{t('app.chat.workflows.outcome')}</p>
           <p className="mt-2 text-sm leading-6 text-vx-fg-body">{tOr(t, `app.chat.workflow.${workflow.id}.outcome`, workflow.outcome)}</p>
         </section>

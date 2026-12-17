@@ -52,7 +52,7 @@ export function LedgerExample({ catalog, locale = 'en', t }) {
   return (
     <section data-vey-perch className="px-4 sm:px-6 pt-32 sm:pt-44 max-w-[1300px] mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_1fr] gap-12 lg:gap-20 items-center">
-        <div className="vx-printer-dock order-2 lg:order-1 max-w-[460px] w-full mx-auto rounded-[2rem] p-4 lg:mx-0">
+        <div className="order-2 lg:order-1 max-w-[460px] w-full mx-auto lg:mx-0">
           <div className="vx-paper-shadow">
             <div className="vx-paper px-6 sm:px-8 pt-9 pb-10">
               {/* Append-only, so the example is drawn that way: each line is
@@ -61,7 +61,7 @@ export function LedgerExample({ catalog, locale = 'en', t }) {
               <PrintOnView>
                 <div className="flex items-baseline justify-between text-[13px] font-bold">
                   <span>{t('home.ledger.statement')}</span>
-                  <span className="font-normal text-vx-fg-muted">{t('home.ledger.example')}</span>
+                  <span className="rounded-full border border-vx-border px-2 py-0.5 text-[12px] font-semibold text-vx-fg-muted">{t('home.ledger.example')}</span>
                 </div>
                 <div className="vx-perf mt-4" aria-hidden />
                 <dl className="mt-4 space-y-2 font-vx-mono text-[13.5px] vx-num">
@@ -148,9 +148,8 @@ export function ClosingCTA({ locale = 'en', t }) {
   return (
     <section data-vey-perch className="px-4 sm:px-6 pt-28 sm:pt-36 max-w-[1300px] mx-auto">
       {/* A panel, not loose type: the last screen of the page reads as the
-          place to act. Beside the headline, the slip a new account starts
-          with: the page ends on the receipt it opened with. */}
-      <div className="vx-surface rounded-2xl px-6 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-16">
+          place to act. */}
+      <div className="vx-surface rounded-2xl px-6 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
         <div>
           <h2 className="vx-display vx-title-index max-w-[11ch]">
             {t('home.cta.title')}
@@ -164,25 +163,6 @@ export function ClosingCTA({ locale = 'en', t }) {
             </Link>
           </div>
           <p className="mt-6 text-vx-fg-muted text-[15px]">{t('home.cta.paidNote')}</p>
-        </div>
-        {/* Decorative: the note above says the same thing in words. */}
-        <div aria-hidden="true" className="vx-printer-dock hidden lg:block w-80 rotate-2 rounded-[2rem] p-4">
-          <div className="vx-paper-shadow">
-          <div className="vx-paper px-6 pt-8 pb-9">
-            <PrintOnView>
-              <div className="vx-feed-line flex items-baseline gap-2 font-vx-mono text-[13.5px] vx-num" style={{ '--vx-i': 0 }}>
-                <span className="min-w-0 truncate">{t('home.ledger.purchase')}</span>
-                <span className="vx-leader flex-1" />
-                <span className="shrink-0 font-bold text-vx-accent">{fmt(EXAMPLE_PACK_CREDITS)}</span>
-              </div>
-              <div className="vx-feed-line vx-perf mt-4" style={{ '--vx-i': 1 }} />
-              <div className="vx-feed-line mt-4 flex items-baseline justify-between font-vx-mono text-[15px] font-bold vx-num" style={{ '--vx-i': 2 }}>
-                <span>{t('home.ledger.balance')}</span>
-                <span className="text-vx-money">{EXAMPLE_PACK_CREDITS} cr</span>
-              </div>
-            </PrintOnView>
-          </div>
-          </div>
         </div>
       </div>
     </section>

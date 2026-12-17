@@ -35,13 +35,13 @@ export const SKILLS = [
   {
     id: 'prompt-writer', name: 'Prompt writer', group: 'Make', model: SKILL_MODEL,
     blurb: 'Turn a rough idea into a strong prompt and the right model.',
-    starter: 'Describe what you want to make',
+    starter: 'Describe what you want to create',
     body: 'Skill: Prompt writer. If needed, ask for subject, mood and style. Pick a listed image, video or audio model and say why. Write one plain-language prompt with subject, setting, light, composition, style and one clear video action. Offer one variation.',
   },
   {
     id: 'model-picker', name: 'Model picker', group: 'Plan', model: SKILL_MODEL,
     blurb: 'Find the cheapest model that does the job for your budget.',
-    starter: 'What do you want to make, and how many Credits can you spend?',
+    starter: 'What do you want to create, and how many Credits can you spend?',
     body: 'Skill: Model picker. Ask the goal and the budget in Credits if not given. Recommend up to three models from the list, the cheapest that does the job first, preferring ones marked best value when they fit, one line each: what it is good at and its Credits. Say plainly when a cheaper model will do. If they choose one, write a starter prompt for it.',
   },
   {

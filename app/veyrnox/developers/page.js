@@ -40,7 +40,7 @@ export default async function DevelopersPage() {
     <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-24">
       <div className="grid lg:grid-cols-[1.08fr_.92fr] gap-14 lg:gap-20 items-start">
         <div>
-          <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{t('dev.kicker')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('dev.kicker')}</p>
           <h1 className="vx-display vx-title-index mt-5 max-w-[10ch] leading-[.92]">{t('dev.title')}</h1>
           <p className="mt-7 text-lg sm:text-xl text-vx-fg-body max-w-[52ch] leading-[1.55] text-pretty">
             {t('dev.lead')}
@@ -50,20 +50,21 @@ export default async function DevelopersPage() {
             <Link href="/models" className="vx-press rounded-full border border-vx-border px-6 py-3 text-sm font-extrabold text-vx-fg-body hover:border-vx-fg">{t('common.browseModels')}</Link>
           </div>
         </div>
-        <aside className="rounded-[28px] border border-vx-border bg-vx-panel p-5 sm:p-7" aria-labelledby="install-heading">
-          <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] uppercase text-vx-fg-muted">{t('dev.cli.kicker')}</p>
-          <h2 id="install-heading" className="mt-3 text-2xl font-black">{t('dev.cli.title')}</h2>
-          {[INSTALL, 'veyrnox auth login', 'veyrnox models list', 'veyrnox generations create --model nano-banana-a1 --prompt "A blue fox"'].map((value) =>
-            <div key={value} className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-base px-4 py-3">
-              <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{value}</code>
-              <CopyButton value={value} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
-            </div>)}
+        <aside className="min-w-0 rounded-[28px] border border-vx-border bg-vx-panel p-5 sm:p-7" aria-labelledby="install-heading">
+          <h2 id="install-heading" className="text-2xl font-black">{t('dev.cli.title')}</h2>
+          <ol className="mt-4 divide-y divide-vx-border border-y border-vx-border">
+            {[INSTALL, 'veyrnox auth login', 'veyrnox models list', 'veyrnox generations create --model nano-banana-a1 --prompt "A blue fox"'].map((value) =>
+              <li key={value} className="flex items-center justify-between gap-3 py-3">
+                <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{value}</code>
+                <CopyButton value={value} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
+              </li>)}
+          </ol>
           <p className="mt-5 text-[13px] leading-[1.55] text-vx-fg-muted">{t('dev.cli.note')}</p>
         </aside>
       </div>
 
       <section className="mt-24 sm:mt-32" aria-labelledby="api-heading">
-        <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{t('dev.api.kicker')}</p>
+        <p className="text-sm font-semibold text-vx-fg-muted">{t('dev.api.kicker')}</p>
         <h2 id="api-heading" className="vx-display mt-4 text-[40px] sm:text-[58px]">{t('dev.api.title')}</h2>
         <div className="mt-7 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 max-w-3xl">
           <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{API}</code>
@@ -79,10 +80,10 @@ export default async function DevelopersPage() {
 
       <section className="mt-24 sm:mt-32 grid lg:grid-cols-[.85fr_1.15fr] gap-10 lg:gap-20" aria-labelledby="oauth-heading">
         <div>
-          <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">OAuth 2.1 + PKCE</p>
+          <p className="text-sm font-semibold text-vx-fg-muted">OAuth 2.1 + PKCE</p>
           <h2 id="oauth-heading" className="vx-display mt-4 text-[40px] sm:text-[56px]">{t('dev.oauth.title')}</h2>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-vx-fg-body leading-[1.65]">{t('dev.oauth.p')}</p>
           <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3">
             <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{OAUTH_METADATA}</code>
@@ -97,7 +98,7 @@ export default async function DevelopersPage() {
       </section>
 
       <section className="mt-24 rounded-[32px] border border-vx-border p-7 sm:p-10 lg:p-14 grid lg:grid-cols-2 gap-10" aria-labelledby="safety-heading">
-        <div><p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-accent">{t('dev.safety.kicker')}</p>
+        <div><p className="text-sm font-semibold text-vx-fg-muted">{t('dev.safety.kicker')}</p>
           <h2 id="safety-heading" className="vx-display mt-4 text-[40px] sm:text-[56px]">{t('dev.safety.title')}</h2></div>
         <div className="space-y-4 text-vx-fg-body leading-[1.65]">
           <p>{rich(t('dev.safety.p1'), { code: CODE('confirmed_credits') })}</p>
