@@ -373,9 +373,11 @@ export async function POST(req) {
         if (!consent) return NextResponse.json({ error: 'consent_required' }, { status: 400 });
     }
     // The client still names the public offer; the server picks the row that is charged and dispatched (ADR-0351 amendment 21).
-    const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg) : null;
+    const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg, { authId }) : null;
     if (swapDispatch && !swapDispatch.ok) return NextResponse.json({ error: 'catalog_lookup_failed' }, { status: 502 });
     if (swapDispatch && isPrivateModelId(swapDispatch.row.id) && swapPeople === 2) return NextResponse.json({ error: 'template_swap_people_unsupported' }, { status: 400 });
+    // A swap charged at another price than the public offer (amendment 24) needs the price its caller saw; a lower one is refused at the debit.
+    if (swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s && requestedMaxCharge === undefined && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // Veo sources must be owned uploads/Library assets; never silently discard a supplied URL.
     if (veoI2vOffer(modelId) && suppliedInputKeys.some(key => ['image_url', 'video_url'].includes(key))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
@@ -542,7 +544,9 @@ export async function POST(req) {
     if (catalogTemplate) storedInputs = { ...storedInputs, catalog_template_billing: catalogTemplate.billing };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
-    if ((maxCharge === undefined || seedance25Billing || catalogTemplate) && confirmedCredits !== undefined && confirmedCredits !== quotedCredits) {
+    // A swap on a row with its own price always has its confirmed price compared: a ceiling may not stand in for the price shown.
+    const ownPriceSwap = !!swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s;
+    if ((maxCharge === undefined || seedance25Billing || catalogTemplate || ownPriceSwap) && confirmedCredits !== undefined && confirmedCredits !== quotedCredits) {
         return NextResponse.json({
             error: 'credit_confirmation_mismatch',
             confirmed_credits: confirmedCredits,

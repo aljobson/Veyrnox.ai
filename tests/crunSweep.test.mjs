@@ -37,6 +37,22 @@ test('only models with a Crun route this adapter owns are swept, selected by the
   await withRows([], async () => assert.deepEqual(await sweepCrun({ ...args }), { skipped: 'no_routes' }), [{ model_id: 'x', endpoint: 'kie:not-ours' }]);
 });
 
+test('a job on the last of more than 50 Crun routes is still settled, and the routes are read in a fixed order', async () => {
+  const routes = Array.from({ length: 60 }, (_, i) => ({ id: String(i).padStart(3, '0'), model_id: `crun-model-${i}`, endpoint: 'crun:google/veo3-1-lite-t2v' }));
+  const real = globalThis.fetch, settled = []; let query;
+  globalThis.fetch = async (target) => {
+    const url = new URL(target);
+    if (url.pathname.endsWith('/model_routes')) { query = url.searchParams; return Response.json(routes.slice(0, Number(query.get('limit')))); }
+    return Response.json(url.searchParams.get('model_id')?.slice(4, -1).split(',').includes('crun-model-59') ? [{ ...job('last'), model_id: 'crun-model-59' }] : []);
+  };
+  try {
+    const out = await sweepCrun({ ...args, read: async () => ({ ok: true, state: 'success', outputUrl: 'https://tempfile.mediaoss.bar/a.mp4' }),
+      complete: async (x) => { settled.push(x.job.id); return { status: 200, body: { ok: true } }; } });
+    assert.deepEqual([settled, out.applied], [['last'], 1]);
+    assert.deepEqual([query.get('limit'), query.get('order')], ['1000', 'id.asc']);
+  } finally { globalThis.fetch = real; }
+});
+
 test('a finished clip completes through the shared path as an MP4 from source crun', async () => {
   const calls = [];
   await withRows([job('a')], async () => {
