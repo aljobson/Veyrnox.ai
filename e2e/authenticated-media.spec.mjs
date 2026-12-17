@@ -105,7 +105,7 @@ test('Create multi-image batch preserves per-job idempotency and stops after an 
   const prompt = page.locator('[data-assistant-target="create.prompt"]');
   await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await prompt.fill('Synthetic batch');
-  await chooseChip(page, 'IMAGES', { name: '4', exact: true });
+  await chooseChip(page, 'Images', { name: '4', exact: true });
   await page.locator('[data-assistant-target="create.generate"]').click();
   await expect.poll(() => fixture.requests.filter(row => row.path === '/api/v1/generations').length).toBe(2);
   const calls = fixture.requests.filter(row => row.path === '/api/v1/generations'); expect(new Set(calls.map(row => row.body.idempotency_key)).size).toBe(2);
@@ -126,14 +126,14 @@ test('Create keeps the submitted image label and frame while its next draft swit
   await fixture.open('/app/create?model=nano-banana');
   await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveAttribute('data-client-ready', 'true');
   await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic portrait-format still life');
-  await chooseChip(page, 'ASPECT', { name: /^9:16( ·|$)/ });
+  await chooseChip(page, 'Aspect', { name: /^9:16( ·|$)/ });
   await page.locator('[data-assistant-target="create.generate"]').click();
   const result = page.locator('[data-assistant-target="create.result"]');
-  await expect(result).toContainText(/RUNNING · SYNTHETIC NANO-BANANA/);
-  await chooseChip(page, 'ASPECT', { name: /^16:9( ·|$)/ });
+  await expect(result).toContainText(/RUNNING · Synthetic nano-banana/i);
+  await chooseChip(page, 'Aspect', { name: /^16:9( ·|$)/ });
   await page.getByTestId('create-goal-video').click();
   await expect(page.locator('[data-assistant-target="create.models"]')).toHaveAttribute('data-selected-kind', 'video');
-  await expect(result).toContainText(/RUNNING · SYNTHETIC NANO-BANANA/);
+  await expect(result).toContainText(/RUNNING · Synthetic nano-banana/i);
   await expect(result.locator('[style*="aspect-ratio"]')).toHaveCSS('aspect-ratio', '9 / 16');
   const calls = fixture.requests.filter(row => row.path === '/api/v1/generations');
   expect(calls).toHaveLength(1);

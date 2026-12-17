@@ -9,6 +9,7 @@ import { useParams } from 'next/navigation';
 import { getStoredUserId, onSessionChange } from '../../../../lib/authClient';
 import { acceptSocialTeamInvite } from '../../../../lib/socialTeamClient';
 import { Main } from '../../../../veyrnox/_components/Main';
+import { BrandName } from '../../../../veyrnox/_components/BrandName';
 
 const currentAccount = () => getStoredUserId() || '';
 const noAccount = () => '';
@@ -36,7 +37,7 @@ export default function TeamInvitationPage() {
         catch (next) { setError(next?.status === 403 ? t('social.invite.emailRequired', { email: invite.email }) : t('social.invite.failed')); }
         finally { setBusy(false); }
     }
-    return <Main className="mx-auto min-h-screen max-w-xl px-4 py-12 sm:px-8"><div className="text-sm font-semibold text-vx-accent">Veyrnox.ai Publish</div><h1 className="mt-2 text-3xl font-black">{t('social.invite.title')}</h1>
+    return <Main className="mx-auto min-h-screen max-w-xl px-4 py-12 sm:px-8"><div className="text-sm font-semibold text-vx-accent"><BrandName>Veyrnox.ai Publish</BrandName></div><h1 className="mt-2 text-3xl font-black">{t('social.invite.title')}</h1>
         {error && <p role="alert" className="mt-6 rounded-xl border border-vx-danger/50 p-4 text-sm text-vx-danger">{error}</p>}
         {!invite && !error && <p className="mt-6 text-sm text-vx-fg-muted">{t('social.invite.loading')}</p>}
         {invite && !accepted && <article className="mt-6 space-y-4 rounded-2xl border border-vx-border p-6"><div><p className="text-xs font-semibold text-vx-fg-muted">{t('social.brand')}</p><p className="text-xl font-black">{invite.brand_name}</p></div><dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="font-bold">{t('social.invite.email')}</dt><dd>{invite.email}</dd></div><div><dt className="font-bold">{t('social.role')}</dt><dd className="capitalize">{tOr(t, `social.role.${invite.role}`, invite.role)}</dd></div></dl><p className="text-xs text-vx-fg-muted">{t('social.invite.expires', { date: new Date(invite.expires_at).toLocaleString(localeTag(locale)) })}</p>{invite.status === 'pending' ? <button type="button" disabled={busy} onClick={accept} className="rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-black disabled:opacity-50">{busy ? t('social.invite.joining') : account ? t('social.invite.accept') : t('social.invite.signIn')}</button> : <p className="rounded-xl bg-vx-panel p-4 text-sm font-bold">{t('social.invite.status', { status: tOr(t, `social.status.${invite.status}`, invite.status) })}</p>}</article>}

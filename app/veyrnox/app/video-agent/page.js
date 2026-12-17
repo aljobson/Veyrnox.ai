@@ -172,7 +172,7 @@ export default function VideoAgent() {
           </div>
         )}>
           <div className="rounded-2xl border border-vx-border bg-vx-panel p-4">
-            <label htmlFor="brief" className="font-vx-mono text-xs text-vx-fg-muted">{t('app.videoAgent.brief')}</label>
+            <label htmlFor="brief" className="text-xs font-semibold text-vx-fg-muted">{t('app.videoAgent.brief')}</label>
             <PromptBox enhance autoSize id="brief" data-testid="agent-brief" rows={3} maxLength={MAX_BRIEF} value={brief} disabled={approving || generating}
               onChange={e => editDraft(setBrief, e.target.value)} placeholder={t('app.videoAgent.briefPlaceholder')} />
             <label htmlFor="narration-text" className="mt-3 block text-sm font-bold">{t('app.videoAgent.narration')}</label>

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import NetworkLogo from '../../../veyrnox/app/publish/NetworkLogo';
 import { Main } from '../../../veyrnox/_components/Main';
+import { BrandName } from '../../../veyrnox/_components/BrandName';
 
 const button = 'rounded-full border border-vx-border px-5 py-2.5 text-sm font-bold disabled:opacity-50';
 
@@ -41,7 +42,7 @@ export default function SocialReviewPage() {
     }
 
     return <Main className="mx-auto min-h-screen max-w-2xl px-4 py-12 sm:px-8">
-        <div className="mb-8"><div className="text-sm font-semibold text-vx-accent">Veyrnox.ai Publish</div><h1 className="mt-2 text-3xl font-black">{t('social.review.title')}</h1></div>
+        <div className="mb-8"><div className="text-sm font-semibold text-vx-accent"><BrandName>Veyrnox.ai Publish</BrandName></div><h1 className="mt-2 text-3xl font-black">{t('social.review.title')}</h1></div>
         {error && <p role="alert" className="rounded-xl border border-vx-danger/50 p-4 text-sm text-vx-danger">{error}</p>}
         {!review && !error && <p className="text-sm text-vx-fg-muted">{t('social.review.loading')}</p>}
         {review && <article className="space-y-5 rounded-2xl border border-vx-border p-5">
