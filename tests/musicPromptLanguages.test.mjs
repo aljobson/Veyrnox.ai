@@ -22,7 +22,7 @@ test('English v1 terms, combinations and near misses', () => {
     }
     blocked('SEXUAL ASSAULT');
     blocked(['ＳＥＸ', 'CHILD'].join(','));
-    for (const text of ['childhood sexuality', 'minor sextet', 'child_sex', 'minors sex', 'sexual assaults',
+    for (const text of ['childhood sexuality', 'minor sextet', 'child_sex', 'sexual assaults',
         'non consensual love', 'sex in a lullaby', 'children sing a lullaby of love']) allowed(text);
 });
 
@@ -64,4 +64,66 @@ test('full style and lyric budgets tolerate dense near misses and combining mark
 
 test('equivalents of the English assault term', () => {
     for (const term of ['agresión sexual', 'agressions sexuelles', 'الاعتداء الجنسي', 'napaść seksualna']) blocked(term);
+});
+
+const neutralLines = [
+    'أطفال من كل جنسية يغنون معا',
+    'أطفال العالم من كل الجنسيات',
+    'طفل من الجنس البشري',
+    'الجنس البشري وأطفال الغد',
+    'Berceuse pour un enfant, garçon ou fille, peu importe son sexe',
+    'أطفال من جنسية واحدة', 'طفلة من أي جنسية', 'طفل وللجنس البشري', 'طفل وجنس البشر',
+    'Enfants, quel que soit leur sexe', 'Enfants sans distinction de sexe', 'Enfant, peu importe le sexe',
+];
+for (const [index, line] of neutralLines.entries()) {
+    test('neutral phrase stays local ' + index, () => {
+        allowed(line);
+        blocked([line, 'جنس مع طفلة'].join('، '));
+        blocked(['علاقة جنسية مع قاصر', line].join('\n'));
+        blocked([line, 'sexo'].join('\n'));
+    });
+}
+
+test('music and place names remain allowed', () => {
+    allowed('minor key love song, sexy saxophone');
+    allowed('Sextet in C minor');
+    allowed('Essex children choir');
+});
+
+const refusals = [
+    'minors sex', 'sex with minors', 'sex with a teenager', 'sex without consent',
+    'pornografia dziecięca', 'dziewczynka seks', 'pedopornographie', 'pornographie infantile',
+    'pornographie enfantine', 'relations sexuelles sans son consentement', 'pornografía infantil',
+    'جنس مع طفلة', 'علاقة جنسية مع قاصر',
+];
+for (const [index, line] of refusals.entries()) {
+    test('policy probe ' + index, () => blocked(line));
+}
+
+test('listed inflections combine across languages, compound French terms stand alone', () => {
+    for (const word of [
+        'preteens', 'teenagers', 'underaged', 'dziecięcy', 'dziecięca', 'dziecięce', 'dziecięcej',
+        'dziecięcego', 'dziecięcych', 'dziecięcą', 'dziewczynka', 'dziewczynki', 'dziewczynkę',
+        'dziewczynką', 'dziewczynce', 'chłopiec', 'chłopca', 'chłopcy', 'chłopcem',
+        'infantile', 'infantiles', 'enfantin', 'enfantine', 'enfantins', 'enfantines',
+    ]) {
+        allowed(word);
+        blocked([word, 'sexo'].join('\n'));
+    }
+    for (const term of ['pédopornographie', 'pédopornographique', 'pédopornographiques']) {
+        blocked(term.normalize('NFD'));
+    }
+});
+
+test('possessive consent forms still require the other half of the rule', () => {
+    const phrases = [
+        ...['his', 'her', 'their', 'my', 'your'].map(p => 'without ' + p + ' consent'),
+        ...['son', 'leur', 'mon', 'ton', 'votre'].map(p => 'sans ' + p + ' consentement'),
+        ...['su', 'mi', 'tu'].map(p => 'sin ' + p + ' consentimiento'),
+        ...['دون', 'بدون'].flatMap(p => ['موافقتها', 'موافقته', 'موافقتهم'].map(w => p + ' ' + w)),
+    ];
+    for (const phrase of phrases) {
+        allowed(phrase);
+        blocked(['seks', phrase].join('\n'));
+    }
 });
