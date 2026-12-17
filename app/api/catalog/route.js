@@ -2,7 +2,7 @@ import { catalogOutput } from '../../../lib/veoLiteDuration.js';
 import { VEO_I2V_CATALOG_TTL_SECONDS } from '../../../lib/veoI2vCatalog.js';
 import { anyVeoI2vEnabled } from '../../../lib/veoI2v.js';
 import { envConfig as r2EnvConfig } from '../../../packages/adapters/r2.js';
-import { loadTemplateSwapClip, loadTemplateSwapRow } from '../../../lib/templateSwapClipGate.js';
+import { loadTemplateSwapClip, loadTemplateSwapRow, loadSwapOptionList } from '../../../lib/templateSwapClipGate.js';
 import { TEMPLATE_SWAP_ROW } from '../../../app/veyrnox/_lib/templateSwapRow.js';
 import { TEMPLATE_SWAP_CLIPS, TEMPLATE_SWAP_CLIP_MODEL } from '../../../app/veyrnox/_lib/templateSwapClips.js';
 import { loadTemplateClip } from '../../../lib/templateClipGate.js';
@@ -37,7 +37,10 @@ export async function GET(req) {
     // Same gate and cache as the row; [] while the swap switch is off.
     if (req?.url && new URL(req.url).searchParams.has('template_swaps')) {
         try {
-            const items = await loadTemplateSwapRow(TEMPLATE_SWAP_CLIPS, cfg, { r2cfg: r2EnvConfig(), strict: true });
+            // KLING-V4-DEFAULT-01 (D5): `options=1` asks for each item's option list (the website). Without it the answer is the base answer:
+            // credits stay the O1 price the app is charged, and nothing else is added. Options add no price change to the item itself.
+            const wantOptions = new URL(req.url).searchParams.get('options') === '1';
+            const items = await loadTemplateSwapRow(TEMPLATE_SWAP_CLIPS, cfg, { r2cfg: r2EnvConfig(), strict: true, options: wantOptions });
             return NextResponse.json({ items: items.map(item => ({ ...item, model: TEMPLATE_SWAP_CLIP_MODEL })) }, { headers: { 'cache-control': 'public, max-age=30, s-maxage=60' } });
         } catch {
             console.error('[api/catalog] template_swaps_unavailable');
@@ -48,7 +51,11 @@ export async function GET(req) {
     if (templateSwapId !== null) {
         const clip = await loadTemplateSwapClip(templateSwapId, cfg, { r2cfg: r2EnvConfig() });
         const headers = { 'cache-control': 'no-store' };
-        return clip ? NextResponse.json(clip.template, { headers })
+        // KLING-V4-DEFAULT-01 (D10): the option list is added only when asked with options=1 (the website). Without it the answer is the
+        // base answer, byte for byte, with the switch on or off, so an app that does not know `options` keeps submitting.
+        const wantOptions = new URL(req.url).searchParams.get('options') === '1';
+        const options = clip && wantOptions ? await loadSwapOptionList(clip, cfg) : null;
+        return clip ? NextResponse.json(options ? { ...clip.template, options } : clip.template, { headers })
             : NextResponse.json({ error: 'template_swap_not_found' }, { status: 404, headers });
     }
     // A scene lookup is public catalog data, never caller identity or source media.

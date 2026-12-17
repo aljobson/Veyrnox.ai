@@ -6,7 +6,8 @@ import * as kie from '../adapters/kie.js';
 import * as crun from '../adapters/crun.js';
 import * as higgsfield from '../adapters/higgsfield.js';
 import * as openrouter from '../adapters/openrouter.js';
-import { checkInputs, shapePayload } from '../../lib/modelCapabilities.js';
+import { capabilityFor, checkInputs, shapePayload } from '../../lib/modelCapabilities.js';
+import { promptOverLimit } from '../../lib/promptRouteLimits.js';
 import { envConfig } from '../db/supabase-client.js';
 import { envConfig as r2EnvConfig, isConfigured as r2IsConfigured } from '../adapters/r2.js';
 import { start as startAutoShort, parentRef } from '../../lib/autoShort.js';
@@ -56,9 +57,13 @@ const PROVIDERS = {
     // primary Crun route answers gateway_not_configured.
     crun: {
         key: () => (process.env.CRUN_ENABLED === 'true' && r2IsConfigured(r2EnvConfig()) ? process.env.CRUN_API_KEY : null),
-        check: (_record, modelRow, inputs) => {
+        // Most Crun builders do not measure the prompt, so the record's limit is checked here: for admission and for a hop.
+        check: (record, modelRow, inputs) => {
             const target = crun.parseEndpoint(modelRow.provider_endpoint);
-            return target ? crun.buildRequest(target, inputs) : { ok: false, error: 'provider_unsupported' };
+            if (!target) return { ok: false, error: 'provider_unsupported' };
+            const built = crun.buildRequest(target, inputs);
+            if (built.ok && promptOverLimit(record ?? capabilityFor(modelRow.provider_endpoint), inputs)) return { ok: false, error: 'inputs_invalid:prompt' };
+            return built;
         },
         submit: (job, _record, apiKey, _publicHost, _sources, options) => submitCrunAtBoundary(job, {
             apiKey,

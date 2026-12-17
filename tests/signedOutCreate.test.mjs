@@ -1,3 +1,4 @@
+import { promptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -125,7 +126,7 @@ function screenHarness(wanted = '') {
     '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values?.count === undefined ? key : `${key}:${values.count}`, locale: 'en' }) },
     '../../../lib/i18n/translate.mjs': { tOr: (_t, _key, fallback) => fallback, pluralKey: () => 'credits' },
     '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' },
-    '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30000 },
+    './PromptCount': promptCount,
     '../../../lib/firstRunHandover.js': { ...handover, deviceStorage: () => handoverStorage ?? handover.deviceStorage() },
     '../_lib/landingDraft': landing,
     '../_lib/starterModels': { CREATE_GOALS: [{ id: 'image' }, { id: 'video' }] },
@@ -311,7 +312,7 @@ test('B4: useCatalog reruns on retry input and reports loading during the new re
   const h = hookHarness();
   const { useCatalog } = h.load('app/veyrnox/_lib/useCatalog.js', {
     './tokens.js': tokens, '../../../lib/fallbackModelCapabilities.js': { fallbackCapabilitiesFor: () => null },
-    '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30000 },
+    './PromptCount': promptCount,
     '../../../lib/publicModelIds.js': { internalModelId: x => x },
   });
   const render = retry => h.render(() => useCatalog(retry));

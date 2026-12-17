@@ -7,6 +7,10 @@ import { swapErrorKey, unsettled, swapImageCounts, swapFullBody } from '../_lib/
 import { useOnlineStatus } from '../_lib/useOnlineStatus.js';
 import { swapControl } from './SwapAttemptStatus.js';
 import { TemplatePhotoExample } from './TemplatePhotoExample.js';
+import { useResolvedSwap } from './TemplateSwapBoundary.js';
+
+// KLING-V4-DEFAULT-01: the model cannot change until this job's result is known (do not reuse unsettled: it includes refund_pending).
+const CHOICE_LOCK = new Set(['processing', 'uploading', 'submitting', 'unknown', 'unresolved', 'queued', 'running']);
 export function SwapComposer({ offer }) {
   const { t } = useI18n();
   const { attempts, accountId } = useSwapDraft(offer.id);
@@ -23,6 +27,7 @@ export function SwapComposer({ offer }) {
   const ready = swapImageCounts(offer).includes(a?.files?.length) && ['ready', 'not_charged', 'refunded', 'refund_pending', 'upload_error'].includes(a.state);
   const error = a?.state === 'photo_error' ? t(swapErrorKey(a.errorCode)) : '';
   const canReplace = !busy && !attempts.some(item => unsettled(item));
+  const choice = useResolvedSwap()?.choice ?? null, choiceLocked = attempts.some(item => CHOICE_LOCK.has(item.state));
   const feedback = useRef(null), sending = ['uploading', 'submitting'].includes(a?.state), uploadError = a?.state === 'upload_error';
   // Only this tap moves the page: restored attempts and background updates never scroll.
   // A retry gets a new key inside submit, so a settled attempt's key marks what to wait past. One scroll per tap.
@@ -74,6 +79,11 @@ export function SwapComposer({ offer }) {
     {!online && <p role="status">{t('presets.swap.offline')}</p>}
     {!accountId && <p role="status">{t('presets.swap.session')} <button className={swapControl} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t('presets.swap.signin')}</button></p>}
     {!offer.name && <p role="status">{t('presets.swap.loading')}</p>}
+    {choice && <div role="group" aria-label={t('presets.swap.modelChoice')} aria-describedby={choiceLocked ? `${field}-choice-locked` : undefined} className="flex flex-wrap gap-2" data-swap-model-choice>
+      {choice.options.map(option => { const on = option.key === choice.value; return <button key={option.key} type="button" aria-pressed={on} disabled={choiceLocked}
+        onClick={() => choice.choose(option.key)} className={`${swapControl} min-h-11 ${on ? 'border-vx-accent text-vx-accent' : ''}`}>{option.name} · {t('presets.swap.price', { credits: option.credits })}</button>; })}
+    </div>}
+    {choice && choiceLocked && <p id={`${field}-choice-locked`} role="status" className="text-sm text-vx-fg-muted">{t('presets.swap.modelLocked')}</p>}
     <p className="text-vx-money">{t('presets.swap.price', { credits: offer.credits })}</p>
     <button className={`${swapControl} min-h-13 border-vx-accent bg-vx-accent text-vx-accent-ink`} disabled={!accountId || !offer.name || !ready || busy || !online}
       onClick={() => {

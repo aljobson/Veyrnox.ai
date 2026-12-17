@@ -30,6 +30,16 @@ test('readiness supports the current Create state generic source blocker', () =>
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' } }), []);
 });
 
+test('a prompt over the model limit is not ready, and the reason does not change with each character', () => {
+  const at = (extra) => createInputBlockers({ model: { kind: 'video' }, promptTooLong: true, promptLimit: 3500, ...extra });
+  assert.deepEqual(at({ preparedPromptLength: 3501, locale: 'en' }), [
+    { id: 'prompt-too-long', key: 'public.PromptCount.crossed', vars: { max: '3,500' } },
+  ]);
+  assert.deepEqual(at({ preparedPromptLength: 4000, locale: 'en' }), at({ preparedPromptLength: 3501, locale: 'en' }));
+  assert.equal(at({ locale: 'de' })[0].vars.max, '3.500');
+  assert.deepEqual(createInputBlockers({ model: { kind: 'video' }, promptTooLong: false, promptLimit: 3500 }), []);
+});
+
 test('Create explains why the priced action is waiting in the modular form', () => {
   assert.match(form, /createInputBlockers\(state\)/);
   assert.match(form, /app\.create\.readiness\.pending/);

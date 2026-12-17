@@ -14,7 +14,7 @@ import { attachAccept } from '../../../../lib/createAttach.mjs';
 import { DictateButton, EnhanceButton, appendSpoken } from '../PromptTools';
 import { SourcePickers } from '../SourcePickers';
 import { LibraryPicker } from '../LibraryPicker';
-import { GENERATION_PROMPT_MAX } from '../../../../lib/generationPromptLimits.js';
+import { PromptCount, PromptOver, promptUse } from '../PromptCount';
 import { SpeechSongNudge } from '../SpeechSongNudge';
 import { MusicSunoControls } from '../music/MusicSunoControls';
 import { capSunoText, sunoLimit } from '../music/musicSunoForm';
@@ -125,9 +125,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
   const aspects = model?.aspects || [];
   const { hasSource } = generationSourceState(model?.media, sources);
   const missingPrompt = mediaPromptIsMissing(model, prompt);
-  const promptLimit = model?.promptMax || GENERATION_PROMPT_MAX;
-  const promptLimitKey = promptLimit < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong';
-  const promptTooLong = prompt.trim().length > promptLimit;
+  const { used, max, over: promptTooLong } = promptUse(prompt, model);
   const canGenerate = catalogLive && model && !model.gated && !busy && !converting && !missingPrompt && !missingSource && !missingConsent
     && !promptTooLong && !missingVoice && !invalidAudioDuration && balance != null && cost <= balance;
   const resultReady = jobs.some((job) => job.state === 'succeeded');
@@ -153,12 +151,14 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
         <div className="px-3 pt-3">
           <label className="sr-only" htmlFor="chat-media-prompt">{t("app.editor.generation.prompt")}</label>
           <textarea id="chat-media-prompt" rows={3} value={prompt} placeholder={placeholder}
+            aria-describedby="chat-media-prompt-count" aria-invalid={promptTooLong}
             onChange={(event) => onPrompt(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (canGenerate) generate(prompt); } }}
             className="max-h-56 min-h-[4.5rem] w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent placeholder:text-vx-fg-faint" />
         </div>
         <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
-        {promptTooLong && <p role="alert" className="px-4 pb-2 text-xs text-vx-danger">{t(promptLimitKey, { count: number(prompt.trim().length), max: number(promptLimit) })}</p>}
+        <PromptCount id="chat-media-prompt-count" t={t} locale={locale} used={used} max={max} className="px-4 pb-1 text-end" />
+        <PromptOver t={t} locale={locale} used={used} max={max} className="px-4 pb-2 text-xs" />
         <div className="flex items-center gap-2 border-t border-vx-border/60 bg-vx-base/40 px-2 py-2">
           {model && (
             <label className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-vx-fg-muted hover:text-vx-fg has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-vx-accent" title={t('app.create.attach.hint')}>

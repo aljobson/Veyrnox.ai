@@ -1,3 +1,4 @@
+import { withoutPromptCount } from './helpers/promptCount.mjs';
 import { fromFallback } from '../app/veyrnox/_lib/useCatalog.js';
 import { beforeCreditReprice } from './helpers/templateCreditReprice.mjs';
 import { HF_REPLACEMENTS_TEMPLATES } from '../app/veyrnox/_lib/sourceTemplateExpansion17.js';
@@ -309,8 +310,8 @@ test('English recipe and detail markup match the reviewed baseline', async () =>
       '../_lib/useCatalog': { useCatalog: () => ({ live: false, loading: true, models: fromFallback().map(model => model.id === 'kling-3.0-i2v' ? { ...model, credits: beforeCreditReprice({ id:model.id, model:'Kling 3.0 · I2V', credits:model.credits }).credits } : model) }) },
       '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
     } });
-    assert.equal(hash(previousLabelText(f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset })))), baseline.recipe);
-    assert.equal(hash(previousLabelText(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: preset.id }) })))), baseline.detail);
+    assert.equal(hash(previousLabelText(withoutPromptCount(f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }))))), baseline.recipe);
+    assert.equal(hash(previousLabelText(withoutPromptCount(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: preset.id }) }))))), baseline.detail);
   } finally { if (old === undefined) delete process.env.LOCALES_ENABLED; else process.env.LOCALES_ENABLED = old; }
 });
 

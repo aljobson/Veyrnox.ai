@@ -68,7 +68,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   // Live catalog (tokens.js fallback) so newly added models show their name.
   const model = models.find((m) => m.id === row.model_id);
   // A retired model is in no catalog: the account list sends its name.
-  const modelName = model?.name || row.model_name;
+  // A Kling 4.0 swap job carries the server's name for the row it ran on; its public model id is the O1 one.
+  const modelName = row.swap_model_name || model?.name || row.model_name;
   // The full editor takes a finished video or audio result straight from the Library, where the editor is switched on.
   const editHref = libraryEditorHref(row, modelName);
   const shelfPurpose = row.model_id === 'elevenlabs-dialogue'

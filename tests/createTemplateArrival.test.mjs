@@ -274,7 +274,7 @@ test('Create still refuses missing required sources and prompts over 30,000', as
     prompt(await h.settle()).props.onChange({ target: { value: 'x'.repeat(30001) } });
     const tree = await h.settle();
     assert.equal(generate(tree).props.disabled, true);
-    assert.match(why(tree), /promptTooLong|productPromptTooLong/, 'the single status line explains the over-long prompt');
+    assert.match(why(tree), /PromptCount\.over/, 'the single status line explains the over-long prompt');
     await generate(tree).props.onClick();
     assert.equal(h.requests.length, 0);
   } finally { h.close(); }

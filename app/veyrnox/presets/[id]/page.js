@@ -93,7 +93,7 @@ export default async function TemplatePage({ params }) {
             title below it. From lg the preview is the left column again and
             spans both rows; the first row hugs the heading (auto) so a tall
             clip cannot open a gap above the recipe. */}
-        <TemplateSwapBoundary id={template.id}><div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] lg:gap-y-0">
+        <TemplateSwapBoundary key={template.id} id={template.id}><div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] lg:gap-y-0">
           <div className="lg:col-start-2 lg:row-start-1">
             <p className="text-sm font-semibold text-vx-fg-muted">
               {tOr(t, `presets.cat.${template.category}`, template.category)}{template.isNew ? t("presets.detail.new") : ''}
@@ -122,7 +122,7 @@ export default async function TemplatePage({ params }) {
               </div>
             ) : <div className="min-h-[280px] rounded-2xl lg:min-h-[480px]" style={{ background: template.bg }} aria-hidden />}
           </div>
-          <div className="lg:col-start-2 lg:row-start-2">
+          <div className="min-w-0 lg:col-start-2 lg:row-start-2">
             <TemplateRecipe key={template.id} preset={recipe} offeredDurations={templateOfferedDurations(MODELS.find(model => model.id === modelId))} generatedPreview={clip?.generatedOnVeyrnox} />
             {clip && TemplateRecreate && <TemplateSwapLegacy><TemplateRecreate preset={{ id: template.id, name: template.name, prompt: template.prompt }} /></TemplateSwapLegacy>}
           </div>

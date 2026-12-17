@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 
-export function PromptBox({ value, onChange, footer, count, max, replacement, children, ...props }) {
+export function PromptBox({ value, onChange, footer, counter, replacement, children, ...props }) {
   const textarea = useRef(null);
   useEffect(() => {
     const field = textarea.current;
@@ -15,7 +15,7 @@ export function PromptBox({ value, onChange, footer, count, max, replacement, ch
     {children}
     <div className="flex items-center gap-1 border-t border-vx-border px-2 py-1">
       {footer}
-      <span className="ms-auto shrink-0 pe-2 font-vx-mono text-[11px] text-vx-fg-muted">{count}/{max}</span>
+      <div className="ms-auto shrink-0 pe-2">{counter}</div>
     </div>
   </div>;
 }

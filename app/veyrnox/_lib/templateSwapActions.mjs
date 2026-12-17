@@ -1,4 +1,4 @@
-import { swapRequest, reduceAttempt, lookupJobByKey, unsettled, swapImageCounts } from './templateSwapClient.mjs';
+import { swapRequest, reduceAttempt, lookupJobByKey, unsettled, swapImageCounts, OFFER_REFRESH_CODES } from './templateSwapClient.mjs';
 import { createBatch, sendInOrder } from './imageBatch.js';
 const abortError = () => Object.assign(new Error('Cancelled'), { name: 'AbortError' });
 const checkAbort = signal => { if (signal?.aborted) throw abortError(); };
@@ -79,13 +79,15 @@ export function createSwapActions(store, { makeKey, processPhoto, upload, gatewa
     if (!a || !offer || !swapImageCounts(offer).includes(a.files?.length) || !['ready', 'not_charged', 'refund_pending', 'refunded', 'upload_error'].includes(a.state)) return;
     // A rejection starts a new attempt, but only the retained processed bytes are
     // uploaded again. Older job handles remain independently reconcilable.
-    if (a.body) {
+    // KLING-V4-DEFAULT-01 (O1 choice): a different model than the attempt's last one is a new attempt with a new key.
+    const choiceChanged = a.option !== undefined && offer.swapOption !== undefined && a.option !== offer.swapOption;
+    if (a.body || choiceChanged) {
       const files = a.files;
-      a = { accountId: a.accountId, templateId, key: makeKey(), state: 'ready', files, urls: files.map(objectURL) };
+      a = { accountId: a.accountId, templateId, key: makeKey(), state: 'ready', files, urls: files.map(objectURL), option: offer.swapOption };
       store.put(a);
     }
     const op = start(a, 'submit'); if (!op) return;
-    store.update(op.ticket, { state: 'uploading', errorCode: undefined });
+    store.update(op.ticket, { state: 'uploading', errorCode: undefined, option: offer.swapOption });
     try {
       const references = [];
       for (const file of a.files) {
@@ -113,7 +115,7 @@ export function createSwapActions(store, { makeKey, processPhoto, upload, gatewa
     } catch (error) {
       if (!op.valid()) return;
       const record = current(templateId, a.key);
-      if (error.code === 'price_changed') refreshOffer(templateId);
+      if (OFFER_REFRESH_CODES.has(error.code)) refreshOffer(templateId);
       store.update(op.ticket, record.body ? reduceAttempt(record, { error }) : { state: 'upload_error', errorCode: error.code || error.message });
     } finally { op.finish(); }
   }

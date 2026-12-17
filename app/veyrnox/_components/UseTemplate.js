@@ -7,7 +7,8 @@ import { rich } from '../../../lib/i18n/rich';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PromptOver, promptUse } from './PromptCount';
 import { writeTemplateChatDraft } from '../_lib/chatTemplateDraft';
 import { useCatalog } from '../_lib/useCatalog';
 import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
@@ -38,14 +39,19 @@ export function UseTemplate(props) {
   if (props.templateSwap || shared?.offer) return <SwapComposer offer={props.templateSwap || shared.offer} />;
   if (shared?.loading) return <div aria-busy="true" className="min-h-48" />;
   if (shared) return <LegacyUseTemplate {...props} />;
-  return <TemplateSwapBoundary id={props.preset.id}><StandaloneUseTemplate {...props} /></TemplateSwapBoundary>;
+  return <TemplateSwapBoundary key={props.preset.id} id={props.preset.id}><StandaloneUseTemplate {...props} /></TemplateSwapBoundary>;
 }
 function StandaloneUseTemplate(props) {
   const shared = useResolvedSwap();
   return <><SwapAttemptStatus templateId={props.preset.id} />{shared?.loading ? <div aria-busy="true" className="min-h-48" /> : shared?.offer ? <><TemplateSwapSummary /><SwapComposer offer={shared.offer} /></> : <LegacyUseTemplate {...props} />}</>;
 }
-export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBlocked: sourceGenerationBlocked = false, templateClip = null }) {
-  const { t } = useI18n();
+// The count sits beside the prompt, above the model picker: tell it the chosen model's limit. A child, so it adds no hook here.
+function ReportPromptMax({ max, onChange }) {
+  useEffect(() => onChange(max), [max, onChange]);
+  return null;
+}
+export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBlocked: sourceGenerationBlocked = false, templateClip = null, onPromptMax }) {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { models, live } = useCatalog();
   const imagePhotoRequired = imageTemplateNeedsPhoto(preset);
@@ -93,6 +99,8 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
   const photoBusy = singlePhotoBusy || Object.values(slotBusy).some(Boolean);
   const auditedTemplateId = model && contract ? fidelityTemplateId(contract, templateBoundPrompt(contract, prompt, model.id, boundCount || 1), model.id, templateInputs(preset, model, { prompt, aspect, durationSeconds, aspectOptions })) : undefined;
   const promptBlocked = !templateClip && (!prompt.trim() || prompt.length > TEMPLATE_PROMPT_MAX);
+  // Over this model's own limit the page cannot generate, but Create still opens with every word so they can be shortened there.
+  const { used, max } = promptUse(prompt, model);
   const photosUnavailable = contract?.class === 'bound' && (!live || templatePhotosUnavailable(contract, model?.media));
   const generationBlocked = photosUnavailable || sourceGenerationBlocked || (live && fidelityBlocked(contract, prompt));
   const generationDisabled = (imagePhotoRequired && !photo) || generationBlocked || promptBlocked || !model || photoBusy || !boundReady;
@@ -197,9 +205,11 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
         {aspectOptions.length > 0 && <div><dt className="text-vx-fg-muted">{t("presets.use.aspect")}</dt><dd><select aria-label={t("presets.use.aspect")} value={aspect} onChange={(event) => setPickedAspect(event.target.value)} className="mt-1 min-h-11 max-w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{aspectOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></dd></div>}
         {isVideo && <div className="col-span-2 min-w-0"><dt className="text-vx-fg-muted">{t("presets.use.clip")}</dt><dd><select aria-label={t("presets.use.clipLength")} value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{durationOptions.map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.lengthCost', { length: t('presets.use.seconds', { count: seconds }), credits: costFor(seconds) })}</option>)}</select></dd></div>}
       </dl>
+      {onPromptMax && <ReportPromptMax max={max} onChange={onPromptMax} />}
+      {!templateClip && <PromptOver t={t} locale={locale} used={used} max={max} className="mt-3 text-[13px] font-bold" />}
       {boundCount > 0 && !photosUnavailable && <TemplatePhotoSlots key={preset.id} count={boundCount} exampleKind={templatePhotoExampleKind(preset)} files={photos} onChange={(index, file) => setPhotos(previous => Array.from({ length: boundCount }, (_, i) => i === index ? file : previous[i] || null))} onBusy={(index, busy) => setSlotBusy(previous => ({ ...previous, [index]: busy }))} />}
       {takesPhoto && !boundCount && (
-        <fieldset className="mt-5 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
+        <fieldset className="mt-5 min-w-0 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
           <legend className="px-1 text-sm font-bold">{optionalReference ? t('label.Optional reference') : t('presets.use.photoTitle')}</legend>
           <p className="mt-1 text-[13px] leading-5 text-vx-fg-muted">{t('presets.use.photoPrivacy')}</p>
           {templateClip && <p role="note" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}

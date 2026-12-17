@@ -1,3 +1,4 @@
+import { withoutPromptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,7 +28,7 @@ test('English rendered text stays on the approved baseline outside intentional O
   const baseline = JSON.parse(readFileSync('tests/fixtures/app-round2-english-main.json', 'utf8'));
   const messages = await appMessagesFor('en');
   for (const [index, scenario] of scenarios.entries()) {
-    const text = visibleText(renderScenario(scenario, 'en', messages));
+    const text = visibleText(withoutPromptCount(renderScenario(scenario, 'en', messages)));
     if (scenario.area === 'oddlings') {
       assert.match(text, /Start fresh/);
       assert.match(text, /Image to transform · optional/);
@@ -39,7 +40,8 @@ test('English rendered text stays on the approved baseline outside intentional O
       'Add a video, sound or title to start. Up to 60 seconds, 10 video clips and 10 sounds.',
       messages['app.editor.simple.empty'] + messages['app.editor.simple.addMedia'],
     ) : baseline[index].text;
-    assert.equal(text, expected.replace('Want prompt feedback? Studio skills cost 2 Credits a reply:', 'Review the price before each reply. Generation is charged separately. Get help with'), `${scenario.area}/${scenario.name}`);
+    // The count moved to its own line and is taken out of the new text above.
+    assert.equal(text, expected.replace('0/30000', '').replace('Want prompt feedback? Studio skills cost 2 Credits a reply:', 'Review the price before each reply. Generation is charged separately. Get help with'), `${scenario.area}/${scenario.name}`);
   }
 });
 

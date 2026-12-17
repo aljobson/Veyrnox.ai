@@ -39,6 +39,7 @@ import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlace
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
 import { useTemplatePromptDisplay } from '../../_lib/templatePromptDisplay';
 import { GENERATION_PROMPT_MAX } from '../../../../lib/generationPromptLimits.js';
+import { promptOverText } from '../../_components/PromptCount';
 import { useFirstRunCreate } from '../../_lib/useFirstRunCreate';
 import { imageCount, allocationSnapshot } from '../../_lib/imageBatch';
 import { freeLeftFor } from '../../_lib/freeAllowance';
@@ -216,7 +217,7 @@ export function useCreateState() {
   const linkedTemplateModel = linkedTemplate ? models.find((item) => item.id === templateModelId(linkedTemplate)) : null;
   const modelSwapIssue = (candidate) => templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });
   const modelSwapIssueText = (issue) => issue?.code === 'prompt-too-long'
-    ? t('public.TemplateRecipe.promptTooLong', { count: issue.count, max: issue.max })
+    ? promptOverText(t, locale, issue.count, issue.max)
     : issue?.code === 'audio-purpose'
       ? t('app.create.templateAudioModelSwitch')
       : issue?.code === 'template-model' ? t('app.create.templateModelSwitch') : '';
@@ -292,7 +293,6 @@ export function useCreateState() {
   // Camera text suits pictures and clips; audio and speech would read it aloud.
   const isShort = !!model?.takesTopic;
   const promptLimit = isShort ? 200 : model?.promptMax || GENERATION_PROMPT_MAX;
-  const promptLimitKey = isShort ? 'public.TemplateRecipe.topicTooLong' : promptLimit < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong';
   const resultAspect = jobs[0]?.aspect_ratio || (hasJobs ? '16:9' : isShort ? '9:16' : aspect);
   const takesCamera = !isShort && (model?.kind === 'image' || model?.kind === 'video');
   const preparedPromptLength = isShort ? prompt.trim().length : finalPrompt().length;
@@ -482,7 +482,7 @@ export function useCreateState() {
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,
     promptTooLong, missingVoice, balance, payable, missingSource, missingConsent, activeBatch, unsupportedSource, sourceRefused, n, cost,
-    creditLabel, generationCostLabel, freeLeft, online, promptLimitKey, error, swapPromptKept, imagePhotoUnavailable,
+    creditLabel, generationCostLabel, freeLeft, online, error, swapPromptKept, imagePhotoUnavailable,
     imagePhotoRequired, hintText, swap, setSwap, catalogLoading, openingTemplate
   };
 }
