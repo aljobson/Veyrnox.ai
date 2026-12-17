@@ -30,6 +30,7 @@ const allowed: Record<string, { call: string; reason: string }[]> = {
     'app/preview.tsx': [{ call: 'openURL(part.href)', reason: 'Signed-out Cinema licence links are parsed as credential-free HTTPS and open only after an explicit user press.' }],
     'components/beats/BeatRecordPanel.tsx': [{ call: 'openSettings()', reason: 'Opens this app\'s own page in the phone settings so a denied microphone permission can be changed; it is not a web page.' }],
     'components/cinema/creator/UploadPanel.tsx': [{ call: 'openURL(SUPPORT_MAIL_URL)', reason: 'Creator support uses the existing mailto support constant.' }],
+    'components/credits/UnconfirmedPackNotice.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}`)', reason: 'Contact support in the mail app about a purchase that could not be confirmed; the scheme is fixed and the address is the constant support address.' }],
     'components/editor/FullEditorScreen.tsx': [{ call: 'openSettings()', reason: 'Opens this app\'s own settings page when Photos or microphone access is denied; it never opens a web page.' }],
     'components/account/MfaCard.tsx': [{ call: 'openURL(pending.uri)', reason: 'The existing isTotpUri gate allows only otpauth TOTP enrollment.' }],
     'components/templates/SwapAttemptStatus.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}`)', reason: 'Contact support in the mail app about an unresolved swap run; the scheme is fixed.' }],

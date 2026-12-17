@@ -9,6 +9,8 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
+import { chooseOnCadence, paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
+import { acceptOffer } from '../../billing/acceptedOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import {
     webParityPacks,
@@ -19,18 +21,21 @@ import { t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { VeyCardPeek } from '../../components/VeyCardPeek';
 import { ReceiptSlip } from '../../components/ReceiptSlip';
+import { englishRun } from '../../components/paywall/OfferSummary';
 import { BalanceCard } from '../../components/credits/BalanceCard';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
 import { PlanCards, initialCadence, type Cadence } from '../../components/credits/PlanCards';
 import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
 import { PurchaseState } from '../../components/credits/PurchaseState';
 import { PurchaseOutcomeState } from '../../components/credits/PurchaseOutcomeState';
+import { ChargedPackNotice } from '../../components/credits/ChargedPackNotice';
+import { UnconfirmedPackNotice } from '../../components/credits/UnconfirmedPackNotice';
 import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { CurrentPlanCard } from '../../components/credits/CurrentPlanCard';
 import { useBalanceDetails } from '../../lib/useBalance';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { publishBalance } from '../../lib/balanceEvents';
-import { bestPackId, packSavingPercent, typicalCosts } from '../../lib/creditOffers';
+import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
 import { ApiError } from '../../lib/api';
 import { cancelSubscription, creditsRemoved, readSubscription, subscriptionErrorKey, visibleSubscription, type CancelMode, type CreditSubscription } from '../../lib/creditSubscription';
@@ -59,6 +64,7 @@ export default function Credits() {
     const [chosenId, setChosenId] = useState<string | null>(null);
     const [chosenPlanId, setChosenPlanId] = useState<string | null>(null);
     const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
+    const [checkingCharged, setCheckingCharged] = useState(false);
     const balance = useBalanceDetails();
     const [owner, setOwner] = useState(getCacheUser());
     const [subscription, setSubscription] = useState<CreditSubscription | null>(null);
@@ -118,21 +124,35 @@ export default function Credits() {
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
-    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages, packCatalog)), [packPackages, packCatalog]);
-    const plans = useMemo(
-        () => toDisplayPackages(planPackages).filter((plan) => plan.generationPlan !== null && plan.interval !== null),
-        [planPackages],
-    );
-    const cadence = cadenceChoice ?? initialCadence(plans);
-    const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
-        ?? (cadenceChoice === null ? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence) ?? plans.find(plan => plan.interval === cadence) : null)
-        ?? null;
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
+    // The shared paid-only rule: a pack or plan is shown only as an immediate, full-price charge, and a plan only with
+    // the server's own no-trial grant for that billing period.
+    const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
+        && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
+    // A store charge is still being checked: its card reads "On its way". A RevenueCat-only charge cannot be checked from the
+    // app, so its card says it cannot be bought now. Both offer no buy control; a product with a store charge reads as on its way.
+    const onItsWayIds = useMemo(() => new Set(billing.chargedPacks.filter(pack => pack.transactionKind === 'store').map(pack => pack.productId)), [billing.chargedPacks]);
+    const unconfirmedIds = useMemo(() => new Set(billing.chargedPacks.filter(pack => pack.transactionKind !== 'store').map(pack => pack.productId)), [billing.chargedPacks]);
+    const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
+    const cadence = cadenceChoice ?? initialCadence(plans);
+    // The card and the button always agree: the chosen tier in this cadence, else Starter, else the cadence's first plan.
+    // While plans exist the button never falls back to its grey, unnamed label.
+    const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
+        ?? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence)
+        ?? plans.find(plan => plan.interval === cadence)
+        ?? null;
+    // The plan button names the chosen plan, price and period, the same words the gate's button uses.
+    const planButtonLabel = chosenPlan
+        ? t(chosenPlan.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosenPlan.generationPlan), price: chosenPlan.priceString })
+        : t('credits.subscriptions.continue');
     const catalogCredits = new Map(catalog.map((plan) => [plan.id, plan.credits]));
-    const storeUnavailable = billing.status === 'off' || billing.status === 'unavailable'
-        || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
+    // The store as a whole is unavailable only when it offers nothing at all. While the server catalogs load or fail, each
+    // section shows its own loading state or notice with a Retry, so nothing flickers to "unavailable" on open.
+    const storeEmpty = billing.status === 'ready' && planPackages.length === 0 && paidPackPackages.length === 0;
+    const storeUnavailable = billing.status === 'off' || billing.status === 'unavailable' || storeEmpty;
     const storeBusy = billing.status === 'loading' || storeUnavailable;
-    const canRetryStore = billing.status === 'unavailable' || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
+    const canRetryStore = billing.status === 'unavailable' || storeEmpty;
 
     async function runPurchase(request: Parameters<typeof purchase.start>[0]) {
         if (busyId) return;
@@ -146,22 +166,36 @@ export default function Credits() {
         }
     }
     async function buyPack(id: string) {
-        const pkg = packPackages.find(item => item.identifier === id);
+        const pkg = paidPackPackages.find(item => item.identifier === id);
         const expectedCredits = packs.find(item => item.id === id)?.credits;
-        if (!pkg || !expectedCredits || busyId) return;
+        // Re-checked at the handoff: the offer bought is the one shown, still a full-price charge.
+        const accepted = pkg && expectedCredits ? acceptOffer(pkg, 'pack', expectedCredits) : null;
+        if (!pkg || !expectedCredits || !accepted || busyId) return;
         setChosenId(id);
-        await runPurchase({ kind: 'pack', pkg, expectedCredits });
+        await runPurchase({ kind: 'pack', pkg, expectedCredits, accepted });
     }
     async function buyPlan() {
         const pkg = planPackages.find(item => item.identifier === chosenPlan?.id);
-        if (pkg) await runPurchase({ kind: 'plan', pkg });
+        if (!pkg || !chosenPlan || pkg.product.identifier !== chosenPlan.productId) return;
+        // The card shown is the offer accepted: same product, price, store option and server grant.
+        const accepted = acceptOffer(pkg, 'generation', chosenPlan.grant);
+        if (!accepted || accepted.fingerprint !== chosenPlan.fingerprint) return;
+        await runPurchase({ kind: 'plan', pkg, accepted });
     }
     async function restore() { await runPurchase({ kind: 'restore' }); }
 
     function retryStore() {
         setOutcome(null);
-        retryPackCatalog(); billing.retryOfferings();
+        retryPackCatalog(); retryCatalog(); billing.retryOfferings();
         void billing.refreshSales();
+    }
+
+    // Asks the server about each charged pack now; a pack leaves the notice only once its credits are confirmed.
+    async function checkCharged() {
+        if (checkingCharged) return;
+        setCheckingCharged(true);
+        try { await billing.checkChargedPacks(); }
+        finally { setCheckingCharged(false); }
     }
 
     async function retryGenerationAccess() {
@@ -192,6 +226,9 @@ export default function Credits() {
             <BalanceCard details={balance.details} failed={balance.failed}>
                 <Link href="/history" asChild><Button variant="tertiary" label={t('credits.history')} /></Link>
             </BalanceCard>
+            {/* Each charged pack gets the message its kind allows: only a store charge can be checked. */}
+            {billing.chargedPacks.some(pack => pack.transactionKind === 'store') ? <ChargedPackNotice busy={checkingCharged} onCheck={() => void checkCharged()} /> : null}
+            {billing.chargedPacks.some(pack => pack.transactionKind !== 'store') ? <UnconfirmedPackNotice /> : null}
             {!billing.canPurchase && billing.status !== 'loading' && !storeUnavailable ? <Text variant="body" tone="secondary" style={styles.notice}>{t('credits.notOpen')}</Text> : null}
             {billing.status === 'loading' ? <PurchaseState kind="loading" text={t('common.loading')} /> : storeUnavailable ? (
                 <PurchaseState kind="unavailable" text={billing.status === 'off' ? t('billing.paywall.unavailableBuild')
@@ -214,18 +251,21 @@ export default function Credits() {
                         <Button variant="secondary" accessibilityRole="button" disabled={busyId !== null} onPress={() => void retryGenerationAccess()} label={t('credits.subscriptions.retryAccess')} />
                     </View>
                 ) : null}
-                {billing.generationActive || storeBusy ? null : plans.length === 0 ? (
+                {billing.generationActive || storeBusy ? null : plans.length === 0 && catalogStatus !== 'ready' && planPackages.length > 0 ? (
+                    // Paid plans need the server catalog's grant and its "no trial"; while it loads or fails, say so.
+                    <View style={styles.list}><PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} /></View>
+                ) : plans.length === 0 ? (
                     <PurchaseState kind="unavailable" text={t('credits.subscriptions.unavailable')} />
                 ) : (
                     <View style={styles.list}>
                         <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
                         <PlanCards plans={plans} packs={packs} credits={catalogCredits} cadence={cadence} chosenId={chosenPlan?.id}
-                            onCadence={next => { setCadence(next); setChosenPlanId(null); setOutcome(null); }}
+                            onCadence={next => { setChosenPlanId(chooseOnCadence(plans, chosenPlan?.id ?? null, next)); setCadence(next); setOutcome(null); }}
                             onChoose={id => { setChosenPlanId(id); setOutcome(null); }} />
                     </View>
                 )}
-                {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)}</Text> : null}
-                {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} label={t('credits.subscriptions.continue')} loading={busyId === chosenPlan?.id} /> : null}
+                {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{englishRun(renewalTerms(chosenPlan.interval, chosenPlan.priceString, store))}</Text> : null}
+                {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} textStyle={styles.centred} label={planButtonLabel} loading={busyId === chosenPlan?.id} /> : null}
             </View>
 
             <View style={styles.section}>
@@ -234,7 +274,8 @@ export default function Credits() {
                     <PurchaseState kind="unavailable" text={t('credits.unavailable')}><Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryPackCatalog} /></PurchaseState>
                 ) : <View style={styles.packList}>{packs.map(item => (
                     <PackCard key={item.id} pack={item} best={bestPackId(packs) === item.id} saving={packSavingPercent(item, packs)} costs={costs}
-                        busy={busyId === item.id} chosen={chosenId === item.id} disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>
+                        busy={busyId === item.id} chosen={chosenId === item.id} onItsWay={onItsWayIds.has(item.productId)} unconfirmed={unconfirmedIds.has(item.productId)}
+                        disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>
                         {chosenId === item.id ? <VeyCardPeek /> : null}
                     </PackCard>
                 ))}</View>}
@@ -271,6 +312,8 @@ export default function Credits() {
 
 const sheets = themedStyles((p) => ({
     accentInk: { color: p.accent },
+    // A plan label that wraps at the largest text size stays centred in English too (the shared button centres only other locales).
+    centred: { textAlign: 'center' },
 
     screen: { flex: 1, backgroundColor: p.bg },
     content: { width: '100%', maxWidth: 960, alignSelf: 'center', padding: ds.space.lg, paddingBottom: ds.space.huge, gap: ds.space.lg },

@@ -2,6 +2,9 @@ import { Text as StatusText } from './ui/Text';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBilling } from '../billing/BillingProvider';
+import { runExclusiveRestore } from '../billing/storePurchaseStore';
+import { paidPublishPackages } from '../billing/paidOffer';
+import { acceptOffer } from '../billing/acceptedOffer';
 import { touchTarget } from '../lib/a11y';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { t } from '../lib/i18n';
@@ -21,24 +24,31 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
 
-    const plans = toDisplayPackages(offerings?.all.publish?.availablePackages ?? []).filter((p) => p.interval !== null);
+    // Only a known Publish plan sold at its full price straight away is offered (the shared paid-only rule).
+    const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
+    const plans = toDisplayPackages(paidPackages).filter((p) => p.interval !== null);
     const chosen = plans.find((p) => p.id === (selected ?? (plans.find((x) => x.interval === 'year') ?? plans[0])?.id)) ?? null;
     const canBuy = status === 'ready' && plans.length > 0;
 
     useAnnouncement(t(`unlock.${feature}.body`), { onMount: true });
 
     async function subscribe() {
-        const pkg = offerings?.all.publish?.availablePackages.find((p) => p.identifier === chosen?.id);
+        const pkg = paidPackages.find((p) => p.identifier === chosen?.id);
         if (!pkg || busy) return;
         setBusy(true);
         setMessage(null);
         try {
-            if ((await purchase(pkg)) === 'purchased') {
+            const accepted = acceptOffer(pkg, 'publish', null);
+            if (!accepted) throw new Error('offer_unavailable');
+            const result = await purchase(pkg, undefined, accepted);
+            if (result === 'purchased') {
                 setMessage(t('unlock.purchased'));
                 onUnlocked();
+            } else if (result === 'pending') {
+                setMessage(t('paywallOffer.pending'));
             }
-        } catch {
-            setMessage(t('unlock.failed'));
+        } catch (error) {
+            setMessage(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'unlock.failed'));
         } finally {
             setBusy(false);
         }
@@ -48,9 +58,16 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
         if (busy) return;
         setBusy(true);
         try {
-            await restore();
-            setMessage(t('unlock.restored'));
-            onUnlocked();
+            // Shares the purchase lock and unlocks only when this account's own entitlement proves it.
+            // Only a Publish entitlement counts here: a restore that found only Generation is not "Restored".
+            const verdict = await runExclusiveRestore(lease => restore(lease, 'publish'));
+            if (verdict === 'stale') return; // The account changed while it ran: this card no longer speaks for it.
+            if (verdict === 'restored') {
+                setMessage(t('unlock.restored'));
+                onUnlocked();
+            } else {
+                setMessage(t(verdict === 'none' ? 'paywallOffer.none' : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));
+            }
         } catch {
             setMessage(t('unlock.restoreFailed'));
         } finally {
@@ -63,7 +80,7 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
             <Text style={styles.title} accessibilityRole="header">{t(`unlock.${feature}.title`)}</Text>
             <Text style={styles.body}>{t(`unlock.${feature}.body`)}</Text>
             {status === 'loading' ? (
-                <ActivityIndicator color={colors.accent} />
+                <ActivityIndicator color={colors.accent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             ) : publishActive ? (
                 <Text style={styles.body}>{t('unlock.active')}</Text>
             ) : !canBuy ? (

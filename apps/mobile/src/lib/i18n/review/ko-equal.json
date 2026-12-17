@@ -148,5 +148,6 @@
   "whenPicker.yYYYMMDD": "Standard notation, unit, format example or style abbreviation.",
   "beatMix.dock.ai": "AI is the standard compact label in Korean and English.",
   "musicLicensed.meta": "Placeholder-only label, identical in every language.",
-  "music.about.bpm": "Standard tempo unit, unchanged: BPM."
+  "music.about.bpm": "Standard tempo unit, unchanged: BPM.",
+  "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales."
 }

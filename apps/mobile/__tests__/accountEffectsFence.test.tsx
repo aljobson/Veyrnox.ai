@@ -71,6 +71,7 @@ import { syncPendingAccountLanguage } from '../src/lib/languageStore';
 import { forgetMfaCleared } from '../src/lib/mfaCheck';
 import AppLayout from '../src/app/(app)/_layout';
 import { captureEvent as billingEvent } from '../src/lib/analytics/events';
+import { acceptOffer } from '../src/billing/acceptedOffer';
 
 declare const require: (id: string) => any;
 process.env.EXPO_PUBLIC_STORE_BILLING_ENABLED = 'true'; process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY = 'test';
@@ -121,6 +122,8 @@ beforeEach(() => {
         if (url.includes('/store-purchases/customer')) return response(200, { rc_customer_id: a ? 'rc-A' : 'rc-B', sales_open: true });
         if (url.includes('/subscriptions')) return response(200, { subscription: a ? { status: 'active' } : null });
         if (url.includes('/social/plan')) return response(200, { entitlement: { tier: a ? 'publish' : 'free' } });
+        if (url.includes('/api/credit-packs')) return response(200, { packs: [{ store_product_id: 'ai.veyrnox.credits.100', credits: 100 }] });
+        if (url.includes('/api/v1/balance')) return response(200, { balance: 0, free_credits: 0, free_expires_at: null });
         return response(200, { notify_jobs: true, factors: [] });
     });
 });
@@ -162,11 +165,12 @@ test('an event while unbound writes nothing', async () => {
 test.each(['purchase', 'restore'] as const)('%s finishing after switch writes no A state or finished analytics', async action => {
     await bill(); const gate = deferred<any>();
     if (action === 'purchase') jest.mocked(Purchases.purchasePackage).mockReturnValueOnce(gate.promise); else jest.mocked(Purchases.restorePurchases).mockReturnValueOnce(gate.promise);
-    let done!: Promise<any>; await act(async () => { done = action === 'purchase' ? billing.purchase({ product: { identifier: 'pack' } } as any) : billing.restore(); });
+    let done!: Promise<any>; await act(async () => { done = action === 'purchase' ? (() => { const pkg = { identifier: 'pack', product: { identifier: 'ai.veyrnox.credits.100', price: 9.99, priceString: '$9.99', currencyCode: 'USD', introPrice: null } } as any; return billing.purchase(pkg, undefined, acceptOffer(pkg, 'pack', 100)!); })() : billing.restore(); });
     await switchToB(); jest.mocked(billingEvent).mockClear();
-    await act(async () => { gate.resolve(action === 'purchase' ? { customerInfo: info(true) } : info(true)); await done; });
+    await act(async () => { gate.resolve(action === 'purchase' ? { customerInfo: info(true), transaction: { productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-1' } } : info(true)); await done; });
     expect(billing.activeProductIds).toEqual([]); expect(billing.publishActive).toBe(false); expect(billingEvent).not.toHaveBeenCalled();
-    if (action === 'purchase') expect(await done).toBe('purchased');
+    // Even a matching store transaction cannot confirm a purchase for the account that is no longer signed in.
+    if (action === 'purchase') expect(await done).toBe('pending');
 });
 test('B failed customer lookup leaves no A store entitlement', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {}); jest.mocked(Purchases.logIn).mockResolvedValueOnce({ customerInfo: info(true) } as any);

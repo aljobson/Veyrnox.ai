@@ -78,6 +78,10 @@ export const isRecommendedPlan = (plan: Pick<DisplayPackage, 'generationPlan'>):
 export interface GenerationCatalogPlan {
     readonly id: string;
     readonly credits: number;
+    /** The server's billing period for this plan; null when the row does not state a known one. */
+    readonly interval: Interval | null;
+    /** The server's trial length in days (top-level `trial_days`); null unless it is a whole, non-negative number. */
+    readonly trialDays: number | null;
 }
 
 const PUBLISH_RE = /^ai\.veyrnox\.publish\.(weekly|monthly|annual)(?::(weekly|monthly|annual))?$/;
@@ -133,12 +137,18 @@ export function webParityPacks(packs: readonly DisplayPackage[]): DisplayPackage
 
 export function parseGenerationCatalog(value: unknown): GenerationCatalogPlan[] {
     if (!value || typeof value !== 'object' || !Array.isArray((value as { plans?: unknown }).plans)) return [];
+    // Paid-only (0659): the trial length is kept as the server's own number, so a missing or non-numeric value is
+    // never read as "no trial".
+    const rawTrial = (value as { trial_days?: unknown }).trial_days;
+    const trialDays = typeof rawTrial === 'number' && Number.isSafeInteger(rawTrial) && rawTrial >= 0 ? rawTrial : null;
     return (value as { plans: unknown[] }).plans.flatMap((plan) => {
         if (!plan || typeof plan !== 'object') return [];
         const id = (plan as { id?: unknown }).id;
         const credits = (plan as { credits?: unknown }).credits;
+        const rawInterval = (plan as { billing_interval?: unknown }).billing_interval;
+        const interval: Interval | null = rawInterval === 'week' || rawInterval === 'month' || rawInterval === 'year' ? rawInterval : null;
         return typeof id === 'string' && Number.isInteger(credits) && (credits as number) > 0
-            ? [{ id, credits: credits as number }]
+            ? [{ id, credits: credits as number, interval, trialDays }]
             : [];
     });
 }
