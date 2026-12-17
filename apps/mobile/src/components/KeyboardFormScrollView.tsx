@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, type ComponentRef, type Ref } from 'react';
+import { useContext, useCallback, useEffect, useImperativeHandle, useRef, type ComponentRef, type Ref } from 'react';
 import { Keyboard, ScrollView, TextInput, type ScrollViewProps } from 'react-native';
-import { KeyboardFocusContext } from './KeyboardFocusContext';
+import { keyboardTarget, SheetFocusContext, KeyboardFocusContext } from './KeyboardFocusContext';
 
 // The shared KeyboardScreen resizes for the real header. Scroll the actual focused
 // native input as well: resizing alone does not reveal a field far down a form. A drag closes the keyboard: a multiline
@@ -8,6 +8,7 @@ import { KeyboardFocusContext } from './KeyboardFocusContext';
 // A screen may hold the scroll view too (Create scrolls its result into view), so the inner ref is handed out.
 const REVEAL_GAP = 16;
 export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { ref?: Ref<ComponentRef<typeof ScrollView>> }) {
+    const sheet = useContext(SheetFocusContext);
     const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
     useImperativeHandle(ref, () => scroll.current as ComponentRef<typeof ScrollView>, []);
     const frame = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -21,10 +22,11 @@ export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { re
             // begins lower, so without the scroll view's own top the field ended that far under the keyboard (paid QA
             // 2026-12-06: the Create prompt). Adding it puts the field's bottom REVEAL_GAP above the keyboard.
             view.measureInWindow((_x, top) => {
-                if (scroll.current === view) view.scrollResponderScrollNativeHandleToKeyboard(field, REVEAL_GAP + Math.max(0, top || 0), true);
+                const [target, origin] = keyboardTarget(sheet, field, top);
+                if (scroll.current === view) view.scrollResponderScrollNativeHandleToKeyboard(target, REVEAL_GAP + origin, true);
             });
         }, 0);
-    }, []);
+    }, [sheet]);
     useEffect(() => {
         const shown = Keyboard.addListener('keyboardDidShow', reveal);
         const changed = Keyboard.addListener('keyboardDidChangeFrame', reveal);

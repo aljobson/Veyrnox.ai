@@ -1,4 +1,5 @@
-import { type ComponentRef, useRef, useState, type ReactNode } from 'react';
+import { SheetFocusContext } from './KeyboardFocusContext';
+import { useContext, type ComponentRef, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, View, type ViewProps } from 'react-native';
 
 // Measure the actual screen origin, including navigation chrome and banners. Fixed
@@ -6,12 +7,13 @@ import { KeyboardAvoidingView, Platform, View, type ViewProps } from 'react-nati
 export function KeyboardScreen({ children, style, onViewportHeightChange }: {
     children: ReactNode; style?: ViewProps['style']; onViewportHeightChange?(height: number): void;
 }) {
+    const sheet = useContext(SheetFocusContext);
     const origin = useRef<ComponentRef<typeof View>>(null);
     const [offset, setOffset] = useState(0);
     return <View ref={origin} style={[{ flex: 1 }, style]} onLayout={() => {
         origin.current?.measureInWindow((_x, y) => setOffset(y));
     }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset + (sheet?.offset ?? 0)}>
             <View style={{ flex: 1 }} onLayout={event => onViewportHeightChange?.(event.nativeEvent.layout.height)}>{children}</View>
         </KeyboardAvoidingView>
     </View>;

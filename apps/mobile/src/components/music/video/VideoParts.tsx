@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { KeyboardFocusContext, SheetFocusContext } from '../../KeyboardFocusContext';
+import { BODY_MAX_FONT_SCALE } from '../../../lib/a11y';
+import { type ComponentRef, useContext, useRef, useState } from 'react';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { Button, Text, TextField, themedStyles, useThemedStyles } from '../../ui';
 import { t } from '../../../lib/i18n';
 import { limitText } from '../../../lib/music/video/shared';
@@ -7,7 +9,8 @@ import { number, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError as VideoErrorValue } from '../../../lib/music/video/types';
 import { ds } from '../../../theme';
 
-export const videoSheets = themedStyles(p => ({
+export const videoSheets = themedStyles((p, ramp) => ({
+    promptLine: { lineHeight: ramp.body.lineHeight },
     screen: { flex: 1, backgroundColor: p.bg },
     content: { gap: ds.space.lg },
     group: { gap: ds.space.md },
@@ -35,17 +38,25 @@ export function VideoError({ error, onRetry }: { error?: VideoErrorValue | null;
 }
 
 /** A text box with its limit, and the problem said beside it. Text past the limit is cut only with a notice (A8). */
-export function VideoTextField({ label, help, value, max, onChange, onBlur, problem, placeholder, disabled, testID, autoFocus }: {
+export function VideoTextField({ label, help, value, max, onChange, onBlur, problem, placeholder, disabled, testID, autoFocus, pinned }: {
     label: string; help?: string; value: string; max: number; onChange: (value: string) => void; onBlur?: () => void;
-    problem?: string | null; placeholder?: string; disabled?: boolean; testID?: string; autoFocus?: boolean;
+    problem?: string | null; placeholder?: string; disabled?: boolean; testID?: string; autoFocus?: boolean; pinned?: boolean;
 }) {
     const s = useThemedStyles(videoSheets);
+    const sheet = useContext(SheetFocusContext);
+    const reveal = useContext(KeyboardFocusContext);
+    const group = useRef<ComponentRef<typeof View>>(null);
+    const scale = Math.min(useWindowDimensions().fontScale, BODY_MAX_FONT_SCALE);
     const [shortened, setShortened] = useState(false);
     const length = [...value].length;
     const count = `${number(length)}/${number(max)}`;
-    return <View style={s.tight}>
-        <TextField testID={testID} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
-            accessibilityHint={help} onBlur={onBlur} onChangeText={text => { const cut = limitText(text, max); setShortened(cut.cut); onChange(cut.text); }} />
+    return <View ref={group} collapsable={false} style={s.tight} onLayout={() => {
+        if (sheet && sheet.target() === group.current) reveal?.();
+    }}>
+        <TextField testID={testID}
+            onFocus={() => { sheet?.focus(group.current); }}
+            style={sheet || pinned ? { maxHeight: Math.ceil((s.promptLine.lineHeight ?? 22) * scale) * 3 + 2 * ds.space.md } : undefined} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
+            accessibilityHint={help} onBlur={() => { if (sheet && sheet.target() === group.current) sheet.focus(null); onBlur?.(); }} onChangeText={text => { const cut = limitText(text, max); setShortened(cut.cut); onChange(cut.text); }} />
         {help ? <Text variant="footnote" tone="secondary">{help}</Text> : null}
         {shortened ? <Text variant="footnote" tone="warning" accessibilityRole="alert">{t('app.music.video.limit.shortened', { max: number(max) })}</Text> : null}
         {!shortened && length >= max ? <Text variant="footnote" tone="warning">{t('app.music.video.limit.reached', { max: number(max) })}</Text> : null}
@@ -56,9 +67,15 @@ export function VideoTextField({ label, help, value, max, onChange, onBlur, prob
 /** The prompt as the form holds it, above a panel that covers the form (A7). Read only here: the Look panel is where it is edited. */
 export function PromptPinned({ label, value }: { label: string; value: string }) {
     const s = useThemedStyles(videoSheets);
+    const [maxHeight, setMaxHeight] = useState<number>();
     return <View style={s.tight} testID="video-prompt-pinned" accessible accessibilityLabel={value ? `${label}: ${value}` : label}>
         <Text variant="footnote" tone="secondary">{label}</Text>
-        {value ? <Text variant="body">{value}</Text> : null}
+        {value ? <ScrollView testID="video-prompt-scroll" style={{ maxHeight }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            <Text variant="body" onTextLayout={({ nativeEvent: { lines } }) => {
+                const third = lines[2];
+                setMaxHeight(third ? third.y + third.height : undefined);
+            }}>{value}</Text>
+        </ScrollView> : null}
     </View>;
 }
 

@@ -151,6 +151,17 @@ describe('making one', () => {
         await openSheet(SHEET.shots);
         expect(valueOf('video-shot-1')).toEqual(['mine']);
     });
+    test('rapid typing and pasting shows the limit beside the main input', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        const input = fields().find(f => f.props.testID === 'video-look')!;
+        await act(async () => input.props.onFocus({ nativeEvent: {} }));
+        for (let i = 1; i <= 240; i++) await act(async () => input.props.onChangeText('a'.repeat(i)));
+        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.reached', { max: '240' }));
+        expect(inScroll(nodes(p => p.testID === 'video-limit')[0])).toBe(false);
+        await act(async () => input.props.onChangeText('a'.repeat(300)));
+        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.shortened', { max: '240' }));
+    }, 30000);
     test('A7: every music video panel shows the prompt above it, as the same text as the box', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
@@ -160,6 +171,10 @@ describe('making one', () => {
             await openSheet(setting);
             const pinned = nodes(p => p.testID === 'video-prompt-pinned');
             expect({ setting, count: pinned.length }).toEqual({ setting, count: 1 });
+            expect(nodes(p => p.testID === 'video-prompt-scroll').length).toBeGreaterThan(0);
+            const body = pinned[0].queryAll(n => typeof n.props.onTextLayout === 'function')[0];
+            await act(async () => body.props.onTextLayout({ nativeEvent: { lines: [ {}, {}, { y: 64, height: 32 }, { y: 96, height: 32 } ] } }));
+            expect(RN.StyleSheet.flatten(nodes(p => p.testID === 'video-prompt-scroll')[0].props.style).maxHeight).toBe(96);
             expect(String(pinned[0].props.accessibilityLabel)).toContain('Rain on the bridge');
         }
     });
@@ -174,6 +189,7 @@ describe('making one', () => {
         await fill();
         await click(t('create.oneScreen.getPrice'));
         const body = JSON.parse(posts('quote')[0][1].body);
+        expect(nodes(p => p.testID === 'video-receipt-settings')[0].props.children.join('')).toContain(t('app.music.video.quality.enlarged'));
         expect(body).toMatchObject({ aspect: '16:9', resolution: '1080p' });
     });
     test('the empty look box shows an example look, so the user knows what to write', async () => {
@@ -372,10 +388,13 @@ describe('making one', () => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', ...detail }); return undefined; });
         await render(<NewMusicVideo />);
         await fill(); await click(t('create.oneScreen.getPrice')); await openSheet(SHEET.shots);
-        // A shot box names the shot and says its prompt and character go with it (A5); the look box keeps the plain refusal.
-        const marker = detail.field === 'look' ? t('app.music.video.problem.refused') : t('app.music.video.problem.refusedShot', { n: '2' });
-        const marked = fields().filter(f => f.props.accessibilityLabel.includes(marker));
-        expect(marked.map(f => f.props.testID)).toEqual([detail.field === 'look' ? 'video-look' : 'video-shot-2']);
+        if (detail.field === 'look') {
+            await openSheet(SHEET.look);
+            expect(nodes(p => p.testID === 'video-style-error')[0].props.children).toBe(t('app.music.video.problem.refusedLook'));
+        } else {
+            const marker = t('app.music.video.problem.refusedShot', { n: '2' });
+            expect(fields().filter(f => f.props.accessibilityLabel.includes(marker)).map(f => f.props.testID)).toEqual(['video-shot-2']);
+        }
     });
     test('a refused shot is named on the form, with a way to its box', async () => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', field: 'shot', ordinal: 2 }); return undefined; });
@@ -389,8 +408,8 @@ describe('making one', () => {
     });
     // A refusal shows one message, the first of the status line, and names its place; "marked above" is never said.
     test.each([
-        ['the look, no character', '', { field: 'look' }, t('app.music.video.problem.refused'), 'video-look-refused', ['video-look']],
-        ['the look, with character direction', 'A singer in a red coat', { field: 'look' }, t('app.music.video.problem.refusedLook'), 'video-look-refused', ['video-look']],
+        ['the look, no character', '', { field: 'look' }, t('app.music.video.problem.refusedLook'), 'video-look-refused', []],
+        ['the look, with character direction', 'A singer in a red coat', { field: 'look' }, t('app.music.video.problem.refusedLook'), 'video-look-refused', []],
         ['a shot', '', { field: 'shot', ordinal: 2 }, t('app.music.video.problem.refusedShot', { n: '2' }), 'video-shot-refused', ['video-shot-2']],
         ['a field it did not name', '', { field: 'caption' }, t('app.music.video.problem.refused'), 'video-refused', []],
     ])('a refusal is one visible message and marks its box: %s', async (_name, character, detail, message, statusId, marked) => {
@@ -405,9 +424,8 @@ describe('making one', () => {
         const shown = nodes(p => p.testID === statusId);
         expect(shown).toHaveLength(1);
         expect(shown[0].props.children).toBe(message);
-        expect(text()).not.toContain(t('app.music.video.err.text_refused'));
-        // With character direction in it, the message's button goes to the Look sheet, where that direction is.
-        expect(button(t('app.music.video.step.look')) !== undefined).toBe(character !== '');
+        expect(text()).not.toContain('marked above');
+        expect(button(t('app.music.video.step.look')) !== undefined).toBe(detail.field === 'look');
         await openSheet(SHEET.shots);
         const markedNow = fields().filter(f => String(f.props.accessibilityLabel ?? '').includes(message)).map(f => f.props.testID);
         expect(markedNow).toEqual(marked);

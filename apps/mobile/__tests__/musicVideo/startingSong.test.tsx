@@ -83,3 +83,12 @@ test.each([404, 422])('automatic song refusal %s leaves the picker without an er
     mockRead.mockRejectedValue(new ApiError(status, 'song_not_eligible'));
     await mount(); expect(form.song).toBeNull(); expect(form.songError).toBeNull();
 });
+
+test('a prompt entered before choosing a song survives selection and autosave', async () => {
+    mockList.mockResolvedValue([]);
+    await mount(null);
+    await act(async () => form.setLook('Rain at dawn'));
+    await act(async () => form.choose(songOf(old)));
+    expect(form.look).toBe('Rain at dawn');
+    expect(readVideoDraft('owner')?.look).toBe('Rain at dawn');
+});
