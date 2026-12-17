@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
+import { musicServerError } from './useMusicServerState';
 import { VxAudio } from '../AudioBar';
 
 const TERMINAL = new Set(['ready', 'failed', 'refunded']);
 
 function trackError(reason) {
+  if (reason?.code === 'prompt_not_allowed') return musicServerError(reason);
   if (reason?.code === 'format_unavailable') return 'This workflow accepts a current MP3 no larger than 10 MB.';
   if (reason?.code === 'source_duration_unavailable') return 'The source must have a measurable duration of 120 seconds or less.';
   if (reason?.code === 'plan_unavailable') return 'Adding a part requires an active paid plan.';

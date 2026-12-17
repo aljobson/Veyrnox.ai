@@ -45,7 +45,7 @@ export async function POST(request, { params }) {
             p_auth_id: current.authId, p_song_id: id, p_version_id: input.versionId,
         }, current.cfg);
         if (!evidence?.ok) return reply({ error: 'not_found' }, 404);
-        const policy = musicPromptPolicy(`${evidence.title || ''}\n${evidence.prompt || ''}`);
+        const policy = musicPromptPolicy([evidence.title, evidence.prompt]);
         if (!policy.ok) return reply({ error: 'publication_not_allowed', policy_version: policy.version }, 400);
         const result = await rpc('music_publish_song', {
             p_auth_id: current.authId,
