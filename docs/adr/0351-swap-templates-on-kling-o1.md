@@ -694,7 +694,9 @@ END $$;
 
 **To turn on.** Add `"templatePromptsPrivate": true` to `APP_RUNTIME_FLAGS` through the production runtime-flags change, with the owner's word. To turn off, set it to `false` or remove it.
 
-## Amendment 24 (2026-12-17): two faster Kling models for named test accounts, dark
+## Amendment 24 (2026-12-17): two faster Kling models for named test accounts, now on for one test account
+
+**Status (2026-12-17).** The v3 Omni route is now on in production for one named test account, at the owner's word. Every other account stays on Kling O1, and no account is on v4 yet. Staging has no such setting.
 
 **Why.** A swap on Kling O1 takes minutes. The owner asked to wire up two newer Kling models ("wire them up") and compare them on the same templates.
 
@@ -706,7 +708,7 @@ END $$;
 5. **A job keeps its model.** Replay returns the job on the row it was admitted on and never reads the setting. A refused job is refunded and is never sent to a second model.
 6. **v4, own request.** v4 has no edit mode: it makes a new clip from the template's clip (`video_urls`) and one named subject (`elements`, 2 to 4 pictures). The reviewed prompt is unchanged apart from its tags, `@Video1` to `@video_1` and `@Element1` to `@subject`, because Crun refuses a mention that names no material. It always applies a frame shape, so the server sends the nearest of 1:1, 16:9 and 9:16 to the clip's own size. 720p, 5 s, audio off.
 7. **v4, own price.** Crun bills the clip's seconds, rounded up, plus the output's: (5 + 5) x 17 = 170 credits, x 1.5 = 255. A clip over 5.00 s would bill 11 seconds, so it is refused before any debit (`source_too_long`).
-8. **Shown price equals the debit.** `GET /api/v1/template-swaps/:id/offer` gives a named account its own price, and the web template page shows it. Every other account gets `{ offer: null }` with no database read and keeps the public offer. A request that names a lower price is refused with `price_changed`, and one that names no price with `confirmed_credits_required`, both before any debit. Template cards and the phone app still show the public price, so a v4 swap from the phone is refused and nothing is charged.
+8. **Shown price equals the debit.** `GET /api/v1/template-swaps/:id/offer` gives a named account its own price, and the web template page shows it. Every other account gets `{ offer: null }` with no database read and keeps the public offer. Each refusal happens before any debit. A request whose `confirmed_credits` differs from the price is refused with `credit_confirmation_mismatch` (409, with `expected_credits`) while the charge ceiling is on. The web page's `max_charge_credits` below the price is refused with `price_changed` (409, with `expected_credits`). A request that names no price gets `confirmed_credits_required` (400). Template cards and the phone app still show the public price, so a v4 swap from the phone is refused and nothing is charged.
 
 **To test.** Needs, each with the owner's word: the code deployed, then 0700 applied, then the setting. The code must come first: older code does not know the new ids are private and would list the active rows in the public catalog.
 

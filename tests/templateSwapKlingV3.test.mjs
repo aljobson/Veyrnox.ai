@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { parseJsonc } from '../scripts/check-migration-ledger.mjs';
 import { buildRequest, endpointKind, parseEndpoint, submitTask } from '../packages/adapters/crun.js';
 import { loadTemplateSwapDispatch } from '../lib/templateSwapClipGate.js';
 import { replayTemplateSwapClip } from '../lib/templateSwapClipReplay.js';
@@ -50,8 +51,23 @@ test('the setting names one known route and a short list of account hashes; anyt
 
 test('a raw account id in the setting names nobody, so one is never worth committing', () => {
   for (const accounts of [[TESTER], [hash(TESTER), TESTER]]) assert.equal(templateSwapPilot(TESTER, setting({ ...ON, accounts })), null);
-  const flags = JSON.stringify(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
-  assert.doesNotMatch(flags, /templateSwapRoute/, 'off in this repository');
+});
+
+test('production names exactly one hashed account on the v3 route, and staging has no route', () => {
+  const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  const raw = config.vars.APP_RUNTIME_FLAGS;
+  const { templateSwapRoute: route, ...rest } = JSON.parse(raw);
+  assert.deepEqual(Object.keys(route ?? {}).sort(), ['accounts', 'route']);
+  assert.equal(route.route, 'v3-omni');
+  assert.equal(route.accounts.length, 1);
+  assert.match(route.accounts[0], /^[0-9a-f]{64}$/, 'a SHA-256 hex of the account, never the id');
+  assert.doesNotMatch(raw, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, 'no raw account id in the public repository');
+  assert.ok(config.env?.staging?.vars, 'the staging block is read, not skipped');
+  assert.equal(JSON.stringify(config.env.staging).includes('templateSwapRoute'), false, 'not in staging');
+  // The real production string, not a copy of it: nobody matches it today, and the same string with the one hash swapped for a known account takes v3.
+  assert.equal(templateSwapPilot(TESTER, { APP_RUNTIME_FLAGS: raw }), null);
+  const named = { APP_RUNTIME_FLAGS: JSON.stringify({ ...rest, templateSwapRoute: { route: route.route, accounts: [hash(TESTER)] } }) };
+  assert.equal(templateSwapPilot(TESTER, named).model, V3);
 });
 
 test('everyone outside the setting keeps the exact catalog read and row they have today', async () => {
