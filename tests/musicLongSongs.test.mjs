@@ -42,7 +42,7 @@ const previousEntitlements = paid => ({
     available: true, autosave: true, generation_supported: paid,
     lyrics_max: 3000, styles_max: 500, title_max: 80,
   },
-  policy: { version: 'music-prompt-v1', pre_debit: true },
+  policy: { version: 'music-prompt-v2', pre_debit: true },
 });
 
 test('longSongs is runtime-only and fails closed unless explicitly true', () => {

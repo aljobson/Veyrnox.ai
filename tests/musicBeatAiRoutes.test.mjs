@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const quote={ok:true,quote_id:uuid(1),total_credits:37,unit_credits:18,balance:100,balance_after:63,affordable:true};
+const draft = { id: uuid(6), revision: 1, styles: 'Warm keys', lyrics: '' };
 let held=false,signs=0;const calls=[];
 globalThis.beatAiRouteFixture={
-  rpc:async(name,args)=>{calls.push({name,args});if(name==='music_get_custom_draft')return {ok:true,draft:{id:uuid(6),revision:1,styles:'Warm keys',lyrics:''}};return /context$/.test(name)?held?{ok:false,code:'HELD'}:{ok:true,r2_key:'source',mime_type:'audio/mpeg',song_id:uuid(2)}:quote;},
+  rpc:async(name,args)=>{calls.push({name,args});if(name==='music_get_custom_draft')return {ok:true,draft};return /context$/.test(name)?held?{ok:false,code:'HELD'}:{ok:true,r2_key:'source',mime_type:'audio/mpeg',song_id:uuid(2)}:quote;},
   select:async(table)=>table==='model_catalog'?[{
     id:'ace-step-1.5',name:'ACE-Step 1.5',modality:'audio',credits_5s:3,gated_flag:false,
     provider:'fal',provider_endpoint:'fal-ai/ace-step-1.5',updated_at:'2026-11-22T12:00:00Z',
@@ -56,4 +57,20 @@ test('valid custom mode follows the dedicated custom RPC and cannot select the l
   calls.length = 0;
   assert.equal((await POST(request({ ...body, model_id: 'ace-step-loop' }))).status, 400);
   assert.deepEqual(calls, [], 'model selection cannot reach any RPC through custom mode');
+});
+
+test('saved title and lyrics are checked together before a custom quote', async () => {
+  calls.length = 0;
+  const original = { ...draft };
+  try {
+    Object.assign(draft, { title: 'Érotique', lyrics: 'dzieci' });
+    const body = { mode: 'custom', draft_revision: 1, instrumental: false, rights_confirmed: true, duration_seconds: 10 };
+    const response = await routes[0].POST(request(body));
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'prompt_not_allowed', policy_version: 'music-prompt-v2' });
+    assert.deepEqual(calls.map(c => c.name), ['music_get_custom_draft']);
+  } finally {
+    delete draft.title;
+    Object.assign(draft, original);
+  }
 });
