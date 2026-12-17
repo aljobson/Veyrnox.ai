@@ -1,12 +1,13 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, Modal, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
-import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
-import { renewalTerms, toDisplayPackages } from '../lib/billing';
+import { renewalTerms } from '../lib/billing';
+import { acceptOffer } from '../billing/acceptedOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
@@ -18,10 +19,13 @@ import { fetchCatalogCached, type CatalogModel } from '../lib/media';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
-import { Button, Text, themedStyles, useThemedStyles } from './ui';
-import { PlanCards, initialCadence, type Cadence } from './credits/PlanCards';
-import { PlanCatalogNotice } from './credits/PlanCatalogNotice';
-import { VeyCharacter } from './VeyCharacter';
+import { Text } from './ui';
+import { OfferButton } from './paywall/OfferButton';
+import { OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
+import { offerStatus } from './paywall/offerStatus';
+import { OFFER } from './paywall/offerPalette';
+import { PaidPlanCards } from './paywall/PaidPlanCards';
+import { SixPillarGuide } from './paywall/SixPillarGuide';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { captureEvent } from '../lib/analytics/events';
@@ -97,14 +101,12 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
 }
 
 function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
-    const s = useThemedStyles(styles);
     const insets = useOptionalSafeAreaInsets();
     const { api, signOut } = useAuth();
     const router = useRouter();
     const billing = useBilling();
     const purchase = useStorePurchase();
-    const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
-    const [chosenId, setChosenId] = useState<string | null>(null);
+    const dimensions = useWindowDimensions();
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const accountId = getCacheUser();
     const keptModelId = firstRunEnabled() && accountId ? signupKeptModel(accountId) : null;
@@ -128,66 +130,120 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     }, []);
     useEffect(() => { void billing.refreshSales(); }, [billing.refreshSales]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    const rawPlans = useMemo(() => toDisplayPackages(packages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [packages]);
-    // A store product carrying an introductory free period cannot guarantee an immediate charge.
-    // Keep it off the paid-only gate until the offer is removed in App Store Connect / Play Console.
+    // Paid-only: a plan with any introductory offer (free or paid, well-formed or not) or without a single server grant
+    // is withheld, so no calendar trial is ever misstated and no card shows credits the server did not confirm.
+    const { plans: rawPlans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
+    // Zero-trial posture (0659), kept literal so the web/mobile gate test can see it: no card with trial days survives.
     const plans = useMemo(() => rawPlans.filter(plan => (plan.trialDays ?? 0) <= 0), [rawPlans]);
-    const cadence = cadenceChoice ?? initialCadence(plans);
-    const chosen = plans.find(plan => plan.id === chosenId && plan.interval === cadence)
-        ?? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence)
-        ?? plans.find(plan => plan.interval === cadence) ?? null;
-    const noPlans = !checking && plans.length === 0;
-    const canBuy = billing.canPurchase && billing.generationPurchaseReady && !!chosen && !purchase.busy;
-    const message = purchase.operation.outcome?.kind === 'error' ? t('credits.error')
-        : purchase.operation.outcome?.kind === 'cancelled' ? t('credits.cancelled')
-        : purchase.operation.outcome?.kind === 'pending' ? t('credits.pending') : null;
+    const offer = useOfferSelection(plans);
+    const { chosen, changed } = offer;
+    const ready = billing.status === 'ready' && catalogStatus === 'ready';
+    const noPlans = !checking && ready && plans.length === 0;
+    const showPlans = !unknown && plans.length > 0;
+    const canBuy = billing.status === 'ready' && billing.canPurchase && billing.generationPurchaseReady && !!chosen && !changed && !purchase.busy;
+    const notice = !showPlans ? null : !billing.canPurchase ? t('credits.notOpen') : changed ? t('paywallOffer.offerChanged') : !chosen ? t('paywallOffer.choose') : null;
+    const statusKey = billing.status === 'unavailable' ? 'paywallOffer.storeUnavailable' : offerStatus(purchase.operation);
     function buy() {
         const pkg = packages.find(item => item.identifier === chosen?.id);
-        if (canBuy && pkg) purchase.start({ kind: 'plan', pkg });
+        // Final handoff: the package must still be exactly the offer the person reviewed, and still a full-price charge.
+        if (!canBuy || !pkg || !chosen || paidOnlyTerms(pkg.product) !== 'ok') return;
+        if (offerFingerprint(pkg.product, chosen.grant) !== offer.fingerprint) return;
+        // The reviewed offer travels with the purchase and is checked again against a fresh catalog at the handoff.
+        const accepted = acceptOffer(pkg, 'generation', chosen.grant);
+        if (!accepted || accepted.fingerprint !== offer.fingerprint) return;
+        purchase.start({ kind: 'plan', pkg, accepted });
     }
-    const safe = modalSafePadding(insets, 24);
-    return <ScrollView style={s.screen} contentContainerStyle={[s.content, safe, { paddingTop: Math.max(64, insets.top + 24) }]}
-        testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
-        <Button variant="tertiary" label={t('credits.paywall.later')} onPress={onClose} />
-        <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
-        <Text variant="title1" accessibilityRole="header">{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
-        <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
-        {!unknown && note.kind !== 'none' ? <Text tone="secondary" testID="hard-paywall-first-run-note">
-            {note.kind === 'savedPrice'
-                ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits })
-                : t('credits.hardPaywall.firstRun.saved')}
-        </Text> : null}
-        {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
-        {unknown ? <>
-            <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
-            <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={onRetry} />
-        </> : null}
-        {noPlans && !unknown ? <>
-            <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
-            <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={() => { void billing.refreshSales(); void billing.refreshGenerationAccess(); }} />
-        </> : null}
-        {plans.length > 0 && !unknown ? <>
-            <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
-            <PlanCards plans={plans} packs={[]} credits={new Map(catalog.map(plan => [plan.id, plan.credits]))}
-                cadence={cadence} chosenId={chosen?.id} disabled={purchase.busy}
-                onCadence={next => { setCadence(next); setChosenId(null); }} onChoose={setChosenId} />
-            {chosen?.interval ? <Text variant="caption" tone="tertiary" accessibilityLanguage="en">{renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android')}</Text> : null}
-            {!billing.canPurchase ? <Text variant="footnote" tone="secondary">{t('credits.notOpen')}</Text> : null}
-            <Button label={chosen ? t('credits.paywall.buyPlan', { plan: chosen.generationPlan ?? '', price: chosen.priceString, period: t(chosen.interval === 'year' ? 'credits.paywall.year' : 'credits.paywall.month') }) : ''}
-                disabled={!canBuy} onPress={buy} />
-        </> : null}
-        {message ? <Text tone="secondary">{message}</Text> : null}
-        <View style={s.links}>
-            {LEGAL_LINKS.slice(0, 2).map(item => <Button key={item.route} variant="tertiary" accessibilityRole="link" label={t(item.labelKey)} onPress={() => router.push(item.route)} />)}
-            <Button variant="tertiary" label={t('credits.restore')} disabled={purchase.busy || !billing.canRestore} onPress={() => purchase.start({ kind: 'restore' })} />
+    function retryPlans() { void billing.refreshSales(); void billing.refreshGenerationAccess(); retryCatalog(); }
+    const safe = modalSafePadding(insets, OFFER.inset);
+    const inline = offerSummaryInline(dimensions);
+    const summary = <OfferSummary inline={inline} chosen={showPlans ? chosen : null} showCta={showPlans}
+        terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
+        notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy} canRestore={!purchase.busy && billing.canRestore}
+        bottomInset={safe.paddingBottom} onBuy={buy} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />;
+    return <View style={styles.screen} testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
+        {/* Fixed above the scroll area: its opaque band covers the clock area, and "Not now" stays reachable while the page scrolls. */}
+        <View testID="hard-paywall-top" style={[styles.topBar, { paddingTop: Math.max(20, insets.top) + 4, paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight }]}>
+            <OfferButton variant="link" label={t('credits.paywall.later')} onPress={onClose} />
         </View>
-        <Button variant="tertiary" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />
-        <Button variant="tertiary" label={t('credits.hardPaywall.deleteAccount')} onPress={() => router.push('/delete-account')} />
-    </ScrollView>;
+        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: OFFER.inset }]}>
+            <View style={styles.header}>
+                <View style={styles.rule} />
+                <Text variant="title1" accessibilityRole="header" style={styles.fg}>{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
+                <Text variant="callout" style={styles.secondary}>{t('credits.hardPaywall.paidBody')}</Text>
+                {!unknown && note.kind !== 'none' ? <Text variant="callout" style={styles.secondary} testID="hard-paywall-first-run-note">
+                    {note.kind === 'savedPrice'
+                        ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits })
+                        : t('credits.hardPaywall.firstRun.saved')}
+                </Text> : null}
+            </View>
+            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
+            {unknown ? <View style={styles.block}>
+                <Text variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>
+                <Text variant="callout" style={styles.secondary}>{t('credits.hardPaywall.unavailable')}</Text>
+                <OfferButton label={t('credits.hardPaywall.retry')} onPress={onRetry} />
+            </View> : <>
+                <View style={styles.block}>
+                    <Text variant="title2" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.title')}</Text>
+                    <Text style={styles.secondary}>{t('paywallOffer.body')}</Text>
+                    <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}</Text>
+                </View>
+                {catalogStatus === 'loading' ? <View style={styles.row}>
+                    <ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <Text variant="footnote" style={styles.secondary} accessibilityLiveRegion="polite">{t('credits.planDetails.loading')}</Text>
+                </View> : catalogStatus === 'error' ? <View style={styles.block}>
+                    <Text variant="footnote" style={styles.secondary} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('credits.planDetails.failed')}</Text>
+                    <OfferButton label={t('credits.planDetails.retry')} onPress={retryCatalog} />
+                </View> : null}
+                {noPlans ? <View style={styles.block}>
+                    <Text style={styles.fg}>{t('paywallOffer.loadFailed')}</Text>
+                    <OfferButton label={t('paywallOffer.retry')} onPress={retryPlans} />
+                </View> : null}
+                {showPlans ? <PaidPlanCards plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
+                    onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
+                <SixPillarGuide />
+            </>}
+            {inline ? summary : null}
+            <View style={styles.account}>
+                <OfferButton variant="link" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />
+                <OfferButton variant="link" label={t('credits.hardPaywall.deleteAccount')} onPress={() => router.push('/delete-account')} />
+            </View>
+        </ScrollView>
+        {inline ? null : summary}
+    </View>;
 }
-const styles = themedStyles(p => ({
-    screen: { flex: 1, backgroundColor: p.bg },
-    content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 24, paddingTop: 64, gap: 12 },
-    vey: { alignItems: 'center' }, row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-}));
+
+// Monthly first and Starter when offered. The exact offer a choice was made at (product, price, currency, price text and
+// grant) is kept, so any change asks for a fresh review instead of charging something the person never saw. A period
+// change keeps the tier or clears the choice.
+function useOfferSelection(plans: readonly PaidPlan[]) {
+    const [pick, setPick] = useState<{ cadence: PlanCadence; chosenId: string | null; fingerprint: string | null } | null>(null);
+    const initial = initialSelection(plans);
+    const fingerprintOf = (id: string | null) => { const plan = plans.find(p => p.id === id); return plan ? planFingerprint(plan) : null; };
+    // Freeze the default choice and its offer the first time plans appear (state adjusted during render, no effect).
+    if (pick === null && plans.length > 0) setPick({ ...initial, fingerprint: fingerprintOf(initial.chosenId) });
+    const current = pick ?? { ...initial, fingerprint: fingerprintOf(initial.chosenId) };
+    const cadence = plans.some(p => p.interval === current.cadence) ? current.cadence : initial.cadence;
+    const chosen = cadence === current.cadence ? plans.find(p => p.id === current.chosenId && p.interval === cadence) ?? null : null;
+    return {
+        cadence, chosen, fingerprint: current.fingerprint, changed: !!chosen && planFingerprint(chosen) !== current.fingerprint,
+        choose: (id: string) => setPick({ cadence, chosenId: id, fingerprint: fingerprintOf(id) }),
+        setCadence: (next: PlanCadence) => {
+            const id = chooseOnCadence(plans, chosen?.id ?? null, next);
+            setPick({ cadence: next, chosenId: id, fingerprint: fingerprintOf(id) });
+        },
+    };
+}
+
+const styles = StyleSheet.create({
+    screen: { flex: 1, backgroundColor: OFFER.canvas },
+    scroll: { flex: 1 },
+    content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
+    topBar: { alignItems: 'flex-end', backgroundColor: OFFER.canvas, paddingBottom: 4 },
+    header: { gap: 8 },
+    rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: OFFER.amber },
+    block: { gap: 8 },
+    row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+    account: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+    fg: { color: OFFER.fg },
+    secondary: { color: OFFER.secondary },
+});

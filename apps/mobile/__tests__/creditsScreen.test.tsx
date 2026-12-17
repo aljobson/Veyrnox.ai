@@ -5,6 +5,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import Credits from '../src/app/(app)/credits';
 import { publishBalance } from '../src/lib/balanceEvents';
 import { ApiError } from '../src/lib/api';
+import { planName } from '../src/lib/creditOffers';
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 import { markOffline, markOnline } from '../src/lib/network';
@@ -14,7 +15,7 @@ const baseRow = { id: '11111111-1111-1111-1111-111111111111', plan_id: 'starter-
 let mockRow: any = null;
 let mockBalance = { balance: 1234, free_credits: 20, free_expires_at: '2026-11-01T00:00:00Z' };
 const mockPost = jest.fn();
-const mockPlansOk = async (): Promise<unknown> => ({ plans: [{ id: 'starter-monthly', credits: 200 }, { id: 'starter-yearly', credits: 200 }] });
+const mockPlansOk = async (): Promise<unknown> => ({ trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }, { id: 'starter-yearly', credits: 200, billing_interval: 'year' }] });
 let mockPlans = mockPlansOk;
 const mockApi = { getBalance: jest.fn(async () => mockBalance), request: jest.fn(async (path: string, init?: RequestInit) => {
     if (init?.method === 'POST') return mockPost(path, init);
@@ -22,7 +23,7 @@ const mockApi = { getBalance: jest.fn(async () => mockBalance), request: jest.fn
     if (path === '/api/v1/subscriptions') return { subscription: mockRow };
     return mockPlans();
 }) };
-const mockBilling = { status: 'ready', salesOpen: true, canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationAccessResolved: true, generationPurchaseReady: true,
+const mockBilling = { status: 'ready', chargedPacks: [] as any[], checkChargedPacks: jest.fn(), salesOpen: true, canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: false, generationAccessResolved: true, generationPurchaseReady: true,
     activeProductIds: [] as string[], managementURL: null, offerings: { all: { generation: { availablePackages: [monthly, annual] }, credits: { availablePackages: [pkg('pack', 'ai.veyrnox.credits.156', 10), pkg('large', 'ai.veyrnox.credits.1177', 70)] } } },
     purchase: jest.fn(), restore: jest.fn(), refreshGenerationAccess: jest.fn(), retryOfferings: jest.fn(),
 };
@@ -39,6 +40,8 @@ let root: Root, serial = 0;
 let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const textOf = (node: TestInstance): string => node.props.accessibilityElementsHidden ? '' : node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
 const text = () => textOf(root.container);
+// The plan button names the chosen plan, price and period (the gate's own words).
+const planCta = (interval: 'month' | 'year', price: string) => t(interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName('starter'), price });
 const controls = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole === 'button');
 async function click(node: TestInstance) { await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function press(label: string) { const nodes = controls(label); expect(nodes).toHaveLength(1); await click(nodes[0]); }
@@ -71,19 +74,29 @@ test('Credits keeps every purchase surface inside landscape physical edges', asy
     const page = root.container.queryAll(node => node.props.contentInsetAdjustmentBehavior === 'automatic')[0];
     expect(RN.StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingLeft: 75, paddingRight: 75, paddingBottom: 61 });
 });
-test('switching cadence clears selection and renewal terms until the exact visible annual card is chosen', async () => {
+test('switching cadence keeps the same tier selected and names its new price; the grey fallback never shows', async () => {
     await mount();
     await click(root.container.queryAll(n => n.props.accessibilityRole === 'tab' && textOf(n) === 'Yearly')[0]);
-    expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(true);
-    expect(text()).not.toContain('Renews automatically'); expect(mockBilling.purchase).not.toHaveBeenCalled();
+    expect(controls(t('credits.subscriptions.continue'))).toHaveLength(0);
+    expect(controls(planCta('year', '£100.00'))[0].props.accessibilityState.disabled).toBe(false);
+    expect(text()).toContain('Renews automatically');
     const radios = root.container.queryAll(n => n.props.accessibilityRole === 'radio'); expect(radios).toHaveLength(1);
-    expect(textOf(radios[0])).toContain('£100.00'); await click(radios[0]); await press(t('credits.subscriptions.continue'));
-    expect(mockBilling.purchase).toHaveBeenCalledWith(annual);
+    expect(textOf(radios[0])).toContain('£100.00'); expect(radios[0].props.accessibilityState.checked).toBe(true);
+    expect(mockBilling.purchase).not.toHaveBeenCalled();
+    await press(planCta('year', '£100.00'));
+    expect(mockBilling.purchase).toHaveBeenCalledWith(annual, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
+});
+
+test('the plan button centres its label in English too, so a wrapped label at the largest text size stays centred', async () => {
+    await mount();
+    const labels = root.container.queryAll(n => n.props.children === planCta('month', '£10.00') && n.props.style !== undefined);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some(n => RN.StyleSheet.flatten(n.props.style)?.textAlign === 'center')).toBe(true);
 });
 test.each([monthly, annual])('single cadence $identifier hides tabs and remains buyable', async plan => {
     mockBilling.offerings.all.generation.availablePackages = [plan]; await mount();
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'tab')).toHaveLength(0);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(plan);
+    await press(planCta(plan === annual ? 'year' : 'month', plan.product.priceString)); expect(mockBilling.purchase).toHaveBeenCalledWith(plan,expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
 });
 test.each(['pending','flagged','active','past_due','ended'])('status %s is independent of generationActive', async status => {
     mockRow = { ...baseRow, status, end_reason: status === 'ended' ? 'cancelled_cooling_off' : null }; await mount();
@@ -121,8 +134,10 @@ test.each(['post','access','balance'])('refreshes independent pieces despite %s 
 test('top-up updates the mounted focused balance card and refreshes free fields', async () => {
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     await mount(); mockBilling.purchase.mockImplementation(async () => { mockBalance = { balance: 1443, free_credits: 30, free_expires_at: '2026-12-01T00:00:00Z' }; return 'purchased'; });
-    await press('156 credits, £10.00'); expect(text()).toContain('1,443'); expect(text()).toContain('30 credits'); expect(text()).toContain('Dec 1, 2026');
-    expect(announce).toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
+    await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`); expect(text()).toContain('1,443'); expect(text()).toContain('30 credits'); expect(text()).toContain('Dec 1, 2026');
+    // Without per-transaction proof from the server a pack is held as pending, never announced as credited.
+    expect(announce).toHaveBeenCalledWith(t('credits.pending'));
+    expect(announce).not.toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
 });
 test('restore republishes balance and rereads details', async () => {
     await mount(); mockBilling.restore.mockImplementation(async () => { mockBalance = { ...mockBalance, balance: 1500 }; });
@@ -179,10 +194,10 @@ test('tapping the active cadence preserves selection, renewal terms and Continue
     const before = text();
     await click(root.container.queryAll(n => n.props.accessibilityRole === 'tab' && textOf(n) === 'Monthly')[0]);
     expect(text()).toBe(before);
-    expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(false);
+    expect(controls(planCta('month', '£10.00'))[0].props.accessibilityState.disabled).toBe(false);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio')[0].props.accessibilityState.checked).toBe(true);
-    await press(t('credits.subscriptions.continue')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly);
+    await press(planCta('month', '£10.00')); expect(mockBilling.purchase).toHaveBeenCalledWith(monthly, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
     expect(announce).toHaveBeenCalledWith(t('credits.subscriptions.started'));
 });
 test('a previously ended cooling-off row shows neutral refund guidance until an action returns a result', async () => {
@@ -220,7 +235,7 @@ test('restore failure retains the existing error path', async () => {
 });
 test('sales closure is announced once through the shared outcome state', async () => {
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
-    mockBilling.purchase.mockRejectedValue(new Error('sales_closed')); await mount(); await press('156 credits, £10.00');
+    mockBilling.purchase.mockRejectedValue(new Error('sales_closed')); await mount(); await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`);
     expect(text()).toContain(t('credits.notOpen'));
     expect(announce).toHaveBeenCalledWith(t('credits.notOpen'));
 });
@@ -235,7 +250,7 @@ test.each(['pending', 'throwAfterPurchase', 'cancelled', 'failed'])('purchase re
         return result === 'throwAfterPurchase' ? 'purchased' : result;
     });
     try {
-        await press('156 credits, £10.00');
+        await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`);
         const key = result === 'cancelled' ? 'credits.cancelled' : result === 'failed' ? 'credits.error' : 'credits.pending';
         expect(text()).toContain(t(key));
         if (key !== 'credits.error') expect(text()).not.toContain(t('credits.error'));
@@ -302,15 +317,17 @@ test('a failed plan-credits load shows an error with a retry beside the plan car
     mockPlans = async () => { throw new Error('offline'); };
     await mount();
     expect(text()).toContain(t('credits.planDetails.failed')); expect(text()).not.toContain('200 creation credits each month');
-    expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio').length).toBeGreaterThan(0);
+    // Paid-only: no plan card until the server confirms its grant and that it has no trial.
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio')).toHaveLength(0);
     mockPlans = mockPlansOk; await press(t('credits.planDetails.retry'));
     expect(text()).not.toContain(t('credits.planDetails.failed')); expect(text()).toContain('200 creation credits each month');
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio').length).toBeGreaterThan(0);
 });
 test('plan credits show a loading line while the request is open', async () => {
     let answer!: (value: unknown) => void;
     mockPlans = () => new Promise(resolve => { answer = resolve; });
     await mount(); expect(text()).toContain(t('credits.planDetails.loading'));
-    await act(async () => answer({ plans: [{ id: 'starter-monthly', credits: 200 }] }));
+    await act(async () => answer({ trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }] }));
     expect(text()).not.toContain(t('credits.planDetails.loading')); expect(text()).toContain('200 creation credits each month');
 });
 
@@ -320,4 +337,215 @@ test('screen title is Credits while purchases are closed and Buy credits once th
     await act(async () => root.unmount()); root = createRoot();
     mockBilling.canPurchase = true; await mount();
     expect((globalThis as any).__stackTitle).toBe(t('pricing.packs.buy'));
+});
+
+describe('Pass 3 UI/UX: catalog loading and failure never flicker the store to unavailable', () => {
+    const storeWide = () => `${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`;
+    const planRequests = () => mockApi.request.mock.calls.filter(([path]) => path === '/api/credit-subscription-plans').length;
+
+    test('while the plan list loads, the plan section says so and the store is never called unavailable', async () => {
+        mockPlans = () => new Promise(() => undefined);
+        await mount();
+        expect(text()).toContain(t('credits.planDetails.loading'));
+        expect(text()).not.toContain(storeWide());
+        expect(text()).toContain('156 credits');
+    });
+
+    test('a failed plan list with no credit packs shows the plan notice and its Retry asks again', async () => {
+        mockPlans = async () => { throw new ApiError(503, 'unavailable'); };
+        mockBilling.offerings.all.credits.availablePackages = [];
+        await mount();
+        expect(text()).toContain(t('credits.planDetails.failed'));
+        expect(text()).not.toContain(storeWide());
+        const before = planRequests();
+        mockPlans = mockPlansOk;
+        // The plan section's Retry comes first; the empty pack section has its own.
+        await click(controls(t('credits.planDetails.retry'))[0]);
+        expect(planRequests()).toBe(before + 1);
+        expect(text()).not.toContain(t('credits.planDetails.failed'));
+    });
+
+    test('the store-wide Retry also asks for the plan list again', async () => {
+        mockBilling.status = 'unavailable';
+        await mount();
+        const before = planRequests();
+        await press(t('credits.hardPaywall.retry'));
+        expect(mockBilling.retryOfferings).toHaveBeenCalledTimes(1);
+        expect(planRequests()).toBe(before + 1);
+    });
+});
+
+// Each charged pack gets the message its kind allows: a store charge is checked, a RevenueCat-only charge is not.
+describe('R2: charged packs say only what the app can check', () => {
+    const charged = (transactionKind: 'store' | 'rc') => ({ productId: 'ai.veyrnox.credits.156', transactionId: transactionKind === 'store' ? 'S7' : 'rc_1', transactionKind });
+    afterEach(() => { mockBilling.chargedPacks = []; });
+
+    test('a RevenueCat-only pack shows the support message, with no confirming copy and no Check again', async () => {
+        mockBilling.chargedPacks = [charged('rc')];
+        await mount();
+        expect(text()).toContain(t('paywallOffer.notConfirmed'));
+        expect(text()).not.toContain(t('paywallOffer.creditsOnTheWay'));
+        expect(controls(t('paywallOffer.checkAgain'))).toHaveLength(0);
+    });
+
+    test('a store pack shows the confirming copy and Check again', async () => {
+        mockBilling.chargedPacks = [charged('store')];
+        await mount();
+        expect(text()).toContain(t('paywallOffer.creditsOnTheWay'));
+        expect(text()).not.toContain(t('paywallOffer.notConfirmed'));
+        expect(controls(t('paywallOffer.checkAgain'))).toHaveLength(1);
+    });
+
+    test('with both kinds pending, each message appears once and Check again still asks the store-kind pack', async () => {
+        mockBilling.chargedPacks = [charged('store'), charged('rc')];
+        await mount();
+        expect(text()).toContain(t('paywallOffer.creditsOnTheWay'));
+        expect(text()).toContain(t('paywallOffer.notConfirmed'));
+        await press(t('paywallOffer.checkAgain'));
+        expect(mockBilling.checkChargedPacks).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('R3: a charged pack is on its way, and Arabic keeps the price in order', () => {
+    afterEach(() => { mockBilling.chargedPacks = []; setLocaleFromDevice(['en']); });
+
+    test('a charged pack reads as on its way, is disabled, and a press starts no purchase', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'tx-1', transactionKind: 'store' }];
+        await mount();
+        const card = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith('156 credits, £10.00'));
+        expect(card).toHaveLength(1);
+        expect(card[0].props.accessibilityLabel).toBe(`${t('credits.packs.onItsWay')}, 156 credits, £10.00`);
+        expect(card[0].props.accessibilityState.disabled).toBe(true);
+        await click(card[0]);
+        expect(mockBilling.purchase).not.toHaveBeenCalled();
+    });
+
+    test('an uncharged pack keeps its buy control, and only the charged pack loses it', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'tx-1', transactionKind: 'store' }];
+        await mount();
+        const buyCards = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('pricing.packs.buy')));
+        expect(buyCards).toHaveLength(1);
+        expect(buyCards[0].props.accessibilityLabel).not.toContain('156 credits');
+    });
+
+    test('Arabic isolates the pack price inside its buy label, so the price reads before its dollar sign', async () => {
+        setLocaleFromDevice(['ar']);
+        await mount();
+        expect(root.container.queryAll(n => n.props.children === `${t('pricing.packs.buy')} · \u2066£10.00\u2069`).length).toBeGreaterThan(0);
+    });
+});
+
+// F2 (Security, Low): "On its way" is a promise only a store charge can keep. A RevenueCat-only charge is not checkable, so
+// its card says what the notice says: it cannot be bought again now. Both stay disabled with no buy control.
+describe('F2: only a store charge says On its way; a RevenueCat-only charge says it cannot be bought now', () => {
+    afterEach(() => { mockBilling.chargedPacks = []; setLocaleFromDevice(['en']); });
+    const cardsEnding = (ending: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes(ending));
+
+    test('a RevenueCat-only charge shows no On its way wording, is disabled, and its spoken label says it cannot be bought now', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'rc_1', transactionKind: 'rc' }];
+        await mount();
+        const card = cardsEnding('156 credits, £10.00');
+        expect(card).toHaveLength(1);
+        expect(card[0].props.accessibilityLabel).toBe(`${t('paywallOffer.notConfirmed')}, 156 credits, £10.00`);
+        expect(card[0].props.accessibilityState.disabled).toBe(true);
+        expect(text()).not.toContain(t('credits.packs.onItsWay'));
+        expect(root.container.queryAll(n => n.props.accessibilityLabel?.includes(t('credits.packs.onItsWay')))).toHaveLength(0);
+        expect(root.container.queryAll(n => typeof n.props.children === 'string' && n.props.children === `${t('pricing.packs.buy')} · £10.00`)).toHaveLength(0);
+        expect(root.container.queryAll(n => n.props.testID === 'pack-on-its-way')).toHaveLength(0);
+        await click(card[0]);
+        expect(mockBilling.purchase).not.toHaveBeenCalled();
+    });
+
+    test('a store charge still reads On its way, and only the store charge says so', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' }];
+        await mount();
+        expect(cardsEnding('156 credits, £10.00')[0].props.accessibilityLabel).toBe(`${t('credits.packs.onItsWay')}, 156 credits, £10.00`);
+        expect(cardsEnding(t('paywallOffer.notConfirmed'))).toHaveLength(0);
+    });
+
+    test('a user with one store charge and one RevenueCat-only charge gets each card its own wording, both disabled, and no buy control left', async () => {
+        mockBilling.chargedPacks = [
+            { productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' },
+            { productId: 'ai.veyrnox.credits.1177', transactionId: 'rc_2', transactionKind: 'rc' },
+        ];
+        await mount();
+        const store = cardsEnding('156 credits, £10.00');
+        const rc = cardsEnding('1,177 credits, £70.00');
+        expect(store).toHaveLength(1);
+        expect(rc).toHaveLength(1);
+        expect(store[0].props.accessibilityLabel).toBe(`${t('credits.packs.onItsWay')}, 156 credits, £10.00`);
+        expect(rc[0].props.accessibilityLabel).toContain(t('paywallOffer.notConfirmed'));
+        expect(rc[0].props.accessibilityLabel).not.toContain(t('credits.packs.onItsWay'));
+        expect(store[0].props.accessibilityState.disabled).toBe(true);
+        expect(rc[0].props.accessibilityState.disabled).toBe(true);
+        expect(cardsEnding(t('pricing.packs.buy'))).toHaveLength(0);
+        expect(text()).toContain(t('paywallOffer.notConfirmed'));
+    });
+});
+
+// F-Q4 (Mobile QA pass 5, Low): in Arabic the English renewal terms ran into the right-to-left line and lost their
+// price and full stop order. They take the same isolation the paywall footer uses, and the packs' prices already do.
+describe('F-Q4: Arabic Credits terms keep the English price and sentence order', () => {
+    afterEach(() => { setLocaleFromDevice(['en']); });
+
+    test('the renewal terms are isolated in Arabic, and the same English text is unchanged in English', async () => {
+        setLocaleFromDevice(['ar']);
+        await mount();
+        const terms = root.container.queryAll(n => typeof n.props.children === 'string' && n.props.children.includes('Renews automatically'));
+        expect(terms).toHaveLength(1);
+        expect(terms[0].props.children.startsWith('\u2066')).toBe(true);
+        expect(terms[0].props.children.endsWith('\u2069')).toBe(true);
+    });
+
+    test('English renewal terms are not wrapped in isolation marks', async () => {
+        await mount();
+        const terms = root.container.queryAll(n => typeof n.props.children === 'string' && n.props.children.includes('Renews automatically'));
+        expect(terms).toHaveLength(1);
+        expect(terms[0].props.children).not.toContain('\u2066');
+    });
+});
+
+// F-Q7 (Mobile QA pass 7): a RevenueCat-only card is disabled and its spoken label says why, but nothing visible on the
+// card did. Its own grey panel now says the existing not-confirmed sentence, hidden from screen readers like its neighbours.
+describe('F-Q7: the RevenueCat-only card says why, in its own visible panel', () => {
+    afterEach(() => { mockBilling.chargedPacks = []; setLocaleFromDevice(['en']); });
+    const ownText = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : ownText(c)).join('');
+    const panels = () => root.container.queryAll(n => n.props.testID === 'pack-not-confirmed');
+    const onItsWayPanels = () => root.container.queryAll(n => n.props.testID === 'pack-on-its-way');
+    const buyControls = () => root.container.queryAll(n => n.props.testID === 'pack-buy-control');
+
+    test('a RevenueCat-only card shows the not-confirmed sentence in its own panel, hidden from screen readers', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'rc_1', transactionKind: 'rc' }];
+        await mount();
+        expect(panels()).toHaveLength(1);
+        expect(ownText(panels()[0])).toBe(t('paywallOffer.notConfirmed'));
+        expect(panels()[0].props.accessibilityElementsHidden).toBe(true);
+        expect(onItsWayPanels()).toHaveLength(0);
+        expect(buyControls().filter(n => ownText(n).includes('£10.00'))).toHaveLength(0);
+    });
+
+    test('a store-charged card shows On its way, and no not-confirmed panel', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' }];
+        await mount();
+        expect(panels()).toHaveLength(0);
+        expect(onItsWayPanels()).toHaveLength(1);
+        expect(ownText(onItsWayPanels()[0])).toBe(t('credits.packs.onItsWay'));
+    });
+
+    test('a normal pack shows neither panel and keeps its buy control', async () => {
+        await mount();
+        expect(panels()).toHaveLength(0);
+        expect(onItsWayPanels()).toHaveLength(0);
+        expect(buyControls().filter(n => ownText(n).includes('£10.00'))).toHaveLength(1);
+    });
+
+    test('when one product has both a store and a RevenueCat charge, On its way wins and no not-confirmed panel shows', async () => {
+        mockBilling.chargedPacks = [
+            { productId: 'ai.veyrnox.credits.156', transactionId: 'rc_1', transactionKind: 'rc' },
+            { productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' },
+        ];
+        await mount();
+        expect(panels()).toHaveLength(0);
+        expect(onItsWayPanels()).toHaveLength(1);
+    });
 });

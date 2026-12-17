@@ -137,5 +137,6 @@
   "vibe.destination.youtube": "Brand or product name retained as on the website: YouTube.",
   "whenPicker.hHMM": "Literal input-format example, not translatable prose: HH:MM.",
   "whenPicker.yYYYMMDD": "Literal input-format example, not translatable prose: YYYY-MM-DD.",
-  "musicLicensed.meta": "Placeholder-only label, identical in every language."
+  "musicLicensed.meta": "Placeholder-only label, identical in every language.",
+  "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales."
 }

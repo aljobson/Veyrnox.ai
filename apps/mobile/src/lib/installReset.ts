@@ -16,6 +16,7 @@ export const INSTALL_RESET_KEYS = [
 export const INSTALL_KEPT_KEYS = {
     veyrnox_push_device: 'Random device id, not personal data; preserves push registration identity.',
     'veyrnox.oddlings.legacy.v1': 'Legacy migration ownership fence; retaining it prevents another account from claiming existing Oddlings data.',
+    'veyrnox.billing.pending.v1': 'Owner-scoped deferred store purchase ledger; retaining it after reinstall blocks a duplicate charge while the store still settles it.',
 } as const;
 // PaywallPrompt, AI consent and Oddlings are per-account keys, not device preferences.
 // Leave them alone. MFA is different: mfaCheck namespaces enrolment by this install id.

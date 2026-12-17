@@ -2,7 +2,7 @@
 export default {
     "credits.nothingToRestore": "Nothing to restore",
     'credits.title': 'Credits and AI Generation',
-    'credits.lead': 'Choose a monthly creation plan or add one-off credits. Purchases go through your phone\'s app store.',
+    'credits.lead': 'Choose a monthly or yearly creation plan, or add one-off credits. Purchases go through your phone\'s app store.',
     'credits.unavailable': 'Credit packs are not available right now.',
     'credits.notOpen': 'Purchases are not open yet.',
     'credits.subscriptions.title': 'Subscriptions',
@@ -21,6 +21,7 @@ export default {
     'credits.packs.title': 'One-off credit packs',
     'credits.packs.body': 'The same pack sizes as veyrnox.ai, bought through your device store.',
     'credits.packs.neverExpire': 'Credits never expire',
+    'credits.packs.onItsWay': 'On its way',
     'credits.pack.one': '{count} credit',
     'credits.pack.other': '{count} credits',
     'credits.history': 'See your credit history',

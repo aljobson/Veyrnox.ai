@@ -25,6 +25,6 @@ export default {
     "billing.paywall.vey.cancelled": "No problem. Nothing was charged.",
     "billing.paywall.vey.failed": "That didn't go through. Try again in a moment.",
     "billing.paywall.vey.done.generation": "You're in! Your monthly credits are on the way.",
-    "billing.paywall.vey.done.credits": "Done! Your credits arrive in a few seconds.",
+    "billing.paywall.vey.done.credits": "Payment received. We're confirming your credits.",
     "billing.paywall.vey.done.publish": "You're in! Publishing is unlocked.",
 } as const;

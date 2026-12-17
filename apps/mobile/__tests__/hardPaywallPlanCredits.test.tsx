@@ -35,7 +35,7 @@ test('the paywall says so when plan credits could not be loaded, and the retry l
     expect(textOf(root.container)).not.toMatch(/\d+ creation credits each month/);
     const retry = root.container.queryAll(n => n.props.accessibilityLabel === t('credits.planDetails.retry') && n.props.onClick);
     expect(retry.length).toBeGreaterThan(0);
-    mockRequest.mockResolvedValueOnce({ plans: [{ id: 'starter-monthly', credits: 200 }] });
+    mockRequest.mockResolvedValueOnce({ trial_days: 0, plans: [{ id: 'starter-monthly', credits: 200, billing_interval: 'month' }] });
     await act(async () => retry[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(textOf(root.container)).not.toContain(t('credits.planDetails.failed'));
     expect(textOf(root.container)).toContain('200 creation credits each month');

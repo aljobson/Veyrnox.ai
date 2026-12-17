@@ -2850,6 +2850,24 @@
     "ratio": 1.67
   },
   {
+    "id": "paywallOffer.guide.video",
+    "english": "AI Video",
+    "translation": "فيديو بالذكاء الاصطناعي",
+    "ratio": 2.88
+  },
+  {
+    "id": "paywallOffer.guide.audio",
+    "english": "AI Song and Audio",
+    "translation": "أغنية وصوت بالذكاء الاصطناعي",
+    "ratio": 1.65
+  },
+  {
+    "id": "paywallOffer.guide.image",
+    "english": "AI Image",
+    "translation": "صورة بالذكاء الاصطناعي",
+    "ratio": 2.75
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "إضافة",
