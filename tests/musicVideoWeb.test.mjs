@@ -285,14 +285,14 @@ test('the clean composer keeps history reachable and reveals hidden scene errors
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
   assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\) \|\| overflow\.length\)/);
   assert.match(source, /if \(hiddenProblem\) setMoreOpen\(true\)/);
-  // A refused look opens the More panel only when the character direction (which sits there) has text too.
-  assert.match(source, /setMoreOpen\(fresh\.at !== 'look' \|\| fresh\.withCharacter\)/);
+  // A refused look opens the More panel to show the style choices.
+  assert.match(source, /if \(fresh.at !== 'unknown'\) setMoreOpen\(true\)/);
 });
 
 test('a refusal is said in the words of its box: never "marked above" where no box is marked', async () => {
   assert.equal(errorKey({ code: 'text_refused' }), 'app.music.video.problem.refused');
   const en = (await import('../lib/i18n/messages/app/en/music-video.mjs')).default;
-  assert.match(en['app.music.video.problem.refusedLook'], /look text or the character direction/);
+  assert.match(en['app.music.video.problem.refusedLook'], /Choose another style/);
   assert.doesNotMatch(en['app.music.video.problem.refused'], /marked above/);
 });
 
@@ -512,4 +512,13 @@ test('redo this shot picks only that shot, and only when the video can be redone
   assert.equal(redoOneShot({ can_redo: true, shots }, 4), null);
   assert.equal(redoOneShot({ can_redo: false, shots }, 2), null);
   assert.equal(redoOneShot({ shots }, 2), null);
+});
+
+test('all mobile sheets pin the prompt, refused styles are marked and the receipt explains enlargement', () => {
+  const source = name => readFileSync(new URL('../app/veyrnox/_components/' + name + '.jsx', import.meta.url), 'utf8');
+  const page = source('music/video/VideoNew');
+  assert.equal(page.match(/<ControlPopover pinnedPrompt=\{look\}/g)?.length, 6);
+  assert.match(source('create/ControlPopover'), /small && pinnedPrompt[\s\S]*max-h-\[3lh\] overflow-y-auto/);
+  assert.match(page, /music-video-settings.*1080p.*quality.enlarged/);
+  assert.match(source('music/video/VideoMoreControls'), /id="video-style".*\n.*problem.refusedLook/);
 });

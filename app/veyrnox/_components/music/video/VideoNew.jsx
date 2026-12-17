@@ -269,10 +269,9 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   }, [hiddenProblem]);
   useEffect(() => {
     if (!fresh) return undefined;
-    // Character direction sits in the More panel, so a refused look with it filled in opens that panel too.
-    setMoreOpen(fresh.at !== 'look' || fresh.withCharacter);
+    if (fresh.at !== 'unknown') setMoreOpen(true);
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(fresh.at === 'look' ? 'video-look' : typeof fresh.at === 'number' ? `video-shot-${fresh.at + 1}` : null)?.focus();
+      document.getElementById(fresh.at === 'look' ? 'video-style' : typeof fresh.at === 'number' ? `video-shot-${fresh.at + 1}` : null)?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [fresh]);
@@ -294,7 +293,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
         // The look carries the character direction too: when that has text, the look message names both places (A-refusal).
         const ordinal = Number(error.body?.ordinal);
         const at = error.body?.field === 'look' ? 'look' : error.body?.field === 'shot' && Number.isInteger(ordinal) && ordinal >= 1 ? ordinal - 1 : 'unknown';
-        setRefused({ body, at, withCharacter: character.trim() !== '' });
+        setRefused({ body, at });
       }
     } finally { if (quoteInFlight.current === body) quoteInFlight.current = null; if (asked.current === mine) setQuoting(false); }
   };
@@ -316,7 +315,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
       <section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className={`${CARD} p-4`}>
         <div data-testid="music-video-direction">
           <VideoTextField id="video-look" rows={3} prompt label={t('app.music.video.look.label')} placeholder={t('app.music.video.look.help')} value={look} max={PROMPT_MAX} onChange={form.setLook} onBlur={() => setTouched(x => ({ ...x, look: true }))}
-            problem={fresh?.at === 'look' ? t(fresh.withCharacter ? 'app.music.video.problem.refusedLook' : 'app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
+            problem={problemText(t, touched.look || look ? lookProblem : null)} />
         </div>
         <div className="mt-3">
           <PromptAssetPicker
@@ -330,31 +329,31 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <ControlPopover closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
+          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
             <VideoSongStep hidePart initialSongList={form.initialSongList} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
             <Link href="/app/music/create" className={`${SECONDARY} mt-3`}>{t('app.music.video.song.create')}</Link>
           </ControlPopover>
           {/* The settings sit on the form before a song is picked, in the order of Create a Video: Model, Length, Shape, Quality (S1). */}
-          <ControlPopover closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={MUSIC_VIDEO_MODEL.name}>
+          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={MUSIC_VIDEO_MODEL.name}>
             <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.model.panel')}</p>
           </ControlPopover>
-          <ControlPopover closeLabel={t('create.oneScreen.close')} icon="timer" label={t('app.music.video.part.length')} disabled={!song} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
+          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="timer" label={t('app.music.video.part.length')} disabled={!song} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
             {song ? <PartPicker song={song} part={part} onPart={form.changePart} /> : null}
           </ControlPopover>
-          <ControlPopover closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
+          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
             <div className="flex gap-2">{['9:16', '16:9'].map(aspect => <button key={aspect} type="button" aria-pressed={part.aspect === aspect} onClick={() => form.changePart({ aspect })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{aspect}</button>)}</div>
           </ControlPopover>
-          <ControlPopover closeLabel={t('create.oneScreen.close')} icon="sparkle" label={t('app.music.video.output.quality')} value={part.resolution}>
+          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="sparkle" label={t('app.music.video.output.quality')} value={part.resolution}>
             <div role="group" aria-label={t('app.music.video.output.quality')} className="flex flex-wrap gap-2">{MUSIC_VIDEO_RESOLUTIONS.map(res => <button key={res} type="button" aria-pressed={part.resolution === res} onClick={() => form.changePart({ resolution: res })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{res}</button>)}</div>
             {part.resolution === '1080p' ? <p className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.quality.enlarged')}</p> : null}
           </ControlPopover>
-          {song && <ControlPopover closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
+          {song && <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
             <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} fresh={fresh} characterProblem={characterProblem} shotNotes={shotNotes} quote={quote} />
           </ControlPopover>}
         </div>
         {song ? null : <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.part.needsSong')}</p>}
       </section>
-      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}</p><VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
+      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{part.resolution === '1080p' ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}</p><VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
         : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
     </CreatePageLayout>
   );

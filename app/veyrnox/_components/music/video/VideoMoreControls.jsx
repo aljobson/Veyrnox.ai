@@ -43,7 +43,8 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
       </div>
     </div>
     <p className="mt-5 text-sm font-bold text-vx-fg">{t('app.music.video.style.title')}</p>
-    <div role="group" aria-label={t('app.music.video.style.title')} className="mt-2 flex flex-wrap gap-2">
+    <div id="video-style" tabIndex={-1} role="group" aria-label={t('app.music.video.style.title')} aria-describedby={fresh?.at === 'look' ? 'video-style-error' : undefined} className="mt-2 flex scroll-mt-28 flex-wrap gap-2">
+      {fresh?.at === 'look' && <p id="video-style-error" role="alert" className="w-full text-sm text-vx-danger">{t('app.music.video.problem.refusedLook')}</p>}
       {LOOKS.map((id) => (
         <button key={id} type="button" aria-pressed={lookId === id} onClick={() => form.chooseLook(id)}
           className="vx-press min-h-11 rounded-xl border border-vx-border-boost px-3 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/12 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
@@ -51,7 +52,7 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
     </div>
     <div className="mt-5">
       <VideoTextField id="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter} onBlur={() => setTouched((x) => ({ ...x, character: true }))}
-        problem={fresh?.at === 'character' ? t('app.music.video.problem.refused') : problemText(t, touched.character || character ? characterProblem : null)} />
+        problem={problemText(t, touched.character || character ? characterProblem : null)} />
     </div>
 
               <div role="group" aria-label={t('app.music.video.step.storyboard')} className="mt-4 grid gap-5 @lg:grid-cols-2">

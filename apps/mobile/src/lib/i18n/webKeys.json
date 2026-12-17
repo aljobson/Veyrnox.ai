@@ -744,7 +744,6 @@
   "app.music.video.err.render_limit",
   "app.music.video.err.look_required",
   "app.music.video.err.prompt_required",
-  "app.music.video.err.text_refused",
   "app.music.video.err.screening_unavailable",
   "app.music.video.err.rate_limited",
   "app.music.video.err.music_video_paused",
