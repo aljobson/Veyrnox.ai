@@ -12,9 +12,10 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
   const modeIcons = { story: 'filmSlate', 'sing-story': 'sparkle', sing: 'user', scenery: 'compass' };
   return <div className="space-y-4">
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={lyricGuide} onChange={event => form.changeLyricGuide(event.target.checked)} className="accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" />{t('app.music.video.lyrics.title')}</label>
-      <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1">
+      <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1 [scroll-padding-inline:2px]">
         {MUSIC_VIDEO_MODES.map((id) => (
           <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.changeMode(id)}
+            onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
             className="vx-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vx-accent">
             <Icon name={modeIcons[id]} size={20} />{t(`app.music.video.mode.${id}`)}
           </button>

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { loadMusic } from './helpers/musicCreateHookHarness.mjs';
 import { buildProductionLook, CHARACTER_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
@@ -521,4 +522,22 @@ test('all mobile sheets pin the prompt, refused styles are marked and the receip
   assert.match(source('create/ControlPopover'), /small && pinnedPrompt[\s\S]*role="group" aria-label=\{promptLabel\}[\s\S]*max-h-\[3lh\] shrink-0 overflow-y-auto[\s\S]*min-h-\[0px\] overflow-y-auto[\s\S]*\{children\}/);
   assert.match(page, /music-video-settings.*1080p.*quality.enlarged/);
   assert.match(source('music/video/VideoMoreControls'), /id="video-style".*\n.*problem.refusedLook/);
+});
+
+test('each focused video mode requests full reveal with or without a Look, in either writing direction', () => {
+  const { VideoMoreControls } = loadMusic('app/veyrnox/_components/music/video/VideoMoreControls.jsx', {
+    '../../../_lib/music/video/storyboard.mjs': { MUSIC_VIDEO_MODES, LOOKS, MUSIC_VIDEO_IDEAS },
+    '../../../_lib/music/video/templates.mjs': { MUSIC_VIDEO_TEMPLATES: [] },
+    './VideoParts': { useVideoText: () => ({ t }) },
+  });
+  for (const look of ['', 'Rain']) {
+    const panel = VideoMoreControls({ form: { look, mvMode: 'story' }, touched: {} });
+    const rail = panel.props.children.find(child => child?.props?.['data-testid'] === 'music-video-mode-rail');
+    assert.equal(rail.props.children.length, MUSIC_VIDEO_MODES.length);
+    for (const button of rail.props.children) {
+      const calls = [];
+      button.props.onFocus({ currentTarget: { scrollIntoView: options => calls.push(options) } });
+      assert.deepEqual(calls, [{ block: 'nearest', inline: 'nearest' }]);
+    }
+  }
 });
