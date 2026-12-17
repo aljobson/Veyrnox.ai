@@ -9,8 +9,8 @@ import { swapControl } from './SwapAttemptStatus.js';
 import { TemplatePhotoExample } from './TemplatePhotoExample.js';
 import { useResolvedSwap } from './TemplateSwapBoundary.js';
 
-// KLING-V4-DEFAULT-01: the model cannot change while a job is being sent or its outcome is unknown.
-const CHOICE_LOCK = new Set(['processing', 'uploading', 'submitting', 'unknown', 'unresolved']);
+// KLING-V4-DEFAULT-01: the model cannot change until this job's result is known (do not reuse unsettled: it includes refund_pending).
+const CHOICE_LOCK = new Set(['processing', 'uploading', 'submitting', 'unknown', 'unresolved', 'queued', 'running']);
 export function SwapComposer({ offer }) {
   const { t } = useI18n();
   const { attempts, accountId } = useSwapDraft(offer.id);
