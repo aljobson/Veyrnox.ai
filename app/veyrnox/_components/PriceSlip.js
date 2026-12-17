@@ -8,7 +8,7 @@ import { catalogStarterModel, starterVideoModel } from '../_lib/starterModels';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel, sourceDurationLimit } from '../_lib/modelPricing';
 import { useI18n } from '../../../components/I18nProvider';
-import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
+import { PromptCount, PromptOver, promptUse } from './PromptCount';
 
 // The landing hero's working form: pick a model and a length, and the slip
 // prints what the button will charge. Pressing Generate opens the studio on
@@ -27,7 +27,7 @@ const KIND_KEY = { video: 'home.models.video', image: 'home.models.image' };
 
 export function PriceSlip({ models }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const creationModels = useMemo(() => models.filter((m) => m.kind === 'image' || m.kind === 'video'), [models]);
   const open = useMemo(() => creationModels.filter((m) => !m.gated), [creationModels]);
   const starter = useMemo(
@@ -60,9 +60,7 @@ export function PriceSlip({ models }) {
   const isVideo = model.kind === 'video';
   const cost = model.credits * (isVideo && seconds === 10 ? 2 : 1);
   const sourceDurationMax = sourceDurationLimit(model);
-  const promptLimit = model.promptMax || GENERATION_PROMPT_MAX;
-  const promptLimitKey = promptLimit < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong';
-  const promptTooLong = prompt.length > promptLimit;
+  const { used, max, over: promptTooLong } = promptUse(prompt, model);
   const unit = sourceDurationMax ? t('slip.unitSource', { n: sourceDurationMax })
     : isVideo ? t('slip.unitClip', { length: outputDurationLabel(model, seconds) }) : model.kind === 'audio' ? t('slip.unitAudio') : t('slip.unitImage');
   const inChips = chips.some((c) => c.id === model.id);
@@ -96,9 +94,12 @@ export function PriceSlip({ models }) {
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder={t('slip.placeholder')}
+          aria-describedby="slip-prompt-count"
+          aria-invalid={promptTooLong}
           className="mt-2 w-full resize-none rounded-lg border border-vx-field bg-vx-base px-3 py-2.5 text-[15px] leading-snug text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent"
         />
-        {promptTooLong && <p role="alert" className="mt-2 text-[12.5px] font-bold text-vx-danger">{t(promptLimitKey, { count: prompt.length, max: promptLimit })}</p>}
+        <PromptCount id="slip-prompt-count" t={t} locale={locale} used={used} max={max} className="mt-1 text-end" />
+        <PromptOver t={t} locale={locale} used={used} max={max} className="mt-1 text-[12.5px] font-bold" />
 
         <fieldset className="mt-4 min-w-0">
           <legend className="text-[13px] font-bold text-vx-fg">{t('slip.model')}</legend>

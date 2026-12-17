@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { GENERATION_PROMPT_MAX, NEGATIVE_PROMPT_MAX } from '../lib/generationPromptLimits.js';
+import { GENERATION_PROMPT_MAX, NEGATIVE_PROMPT_MAX, VEO_3_1_PROMPT_MAX } from '../lib/generationPromptLimits.js';
 import { REGISTRY, capabilityFor, checkInputs } from '../lib/modelCapabilities.js';
 import { cleanCreateDraft } from '../lib/createDraftRecovery.js';
 import { ALL_TEMPLATES, PRESETS } from '../app/veyrnox/_lib/templates.js';
@@ -33,9 +33,13 @@ test('positive generation capabilities use 30,000 or an explicit verified provid
     ['market:wan/2-6-flash-image-to-video', 1500], // Staged kie contract (ADR-0342).
     ['market:seedream/5-flash-text-to-image', 2000], // Staged kie contract (ADR-0342).
     ['market:wan/2-5-text-to-video', 800],
-    ['market:kling-2.6/text-to-video', 1000],
+    ['market:kling-2.6/text-to-video', 2500], // kie's published limit (PROMPT-LIMIT-DYNAMIC-01).
+    ['market:kling-3.0/video', 2500], // kie's published single-shot limit.
     ['market:hailuo/02-text-to-video-standard', 1500],
-    ['market:nano-banana-pro', 10000],
+    ['market:nano-banana-pro', 20000], // kie's published limit.
+    ['market:google/nano-banana', 20000], // kie's published limit.
+    ['market:flux-2/pro-text-to-image', 5000], // kie's published limit.
+    ['market:seedream/4.5-text-to-image', 3000], // kie's published limit.
     ['fal-ai/kling-video/v3/pro/image-to-video', 2500], // Kling 3.0 image-to-video: inferred from job history, see KLING_V3_PROMPT_MAX.
     ['fal-ai/kling-video/v3/standard/image-to-video', 2500],
     ['crun:kling/v3', 2500],
@@ -50,8 +54,19 @@ test('positive generation capabilities use 30,000 or an explicit verified provid
     ['crun:suno/sounds-generate', 500], // Dedicated CRUN sound-effects prompt bound (docs read 2026-11-24).
     ['crun:flux-2-pro', 5000], // Crun's documented limit (0581).
     ['crun:flux-2-pro-no-seed', 5000], // Same proved Crun model; the alias only removes seed.
-    ['crun:google/nano-banana-pro', 10000], // Preserves the existing Nano Pro product contract; Crun permits 20,000.
-    ['crun:google/nano-banana-pro-edit', 10000], // Same text contract with documented reference images.
+    ['crun:google/nano-banana', 20000], // Crun's documented limit.
+    ['crun:google/nano-banana-pro', 20000], // Crun's documented limit.
+    ['crun:google/nano-banana-pro-edit', 20000], // Same model with documented reference images.
+    ['crun:bytedance/seedream-4', 5000], // Crun's documented limit.
+    ['crun:sandai/magi-2-t2v', 15000], // Crun's documented limit.
+    ...['crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v', 'veo:veo3_lite', 'veo:veo3_fast', 'veo:veo3', 'fal-ai/veo3.1', 'fal-ai/veo3.1/fast']
+      .map(endpoint => [endpoint, VEO_3_1_PROMPT_MAX]), // Google reads 1,024 tokens; see VEO_3_1_PROMPT_MAX.
+    ['fal-ai/ace-step-1.5', 512], // fal's published limits from here down.
+    ['fal-ai/elevenlabs/sound-effects/v2', 450],
+    ['fal-ai/kling-video/v2.6/pro/text-to-video', 2500],
+    ['fal-ai/kling-video/o1/video-to-video/reference', 2500],
+    ['fal-ai/minimax/hailuo-02/standard/text-to-video', 2000],
+    ['fal-ai/wan-25-preview/text-to-video', 1500],
     ['crun:kling/avatar', 2500], // Crun's documented limit (0581).
     ['higgsfield:kling-video/v3.0/pro/image-to-video', 2500],
     ['higgsfield:kling-video/v2.6/pro/text-to-video', 2500],
@@ -66,7 +81,7 @@ test('positive generation capabilities use 30,000 or an explicit verified provid
 });
 
 test('the pre-debit model contract accepts 30,000 characters and rejects 30,001', () => {
-  const record = capabilityFor('fal-ai/veo3.1');
+  const record = capabilityFor('bytedance/seedance-2.0-fast');
   assert.equal(checkInputs(record, { prompt: 'x'.repeat(GENERATION_PROMPT_MAX) }).ok, true);
   assert.deepEqual(checkInputs(record, { prompt: 'x'.repeat(GENERATION_PROMPT_MAX + 1) }), { ok: false, error: 'inputs_invalid:prompt' });
 });
@@ -77,7 +92,7 @@ test('the reported 3,722-character exact prompt reaches Create unchanged despite
   assert.equal(prompt.length, 3_722);
   const exactTemplate = { ...template, prompt, sourcePrompt: prompt, sourcePromptOrigin: 'community-source-exact', sourcePromptRunnable: false };
   assert.equal(draftForTemplate(exactTemplate, modelIdForName(template.model)).prompt, prompt);
-  assert.equal(checkInputs(capabilityFor('fal-ai/veo3.1'), { prompt }).ok, true);
+  assert.equal(checkInputs(capabilityFor('bytedance/seedance-2.0-fast'), { prompt }).ok, true);
   assert.equal(filmStarterForTemplate({ ...template, prompt }, prompt).prompt, prompt);
   assert.equal(cleanCreateDraft({ modelId: modelIdForName(template.model), prompt }).prompt, prompt);
   const storage = memoryStorage();
@@ -151,10 +166,10 @@ test('web, API, MCP and mobile boundaries all reference the shared 30,000 contra
   assert.match(mobileCreate, /promptTooLong[\s\S]*public\.TemplateRecipe\.promptTooLong/);
   assert.doesNotMatch(webCreate, /maxLength=\{isShort \? 200/);
   assert.match(webCreate, /const preparedPromptLength/);
-  assert.match(webCreate, /public\.TemplateRecipe\.(?:topicTooLong|promptTooLong|productPromptTooLong)/);
+  assert.match(webCreate, /promptOverText\(/);
   assert.doesNotMatch(priceSlip, /maxLength=\{promptLimit\}/);
-  assert.match(priceSlip, /const promptTooLong/);
-  assert.match(priceSlip, /public\.TemplateRecipe\.promptTooLong/);
+  assert.match(priceSlip, /over: promptTooLong \} = promptUse\(/);
+  assert.match(priceSlip, /<PromptOver /);
   assert.doesNotMatch(webTemplate, /maxLength=/);
   assert.doesNotMatch(mobileTemplate, /maxLength=/);
   assert.doesNotMatch(webTemplate, /sourcePromptModelLimitCopyOnly/);

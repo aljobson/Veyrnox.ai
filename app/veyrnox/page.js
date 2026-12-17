@@ -2,6 +2,7 @@ import { faqCopyKey, faqQuestionCopyKey } from '../../lib/i18n/serverPriceWordin
 import LegalLink from '../../components/LegalLink';
 import { FAQ, MODELS as MODELS_FALLBACK, kindOf, isShelfModel } from './_lib/tokens';
 import { readPublicCatalog } from '../../lib/publicCatalog.js';
+import { fallbackCapabilitiesFor } from '../../lib/fallbackModelCapabilities.js';
 import { SITE_URL, JsonLd } from '../seo';
 import { Hero, FeaturedHeroCards } from './_sections/hero';
 import { ScreeningRoom } from './_sections/film';
@@ -86,6 +87,7 @@ async function loadCatalog() {
       presentation: m.capabilities?.presentation || {},
       media: m.capabilities?.media || {},
       takesPrompt: !!m.capabilities?.inputs?.prompt,
+      promptMax: m.capabilities?.inputs?.prompt?.max,
       takesPlan: !!m.capabilities?.inputs?.plan_id,
       takesTopic: !!m.capabilities?.inputs?.topic,
       premium: m.gated,
@@ -93,7 +95,8 @@ async function loadCatalog() {
       tag: m.gated ? 'Premium' : undefined,
     }));
   } catch {
-    return MODELS_FALLBACK.filter((model) => !model.staged);
+    return MODELS_FALLBACK.filter((model) => !model.staged)
+      .map((model) => ({ ...model, promptMax: fallbackCapabilitiesFor(model.id)?.inputs?.prompt?.max }));
   }
 }
 

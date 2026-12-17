@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { promptCount } from './promptCount.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const flow = resolve(root, 'app/veyrnox/app/create');
@@ -16,7 +17,7 @@ export function loadCreateFlow(external, transform = (file, text) => text) {
   const slots = {
     CreateShell: props => jsx.jsx('main', { children: [props.switcher, props.form, props.results] }),
     CreateControlMenu: props => jsx.jsx('div', { ...props, 'data-assistant-target': props.assistantTarget }),
-    PromptBox: ({ replacement, footer, children, count, max, ...props }) => jsx.jsx(jsx.Fragment, { children: [replacement || jsx.jsx('textarea', props), children, footer, `${count}/${max}`] }),
+    PromptBox: ({ replacement, footer, children, counter, ...props }) => jsx.jsx(jsx.Fragment, { children: [replacement || jsx.jsx('textarea', props), children, footer, counter] }),
     PricedGenerateButton: ({ label, price, ariaLabel, describedBy, assistantTarget, ...props }) => jsx.jsx('button', { ...props, 'aria-label': ariaLabel, 'aria-describedby': describedBy, 'data-assistant-target': assistantTarget, children: price == null ? label : `${label} · ${price}` }),
   };
   function load(file) {
@@ -31,6 +32,7 @@ export function loadCreateFlow(external, transform = (file, text) => text) {
     cache.set(file, module.exports);
     new Function('require', 'module', 'exports', sources.get(key))(id => {
       if (id === 'react/jsx-runtime') return { ...jsx, jsx: element, jsxs: element };
+      if (id.endsWith('/_components/PromptCount')) return promptCount;
       const local = id.startsWith('.') ? resolve(dirname(file), id.endsWith('.js') ? id : id + '.js') : '';
       if (local.startsWith(flow + '/') || local.startsWith(shared + '/')) return load(local);
       return external(id);

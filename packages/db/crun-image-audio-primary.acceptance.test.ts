@@ -2,6 +2,8 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import type pg from 'pg';
+import { PROMPT_ROUTES } from '../../lib/promptRouteLimits.js';
+import { capabilityFor } from '../../lib/modelCapabilities.js';
 
 describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL }, () => {
   let pool: pg.Pool;
@@ -56,5 +58,19 @@ describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL
     const beforeRows = await snapshot();
     await pool.query(migration);
     assert.deepEqual(await snapshot(), beforeRows);
+  });
+
+  // The offered prompt limit is the lowest among a model's routes. lib/promptRouteLimits.js names those routes in code, so
+  // a migration that adds or changes a route must change that table too, or a longer prompt could be sold than a route takes.
+  it('has every model that two or more prompt routes can serve in the prompt-limit table', async () => {
+    const { rows } = await pool.query(`SELECT model_id, endpoint FROM public.model_routes
+      WHERE state IN ('active','standby') ORDER BY model_id, priority`);
+    const migrated = new Map<string, string[]>();
+    for (const { model_id, endpoint } of rows) {
+      if (!capabilityFor(endpoint)?.inputs?.prompt) continue;
+      migrated.set(model_id, [...(migrated.get(model_id) ?? []), endpoint]);
+    }
+    const shared = Object.fromEntries([...migrated].filter(([, endpoints]) => endpoints.length > 1));
+    assert.deepEqual(shared, PROMPT_ROUTES);
   });
 });

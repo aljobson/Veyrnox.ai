@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useSwapSceneAvailable } from '../_lib/useSwapSceneAvailable';
 import { UseTemplate } from './UseTemplate';
 import { useTemplateClipAvailable } from '../_lib/useTemplateClipAvailable';
+import { PromptCount, promptUse } from './PromptCount';
 import { TEMPLATE_PROMPT_MAX } from '../_lib/templateDraft';
 import { templateSourceUnsupported } from '../_lib/templateSourceBlock';
 import { useTemplatePromptDisplay } from '../_lib/templatePromptDisplay';
@@ -39,7 +40,7 @@ function CopyPrompt({ text, label }) {
 }
 
 export function TemplateRecipe({ preset: servedPreset, generatedPreview = false, offeredDurations = templateOfferedDurations(MODELS.find(model => model.id === templateModelId(servedPreset))) }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const resolvedSwap = useResolvedSwap();
   // A private template (ADR-0351 amendment 23) arrives with a placeholder; Edit prompt swaps in the whole template for the signed-in caller.
   const [hydrated, setHydrated] = useState(null);
@@ -49,9 +50,11 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false,
   const [prompt, setPrompt] = useState(hasExactSourcePrompt ? preset.sourcePrompt : preset.prompt);
   const handoffPrompt = prompt;
   const handoffPreset = hasExactSourcePrompt ? { ...preset, prompt: preset.sourcePrompt } : preset;
-  const tooLong = handoffPrompt.length > TEMPLATE_PROMPT_MAX;
   const templateClip = useTemplateClipAvailable(preset.id);
   const model = MODELS.find(model => model.id === templateModelId(preset));
+  // The template's own model first; the picker below reports the chosen one.
+  const [promptMax, setPromptMax] = useState(model?.promptMax || TEMPLATE_PROMPT_MAX);
+  const { used, max, over } = promptUse(handoffPrompt, { promptMax });
   const isVideo = model ? model.kind === 'video' : Boolean(preset.durationSeconds);
   const showFilmStudio = FILM_STUDIO_ENABLED && !templateClip && isVideo;
   const stepDurations = templateClip ? templateOfferedDurations(model, templateClip) : offeredDurations;
@@ -89,16 +92,16 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false,
         </div>
       )}
       <h2 className="mt-8 text-sm font-semibold text-vx-fg-muted">{promptLabel}</h2>
-      {promptView.hidden ? <div className="mt-2 rounded-xl border border-vx-border bg-vx-panel"><TemplatePromptReady onEdit={promptView.reveal} status={promptView.status} /></div> : <><textarea autoFocus={promptView.revealed || undefined} aria-label={promptLabel} value={displayPrompt} readOnly={templateClip ? true : undefined} onChange={(event) => setPrompt(event.target.value)} rows={hasExactSourcePrompt ? 12 : 8} dir={hasExactSourcePrompt ? "auto" : undefined}
+      {promptView.hidden ? <div className="mt-2 rounded-xl border border-vx-border bg-vx-panel"><TemplatePromptReady onEdit={promptView.reveal} status={promptView.status} /></div> : <><textarea aria-describedby={templateClip ? undefined : 'template-prompt-count'} aria-invalid={!templateClip && over} autoFocus={promptView.revealed || undefined} aria-label={promptLabel} value={displayPrompt} readOnly={templateClip ? true : undefined} onChange={(event) => setPrompt(event.target.value)} rows={hasExactSourcePrompt ? 12 : 8} dir={hasExactSourcePrompt ? "auto" : undefined}
         className="mt-2 w-full rounded-xl border border-vx-border bg-vx-panel px-4 py-3 text-[15px] leading-[1.55] text-vx-fg-body focus:outline-hidden focus:border-vx-accent" />
+      {!templateClip && <PromptCount id="template-prompt-count" t={t} locale={locale} used={used} max={max} className="mt-1 text-end" />}
       <CopyPrompt text={displayPrompt} label={hasExactSourcePrompt ? t("public.TemplateRecipe.copyExactCommunityPrompt") : t("public.TemplateRecipe.copyPrompt")} /></>}
-      {tooLong && <p role="alert" className="mt-3 text-[13px] font-bold text-vx-danger">{t("public.TemplateRecipe.productPromptTooLong", { count: prompt.length, max: TEMPLATE_PROMPT_MAX })}</p>}
       <p className="mt-3 text-[13px] text-vx-fg-muted">{hasExactSourcePrompt ? t("public.TemplateRecipe.exactCommunityPromptHelp") : generatedPreview ? t("public.TemplateRecipe.thePreviewWasGeneratedUsingThis") : preset.inspired ? t("public.TemplateRecipe.adaptedForTheModelBelowTo") : t("public.TemplateRecipe.editItHereOrInThe")}</p>
       {templateClip && <p className="mt-3 text-[13px] text-vx-fg-muted">{t("public.TemplateRecipe.templateClipUsed")}</p>}
       {hasExactSourcePrompt && sourcePromptTruncated && <p role="note" data-source-prompt-status="exact-truncated" className="mt-3 rounded-xl border border-vx-warn/40 bg-vx-warn/[0.07] px-4 py-3 text-[13px] text-vx-fg-body">{t("public.TemplateRecipe.sourcePromptTruncated")}</p>}
       {hasExactSourcePrompt && sourcePromptDuplicate && <p role="note" data-source-prompt-duplicate-of={preset.sourcePromptDuplicateOf} className="mt-3 rounded-xl border border-vx-border px-4 py-3 text-[13px] text-vx-fg-body">{t("public.TemplateRecipe.sourcePromptDuplicate")}</p>}
       {steps}
-      <UseTemplate preset={handoffPreset} prompt={handoffPrompt} generationBlocked={sourceUnsupported || undefined} templateClip={templateClip} />
+      <UseTemplate preset={handoffPreset} prompt={handoffPrompt} generationBlocked={sourceUnsupported || undefined} templateClip={templateClip} onPromptMax={setPromptMax} />
     </>
   );
 }

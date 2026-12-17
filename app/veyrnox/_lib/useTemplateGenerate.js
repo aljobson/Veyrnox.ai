@@ -34,7 +34,7 @@ export function useTemplateGenerate({ preset, model, prompt, aspect, aspectOptio
   const activeBatch = batchView?.identity === identity ? batchView : null;
   const quote = activeBatch?.quote ?? allocationSnapshot(activeBatch ?? { accepted: [null], unknown: new Set() }, activeBatch?.unit ?? unitCost, model ? freeLeftFor(freeMap, model.id) : 0);
   const payable = quote.payable ?? quote.total;
-  const promptBlocked = templateClip ? !validTemplateClipPrompt(prompt) : (!prompt.trim() || prompt.length > TEMPLATE_PROMPT_MAX);
+  const promptBlocked = templateClip ? !validTemplateClipPrompt(prompt) : (!prompt.trim() || prompt.trim().length > (model?.promptMax || TEMPLATE_PROMPT_MAX));
   // While a replacement photo is being prepared the page keeps this mounted (a running job stays on screen) but cannot submit.
   const photoBlocked = preparing || (requiredCount ? files.length !== requiredCount || files.some(file => !file) : needsPhoto && !photo);
 

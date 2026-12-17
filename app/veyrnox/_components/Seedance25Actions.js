@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
+import { PromptCount, PromptOver, promptUse } from './PromptCount';
 import { seedance25Models, createSeedance25Session } from '../../../lib/seedance25Client.mjs';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../_lib/gateway';
 import { uploadSourceFile } from '../_lib/uploadSourceFile';
@@ -15,7 +16,7 @@ export function Seedance25EditorActions({ file }) {
     return <Seedance25Actions models={models} file={file} />;
 }
 export function Seedance25Actions({ models, assetId, file }) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const offers = seedance25Models(models);
     const [chosen, setChosen] = useState(null), [prompt, setPrompt] = useState(''), [quote, setQuote] = useState(null);
     const [busy, setBusy] = useState(false), [error, setError] = useState(''), [jobId, setJobId] = useState(null);
@@ -24,6 +25,7 @@ export function Seedance25Actions({ models, assetId, file }) {
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     if (!offers.length || (!assetId && !file)) return null;
     const model = offers.find(m => m.id === chosen);
+    const { used, max, over } = promptUse(prompt, model);
     function session() {
         if (!attempt.current) {
             const owner = getSession()?.user?.id;
@@ -54,11 +56,13 @@ export function Seedance25Actions({ models, assetId, file }) {
             {t(offer.id.endsWith('-edit') ? 'app.seedance25.edit' : 'app.seedance25.extend')}</button>)}</div>
         {model && <>
             <p className="text-sm text-vx-fg-muted">{t('app.seedance25.cap')}</p>
-            <label className="block text-sm">{t('app.seedance25.prompt')}<textarea className="mt-1 w-full rounded-lg border border-vx-border bg-vx-base p-2" maxLength={30000}
+            <label className="block text-sm">{t('app.seedance25.prompt')}<textarea className="mt-1 w-full rounded-lg border border-vx-border bg-vx-base p-2" aria-describedby="seedance-prompt-count" aria-invalid={over}
                 disabled={busy || attempted} value={prompt} onChange={e => { setPrompt(e.target.value); setQuote(null); }} /></label>
+            <PromptCount id="seedance-prompt-count" t={t} locale={locale} used={used} max={max} className="text-end" />
+            <PromptOver t={t} locale={locale} used={used} max={max} className="text-sm" />
             <p className="text-xs text-vx-fg-muted">{t('app.seedance25.rights')}</p>
             {quote && <p role="status">{t('app.seedance25.price', { credits: quote.credits })}</p>}
-            <button type="button" className="min-h-11 rounded-lg bg-vx-accent px-4 text-vx-accent-ink" disabled={busy || !prompt.trim()}
+            <button type="button" className="min-h-11 rounded-lg bg-vx-accent px-4 text-vx-accent-ink" disabled={busy || over || !prompt.trim()}
                 onClick={() => run(!!quote)}>{t(busy ? 'app.seedance25.wait' : attempted ? 'app.seedance25.retry' : quote ? 'app.seedance25.confirm' : 'app.seedance25.quote')}</button>
         </>}
         {error && <p role="alert" className="text-sm text-vx-danger">{error}</p>}

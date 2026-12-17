@@ -2,6 +2,7 @@
 import { helperCopy } from '../../../../lib/i18n/helperCopy.mjs';
 import { promptPlaceholderDiagnostic as promptPlaceholder } from '../../_lib/promptBox';
 import { PromptBox } from '../../_components/create/PromptBox';
+import { PromptCount } from '../../_components/PromptCount';
 import { CreatePromptFooter } from './CreatePromptFooter';
 import { TemplatePromptReady } from '../../_components/TemplatePromptReady';
 import { SpeechSongNudge } from '../../_components/SpeechSongNudge';
@@ -14,14 +15,15 @@ import { createInputBlockers } from '../../_lib/createReadiness';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 
 export function CreateForm({
-    prompt, setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, state, promptDisplay
+    prompt, setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptTooLong, state, promptDisplay
 }) {
   const inputBlockers = createInputBlockers(state) || [];
   return (<>
   <div className="space-y-3">
     <PromptBox data-assistant-target="create.prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} readOnly={!hydrated} aria-busy={!hydrated} data-client-ready={hydrated ? 'true' : 'false'}
       aria-label={isShort ? t("app.create.topic") : t("mobile.prompt")} placeholder={helperCopy(t, locale, promptPlaceholder(model))}
-      count={preparedPromptLength} max={promptLimit} footer={<CreatePromptFooter {...state} />}
+      aria-describedby="create-prompt-count" aria-invalid={promptTooLong}
+      counter={<PromptCount id="create-prompt-count" t={t} locale={locale} used={preparedPromptLength} max={promptLimit} />} footer={<CreatePromptFooter {...state} />}
       replacement={promptDisplay.hidden ? <TemplatePromptReady assistantTarget="create.prompt" ready={hydrated} onEdit={promptDisplay.reveal} status={promptDisplay.status} /> : null}>
       <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
     </PromptBox>

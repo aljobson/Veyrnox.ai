@@ -25,6 +25,7 @@ import { readBoundedBody } from '../../lib/boundedBody.js';
 import { crunTaskTiming } from '../../lib/crunTaskTiming.js';
 import { SUNO_SEPARATION_MODEL, buildSunoSeparationRequest, interpretSeparationSuccess } from '../../lib/crunSunoSeparation.js';
 import { CRUN_FLUX_2_PRO_ASPECTS, CRUN_FLUX_2_PRO_PROMPT_MAX, CRUN_KLING_AVATAR_PROMPT_MAX } from '../../lib/crunPrimaryCapabilities.js';
+import { NANO_BANANA_PROMPT_MAX } from '../../lib/generationPromptLimits.js';
 import { templateFacePrompt } from '../../lib/templateFaceWording.mjs';
 import { SEEDANCE_R2V_MODEL, buildSeedanceReferenceRequest } from '../../lib/crunSeedanceReference.js';
 import { QWEN_ENDPOINT, QWEN_SCRIPT_LIMIT, QWEN_INPUT_RULES } from '../../lib/qwenSpeechInputs.js';
@@ -88,9 +89,9 @@ const IMAGE_MODELS = {
     // Docs read 2026-12-10: one 2K PNG, with zero references for text-to-image or one-to-eight references for edit.
     // The edit endpoint is ours; both send Crun's documented google/nano-banana-pro model id.
     [NANO_BANANA_PRO_MODEL]: { kind: 'image', apiModel: NANO_BANANA_PRO_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
-        defaultAspect: 'auto', promptMax: 10000, fixed: { resolution: '2K', output_format: 'png' } },
+        defaultAspect: 'auto', promptMax: NANO_BANANA_PROMPT_MAX, fixed: { resolution: '2K', output_format: 'png' } },
     [NANO_BANANA_PRO_EDIT_MODEL]: { kind: 'image', apiModel: NANO_BANANA_PRO_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
-        defaultAspect: 'auto', promptMax: 10000, imageMin: 1, imageMax: 8, fixed: { resolution: '2K', output_format: 'png' } },
+        defaultAspect: 'auto', promptMax: NANO_BANANA_PROMPT_MAX, imageMin: 1, imageMax: 8, fixed: { resolution: '2K', output_format: 'png' } },
     'bytedance/seedream-4': { kind: 'image', aspects: new Set(['1:1']), fixed: { resolution: '2K', num_outputs: 1 } },
     // Built by buildFluxRequest: unlike the rows above it takes a seed and has a 4:3 default.
     [FLUX_2_PRO_MODEL]: { kind: 'image', aspects: new Set(CRUN_FLUX_2_PRO_ASPECTS), fixed: { resolution: '1K', output_format: 'png' } },

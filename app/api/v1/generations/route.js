@@ -1,3 +1,4 @@
+import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
 import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
 import { DEFAULT_MOTION_PROMPT } from '../../../../lib/additionalModelCapabilities.js';
 import { veoI2vFingerprint, replayVeoI2v } from '../../../../lib/veoI2vReplay.js';
@@ -426,7 +427,8 @@ export async function POST(req) {
     if (hasVeoSource && inputs.resolution !== undefined && inputs.resolution !== '720p') {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
-    const publicRecord = ownerProofCapability(modelRow, ownerProof);
+    // The same limit the catalog offers: the lowest among the routes that can serve this model.
+    const publicRecord = withRoutePromptLimit(modelRow.id, ownerProofCapability(modelRow, ownerProof));
     const record = templateSwap && publicRecord ? templateSwapCapability(publicRecord, templateSwap, swapPeople, swapImages) : publicRecord;
     if (!record || record.provider !== modelRow.provider) {
         console.error('[generations] no capability record for', modelRow.id, modelRow.provider_endpoint);
@@ -483,6 +485,7 @@ export async function POST(req) {
     // the priced unit (a longer clip, an aspect ratio the model lacks, ...).
     const providerCheck = provider.check(record, modelRow, modelInputs);
     if (!providerCheck.ok) return NextResponse.json({ error: providerCheck.error }, { status: 400 });
+    if (promptOverLimit(record, modelInputs)) return NextResponse.json({ error: 'inputs_invalid:prompt' }, { status: 400 });
     // Video agent (ADR-0074): a job is accepted only with the Approve ticket the
     // plan route issued for this caller, this exact brief and this price, and
     // with the idempotency key that ticket names, so one plan buys one run.

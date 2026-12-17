@@ -1,3 +1,4 @@
+import { promptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -41,7 +42,7 @@ const recipe=load('app/veyrnox/_components/TemplateRecipe.js',{
   ...shared,'./TemplateSwapBoundary.js':boundary,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},
   '../../../lib/i18n/presetSteps.mjs':{presetStep:()=>''},'next/link':{default:'a',__esModule:true},
   '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) }, './TemplatePromptReady': { TemplatePromptReady: () => null }, '../_lib/useSwapSceneAvailable':{useSwapSceneAvailable:()=>true},'../_lib/useTemplateClipAvailable':{useTemplateClipAvailable:()=>null},
-  '../_lib/templateDraft':{TEMPLATE_PROMPT_MAX:2000},'../_lib/templateSourceBlock':{templateSourceUnsupported:()=>true},
+  './PromptCount':promptCount,'../_lib/templateDraft':{TEMPLATE_PROMPT_MAX:2000},'../_lib/templateSourceBlock':{templateSourceUnsupported:()=>true},
   '../../../lib/templatePromptPlaceholder.js':{isTemplatePromptPlaceholder:()=>false},'../_lib/privateTemplatePrompt.js':{ownPromptOf:()=>''},
   '../_lib/templateOfferedDurations.js':offeredDurations,'../_lib/filmStudioSwitch':{FILM_STUDIO_ENABLED:false},'../_lib/tokens':{MODELS:catalogModels,templateModelId:()=>model.id},
   './UseTemplate':{UseTemplate:({templateSwap})=>templateSwap?React.createElement(composer.SwapComposer,{offer:templateSwap}):React.createElement('span',null,'Legacy composer')},

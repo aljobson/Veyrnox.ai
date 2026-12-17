@@ -1,3 +1,4 @@
+import { promptCount, withoutPromptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import { previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
 import { createHash } from 'node:crypto';
@@ -54,6 +55,7 @@ const webMocks = {
   '../../../lib/aspectShapes.mjs': { nearestOption: () => '9:16' },
   '../../../lib/chatLimits.js': { CHAT_USER_TEXT_MAX: 2000 },
   '../../../lib/i18n/presetSteps.mjs': { presetStep: value => value },
+  './PromptCount': promptCount,
   './UseTemplate': { UseTemplate: 'use-template' }, './TemplateGenerate': { TemplateGenerate: 'template-generate' },
   './TemplatePhotoSlots': { TemplatePhotoSlots: 'template-photo-slots' }, './TemplateClipComposer': { TemplateClipComposer: 'template-clip-composer' },
 };
@@ -64,7 +66,7 @@ for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off ma
     return renderToStaticMarkup(React.createElement(Component, { preset }));
   });
   if (name === 'UseTemplate') assert.match(snapshots[0], /class="col-span-2 min-w-0"/);
-  assert.equal(digest(previousTemplateSurfaceLayout(snapshots[0])), FROZEN[name]);
+  assert.equal(digest(previousTemplateSurfaceLayout(withoutPromptCount(snapshots[0]))), FROZEN[name]);
 });
 
 // Compare the complete render tree without a device or native event assumptions.
