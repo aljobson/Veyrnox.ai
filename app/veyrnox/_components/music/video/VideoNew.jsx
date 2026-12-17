@@ -290,7 +290,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
       if (asked.current !== mine) return;
       setQuoteError(error);
       if (error.code === 'text_refused') {
-        // The look carries the character direction too: when that has text, the look message names both places (A-refusal).
+        // A refused look identifies the style choice, not the character direction.
         const ordinal = Number(error.body?.ordinal);
         const at = error.body?.field === 'look' ? 'look' : error.body?.field === 'shot' && Number.isInteger(ordinal) && ordinal >= 1 ? ordinal - 1 : 'unknown';
         setRefused({ body, at });
@@ -329,25 +329,25 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
+          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
             <VideoSongStep hidePart initialSongList={form.initialSongList} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
             <Link href="/app/music/create" className={`${SECONDARY} mt-3`}>{t('app.music.video.song.create')}</Link>
           </ControlPopover>
           {/* The settings sit on the form before a song is picked, in the order of Create a Video: Model, Length, Shape, Quality (S1). */}
-          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={MUSIC_VIDEO_MODEL.name}>
+          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={MUSIC_VIDEO_MODEL.name}>
             <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.model.panel')}</p>
           </ControlPopover>
-          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="timer" label={t('app.music.video.part.length')} disabled={!song} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
+          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="timer" label={t('app.music.video.part.length')} disabled={!song} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
             {song ? <PartPicker song={song} part={part} onPart={form.changePart} /> : null}
           </ControlPopover>
-          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
+          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
             <div className="flex gap-2">{['9:16', '16:9'].map(aspect => <button key={aspect} type="button" aria-pressed={part.aspect === aspect} onClick={() => form.changePart({ aspect })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{aspect}</button>)}</div>
           </ControlPopover>
-          <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="sparkle" label={t('app.music.video.output.quality')} value={part.resolution}>
+          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="sparkle" label={t('app.music.video.output.quality')} value={part.resolution}>
             <div role="group" aria-label={t('app.music.video.output.quality')} className="flex flex-wrap gap-2">{MUSIC_VIDEO_RESOLUTIONS.map(res => <button key={res} type="button" aria-pressed={part.resolution === res} onClick={() => form.changePart({ resolution: res })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{res}</button>)}</div>
             {part.resolution === '1080p' ? <p className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.quality.enlarged')}</p> : null}
           </ControlPopover>
-          {song && <ControlPopover pinnedPrompt={look} closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
+          {song && <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
             <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} fresh={fresh} characterProblem={characterProblem} shotNotes={shotNotes} quote={quote} />
           </ControlPopover>}
         </div>
