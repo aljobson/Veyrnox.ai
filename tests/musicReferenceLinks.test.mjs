@@ -79,7 +79,7 @@ test('resolver requests only official oEmbed endpoints and returns minimal safe 
   assert.equal(new URL(requested.url).origin, 'https://www.youtube.com');
   assert.equal(new URL(requested.url).pathname, '/oembed');
   assert.equal(requested.options.cache, 'no-store');
-  assert.equal(requested.options.redirect, 'error');
+  assert.equal(requested.options.redirect, 'manual');
   assert.deepEqual(resolved, {
     ok: true,
     provider: 'youtube',

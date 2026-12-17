@@ -70,7 +70,7 @@ test('initializes, discovers and calls web_search with UA on every request and n
     for (const row of f.seen) {
         assert.equal(row.url, PARALLEL_MCP_URL);
         assert.equal(row.init.method, 'POST');
-        assert.equal(row.init.redirect, 'error', 'redirects cannot move protocol headers to a different host');
+        assert.equal(row.init.redirect, 'manual', 'redirects cannot move protocol headers to a different host');
         assert.equal(row.headers.get('user-agent'), PARALLEL_USER_AGENT);
         assert.match(row.headers.get('accept'), /application\/json/);
         assert.match(row.headers.get('accept'), /text\/event-stream/);
@@ -92,7 +92,7 @@ test('initializes, discovers and calls web_search with UA on every request and n
     });
     assert.equal(f.closed.length, 1);
     assert.equal(f.closed[0].url, PARALLEL_MCP_URL);
-    assert.equal(f.closed[0].init.redirect, 'error');
+    assert.equal(f.closed[0].init.redirect, 'manual');
     assert.equal(f.closed[0].headers.get('mcp-session-id'), 'transport-session');
     assert.equal(f.closed[0].headers.get('mcp-protocol-version'), protocol);
     assert.equal(f.closed[0].headers.get('user-agent'), PARALLEL_USER_AGENT);
@@ -254,4 +254,15 @@ test('cancels a pending tools call without disguising it as provider or timeout 
     } });
     await assert.rejects(search(f, { signal: ac.signal, timeoutMs: 2000 }), err => err === reason);
     assert.equal(f.seen.at(-1).request.method, 'tools/call');
+});
+
+test('redirects fail search but session cleanup cannot replace a successful result', async () => {
+    const redirect = () => Response.redirect('https://other.invalid/', 307);
+    const refused = fixture({ onRequest: redirect });
+    assert.equal(await errorCode(search(refused)), 'search_unavailable');
+    assert.equal(refused.seen.length, 1);
+    const cleanup = fixture({ onDelete: redirect });
+    assert.equal((await search(cleanup)).results.length, 1);
+    assert.equal(cleanup.closed.length, 1);
+    assert.equal(cleanup.closed[0].init.redirect, 'manual');
 });

@@ -26,7 +26,7 @@ function fixture({ model = {}, replies = {}, web = true, env = {}, stream } = {}
         requests.push({ url: String(url), ...init, message: JSON.parse(init.body) });
         const msg = requests.at(-1).message;
         assert.equal(String(url), 'https://search.parallel.ai/mcp');
-        assert.equal(init.redirect, 'error');
+        assert.equal(init.redirect, 'manual');
         assert.match(new Headers(init.headers).get('user-agent'), /Veyrnox/i);
         if (msg.method === 'notifications/initialized') return new Response(null, { status: 202 });
         const result = msg.method === 'initialize' ? { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
