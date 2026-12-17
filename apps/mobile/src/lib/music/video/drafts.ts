@@ -11,7 +11,7 @@ export interface DraftSong { readonly versionId: string; readonly songId: string
 export interface VideoWords { readonly prompt: string; readonly character: string }
 export interface VideoDraft {
     readonly format?: number; readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly templateId?: string | null;
-    readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string; readonly pressedWords?: VideoWords;
+    readonly pressed?: string; readonly pressedForm?: string; readonly pressedStyle?: string; readonly bought?: string; readonly pressedWords?: VideoWords;
 }
 export interface RedoDraft { readonly chosen: readonly number[]; readonly texts: Readonly<Record<string, string>>; readonly look: string; readonly pressed?: string; readonly pressedForm?: string }
 
@@ -38,7 +38,8 @@ function parse(raw: string | null, account: string): VideoDraft | null {
             part: { startMs: d.part.startMs, lengthSeconds: d.part.lengthSeconds, aspect: d.part.aspect, resolution: validResolution(d.part.resolution) },
             lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode),
             character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, templateId: templateById(d.templateId) ? d.templateId : null,
-            pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined,
+            pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressedStyle: isText(d.pressedStyle) ? d.pressedStyle : undefined,
+            pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined,
         };
         // A press sent by an earlier build keeps its own key, so the quote it bought still matches (see pressedWith).
         if (d.format === DRAFT_FORMAT || isText(d.pressed)) return { ...base, format: d.format === DRAFT_FORMAT ? DRAFT_FORMAT : undefined };
@@ -76,15 +77,24 @@ const legacyForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs
 const currentForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.part.resolution, d.mvMode, d.character, d.lyricGuide,
     d.lookId ?? null, d.templateId ?? null, d.look, d.board.shots]);
 const formOf = (d: Form, format?: number) => (format === DRAFT_FORMAT ? currentForm(d) : legacyForm(d));
+// The style and template a press is sent with. A press from an earlier build was keyed without them, so they are kept beside it.
+const styleOf = (d: Pick<Form, 'lookId' | 'templateId'>) => JSON.stringify([d.lookId ?? null, d.templateId ?? null]);
+// The style of a press from an earlier build. A form that still has the press's text is the form that was sent, so its style is too.
+// An edit saves over the stored form, so the style is taken before the edit (see saveVideoDraft), never after.
+const styleAtPress = (old: VideoDraft): string | undefined => old.pressedStyle ?? (old.pressedForm === legacyForm(old) ? styleOf(old) : undefined);
+/** This form is the one the press was sent with. A press from an earlier build also needs the style and template it was sent with. */
+const sentAs = (old: VideoDraft, draft: Form): boolean => (old.format === DRAFT_FORMAT
+    ? old.pressedForm === currentForm(draft)
+    : old.pressedForm === legacyForm(draft) && styleAtPress(old) === styleOf(draft));
 /** The quote exactly this form was sent with, if it was. A form that was changed and changed back is that form again. */
 export function pressedWith(account: string, draft: Form): string | null {
     const old = readVideoDraft(account);
-    return old?.pressed && old.pressedForm === formOf(draft, old.format) ? old.pressed : null;
+    return old?.pressed && sentAs(old, draft) ? old.pressed : null;
 }
 /** The video that exactly this form bought. Kept with the form, so it does not depend on how long outcomes are kept. */
 export function boughtWith(account: string, draft: Form): string | null {
     const old = readVideoDraft(account);
-    return old?.bought && old.pressedForm === formOf(draft, old.format) ? old.bought : null;
+    return old?.bought && sentAs(old, draft) ? old.bought : null;
 }
 function write(account: string, next: VideoDraft): Promise<unknown> {
     mine(account).draft = next;
@@ -95,16 +105,18 @@ function write(account: string, next: VideoDraft): Promise<unknown> {
 }
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const old = readVideoDraft(account);
-    // A press from an earlier build keeps its own key until the form is pressed again.
-    const format = old?.pressed && old.format !== DRAFT_FORMAT ? undefined : DRAFT_FORMAT;
+    // A press from an earlier build keeps its own key until the form is pressed again. Its style is read from the form before this save replaces it.
+    const earlierPress = Boolean(old?.pressed) && old?.format !== DRAFT_FORMAT;
+    const format = earlierPress ? undefined : DRAFT_FORMAT;
     // An unsent form that was not kept is only an unsent form.
-    const same = Boolean(old && formOf(old, old.format) === formOf(draft, format));
-    write(account, { ...draft, format, savedAt: same ? old?.savedAt : new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought, pressedWords: old?.pressedWords }).catch(ignore);
+    const same = Boolean(old && formOf(old, old.format) === formOf(draft, format) && styleOf(old) === styleOf(draft));
+    const pressedStyle = earlierPress && old ? styleAtPress(old) : undefined;
+    write(account, { ...draft, format, savedAt: same ? old?.savedAt : new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, pressedStyle, bought: old?.bought, pressedWords: old?.pressedWords }).catch(ignore);
 }
 /** Resolves when the form on this phone knows the quote it is about to be sent with. Rejects when it could not be kept: then nothing may be sent. */
 export async function markDraftPressed(account: string, draft: VideoDraft, quoteId: string): Promise<void> {
     const before = readVideoDraft(account);
-    const next: VideoDraft = { ...draft, format: DRAFT_FORMAT, savedAt: new Date().toISOString(), pressed: quoteId, pressedForm: currentForm(draft), bought: undefined, pressedWords: { prompt: draft.look, character: draft.character } };
+    const next: VideoDraft = { ...draft, format: DRAFT_FORMAT, savedAt: new Date().toISOString(), pressed: quoteId, pressedForm: currentForm(draft), pressedStyle: undefined, bought: undefined, pressedWords: { prompt: draft.look, character: draft.character } };
     try { await write(account, next); }
     catch (error) { if (mine(account).draft === next) mine(account).draft = before; throw error; }
 }

@@ -381,6 +381,32 @@ test('a bought form is known by its exact content, and an edit makes it a new on
   } finally { delete globalThis.window; }
 });
 
+test('a press sent before format 2 matches only its own style and template, and a new press is saved as format 2', async () => {
+  const disk = memory(); globalThis.window = { localStorage: disk, sessionStorage: memory() };
+  try {
+    const d = await import('../app/veyrnox/_components/music/video/VideoDraft.js');
+    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16', resolution: '720p' }, lookId: 'cinematic', templateId: null, look: 'l', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a'], edited: [false] } };
+    const styled = { ...form, lookId: 'neon' }, templated = { ...form, templateId: 'night-drive' };
+    // A draft saved before format 2: no format, and its press key left out the style and template.
+    const saveOld = () => disk.setItem('veyrnox_music_video_draft_v1:a', JSON.stringify({ ...form, pressed: ID(2) }));
+    const reload = () => d.readVideoDraft('a');
+    saveOld();
+    assert.equal(d.pressedWith('a', form), ID(2), 'unchanged, it still matches its quote');
+    d.saveVideoDraft('a', form); assert.equal(reload().pressed, ID(2), 'saved again unchanged, it is still bought');
+    assert.equal(d.pressedWith('a', form), ID(2), 'after the save and a reload');
+    assert.equal(d.pressedWith('a', styled), null, 'a style change alone is a new form');
+    d.saveVideoDraft('a', styled); assert.equal(reload().pressed, undefined, 'the saved style change drops the mark');
+    assert.equal(d.pressedWith('a', styled), null, 'after the save and a reload');
+    d.saveVideoDraft('a', form); assert.equal(d.pressedWith('a', form), null, 'changed back it is not matched again (as before)');
+    saveOld(); assert.equal(d.pressedWith('a', templated), null, 'a template change alone is a new form');
+    d.saveVideoDraft('a', { ...styled, pressed: ID(4) }, { markPressed: true });
+    assert.equal(reload().format, d.DRAFT_FORMAT, 'a new press is saved as format 2');
+    assert.equal(d.pressedWith('a', styled), ID(4), 'the new press matches its own style');
+    assert.equal(d.pressedWith('a', { ...styled, lookId: 'film' }), null, 'and no other style, after the reload');
+    assert.equal(d.pressedWith('a', { ...styled, templateId: 'night-drive' }), null, 'nor another template');
+  } finally { delete globalThis.window; }
+});
+
 test('a bought press keeps its key until its outcome is saved, so a reload still finds the video', async () => {
   const box = memory(); let full = false;
   const storage = { get length() { return box.length; }, key: box.key, getItem: box.getItem, removeItem: box.removeItem, setItem: (k, v) => { if (full && k.includes('outcome')) throw new Error('quota'); box.setItem(k, v); } };

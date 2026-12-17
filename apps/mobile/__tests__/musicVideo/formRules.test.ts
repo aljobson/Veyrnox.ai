@@ -1,5 +1,5 @@
 import { bindCacheUser, resetCacheUser, userDocStorage } from '../../src/lib/appCache';
-import { loadVideoDraft, loadVideoWords, markDraftPressed, pressedWith, readVideoDraft, readVideoWords, saveVideoWords } from '../../src/lib/music/video/drafts';
+import { boughtWith, loadVideoDraft, loadVideoWords, markDraftPressed, pressedWith, readVideoDraft, readVideoWords, saveVideoDraft, saveVideoWords, type VideoDraft } from '../../src/lib/music/video/drafts';
 import { plainT } from '../../src/lib/music/video/text';
 import { ID } from '../fixtures/musicVideo';
 
@@ -105,4 +105,63 @@ test('A10 regression: the new entry wins over a stored entry with the same id, w
     await loadVideoWords(owner);
     expect(readVideoWords(owner, ID(1))).toEqual({ prompt: 'New', character: '' });
     expect((await storedWords()).map(([id]) => id)).toEqual([ID(1)]);
+});
+
+// A press sent by build 88 has no format 2 key: its text is the key, and its style and template are kept beside it.
+const sentKey = JSON.stringify([ID(5), 0, 15, '9:16', 'story', '', true, 'mine', ['a', 'b']]);
+const sentForm = (over: Record<string, unknown> = {}) => ({ ...legacy({ look: 'mine', ...over }), part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' } }) as unknown as VideoDraft;
+const seedSent = () => userDocStorage.set(`music-video-draft.${owner}`, stored(legacy({ look: 'mine', pressed: ID(2), pressedForm: sentKey, bought: ID(3) })));
+const restartApp = async () => { await settle(); resetCacheUser(); await bindCacheUser(owner); await loadVideoDraft(owner); };
+
+test('a press sent before format 2 still matches its quote and shows as bought, unchanged, after a restart', async () => {
+    await seedSent(); await restartApp();
+    expect(pressedWith(owner, sentForm())).toBe(ID(2));
+    expect(boughtWith(owner, sentForm())).toBe(ID(3));
+    saveVideoDraft(owner, sentForm()); await settle();
+    expect(pressedWith(owner, sentForm())).toBe(ID(2));
+    await restartApp();
+    expect(pressedWith(owner, sentForm())).toBe(ID(2));
+    expect(boughtWith(owner, sentForm())).toBe(ID(3));
+});
+
+test('changing only the style of a press sent before format 2 is a new form: saved, reloaded, and changed back it matches again', async () => {
+    await seedSent(); await restartApp();
+    saveVideoDraft(owner, sentForm({ lookId: 'neon' })); await settle();
+    expect(pressedWith(owner, sentForm({ lookId: 'neon' }))).toBeNull();
+    expect(boughtWith(owner, sentForm({ lookId: 'neon' }))).toBeNull();
+    await restartApp();
+    expect(pressedWith(owner, sentForm({ lookId: 'neon' }))).toBeNull();
+    saveVideoDraft(owner, sentForm()); await settle();
+    await restartApp();
+    expect(pressedWith(owner, sentForm())).toBe(ID(2));
+    expect(boughtWith(owner, sentForm())).toBe(ID(3));
+});
+
+test('the style a press was sent with survives several saves: a second style change does not become the press style', async () => {
+    await seedSent(); await restartApp();
+    saveVideoDraft(owner, sentForm({ lookId: 'neon' })); saveVideoDraft(owner, sentForm({ lookId: 'film' })); await settle();
+    await restartApp();
+    expect(pressedWith(owner, sentForm({ lookId: 'film' }))).toBeNull();
+    expect(pressedWith(owner, sentForm({ lookId: 'neon' }))).toBeNull();
+    saveVideoDraft(owner, sentForm()); await settle();
+    await restartApp();
+    expect(pressedWith(owner, sentForm())).toBe(ID(2));
+    expect(boughtWith(owner, sentForm())).toBe(ID(3));
+});
+
+test('changing only the template of a press sent before format 2 is a new form, and it is not the bought one', async () => {
+    await seedSent(); await restartApp();
+    saveVideoDraft(owner, sentForm({ templateId: 'night-drive' })); await settle();
+    await restartApp();
+    expect(pressedWith(owner, sentForm({ templateId: 'night-drive' }))).toBeNull();
+    expect(boughtWith(owner, sentForm({ templateId: 'night-drive' }))).toBeNull();
+});
+
+test('a new press on a form sent before format 2 is saved under format 2, and its style is part of the key', async () => {
+    await seedSent(); await restartApp();
+    await markDraftPressed(owner, sentForm(), ID(7)); await settle();
+    await restartApp();
+    expect(readVideoDraft(owner)?.format).toBe(2);
+    expect(pressedWith(owner, sentForm())).toBe(ID(7));
+    expect(pressedWith(owner, sentForm({ lookId: 'neon' }))).toBeNull();
 });
