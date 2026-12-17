@@ -7,10 +7,15 @@ import type { typicalCosts } from '../../lib/creditOffers';
 import { ds } from '../../theme';
 import { Card, Chip, Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import { peekRoom } from '../VeyCardPeek';
-export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, onItsWay, readOnly, selectionMode = 'button', selected, compact, onPress, children }: {
+export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, onItsWay, unconfirmed, readOnly, selectionMode = 'button', selected, compact, onPress, children }: {
     children?: ReactNode; pack: DisplayPackage; best?: boolean; saving?: number | null; costs?: ReturnType<typeof typicalCosts> | null;
     selectionMode?: 'button' | 'radio'; selected?: boolean; compact?: boolean;
-    busy?: boolean; chosen?: boolean; disabled?: boolean; onItsWay?: boolean; readOnly?: boolean; onPress?: () => void;
+    busy?: boolean; chosen?: boolean; disabled?: boolean;
+    /** A store charge still being checked: "On its way". Only the server's own credited answer releases it. */
+    onItsWay?: boolean;
+    /** A RevenueCat-only charge, which cannot be checked from the app: the card says it cannot be bought now. */
+    unconfirmed?: boolean;
+    readOnly?: boolean; onPress?: () => void;
 }) {
     const s = useThemedStyles(sheets);
     const credits = plural('credits.pack', pack.credits ?? 0, { count: formatNumber(pack.credits ?? 0) });
@@ -19,13 +24,14 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, on
     const example = videos && images ? t('creditsPage.examples', { videos, images }) : videos ? t('creditsPage.videos', { videos }) : images ? t('creditsPage.images', { images }) : null;
     const save = saving != null && saving >= 1 ? t('creditsPage.save', { pct: saving }) : null;
     const isSelected = !!(chosen || selected);
-    // A charged pack is on its way until the server confirms its credits: no buy control, and the card cannot be pressed.
-    const inactive = !!disabled || !!onItsWay;
+    // A charged pack has no buy control, and its card cannot be pressed, until the server confirms it (store) or for good (RevenueCat).
+    const held = !!onItsWay || !!unconfirmed;
+    const inactive = !!disabled || held;
     // The visible buy control is a label on the card itself: the card is the one pressable, so one tap starts one purchase.
     // In Arabic the price is isolated, so it keeps its order inside the right-to-left label.
     const priceText = isRtlLocale() ? `\u2066${pack.priceString}\u2069` : pack.priceString;
-    const buyLabel = !readOnly && selectionMode === 'button' && onPress && !onItsWay ? `${t('pricing.packs.buy')} · ${priceText}` : null;
-    const stateLabel = onItsWay ? t('credits.packs.onItsWay') : buyLabel ? t('pricing.packs.buy') : null;
+    const buyLabel = !readOnly && selectionMode === 'button' && onPress && !held ? `${t('pricing.packs.buy')} · ${priceText}` : null;
+    const stateLabel = onItsWay ? t('credits.packs.onItsWay') : unconfirmed ? t('paywallOffer.notConfirmed') : buyLabel ? t('pricing.packs.buy') : null;
     return <Card onPress={readOnly ? undefined : () => { if (!inactive) onPress?.(); }} disabled={inactive} accessibilityRole={readOnly ? undefined : selectionMode}
         selected={isSelected} accessibilityState={{ disabled: inactive, busy: !!busy, ...(selectionMode === 'radio' ? { checked: isSelected } : {}) }}
         accessibilityLabel={rawText([stateLabel, credits, pack.priceString, best && t('creditsPage.best'), save].filter(Boolean).join(', '))} style={[s.card, compact && s.compact, isSelected && s.selected, isSelected && s.peek]}>

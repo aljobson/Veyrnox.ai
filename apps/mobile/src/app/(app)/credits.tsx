@@ -129,8 +129,10 @@ export default function Credits() {
     const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
         && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
     const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
-    // A pack charged but not yet confirmed is on its way: its card offers no buy control until the server credits it.
-    const chargedProductIds = useMemo(() => new Set(billing.chargedPacks.map(pack => pack.productId)), [billing.chargedPacks]);
+    // A store charge is still being checked: its card reads "On its way". A RevenueCat-only charge cannot be checked from the
+    // app, so its card says it cannot be bought now. Both offer no buy control; a product with a store charge reads as on its way.
+    const onItsWayIds = useMemo(() => new Set(billing.chargedPacks.filter(pack => pack.transactionKind === 'store').map(pack => pack.productId)), [billing.chargedPacks]);
+    const unconfirmedIds = useMemo(() => new Set(billing.chargedPacks.filter(pack => pack.transactionKind !== 'store').map(pack => pack.productId)), [billing.chargedPacks]);
     const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
     const cadence = cadenceChoice ?? initialCadence(plans);
     // The card and the button always agree: the chosen tier in this cadence, else Starter, else the cadence's first plan.
@@ -271,7 +273,7 @@ export default function Credits() {
                     <PurchaseState kind="unavailable" text={t('credits.unavailable')}><Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryPackCatalog} /></PurchaseState>
                 ) : <View style={styles.packList}>{packs.map(item => (
                     <PackCard key={item.id} pack={item} best={bestPackId(packs) === item.id} saving={packSavingPercent(item, packs)} costs={costs}
-                        busy={busyId === item.id} chosen={chosenId === item.id} onItsWay={chargedProductIds.has(item.productId)}
+                        busy={busyId === item.id} chosen={chosenId === item.id} onItsWay={onItsWayIds.has(item.productId)} unconfirmed={unconfirmedIds.has(item.productId)}
                         disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>
                         {chosenId === item.id ? <VeyCardPeek /> : null}
                     </PackCard>

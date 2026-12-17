@@ -434,3 +434,51 @@ describe('R3: a charged pack is on its way, and Arabic keeps the price in order'
         expect(root.container.queryAll(n => n.props.children === `${t('pricing.packs.buy')} · \u2066£10.00\u2069`).length).toBeGreaterThan(0);
     });
 });
+
+// F2 (Security, Low): "On its way" is a promise only a store charge can keep. A RevenueCat-only charge is not checkable, so
+// its card says what the notice says: it cannot be bought again now. Both stay disabled with no buy control.
+describe('F2: only a store charge says On its way; a RevenueCat-only charge says it cannot be bought now', () => {
+    afterEach(() => { mockBilling.chargedPacks = []; setLocaleFromDevice(['en']); });
+    const cardsEnding = (ending: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes(ending));
+
+    test('a RevenueCat-only charge shows no On its way wording, is disabled, and its spoken label says it cannot be bought now', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'rc_1', transactionKind: 'rc' }];
+        await mount();
+        const card = cardsEnding('156 credits, £10.00');
+        expect(card).toHaveLength(1);
+        expect(card[0].props.accessibilityLabel).toBe(`${t('paywallOffer.notConfirmed')}, 156 credits, £10.00`);
+        expect(card[0].props.accessibilityState.disabled).toBe(true);
+        expect(text()).not.toContain(t('credits.packs.onItsWay'));
+        expect(root.container.queryAll(n => n.props.accessibilityLabel?.includes(t('credits.packs.onItsWay')))).toHaveLength(0);
+        expect(root.container.queryAll(n => typeof n.props.children === 'string' && n.props.children === `${t('pricing.packs.buy')} · £10.00`)).toHaveLength(0);
+        expect(root.container.queryAll(n => n.props.testID === 'pack-on-its-way')).toHaveLength(0);
+        await click(card[0]);
+        expect(mockBilling.purchase).not.toHaveBeenCalled();
+    });
+
+    test('a store charge still reads On its way, and only the store charge says so', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' }];
+        await mount();
+        expect(cardsEnding('156 credits, £10.00')[0].props.accessibilityLabel).toBe(`${t('credits.packs.onItsWay')}, 156 credits, £10.00`);
+        expect(cardsEnding(t('paywallOffer.notConfirmed'))).toHaveLength(0);
+    });
+
+    test('a user with one store charge and one RevenueCat-only charge gets each card its own wording, both disabled, and no buy control left', async () => {
+        mockBilling.chargedPacks = [
+            { productId: 'ai.veyrnox.credits.156', transactionId: 'S7', transactionKind: 'store' },
+            { productId: 'ai.veyrnox.credits.1177', transactionId: 'rc_2', transactionKind: 'rc' },
+        ];
+        await mount();
+        const store = cardsEnding('156 credits, £10.00');
+        const rc = cardsEnding('1,177 credits, £70.00');
+        expect(store).toHaveLength(1);
+        expect(rc).toHaveLength(1);
+        expect(store[0].props.accessibilityLabel).toBe(`${t('credits.packs.onItsWay')}, 156 credits, £10.00`);
+        expect(rc[0].props.accessibilityLabel).toContain(t('paywallOffer.notConfirmed'));
+        expect(rc[0].props.accessibilityLabel).not.toContain(t('credits.packs.onItsWay'));
+        expect(store[0].props.accessibilityState.disabled).toBe(true);
+        expect(rc[0].props.accessibilityState.disabled).toBe(true);
+        expect(cardsEnding(t('pricing.packs.buy'))).toHaveLength(0);
+        expect(text()).toContain(t('paywallOffer.notConfirmed'));
+    });
+});
