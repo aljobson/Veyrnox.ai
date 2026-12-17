@@ -76,16 +76,15 @@ const legacyForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs
 // The template and the style are added to the key, and so is the resolution: the quote says what was sent.
 const currentForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.part.resolution, d.mvMode, d.character, d.lyricGuide,
     d.lookId ?? null, d.templateId ?? null, d.look, d.board.shots]);
-const formOf = (d: Form, format?: number) => (format === DRAFT_FORMAT ? currentForm(d) : legacyForm(d));
 // The style and template a press is sent with. A press from an earlier build was keyed without them, so they are kept beside it.
 const styleOf = (d: Pick<Form, 'lookId' | 'templateId'>) => JSON.stringify([d.lookId ?? null, d.templateId ?? null]);
 // The style of a press from an earlier build. A form that still has the press's text is the form that was sent, so its style is too.
 // An edit saves over the stored form, so the style is taken before the edit (see saveVideoDraft), never after.
-const styleAtPress = (old: VideoDraft): string | undefined => old.pressedStyle ?? (old.pressedForm === legacyForm(old) ? styleOf(old) : undefined);
+const styleAtPress = (old: VideoDraft): string | undefined => old.pressedStyle ?? (old.pressedForm === legacyForm(old) ? styleOf(old) : 'unknown');
 /** This form is the one the press was sent with. A press from an earlier build also needs the style and template it was sent with. */
 const sentAs = (old: VideoDraft, draft: Form): boolean => (old.format === DRAFT_FORMAT
     ? old.pressedForm === currentForm(draft)
-    : old.pressedForm === legacyForm(draft) && styleAtPress(old) === styleOf(draft));
+    : draft.part.resolution === '720p' && old.pressedForm === legacyForm(draft) && styleAtPress(old) === styleOf(draft));
 /** The quote exactly this form was sent with, if it was. A form that was changed and changed back is that form again. */
 export function pressedWith(account: string, draft: Form): string | null {
     const old = readVideoDraft(account);
@@ -109,7 +108,7 @@ export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const earlierPress = Boolean(old?.pressed) && old?.format !== DRAFT_FORMAT;
     const format = earlierPress ? undefined : DRAFT_FORMAT;
     // An unsent form that was not kept is only an unsent form.
-    const same = Boolean(old && formOf(old, old.format) === formOf(draft, format) && styleOf(old) === styleOf(draft));
+    const same = Boolean(old && currentForm(old) === currentForm(draft));
     const pressedStyle = earlierPress && old ? styleAtPress(old) : undefined;
     write(account, { ...draft, format, savedAt: same ? old?.savedAt : new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, pressedStyle, bought: old?.bought, pressedWords: old?.pressedWords }).catch(ignore);
 }
@@ -136,13 +135,9 @@ export async function loadVideoWords(account: string): Promise<void> {
     const store = mine(account);
     if (store.wordsLoaded) return;
     await tail;
-    const raw = await userDocStorage.get(wordsSlot(account)).catch(() => null);
-    if (getCacheUser() !== account) return;
-    try {
-        for (const [id, words] of JSON.parse(raw ?? '[]') as [string, VideoWords][]) {
-            if (isText(id) && !store.words.has(id)) store.words.set(id, { prompt: isText(words?.prompt) ? words.prompt : '', character: isText(words?.character) ? words.character : '' });
-        }
-    } catch { /* an unreadable list is the same as an empty one */ }
+    const saved = await storedWords(account).catch(() => null);
+    if (!saved || getCacheUser() !== account) return;
+    for (const [id, words] of saved) if (!store.words.has(id)) store.words.set(id, words);
     store.wordsLoaded = true;
 }
 // The stored list as it is when the write happens. A failed read throws, so nothing is written over the list; unreadable content counts as empty.
@@ -150,7 +145,10 @@ async function storedWords(account: string): Promise<Map<string, VideoWords>> {
     const raw = await userDocStorage.get(wordsSlot(account));
     const words = new Map<string, VideoWords>();
     let list: unknown = [];
-    try { list = JSON.parse(raw ?? '[]'); } catch { list = []; }
+    try {
+        const doc = JSON.parse(raw ?? 'null');
+        list = doc?.owner === account ? doc.words : [];
+    } catch { list = []; }
     if (!Array.isArray(list)) return words;
     for (const entry of list) {
         if (!Array.isArray(entry) || !isText(entry[0])) continue;
@@ -174,7 +172,7 @@ export function saveVideoWords(account: string, videoId: string, words: VideoWor
         merged.delete(videoId);
         merged.set(videoId, entry);
         while (merged.size > WORDS_KEEP) merged.delete(merged.keys().next().value as string);
-        await userDocStorage.set(wordsSlot(account), JSON.stringify([...merged]));
+        await userDocStorage.set(wordsSlot(account), JSON.stringify({ owner: account, words: [...merged] }));
     }).catch(ignore);
 }
 export const readVideoWords = (account: string, videoId: string): VideoWords | null => mine(account).words.get(videoId) ?? null;

@@ -69,7 +69,7 @@ test('A10: only the newest 100 videos keep their words', async () => {
     expect(readVideoWords(owner, 'v100')).toEqual({ prompt: 'p100', character: '' });
 });
 
-const storedWords = async (): Promise<[string, unknown][]> => JSON.parse((await userDocStorage.get(`music-video-words.${owner}`)) ?? '[]');
+const storedWords = async (): Promise<[string, unknown][]> => JSON.parse((await userDocStorage.get(`music-video-words.${owner}`)) ?? '{}').words;
 const restart = async () => { await settle(); resetCacheUser(); await bindCacheUser(owner); };
 
 test('A10 regression: after a restart, a save without a load keeps the words of earlier videos', async () => {
