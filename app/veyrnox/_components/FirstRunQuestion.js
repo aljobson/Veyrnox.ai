@@ -136,7 +136,7 @@ export function FirstRunQuestion() {
       className="vx-overlay vx-overlay-sheet fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6">
       <div className="grid max-h-[calc(100dvh-1.5rem)] w-full max-w-[980px] overflow-y-auto rounded-[28px] border border-white/10 bg-vx-panel shadow-2xl sm:max-h-[calc(100dvh-3rem)] lg:grid-cols-[minmax(0,.86fr)_minmax(0,1.14fr)]">
         <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
-          <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t('app.create.firstRun.firstFrame')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.create.firstRun.firstFrame')}</p>
           <h2 ref={heading} tabIndex={-1} data-testid="first-run-title" className="vx-display mt-3 text-balance text-[32px] outline-none sm:text-[42px]">{t('app.create.firstRun.makeTitle')}</h2>
           <p className="mt-3 max-w-[42ch] text-sm leading-6 text-vx-fg-muted">{t('app.create.firstRun.personalise')}</p>
           <div className="mt-6 grid gap-2" role="group" aria-label={t('app.create.firstRun.makeTitle')}
@@ -171,7 +171,7 @@ export function FirstRunQuestion() {
             <span className="vx-onboarding-orbit" />
           </div>
           <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.18em] text-[#7ff1dc]">{t('app.create.firstRun.motionStudy')}</p>
+            <p className="text-xs font-semibold text-[#7ff1dc]">{t('app.create.firstRun.motionStudy')}</p>
             <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewChoice.copyKey}`)}</p>
             <p className="mt-4 text-xs font-bold text-white/70">{t('app.create.firstRun.journey.title')}</p>
             <ol data-testid="first-run-journey" aria-label={t('app.create.firstRun.journey.title')} className="mt-2 flex flex-wrap items-center gap-2">

@@ -28,7 +28,7 @@ export function UsageMeters() {
       <dl className="mt-4 grid gap-3 sm:grid-cols-3">
         {ROWS.map(([key, label]) => (
           <div key={key} className="rounded-xl border border-vx-border px-4 py-3">
-            <dt className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted uppercase">{label}</dt>
+            <dt className="text-xs font-semibold text-vx-fg-muted">{label}</dt>
             <dd className="mt-1 font-vx-mono text-2xl font-bold text-vx-money vx-num">
               {usage ? `${key === 'month' && usage.truncated ? '≥ ' : ''}${num.format(usage.spent[key])}` : '–'} <span className="text-xs text-vx-fg-muted">cr</span>
             </dd>

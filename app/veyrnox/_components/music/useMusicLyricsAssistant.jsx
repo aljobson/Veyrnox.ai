@@ -100,7 +100,7 @@ export function useMusicLyricsAssistant(custom, limits) {
   return { assistantRequest, setAssistantRequest, assistantBusy, assistantError, lyricistProfileId, setLyricistProfileId, openLyricAssistant, openSelectionAssistant, proposal: <>
       {lyricHandoff?.proposal ? (
         <section aria-label="Review assistant lyrics" className="rounded-2xl border border-vx-accent bg-vx-accent/[0.06] p-4">
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Returned from Chat</p>
+          <p className="text-sm font-semibold text-vx-accent">Returned from Chat</p>
           <h3 className="mt-1 font-vx text-xl font-black">{lyricHandoff.mode === 'selection' ? 'Review the selected-line replacement.' : 'Review before replacing your draft.'}</h3>
           {custom.draft.lyrics !== lyricHandoff.source_lyrics ? <p role="status" className="mt-2 text-sm text-vx-danger">Your Music draft changed after this Chat request. {lyricHandoff.mode === 'selection' ? 'The captured range may have moved, so this replacement cannot apply.' : 'Compare carefully; Apply uses the current revision-safe save path.'}</p> : <p className="mt-2 text-sm text-vx-fg-muted">Nothing has changed yet. Applying creates a normal unsaved Music revision for review and autosave.</p>}
           <label className="mt-4 block text-sm font-bold text-vx-fg-body">{lyricHandoff.mode === 'selection' ? 'Replacement lines' : 'Assistant proposal'}

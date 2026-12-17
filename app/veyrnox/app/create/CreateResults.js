@@ -47,7 +47,7 @@ export function CreateResults({
                       </div>
                       {likenessRejected && frameFallback && (
                         <button type="button" data-testid="create-switch-to-frame-model" onClick={() => { setError(null); chooseModel(frameFallback.id); }}
-                          className="mt-3 min-h-11 rounded-full border border-vx-border px-4 py-2 font-vx-mono text-[11px] font-bold text-vx-accent hover:bg-vx-accent/10">
+                          className="mt-3 min-h-11 rounded-full border border-vx-border px-4 py-2 text-xs font-semibold text-vx-accent hover:bg-vx-accent/10">
                           {t('app.create.referenceLikenessSwitch')}</button>
                       )}
                     </div>

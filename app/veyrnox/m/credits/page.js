@@ -18,7 +18,7 @@ export default function MobileCredits() {
         </div>
 
         <div className="rounded-2xl border border-vx-border bg-vx-panel p-5">
-          <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t('mobile.balance')}</div>
+          <div className="text-xs font-semibold text-vx-fg-muted">{t('mobile.balance')}</div>
           <div className="font-vx-mono text-[52px] font-bold text-vx-money leading-none mt-1 vx-num">
             823<span className="text-lg text-vx-fg-muted ms-1.5">cr</span>
           </div>
@@ -31,7 +31,7 @@ export default function MobileCredits() {
             {t('mobile.topUp')}</Link>
         </div>
 
-        <div className="mt-5 font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t('mobile.recent')}</div>
+        <div className="mt-5 text-xs font-semibold text-vx-fg-muted">{t('mobile.recent')}</div>
         <div className="mt-2 flex flex-col divide-y divide-vx-border/60 rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
           {[
             { l: 'Wan 2.5 · Neon alley test',        d: -16 },

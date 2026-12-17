@@ -247,7 +247,7 @@ export function MusicStudioRecorder({ tempo, signature, sourceAudioRef }) {
   return (
     <section aria-label="Studio audio recording" className="border-t border-vx-border bg-vx-base/80 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Local audio take lane</p><h2 className="mt-1 font-vx text-xl font-black">Record without changing the song</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-vx-fg-muted">Permission begins on intent. Takes stay in this tab, use your current playhead as a label, and are not latency-corrected or mixed into the project.</p></div>
+        <div><p className="text-sm font-semibold text-vx-accent">Local audio take lane</p><h2 className="mt-1 font-vx text-xl font-black">Record without changing the song</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-vx-fg-muted">Permission begins on intent. Takes stay in this tab, use your current playhead as a label, and are not latency-corrected or mixed into the project.</p></div>
         <button type="button" onClick={prepareInput} disabled={busy} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-40">{inputs.length ? 'Refresh inputs' : 'Prepare input'}</button>
       </div>
       {inputs.length ? <div className="mt-4 grid gap-3 sm:grid-cols-3">

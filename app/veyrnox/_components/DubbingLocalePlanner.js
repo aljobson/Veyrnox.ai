@@ -74,7 +74,7 @@ export function DubbingLocalePlanner({
     <details className="rounded-2xl border border-vx-border bg-vx-panel">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent sm:p-5">
         <span>
-          <span className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">MULTI-LOCALE PLAN</span>
+          <span className="text-xs font-semibold text-vx-accent">Multi-locale plan</span>
           <span className="mt-1 block text-lg font-black">{productPresenter ? 'Create multilingual presenter versions.' : 'Review several translations before rendering.'}</span>
           <span className="mt-1 block text-xs leading-5 text-vx-fg-muted">Prepare 2–5 locales, compare one exact total, then approve the whole batch once.</span>
         </span>
@@ -110,7 +110,7 @@ export function DubbingLocalePlanner({
                   <textarea value={locale.script} maxLength={MAX_DUBBING_TRANSLATION} disabled={disabled} onChange={(event) => updateLocale(index, { script: event.target.value })} rows={3} placeholder="Paste text reviewed by a fluent speaker…" className={`${input} mt-2 resize-y`} />
                 </label>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <span className="font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-faint">{locale.script.length}/{MAX_DUBBING_TRANSLATION}</span>
+                  <span className="font-vx-mono text-[9px] font-bold text-vx-fg-faint">{locale.script.length}/{MAX_DUBBING_TRANSLATION}</span>
                   <button type="button" disabled={disabled || !handoff} onClick={() => applyLocale(index)} className="min-h-10 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-40">Use {locale.targetLanguage} in editor</button>
                 </div>
               </li>
@@ -120,7 +120,7 @@ export function DubbingLocalePlanner({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-vx-border pt-4">
           <button type="button" disabled={disabled || plan.locales.length >= MAX_DUBBING_LOCALES} onClick={addLocale} className="min-h-10 rounded-full border border-vx-border px-4 text-xs font-extrabold hover:border-vx-accent disabled:opacity-40">Add locale</button>
           <div aria-live="polite" className="text-right">
-            <p className="font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-fg-faint">EXACT BATCH TOTAL</p>
+            <p className="text-xs font-semibold text-vx-fg-faint">Exact batch total</p>
             <p className="mt-1 text-lg font-black text-vx-money">{quote ? `${quote.totalCredits} credits` : 'Complete every translation'}</p>
             {quote && <p className="text-[10px] text-vx-fg-muted">{quote.locales} locale chains × {quote.unitCredits} credits</p>}
           </div>

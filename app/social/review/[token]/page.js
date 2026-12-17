@@ -41,11 +41,11 @@ export default function SocialReviewPage() {
     }
 
     return <Main className="mx-auto min-h-screen max-w-2xl px-4 py-12 sm:px-8">
-        <div className="mb-8"><div className="text-sm font-black tracking-[0.18em] text-vx-accent">VEYRNOX PUBLISH</div><h1 className="mt-2 text-3xl font-black">{t('social.review.title')}</h1></div>
+        <div className="mb-8"><div className="text-sm font-semibold text-vx-accent">Veyrnox.ai Publish</div><h1 className="mt-2 text-3xl font-black">{t('social.review.title')}</h1></div>
         {error && <p role="alert" className="rounded-xl border border-vx-danger/50 p-4 text-sm text-vx-danger">{error}</p>}
         {!review && !error && <p className="text-sm text-vx-fg-muted">{t('social.review.loading')}</p>}
         {review && <article className="space-y-5 rounded-2xl border border-vx-border p-5">
-            <div><p className="text-xs font-bold uppercase tracking-wide text-vx-fg-muted">{t('social.brand')}</p><p className="font-bold">{review.brand_name}</p></div>
+            <div><p className="text-xs font-semibold text-vx-fg-muted">{t('social.brand')}</p><p className="font-bold">{review.brand_name}</p></div>
             <div className="flex flex-wrap gap-2">{(review.networks || []).map((network) => <span key={network} className="inline-flex items-center gap-2 rounded-full border border-vx-border px-3 py-1 text-sm font-bold"><NetworkLogo network={network} className="h-4 w-4" />{network}</span>)}</div>
             <ol className="space-y-3">{(review.attachments || (review.media ? [review.media] : [])).map((media, index) => <li key={index}>
                 <p>{t('app.publish.carousel.item', { count: index + 1 })}</p>

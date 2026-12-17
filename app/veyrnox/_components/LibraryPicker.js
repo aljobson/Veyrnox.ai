@@ -162,7 +162,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
       <div className="w-full max-w-[720px] max-h-[80dvh] overflow-y-auto rounded-2xl border border-vx-border bg-vx-panel p-5"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-fg-muted">{sourceLabel ? t('public.library.from', { type: t.label(sourceLabel) }) : t("public.LibraryPicker.fromYourLibrary")}</h2>
+          <h2 className="text-sm font-semibold text-vx-fg-muted">{sourceLabel ? t('public.library.from', { type: t.label(sourceLabel) }) : t("public.LibraryPicker.fromYourLibrary")}</h2>
           <button type="button" ref={closeRef} onClick={onClose} aria-label={t("authGate.close")}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" /></button>
         </div>

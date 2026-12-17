@@ -5551,8 +5551,8 @@
   },
   {
     "id": "tools.guided.kicker",
-    "english": "GUIDED AI TOOLS",
-    "translation": "ИНСТРУМЕНТЫ ИИ С ПОДСКАЗКАМИ",
+    "english": "Guided AI tools",
+    "translation": "Инструменты ИИ с подсказками",
     "ratio": 1.87
   },
   {
@@ -5569,8 +5569,8 @@
   },
   {
     "id": "app.create.fixedOutput",
-    "english": "FIXED OUTPUT",
-    "translation": "ФИКСИРОВАННЫЙ РЕЗУЛЬТАТ",
+    "english": "Fixed output",
+    "translation": "Фиксированный результат",
     "ratio": 1.92
   },
   {

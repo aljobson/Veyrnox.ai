@@ -177,7 +177,7 @@ export function Player({ id, titleId = null, seriesSlug = null }) {
 
   return <>{!externalSrc && scriptNonce && account && <Script src="https://embed.cloudflarestream.com/embed/sdk.latest.js" nonce={scriptNonce || undefined} onReady={() => setSdkReady(typeof window.Stream === 'function')} onError={() => setState('error')} />}
   <div className="mx-auto max-w-[1300px] px-4 py-8 pb-40 sm:px-6 sm:pb-32"><div className="max-w-[952px]">
-    {episode && <header className="mb-6"><p className="font-vx-mono text-xs tracking-widest text-vx-accent uppercase">{series.title} · {t('cinema.title.position', { season: series.season, episode: episode.position })}</p><h1 className="mt-2 text-2xl font-extrabold wrap-break-word">{episode.title}</h1></header>}
+    {episode && <header className="mb-6"><p className="text-sm font-semibold text-vx-accent">{series.title} · {t('cinema.title.position', { season: series.season, episode: episode.position })}</p><h1 className="mt-2 text-2xl font-extrabold wrap-break-word">{episode.title}</h1></header>}
     {state === 'external' ? <div className="aspect-video w-full overflow-hidden rounded-2xl border border-vx-border bg-black">
       <iframe title={t('cinema.player.youtube', { title: episode.title })} src={externalSrc} allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen className="h-full w-full" />
     </div> : state === 'playing' ? <div className="aspect-[9/16] w-full max-w-[420px] overflow-hidden rounded-2xl border border-vx-border bg-black mx-auto sm:aspect-video sm:max-w-none">

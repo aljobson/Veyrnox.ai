@@ -18,7 +18,7 @@ export function MusicServerCandidate({ candidate, title, onCancelled }) {
   return (
     <article data-testid={`music-candidate-${label.toLowerCase()}`} data-status={state} className="rounded-2xl border border-vx-border bg-vx-panel p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{single ? 'Track' : t('app.music.suno.version', { label })}</p><h3 className="mt-1 font-vx text-xl font-black">{title || (single ? 'Music draft' : t('app.music.suno.privateDraft', { label }))}</h3></div>
+        <div><p className="text-sm font-semibold text-vx-accent">{single ? 'Track' : t('app.music.suno.version', { label })}</p><h3 className="mt-1 font-vx text-xl font-black">{title || (single ? 'Music draft' : t('app.music.suno.privateDraft', { label }))}</h3></div>
         <span className={`rounded-full border px-3 py-1 text-xs font-bold ${state === 'ready' ? 'border-vx-accent/50 text-vx-accent' : state === 'refunded' || state === 'failed' ? 'border-vx-danger/50 text-vx-danger' : 'border-vx-border text-vx-fg-muted'}`}>{stateLabel}</span>
       </div>
       {state === 'running' || state === 'queued' ? <div aria-label={single ? `Track ${stateLabel.toLocaleLowerCase()}` : t('app.music.suno.versionStatus', { label, status: stateLabel.toLocaleLowerCase() })} aria-busy="true"><MusicCandidateProgress label={label} single={single} /></div> : null}

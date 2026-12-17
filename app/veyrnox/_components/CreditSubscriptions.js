@@ -143,7 +143,7 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
               </p>
             )}
             {isRecommendedPlan(p) && (
-              <p className="mb-2 inline-block rounded-full border border-[#FFD184]/50 bg-[#FFD184]/[0.08] px-3 py-1 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#FFD184]">
+              <p className="mb-2 inline-block rounded-full border border-[#FFD184]/50 bg-[#FFD184]/[0.08] px-3 py-1 text-xs font-semibold text-[#FFD184]">
                 {t('pricing.subs.recommended')}
               </p>
             )}

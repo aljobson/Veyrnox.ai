@@ -24,7 +24,7 @@ function LicensedTrackCard({ track }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0"><p className="font-vx-mono text-[10px] font-bold uppercase tracking-wide text-vx-accent">{tOr(t, categoryKey(track.category), track.category)}</p><h3 className="mt-1 truncate font-vx text-xl font-black">{track.title}</h3><p className="mt-1 text-sm text-vx-fg-muted">{track.creator}</p></div>
+            <div className="min-w-0"><p className="text-sm font-semibold text-vx-accent">{tOr(t, categoryKey(track.category), track.category)}</p><h3 className="mt-1 truncate font-vx text-xl font-black">{track.title}</h3><p className="mt-1 text-sm text-vx-fg-muted">{track.creator}</p></div>
           <span className="shrink-0 rounded-full border border-vx-accent/40 px-2.5 py-1 text-xs font-bold text-vx-accent">{track.license}</span>
           </div>
           <p className="mt-2 text-xs text-vx-fg-muted">{t('musicDiscover.lic.meta', { duration: duration(track.durationSec) })}</p>
@@ -71,7 +71,7 @@ export function LicensedMusicLibrary() {
   return (
     <section aria-labelledby="licensed-music-title" className="mt-16 border-t border-vx-border pt-12">
       <div className="max-w-3xl">
-        <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{t('musicDiscover.lic.eyebrow')}</p>
+        <p className="text-sm font-semibold text-vx-accent">{t('musicDiscover.lic.eyebrow')}</p>
         <h2 id="licensed-music-title" className="mt-2 font-vx text-3xl font-black sm:text-4xl">{t('musicDiscover.lic.title', { count: LICENSED_MUSIC_TRACKS.length })}</h2>
         <p className="mt-3 leading-7 text-vx-fg-body">{t('musicDiscover.lic.lead')}</p>
       </div>

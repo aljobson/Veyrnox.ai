@@ -348,7 +348,7 @@ export default function AuthGate() {
                             {settings.passkeys_enabled !== true && t("authGate.passkeysNeedEnablingInThisEnvironment")}
                         </p>
                     )}
-                    <div className="flex items-center gap-3 mb-3 text-[10px] text-vx-fg-faint uppercase tracking-wider">
+                    <div className="flex items-center gap-3 mb-3 text-xs font-semibold text-vx-fg-faint">
                         <div className="h-px bg-vx-border flex-1" /> {t("authGate.orEmail")}<div className="h-px bg-vx-border flex-1" />
                     </div>
                 </>
@@ -395,7 +395,7 @@ export default function AuthGate() {
                                     // The name changes with the state, so there is no
                                     // aria-pressed: "Hide password, pressed" says two things.
                                     aria-label={showPassword ? t("authGate.hidePassword") : t("authGate.showPassword")}
-                                    className="absolute inset-y-0 end-0 px-3 text-[11px] font-bold uppercase tracking-wide text-vx-fg-muted hover:text-vx-fg"
+                                    className="absolute inset-y-0 end-0 px-3 text-xs font-semibold text-vx-fg-muted hover:text-vx-fg"
                                 >
                                     {showPassword ? t("authGate.hide") : t("authGate.show")}
                                 </button>

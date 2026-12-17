@@ -25,7 +25,7 @@ export default function MobileExplore() {
       <div className="flex-1 overflow-y-auto p-[14px_18px_16px]">
         <div className="flex justify-between items-center mb-3">
           <span className="text-[22px] font-extrabold tracking-[-0.02em]">{t('label.Explore')}</span>
-          <span className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t('mobile.cached')}</span>
+          <span className="text-xs font-semibold text-vx-fg-muted">{t('mobile.cached')}</span>
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 mb-3">
@@ -34,7 +34,7 @@ export default function MobileExplore() {
               key={c}
               onClick={() => { setCat(c); setVisibleCount(TEMPLATE_BATCH_SIZE); }}
               aria-pressed={cat === c}
-              className={`shrink-0 font-vx-mono text-[10px] tracking-[0.12em] font-bold rounded-full px-3.5 py-1.5 border ${
+              className={`shrink-0 text-xs font-semibold rounded-full px-3.5 py-1.5 border ${
                 cat === c
                   ? 'bg-vx-accent text-vx-accent-ink border-transparent'
                   : 'border-vx-border text-vx-fg-muted'

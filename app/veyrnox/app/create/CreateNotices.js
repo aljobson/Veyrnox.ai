@@ -26,7 +26,7 @@ export function CreateNotices({
 }) {
   return (<>          {videoBlocked && videoReason && <p role="alert" className="mt-3 rounded-xl border border-vx-border p-3 text-sm">{t('app.chat.drafts.' + videoReason)}</p>}{soundEligible && (
             <section className="mt-3 rounded-2xl border border-vx-border bg-vx-panel p-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
-              <div><p className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t('app.create.soundPassEyebrow')}</p><p className="mt-1 text-sm font-extrabold text-vx-fg">{t('app.create.soundPassTitle')}</p><p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.create.soundPassHelp')}</p></div>
+              <div><p className="text-xs font-semibold text-vx-accent">{t('app.create.soundPassEyebrow')}</p><p className="mt-1 text-sm font-extrabold text-vx-fg">{t('app.create.soundPassTitle')}</p><p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.create.soundPassHelp')}</p></div>
               <button type="button" onClick={continueWithGeneratedSound} className="mt-3 min-h-11 shrink-0 rounded-full bg-vx-accent px-5 py-2.5 text-sm font-extrabold text-vx-accent-ink sm:mt-0">{t('app.create.soundPassAction')}</button>
             </section>
           )}
@@ -35,7 +35,7 @@ export function CreateNotices({
           {oddlingTransfer && (
             <section role="status" data-assistant-target="create.oddling-handoff" className="mt-3 flex flex-col gap-3 rounded-xl border border-vx-border bg-vx-panel px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t("app.create.oddlingLoaded")}</div>
+                <div className="text-xs font-semibold text-vx-accent">{t("app.create.oddlingLoaded")}</div>
                 <div className="mt-1 text-sm font-extrabold text-vx-fg">{t('app.create.characterLinked',{name:oddlingTransfer.oddling_name || t('app.create.editedCharacter')})}</div>
                 <p className="mt-1 text-xs text-vx-fg-muted">
                   {[oddlingTransfer.body_type, oddlingTransfer.wardrobe_style, oddlingTransfer.hair].filter(Boolean).join(' · ')}

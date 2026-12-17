@@ -2,7 +2,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'talking-photo',
     label: 'Talking photo',
-    eyebrow: 'IMAGE + SPEECH',
+    eyebrow: 'Image + speech',
     description: 'Have one portrait deliver a script or recording.',
     modelId: 'kling-avatar-v2',
     modelIds: ['kling-avatar-v2', 'sync-lipsync-v3'],
@@ -16,7 +16,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'product-presenter',
     label: 'Product presenter',
-    eyebrow: 'PRODUCT COMPOSITE + SPEECH',
+    eyebrow: 'Product composite + speech',
     description: 'Animate one approved presenter-and-product composite with a script or recording.',
     modelId: 'kling-avatar-v2',
     sourceKind: 'image',
@@ -29,7 +29,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'talking-cartoon',
     label: 'Talking illustration',
-    eyebrow: 'ARTWORK + SPEECH',
+    eyebrow: 'Artwork + speech',
     description: 'Animate one original illustration with a script or recording.',
     modelId: 'kling-avatar-v2',
     sourceKind: 'image',
@@ -42,7 +42,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'talking-animal',
     label: 'Talking animal',
-    eyebrow: 'ANIMAL + SPEECH',
+    eyebrow: 'Animal + speech',
     description: 'Animate one permitted animal image with a script or recording.',
     modelId: 'kling-avatar-v2',
     sourceKind: 'image',
@@ -55,7 +55,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'baby-podcast',
     label: 'Synthetic baby podcast',
-    eyebrow: 'SYNTHETIC BABY + SPEECH',
+    eyebrow: 'Synthetic baby + speech',
     description: 'Have an original synthetic baby character deliver a short podcast line.',
     modelId: 'kling-avatar-v2',
     sourceKind: 'image',
@@ -68,7 +68,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'video-lip-sync',
     label: 'Video lip sync',
-    eyebrow: 'VIDEO + SPEECH',
+    eyebrow: 'Video + speech',
     description: 'Replace the speech in a short clip while keeping the performance.',
     modelId: 'latentsync',
     modelIds: ['latentsync', 'sync-lipsync-1.9-long'],
@@ -82,7 +82,7 @@ export const PERFORMANCE_WORKFLOWS = [
   {
     id: 'singing-photo',
     label: 'Singing photo',
-    eyebrow: 'IMAGE + SONG',
+    eyebrow: 'Image + song',
     description: 'Sync one permitted portrait to a cleared song clip.',
     modelId: 'kling-avatar-v2',
     sourceKind: 'image',
@@ -92,11 +92,11 @@ export const PERFORMANCE_WORKFLOWS = [
     defaultSpeechSource: 'upload',
     status: 'available',
   },
-  { id: 'dialogue', label: 'Dialogue', eyebrow: '2–4 SPEAKERS', description: 'Stage ordered turns, distinct stock voices and reusable audio.', status: 'tool', href: '/app/dialogue' },
+  { id: 'dialogue', label: 'Dialogue', eyebrow: '2–4 speakers', description: 'Stage ordered turns, distinct stock voices and reusable audio.', status: 'tool', href: '/app/dialogue' },
   {
     id: 'video-dubbing',
     label: 'Video dubbing',
-    eyebrow: 'REVIEWED LOCALISE',
+    eyebrow: 'Reviewed localise',
     description: 'Turn an approved translation or dubbed track into a lip-synced locale version.',
     modelId: 'latentsync',
     modelIds: ['latentsync', 'sync-lipsync-1.9-long'],
@@ -108,7 +108,7 @@ export const PERFORMANCE_WORKFLOWS = [
     defaultLanguage: 'English',
     status: 'available',
   },
-  { id: 'motion', label: 'Motion control', eyebrow: 'REFERENCE', description: 'Transfer cleared movement to an original character.', status: 'planned' },
+  { id: 'motion', label: 'Motion control', eyebrow: 'Reference', description: 'Transfer cleared movement to an original character.', status: 'planned' },
 ];
 
 export const LIP_SYNC_ENGINE_CONTRACTS = Object.freeze([

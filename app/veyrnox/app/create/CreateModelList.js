@@ -13,14 +13,14 @@ export function CreateModelList({
   const [query, setQuery] = useState('');
   const pickerModels = query ? filterModelsForPicker(visibleModels, query) : visibleModels;
   return (<>            <div className="flex items-baseline justify-between mb-3">
-              <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.modelHeading")}</span>
+              <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
-                <span className="inline-flex items-center gap-1 font-vx-mono text-[9px] tracking-[0.12em] text-vx-accent">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-vx-accent">
                   <Icon name="dot" size={10} className="inline-block align-[1px]" />{' '}{t("app.create.livePrices")}</span>
               ) : catalogStatus === 'loading' ? (
-                <span className="font-vx-mono text-[9px] tracking-[0.12em] text-vx-fg-muted">{t("app.create.checkingPrices")}</span>
+                <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.checkingPrices")}</span>
               ) : (
-                <span className="font-vx-mono text-[9px] tracking-[0.12em] text-vx-danger">{t("app.create.pricesUnavailable")}</span>
+                <span className="text-xs font-semibold text-vx-danger">{t("app.create.pricesUnavailable")}</span>
               )}
             </div>
             {catalogStatus !== 'live' && (
@@ -40,13 +40,13 @@ export function CreateModelList({
             </label>
             <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label={t("app.create.priceTier")}>
               <button type="button" onClick={() => setTier(null)} aria-pressed={tier == null}
-                className={`vx-press inline-flex min-h-10 items-center rounded-full border px-3 py-1 font-vx-mono text-[10px] uppercase tracking-[0.1em] pointer-coarse:min-h-11 ${tier == null ? 'border-vx-accent text-vx-accent' : 'border-vx-fg/15 text-vx-fg-muted hover:bg-vx-fg/[0.04]'}`}>{t('app.create.modelPicker.all')}</button>
+                className={`vx-press inline-flex min-h-10 items-center rounded-full border px-3 py-1 text-xs font-semibold pointer-coarse:min-h-11 ${tier == null ? 'border-vx-accent text-vx-accent' : 'border-vx-fg/15 text-vx-fg-muted hover:bg-vx-fg/[0.04]'}`}>{t('app.create.modelPicker.all')}</button>
               {TIERS.map((type) => (
                 <button
                   key={type}
                   onClick={() => setTier(tier === type ? null : type)}
                   aria-pressed={tier === type}
-                  className={`vx-press inline-flex min-h-10 items-center rounded-full px-3 py-1 border font-vx-mono text-[10px] tracking-[0.1em] uppercase pointer-coarse:min-h-11 ${
+                  className={`vx-press inline-flex min-h-10 items-center rounded-full px-3 py-1 border text-xs font-semibold pointer-coarse:min-h-11 ${
                     tier === type ? 'border-vx-accent text-vx-accent' : 'border-vx-fg/15 text-vx-fg-muted hover:bg-vx-fg/[0.04]'
                   }`}
                 >
@@ -83,9 +83,9 @@ export function CreateModelList({
                         <span className="block truncate text-sm font-bold">{m.name}</span>
                       </span>
                       {m.gated && (
-                        <span className="font-vx-mono text-[10px] tracking-[0.1em] text-vx-money shrink-0">{t("app.create.premium")}</span>
+                        <span className="text-xs font-semibold text-vx-money shrink-0">{t("app.create.premium")}</span>
                       )}
-                      <span className="font-vx-mono text-[10px] tracking-[0.1em] text-vx-fg-body uppercase shrink-0">{tOr(t,`public.library.${m.kind}`,m.kind)}</span>
+                      <span className="text-xs font-semibold text-vx-fg-body shrink-0">{tOr(t,`public.library.${m.kind}`,m.kind)}</span>
                     </span>
                     {freeLeftFor(freeMap, m.id) > 0
                       ? <span className="font-vx-mono text-[12px] font-bold text-vx-accent shrink-0">{t(pluralKey(t,locale,'app.create.freeRemaining',freeLeftFor(freeMap,m.id)),{count:number(freeLeftFor(freeMap,m.id))})}</span>

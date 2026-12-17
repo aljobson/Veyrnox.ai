@@ -61,10 +61,10 @@ export function modelDetail(model) {
   const facts = modelFacts(model);
   const badges = modelBadges({ ...model, kind: model.kind || kindOf(model.modality) });
   const required = facts.filter((fact) => /input$/i.test(fact.label) && /^Required/.test(fact.value));
-  const inferredRequired = badges.includes('IMAGE + AUDIO') ? 'image and audio'
-    : badges.includes('VIDEO + AUDIO') ? 'video and audio'
-      : badges.includes('IMAGE REF') ? 'image'
-        : badges.includes('VIDEO REF') ? 'video'
+  const inferredRequired = badges.includes('Image + audio') ? 'image and audio'
+    : badges.includes('Video + audio') ? 'video and audio'
+      : badges.includes('Image ref') ? 'image'
+        : badges.includes('Video ref') ? 'video'
           : null;
   const requiredText = required.length
     ? `Add the required ${required.map((fact) => fact.label.replace(/ input$/i, '').toLowerCase()).join(' and ')}.`

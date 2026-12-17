@@ -28,7 +28,7 @@ export default async function AboutPage() {
       <MarketingNav />
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
         <article className="max-w-[760px]">
-          <p className="font-vx-mono text-[12px] font-bold tracking-[0.18em] uppercase text-vx-fg-muted">{t('about.kicker')}</p>
+          <p className="text-sm font-semibold text-vx-fg-muted">{t('about.kicker')}</p>
           <h1 className="vx-display vx-title-index mt-5">{t('about.title')}</h1>
           <p className="mt-7 text-lg sm:text-xl text-vx-fg-body leading-[1.6]">
             {t('about.lead')}

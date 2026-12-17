@@ -44,7 +44,7 @@ export default function ImageWalkthrough({ onPoint, onStop, onActiveChange }) {
 
   return (
     <section aria-label="Image walkthrough" className="mb-4 rounded-xl border border-vx-accent/40 bg-vx-accent/5 p-4">
-      <p className="font-vx-mono text-[10px] uppercase tracking-wide text-vx-accent">Image walkthrough · Step {stepNumber}</p>
+      <p className="text-sm font-semibold text-vx-accent">Image walkthrough · Step {stepNumber}</p>
       <h3 className="mt-1 text-sm font-bold">{step.title}</h3>
       <p role="status" className="mt-2 text-sm leading-6 text-vx-fg-body">{step.message}</p>
       {error && <p role="alert" className="mt-2 text-sm text-vx-danger">{error}</p>}

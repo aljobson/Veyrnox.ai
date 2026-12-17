@@ -34,7 +34,7 @@ export function CopyButton({ value, label, copiedLabel, title, className = '' })
       onClick={copy}
       title={title || `${label} ${value}`}
       data-print="hide"
-      className={`inline-flex items-center gap-1 rounded-full border border-vx-border px-2 py-0.5 font-vx-mono text-[9px] tracking-[0.1em] transition-colors hover:border-vx-accent hover:text-vx-fg ${
+      className={`inline-flex items-center gap-1 rounded-full border border-vx-border px-2 py-0.5 text-xs font-semibold transition-colors hover:border-vx-accent hover:text-vx-fg ${
         state === 'copied' ? 'border-vx-accent text-vx-accent' : state === 'failed' ? 'border-vx-danger text-vx-danger' : 'text-vx-fg-muted'
       } ${className}`}
     >

@@ -67,7 +67,7 @@ export default async function OddlingPage({ params }) {
             className="aspect-[2/3] w-full rounded-2xl border border-vx-border bg-vx-panel object-contain"
           />
           <article>
-            <p className="font-vx-mono text-[11px] font-bold tracking-[0.14em] text-vx-accent">{oddling.accent}</p>
+            <p className="text-sm font-semibold text-vx-accent">{oddling.accent}</p>
             <h1 className="mt-3 vx-display vx-title-detail">{oddling.name}</h1>
             <p className="mt-4 text-lg text-vx-fg-body max-w-[46ch] leading-[1.5]">{oddling.hook}</p>
             <p className="mt-4 text-[15px] text-vx-fg-muted max-w-[52ch] leading-[1.55]">

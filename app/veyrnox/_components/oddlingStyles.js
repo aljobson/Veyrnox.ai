@@ -1,5 +1,5 @@
 // Class strings shared by the Oddling Studio pieces.
-export const chip = (on) => `rounded-full border px-3 py-1.5 font-vx-mono text-[10px] font-bold transition-colors ${
+export const chip = (on) => `rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
   on ? 'border-vx-accent bg-vx-accent/[0.09] text-vx-accent' : 'border-vx-border bg-vx-base text-vx-fg-muted hover:border-vx-fg/30 hover:text-vx-fg'
 }`;
 

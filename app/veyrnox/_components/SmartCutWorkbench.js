@@ -82,7 +82,7 @@ export function SmartCutWorkbench({ showText = true, items, output, showSlow, di
     <section className="mb-4 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel-raised" aria-labelledby="smart-cut-workbench-title">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vx-border px-4 py-3">
         <div>
-          <p className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t('app.smartCut.workbench.eyebrow')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.smartCut.workbench.eyebrow')}</p>
           <h3 id="smart-cut-workbench-title" className="mt-1 text-sm font-black">{t('app.smartCut.workbench.title')}</h3>
         </div>
         <div className="flex items-center gap-2">

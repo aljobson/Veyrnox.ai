@@ -64,10 +64,9 @@ export default async function DevelopersPage() {
       </div>
 
       <section className="mt-24 sm:mt-32" aria-labelledby="api-heading">
-        <p className="text-sm font-semibold text-vx-fg-muted">{t('dev.api.kicker')}</p>
-        <h2 id="api-heading" className="vx-display mt-4 text-[40px] sm:text-[58px]">{t('dev.api.title')}</h2>
+        <h2 id="api-heading" className="vx-display text-[40px] sm:text-[58px]">{t('dev.api.title')}</h2>
         <div className="mt-7 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 max-w-3xl">
-          <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{API}</code>
+          <code dir="ltr" className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{API}</code>
           <CopyButton value={API} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
         </div>
         <ul className="mt-10 grid md:grid-cols-2 border-t border-vx-border">
@@ -86,7 +85,7 @@ export default async function DevelopersPage() {
         <div className="min-w-0">
           <p className="text-vx-fg-body leading-[1.65]">{t('dev.oauth.p')}</p>
           <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3">
-            <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{OAUTH_METADATA}</code>
+            <code dir="ltr" className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{OAUTH_METADATA}</code>
             <CopyButton value={OAUTH_METADATA} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
           </div>
           <ol className="mt-7 space-y-4 text-[15px] leading-[1.6] text-vx-fg-body">

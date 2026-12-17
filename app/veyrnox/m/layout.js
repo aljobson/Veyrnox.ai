@@ -24,7 +24,7 @@ export default async function MobileLayout({ children }) {
   const { t } = await getT();
   return (
     <div className="min-h-dvh flex flex-col items-center py-6">
-      <div role="note" className="mb-3 mx-4 max-w-[420px] rounded-full border border-vx-warn/40 bg-vx-warn/[0.08] px-4 py-2 text-center font-vx-mono text-[10px] tracking-[0.1em] text-vx-warn">
+      <div role="note" className="mb-3 mx-4 max-w-[420px] rounded-full border border-vx-warn/40 bg-vx-warn/[0.08] px-4 py-2 text-center text-xs font-semibold text-vx-warn">
         {t('mobile.notice')}{' '}
         <Link href="/app" className="underline underline-offset-2 hover:text-vx-fg">{t('mobile.open')}</Link>
       </div>

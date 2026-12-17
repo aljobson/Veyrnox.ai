@@ -322,7 +322,7 @@ export default function OddlingStudio() {
       <header className="border-b border-vx-border bg-vx-panel px-5 py-5 sm:px-7 xl:px-10 xl:py-3">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div className="min-w-0">
-            <span className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t("app.oddlings.eyebrow")}</span>
+            <span className="text-sm font-semibold text-vx-accent">{t("app.oddlings.eyebrow")}</span>
             <h1 data-testid="oddling-title" className="vx-display mt-2 text-3xl sm:text-4xl xl:mt-1 xl:text-3xl">{t("app.oddlings.title")}</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-vx-fg-body xl:hidden">{t("app.oddlings.intro")}</p>
           </div>
@@ -344,7 +344,7 @@ export default function OddlingStudio() {
             <div data-assistant-target="oddlings.reference" className="mt-5 rounded-2xl border border-vx-border bg-vx-base p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <span className="font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-fg-muted">{t("app.oddlings.optionalReference")}</span>
+                  <span className="text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.optionalReference")}</span>
                   <p className="mt-1 text-xs text-vx-fg-faint">{t("app.oddlings.moodboard")}</p>
                 </div>
                 {(references.length < referenceMax || referenceMax === 1) && <label className={chip(!!reference)}>
@@ -356,7 +356,7 @@ export default function OddlingStudio() {
               {references.length > referenceMax && <p role="alert">{t(pluralKey(t, locale, 'app.create.sources.overLimit', referenceMax), { count: referenceMax })}</p>}
               {references.map((item, index) => <div key={`${item.file.lastModified}:${item.file.size}:${index}`}>
                 <OddlingReferencePreview file={item.file} alt={t('app.oddlings.referenceAlt',{name:item.name})} />
-                <button type="button" onClick={() => removeReference(index)} className="mt-2 font-vx-mono text-[9px] font-bold text-vx-fg-muted underline">{t('app.oddlings.removeReference')}</button>
+                <button type="button" onClick={() => removeReference(index)} className="mt-2 text-xs font-semibold text-vx-fg-muted underline">{t('app.oddlings.removeReference')}</button>
                 {index > 0 && <button type="button" className={chip(false)} aria-label={t('app.create.sources.moveEarlier')} onClick={() => moveReference(index, index - 1)}><Icon name="arrowUp" size={14} /></button>}
                 {index < references.length - 1 && <button type="button" className={chip(false)} aria-label={t('app.create.sources.moveLater')} onClick={() => moveReference(index, index + 1)}><Icon name="arrowDown" size={14} /></button>}
               </div>)}
@@ -371,11 +371,11 @@ export default function OddlingStudio() {
 
             <div className="mt-5 grid grid-cols-2 gap-2">
               <label>
-                <span className="mb-1 block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{t("app.oddlings.name")}</span>
+                <span className="mb-1 block text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.name")}</span>
                 <input value={picks.oddling_name || ''} onChange={(event) => setPick('oddling_name', event.target.value)} maxLength={40} className={field} />
               </label>
               <label>
-                <span className="mb-1 block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{t("app.oddlings.voice")}</span>
+                <span className="mb-1 block text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.voice")}</span>
                 <select value={picks.oddling_voice || ''} onChange={(event) => setPick('oddling_voice', event.target.value)} className={field}>
                   <option value="">{t("app.oddlings.choose")}</option>
                   {ODDLING_TONES.map(([label]) => <option key={label}>{label}</option>)}
@@ -383,18 +383,18 @@ export default function OddlingStudio() {
               </label>
             </div>
             <label className="mt-3 block">
-              <span className="mb-1 block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{t("app.oddlings.followReason")}</span>
+              <span className="mb-1 block text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.followReason")}</span>
               <input value={picks.oddling_obsession || ''} onChange={(event) => setPick('oddling_obsession', event.target.value)} maxLength={140} className={field} />
             </label>
             <label className="mt-3 block">
-              <span className="mb-1 block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{t("app.oddlings.show")}</span>
+              <span className="mb-1 block text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.show")}</span>
               <select value={picks.oddling_show || ''} onChange={(event) => setPick('oddling_show', event.target.value)} className={field}>
                 <option value="">{t("app.oddlings.chooseFormat")}</option>
                 {ODDLING_SHOWS.map(([label]) => <option key={label}>{label}</option>)}
               </select>
             </label>
             <label className="mt-3 block">
-              <span className="mb-1 block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{t("app.oddlings.canon")}</span>
+              <span className="mb-1 block text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.canon")}</span>
               <textarea value={picks.oddling_rule || ''} onChange={(event) => setPick('oddling_rule', event.target.value)} maxLength={160} rows={2} className={`${field} resize-none`} />
             </label>
 
@@ -404,7 +404,7 @@ export default function OddlingStudio() {
             )}
 
             <label className="mt-5 block">
-              <span className="mb-1 block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-muted">{mode === 'motion' ? t("app.oddlings.portraitScene") : t("app.oddlings.firstScene")}</span>
+              <span className="mb-1 block text-xs font-semibold text-vx-fg-muted">{mode === 'motion' ? t("app.oddlings.portraitScene") : t("app.oddlings.firstScene")}</span>
               <PromptBox enhance value={scene} onChange={(event) => setScene(event.target.value)} maxLength={300} rows={3} />
             </label>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -412,7 +412,7 @@ export default function OddlingStudio() {
             </div>
 
             <details data-assistant-target="oddlings.prompt" className="mt-5 rounded-xl border border-vx-border bg-vx-base p-3">
-              <summary className="cursor-pointer font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-fg-muted">{t("app.oddlings.promptPreview")}</summary>
+              <summary className="cursor-pointer text-xs font-semibold text-vx-fg-muted">{t("app.oddlings.promptPreview")}</summary>
               <p className="mt-3 break-words text-xs leading-relaxed text-vx-fg-body">{promptPreview}</p>
             </details>
 
@@ -427,7 +427,7 @@ export default function OddlingStudio() {
           <div className="mx-auto max-w-6xl">
             <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
               <div>
-                <span className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t(pluralKey(t,locale,'app.oddlings.humans',ODDLING_ARCHETYPES.filter((item) => item.kind === 'human').length),{count:number(ODDLING_ARCHETYPES.filter((item) => item.kind === 'human').length)})} · {t(pluralKey(t,locale,'app.oddlings.beings',ODDLING_ARCHETYPES.filter((item) => item.kind === 'creature').length),{count:number(ODDLING_ARCHETYPES.filter((item) => item.kind === 'creature').length)})}</span>
+                <span className="text-sm font-semibold text-vx-accent">{t(pluralKey(t,locale,'app.oddlings.humans',ODDLING_ARCHETYPES.filter((item) => item.kind === 'human').length),{count:number(ODDLING_ARCHETYPES.filter((item) => item.kind === 'human').length)})} · {t(pluralKey(t,locale,'app.oddlings.beings',ODDLING_ARCHETYPES.filter((item) => item.kind === 'creature').length),{count:number(ODDLING_ARCHETYPES.filter((item) => item.kind === 'creature').length)})}</span>
                 <h2 className="vx-display mt-2 text-5xl sm:text-6xl">{t("app.oddlings.libraryTitle")}</h2>
                 <p className="mt-3 max-w-2xl text-vx-fg-body">{t("app.oddlings.exploreIntro")}</p>
               </div>
@@ -443,7 +443,7 @@ export default function OddlingStudio() {
               <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {library.map((item) => (
                   <article key={item.id} data-saved-passport-id={item.id} data-assistant-target={highlightedPassportId === item.id ? 'oddlings.saved' : undefined} className="scroll-mt-24 rounded-2xl border border-vx-border bg-vx-panel p-5">
-                    <span className="font-vx-mono text-[9px] font-bold tracking-[0.12em] text-vx-accent">{t("app.oddlings.savedPassport")}</span>
+                    <span className="text-sm font-semibold text-vx-accent">{t("app.oddlings.savedPassport")}</span>
                     <h3 className="mt-2 text-xl font-extrabold">{item.name}</h3>
                     <p className="mt-2 text-xs leading-relaxed text-vx-fg-muted">{item.picks.oddling_obsession || t("app.oddlings.noPremise")}</p>
                     <p className="mt-4 font-vx-mono text-[9px] text-vx-fg-faint">{new Intl.DateTimeFormat(localeTag(locale), { dateStyle: 'medium', timeStyle: 'short' }).format(item.savedAt)}</p>

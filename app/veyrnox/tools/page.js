@@ -52,7 +52,7 @@ export default async function Tools() {
         </p>
         {guided.length > 0 && (
           <section aria-labelledby="guided-tools-heading" className="mb-14">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('tools.guided.kicker')}</p>
+            <p className="text-sm font-semibold text-vx-accent">{t('tools.guided.kicker')}</p>
             <h2 id="guided-tools-heading" className="mt-1 text-2xl font-black tracking-[-0.03em]">{t('tools.guided.title')}</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('tools.guided.lead')}</p>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -60,7 +60,7 @@ export default async function Tools() {
                 <li key={tool.id} className="flex min-h-52 flex-col rounded-2xl border border-vx-border bg-vx-panel-raised p-5 shadow-[0_1px_0_rgb(var(--vx-border)),0_14px_34px_rgb(0_0_0/0.08)]">
                   <div className="flex items-start justify-between gap-3">
                     <span className="grid size-11 place-items-center rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.07] text-lg text-vx-accent"><Icon name="sparkle" size={20} /></span>
-                    <span className="rounded-full bg-vx-panel px-2.5 py-1 font-vx-mono text-[9px] font-bold tracking-[0.08em] text-vx-fg-muted">{Number.isFinite(tool.credits) ? t('tools.guided.basePrice', { price: tool.credits }) : t(tool.priceKey)}</span>
+                    <span className="rounded-full bg-vx-panel px-2.5 py-1 font-vx-mono text-[9px] font-bold text-vx-fg-muted">{Number.isFinite(tool.credits) ? t('tools.guided.basePrice', { price: tool.credits }) : t(tool.priceKey)}</span>
                   </div>
                   <h3 className="mt-4 text-base font-extrabold text-vx-fg">{t(tool.titleKey)}</h3>
                   <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t(tool.blurbKey)}</p>

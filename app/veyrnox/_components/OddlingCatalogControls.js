@@ -8,7 +8,7 @@ import { CATEGORY_ICONS, SLIDER_SCALES, SWATCHES, sliderPosition, sliderValue, t
 import { pictureTileSrc } from '../_lib/oddlingPictureTiles';
 import { OddlingMannequin } from './OddlingMannequin';
 
-const legend = 'font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-fg-muted';
+const legend = 'text-xs font-semibold text-vx-fg-muted';
 const tileBase = 'group relative flex min-w-0 flex-col items-center overflow-hidden rounded-xl border bg-vx-base text-center transition-colors';
 const tileTone = (on) => (on ? 'border-vx-accent bg-vx-accent/[0.07]' : 'border-vx-border hover:border-vx-fg/30');
 

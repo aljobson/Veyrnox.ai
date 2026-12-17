@@ -82,7 +82,7 @@ export function TitlePage({ id }) {
   const editorialMembership = editorialSeriesForEpisode(title.id);
 
   return <div className="mx-auto max-w-[1300px] px-4 py-10 pb-40 sm:px-6 sm:py-16 sm:pb-32"><div className="max-w-[952px]">
-    <p className="mb-4 font-vx-mono text-xs tracking-widest text-vx-accent">{editorialMembership ? t('cinema.title.kicker', { detail: t('cinema.title.position', { season: editorialMembership.series.season, episode: editorialMembership.episode.position }) }) : t('cinema.title.kicker', { detail: tOr(t, `cinema.type.${title.content_type}`, title.content_type) }).toUpperCase()}</p>
+    <p className="mb-4 text-xs font-semibold text-vx-accent">{editorialMembership ? t('cinema.title.kicker', { detail: t('cinema.title.position', { season: editorialMembership.series.season, episode: editorialMembership.episode.position }) }) : t('cinema.title.kicker', { detail: tOr(t, `cinema.type.${title.content_type}`, title.content_type) }).toUpperCase()}</p>
     <CinemaPoster id={title.id} title={title.title} eager sizes="(min-width: 1024px) 952px, 100vw" className="mb-8" />
     <h1 className="vx-display vx-title-detail wrap-break-word">{title.title}</h1>
     {editorialMembership && <p className="mt-3 text-sm"><Link href={localize(`/social-cinema/series/${editorialMembership.series.slug}`)} className="font-bold text-vx-accent underline">{editorialMembership.series.title}</Link> · {t('cinema.title.position', { season: editorialMembership.series.season, episode: editorialMembership.episode.position })}</p>}

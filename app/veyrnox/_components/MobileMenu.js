@@ -116,7 +116,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
               <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[...new Set(items.map((it) => it.group))].map((group) => (
                   <section key={group} aria-label={t.label(group)}>
-                    <p className="px-3 pb-1 font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-faint uppercase">{t.label(group)}</p>
+                    <p className="px-3 pb-1 text-xs font-semibold text-vx-fg-faint">{t.label(group)}</p>
                     <ul className="grid gap-1">{renderLinks(items.filter((it) => it.group === group))}</ul>
                   </section>
                 ))}
@@ -136,7 +136,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
               {t('chrome.contactTitle')}
             </a>
             <div className="mt-2 flex items-center justify-between border-t border-vx-border pt-3">
-              <span className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-faint">{t('ui.theme')}</span>
+              <span className="text-xs font-semibold text-vx-fg-faint">{t('ui.theme')}</span>
               <div className="flex items-center gap-2">{languageMenu && <LanguageMenu id="vx-studio-language-menu" />}<ThemeToggle /></div>
             </div>
           </nav>

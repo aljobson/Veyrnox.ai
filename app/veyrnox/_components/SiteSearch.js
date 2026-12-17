@@ -205,7 +205,7 @@ function SearchOverlay({ onClose }) {
         <div id="vx-search-results" className="max-h-[52vh] overflow-y-auto" role={query.trim() && results.length ? 'listbox' : 'region'} aria-label={t('search.results')}>
           {query.trim() === '' ? (
             <div className="px-5 py-5">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-vx-fg-muted">{t('search.starters')}</p>
+              <p className="mb-3 text-xs font-semibold text-vx-fg-muted">{t('search.starters')}</p>
               <div className="grid gap-2 sm:grid-cols-3">
                 {starters.map((item) => (
                   <button key={item.href} type="button" onClick={() => go(item)} className="vx-press min-h-20 rounded-xl border border-vx-border p-3 text-start hover:border-vx-accent">
@@ -250,7 +250,7 @@ function SearchOverlay({ onClose }) {
                   i === cursor ? 'bg-vx-accent/[0.08]' : 'hover:bg-vx-accent/[0.05]'
                 }`}
               >
-                <span className="mt-0.5 w-[62px] shrink-0 font-vx-mono text-[9px] uppercase tracking-[0.12em] text-vx-fg-muted">
+                <span className="mt-0.5 w-[62px] shrink-0 text-xs font-semibold text-vx-fg-muted">
                   {tOr(t, `search.group.${item.group}`, item.group)}
                 </span>
                 <span className="min-w-0">
@@ -264,7 +264,7 @@ function SearchOverlay({ onClose }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-vx-border px-5 py-2.5 font-vx-mono text-[9.5px] tracking-[0.12em] text-vx-fg-faint">
+        <div className="flex items-center justify-between border-t border-vx-border px-5 py-2.5 text-xs font-semibold text-vx-fg-faint">
           <span>{t('search.keys')}</span>
           <span aria-live="polite" aria-atomic="true">{t(pluralKey(t, locale, 'search.count', results.length), { n: results.length })}</span>
         </div>

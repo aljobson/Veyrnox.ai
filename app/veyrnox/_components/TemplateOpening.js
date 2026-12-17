@@ -44,7 +44,7 @@ export function TemplateOpening({ name }) {
         </span>
         <div>
           {name && <p className="vx-display text-[22px] leading-tight sm:text-[26px]">{name}</p>}
-          <p className="mt-1.5 font-vx-mono text-[11px] tracking-[0.14em] text-vx-fg-muted">{t('app.create.openingTemplate')}</p>
+          <p className="mt-1.5 text-xs font-semibold text-vx-fg-muted">{t('app.create.openingTemplate')}</p>
         </div>
       </div>
     </div>

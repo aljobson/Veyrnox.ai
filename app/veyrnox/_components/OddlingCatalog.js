@@ -30,15 +30,15 @@ export function OddlingCatalog({ picks, onPick, onClear, hiddenGroupIds = [] }) 
           <div className="grid grid-cols-[148px_minmax(0,1fr)] items-stretch gap-3 lg:grid-cols-1">
             <div className="rounded-xl border border-vx-border bg-vx-panel p-1"><OddlingMannequin picks={picks} focus={CATEGORY_FOCUS[categoryId] || 'body'} className="h-56 w-full lg:h-[28rem]" label={t("app.oddlings.catalog.preview")} /></div>
             <div className="flex min-w-0 flex-col">
-              <span className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t("app.oddlings.catalog.eyebrow")}</span>
+              <span className="text-sm font-semibold text-vx-accent">{t("app.oddlings.catalog.eyebrow")}</span>
               <h2 className="mt-1 text-xl font-extrabold leading-tight">{t("app.oddlings.catalog.heading")}</h2>
               <dl className="mt-2 space-y-1 font-vx-mono text-[9px] text-vx-fg-faint">
-                {summary.map(([name, value, field]) => <div key={name} className="flex gap-2"><dt className="w-10 shrink-0 uppercase">{name}</dt><dd className="truncate text-vx-fg">{value ? characterOptionLabel(field, value) : t("app.create.character.any")}</dd></div>)}
+                {summary.map(([name, value, field]) => <div key={name} className="flex gap-2"><dt className="w-10 shrink-0 text-xs font-semibold">{name}</dt><dd className="truncate text-vx-fg">{value ? characterOptionLabel(field, value) : t("app.create.character.any")}</dd></div>)}
               </dl>
               <p className="mt-auto pt-2 text-[10px] leading-snug text-vx-fg-faint">{t("app.oddlings.catalog.note")}</p>
               <div className="mt-2 flex items-center justify-between gap-3">
                 <span className="font-vx-mono text-[10px] text-vx-fg-muted">{t(pluralKey(t, locale, 'app.oddlings.catalog.chosen', total), {count:number(total)})}</span>
-                {onClear && <button type="button" onClick={onClear} disabled={!total} className="font-vx-mono text-[10px] font-bold text-vx-fg-muted underline disabled:opacity-40">{t("app.oddlings.catalog.clear")}</button>}
+                {onClear && <button type="button" onClick={onClear} disabled={!total} className="text-xs font-semibold text-vx-fg-muted underline disabled:opacity-40">{t("app.oddlings.catalog.clear")}</button>}
               </div>
             </div>
           </div>

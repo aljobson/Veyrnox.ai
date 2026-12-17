@@ -40,7 +40,7 @@ test('new key families, TTL and sample units survive every translation', () => {
     for (const family of ['cinema.series.', 'mobile.', 'oauth.', 'social.', 'callback.', 'privacy.', 'recovery.', 'search.page.']) {
       assert.ok(Object.keys(m).some(key => key.startsWith(family)), `${language.code}: ${family}`);
     }
-    assert.match(m['mobile.recommended'], /WAN 2\.5/, language.code);
+    assert.match(m['mobile.recommended'], /Wan 2\.5/, language.code);
     assert.match(m['mobile.queued'], /0:02/, language.code);
     assert.match(m['mobile.renderTime'], /0:18/, language.code);
     assert.match(t('callback.notStarted', { minutes: MAGIC_VERIFIER_TTL_MS / 60000 }), new RegExp(String(MAGIC_VERIFIER_TTL_MS / 60000)), language.code);
@@ -98,13 +98,13 @@ test('offline SSR: Japanese mobile redirect and creation UI; Arabic credits and 
     const html = ja.render(React.createElement(ja.load('app/veyrnox/m/create/page.js').default));
     assert.ok(html.includes(CATALOGS.ja['mobile.generate']));
     assert.ok(html.includes('/ja/m/job'));
-    assert.doesNotMatch(html, />Create<|>Generate<|RECOMMENDED|REFUND ON FAILURE/);
+    assert.doesNotMatch(html, />Create<|>Generate<|recommended|Refund on failure/);
     const ar = fixture('ar', '/m/credits');
     const credits = ar.render(React.createElement(ar.load('app/veyrnox/m/credits/page.js').default));
     assert.ok(credits.includes(CATALOGS.ar['mobile.balance']));
     assert.ok(credits.includes(CATALOGS.ar['mobile.balanceNote']));
     assert.ok(credits.includes('ms-1.5'));
-    assert.doesNotMatch(credits, /CURRENT BALANCE|NO TIERS|>Top up</);
+    assert.doesNotMatch(credits, /Current balance|No tiers|>Top up</);
   } finally { if (saved === undefined) delete process.env.LOCALES_ENABLED; else process.env.LOCALES_ENABLED = saved; }
 });
 

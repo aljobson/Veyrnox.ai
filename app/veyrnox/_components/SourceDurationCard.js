@@ -10,7 +10,7 @@ export function SourceDurationCard({ model }) {
   if (!maxSeconds) return null;
   return (
     <div data-assistant-target="create.duration" tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-vx-border bg-vx-panel p-5">
-      <div className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.duration.title")}</div>
+      <div className="text-xs font-semibold text-vx-fg-muted">{t("app.create.duration.title")}</div>
       <div className="mt-3 text-sm font-bold text-vx-fg">{t("app.create.duration.follows")}</div>
       <p className="mt-1 text-xs text-vx-fg-muted">{t('app.create.duration.limit', { max: locale === 'en' ? maxSeconds : maxSeconds.toLocaleString(localeTag(locale)) })}</p>
       {model?.id === 'latentsync' && <p className="mt-2 text-xs text-vx-fg-muted">{t("app.create.duration.speech")}</p>}

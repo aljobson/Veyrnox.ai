@@ -92,7 +92,7 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
   const busy = run.state === 'running';
   return (
     <section id="smart-cut-picture" className="mb-4 rounded-2xl border border-vx-border bg-vx-panel-raised p-4" aria-labelledby="smart-cut-picture-title">
-      <p className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t('app.smartCut.picture.eyebrow')}</p>
+      <p className="text-sm font-semibold text-vx-accent">{t('app.smartCut.picture.eyebrow')}</p>
       <h3 id="smart-cut-picture-title" className="mt-1 text-sm font-black">{t('app.smartCut.picture.title')}</h3>
       <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{t('app.smartCut.picture.intro')}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">

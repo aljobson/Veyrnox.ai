@@ -182,7 +182,7 @@ export default function VoiceCloneStudio() {
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
       <div className="space-y-6">
         <header className={`${card} p-6 sm:p-8`}>
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{t('app.voiceClone.eyebrow')}</p>
+          <p className="text-sm font-semibold text-vx-accent">{t('app.voiceClone.eyebrow')}</p>
           <h1 className="vx-display mt-4 text-[42px] leading-[0.95] sm:text-[58px]">{t('app.voiceClone.title')}</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('app.voiceClone.intro')}</p>
         </header>
@@ -201,7 +201,7 @@ export default function VoiceCloneStudio() {
         {signedIn && <MfaPanel requireFresh onVerified={load} />}
 
         {signedIn && !profile && <section className={`${card} p-5 sm:p-6`}>
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">01 · {t('app.voiceClone.create')}</p>
+          <p className="text-xs font-semibold text-vx-accent">01 · {t('app.voiceClone.create')}</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_160px]">
             <label className="text-sm font-bold">{t('app.voiceClone.name')}<input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} className="mt-2 w-full rounded-xl border border-vx-field bg-vx-base px-4 py-3 font-normal" /></label>
             <label className="text-sm font-bold">{t('app.voiceClone.language')}<select value={language} onChange={(event) => setLanguage(event.target.value)} className="mt-2 w-full rounded-xl border border-vx-field bg-vx-base px-4 py-3 font-normal"><option value="en">{t('app.voiceClone.language.en')}</option><option value="es">{t('app.voiceClone.language.es')}</option><option value="fr">{t('app.voiceClone.language.fr')}</option><option value="de">{t('app.voiceClone.language.de')}</option><option value="pt">{t('app.voiceClone.language.pt')}</option><option value="it">{t('app.voiceClone.language.it')}</option><option value="pl">{t('app.voiceClone.language.pl')}</option><option value="hi">{t('app.voiceClone.language.hi')}</option><option value="ja">{t('app.voiceClone.language.ja')}</option><option value="ko">{t('app.voiceClone.language.ko')}</option></select></label>
@@ -212,7 +212,7 @@ export default function VoiceCloneStudio() {
         </section>}
 
         {profile?.status === 'samples_pending' && <section className={`${card} p-5 sm:p-6`}>
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">02 · {t('app.voiceClone.samples')}</p>
+          <p className="text-sm font-semibold text-vx-accent">02 · {t('app.voiceClone.samples')}</p>
           <h2 className="mt-2 text-xl font-black">{profile.name}</h2>
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{t('app.voiceClone.samplesHelp')}</p>
           <div className="mt-5 h-2 overflow-hidden rounded-full bg-vx-base"><div className="h-full bg-vx-accent" style={{ width: `${progress}%` }} /></div>
@@ -225,7 +225,7 @@ export default function VoiceCloneStudio() {
         </section>}
 
         {profile?.status === 'verification_pending' && <section className={`${card} p-5 sm:p-6`}>
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">03 · {t('app.voiceClone.verify')}</p>
+          <p className="text-xs font-semibold text-vx-accent">03 · {t('app.voiceClone.verify')}</p>
           {!captchaUrl && <button type="button" disabled={busy} onClick={openVerification} className="mt-4 min-h-11 rounded-full border border-vx-accent px-5 text-sm font-black text-vx-accent">{t('app.voiceClone.showPhrase')}</button>}
           {captchaUrl && <div className="mt-5 rounded-xl border border-vx-border bg-white p-4"><img src={captchaUrl} alt={t('app.voiceClone.phraseAlt')} className="max-w-full" /></div>}
           <p className="mt-4 text-sm leading-6 text-vx-fg-muted">{t('app.voiceClone.verifyHelp')}</p>
@@ -234,7 +234,7 @@ export default function VoiceCloneStudio() {
         </section>}
 
         {['training', 'ready', 'failed'].includes(profile?.status) && <section className={`${card} p-5 sm:p-6`}>
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">04 · {t('app.voiceClone.status')}</p>
+          <p className="text-sm font-semibold text-vx-accent">04 · {t('app.voiceClone.status')}</p>
           <h2 className="mt-2 text-xl font-black capitalize">{profile.status}</h2>
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{profile.status === 'ready' ? t('app.voiceClone.ready') : profile.status === 'failed' ? t('app.voiceClone.failed') : t('app.voiceClone.training')}</p>
           {profile.error_code && <code className="mt-3 block text-xs text-vx-danger">{profile.error_code}</code>}
@@ -243,7 +243,7 @@ export default function VoiceCloneStudio() {
 
         {profile?.status === 'ready' && <section className={`${card} p-5 sm:p-6`}>
           <div className="flex items-start justify-between gap-4">
-            <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">05 · {t('app.voiceClone.speak')}</p><h2 className="mt-1 text-xl font-black">{t('app.voiceClone.speakTitle')}</h2></div>
+            <div><p className="text-sm font-semibold text-vx-accent">05 · {t('app.voiceClone.speak')}</p><h2 className="mt-1 text-xl font-black">{t('app.voiceClone.speakTitle')}</h2></div>
             <span className="font-vx-mono text-[10px] text-vx-fg-faint">{speechText.length}/1000</span>
           </div>
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{t('app.voiceClone.speakHelp')}</p>
@@ -258,7 +258,7 @@ export default function VoiceCloneStudio() {
       </div>
 
       <aside className={`${card} p-5 xl:sticky xl:top-24`}>
-        <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{t('app.voiceClone.safety')}</p>
+        <p className="text-xs font-semibold text-vx-accent">{t('app.voiceClone.safety')}</p>
         <ul className="mt-4 list-disc space-y-3 pl-5 text-sm leading-6 text-vx-fg-muted"><li>{t('app.voiceClone.safetyOwner')}</li><li>{t('app.voiceClone.safetyMfa')}</li><li>{t('app.voiceClone.safetyPrivate')}</li><li>{t('app.voiceClone.safetyRevoke')}</li></ul>
         {profile && profile.status !== 'revoked' && <button type="button" disabled={busy} onClick={revoke} className="mt-6 min-h-11 w-full rounded-full border border-vx-danger px-5 text-sm font-black text-vx-danger disabled:opacity-45">{busy === 'revoke' ? t('app.voiceClone.working') : t('app.voiceClone.revoke')}</button>}
       </aside>

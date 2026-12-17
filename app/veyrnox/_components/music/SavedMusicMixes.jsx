@@ -74,7 +74,7 @@ export function SavedMusicMixes({ query = '' }) {
               <div className="flex min-w-0 flex-1 items-center gap-4">
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-vx-panel-raised sm:h-20 sm:w-20"><Image src={beat.artwork} alt="" fill sizes="80px" className="object-cover" /></div>
                 <div className="min-w-0">
-                  <p className="font-vx-mono text-[10px] font-bold uppercase tracking-widest text-vx-accent">Saved mix · {beat.mood}</p>
+                  <p className="text-sm font-semibold text-vx-accent">Saved mix · {beat.mood}</p>
                   <h3 className="mt-1 truncate font-vx text-xl font-black text-vx-fg">{item.name}</h3>
                   <p className="mt-1 text-sm text-vx-fg-muted">{beat.title} · {Math.round(beat.bpm * item.mix.tempo)} BPM · {Math.round(item.mix.tempo * 100)}% speed</p>
                   <p className="mt-2 font-vx-mono text-[10px] text-vx-fg-faint">Drums {item.mix.drums}% · Bass {item.mix.bass}% · Melody {item.mix.melody}%</p>

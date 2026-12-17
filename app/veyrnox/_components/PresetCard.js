@@ -67,7 +67,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
       {/* A roller tile is 128-144px wide: the source disclosure on the left
           and this chip on the right overlapped there (the "N" was cut off),
           so on the roller the flag moves into the caption instead. */}
-      {preset.isNew && !roller && <span className="absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 font-vx-mono text-[10px] font-bold tracking-[0.12em]">{t('mobile.new')}</span>}
+      {preset.isNew && !roller && <span className="absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 text-xs font-semibold">{t('mobile.new')}</span>}
       {/* The caption is black in both themes, so the price keeps the dark
           theme's amber here: the light theme's reads 1.8:1 on it. */}
       {roller && (
@@ -75,7 +75,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
           <span className="min-w-0">
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>
             <span className="mt-0.5 block truncate font-vx-mono text-[11px] text-white/70">
-              {preset.isNew && <span className="me-1.5 font-bold tracking-[0.12em] text-white">{t('mobile.new')}</span>}
+              {preset.isNew && <span className="me-1.5 text-xs font-semibold text-white">{t('mobile.new')}</span>}
               {offer.showDuration && preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : offer.model}
             </span>
           </span>
