@@ -147,8 +147,13 @@ export async function markDraftPressed(account: string, draft: VideoDraft, quote
 }
 /** The press of this quote was bought, wherever it was settled. Another quote's press says nothing of this form. */
 export async function markDraftBought(account: string, quoteId: string, requestId: string): Promise<void> {
-    const draft = await loadVideoDraft(account);
-    if (draft?.pressed === quoteId && getCacheUser() === account) await write(account, { ...draft, bought: requestId }).catch(ignore);
+    const current = session(account);
+    if (!current()) return;
+    await loadVideoDraft(account);
+    if (!current()) return;
+    const draft = readVideoDraft(account);
+    if (draft?.pressed !== quoteId) return;
+    await write(account, { ...draft, bought: requestId }).catch(ignore);
 }
 export function clearVideoDraft(account: string): void {
     mine(account).draft = null;

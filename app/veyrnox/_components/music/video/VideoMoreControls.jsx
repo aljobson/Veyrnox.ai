@@ -15,7 +15,7 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
       <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1">
         {MUSIC_VIDEO_MODES.map((id) => (
           <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.changeMode(id)}
-            className="vx-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+            className="vx-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vx-accent">
             <Icon name={modeIcons[id]} size={20} />{t(`app.music.video.mode.${id}`)}
           </button>
         ))}

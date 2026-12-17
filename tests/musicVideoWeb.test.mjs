@@ -518,7 +518,7 @@ test('all mobile sheets pin the prompt, refused styles are marked and the receip
   const source = name => readFileSync(new URL('../app/veyrnox/_components/' + name + '.jsx', import.meta.url), 'utf8');
   const page = source('music/video/VideoNew');
   assert.equal(page.match(/<ControlPopover pinnedPrompt=\{look\}/g)?.length, 6);
-  assert.match(source('create/ControlPopover'), /small && pinnedPrompt[\s\S]*role="group" aria-label=\{promptLabel\}[\s\S]*max-h-\[3lh\] shrink-0 overflow-y-auto[\s\S]*min-h-0 overflow-y-auto[\s\S]*\{children\}/);
+  assert.match(source('create/ControlPopover'), /small && pinnedPrompt[\s\S]*role="group" aria-label=\{promptLabel\}[\s\S]*max-h-\[3lh\] shrink-0 overflow-y-auto[\s\S]*min-h-\[0px\] overflow-y-auto[\s\S]*\{children\}/);
   assert.match(page, /music-video-settings.*1080p.*quality.enlarged/);
   assert.match(source('music/video/VideoMoreControls'), /id="video-style".*\n.*problem.refusedLook/);
 });

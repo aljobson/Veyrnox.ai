@@ -116,3 +116,23 @@ test('an unknown template in the file is not trusted', async () => {
     await userDocStorage.set(`music-video-draft.${owner}`, JSON.stringify({ owner, draft: { ...draft(), templateId: 'made-up' } }));
     expect(await loadVideoDraft(owner)).toMatchObject({ templateId: null });
 });
+
+test('a purchase awaiting a cached draft cannot restore it across overlapping A to B to A switches', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    const purchase = markDraftBought(owner, ID(2), ID(3));
+    // Both binds adopt their account synchronously before their first cache clear finishes.
+    const away = bindCacheUser('other');
+    const back = bindCacheUser(owner);
+    await Promise.all([away, back, purchase]);
+    expect(readVideoDraft(owner)).toBeNull();
+    expect((await loadVideoDraft(owner))?.bought).toBeUndefined();
+});
+
+test('a purchase cannot replace a newer press made while its draft was loading', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    const purchase = markDraftBought(owner, ID(2), ID(3));
+    const next = draft({ look: 'new' });
+    await Promise.all([purchase, markDraftPressed(owner, next, ID(4))]);
+    expect(pressedWith(owner, next)).toBe(ID(4));
+    expect(readVideoDraft(owner)?.bought).toBeUndefined();
+});

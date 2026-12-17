@@ -9,6 +9,8 @@ import { number, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError as VideoErrorValue } from '../../../lib/music/video/types';
 import { ds } from '../../../theme';
 
+const threeLineSample = ['M', 'M', 'M'].join('\n');
+
 export const videoSheets = themedStyles((p, ramp) => ({
     promptLine: { lineHeight: ramp.body.lineHeight },
     screen: { flex: 1, backgroundColor: p.bg },
@@ -55,7 +57,7 @@ export function VideoTextField({ label, help, value, max, onChange, onBlur, prob
         if (sheet && sheet.target() === group.current) reveal?.();
     }}>
         {pinned ? <Text testID="video-three-lines" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-            variant="body" style={{ position: 'absolute', opacity: 0 }} onLayout={e => setThreeLines(e.nativeEvent.layout.height)}>{'M\nM\nM'}</Text> : null}
+            variant="body" style={{ position: 'absolute', opacity: 0 }} onLayout={e => setThreeLines(e.nativeEvent.layout.height)}>{threeLineSample}</Text> : null}
         <TextField testID={testID}
             onFocus={() => { sheet?.focus(group.current, true); }}
             style={pinned ? { paddingVertical: 0, maxHeight: threeLines } : sheet ? { maxHeight: Math.ceil((s.promptLine.lineHeight ?? 22) * scale) * 3 + 2 * ds.space.md } : undefined} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}

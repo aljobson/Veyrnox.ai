@@ -48,12 +48,12 @@ export function ControlPopover({ icon, label, value, children, disabled, iconOnl
   }, [open, small, keepMounted, close]);
   const header = <div className="mb-3 flex items-center justify-between gap-3"><strong>{label}</strong><button type="button" onClick={() => close({ restoreFocus: true })} aria-label={closeLabel || label} className="grid h-11 w-11 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button></div>;
   const pinned = small && pinnedPrompt;
-  const sheetClass = `max-h-[80dvh] w-full ${pinned ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'} @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8`;
+  const sheetClass = `max-h-[80dvh] w-full ${pinned ? ['flex', 'flex-col', 'overflow-hidden'].join(' ') : 'overflow-y-auto'} @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8`;
   const content = pinned ? <>
     {header}
     <div role="group" aria-label={promptLabel} dir="auto" tabIndex={0} data-testid="music-video-prompt"
       className="mb-3 max-h-[3lh] shrink-0 overflow-y-auto whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]">{pinnedPrompt}</div>
-    <div className="min-h-0 overflow-y-auto p-1" style={{ scrollPaddingBlock: 6 }}
+    <div className="min-h-[0px] overflow-y-auto p-1" style={{ scrollPaddingBlock: 6 }}
       onFocus={event => event.target.scrollIntoView({ block: 'nearest' })}>{children}</div>
   </> : <>{header}{children}</>;
   return <div ref={root} className="relative">
