@@ -11,21 +11,17 @@
 import type { Messages } from './translate';
 
 export const PHONE_ENGLISH: Messages = {
-    'app.create.error.duration_not_supported': 'This model only creates 5s clips. Nothing was charged.',
     'app.create.error.topic_refused': 'That topic can\'t be turned into a short: try a factual subject without real people. Credits refunded.',
     'presets.fidelity.modelSwitch': 'Changing the model turns this into a custom run. The result will differ from the template preview.',
     'presets.swap.refundedReason': 'The video could not be created, so your credits were returned. Try again in a moment.',
     'app.music.video.home.intro': 'Turn part of a song you created here into a short video.',
     'app.music.video.home.emptyHelp': 'Pick a song you created in Veyrnox.ai and choose a look. You see the full price before you pay.',
     'app.music.video.song.none': 'A music video needs a song you created here. You have none yet.',
-    'app.music.video.phase.shots': 'Creating the shots',
     'app.music.video.out.shotsPending': 'Failed, not refunded yet: {shots}.',
     'app.music.video.out.joinPending': 'The join failed. It has not been refunded yet.',
     'app.music.video.shotState.running': 'Being created',
     'app.music.video.shotState.refundPending': 'Failed, not refunded yet',
-    'app.music.video.cancel.keep': 'Keep creating it',
     'app.music.video.err.song_not_eligible': 'This song cannot be used. Music videos need an original song created in Veyrnox.ai, without an uploaded recording or a custom voice.',
-    'app.music.video.err.account_on_hold': 'Creating new work is paused on your account after a content removal. You can appeal in Account & security.',
     'app.music.video.err.too_many_open': 'You already have the most videos that can be created at once. Wait for one to end. Nothing was charged.',
     'helpGuides.content.templates.summary': 'A ready-to-use prompt, model and aspect ratio in one click.',
     'helpGuides.content.library.title': 'Find and keep what you created',

@@ -50,7 +50,7 @@ export const ERROR_COPY = {
   max_charge_credits_invalid:'The price limit on this request was not valid. Nothing was charged — reload the page and try again.',
   model_gated:           'This model is not open for generation yet. Nothing was charged.',
   model_region_unavailable: 'This model is unavailable in your region. Choose another model. Nothing was charged.',
-  duration_not_supported:'This model only makes 5s clips. Nothing was charged.',
+  duration_not_supported:'This model only creates 5s clips. Nothing was charged.',
   duration_invalid:      'Pick a 5s or 10s clip. Nothing was charged.',
   insufficient_balance:  'Not enough credits for this generation. Nothing was charged — top up to continue.',
   account_frozen:        ACCOUNT_PAUSED_COPY,
