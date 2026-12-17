@@ -42,7 +42,7 @@ export default function DesignSystem() {
                 <div className="text-[13px] font-bold">{c.name}</div>
                 <div className="flex justify-between mt-1">
                   <span className="font-vx-mono text-[10.5px] text-vx-fg-muted">{c.hex}</span>
-                  <span className="text-xs font-semibold text-vx-fg-faint">{c.token}</span>
+                  <span className="font-vx-mono text-[10px] text-vx-fg-faint">{c.token}</span>
                 </div>
                 <div className="text-[11px] text-vx-fg-muted mt-1.5 leading-[1.45]">{c.use}</div>
               </div>
@@ -50,7 +50,7 @@ export default function DesignSystem() {
           ))}
         </div>
         <div className="flex flex-wrap gap-6 mt-4 text-xs font-semibold text-vx-fg-muted">
-          <span>Prohibited: lime / chartreuse family (#b0ff00–#d8ff80) — anywhere</span>
+          <span>Prohibited: lime / chartreuse family (#B0FF00–#D8FF80) — anywhere</span>
           <span>Aqua on black: large text + buttons only · body text stays neutral</span>
         </div>
       </Section>
@@ -249,7 +249,7 @@ export default function DesignSystem() {
 function Section({ num, title, children }) {
   return (
     <section className="mt-14">
-      <div className="text-xs font-semibold text-vx-accent mb-4">
+      <div className="text-sm font-semibold text-vx-accent mb-4">
         {num} · {title}
       </div>
       {children}

@@ -32,8 +32,8 @@ export function OddlingCatalog({ picks, onPick, onClear, hiddenGroupIds = [] }) 
             <div className="flex min-w-0 flex-col">
               <span className="text-sm font-semibold text-vx-accent">{t("app.oddlings.catalog.eyebrow")}</span>
               <h2 className="mt-1 text-xl font-extrabold leading-tight">{t("app.oddlings.catalog.heading")}</h2>
-              <dl className="mt-2 space-y-1 font-vx-mono text-[9px] text-vx-fg-faint">
-                {summary.map(([name, value, field]) => <div key={name} className="flex gap-2"><dt className="w-10 shrink-0 text-xs font-semibold">{name}</dt><dd className="truncate text-vx-fg">{value ? characterOptionLabel(field, value) : t("app.create.character.any")}</dd></div>)}
+              <dl className="mt-2 space-y-1 text-xs text-vx-fg-faint">
+                {summary.map(([name, value, field]) => <div key={name} className="flex gap-2"><dt className="w-16 shrink-0 truncate font-semibold">{name}</dt><dd className="truncate text-vx-fg">{value ? characterOptionLabel(field, value) : t("app.create.character.any")}</dd></div>)}
               </dl>
               <p className="mt-auto pt-2 text-[10px] leading-snug text-vx-fg-faint">{t("app.oddlings.catalog.note")}</p>
               <div className="mt-2 flex items-center justify-between gap-3">

@@ -75,7 +75,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
           <span className="min-w-0">
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>
             <span className="mt-0.5 block truncate font-vx-mono text-[11px] text-white/70">
-              {preset.isNew && <span className="me-1.5 text-xs font-semibold text-white">{t('mobile.new')}</span>}
+              {preset.isNew && <span className="me-1.5 font-vx-body text-xs font-semibold text-white">{t('mobile.new')}</span>}
               {offer.showDuration && preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : offer.model}
             </span>
           </span>

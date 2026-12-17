@@ -121,3 +121,27 @@ test('the addresses on the developer page read left to right in Arabic too', () 
   const page = readFileSync('app/veyrnox/developers/page.js', 'utf8');
   for (const name of ['API', 'OAUTH_METADATA']) assert.match(page, new RegExp(`<code dir="ltr"[^>]*>\\{${name}\\}</code>`), name);
 });
+
+// A label with no font of its own takes the code font from the box around it.
+const INHERITED_KEPT = new Set(['app/veyrnox/_components/ReceiptPrinter.js']); // drawn as a till receipt
+
+test('no label takes the code font from the box around it', () => {
+  const found = customerFiles.filter(path => !INHERITED_KEPT.has(path)).flatMap(path => {
+    const sourceFile = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const hits = [];
+    const visit = (node, mono) => {
+      let inMono = mono;
+      if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const opening = ts.isJsxElement(node) ? node.openingElement : node;
+        const classes = opening.attributes.properties.find(item => item.name?.getText() === 'className')?.getText() || '';
+        if (/font-vx-(?:body|display)/.test(classes)) inMono = false;
+        else if (/font-vx-mono/.test(classes)) inMono = true;
+        else if (mono && /text-(?:xs|sm) font-semibold/.test(classes)) hits.push(`${path}: ${classes}`);
+      }
+      ts.forEachChild(node, child => visit(child, inMono));
+    };
+    visit(sourceFile, false);
+    return hits;
+  });
+  assert.deepEqual(found, []);
+});
