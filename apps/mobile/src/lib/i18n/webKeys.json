@@ -639,6 +639,7 @@
   "app.music.video.problem.characters",
   "app.music.video.problem.refused",
   "app.music.video.problem.refusedKept",
+  "app.music.video.problem.refusedLook",
   "app.music.video.receipt.before",
   "app.music.video.receipt.incomplete",
   "app.music.video.receipt.review",

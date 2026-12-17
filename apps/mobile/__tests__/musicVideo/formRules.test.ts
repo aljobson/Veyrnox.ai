@@ -68,3 +68,41 @@ test('A10: only the newest 100 videos keep their words', async () => {
     expect(readVideoWords(owner, 'v0')).toBeNull();
     expect(readVideoWords(owner, 'v100')).toEqual({ prompt: 'p100', character: '' });
 });
+
+const storedWords = async (): Promise<[string, unknown][]> => JSON.parse((await userDocStorage.get(`music-video-words.${owner}`)) ?? '[]');
+const restart = async () => { await settle(); resetCacheUser(); await bindCacheUser(owner); };
+
+test('A10 regression: after a restart, a save without a load keeps the words of earlier videos', async () => {
+    saveVideoWords(owner, ID(1), { prompt: 'First', character: '' }); await restart();
+    saveVideoWords(owner, ID(2), { prompt: 'Second', character: 'Singer' }); await restart();
+    await loadVideoWords(owner);
+    expect(readVideoWords(owner, ID(1))).toEqual({ prompt: 'First', character: '' });
+    expect(readVideoWords(owner, ID(2))).toEqual({ prompt: 'Second', character: 'Singer' });
+    expect((await storedWords()).map(([id]) => id)).toEqual([ID(1), ID(2)]);
+});
+
+test('A10 regression: a load that runs during a save keeps both videos', async () => {
+    saveVideoWords(owner, ID(1), { prompt: 'First', character: '' }); await restart();
+    saveVideoWords(owner, ID(2), { prompt: 'Second', character: '' });
+    const loading = loadVideoWords(owner);
+    await loading; await settle();
+    await restart(); await loadVideoWords(owner);
+    expect(readVideoWords(owner, ID(1))).toEqual({ prompt: 'First', character: '' });
+    expect(readVideoWords(owner, ID(2))).toEqual({ prompt: 'Second', character: '' });
+});
+
+test('A10 regression: a failed read of the stored list does not overwrite it', async () => {
+    saveVideoWords(owner, ID(1), { prompt: 'First', character: '' }); await restart();
+    const get = jest.spyOn(userDocStorage, 'get').mockRejectedValueOnce(new Error('read failed'));
+    saveVideoWords(owner, ID(2), { prompt: 'Second', character: '' }); await settle();
+    get.mockRestore();
+    expect((await storedWords()).map(([id]) => id)).toEqual([ID(1)]);
+});
+
+test('A10 regression: the new entry wins over a stored entry with the same id, without a duplicate', async () => {
+    saveVideoWords(owner, ID(1), { prompt: 'Old', character: '' }); await restart();
+    saveVideoWords(owner, ID(1), { prompt: 'New', character: '' }); await restart();
+    await loadVideoWords(owner);
+    expect(readVideoWords(owner, ID(1))).toEqual({ prompt: 'New', character: '' });
+    expect((await storedWords()).map(([id]) => id)).toEqual([ID(1)]);
+});

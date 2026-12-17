@@ -642,6 +642,7 @@ const de = {
     'app.music.video.problem.characters': 'Dieser Text enthält ein Zeichen, das nicht verwendet werden kann, etwa einen Tabulator.',
     'app.music.video.problem.refused': 'Die Sicherheitsprüfung hat diesen Text abgelehnt. Ändere ihn und prüfe den Preis erneut. Es wurde nichts berechnet.',
     'app.music.video.problem.refusedKept': 'Die Sicherheitsprüfung hat den beibehaltenen Text abgelehnt. Schreibe hier einen neuen Text. Es wurde nichts berechnet.',
+    'app.music.video.problem.refusedLook': 'Die Sicherheitsprüfung hat den Text zum Look oder die Figurenanweisung abgelehnt. Ändere ihn und prüfe den Preis erneut. Es wurde nichts berechnet.',
     'app.music.video.receipt.before': 'Prüfe den genauen Preis, bevor etwas berechnet wird. Zuerst prüft ein externer Dienst die Sicherheit deines Texts.',
     'app.music.video.receipt.incomplete': 'Fülle den Look und jeden Shot aus, um den Preis zu sehen.',
     'app.music.video.receipt.review': 'Preis prüfen',

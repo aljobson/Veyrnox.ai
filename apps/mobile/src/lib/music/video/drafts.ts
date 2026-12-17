@@ -133,13 +133,37 @@ export async function loadVideoWords(account: string): Promise<void> {
     } catch { /* an unreadable list is the same as an empty one */ }
     store.wordsLoaded = true;
 }
+// The stored list as it is when the write happens. A failed read throws, so nothing is written over the list; unreadable content counts as empty.
+async function storedWords(account: string): Promise<Map<string, VideoWords>> {
+    const raw = await userDocStorage.get(wordsSlot(account));
+    const words = new Map<string, VideoWords>();
+    let list: unknown = [];
+    try { list = JSON.parse(raw ?? '[]'); } catch { list = []; }
+    if (!Array.isArray(list)) return words;
+    for (const entry of list) {
+        if (!Array.isArray(entry) || !isText(entry[0])) continue;
+        const saved = entry[1] as Partial<VideoWords> | null | undefined;
+        const { prompt, character } = saved ?? {};
+        words.set(entry[0], { prompt: isText(prompt) ? prompt : '', character: isText(character) ? character : '' });
+    }
+    return words;
+}
 export function saveVideoWords(account: string, videoId: string, words: VideoWords | null | undefined): void {
     if (!videoId || !words) return;
     const store = mine(account);
+    const entry: VideoWords = { prompt: words.prompt ?? '', character: words.character ?? '' };
     store.words.delete(videoId);
-    store.words.set(videoId, { prompt: words.prompt ?? '', character: words.character ?? '' });
+    store.words.set(videoId, entry);
     while (store.words.size > WORDS_KEEP) store.words.delete(store.words.keys().next().value as string);
-    queue(account, () => userDocStorage.set(wordsSlot(account), JSON.stringify([...store.words]))).catch(ignore);
+    queue(account, async () => {
+        // Merged with the list as stored now, so the videos of earlier runs of the app are kept. This run's entries win; this video is the newest.
+        const merged = await storedWords(account);
+        for (const [id, saved] of store.words) { merged.delete(id); merged.set(id, saved); }
+        merged.delete(videoId);
+        merged.set(videoId, entry);
+        while (merged.size > WORDS_KEEP) merged.delete(merged.keys().next().value as string);
+        await userDocStorage.set(wordsSlot(account), JSON.stringify([...merged]));
+    }).catch(ignore);
 }
 export const readVideoWords = (account: string, videoId: string): VideoWords | null => mine(account).words.get(videoId) ?? null;
 

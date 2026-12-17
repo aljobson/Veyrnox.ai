@@ -53,6 +53,15 @@ export function VideoTextField({ label, help, value, max, onChange, onBlur, prob
     </View>;
 }
 
+/** The prompt as the form holds it, above a panel that covers the form (A7). Read only here: the Look panel is where it is edited. */
+export function PromptPinned({ label, value }: { label: string; value: string }) {
+    const s = useThemedStyles(videoSheets);
+    return <View style={s.tight} testID="video-prompt-pinned" accessible accessibilityLabel={value ? `${label}: ${value}` : label}>
+        <Text variant="footnote" tone="secondary">{label}</Text>
+        {value ? <Text variant="body">{value}</Text> : null}
+    </View>;
+}
+
 export function MoneyLine({ label, amount, sub, strong, ruled = true }: { label: string; amount: string; sub?: string; strong?: boolean; ruled?: boolean }) {
     const s = useThemedStyles(videoSheets);
     return <View accessible accessibilityLabel={[label, amount, sub].filter(Boolean).join(', ')} style={[s.line, ruled && s.ruled]}>

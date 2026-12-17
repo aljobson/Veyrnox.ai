@@ -111,7 +111,7 @@ const songRoute = (more: (path: string, init?: any) => unknown = () => undefined
     return more(path, init);
 };
 // One-screen form: each setting lives in a sheet opened from a chip labelled "<Setting>: <value>".
-const SHEET = { song: t('beat.view.song'), part: t('app.music.video.part.length'), shape: t('app.music.video.part.shape'),
+const SHEET = { song: t('beat.view.song'), model: t('app.music.video.model.label'), part: t('app.music.video.part.length'), shape: t('app.music.video.part.shape'), quality: t('app.music.video.output.quality'),
     look: t('app.music.video.step.look'), shots: t('app.music.video.step.storyboard'), more: t('create.composer.more') };
 const chip = (setting: string) => nodes(p => p.accessibilityRole === 'button' && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(p.accessibilityLabel ?? '')))[0];
 const openSheet = async (setting: string) => { await act(async () => chip(setting).props.onClick({ nativeEvent: {} })); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
@@ -150,6 +150,18 @@ describe('making one', () => {
         expect(valueOf('video-character')).toEqual(['A singer in a red coat']);
         await openSheet(SHEET.shots);
         expect(valueOf('video-shot-1')).toEqual(['mine']);
+    });
+    test('A7: every music video panel shows the prompt above it, as the same text as the box', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        await act(async () => fields().filter(x => x.props.testID === 'video-look')[0].props.onChangeText('Rain on the bridge')); await flush();
+        for (const setting of [SHEET.song, SHEET.model, SHEET.shape, SHEET.part, SHEET.shots, SHEET.more]) {
+            await openSheet(setting);
+            const pinned = nodes(p => p.testID === 'video-prompt-pinned');
+            expect({ setting, count: pinned.length }).toEqual({ setting, count: 1 });
+            expect(String(pinned[0].props.accessibilityLabel)).toContain('Rain on the bridge');
+        }
     });
     test('S4: shape and quality chosen before a song are kept when the song is picked, and the price asks for them', async () => {
         const radio = async (label: string) => { const node = nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === label)[0]; await act(async () => node.props.onClick({ nativeEvent: {} })); await flush(); };
@@ -375,6 +387,31 @@ describe('making one', () => {
         expect(nodes(p => p.presentationStyle === 'pageSheet' && p.visible === true)).toHaveLength(1);
         expect(text()).toContain(shotName(2));
     });
+    // A refusal shows one message, the first of the status line, and names its place; "marked above" is never said.
+    test.each([
+        ['the look, no character', '', { field: 'look' }, t('app.music.video.problem.refused'), 'video-look-refused', ['video-look']],
+        ['the look, with character direction', 'A singer in a red coat', { field: 'look' }, t('app.music.video.problem.refusedLook'), 'video-look-refused', ['video-look']],
+        ['a shot', '', { field: 'shot', ordinal: 2 }, t('app.music.video.problem.refusedShot', { n: '2' }), 'video-shot-refused', ['video-shot-2']],
+        ['a field it did not name', '', { field: 'caption' }, t('app.music.video.problem.refused'), 'video-refused', []],
+    ])('a refusal is one visible message and marks its box: %s', async (_name, character, detail, message, statusId, marked) => {
+        route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', ...detail }); return undefined; });
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        await openSheet(SHEET.look);
+        if (character) await act(async () => fields().filter(x => x.props.testID === 'video-character')[0].props.onChangeText(character));
+        await flush();
+        await click(t('app.music.video.look.neon.name'));
+        await click(t('create.oneScreen.getPrice'));
+        const shown = nodes(p => p.testID === statusId);
+        expect(shown).toHaveLength(1);
+        expect(shown[0].props.children).toBe(message);
+        expect(text()).not.toContain(t('app.music.video.err.text_refused'));
+        // With character direction in it, the message's button goes to the Look sheet, where that direction is.
+        expect(button(t('app.music.video.step.look')) !== undefined).toBe(character !== '');
+        await openSheet(SHEET.shots);
+        const markedNow = fields().filter(f => String(f.props.accessibilityLabel ?? '').includes(message)).map(f => f.props.testID);
+        expect(markedNow).toEqual(marked);
+    });
     test('not enough Credits offers Credits, and no press', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote({ affordable: false, balance: 3 }) : undefined);
         await render(<NewMusicVideo />);
@@ -498,7 +535,8 @@ describe('the page has the website’s choices, names and order', () => {
         route = songRoute();
         await render(<NewMusicVideo />);
         const order = roles('button').map(n => String(n.props.accessibilityLabel)).filter(l => Object.values(SHEET).some(x => l === x || l.startsWith(`${x}: `)));
-        expect(order.map(l => l.split(': ')[0])).toEqual([SHEET.song, SHEET.part, SHEET.shape, SHEET.look, SHEET.shots, SHEET.more]);
+        // Model, Length, Shape, Quality: the order of Create a Video on main (Model, then Length, then Shape), with Quality last (S1).
+        expect(order.map(l => l.split(': ')[0])).toEqual([SHEET.song, SHEET.model, SHEET.part, SHEET.shape, SHEET.quality, SHEET.look, SHEET.shots, SHEET.more]);
     });
     test('without a song the button leads to the songs and the line says that the price comes first', async () => {
         route = path => path.startsWith('/api/v1/music/songs') ? { songs: [] } : undefined;

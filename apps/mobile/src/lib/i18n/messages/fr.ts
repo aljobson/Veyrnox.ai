@@ -642,6 +642,7 @@ const fr = {
     'app.music.video.problem.characters': 'Ce texte contient un caractère inutilisable, comme une tabulation.',
     'app.music.video.problem.refused': 'Le contrôle de sécurité a refusé ce texte. Modifiez-le et vérifiez à nouveau le prix. Rien n’a été facturé.',
     'app.music.video.problem.refusedKept': 'Le contrôle de sécurité a refusé le texte conservé. Écrivez un nouveau texte ici. Rien n’a été facturé.',
+    'app.music.video.problem.refusedLook': 'Le contrôle de sécurité a refusé le texte du style ou la direction du personnage. Modifiez-le et vérifiez à nouveau le prix. Rien n’a été facturé.',
     'app.music.video.receipt.before': 'Vérifiez le prix exact avant toute facturation. La sécurité de votre texte est d’abord contrôlée par un service externe.',
     'app.music.video.receipt.incomplete': 'Remplissez le style visuel et chaque plan pour voir le prix.',
     'app.music.video.receipt.review': 'Vérifier le prix',

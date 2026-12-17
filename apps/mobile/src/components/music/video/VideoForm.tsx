@@ -24,7 +24,7 @@ import { OptionChip, OptionChipRow } from '../../create/OptionChip';
 import { OptionSheet } from '../../create/OptionSheet';
 import { ComposerStatus } from '../../create/ComposerStatus';
 import { VideoSongStep, PartPicker, asDraftSong } from './VideoSongStep';
-import { VideoTextField, videoSheets } from './VideoParts';
+import { PromptPinned, VideoTextField, videoSheets } from './VideoParts';
 import { VideoVisual } from './VideoVisual';
 
 // The style is sent in English, as the server and the website expect (MUSIC-VIDEO-FORM-01).
@@ -40,7 +40,8 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
     const [quoted, setQuoted] = useState<{ body: string; quote: VideoQuote } | null>(null);
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<VideoError | null>(null);
-    const [refused, setRefused] = useState<{ body: string; at: 'look' | number } | null>(null);
+    // Where the safety check refused: the look (which also carries the character direction), a shot by its number, or a field it did not name.
+    const [refused, setRefused] = useState<{ body: string; at: 'look' | 'unknown' | number; withCharacter: boolean } | null>(null);
     const [touched, setTouched] = useState(false);
     const [shortened, setShortened] = useState(false);
     const asked = useRef(0);
@@ -57,7 +58,16 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
     const quote = quoted && quoted.body === body ? quoted.quote : null;
     useAnnouncement(quoting ? t('app.music.video.receipt.quoting') : quote ? `${t('app.music.video.receipt.ready')}: ${credits(quote.total_credits)}` : null, { everywhere: true });
     const fresh = refused && refused.body === body && !press.held ? refused : null;
-    const problem = (p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
+    // The look box is named by its words; with character direction filled in, the message names both places (the Look sheet holds the character).
+    const lookRefusal = fresh?.at === 'look' ? (fresh.withCharacter ? t('app.music.video.problem.refusedLook') : t('app.music.video.problem.refused')) : null;
+    // One message, first in the list, because the status line shows only the first one. It names the place the refusal is.
+    const refusal = !fresh ? null
+        : typeof fresh.at === 'number' ? { text: t('app.music.video.problem.refusedShot', { n: number(fresh.at + 1) }), danger: true, testID: 'video-shot-refused',
+            action: <Button variant="tertiary" label={t('app.music.video.step.storyboard')} onPress={() => setSheet('shots')} /> }
+        : fresh.at === 'look' ? { text: lookRefusal ?? '', danger: true, testID: 'video-look-refused',
+            action: fresh.withCharacter ? <Button variant="tertiary" label={t('app.music.video.step.look')} onPress={() => setSheet('look')} /> : undefined }
+        : { text: t('app.music.video.problem.refused'), danger: true, testID: 'video-refused' };
+    const problem =(p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
     // The prompt is optional: a style alone is enough to continue (A9), so an empty prompt is no problem on its own.
     const lookProblem = look.trim() ? textProblem(look, PROMPT_MAX) : null;
     const hasWords = look.trim() !== '' || style !== '';
@@ -88,7 +98,11 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
             const error = asVideoError(reason);
             setQuoteError(error);
             if (error.code === 'music_video_unavailable') noteVideosOff();
-            if (error.code === 'text_refused') setRefused({ body, at: error.body?.field === 'look' ? 'look' : Number(error.body?.ordinal) - 1 });
+            if (error.code === 'text_refused') {
+                const ordinal = Number(error.body?.ordinal);
+                const at = error.body?.field === 'look' ? 'look' : error.body?.field === 'shot' && Number.isInteger(ordinal) && ordinal >= 1 ? ordinal - 1 : 'unknown';
+                setRefused({ body, at, withCharacter: character.trim() !== '' });
+            }
         } finally { if (asked.current === mine) setQuoting(false); }
     };
     const make = async () => {
@@ -111,10 +125,12 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         {action.reQuote ? <Button variant="tertiary" disabled={action.noQuote} loading={quoting} label={action.again} onPress={action.reQuote} /> : null}
     </View>;
     const promptCount = [...look].length;
+    // Every panel covers the form, so each one shows the prompt above its content (A7). Only the Look panel edits it.
+    const pinnedPrompt = <PromptPinned label={t('app.music.video.look.label')} value={look} />;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={footer}>
         {tabs}
         <VideoPending press={press} />
-        <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
+        <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), lookRefusal ?? (touched || look ? problem(lookProblem) : null)].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
             placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={text => { const cut = limitText(text, PROMPT_MAX); setShortened(cut.cut); form.setLook(cut.text); }} onBlur={() => setTouched(true)}
             counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
@@ -131,12 +147,9 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         {!song ? <Text variant="caption" tone="secondary" testID="video-needs-song">{t('app.music.video.part.needsSong')}</Text> : null}
         <VideoVisual />
         <ComposerStatus messages={[
-            // A refused shot sits in the Shots sheet, so the general "marked above" line would point at nothing on the form.
-            typeof fresh?.at === 'number' ? { text: t('app.music.video.problem.refusedShot', { n: number(fresh.at + 1) }), danger: true, testID: 'video-shot-refused',
-                action: <Button variant="tertiary" label={t('app.music.video.step.storyboard')} onPress={() => setSheet('shots')} /> } : null,
+            refusal,
             action.status,
             form.songError ? { text: videoErrorText(form.songError), danger: true } : null,
-            fresh?.at === 'look' ? { text: t('app.music.video.problem.refused'), danger: true } : null,
             (touched || look) && lookProblem ? { text: problem(lookProblem)!, danger: true } : null,
             shortened ? { text: t('app.music.video.limit.shortened', { max: number(PROMPT_MAX) }) } : null,
             promptCount >= PROMPT_MAX ? { text: t('app.music.video.limit.reached', { max: number(PROMPT_MAX) }) } : null,
@@ -148,15 +161,15 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         {/* On the website both notes are there at once: what is missing, and that the price comes first. */}
         {!quote && !quoting ? <Text variant="caption" tone="secondary">{t('app.music.video.receipt.before')}</Text> : null}
         <Button variant="tertiary" accessibilityRole="link" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
-        <OptionSheet title={t('app.music.video.step.song')} visible={sheet === 'song'} onClose={() => setSheet(null)}>
+        <OptionSheet title={t('app.music.video.step.song')} visible={sheet === 'song'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             {form.ready ? <VideoSongStep initialSongList={form.initialSongList} who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
         </OptionSheet>
-        <OptionSheet title={t('app.music.video.model.label')} visible={sheet === 'model'} onClose={() => setSheet(null)}>
+        <OptionSheet title={t('app.music.video.model.label')} visible={sheet === 'model'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             <Text variant="bodyStrong">{MUSIC_VIDEO_MODEL.name}</Text>
             <Text tone="secondary">{t('app.music.video.model.panel')}</Text>
         </OptionSheet>
-        <OptionSheet title={t('app.music.video.output.title')} visible={sheet === 'format'} onClose={() => setSheet(null)}>
+        <OptionSheet title={t('app.music.video.output.title')} visible={sheet === 'format'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             <Text variant="bodyStrong">{t('app.music.video.part.shape')}</Text>
             <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.part.shape')}>
                 {(['9:16', '16:9'] as const).map(id => <Chip key={id} accessibilityRole="radio" accessibilityState={{ checked: part.aspect === id }} selected={part.aspect === id}
@@ -169,7 +182,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
             </View>
             {part.resolution === '1080p' ? <Text variant="footnote" tone="secondary" testID="video-quality-enlarged">{t('app.music.video.quality.enlarged')}</Text> : null}
         </OptionSheet>
-        <OptionSheet title={t('app.music.video.part.length')} visible={sheet === 'part'} onClose={() => setSheet(null)}>
+        <OptionSheet title={t('app.music.video.part.length')} visible={sheet === 'part'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             {song ? <PartPicker song={song} durationMs={song.durationMs} part={part} onPart={form.changePart} /> : <Text>{t('app.music.video.locked')}</Text>}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.step.look')} visible={sheet === 'look'} onClose={() => setSheet(null)}
@@ -190,12 +203,12 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
             <VideoTextField testID="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter}
                 problem={character ? problem(characterProblem) : null} />
         </OptionSheet>
-        <OptionSheet title={t('app.music.video.step.storyboard')} visible={sheet === 'shots'} onClose={() => setSheet(null)}>
+        <OptionSheet title={t('app.music.video.step.storyboard')} visible={sheet === 'shots'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             {(board?.shots ?? []).map((text, i) => <VideoTextField key={i} testID={`video-shot-${i + 1}`} label={shotName(i + 1)} value={text} max={SHOT_MAX} onChange={value => form.editShot(i, value)}
                 problem={fresh?.at === i ? t('app.music.video.problem.refusedShot', { n: number(i + 1) }) : shotProblems[i]} />)}
             <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />
         </OptionSheet>
-        <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
+        <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             <Text variant="bodyStrong">{t('app.music.video.templates.title')}</Text>
             <Text variant="footnote" tone="secondary">{t('app.music.video.templates.help')}</Text>
             <View style={s.row} accessibilityLabel={t('app.music.video.templates.title')}>

@@ -642,6 +642,7 @@ const zh = {
     'app.music.video.problem.characters': '这段文字包含无法使用的字符，例如制表符。',
     'app.music.video.problem.refused': '安全检查拒绝了这段文字。请修改后重新查看价格。未扣费。',
     'app.music.video.problem.refusedKept': '安全检查拒绝了之前保留的文字。请在此填写新的文字。未扣费。',
+    'app.music.video.problem.refusedLook': '安全检查拒绝了外观文字或角色指示。请修改后重新查看价格。未扣费。',
     'app.music.video.receipt.before': '在扣费之前先查看确切价格。你的文字会先由外部服务进行安全检查。',
     'app.music.video.receipt.incomplete': '填写风格和每个镜头后即可查看价格。',
     'app.music.video.receipt.review': '查看价格',

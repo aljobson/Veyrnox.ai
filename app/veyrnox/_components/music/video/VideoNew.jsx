@@ -269,10 +269,10 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   }, [hiddenProblem]);
   useEffect(() => {
     if (!fresh) return undefined;
-    if (fresh.at !== 'look') setMoreOpen(true);
-    else setMoreOpen(false);
+    // Character direction sits in the More panel, so a refused look with it filled in opens that panel too.
+    setMoreOpen(fresh.at !== 'look' || fresh.withCharacter);
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(fresh.at === 'look' ? 'video-look' : fresh.at === 'character' ? 'video-character' : `video-shot-${fresh.at + 1}`)?.focus();
+      document.getElementById(fresh.at === 'look' ? 'video-look' : typeof fresh.at === 'number' ? `video-shot-${fresh.at + 1}` : null)?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [fresh]);
@@ -291,8 +291,10 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
       if (asked.current !== mine) return;
       setQuoteError(error);
       if (error.code === 'text_refused') {
-        const at = ['look', 'character'].includes(error.body?.field) ? error.body.field : error.body?.ordinal - 1;
-        setRefused({ body, at });
+        // The look carries the character direction too: when that has text, the look message names both places (A-refusal).
+        const ordinal = Number(error.body?.ordinal);
+        const at = error.body?.field === 'look' ? 'look' : error.body?.field === 'shot' && Number.isInteger(ordinal) && ordinal >= 1 ? ordinal - 1 : 'unknown';
+        setRefused({ body, at, withCharacter: character.trim() !== '' });
       }
     } finally { if (quoteInFlight.current === body) quoteInFlight.current = null; if (asked.current === mine) setQuoting(false); }
   };
@@ -314,7 +316,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
       <section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className={`${CARD} p-4`}>
         <div data-testid="music-video-direction">
           <VideoTextField id="video-look" rows={3} prompt label={t('app.music.video.look.label')} placeholder={t('app.music.video.look.help')} value={look} max={PROMPT_MAX} onChange={form.setLook} onBlur={() => setTouched(x => ({ ...x, look: true }))}
-            problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
+            problem={fresh?.at === 'look' ? t(fresh.withCharacter ? 'app.music.video.problem.refusedLook' : 'app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
         </div>
         <div className="mt-3">
           <PromptAssetPicker
@@ -352,7 +354,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
         </div>
         {song ? null : <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.part.needsSong')}</p>}
       </section>
-      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}</p><VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
+      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}</p><VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
         : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
     </CreatePageLayout>
   );

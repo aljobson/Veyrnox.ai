@@ -642,6 +642,7 @@ const ar = {
     'app.music.video.problem.characters': 'يحتوي هذا النص على رمز لا يمكن استخدامه، مثل مسافة الجدولة.',
     'app.music.video.problem.refused': 'رفض فحص السلامة هذا النص. غيّره وراجع السعر مجدداً. لم يُخصم شيء.',
     'app.music.video.problem.refusedKept': 'رفض فحص السلامة النص المحفوظ من قبل. اكتب نصاً جديداً هنا. لم يُخصم شيء.',
+    'app.music.video.problem.refusedLook': 'رفض فحص السلامة نص المظهر أو توجيه الشخصية. غيّره وراجع السعر مجدداً. لم يُخصم شيء.',
     'app.music.video.receipt.before': 'راجع السعر الدقيق قبل خصم أي شيء. تفحص خدمة خارجية سلامة نصك أولاً.',
     'app.music.video.receipt.incomplete': 'املأ المظهر وكل لقطة لرؤية السعر.',
     'app.music.video.receipt.review': 'مراجعة السعر',

@@ -642,6 +642,7 @@ const ja = {
     'app.music.video.problem.characters': 'この文章には、タブなどの使用できない文字が含まれています。',
     'app.music.video.problem.refused': '安全性チェックでこの文章は拒否されました。変更して、もう一度料金を確認してください。料金は発生していません。',
     'app.music.video.problem.refusedKept': '安全性チェックで、以前から引き継いだ文章が拒否されました。ここに新しい文章を書いてください。料金は発生していません。',
+    'app.music.video.problem.refusedLook': '安全性チェックで見た目の文章またはキャラクターの指示が拒否されました。変更して、もう一度料金を確認してください。料金は発生していません。',
     'app.music.video.receipt.before': '料金が発生する前に正確な金額を確認できます。文章は先に外部サービスで安全性をチェックします。',
     'app.music.video.receipt.incomplete': '料金を表示するには、ルックとすべてのショットを入力してください。',
     'app.music.video.receipt.review': '料金を確認',

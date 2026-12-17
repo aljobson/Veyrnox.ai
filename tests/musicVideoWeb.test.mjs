@@ -285,7 +285,15 @@ test('the clean composer keeps history reachable and reveals hidden scene errors
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
   assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\) \|\| overflow\.length\)/);
   assert.match(source, /if \(hiddenProblem\) setMoreOpen\(true\)/);
-  assert.match(source, /if \(fresh\.at !== 'look'\) setMoreOpen\(true\)/);
+  // A refused look opens the More panel only when the character direction (which sits there) has text too.
+  assert.match(source, /setMoreOpen\(fresh\.at !== 'look' \|\| fresh\.withCharacter\)/);
+});
+
+test('a refusal is said in the words of its box: never "marked above" where no box is marked', async () => {
+  assert.equal(errorKey({ code: 'text_refused' }), 'app.music.video.problem.refused');
+  const en = (await import('../lib/i18n/messages/app/en/music-video.mjs')).default;
+  assert.match(en['app.music.video.problem.refusedLook'], /look text or the character direction/);
+  assert.doesNotMatch(en['app.music.video.problem.refused'], /marked above/);
 });
 
 test('aspect ratio and render quality remain available through their control chips', () => {
