@@ -192,6 +192,7 @@ import area_opt from './en/opt';
 import area_optionLabels0 from './en/optionLabels0';
 import area_optionLabels1 from './en/optionLabels1';
 import area_passkey from './en/passkey';
+import area_paywallOffer from './en/paywallOffer';
 import area_paywallPrompt from './en/paywallPrompt';
 import area_pk from './en/pk';
 import area_plan from './en/plan';
@@ -466,6 +467,7 @@ const catalog = {
     ...area_optionLabels0,
     ...area_optionLabels1,
     ...area_passkey,
+    ...area_paywallOffer,
     ...area_paywallPrompt,
     ...area_pk,
     ...area_plan,

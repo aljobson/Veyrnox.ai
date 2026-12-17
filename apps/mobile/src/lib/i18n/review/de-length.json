@@ -5622,6 +5622,18 @@
     "ratio": 1.65
   },
   {
+    "id": "paywallOffer.guide.toolsNote",
+    "english": "Costs vary by action.",
+    "translation": "Die Kosten hängen von der Aktion ab.",
+    "ratio": 1.71
+  },
+  {
+    "id": "paywallOffer.retry",
+    "english": "Try again",
+    "translation": "Erneut versuchen",
+    "ratio": 1.78
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",

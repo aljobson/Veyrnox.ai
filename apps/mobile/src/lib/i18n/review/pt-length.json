@@ -5118,6 +5118,24 @@
     "ratio": 1.73
   },
   {
+    "id": "paywallOffer.guide.image",
+    "english": "AI Image",
+    "translation": "Imagem com IA",
+    "ratio": 1.63
+  },
+  {
+    "id": "paywallOffer.retry",
+    "english": "Try again",
+    "translation": "Tentar novamente",
+    "ratio": 1.78
+  },
+  {
+    "id": "paywallOffer.checkAgain",
+    "english": "Check again",
+    "translation": "Verificar novamente",
+    "ratio": 1.73
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Adicionar",

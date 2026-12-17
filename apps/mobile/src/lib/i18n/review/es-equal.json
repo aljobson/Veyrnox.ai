@@ -286,5 +286,6 @@
   "musicLicensed.meta": "Placeholder-only label, identical in every language.",
   "music.about.instrumental": "Established music term, unchanged: Instrumental.",
   "music.about.bpm": "Standard tempo unit, unchanged: BPM.",
-  "app.music.songTool.mashup": "Established music term, same as English: Mashup."
+  "app.music.songTool.mashup": "Established music term, same as English: Mashup.",
+  "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales."
 }
