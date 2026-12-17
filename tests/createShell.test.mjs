@@ -164,8 +164,11 @@ test('advanced music effects stay mounted and refusal focus opens More', () => {
   assert.match(page, /keepMounted open=\{moreOpen\}/);
   assert.match(more, /<VideoBeatPanel key=\{`\$\{song.versionId\}:\$\{part.startMs\}:\$\{part.lengthSeconds\}`\}/);
   assert.doesNotMatch(more, /moreOpen/);
-  assert.match(page, /if \(fresh.at !== 'look'\) setMoreOpen\(true\)/);
-  assert.match(page, /fresh.at === 'character' \? 'video-character'/);
+  // A refused look opens More only when the character direction (which sits there) has text too; any other refusal opens it.
+  assert.match(page, /setMoreOpen\(fresh.at !== 'look' \|\| fresh.withCharacter\)/);
+  // A refused look focuses its prompt box; a refused shot focuses its own box by number; nothing sets 'character' any more.
+  assert.match(page, /fresh.at === 'look' \? 'video-look' : typeof fresh.at === 'number' \? `video-shot-\$\{fresh.at \+ 1\}`/);
+  assert.doesNotMatch(page, /at: 'character'|at = 'character'/);
   assert.match(page, /quoted.body === body/);
   assert.match(page, /autoQuoted.current.has\(body\)/); assert.match(page, /}, 1200\)/);
   assert.match(page, /if \(!quote \|\| !complete \|\| press.held \|\| press.busy\) return/);
