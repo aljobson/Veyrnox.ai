@@ -5,6 +5,8 @@ import * as boardRules from '../../../../../../app/veyrnox/_lib/music/video/stor
 import * as viewRules from '../../../../../../app/veyrnox/_lib/music/video/view.mjs';
 import * as errorRules from '../../../../../../app/veyrnox/_lib/music/video/errors.mjs';
 import * as templateRules from '../../../../../../app/veyrnox/_lib/music/video/templates.mjs';
+import * as promptRulesModule from '../../../../../../app/veyrnox/_lib/music/video/promptRules.mjs';
+import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/model.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
 import { noteLibraryChanged } from '../../libraryChanges';
 
@@ -24,7 +26,7 @@ export interface PressStore {
 export type PressResult = { kind: 'accepted'; requestId: string; quoteId: string }
     | { kind: 'refused' | 'unknown'; error?: VideoError } | { kind: 'busy' | 'gone' | 'missing' };
 export interface PressStorage { readonly length: number; key(i: number): string | null; getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void }
-export interface Part { readonly startMs: number; readonly lengthSeconds: number; readonly aspect: '9:16' | '16:9' }
+export interface Part { readonly startMs: number; readonly lengthSeconds: number; readonly aspect: '9:16' | '16:9'; readonly resolution: '720p' | '1080p' }
 export interface Board { readonly shots: string[]; readonly edited: boolean[] }
 export type MusicVideoMode = 'story' | 'sing-story' | 'sing' | 'scenery';
 export type Singer = 'female' | 'male';
@@ -50,18 +52,39 @@ export async function resolvePress(input: Parameters<typeof press.resolvePress>[
 }
 
 const board = boardRules as unknown as {
-    LOOKS: readonly string[]; LOOK_MAX: number; LOOK_INPUT_MAX: number; CHARACTER_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
+    LOOKS: readonly string[]; LOOK_MAX: number; PROMPT_MAX: number; CHARACTER_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
     MUSIC_VIDEO_MODES: readonly MusicVideoMode[];
     MUSIC_VIDEO_IDEAS: readonly { readonly id: string; readonly mode: MusicVideoMode; readonly lookId: string }[];
     textProblem(value: unknown, max: number): 'blank' | 'long' | 'characters' | null;
     validMusicVideoMode(value: unknown): MusicVideoMode;
-    buildProductionLook(input: { mode: MusicVideoMode; character: string; look: string; singer?: Singer | null }): string;
+    buildProductionLook(input: { mode: MusicVideoMode; style?: string; character?: string; singer?: Singer | null }): string;
     buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode; templateId?: string | null }): string[];
     songSinger(about: { style?: unknown; instrumental?: unknown } | null | undefined): Singer | null;
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
 };
-export const { LOOKS, LOOK_MAX, LOOK_INPUT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, songSinger, refitStoryboard, partBounds } = board;
+export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, songSinger, refitStoryboard, partBounds } = board;
+
+// Prompt, character and request rules (MUSIC-VIDEO-FORM-01): the same module the website uses.
+export const { limitText, composeShot, composeShots, overflowingShots, styleKey, styleDirection, afterStyleChoice, afterTemplateChoice, migrateLegacyForm, hasVisual, videoRequest } = promptRulesModule as unknown as {
+    limitText(value: string, max: number): { text: string; cut: boolean };
+    composeShot(shot: string, words: { prompt?: string; character?: string }): string;
+    composeShots(shots: readonly string[], words: { prompt?: string; character?: string }): string[];
+    overflowingShots(shots: readonly string[], words: { prompt?: string; character?: string }): { ordinal: number; length: number; over: number }[];
+    styleKey(form: { lookId?: string | null; templateId?: string | null }): string;
+    styleDirection(form: { lookId?: string | null; templateId?: string | null }, textOf: (key: string) => string): string;
+    afterStyleChoice(form: Record<string, unknown>, lookId: string): Record<string, unknown>;
+    afterTemplateChoice(form: Record<string, unknown>, template: { id: string }): Record<string, unknown>;
+    migrateLegacyForm(form: { lookId?: string | null; look?: string; templateId?: string | null }, textOf: (key: string) => string): { lookId: string | null; templateId: string | null; look: string };
+    hasVisual(form: Record<string, unknown>): boolean;
+    videoRequest(input: Record<string, unknown>): Record<string, unknown>;
+};
+export const { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } = modelRules as unknown as {
+    MUSIC_VIDEO_MODEL: { readonly id: string; readonly name: string; readonly endpoint: string; readonly shotSeconds: number; readonly shotResolution: string };
+    MUSIC_VIDEO_RESOLUTIONS: readonly ('720p' | '1080p')[];
+    DEFAULT_RESOLUTION: '720p';
+    validResolution(value: unknown): '720p' | '1080p';
+};
 
 const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;

@@ -642,6 +642,7 @@ const ko = {
     'app.music.video.problem.characters': '이 텍스트에 탭처럼 사용할 수 없는 문자가 있습니다.',
     'app.music.video.problem.refused': '안전 검사에서 이 텍스트가 거부되었습니다. 수정한 뒤 가격을 다시 확인하세요. 청구된 금액은 없습니다.',
     'app.music.video.problem.refusedKept': '안전 검사에서 이전에 보관된 텍스트가 거부되었습니다. 여기에 새 텍스트를 작성하세요. 청구된 금액은 없습니다.',
+    'app.music.video.problem.refusedLook': '안전 검사에서 이 스타일이 거부되었습니다. 다른 스타일을 선택하고 가격을 다시 확인하세요. 청구된 금액은 없습니다.',
     'app.music.video.receipt.before': '청구되기 전에 정확한 가격을 확인하세요. 텍스트는 먼저 외부 서비스에서 안전 검사를 받습니다.',
     'app.music.video.receipt.incomplete': '가격을 보려면 룩과 모든 샷을 입력하세요.',
     'app.music.video.receipt.review': '가격 확인',
@@ -746,7 +747,6 @@ const ko = {
     'app.music.video.err.render_limit': '저장된 내보내기가 가득 찼습니다. 라이브러리에서 일부를 지우거나 이전 뮤직비디오를 삭제한 뒤 다시 시도해 주세요. 청구된 금액은 없습니다.',
     'app.music.video.err.look_required': '이전 룩이 사라졌습니다. 새로 작성하세요.',
     'app.music.video.err.prompt_required': '이전 텍스트가 사라졌습니다. 이 샷의 새 텍스트를 작성하세요.',
-    'app.music.video.err.text_refused': '안전 검사에서 일부 텍스트가 거부되었습니다. 위에 표시되어 있습니다. 청구된 금액은 없습니다.',
     'app.music.video.err.screening_unavailable': '안전 검사가 응답하지 않아 가격을 제시할 수 없습니다. 청구된 금액은 없습니다. 잠시 후 다시 시도하세요.',
     'app.music.video.err.rate_limited': '요청이 너무 많습니다.',
     'app.music.video.err.music_video_paused': '지금은 뮤직비디오가 일시 중지되었습니다. 청구된 금액은 없습니다.',
@@ -874,6 +874,15 @@ const ko = {
     'app.create.modelPicker.noneHelp': '검색을 지우고 이 제작 유형의 모든 모델을 표시하세요.',
     'app.create.modelPicker.showAll': '모든 모델 보기',
     'app.create.error.inputs_invalid:prompt_missing': '먼저 프롬프트를 입력하세요. 요금이 부과되지 않았습니다.',
+    'app.music.video.model.label': '모델',
+    'app.music.video.model.panel': '모든 장면은 이 모델로 만듭니다. 장면은 최대 8초, 720p입니다. 현재 AI 뮤직비디오의 유일한 모델입니다.',
+    'app.music.video.quality.enlarged': '1080p는 720p 장면을 확대해 완성한 영상입니다. 장면 자체는 1080p로 만들지 않습니다.',
+    'app.music.video.part.needsSong': '길이를 정하려면 곡을 고르세요.',
+    'app.music.video.limit.shortened': '{max}자로 줄였습니다. 이 칸이 담을 수 있는 최대입니다.',
+    'app.music.video.limit.reached': '한도에 도달: {max}자.',
+    'app.music.video.problem.shotOver': '프롬프트와 캐릭터를 더하면 장면 {n}이(가) 한도 {max}자를 {over}자 넘습니다. 프롬프트, 캐릭터 또는 이 장면을 줄이세요.',
+    'app.music.video.problem.refusedShot': '장면 {n}이(가) 거부되었습니다. 프롬프트와 캐릭터도 함께 보내지므로 세 가지를 모두 확인하세요.',
+    'app.music.video.receipt.settings': '모델: {model} · 형식: {shape} · 길이: {length} · 화질: {quality}',
 } as const;
 
 export default ko;

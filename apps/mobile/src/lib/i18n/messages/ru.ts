@@ -642,6 +642,7 @@ const ru = {
     'app.music.video.problem.characters': 'В тексте есть недопустимый символ, например табуляция.',
     'app.music.video.problem.refused': 'Проверка безопасности отклонила этот текст. Измените его и проверьте цену ещё раз. Ничего не списано.',
     'app.music.video.problem.refusedKept': 'Проверка безопасности отклонила прежний текст. Введите здесь новый. Ничего не списано.',
+    'app.music.video.problem.refusedLook': 'Этот стиль не прошёл проверку безопасности. Выберите другой стиль и снова проверьте цену. Списаний не было.',
     'app.music.video.receipt.before': 'Проверьте точную цену до списания. Сначала внешний сервис проверит ваш текст на безопасность.',
     'app.music.video.receipt.incomplete': 'Заполните стиль и все кадры, чтобы увидеть цену.',
     'app.music.video.receipt.review': 'Проверить цену',
@@ -746,7 +747,6 @@ const ru = {
     'app.music.video.err.render_limit': 'Место для сохранённых экспортов закончилось. Удалите часть в библиотеке или удалите старый клип и попробуйте снова. Ничего не списано.',
     'app.music.video.err.look_required': 'Прежнего описания стиля больше нет. Введите новое.',
     'app.music.video.err.prompt_required': 'Прежнего текста больше нет. Введите новый текст для этого кадра.',
-    'app.music.video.err.text_refused': 'Проверка безопасности отклонила часть текста. Она отмечена выше. Ничего не списано.',
     'app.music.video.err.screening_unavailable': 'Проверка безопасности не отвечает, поэтому цену назвать нельзя. Ничего не списано. Попробуйте чуть позже.',
     'app.music.video.err.rate_limited': 'Слишком много запросов.',
     'app.music.video.err.music_video_paused': 'Музыкальное видео сейчас приостановлено. Ничего не списано.',
@@ -874,6 +874,15 @@ const ru = {
     'app.create.modelPicker.noneHelp': 'Очистите поиск, чтобы увидеть все модели для этого типа контента.',
     'app.create.modelPicker.showAll': 'Показать все модели',
     'app.create.error.inputs_invalid:prompt_missing': 'Сначала напишите промпт. Ничего не списано.',
+    'app.music.video.model.label': 'Модель',
+    'app.music.video.model.panel': 'Каждый кадр создаётся этой моделью. Каждый кадр до 8 секунд в 720p. Сегодня это единственная модель для клипов с ИИ-музыкой.',
+    'app.music.video.quality.enlarged': '1080p — готовое видео, увеличенное из кадров 720p. Сами кадры не создаются в 1080p.',
+    'app.music.video.part.needsSong': 'Выберите песню, чтобы задать длительность.',
+    'app.music.video.limit.shortened': 'Сокращено до {max} символов — столько помещается в этом поле.',
+    'app.music.video.limit.reached': 'Достигнут предел: {max} символов.',
+    'app.music.video.problem.shotOver': 'Кадр {n} превышает предел в {max} символов на {over}, когда добавлены ваш запрос и персонаж. Сократите запрос, персонажа или этот кадр.',
+    'app.music.video.problem.refusedShot': 'Кадр {n} отклонён. Запрос и персонаж отправляются вместе с ним, проверьте все три.',
+    'app.music.video.receipt.settings': 'Модель: {model} · Формат: {shape} · Длительность: {length} · Качество: {quality}',
 } as const;
 
 export default ru;

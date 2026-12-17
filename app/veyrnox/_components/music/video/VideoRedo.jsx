@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { LOOK_MAX, SHOT_MAX, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { describeVideo } from '../../../_lib/music/video/view.mjs';
-import { clearRedoDraft, readRedoDraft, redoPressedWith, saveRedoDraft } from './VideoDraft';
+import { clearRedoDraft, readRedoDraft, readVideoWords, redoPressedWith, saveRedoDraft } from './VideoDraft';
+import { composeShot } from '../../../_lib/music/video/promptRules.mjs';
 import { VideoReceipt } from './VideoReceipt';
 import { VideoTextField, useVideoText } from './VideoParts';
 
@@ -31,17 +32,22 @@ export function VideoRedo({ account, video, press, pick = null }) {
   const locked = (n) => failed.includes(n) || required.includes(n);
   const ordinals = video.shots.map((s) => s.ordinal).filter((n) => locked(n) || chosen.includes(n));
   const filled = (text) => typeof text === 'string' && text !== '';
-  const prompts = Object.fromEntries(ordinals.filter((n) => filled(texts[n])).map((n) => [n, texts[n]]));
+  // A redone shot keeps the prompt and character its video was made with (A10). A video made before that kept none of them.
+  const words = readVideoWords(account, video.id) ?? {};
+  const prompts = Object.fromEntries(ordinals.filter((n) => filled(texts[n])).map((n) => [n, composeShot(texts[n], words)]));
   const body = JSON.stringify({ request_id: video.id, ordinals, prompts, ...(filled(look) && ordinals.length ? { look } : {}) });
   const quote = quoted?.body === body ? quoted.quote : null;
-  const problems = Object.fromEntries(Object.entries(prompts).map(([n, text]) => [n, textProblem(text, SHOT_MAX)]));
+  const problems = Object.fromEntries(Object.entries(prompts).map(([n, text]) => {
+    const over = [...text].length - SHOT_MAX;
+    return [n, over > 0 ? t('app.music.video.problem.shotOver', { n: number(n), over: number(over), max: number(SHOT_MAX) }) : null];
+  }));
   const lookProblem = filled(look) ? textProblem(look, LOOK_MAX) : null;
   const canQuote = !lookProblem && Object.values(problems).every((p) => !p);
   const at = quoteError && quoteError.forBody === body && !press.held ? quoteError.error : null;
   const fieldError = (n) => {
     if (at?.code === 'text_refused' && at.body?.field === 'shot' && at.body.ordinal === n) return t(filled(texts[n]) ? 'app.music.video.problem.refused' : 'app.music.video.problem.refusedKept');
     if (at?.code === 'prompt_required' && at.body?.ordinal === n) return t('app.music.video.err.prompt_required');
-    return problems[n] ? t(`app.music.video.problem.${problems[n]}`) : null;
+    return problems[n] ?? null;
   };
   const lookError = at?.code === 'text_refused' && at.body?.field === 'look' ? t(filled(look) ? 'app.music.video.problem.refused' : 'app.music.video.problem.refusedKept')
     : at?.code === 'look_required' ? t('app.music.video.err.look_required') : lookProblem ? t(`app.music.video.problem.${lookProblem}`) : null;

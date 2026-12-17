@@ -4,7 +4,7 @@ import { Modal } from '../Modal';
 import { Icon } from '../Icon';
 import { ControlChip } from './ControlChip';
 
-export function ControlPopover({ icon, label, value, children, disabled, iconOnly, closeLabel, alignEnd = false, keepMounted = false, open: controlledOpen, onOpenChange, wide = false, testId }) {
+export function ControlPopover({ icon, label, value, children, disabled, iconOnly, closeLabel, alignEnd = false, keepMounted = false, open: controlledOpen, onOpenChange, wide = false, testId, pinnedPrompt, promptLabel }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen === undefined ? localOpen : controlledOpen;
   const setOpen = useCallback(next => {
@@ -46,14 +46,23 @@ export function ControlPopover({ icon, label, value, children, disabled, iconOnl
     document.addEventListener('pointerdown', pointer); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', pointer); document.removeEventListener('keydown', key); };
   }, [open, small, keepMounted, close]);
-  const content = <><div className="mb-3 flex items-center justify-between gap-3"><strong>{label}</strong><button type="button" onClick={() => close({ restoreFocus: true })} aria-label={closeLabel || label} className="grid h-11 w-11 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button></div>{children}</>;
+  const header = <div className="mb-3 flex items-center justify-between gap-3"><strong>{label}</strong><button type="button" onClick={() => close({ restoreFocus: true })} aria-label={closeLabel || label} className="grid h-11 w-11 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button></div>;
+  const pinned = small && pinnedPrompt;
+  const sheetClass = `max-h-[80dvh] w-full ${pinned ? ['flex', 'flex-col', 'overflow-hidden'].join(' ') : 'overflow-y-auto'} @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8`;
+  const content = pinned ? <>
+    {header}
+    <div role="group" aria-label={promptLabel} dir="auto" tabIndex={0} data-testid="music-video-prompt"
+      className="mb-3 max-h-[3lh] shrink-0 overflow-y-auto whitespace-pre-wrap text-sm leading-5 [overflow-wrap:anywhere]">{pinnedPrompt}</div>
+    <div className="min-h-[0px] overflow-y-auto p-1" style={{ scrollPaddingBlock: 6 }}
+      onFocus={event => event.target.scrollIntoView({ block: 'nearest' })}>{children}</div>
+  </> : <>{header}{children}</>;
   return <div ref={root} className="relative">
     <ControlChip buttonRef={trigger} icon={icon} label={label} value={value} expanded={open} onClick={() => setOpen(!open)} disabled={disabled} iconOnly={iconOnly} testId={testId} aria-controls={open || keepMounted ? id : undefined} />
-    {(open || keepMounted) && (small && !keepMounted ? <Modal id={id} data-create-control restoreFocusRef={restoreFocusRef} onCancel={event => close({ restoreFocus: event?.type === 'cancel' })} aria-label={label} className="items-end bg-vx-base/60"><section className="max-h-[80dvh] w-full overflow-y-auto @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8">{content}</section></Modal>
+    {(open || keepMounted) && (small && !keepMounted ? <Modal id={id} data-create-control restoreFocusRef={restoreFocusRef} onCancel={event => close({ restoreFocus: event?.type === 'cancel' })} aria-label={label} className="items-end bg-vx-base/60"><section className={sheetClass}>{content}</section></Modal>
       : <>
         {small && <div hidden={!open} className="fixed inset-0 z-40 bg-vx-base/60" onPointerDown={() => close({ restoreFocus: true })} />}
         <div id={id} hidden={keepMounted ? !open : undefined} data-create-control ref={panel} tabIndex={-1} role="dialog" aria-modal={small || undefined} onBlur={event => { if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) close(); }} aria-label={label}
-          className={small ? 'fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] w-full overflow-y-auto @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8' : `absolute ${alignEnd ? 'end-0' : 'start-0'} top-full z-30 mt-2 max-h-[65dvh] ${wide ? 'w-[min(42rem,calc(100vw-2rem))]' : 'w-72'} overflow-y-auto @container rounded-2xl border border-vx-border bg-vx-panel p-4`}>{content}</div>
+          className={small ? `fixed inset-x-0 bottom-0 z-50 ${sheetClass}` : `absolute ${alignEnd ? 'end-0' : 'start-0'} top-full z-30 mt-2 max-h-[65dvh] ${wide ? 'w-[min(42rem,calc(100vw-2rem))]' : 'w-72'} overflow-y-auto @container rounded-2xl border border-vx-border bg-vx-panel p-4`}>{content}</div>
       </>)}
   </div>;
 }

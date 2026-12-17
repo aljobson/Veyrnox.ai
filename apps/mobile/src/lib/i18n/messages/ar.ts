@@ -642,6 +642,7 @@ const ar = {
     'app.music.video.problem.characters': 'يحتوي هذا النص على رمز لا يمكن استخدامه، مثل مسافة الجدولة.',
     'app.music.video.problem.refused': 'رفض فحص السلامة هذا النص. غيّره وراجع السعر مجدداً. لم يُخصم شيء.',
     'app.music.video.problem.refusedKept': 'رفض فحص السلامة النص المحفوظ من قبل. اكتب نصاً جديداً هنا. لم يُخصم شيء.',
+    'app.music.video.problem.refusedLook': 'رفض فحص السلامة هذا النمط. اختر نمطًا آخر وراجع السعر مجددًا. لم يُخصم شيء.',
     'app.music.video.receipt.before': 'راجع السعر الدقيق قبل خصم أي شيء. تفحص خدمة خارجية سلامة نصك أولاً.',
     'app.music.video.receipt.incomplete': 'املأ المظهر وكل لقطة لرؤية السعر.',
     'app.music.video.receipt.review': 'مراجعة السعر',
@@ -746,7 +747,6 @@ const ar = {
     'app.music.video.err.render_limit': 'امتلأت مساحة التصديرات المحفوظة. احذف بعضها من المكتبة أو احذف فيديو موسيقياً أقدم، ثم حاول مرة أخرى. لم يُخصم شيء.',
     'app.music.video.err.look_required': 'لم يعد المظهر السابق موجوداً. اكتب مظهراً جديداً.',
     'app.music.video.err.prompt_required': 'لم يعد النص السابق موجوداً. اكتب نصاً جديداً لهذه اللقطة.',
-    'app.music.video.err.text_refused': 'رفض فحص السلامة بعض النص. وهو محدد أعلاه. لم يُخصم شيء.',
     'app.music.video.err.screening_unavailable': 'لا يستجيب فحص السلامة، لذلك لا يمكن تقديم سعر. لم يُخصم شيء. أعد المحاولة قريباً.',
     'app.music.video.err.rate_limited': 'طلبات كثيرة جداً.',
     'app.music.video.err.music_video_paused': 'الفيديو الموسيقي متوقف مؤقتاً الآن. لم يُخصم شيء.',
@@ -874,6 +874,15 @@ const ar = {
     'app.create.modelPicker.noneHelp': 'امسح البحث واعرض كل النماذج لهذا النوع من الإبداع.',
     'app.create.modelPicker.showAll': 'عرض كل النماذج',
     'app.create.error.inputs_invalid:prompt_missing': 'اكتب نص التوجيه أولًا. لم تُخصم أي تكلفة.',
+    'app.music.video.model.label': 'النموذج',
+    'app.music.video.model.panel': 'يُصنع كل مشهد بهذا النموذج. كل مشهد يصل إلى 8 ثوانٍ بدقة 720p. وهو النموذج الوحيد لمقاطع الموسيقى بالذكاء الاصطناعي اليوم.',
+    'app.music.video.quality.enlarged': '1080p هو الفيديو النهائي المكبَّر من مشاهد 720p. لا تُصنع المشاهد نفسها بدقة 1080p.',
+    'app.music.video.part.needsSong': 'اختر أغنية لضبط المدة.',
+    'app.music.video.limit.shortened': 'تم الاختصار إلى {max} حرفًا، وهو أقصى ما يتسع له هذا الحقل.',
+    'app.music.video.limit.reached': 'تم بلوغ الحد: {max} حرفًا.',
+    'app.music.video.problem.shotOver': 'المشهد {n} يتجاوز الحد البالغ {max} حرفًا بمقدار {over} حرفًا بعد إضافة الوصف والشخصية. اختصر الوصف أو الشخصية أو هذا المشهد.',
+    'app.music.video.problem.refusedShot': 'تم رفض المشهد {n}. يُرسل الوصف والشخصية معه أيضًا، فتحقق من الثلاثة.',
+    'app.music.video.receipt.settings': 'النموذج: {model} · الشكل: {shape} · المدة: {length} · الجودة: {quality}',
 } as const;
 
 export default ar;

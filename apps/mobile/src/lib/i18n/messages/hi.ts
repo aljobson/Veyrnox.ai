@@ -642,6 +642,7 @@ const hi = {
     'app.music.video.problem.characters': 'इस टेक्स्ट में ऐसा अक्षर है जो इस्तेमाल नहीं हो सकता, जैसे टैब।',
     'app.music.video.problem.refused': 'सुरक्षा जाँच ने यह टेक्स्ट अस्वीकार किया। इसे बदलें और कीमत फिर से देखें। कोई शुल्क नहीं लगा।',
     'app.music.video.problem.refusedKept': 'सुरक्षा जाँच ने पहले का रखा हुआ टेक्स्ट अस्वीकार किया। यहाँ नया टेक्स्ट लिखें। कोई शुल्क नहीं लगा।',
+    'app.music.video.problem.refusedLook': 'सुरक्षा जाँच में यह शैली अस्वीकार हुई। दूसरी शैली चुनें और कीमत फिर से देखें। कोई शुल्क नहीं लिया गया।',
     'app.music.video.receipt.before': 'कोई शुल्क लगने से पहले सही कीमत देखें। पहले एक बाहरी सेवा आपके टेक्स्ट की सुरक्षा जाँच करती है।',
     'app.music.video.receipt.incomplete': 'कीमत देखने के लिए लुक और हर शॉट भरें।',
     'app.music.video.receipt.review': 'कीमत देखें',
@@ -746,7 +747,6 @@ const hi = {
     'app.music.video.err.render_limit': 'आपके सहेजे गए एक्सपोर्ट भर गए हैं। लाइब्रेरी से कुछ हटाएँ या कोई पुराना म्यूज़िक वीडियो हटाकर फिर कोशिश करें। कोई शुल्क नहीं लिया गया।',
     'app.music.video.err.look_required': 'पहले का लुक अब मौजूद नहीं है। नया लिखें।',
     'app.music.video.err.prompt_required': 'पहले का टेक्स्ट अब मौजूद नहीं है। इस शॉट के लिए नया टेक्स्ट लिखें।',
-    'app.music.video.err.text_refused': 'सुरक्षा जाँच ने कुछ टेक्स्ट अस्वीकार किया। वह ऊपर चिह्नित है। कोई शुल्क नहीं लगा।',
     'app.music.video.err.screening_unavailable': 'सुरक्षा जाँच जवाब नहीं दे रही, इसलिए कीमत नहीं बताई जा सकती। कोई शुल्क नहीं लगा। जल्द ही फिर कोशिश करें।',
     'app.music.video.err.rate_limited': 'बहुत ज़्यादा अनुरोध।',
     'app.music.video.err.music_video_paused': 'म्यूज़िक वीडियो अभी रोका गया है। कोई शुल्क नहीं लगा।',
@@ -874,6 +874,15 @@ const hi = {
     'app.create.modelPicker.noneHelp': 'खोज साफ़ करें और इस तरह की रचना के सभी मॉडल देखें।',
     'app.create.modelPicker.showAll': 'सभी मॉडल दिखाएँ',
     'app.create.error.inputs_invalid:prompt_missing': 'पहले एक प्रॉम्प्ट लिखें। कोई शुल्क नहीं लगा।',
+    'app.music.video.model.label': 'मॉडल',
+    'app.music.video.model.panel': 'हर शॉट इसी मॉडल से बनता है। हर शॉट 720p पर अधिकतम 8 सेकंड का है। AI म्यूज़िक वीडियो के लिए आज यही एकमात्र मॉडल है।',
+    'app.music.video.quality.enlarged': '1080p, 720p शॉट्स से बड़ा किया गया अंतिम वीडियो है। शॉट्स खुद 1080p में नहीं बनते।',
+    'app.music.video.part.needsSong': 'लंबाई तय करने के लिए कोई गाना चुनें।',
+    'app.music.video.limit.shortened': '{max} अक्षरों तक छोटा किया गया, जो इस बॉक्स की अधिकतम सीमा है।',
+    'app.music.video.limit.reached': 'सीमा पूरी: {max} अक्षर।',
+    'app.music.video.problem.shotOver': 'प्रॉम्प्ट और किरदार जोड़ने पर शॉट {n} की सीमा {max} अक्षर से {over} अक्षर ज़्यादा है। प्रॉम्प्ट, किरदार या यह शॉट छोटा करें।',
+    'app.music.video.problem.refusedShot': 'शॉट {n} अस्वीकार हुआ। प्रॉम्प्ट और किरदार भी इसके साथ भेजे जाते हैं, इसलिए तीनों जाँचें।',
+    'app.music.video.receipt.settings': 'मॉडल: {model} · आकार: {shape} · लंबाई: {length} · गुणवत्ता: {quality}',
 } as const;
 
 export default hi;
