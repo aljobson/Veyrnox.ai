@@ -2140,6 +2140,7 @@ export default {
   "credits.pack.other": "{count} кредита",
   "credits.packs.body": "Пакеты того же размера, что на veyrnox.ai, с покупкой через магазин вашего устройства.",
   "credits.packs.neverExpire": "Кредиты не сгорают",
+  "credits.packs.onItsWay": "В пути",
   "credits.packs.title": "Разовые пакеты кредитов",
   "credits.paywall.emptyBody": "Списание не произошло. Выберите ещё один разовый пакет, чтобы продолжить создание.",
   "credits.paywall.emptyTitle": "Кредиты закончились",

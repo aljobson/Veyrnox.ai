@@ -21,6 +21,7 @@ export default {
     'credits.packs.title': 'One-off credit packs',
     'credits.packs.body': 'The same pack sizes as veyrnox.ai, bought through your device store.',
     'credits.packs.neverExpire': 'Credits never expire',
+    'credits.packs.onItsWay': 'On its way',
     'credits.pack.one': '{count} credit',
     'credits.pack.other': '{count} credits',
     'credits.history': 'See your credit history',

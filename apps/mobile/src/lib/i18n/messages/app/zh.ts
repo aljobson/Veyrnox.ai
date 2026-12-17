@@ -2041,6 +2041,7 @@ export default {
   "credits.pack.other": "{count} 积分",
   "credits.packs.body": "与 veyrnox.ai 相同的积分包规格，通过你的设备商店购买。",
   "credits.packs.neverExpire": "积分永不过期",
+  "credits.packs.onItsWay": "正在到账",
   "credits.packs.title": "一次性积分包",
   "credits.paywall.emptyBody": "未扣费。请选择其他一次性积分包，继续创作。",
   "credits.paywall.emptyTitle": "你的积分已用完",

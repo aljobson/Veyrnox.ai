@@ -2108,6 +2108,7 @@ export default {
   "credits.pack.other": "{count} créditos",
   "credits.packs.body": "Os mesmos tamanhos de pacotes do veyrnox.ai, comprados pela loja do seu dispositivo.",
   "credits.packs.neverExpire": "Os créditos nunca expiram",
+  "credits.packs.onItsWay": "A caminho",
   "credits.packs.title": "Pacotes de créditos avulsos",
   "credits.paywall.emptyBody": "Nada foi cobrado. Escolha outro pacote avulso para continuar criando.",
   "credits.paywall.emptyTitle": "Seus créditos acabaram",

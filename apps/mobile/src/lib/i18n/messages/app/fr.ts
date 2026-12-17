@@ -2110,6 +2110,7 @@ export default {
   "credits.pack.other": "{count} crédits",
   "credits.packs.body": "Les mêmes quantités que sur veyrnox.ai, achetées dans la boutique de votre appareil.",
   "credits.packs.neverExpire": "Les crédits n’expirent jamais",
+  "credits.packs.onItsWay": "En route",
   "credits.packs.title": "Packs de crédits ponctuels",
   "credits.paywall.emptyBody": "Aucun débit n’a été effectué. Choisissez un autre pack à achat unique pour continuer à créer.",
   "credits.paywall.emptyTitle": "Vous n’avez plus de crédits",

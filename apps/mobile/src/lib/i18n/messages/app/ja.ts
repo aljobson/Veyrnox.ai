@@ -2041,6 +2041,7 @@ export default {
   "credits.pack.other": "{count}クレジット",
   "credits.packs.body": "veyrnox.aiと同じパックサイズを、端末のストアから購入できます。",
   "credits.packs.neverExpire": "クレジットに有効期限はありません",
+  "credits.packs.onItsWay": "反映待ち",
   "credits.packs.title": "単発クレジットパック",
   "credits.paywall.emptyBody": "料金は発生していません。制作を続けるには、別の買い切りパックを選んでください。",
   "credits.paywall.emptyTitle": "クレジットを使い切りました",

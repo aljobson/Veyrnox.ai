@@ -2041,6 +2041,7 @@ export default {
   "credits.pack.other": "{count} 크레딧",
   "credits.packs.body": "veyrnox.ai와 동일한 크기의 팩을 기기 스토어에서 구매합니다.",
   "credits.packs.neverExpire": "크레딧은 만료되지 않아요",
+  "credits.packs.onItsWay": "반영 중",
   "credits.packs.title": "일회성 크레딧 팩",
   "credits.paywall.emptyBody": "요금은 청구되지 않았습니다. 계속 만들려면 다른 일회성 팩을 선택하세요.",
   "credits.paywall.emptyTitle": "크레딧을 모두 사용했습니다",

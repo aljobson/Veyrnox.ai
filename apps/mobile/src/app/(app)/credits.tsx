@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
-import { paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
+import { chooseOnCadence, paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
 import { acceptOffer } from '../../billing/acceptedOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import {
@@ -129,10 +129,15 @@ export default function Credits() {
     const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
         && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
     const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
+    // A pack charged but not yet confirmed is on its way: its card offers no buy control until the server credits it.
+    const chargedProductIds = useMemo(() => new Set(billing.chargedPacks.map(pack => pack.productId)), [billing.chargedPacks]);
     const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
     const cadence = cadenceChoice ?? initialCadence(plans);
+    // The card and the button always agree: the chosen tier in this cadence, else Starter, else the cadence's first plan.
+    // While plans exist the button never falls back to its grey, unnamed label.
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
-        ?? (cadenceChoice === null ? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence) ?? plans.find(plan => plan.interval === cadence) : null)
+        ?? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence)
+        ?? plans.find(plan => plan.interval === cadence)
         ?? null;
     // The plan button names the chosen plan, price and period, the same words the gate's button uses.
     const planButtonLabel = chosenPlan
@@ -252,12 +257,12 @@ export default function Credits() {
                     <View style={styles.list}>
                         <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
                         <PlanCards plans={plans} packs={packs} credits={catalogCredits} cadence={cadence} chosenId={chosenPlan?.id}
-                            onCadence={next => { setCadence(next); setChosenPlanId(null); setOutcome(null); }}
+                            onCadence={next => { setChosenPlanId(chooseOnCadence(plans, chosenPlan?.id ?? null, next)); setCadence(next); setOutcome(null); }}
                             onChoose={id => { setChosenPlanId(id); setOutcome(null); }} />
                     </View>
                 )}
                 {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)}</Text> : null}
-                {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} label={planButtonLabel} loading={busyId === chosenPlan?.id} /> : null}
+                {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} textStyle={styles.centred} label={planButtonLabel} loading={busyId === chosenPlan?.id} /> : null}
             </View>
 
             <View style={styles.section}>
@@ -266,7 +271,8 @@ export default function Credits() {
                     <PurchaseState kind="unavailable" text={t('credits.unavailable')}><Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryPackCatalog} /></PurchaseState>
                 ) : <View style={styles.packList}>{packs.map(item => (
                     <PackCard key={item.id} pack={item} best={bestPackId(packs) === item.id} saving={packSavingPercent(item, packs)} costs={costs}
-                        busy={busyId === item.id} chosen={chosenId === item.id} disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>
+                        busy={busyId === item.id} chosen={chosenId === item.id} onItsWay={chargedProductIds.has(item.productId)}
+                        disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>
                         {chosenId === item.id ? <VeyCardPeek /> : null}
                     </PackCard>
                 ))}</View>}
@@ -303,6 +309,8 @@ export default function Credits() {
 
 const sheets = themedStyles((p) => ({
     accentInk: { color: p.accent },
+    // A plan label that wraps at the largest text size stays centred in English too (the shared button centres only other locales).
+    centred: { textAlign: 'center' },
 
     screen: { flex: 1, backgroundColor: p.bg },
     content: { width: '100%', maxWidth: 960, alignSelf: 'center', padding: ds.space.lg, paddingBottom: ds.space.huge, gap: ds.space.lg },

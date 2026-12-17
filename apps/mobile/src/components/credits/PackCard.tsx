@@ -2,15 +2,15 @@ import { rawText } from '../../lib/i18n/translate';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { DisplayPackage } from '../../lib/billing';
-import { formatLocale, formatNumber, plural, t } from '../../lib/i18n';
+import { formatLocale, formatNumber, isRtlLocale, plural, t } from '../../lib/i18n';
 import type { typicalCosts } from '../../lib/creditOffers';
 import { ds } from '../../theme';
 import { Card, Chip, Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import { peekRoom } from '../VeyCardPeek';
-export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, readOnly, selectionMode = 'button', selected, compact, onPress, children }: {
+export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, onItsWay, readOnly, selectionMode = 'button', selected, compact, onPress, children }: {
     children?: ReactNode; pack: DisplayPackage; best?: boolean; saving?: number | null; costs?: ReturnType<typeof typicalCosts> | null;
     selectionMode?: 'button' | 'radio'; selected?: boolean; compact?: boolean;
-    busy?: boolean; chosen?: boolean; disabled?: boolean; readOnly?: boolean; onPress?: () => void;
+    busy?: boolean; chosen?: boolean; disabled?: boolean; onItsWay?: boolean; readOnly?: boolean; onPress?: () => void;
 }) {
     const s = useThemedStyles(sheets);
     const credits = plural('credits.pack', pack.credits ?? 0, { count: formatNumber(pack.credits ?? 0) });
@@ -19,11 +19,16 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, re
     const example = videos && images ? t('creditsPage.examples', { videos, images }) : videos ? t('creditsPage.videos', { videos }) : images ? t('creditsPage.images', { images }) : null;
     const save = saving != null && saving >= 1 ? t('creditsPage.save', { pct: saving }) : null;
     const isSelected = !!(chosen || selected);
+    // A charged pack is on its way until the server confirms its credits: no buy control, and the card cannot be pressed.
+    const inactive = !!disabled || !!onItsWay;
     // The visible buy control is a label on the card itself: the card is the one pressable, so one tap starts one purchase.
-    const buyLabel = !readOnly && selectionMode === 'button' && onPress ? `${t('pricing.packs.buy')} · ${pack.priceString}` : null;
-    return <Card onPress={readOnly ? undefined : () => { if (!disabled) onPress?.(); }} disabled={disabled} accessibilityRole={readOnly ? undefined : selectionMode}
-        selected={isSelected} accessibilityState={{ disabled: !!disabled, busy: !!busy, ...(selectionMode === 'radio' ? { checked: isSelected } : {}) }}
-        accessibilityLabel={rawText([buyLabel ? t('pricing.packs.buy') : null, credits, pack.priceString, best && t('creditsPage.best'), save].filter(Boolean).join(', '))} style={[s.card, compact && s.compact, isSelected && s.selected, isSelected && s.peek]}>
+    // In Arabic the price is isolated, so it keeps its order inside the right-to-left label.
+    const priceText = isRtlLocale() ? `\u2066${pack.priceString}\u2069` : pack.priceString;
+    const buyLabel = !readOnly && selectionMode === 'button' && onPress && !onItsWay ? `${t('pricing.packs.buy')} · ${priceText}` : null;
+    const stateLabel = onItsWay ? t('credits.packs.onItsWay') : buyLabel ? t('pricing.packs.buy') : null;
+    return <Card onPress={readOnly ? undefined : () => { if (!inactive) onPress?.(); }} disabled={inactive} accessibilityRole={readOnly ? undefined : selectionMode}
+        selected={isSelected} accessibilityState={{ disabled: inactive, busy: !!busy, ...(selectionMode === 'radio' ? { checked: isSelected } : {}) }}
+        accessibilityLabel={rawText([stateLabel, credits, pack.priceString, best && t('creditsPage.best'), save].filter(Boolean).join(', '))} style={[s.card, compact && s.compact, isSelected && s.selected, isSelected && s.peek]}>
         {children}
         <View style={s.row}><Text variant="caption" tone="tertiary">{t('creditsPage.pack')}</Text><View style={s.badges}>
             {best ? <Chip label={t('creditsPage.best')} /> : null}
@@ -33,7 +38,9 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, re
         </View></View>
         <View style={s.band}><Icon name="coins" tint={s.value.color} /><Text variant="title2" tone="primary" style={s.value}>{credits}</Text></View>
         <View style={s.row}>{busy ? <ActivityIndicator color={s.money.color} /> : <Text variant="title3" tone="primary">{pack.priceString}</Text>}{save ? <Text variant="footnote" tone="secondary">{save}</Text> : null}</View>
-        {buyLabel ? <View testID="pack-buy-control" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.buy}>
+        {onItsWay ? <View testID="pack-on-its-way" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.onItsWay}>
+            <Text variant="bodyStrong" style={s.onItsWayInk}>{t('credits.packs.onItsWay')}</Text>
+        </View> : buyLabel ? <View testID="pack-buy-control" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.buy}>
             <Text variant="bodyStrong" style={s.buyInk}>{buyLabel}</Text>
         </View> : null}
         <View style={s.divider}>{[compact ? null : t('credits.packs.neverExpire'), example].filter(Boolean).map(line => <View key={line} style={s.check}><Icon name="check" size={16} /><Text variant="footnote" tone="secondary" style={s.copy}>{line}</Text></View>)}</View>
@@ -48,6 +55,8 @@ const sheets = themedStyles(p => ({
     band: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
     buy: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.accent },
     buyInk: { color: p.onAccent, textAlign: 'center' },
+    onItsWay: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
+    onItsWayInk: { color: p.textSecondary, textAlign: 'center' },
     value: { color: p.textPrimary }, money: { color: p.textPrimary }, copy: { flex: 1 }, check: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.borderSubtle, paddingTop: ds.space.md, gap: ds.space.sm },
 }));

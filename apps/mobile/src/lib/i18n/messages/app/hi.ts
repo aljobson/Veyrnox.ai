@@ -2075,6 +2075,7 @@ export default {
   "credits.pack.other": "{count} क्रेडिट",
   "credits.packs.body": "veyrnox.ai वाले ही पैक आकार, आपके डिवाइस स्टोर से खरीदे जाते हैं।",
   "credits.packs.neverExpire": "क्रेडिट कभी एक्सपायर नहीं होते",
+  "credits.packs.onItsWay": "रास्ते में",
   "credits.packs.title": "एक बार के क्रेडिट पैक",
   "credits.paywall.emptyBody": "कोई शुल्क नहीं लिया गया। बनाना जारी रखने के लिए एक और एकमुश्त पैक चुनें।",
   "credits.paywall.emptyTitle": "आपके क्रेडिट समाप्त हो गए हैं",

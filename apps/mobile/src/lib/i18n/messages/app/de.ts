@@ -2076,6 +2076,7 @@ export default {
   "credits.pack.other": "{count} Credits",
   "credits.packs.body": "Dieselben Paketgrößen wie auf veyrnox.ai, gekauft über deinen Gerätestore.",
   "credits.packs.neverExpire": "Credits verfallen nie",
+  "credits.packs.onItsWay": "Unterwegs",
   "credits.packs.title": "Einmalige Credit-Pakete",
   "credits.paywall.emptyBody": "Es wurde nichts abgebucht. Wähle ein weiteres einmaliges Paket, um weiterzumachen.",
   "credits.paywall.emptyTitle": "Deine Credits sind aufgebraucht",

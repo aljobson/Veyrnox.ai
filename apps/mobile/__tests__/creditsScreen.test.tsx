@@ -74,14 +74,24 @@ test('Credits keeps every purchase surface inside landscape physical edges', asy
     const page = root.container.queryAll(node => node.props.contentInsetAdjustmentBehavior === 'automatic')[0];
     expect(RN.StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingLeft: 75, paddingRight: 75, paddingBottom: 61 });
 });
-test('switching cadence clears selection and renewal terms until the exact visible annual card is chosen', async () => {
+test('switching cadence keeps the same tier selected and names its new price; the grey fallback never shows', async () => {
     await mount();
     await click(root.container.queryAll(n => n.props.accessibilityRole === 'tab' && textOf(n) === 'Yearly')[0]);
-    expect(controls(t('credits.subscriptions.continue'))[0].props.accessibilityState.disabled).toBe(true);
-    expect(text()).not.toContain('Renews automatically'); expect(mockBilling.purchase).not.toHaveBeenCalled();
+    expect(controls(t('credits.subscriptions.continue'))).toHaveLength(0);
+    expect(controls(planCta('year', '£100.00'))[0].props.accessibilityState.disabled).toBe(false);
+    expect(text()).toContain('Renews automatically');
     const radios = root.container.queryAll(n => n.props.accessibilityRole === 'radio'); expect(radios).toHaveLength(1);
-    expect(textOf(radios[0])).toContain('£100.00'); await click(radios[0]); await press(planCta('year', '£100.00'));
+    expect(textOf(radios[0])).toContain('£100.00'); expect(radios[0].props.accessibilityState.checked).toBe(true);
+    expect(mockBilling.purchase).not.toHaveBeenCalled();
+    await press(planCta('year', '£100.00'));
     expect(mockBilling.purchase).toHaveBeenCalledWith(annual, expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
+});
+
+test('the plan button centres its label in English too, so a wrapped label at the largest text size stays centred', async () => {
+    await mount();
+    const labels = root.container.queryAll(n => n.props.children === planCta('month', '£10.00') && n.props.style !== undefined);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some(n => RN.StyleSheet.flatten(n.props.style)?.textAlign === 'center')).toBe(true);
 });
 test.each([monthly, annual])('single cadence $identifier hides tabs and remains buyable', async plan => {
     mockBilling.offerings.all.generation.availablePackages = [plan]; await mount();
@@ -393,5 +403,34 @@ describe('R2: charged packs say only what the app can check', () => {
         expect(text()).toContain(t('paywallOffer.notConfirmed'));
         await press(t('paywallOffer.checkAgain'));
         expect(mockBilling.checkChargedPacks).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('R3: a charged pack is on its way, and Arabic keeps the price in order', () => {
+    afterEach(() => { mockBilling.chargedPacks = []; setLocaleFromDevice(['en']); });
+
+    test('a charged pack reads as on its way, is disabled, and a press starts no purchase', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'tx-1', transactionKind: 'store' }];
+        await mount();
+        const card = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith('156 credits, £10.00'));
+        expect(card).toHaveLength(1);
+        expect(card[0].props.accessibilityLabel).toBe(`${t('credits.packs.onItsWay')}, 156 credits, £10.00`);
+        expect(card[0].props.accessibilityState.disabled).toBe(true);
+        await click(card[0]);
+        expect(mockBilling.purchase).not.toHaveBeenCalled();
+    });
+
+    test('an uncharged pack keeps its buy control, and only the charged pack loses it', async () => {
+        mockBilling.chargedPacks = [{ productId: 'ai.veyrnox.credits.156', transactionId: 'tx-1', transactionKind: 'store' }];
+        await mount();
+        const buyCards = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('pricing.packs.buy')));
+        expect(buyCards).toHaveLength(1);
+        expect(buyCards[0].props.accessibilityLabel).not.toContain('156 credits');
+    });
+
+    test('Arabic isolates the pack price inside its buy label, so the price reads before its dollar sign', async () => {
+        setLocaleFromDevice(['ar']);
+        await mount();
+        expect(root.container.queryAll(n => n.props.children === `${t('pricing.packs.buy')} · \u2066£10.00\u2069`).length).toBeGreaterThan(0);
     });
 });

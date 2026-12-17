@@ -2110,6 +2110,7 @@ export default {
   "credits.pack.other": "{count} créditos",
   "credits.packs.body": "Los mismos tamaños de paquetes que en veyrnox.ai, comprados a través de la tienda de tu dispositivo.",
   "credits.packs.neverExpire": "Los créditos nunca caducan",
+  "credits.packs.onItsWay": "En camino",
   "credits.packs.title": "Paquetes de créditos de compra única",
   "credits.paywall.emptyBody": "No se ha cobrado nada. Elige otro paquete de pago único para seguir creando.",
   "credits.paywall.emptyTitle": "Te has quedado sin créditos",

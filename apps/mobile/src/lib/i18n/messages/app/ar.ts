@@ -2206,6 +2206,7 @@ export default {
   "credits.pack.zero": "{count} كريدت",
   "credits.packs.body": "أحجام الحزم نفسها المتاحة على veyrnox.ai، تُشترى عبر متجر جهازك.",
   "credits.packs.neverExpire": "الكريدت لا تنتهي صلاحيته",
+  "credits.packs.onItsWay": "في الطريق",
   "credits.packs.title": "حزم رصيد لمرة واحدة",
   "credits.paywall.emptyBody": "لم يتم خصم أي شيء. اختر باقة أخرى لمرة واحدة لمتابعة الإنشاء.",
   "credits.paywall.emptyTitle": "نفدت أرصدتك",
