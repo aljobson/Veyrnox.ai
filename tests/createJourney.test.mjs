@@ -8,6 +8,8 @@ const current = (state) => createJourneyStages(state).find((step) => step.status
 test('creation journey advances only when the real prerequisite is satisfied', () => {
   const model = { id: 'video', gated: false };
   assert.equal(current({ model, missingPrompt: true }), 'brief');
+  // Too long is a text problem: the Inputs step says to add media.
+  assert.equal(current({ model, missingPrompt: false, promptTooLong: true, inputBlockers: [{ id: 'prompt-too-long' }] }), 'brief');
   assert.equal(current({ model: { ...model, gated: true }, missingPrompt: false }), 'model');
   assert.equal(current({ model, missingPrompt: false, inputBlockers: [{ id: 'source-image' }] }), 'inputs');
   assert.equal(current({ model, missingPrompt: false }), 'price');

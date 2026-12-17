@@ -1,3 +1,4 @@
+import { withoutPromptCount } from './helpers/promptCount.mjs';
 import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import { previousLabelStyle, previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
@@ -99,7 +100,7 @@ test('non-bound recipe/detail markup changes only planned duration guidance and 
     for (const step of preset.steps || []) {
       expected = expected.replace(`<li>${escapeText(presetStep(t, step))}</li>`, `<li>${escapeText(presetStep(t, step, durations))}</li>`);
     }
-    assert.equal(previousTemplateSurfaceLayout(after), expected, `${preset.id}: ${surface}`);
+    assert.equal(previousTemplateSurfaceLayout(withoutPromptCount(after)), expected, `${preset.id}: ${surface}`);
   }
   const checked = [];
   for (const preset of PRESETS.filter(p => !duplicateKeeperId(p.id) && !['bound', 'blocked-needs-video'].includes(templateContract(p.id)?.class))) {
@@ -121,7 +122,7 @@ test('bound detail differs only in model link/name and reviewed crop guidance; l
     const params = Promise.resolve({ id: preset.id });
     // Labels moved to the sentence-case style; both sides compare in the older one.
     const before = previousLabelStyle(old.render(await old.load(page).default({ params })));
-    const after = now.render(await now.load(page).default({ params }));
+    const after = withoutPromptCount(now.render(await now.load(page).default({ params })));
     if (before !== previousLabelStyle(after)) changed.push(preset.id);
     let expected = normalize(before);
     if (!preset.sourceAspect && old.load(framing).templateSourceAspect(preset) && !templateSourceAspect(preset)) {

@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { REGISTRY, capabilityFor, lengthsFor, declaredInputs, checkInputs, checkSource, expandCanvas, shapePayload, publicCapabilities } from '../lib/modelCapabilities.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
 import { FALLBACK_MODEL_ENDPOINTS, fallbackCapabilitiesFor } from '../lib/fallbackModelCapabilities.js';
-import { GENERATION_PROMPT_MAX } from '../lib/generationPromptLimits.js';
+import { VEO_3_1_PROMPT_MAX } from '../lib/generationPromptLimits.js';
+import { withRoutePromptLimit } from '../lib/promptRouteLimits.js';
 
 // Payloads the pre-registry builder (lib/providerDuration.js, removed in
 // step 2) produced for every fal row, captured just before it was deleted.
@@ -161,7 +162,7 @@ test('kie and OpenRouter records accept exactly what their adapters build', () =
 test('Kie video provider prompt caps reject before debit', () => {
     for (const [endpoint, max] of [
         ['market:wan/2-5-text-to-video', 800],
-        ['market:kling-2.6/text-to-video', 1000],
+        ['market:kling-2.6/text-to-video', 2500],
         ['market:hailuo/02-text-to-video-standard', 1500],
     ]) {
         const record = capabilityFor(endpoint);
@@ -225,7 +226,7 @@ test('the public view carries no provider field names or editable pins', () => {
     }
     assert.deepEqual(publicCapabilities(capabilityFor('fal-ai/veo3.1/fast')), {
         kind: 'video', lengths: [5],
-        inputs: { prompt: { type: 'string', max: GENERATION_PROMPT_MAX }, negative_prompt: { type: 'string', max: 2000 }, seed: { type: 'int', min: 0, max: 2147483647 },
+        inputs: { prompt: { type: 'string', max: VEO_3_1_PROMPT_MAX }, negative_prompt: { type: 'string', max: 2000 }, seed: { type: 'int', min: 0, max: 2147483647 },
             aspect_ratio: { type: 'enum', values: ['16:9', '9:16'] } },
         media: {},
         presentation: { resolutionLabel: '720p', audioIncluded: true, fixedDurationLabel: '4s' },
@@ -267,11 +268,13 @@ test('every fallback model derives all public capabilities from the gateway regi
     assert.deepEqual(Object.keys(FALLBACK_MODEL_ENDPOINTS).filter(id => id !== 'ace-step-loop').sort(), MODELS.map((model) => model.id).sort(),
         'each public fallback row has exactly one registry join');
     assert.equal(MODELS.some(m => m.id === 'ace-step-loop'), false);
-    assert.deepEqual(fallbackCapabilitiesFor('ace-step-loop'), fallbackCapabilitiesFor('ace-step-1.5'));
+    // The loop runs on fal only, so it keeps fal's own 512; ACE-Step 1.5 can move to Suno, which takes 500.
+    assert.deepEqual(fallbackCapabilitiesFor('ace-step-loop'), publicCapabilities(capabilityFor('fal-ai/ace-step-1.5')));
     for (const model of MODELS) {
         const endpoint = FALLBACK_MODEL_ENDPOINTS[model.id];
         assert.ok(capabilityFor(endpoint), `${model.id} has a registered endpoint`);
-        assert.deepEqual(fallbackCapabilitiesFor(model.id), publicCapabilities(capabilityFor(endpoint)), model.id);
+        // The offline offer uses the same lowest-route prompt limit as the live catalog.
+        assert.deepEqual(fallbackCapabilitiesFor(model.id), publicCapabilities(withRoutePromptLimit(model.id, capabilityFor(endpoint))), model.id);
     }
 });
 
@@ -444,7 +447,7 @@ test('staged Kling i2v advertises only supported controls and checks before debi
     }
     assert.equal(checkInputs(record, { prompt: 'p' }).error, 'inputs_invalid:image_url');
     const promptMax = record.inputs.prompt.max;
-    assert.equal(promptMax, GENERATION_PROMPT_MAX);
+    assert.equal(promptMax, 2500);
     assert.equal(checkInputs(record, { ...inputs, prompt: 'x'.repeat(promptMax) }).ok, true);
     assert.equal(checkInputs(record, { ...inputs, prompt: 'x'.repeat(promptMax + 1) }).ok, false);
 });

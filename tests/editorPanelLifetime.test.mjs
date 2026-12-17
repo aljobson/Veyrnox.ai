@@ -1,3 +1,4 @@
+import { promptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as generation from '../app/veyrnox/_lib/editorGeneration.mjs';
@@ -29,7 +30,7 @@ function fixture({ upload, submit, sourceModel = model, allowance = false, panel
         '../../_lib/gateway': gateway, '../../_lib/jobHistory': history,
         '../../../lib/authClient': { getSession: () => session, onSessionChange: () => () => {} },
         '../../_lib/editorGeneration.mjs': generation, '../../../../lib/generationSourceSlots.mjs': slots,
-        '../../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 2000 },
+        '../PromptCount': promptCount,
         '../../../../lib/createAttach.mjs': { attachAccept: () => 'image/png' },
         '../../_lib/editorGenerationUploads.mjs': { generationFileProblem: () => null, generationFileType: () => 'image/png', uploadGenerationSources: upload || (async () => []) },
         '../../_lib/uploadConvert.mjs': { needsConversion: () => false, prepareUpload: async file => file },

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { tOr, pluralKey } from '../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
-import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
+import { PromptCount, PromptOver, promptUse } from './PromptCount';
 import { deviceStorage } from '../../../lib/firstRunHandover.js';
 import { takeStudioDraft } from '../_lib/landingDraft';
 import { CREATE_GOALS } from '../_lib/starterModels';
@@ -48,8 +48,7 @@ export function SignedOutCreate({ wanted, children }) {
   const prompt = typed ?? t(`app.create.firstGoal.example.${shownKind}`);
   if (unkept && (unkept.prompt !== prompt || unkept.modelId !== model?.id)) setUnkept(null);
   if (live && picked && !model) return children;
-  const limit = model?.promptMax || GENERATION_PROMPT_MAX;
-  const tooLong = prompt.length > limit;
+  const { used, max, over: tooLong } = promptUse(prompt, model);
   const quote = model ? signedOutQuote(model) : null;
   const number = value => Number(value).toLocaleString(localeTag(locale));
 
@@ -85,8 +84,9 @@ export function SignedOutCreate({ wanted, children }) {
         <form onSubmit={generate} className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div>
           <textarea className="ph-no-capture block w-full rounded-2xl border border-vx-field bg-vx-panel p-3.5 text-base text-vx-fg resize-y focus:border-vx-accent focus-visible:ring-2 focus-visible:ring-vx-accent/40 outline-hidden"
-            rows={4} aria-label={t('mobile.prompt')} aria-invalid={tooLong} value={prompt} onChange={event => setTyped(event.target.value)} />
-          {tooLong && <p role="alert" className="mt-2 text-sm text-vx-danger">{t(limit < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: prompt.length, max: limit })}</p>}
+            rows={4} aria-label={t('mobile.prompt')} aria-invalid={tooLong} aria-describedby="signed-out-prompt-count" value={prompt} onChange={event => setTyped(event.target.value)} />
+          <PromptCount id="signed-out-prompt-count" t={t} locale={locale} used={used} max={max} className="mt-1 text-end" />
+          <PromptOver t={t} locale={locale} used={used} max={max} className="mt-1 text-sm" />
           </div>
           <div>
           {model && <CreateReceipt item={[model.name, quote.seconds && outputDurationLabel(model, quote.seconds)].filter(Boolean).join(' · ')} price={t('app.create.cost', { count: number(quote.credits) })} />}

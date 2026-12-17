@@ -41,4 +41,7 @@ test('BalanceChip shows unknown and localized balances', () => {
 test('StatusLine is absent without a message and errors are announced', () => {
   assert.equal(html('StatusLine', {}), '');
   assert.match(html('StatusLine', { message: 'Try again', tone: 'danger' }), /role="alert"/);
+  const live = html('StatusLine', { message: 'Over by 3', announce: 'Over the limit', tone: 'danger' });
+  assert.equal(live.match(/role="/g).length, 1);
+  assert.match(live, /<span role="alert" class="sr-only">Over the limit<\/span>/, 'only the fixed words are spoken');
 });

@@ -1,3 +1,4 @@
+import { withoutPromptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,7 +29,7 @@ test('nineteen English render states remain byte-identical to main', async () =>
   const baseline = JSON.parse(readFileSync('tests/fixtures/app-round4-english-main.json', 'utf8'));
   const messages = await appMessagesFor('en');
   assert.equal(baseline.length, scenarios.length);
-  for (const [index, scenario] of scenarios.entries()) assert.equal(visibleText(renderScenario(scenario, 'en', messages)), baseline[index].text, `${index} ${scenario.area}`);
+  for (const [index, scenario] of scenarios.entries()) assert.equal(visibleText(withoutPromptCount(renderScenario(scenario, 'en', messages))), baseline[index].text, `${index} ${scenario.area}`);
 });
 
 for (const locale of ['de', 'ja', 'ar']) test(`round 4 populated component renders use actual ${locale} catalogs`, async () => {

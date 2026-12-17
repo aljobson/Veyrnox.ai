@@ -1,3 +1,4 @@
+import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
 import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
 import { DEFAULT_MOTION_PROMPT } from '../../../../lib/additionalModelCapabilities.js';
 import { veoI2vFingerprint, replayVeoI2v } from '../../../../lib/veoI2vReplay.js';
@@ -35,7 +36,7 @@ import { requestWaitUntil } from '../../../../lib/requestWaitUntil.js';
 import { resolveRouteSet } from '../../../../lib/supplierRoutesDispatch.js';
 import { NextResponse } from 'next/server';
 import { rpc, select, envConfig } from '../../../../packages/db/supabase-client.js';
-import { declaredInputs, checkSource } from '../../../../lib/modelCapabilities.js';
+import { declaredInputs, trimPromptInput, checkSource } from '../../../../lib/modelCapabilities.js';
 import { withDerivedAspect } from '../../../../lib/crunKlingO1Reference.js';
 import { freeAllowanceOn as isFreeAllowanceOn, takeFreeJobDetailed } from '../../../../lib/freeJob.js';
 import { templateStartId } from '../../../../lib/templateStart.js';
@@ -426,7 +427,8 @@ export async function POST(req) {
     if (hasVeoSource && inputs.resolution !== undefined && inputs.resolution !== '720p') {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
-    const publicRecord = ownerProofCapability(modelRow, ownerProof);
+    // The same limit the catalog offers: the lowest among the routes that can serve this model.
+    const publicRecord = withRoutePromptLimit(modelRow.id, ownerProofCapability(modelRow, ownerProof));
     const record = templateSwap && publicRecord ? templateSwapCapability(publicRecord, templateSwap, swapPeople, swapImages) : publicRecord;
     if (!record || record.provider !== modelRow.provider) {
         console.error('[generations] no capability record for', modelRow.id, modelRow.provider_endpoint);
@@ -478,11 +480,12 @@ export async function POST(req) {
     const defaultPrompt = hasVeoSource ? DEFAULT_MOTION_PROMPT : record.defaultPrompt;
     if (defaultPrompt && !(typeof inputs.prompt === 'string' && inputs.prompt.trim())) inputs = { ...inputs, prompt: defaultPrompt };
     // A record that needs a frame shape (Crun Kling O1 reference) gets it from the uploaded video's own size, never from the client.
-    const modelInputs = withDerivedAspect(record, record.strictInputs ? inputs : declaredInputs(record, inputs, { serverMedia: !!(templateClip || templateSwap || catalogTemplate) }), sources);
+    const modelInputs = withDerivedAspect(record, record.strictInputs ? trimPromptInput(inputs) : declaredInputs(record, inputs, { serverMedia: !!(templateClip || templateSwap || catalogTemplate) }), sources);
     // Refuse before the debit anything the provider request cannot express at
     // the priced unit (a longer clip, an aspect ratio the model lacks, ...).
     const providerCheck = provider.check(record, modelRow, modelInputs);
     if (!providerCheck.ok) return NextResponse.json({ error: providerCheck.error }, { status: 400 });
+    if (promptOverLimit(record, modelInputs)) return NextResponse.json({ error: 'inputs_invalid:prompt' }, { status: 400 });
     // Video agent (ADR-0074): a job is accepted only with the Approve ticket the
     // plan route issued for this caller, this exact brief and this price, and
     // with the idempotency key that ticket names, so one plan buys one run.

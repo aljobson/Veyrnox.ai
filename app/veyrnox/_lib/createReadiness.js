@@ -1,3 +1,5 @@
+import { localeTag } from '../../../lib/i18n/locales.mjs';
+
 // Refusals that only another file (or another model) can cure. None of them started a job.
 export const REFUSED_FILE = new Set(['source_too_short', 'source_too_long', 'source_too_small', 'source_too_large', 'source_resolution_out_of_range',
   'source_aspect_out_of_range', 'source_type_unsupported', 'source_frame_rate_unknown', 'source_frame_rate_out_of_range', 'source_size_unknown',
@@ -16,10 +18,11 @@ function promptInputName(model) {
   return 'brief';
 }
 
-export function createInputBlockers({ model, missingPrompt, missingVoice, missingSource = false, missingSourceSlots = [], sourceRefused = false, missingConsent }) {
+export function createInputBlockers({ model, missingPrompt, promptTooLong = false, promptLimit, locale = 'en', missingVoice, missingSource = false, missingSourceSlots = [], sourceRefused = false, missingConsent }) {
   const blockers = [];
 
   if (missingPrompt) blockers.push({ id: 'prompt', key: 'app.create.readiness.prompt', vars: { inputKey: `app.create.readiness.${promptInputName(model)}` } });
+  if (promptTooLong) blockers.push({ id: 'prompt-too-long', key: 'public.PromptCount.crossed', vars: { max: Number(promptLimit).toLocaleString(localeTag(locale)) } });
   if (missingVoice) blockers.push({ id: 'voice', key: 'app.create.readiness.voice' });
   for (const slot of missingSourceSlots) {
     blockers.push({ id: `source-${slot}`, key: 'app.create.readiness.sourceSlot', vars: { slot } });

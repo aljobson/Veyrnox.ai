@@ -8,8 +8,8 @@ const JOURNEY_STEPS = [
   { id: 'reuse' },
 ];
 
-function activeJourneyStep({ model, missingPrompt, inputBlockers = [], jobs = [], sending, generating }) {
-  if (missingPrompt) return 'brief';
+function activeJourneyStep({ model, missingPrompt, promptTooLong = false, inputBlockers = [], jobs = [], sending, generating }) {
+  if (missingPrompt || promptTooLong) return 'brief';
   if (!model || model.gated) return 'model';
   if (inputBlockers.length > 0) return 'inputs';
   if (sending || generating || jobs.some((job) => ['queued', 'running'].includes(job.state))) return 'create';

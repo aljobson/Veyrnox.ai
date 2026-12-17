@@ -1,3 +1,4 @@
+import { promptCount } from './helpers/promptCount.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 import { englishAppImports } from './helpers/appI18nStub.mjs';
 import test from 'node:test';
@@ -27,6 +28,7 @@ function component(path, name, stateValues) {
   const imports = {
     '../../../lib/creditUnit.js': creditUnit,
     ...(stateValues ? { react: { ...require('react'), useState: initial => require('react').useState(stateIndex < stateValues.length ? stateValues[stateIndex++] : initial) } } : {}),
+    '../PromptCount': promptCount, './PromptCount': promptCount,
     '../../../../components/BindingText': binding,
     '../../../../lib/generationSourceSlots.mjs': sourceSlots,
     '../../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30_000, NEGATIVE_PROMPT_MAX: 2_000 },

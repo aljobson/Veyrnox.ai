@@ -1,3 +1,4 @@
+import { promptCount } from './helpers/promptCount.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,6 +24,7 @@ function component(request) {
     const dependencies = {
         react,
         'next/link': { default: 'a' },
+        './PromptCount': promptCount,
         '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
         '../../../lib/seedance25Client.mjs': client,
         '../_lib/gateway': { gatewayFetch: request, makeIdempotencyKey: () => 'stable-web-key', notifyBalanceChanged() {} },

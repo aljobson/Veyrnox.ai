@@ -32,7 +32,7 @@ test('staged models stay resolvable but never enter public fallback lists', asyn
     const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8') + `\nexport { ${names.join(', ')} };`;
     const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
     const module = { exports: {} };
-    const require = path => path.endsWith('/tokens') ? tokens : path.endsWith('/translate.mjs') ? translate : path.endsWith('/priceWordingKeys.mjs') ? priceWordingKeys : path.endsWith('/publicCatalog.js')
+    const require = path => path.endsWith('/tokens') ? tokens : path.endsWith('/translate.mjs') ? translate : path.endsWith('/priceWordingKeys.mjs') ? priceWordingKeys : path.includes('/fallbackModelCapabilities') ? { fallbackCapabilitiesFor } : path.endsWith('/publicCatalog.js')
       ? { readPublicCatalog: async () => { throw new Error('offline'); } } : {};
     new Function('require', 'module', 'exports', code)(require, module, module.exports);
     return module.exports;
