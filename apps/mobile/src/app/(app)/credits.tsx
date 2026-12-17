@@ -21,6 +21,7 @@ import { t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { VeyCardPeek } from '../../components/VeyCardPeek';
 import { ReceiptSlip } from '../../components/ReceiptSlip';
+import { englishRun } from '../../components/paywall/OfferSummary';
 import { BalanceCard } from '../../components/credits/BalanceCard';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
 import { PlanCards, initialCadence, type Cadence } from '../../components/credits/PlanCards';
@@ -263,7 +264,7 @@ export default function Credits() {
                             onChoose={id => { setChosenPlanId(id); setOutcome(null); }} />
                     </View>
                 )}
-                {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)}</Text> : null}
+                {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{englishRun(renewalTerms(chosenPlan.interval, chosenPlan.priceString, store))}</Text> : null}
                 {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} textStyle={styles.centred} label={planButtonLabel} loading={busyId === chosenPlan?.id} /> : null}
             </View>
 

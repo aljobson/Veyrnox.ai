@@ -482,3 +482,25 @@ describe('F2: only a store charge says On its way; a RevenueCat-only charge says
         expect(text()).toContain(t('paywallOffer.notConfirmed'));
     });
 });
+
+// F-Q4 (Mobile QA pass 5, Low): in Arabic the English renewal terms ran into the right-to-left line and lost their
+// price and full stop order. They take the same isolation the paywall footer uses, and the packs' prices already do.
+describe('F-Q4: Arabic Credits terms keep the English price and sentence order', () => {
+    afterEach(() => { setLocaleFromDevice(['en']); });
+
+    test('the renewal terms are isolated in Arabic, and the same English text is unchanged in English', async () => {
+        setLocaleFromDevice(['ar']);
+        await mount();
+        const terms = root.container.queryAll(n => typeof n.props.children === 'string' && n.props.children.includes('Renews automatically'));
+        expect(terms).toHaveLength(1);
+        expect(terms[0].props.children.startsWith('\u2066')).toBe(true);
+        expect(terms[0].props.children.endsWith('\u2069')).toBe(true);
+    });
+
+    test('English renewal terms are not wrapped in isolation marks', async () => {
+        await mount();
+        const terms = root.container.queryAll(n => typeof n.props.children === 'string' && n.props.children.includes('Renews automatically'));
+        expect(terms).toHaveLength(1);
+        expect(terms[0].props.children).not.toContain('\u2066');
+    });
+});
