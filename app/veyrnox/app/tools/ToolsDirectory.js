@@ -1,11 +1,18 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { useCatalog } from '../../_lib/useCatalog';
 import { toolGroups, toolNeeds } from '../../_lib/tools';
+import { buildAllToolsSections } from '../../_lib/toolIcons.mjs';
+import { useEditorEnabled } from '../../_components/EditorFlag';
+import { usePublishEnabled } from '../../_components/PublishFlag';
+import { useSharedNav } from '../../_components/FirstRunFlag';
 import { Icon } from '../../_components/Icon';
+import { ToolIcon } from '../../_components/ToolIcon';
+import { AllToolsView } from '../../_components/AllToolsView';
 
 const SOURCE_TITLES = { image: 'tools.title.image', video: 'tools.title.video', audio: 'tools.title.audio' };
 
@@ -15,14 +22,20 @@ function sourceModels(models, source) {
     .map((model) => ({ ...model, capabilities: { media: model.media } }));
 }
 
-function ToolGlyph() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4" /><circle cx="16" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="14" cy="17" r="2" /></svg>;
-}
-
 export function ToolsDirectory({ source }) {
   const { t } = useI18n();
   const { models, loading, live, reload } = useCatalog();
+  const editorEnabled = useEditorEnabled();
+  const publishEnabled = usePublishEnabled();
+  const { enabled: sharedNav } = useSharedNav();
   const groups = toolGroups(sourceModels(models, source));
+  const allToolsSections = useMemo(() => buildAllToolsSections({
+    t,
+    flags: { editor: editorEnabled, publish: publishEnabled },
+    sharedNav,
+    models: models.map((model) => ({ ...model, capabilities: { media: model.media } })),
+    includeToolsLauncher: false,
+  }), [t, editorEnabled, publishEnabled, sharedNav, models]);
   const say = (key, fallback) => tOr(t, key, fallback);
   return (
     <>
@@ -45,7 +58,7 @@ export function ToolsDirectory({ source }) {
       <div className="mt-8 grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid={`app-tools-${source}`}>
         {groups.map((group) => <section key={group.key} className="rounded-2xl border border-vx-border bg-vx-panel p-4">
           <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-vx-accent/10 text-vx-accent"><ToolGlyph /></span>
+            <span className="vx-tool-surface grid size-12 shrink-0 place-items-center rounded-2xl"><ToolIcon name={group.key} size={28} /></span>
             <div><h2 className="font-black">{say(`tools.t.${group.key}.label`, group.label)}</h2><p className="mt-1 text-xs leading-5 text-vx-fg-muted">{say(`tools.t.${group.key}.blurb`, group.blurb)}</p></div>
           </div>
           <ul className="mt-3 divide-y divide-vx-border">
@@ -58,6 +71,13 @@ export function ToolsDirectory({ source }) {
           </ul>
         </section>)}
       </div>
+
+      {allToolsSections.length > 0 && (
+        <section aria-labelledby="all-tools-directory-heading" className="vx-tool-surface mt-12 rounded-2xl border border-vx-border pt-6">
+          <h2 id="all-tools-directory-heading" className="px-4 text-2xl font-bold">{t('tools.allTools')}</h2>
+          <AllToolsView sections={allToolsSections} headingLevel={3} />
+        </section>
+      )}
     </>
   );
 }

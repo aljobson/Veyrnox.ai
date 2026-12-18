@@ -6355,7 +6355,7 @@ export default {
   "publishHome.postsFailed": "投稿を読み込めませんでした。下の件数は最新でない可能性があります。",
   "credits.hardPaywall.title": "登録して作成を始めましょう",
   "credits.hardPaywall.bodyFree": "有料プランを選び、含まれるクレジットを受け取って作成を始めましょう。",
-  "credits.trial.line": "登録して3日間無料、いつでも解約可能",
+  "credits.trial.line": "定期購入で3日間無料、いつでも解約可能",
   "credits.trial.grant": "プランのクレジットは初回の有料更新時に付与されます。",
   "credits.hardPaywall.paidBody": "最初の生成前にプランを選び、お支払いください。新規アカウントに無料クレジットは付与されません。",
   "credits.hardPaywall.firstRun.saved": "最初のプロンプトは保存されています。プランを選ぶとすぐ「作成」で待っています。",

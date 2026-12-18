@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Isolated local Postgres acceptance test for 0704_your_wins_detail.sql (PR B1, Pass 3).
+// Isolated local Postgres acceptance test for 0704_your_wins_detail.sql + 0705_your_wins_detail_models.sql (PR B1 + B2a).
 // Run against a throwaway database rebuilt by scripts/replay-migrations.mjs. All fixtures roll back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { clientModelId, isPrivateModelId } from '../lib/privateModelIds.js';
 
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) {
@@ -137,12 +138,38 @@ async function assertDeniedRole(role, fnCall, auth) {
     }
 }
 
-const migrationSql = await readFile(new URL('../packages/db/schema/supabase/0704_your_wins_detail.sql', import.meta.url), 'utf8');
-const rollbackSql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0704.sql', import.meta.url), 'utf8');
+const migration0704Sql = await readFile(new URL('../packages/db/schema/supabase/0704_your_wins_detail.sql', import.meta.url), 'utf8');
+const rollback0704Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0704.sql', import.meta.url), 'utf8');
+const migration0705Sql = await readFile(new URL('../packages/db/schema/supabase/0705_your_wins_detail_models.sql', import.meta.url), 'utf8');
+const rollback0705Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0705.sql', import.meta.url), 'utf8');
+const migration0706Sql = await readFile(new URL('../packages/db/schema/supabase/0706_your_wins_trim_provenance.sql', import.meta.url), 'utf8');
+const rollback0706Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0706.sql', import.meta.url), 'utf8');
 
-// 1. Idempotent reapply of 0704 outside fixture transaction (it has its own BEGIN/COMMIT).
-await c.query(migrationSql);
-await c.query(migrationSql);
+// 1. Verify 0706 is active after replay, idempotent reapply works, and out-of-order rollback-0705/0704 are refused.
+const summaryDefBefore = await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins(text)')) AS r");
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0706_your_wins_trim_provenance',
+    '0706 marker must be installed after replay'
+);
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('public.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0704_your_wins_detail',
+    'public wrapper must remain 0704'
+);
+await c.query(migration0706Sql);
+await c.query(migration0706Sql);
+
+for (const [rbSql, label] of [[rollback0705Sql, 'rollback-0705'], [rollback0704Sql, 'rollback-0704']]) {
+    let wrongOrderBlocked = false;
+    try {
+        await c.query(rbSql);
+    } catch (e) {
+        wrongOrderBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
+        await c.query('ROLLBACK').catch(() => {});
+    }
+    assert.equal(wrongOrderBlocked, true, `${label} must refuse out-of-order removal while 0706 is active`);
+}
 
 try {
     await q('BEGIN');
@@ -235,7 +262,10 @@ try {
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,6,'refund:generation',$2,$3)`, [u.id, jYest, dayAgo2.toISOString()]);
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,-5,'debit:chat:llm',$2,$3)`, [u.id, chatJob, daysAgo45.toISOString()]);
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,5,'refund:late',$2,$3)`, [u.id, chatJob, todayMid.toISOString()]);
-    await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,-99,'debit:generation',$2,$3)`, [foreign.id, jToday, todayMid.toISOString()]);
+    // Distinct named allowlisted model owned by a separate user so an incorrect global jobs join would leak veo-3.1-kie instead of Other.
+    const foreignTargetOwner = await user();
+    const foreignTargetJob = await job(foreignTargetOwner, 'veo-3.1-kie', { created: todayMid.toISOString() });
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,-99,'debit:generation',$2,$3)`, [foreign.id, foreignTargetJob, todayMid.toISOString()]);
 
     // 4. Editing exports:
     const esrJob = await job(u, 'editor-server-render', { provider: 'concat-render', created: daysAgo3.toISOString(), inputs: { seconds: 9.0 } });
@@ -383,9 +413,9 @@ try {
     assert.equal(det1.daily[29].date, todayStr);
     assert.equal(det1.all.editing.projects_edited, null);
     assert.equal(det1.all.editing.pauses_trimmed_ms, null);
-    // (R6) Both week.editing.coverage and all.editing.coverage present with exports_since: null.
-    assert.deepEqual(det1.week.editing.coverage, { exports_since: null }, 'week.editing.coverage required');
-    assert.deepEqual(det1.all.editing.coverage, { exports_since: null }, 'all.editing.coverage required');
+    // (R6 + B2b) Both week.editing.coverage and all.editing.coverage present with exports_since: null and pauses_since: null (disabled by default).
+    assert.deepEqual(det1.week.editing.coverage, { exports_since: null, pauses_since: null }, 'week.editing.coverage required');
+    assert.deepEqual(det1.all.editing.coverage, { exports_since: null, pauses_since: null }, 'all.editing.coverage required');
     assert.equal('projects_by_tool' in det1.all.editing, false);
 
     const dToday = det1.daily[29];
@@ -418,6 +448,12 @@ try {
     assert.equal(fDet.daily[29].editing.projects_edited, 0);
     assert.equal(fDet.all.editing.exports_rendered, 0);
     assert.equal(fDet.daily[29].credits_net, 99);
+    // Cross-owner job link (foreign ledger entry pointing to foreignTargetOwner's allowlisted veo-3.1-kie job):
+    // must NOT attribute veo-3.1-kie in either range; preserves 99 credits in Other.
+    assert.equal(fDet.week.by_model.some(r => r.model_id === 'veo-3.1-kie'), false, 'foreign week must not leak cross-owner allowlisted model');
+    assert.equal(fDet.all.by_model.some(r => r.model_id === 'veo-3.1-kie'), false, 'foreign all must not leak cross-owner allowlisted model');
+    assert.deepEqual(fDet.week.by_model, [{ model_id: 'other', name: 'Other models', kind: 'other', creations: 1, credits_net: 99 }]);
+    assert.deepEqual(fDet.all.by_model, [{ model_id: 'other', name: 'Other models', kind: 'other', creations: 1, credits_net: 99 }]);
 
     // Lost membership: BILLING downgrade + member removal.
     await q(`UPDATE public.organisation_members SET role = 'BILLING' WHERE organisation_id = $1 AND user_id = $2`, [org2, u.auth]);
@@ -448,13 +484,320 @@ try {
     await detail(u);
     assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'), beforeBalances);
 
-    console.log('Your wins detail (0704 Pass 3): parity, ACL, isolation, lost membership, R1-R6 regressions, exports, and milestones passed');
+    // 7b. B2a per-model breakdown (0705): equations, aliases, hidden models, ties/top-10, refunds, chat, UTC week boundary, zero leaks.
+    const assertModelContract = (res, label) => {
+        for (const range of ['week', 'all']) {
+            const rows = res[range].by_model;
+            assert.ok(Array.isArray(rows), `${label}.${range}.by_model must be an array`);
+            assert.ok(rows.length <= 11, `${label}.${range}.by_model max 11 rows (10 named + Other)`);
+            const otherRows = rows.filter(r => r.model_id === 'other');
+            assert.ok(otherRows.length <= 1, `${label}.${range}: at most one Other bucket`);
+            if (otherRows.length === 1) {
+                assert.equal(rows[rows.length - 1].model_id, 'other', `${label}.${range}: Other bucket must be last`);
+                assert.equal(otherRows[0].name, 'Other models');
+                assert.equal(otherRows[0].kind, 'other');
+            }
+            for (const row of rows) {
+                assert.deepEqual(Object.keys(row).sort(), ['creations', 'credits_net', 'kind', 'model_id', 'name'], `${label}.${range}: exact 5 keys`);
+                assert.ok(['image', 'video', 'audio', 'other'].includes(row.kind), `${label}.${range}: valid kind ${row.kind}`);
+                assert.ok(row.creations !== 0 || row.credits_net !== 0, `${label}.${range}: omit zero/zero rows`);
+                assert.equal(isPrivateModelId(row.model_id), false, `${label}.${range}: never expose private model id ${row.model_id}`);
+                assert.doesNotMatch(row.name, /\b(kie|fal|grsai|crun|higgsfield|byteplus|openrouter)\b/i, `${label}.${range}: strip wholesale supplier from name ${row.name}`);
+            }
+            const sumCreations = rows.reduce((s, r) => s + r.creations, 0);
+            const sumNet = rows.reduce((s, r) => s + r.credits_net, 0);
+            assert.equal(sumCreations, res[range].creations.total, `${label}.${range}: sum(creations) === creations.total`);
+            assert.equal(Math.max(0, sumNet), res[range].credits_used, `${label}.${range}: greatest(0, sum(credits_net)) === credits_used`);
+        }
+        const serialized = JSON.stringify({ week: res.week.by_model, all: res.all.by_model });
+        assert.doesNotMatch(serialized, /provider_cost_per_unit|provider_endpoint|kling-o1-swap-crun|kling-v3-omni-swap-crun|kling-v4-swap-crun|crun-catalog-|ace-step-loop|seedance-2\.0-photo-kie|seedance-2\.5-edit|internal-unmapped/i);
+    };
+
+    const ledger = async (usr, jobId, delta, reason, createdAt) => {
+        await q(
+            `INSERT INTO public.ledger_entries(user_id,job_id,delta,reason,created_at)
+             VALUES($1,$2,$3,$4,$5::timestamptz)`,
+            [usr.id, jobId, delta, reason, createdAt]
+        );
+    };
+
+    // Zero-activity user -> empty arrays.
+    const uEmpty = await user();
+    const emptyDet = await detail(uEmpty);
+    assert.deepEqual(emptyDet.week.by_model, []);
+    assert.deepEqual(emptyDet.all.by_model, []);
+    assertModelContract(emptyDet, 'empty');
+
+    // Compute exact UTC week start (Monday 00:00:00.000Z) and 1 ms before it (Sunday 23:59:59.999Z).
+    const weekStartIso = await scalar("SELECT (date_trunc('week', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS r");
+    const weekStartMs = new Date(weekStartIso).getTime();
+    const atWeekStart = new Date(weekStartMs).toISOString();
+    const beforeWeekStart = new Date(weekStartMs - 1).toISOString();
+
+    // Refund-only week user: debit before week start (-10), refund inside week (+4) => week credits_net = -4, week credits_used = 0.
+    const uRef = await user();
+    const refJob = await job(uRef, 'flux-2-pro', { created: beforeWeekStart });
+    await ledger(uRef, refJob, -10, 'debit:flux-2-pro', beforeWeekStart);
+    await ledger(uRef, refJob, 4, 'refund:flux-2-pro', atWeekStart);
+    const refDet = await detail(uRef);
+    assertModelContract(refDet, 'refund-only-week');
+    assert.equal(refDet.week.credits_used, 0, 'refund-only week headline floored at 0');
+    assert.deepEqual(refDet.week.by_model, [{ model_id: 'flux-2-pro', name: 'Flux.2 [pro]', kind: 'image', creations: 0, credits_net: -4 }]);
+    assert.equal(refDet.all.credits_used, 6);
+    assert.deepEqual(refDet.all.by_model, [{ model_id: 'flux-2-pro', name: 'Flux.2 [pro]', kind: 'image', creations: 1, credits_net: 6 }]);
+
+    // Comprehensive B2a user: aliases, hidden/dark/unmapped, deleted spend-only, free count-only, zero/zero omitted,
+    // mixed positive+refund week, prior-week chat debit + current-week chat refund, UTC week boundary, and top-10 ties + Other tail.
+    const uB2 = await user();
+    const unmappedId = await model('internal-unmapped-x', 'text-to-image');
+
+    // Private swap aliases (all 4 -> 'kling-o1-reference') grouped BEFORE ranking => 4 creations, 40 credits_net.
+    const swapIds = ['kling-o1-swap-crun', 'kling-o1-swap-crun-1080', 'kling-v3-omni-swap-crun', 'kling-v4-swap-crun'];
+    for (const sid of swapIds) {
+        assert.equal(clientModelId(sid), 'kling-o1-reference', `JS alias parity for ${sid}`);
+        const jid = await job(uB2, sid, { created: atWeekStart });
+        await ledger(uB2, jid, -10, `debit:${sid}`, atWeekStart);
+    }
+    // Private catalog-template aliases (all 3 -> 'catalog-template' / 'Template Effect') => 3 creations, 15 credits_net.
+    const tplIds = ['crun-catalog-kling-template', 'crun-catalog-seedance-template', 'crun-catalog-vidu-template'];
+    for (const tid of tplIds) {
+        assert.equal(clientModelId(tid), 'catalog-template', `JS alias parity for ${tid}`);
+        const jid = await job(uB2, tid, { created: atWeekStart });
+        await ledger(uB2, jid, -5, `debit:${tid}`, atWeekStart);
+    }
+    // Wholesale supplier name stripping + mixed positive/refund week (+10 and -4 = 6).
+    const kieImgJob = await job(uB2, 'flux-2-pro-1k-kie', { created: atWeekStart });
+    await ledger(uB2, kieImgJob, -10, 'debit:flux-2-pro-1k-kie', atWeekStart);
+    await ledger(uB2, kieImgJob, 4, 'refund:flux-2-pro-1k-kie', atWeekStart);
+    // Prior-week chat debit + current-week chat refund => excluded from both week and all.
+    const b2ChatJob = await job(uB2, 'chat-claude-sonnet-5.5', { inputs: { kind: 'chat' }, created: beforeWeekStart });
+    await ledger(uB2, b2ChatJob, -20, 'debit:chat:claude', beforeWeekStart);
+    await ledger(uB2, b2ChatJob, 5, 'refund:chat:claude', atWeekStart);
+    // Deleted job spend-only (creations=0, credits_net=15) on veo-3.1-kie.
+    const delJob = await job(uB2, 'veo-3.1-kie', { created: atWeekStart, deletedAt: atWeekStart });
+    await ledger(uB2, delJob, -15, 'debit:veo-3.1-kie', atWeekStart);
+    // Zero/zero omitted: deleted job with -10 debit and +10 refund on seedream-4.
+    const zzJob = await job(uB2, 'seedream-4', { created: atWeekStart, deletedAt: atWeekStart });
+    await ledger(uB2, zzJob, -10, 'debit:seedream-4', atWeekStart);
+    await ledger(uB2, zzJob, 10, 'refund:seedream-4', atWeekStart);
+    // Free count-only job (creations=1, credits_net=0) on qwen3-tts.
+    await job(uB2, 'qwen3-tts', { created: atWeekStart });
+    // Hidden/dark/unmapped models -> direct Other (3 creations, 21 credits_net).
+    for (const hiddenId of ['ace-step-loop', 'seedance-2.0-photo-kie', unmappedId]) {
+        const jid = await job(uB2, hiddenId, { created: atWeekStart });
+        await ledger(uB2, jid, -7, `debit:${hiddenId}`, atWeekStart);
+    }
+    // Add 8 more named public models (total 12 non-zero named models) with explicit ties to verify top-10 + single Other tail.
+    // Tie-breakers: creations DESC, abs(credits_net) DESC, model_id COLLATE "C" ASC.
+    const extraNamed = [
+        ['kling-2.6-pro-kie', 2, 12],
+        ['magi-2', 2, 12],        // ties kling-2.6-pro-kie on creations & abs(net) -> 'kling-2.6-pro-kie' < 'magi-2'
+        ['wan-2.5-kie', 2, 8],    // same creations, lower abs(net)
+        ['hailuo-02-kie', 1, 25], // creations=1, net=25
+        ['nano-banana-kie', 1, 20],
+        ['suno-sounds', 1, 10],
+        ['topaz-upscale', 1, 5],  // rank 10 (after flux-2-pro-1k-kie=6, ahead of qwen3-tts=0 and veo-3.1-kie=0/15)
+        ['bria-expand', 1, 4],    // rank 11 -> spills into Other tail!
+    ];
+    for (const [mid, cnt, net] of extraNamed) {
+        for (let k = 0; k < cnt; k++) {
+            const jid = await job(uB2, mid, { created: atWeekStart });
+            if (k === 0 && net > 0) await ledger(uB2, jid, -net, `debit:${mid}`, atWeekStart);
+        }
+    }
+    // Prior-week creation on bria-bg-remove (appears in all only, NOT in week).
+    const prevWeekJob = await job(uB2, 'bria-bg-remove', { created: beforeWeekStart });
+    await ledger(uB2, prevWeekJob, -3, 'debit:bria-bg-remove', beforeWeekStart);
+
+    const b2Det = await detail(uB2);
+    assertModelContract(b2Det, 'b2-full');
+    assert.equal(b2Det.week.by_model.length, 11, '10 named + 1 combined Other bucket');
+    assert.equal(b2Det.week.by_model[0].model_id, 'kling-o1-reference', 'aliased swap group ranked #1');
+    assert.equal(b2Det.week.by_model[0].creations, 4);
+    assert.equal(b2Det.week.by_model[0].credits_net, 40);
+    assert.equal(b2Det.week.by_model[1].model_id, 'catalog-template', 'aliased template group ranked #2');
+    assert.equal(b2Det.week.by_model[1].name, 'Template Effect');
+    assert.equal(b2Det.week.by_model[1].creations, 3);
+    assert.equal(b2Det.week.by_model[1].credits_net, 15);
+    assert.equal(b2Det.week.by_model[2].model_id, 'kling-2.6-pro-kie', 'tie-break by model_id C ASC');
+    assert.equal(b2Det.week.by_model[3].model_id, 'magi-2');
+    assert.equal(b2Det.week.by_model[4].model_id, 'wan-2.5-kie');
+    const kieRow = b2Det.week.by_model.find(r => r.model_id === 'flux-2-pro-1k-kie');
+    assert.ok(kieRow, 'flux-2-pro-1k-kie in top 10');
+    assert.equal(kieRow.name, 'Flux.2 Pro 1K', 'wholesale suffix stripped');
+    assert.equal(kieRow.credits_net, 6, 'mixed +10 and -4 => 6');
+    assert.equal(b2Det.week.by_model.find(r => r.model_id === 'seedream-4'), undefined, 'zero/zero row omitted');
+    assert.equal(b2Det.week.by_model.find(r => r.model_id === 'bria-bg-remove'), undefined, 'prior-week job excluded from week');
+    // Other bucket in week combines direct Other (3 creations, 21 net) + tail (bria-expand 1/4, qwen3-tts 1/0, veo-3.1-kie 0/15) = 5 creations, 40 net.
+    const weekOther = b2Det.week.by_model[10];
+    assert.deepEqual(weekOther, { model_id: 'other', name: 'Other models', kind: 'other', creations: 5, credits_net: 40 });
+    // All-time includes prior-week bria-bg-remove (1/3) in the Other tail -> Other all = 6 creations, 43 net.
+    const allOther = b2Det.all.by_model[10];
+    assert.deepEqual(allOther, { model_id: 'other', name: 'Other models', kind: 'other', creations: 6, credits_net: 43 });
+
+    // Dedicated cross-owner allowlisted model + nonexistent job UUID isolation across both week and all ranges.
+    const uIsoOwner = await user();
+    const uIso = await user();
+    const ownerKlingJob = await job(uIsoOwner, 'kling-3.0', { created: beforeWeekStart });
+    const isoOwnJob = await job(uIso, 'flux-2-pro', { created: atWeekStart });
+    await ledger(uIso, isoOwnJob, -10, 'debit:flux-2-pro', atWeekStart);
+    await ledger(uIso, ownerKlingJob, -30, 'debit:foreign-week', atWeekStart);
+    await ledger(uIso, ownerKlingJob, -25, 'debit:foreign-prior', beforeWeekStart);
+    await ledger(uIso, randomUUID(), -17, 'debit:missing-job-week', atWeekStart);
+    await ledger(uIso, randomUUID(), -13, 'debit:missing-job-prior', beforeWeekStart);
+    const isoDet = await detail(uIso);
+    assertModelContract(isoDet, 'foreign-and-missing-job');
+    assert.equal(isoDet.week.by_model.some(r => r.model_id === 'kling-3.0'), false, 'week must not attribute foreign kling-3.0 job');
+    assert.equal(isoDet.all.by_model.some(r => r.model_id === 'kling-3.0'), false, 'all must not attribute foreign kling-3.0 job');
+    assert.equal(isoDet.week.credits_used, 57, 'week credits_used reconciles own + foreign-link + missing-job');
+    assert.equal(isoDet.all.credits_used, 95, 'all credits_used reconciles own + foreign-link + missing-job across both ranges');
+    assert.deepEqual(isoDet.week.by_model, [
+        { model_id: 'flux-2-pro', name: 'Flux.2 [pro]', kind: 'image', creations: 1, credits_net: 10 },
+        { model_id: 'other', name: 'Other models', kind: 'other', creations: 0, credits_net: 47 }
+    ]);
+    assert.deepEqual(isoDet.all.by_model, [
+        { model_id: 'flux-2-pro', name: 'Flux.2 [pro]', kind: 'image', creations: 1, credits_net: 10 },
+        { model_id: 'other', name: 'Other models', kind: 'other', creations: 0, credits_net: 85 }
+    ]);
+
+    console.log('Your wins detail (0704 + 0705 B2a): parity, ACL, isolation, lost membership, R1-R6, by_model, missing-job, exports, and milestones passed');
 } finally {
     await q('ROLLBACK');
 }
 
-// 8. Clean rollback -> pre-existing object collision proof (before/after) -> clean reapply!
-await c.query(rollbackSql);
+// 8. Hard-guard retained-marker drift tests (self-replay, rollback, wrapper, predecessor),
+// exact 0704 restore equivalence, legacy 0704 collision proof, and clean upgrade back to 0705.
+const snapshotFn = async (sig) => {
+    const rows = await q(
+        `SELECT pg_get_functiondef(p.oid) AS def,
+                p.proowner::regrole::text AS owner,
+                p.proacl::text AS acl,
+                obj_description(p.oid, 'pg_proc') AS desc
+           FROM pg_proc p
+          WHERE p.oid = to_regprocedure($1)`,
+        [sig]
+    );
+    return rows[0] || null;
+};
+
+const assertSqlBlocked = async (sql, pattern, label) => {
+    let matched = false;
+    let errMsg = '';
+    try {
+        await c.query(sql);
+    } catch (e) {
+        errMsg = e.message;
+        matched = pattern.test(e.message);
+        await c.query('ROLLBACK').catch(() => {});
+    }
+    assert.equal(matched, true, `${label} (got: ${errMsg || 'no error'})`);
+};
+
+// Downgrade 0706 -> 0705 cleanly before running the 0705/0704 drift, rollback, and collision suite.
+await c.query(rollback0706Sql);
+const clean0705Priv = await snapshotFn('private.read_your_wins_detail(text)');
+const clean0704Pub = await snapshotFn('public.read_your_wins_detail(text)');
+
+// 8a. Retained-marker drift on 0705 private reader (body, grant, owner) -> BOTH 0705 self-replay and rollback-0705 MUST refuse and preserve state.
+await c.query(`
+    CREATE OR REPLACE FUNCTION private.read_your_wins_detail(p_auth_id TEXT)
+    RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+    BEGIN RETURN '{"drifted_0705":true}'::jsonb; END $$;
+    REVOKE ALL ON FUNCTION private.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role;
+    COMMENT ON FUNCTION private.read_your_wins_detail(TEXT) IS 'veyrnox:migration:0705_your_wins_detail_models';
+`);
+const drifted0705Priv = await snapshotFn('private.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 self-replay must abort on retained-marker body drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), drifted0705Priv, 'failed 0705 self-replay must leave drifted body & grants intact');
+await assertSqlBlocked(rollback0705Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'rollback-0705 must abort on retained-marker body drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), drifted0705Priv, 'failed rollback-0705 must leave drifted body & grants intact');
+
+// Restore clean 0705 private reader before grant/owner drift checks.
+await c.query(clean0705Priv.def);
+await c.query(`
+    REVOKE ALL ON FUNCTION private.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role;
+    COMMENT ON FUNCTION private.read_your_wins_detail(TEXT) IS 'veyrnox:migration:0705_your_wins_detail_models';
+`);
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), clean0705Priv);
+
+// Grant drift on 0705 private reader (extra EXECUTE to authenticated, marker retained).
+await c.query(`GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO authenticated`);
+const grantDrifted0705 = await snapshotFn('private.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 self-replay must abort on private grant drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), grantDrifted0705, 'failed 0705 self-replay must leave drifted grants intact');
+await assertSqlBlocked(rollback0705Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'rollback-0705 must abort on private grant drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), grantDrifted0705, 'failed rollback-0705 must leave drifted grants intact');
+await c.query(`REVOKE EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) FROM authenticated`);
+
+// Owner drift on 0705 private reader (marker retained).
+await c.query(`ALTER FUNCTION private.read_your_wins_detail(TEXT) OWNER TO service_role`);
+const ownerDrifted0705 = await snapshotFn('private.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 self-replay must abort on private owner drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), ownerDrifted0705, 'failed 0705 self-replay must leave drifted owner intact');
+await assertSqlBlocked(rollback0705Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'rollback-0705 must abort on private owner drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), ownerDrifted0705, 'failed rollback-0705 must leave drifted owner intact');
+await c.query(`ALTER FUNCTION private.read_your_wins_detail(TEXT) OWNER TO CURRENT_USER`);
+await c.query(`GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role`);
+
+// 8b. Retained-marker drift on public wrapper (body and grant) -> BOTH 0705 and rollback-0705 MUST refuse and preserve state.
+await c.query(`
+    CREATE OR REPLACE FUNCTION public.read_your_wins_detail(p_auth_id TEXT)
+    RETURNS JSONB LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+    SELECT '{"drifted_wrapper":true}'::jsonb;
+    $$;
+    REVOKE ALL ON FUNCTION public.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.read_your_wins_detail(TEXT) TO service_role;
+    COMMENT ON FUNCTION public.read_your_wins_detail(TEXT) IS 'veyrnox:migration:0704_your_wins_detail';
+`);
+const driftedPub = await snapshotFn('public.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 must abort on retained-marker wrapper body drift');
+assert.deepEqual(await snapshotFn('public.read_your_wins_detail(text)'), driftedPub, 'failed 0705 must leave drifted wrapper intact');
+await assertSqlBlocked(rollback0705Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'rollback-0705 must abort on retained-marker wrapper body drift');
+assert.deepEqual(await snapshotFn('public.read_your_wins_detail(text)'), driftedPub, 'failed rollback-0705 must leave drifted wrapper intact');
+
+// Restore clean wrapper, then test wrapper grant drift.
+await c.query(clean0704Pub.def);
+await c.query(`
+    REVOKE ALL ON FUNCTION public.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.read_your_wins_detail(TEXT) TO service_role;
+    COMMENT ON FUNCTION public.read_your_wins_detail(TEXT) IS 'veyrnox:migration:0704_your_wins_detail';
+`);
+await c.query(`GRANT EXECUTE ON FUNCTION public.read_your_wins_detail(TEXT) TO authenticated`);
+const grantDriftedPub = await snapshotFn('public.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 must abort on wrapper grant drift');
+assert.deepEqual(await snapshotFn('public.read_your_wins_detail(text)'), grantDriftedPub, 'failed 0705 must leave drifted wrapper grants intact');
+await assertSqlBlocked(rollback0705Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'rollback-0705 must abort on wrapper grant drift');
+assert.deepEqual(await snapshotFn('public.read_your_wins_detail(text)'), grantDriftedPub, 'failed rollback-0705 must leave drifted wrapper grants intact');
+await c.query(`REVOKE EXECUTE ON FUNCTION public.read_your_wins_detail(TEXT) FROM authenticated`);
+
+// 8c. Clean guarded downgrade 0705 -> 0704 + runtime check + idempotent second rollback refusal.
+await c.query(rollback0705Sql);
+const restored0704Priv = await snapshotFn('private.read_your_wins_detail(text)');
+const restored0704Pub = await snapshotFn('public.read_your_wins_detail(text)');
+assert.equal(restored0704Priv.desc, 'veyrnox:migration:0704_your_wins_detail', 'rollback-0705 must restore 0704 ownership marker');
+assert.ok(restored0704Pub, 'rollback-0705 must keep public wrapper');
+assert.equal(await scalar("SELECT has_function_privilege('service_role','private.read_your_wins_detail(text)','EXECUTE') AS r"), true);
+assert.equal(await scalar("SELECT has_function_privilege('authenticated','private.read_your_wins_detail(text)','EXECUTE') AS r"), false);
+
+// Verify downgrade runtime equivalence: 0704 returns no week.by_model / all.by_model.
+try {
+    await q('BEGIN');
+    const uDown = await user();
+    const downDet = await detail(uDown);
+    assert.equal(downDet.ok, true);
+    assert.equal('by_model' in downDet.week, false, '0704 downgrade omits week.by_model');
+    assert.equal('by_model' in downDet.all, false, '0704 downgrade omits all.by_model');
+} finally {
+    await q('ROLLBACK');
+}
+
+// Second rollback-0705 MUST refuse because 0704 is now installed.
+await assertSqlBlocked(rollback0705Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'second rollback-0705 must abort on 0704 marker');
+
+// Now unwind 0704 for missing-predecessor and legacy collision tests.
+await c.query(rollback0704Sql);
 assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null, 'public detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.read_your_wins_detail(text)') AS r"), null, 'private detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.wins_canonical_timeline(jsonb)') AS r"), null, 'canonical helper dropped');
@@ -463,47 +806,81 @@ assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins(text)') AS
 assert.equal(await scalar("SELECT has_function_privilege('service_role','public.read_your_wins(text)','EXECUTE') AS r"), true);
 assert.equal(await scalar("SELECT has_function_privilege('authenticated','public.read_your_wins(text)','EXECUTE') AS r"), false);
 
-// 8b. Pre-existing object survival proof: create same-named index & function WITHOUT 0704 ownership marker.
+// 0705 MUST refuse when predecessor 0704 is missing.
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 must abort when predecessor 0704 is missing');
+
+// 8d. Pre-existing object survival proof: create same-named index & function WITHOUT 0704 ownership marker.
 await c.query(`CREATE INDEX project_document_versions_actor_created_wins_idx ON public.project_document_versions (actor_id)`);
 await c.query(`CREATE FUNCTION public.read_your_wins_detail(p_auth_id TEXT) RETURNS JSONB LANGUAGE sql STABLE AS $$ SELECT '{"preexisting":true}'::jsonb $$`);
 const preIdxOid = await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r");
 const preFnDef = await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r");
 
 // Forward 0704 MUST refuse to overwrite/adopt pre-existing objects.
-let applyBlocked = false;
-try {
-    await c.query(migrationSql);
-} catch (e) {
-    applyBlocked = /PREEXISTING_OBJECT_COLLISION/.test(e.message);
-    await c.query('ROLLBACK').catch(() => {});
-}
-assert.equal(applyBlocked, true, '0704 must abort on pre-existing same-name object collision');
+await assertSqlBlocked(migration0704Sql, /PREEXISTING_OBJECT_COLLISION/, '0704 must abort on pre-existing same-name object collision');
 assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index untouched after failed 0704');
 assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function untouched after failed 0704');
 
 // Rollback 0704 MUST refuse to drop pre-existing objects not owned by 0704.
-let rollbackBlocked = false;
-try {
-    await c.query(rollbackSql);
-} catch (e) {
-    rollbackBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
-    await c.query('ROLLBACK').catch(() => {});
-}
-assert.equal(rollbackBlocked, true, 'rollback-0704 must abort on pre-existing non-0704 objects');
+await assertSqlBlocked(rollback0704Sql, /ROLLBACK_OWNERSHIP_MISMATCH/, 'rollback-0704 must abort on pre-existing non-0704 objects');
 assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index survived rollback attempt');
 assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function survived rollback attempt');
 
-// Clean up pre-existing dummies, then prove clean apply -> idempotent reapply -> rollback -> clean reapply.
+// Clean up pre-existing dummies, install fresh 0704, and prove restored 0704 from rollback-0705 matches fresh 0704 byte-for-byte.
 await c.query(`DROP INDEX public.project_document_versions_actor_created_wins_idx`);
 await c.query(`DROP FUNCTION public.read_your_wins_detail(TEXT)`);
-await c.query(migrationSql);
-await c.query(migrationSql);
-await c.query(rollbackSql);
-assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null);
-assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), null);
-await c.query(migrationSql);
-assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), 'reapply restored public detail');
-assert.ok(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), 'reapply restored index');
-console.log('Your wins detail (0704 Pass 3): pre-existing collision survival, clean rollback, and reapply verification passed');
+await c.query(migration0704Sql);
+const fresh0704Priv = await snapshotFn('private.read_your_wins_detail(text)');
+const fresh0704Pub = await snapshotFn('public.read_your_wins_detail(text)');
+assert.deepEqual(restored0704Priv, fresh0704Priv, 'rollback-0705 restored private.read_your_wins_detail must match fresh 0704 def, owner, acl, and comment');
+assert.deepEqual(restored0704Pub, fresh0704Pub, 'rollback-0705 public.read_your_wins_detail must match fresh 0704 def, owner, acl, and comment');
+
+// 8e. Retained-marker drift on 0704 predecessor (body, execution attribute, grant) -> 0705 forward MUST refuse and preserve state.
+await c.query(`
+    CREATE OR REPLACE FUNCTION private.read_your_wins_detail(p_auth_id TEXT)
+    RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+    BEGIN RETURN '{"drifted_0704":true}'::jsonb; END $$;
+    REVOKE ALL ON FUNCTION private.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role;
+    COMMENT ON FUNCTION private.read_your_wins_detail(TEXT) IS 'veyrnox:migration:0704_your_wins_detail';
+`);
+const drifted0704Priv = await snapshotFn('private.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 must abort on retained-marker 0704 predecessor body drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), drifted0704Priv, 'failed 0705 must leave drifted 0704 body & grants intact');
+
+// Restore clean 0704, then test execution-attribute drift (VOLATILE) and grant drift with retained 0704 marker.
+await c.query(fresh0704Priv.def);
+await c.query(`
+    REVOKE ALL ON FUNCTION private.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role;
+    COMMENT ON FUNCTION private.read_your_wins_detail(TEXT) IS 'veyrnox:migration:0704_your_wins_detail';
+`);
+await c.query(`ALTER FUNCTION private.read_your_wins_detail(TEXT) VOLATILE`);
+const volatile0704Priv = await snapshotFn('private.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 must abort on 0704 execution attribute drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), volatile0704Priv, 'failed 0705 must leave drifted attribute intact');
+await c.query(`ALTER FUNCTION private.read_your_wins_detail(TEXT) STABLE`);
+
+await c.query(`GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO authenticated`);
+const grantDrifted0704Priv = await snapshotFn('private.read_your_wins_detail(text)');
+await assertSqlBlocked(migration0705Sql, /MIGRATION_PREDECESSOR_MISMATCH/, '0705 must abort on 0704 grant drift');
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), grantDrifted0704Priv, 'failed 0705 must leave drifted 0704 grants intact');
+await c.query(`REVOKE EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) FROM authenticated`);
+
+// Clean 0704 -> 0705 upgrade -> 0705 self-replay -> verify active 0705 and unchanged public.read_your_wins.
+await c.query(migration0705Sql);
+await c.query(migration0705Sql);
+assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), clean0705Priv, 'reapply restored exact 0705 definition, owner, acl, and marker');
+await c.query(migration0706Sql);
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0706_your_wins_trim_provenance',
+    'reapply restored 0706 active at end of detail suite'
+);
+assert.equal(
+    await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins(text)')) AS r"),
+    summaryDefBefore,
+    'public.read_your_wins definition unchanged'
+);
+console.log('Your wins detail (0704 + 0705 B2a): retained-marker drift refusals, exact 0704 restore equivalence, wrong-order refusal, collision survival, and upgrade verification passed');
 
 await c.end();

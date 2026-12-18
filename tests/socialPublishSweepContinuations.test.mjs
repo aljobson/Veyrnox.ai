@@ -287,10 +287,15 @@ test('YouTube: an in-progress session uploads the whole small file in one chunk 
                 mime_type: 'video/mp4', bytes_confirmed: 0, started_at: new Date().toISOString(),
             },
         })],
+        mark_social_provider_submission: async (body) => {
+            assert.equal(body.p_network, 'youtube');
+            return { ok: true };
+        },
         report_social_post_progress: async (body) => {
             assert.equal(body.p_provider_state.phase, 'processing');
             assert.equal(body.p_provider_state.youtube_visibility, 'private');
             assert.equal(body.p_provider_state.video_id, 'video-1');
+            assert.equal(body.p_provider_state.submission_started, true);
             return { ok: true };
         },
     }, async (calls) => {
@@ -318,7 +323,7 @@ test('YouTube: an in-progress session uploads the whole small file in one chunk 
         const out = await runPublishSweep(asyncDeps);
         assert.deepEqual(out, { ok: true, claimed: 1, published: 0, failed: 0, errors: 0 });
         assert.equal(putCount, 2); // probe, then the chunk itself
-        assert.deepEqual(calls, ['authorize_social_target_dispatch', 'claim_due_social_post_targets_v2', 'authorize_social_target_dispatch', 'authorize_social_target_dispatch', 'report_social_post_progress']);
+        assert.deepEqual(calls, ['authorize_social_target_dispatch', 'claim_due_social_post_targets_v2', 'authorize_social_target_dispatch', 'authorize_social_target_dispatch', 'mark_social_provider_submission', 'report_social_post_progress']);
     });
 });
 
@@ -506,4 +511,105 @@ test('YouTube rejects invalid persisted visibility before calling upload or cons
             assert.deepEqual(calls, ['authorize_social_target_dispatch', 'claim_due_social_post_targets_v2', 'authorize_social_target_dispatch', 'complete_social_post_target']);
         });
     }
+});
+
+test('YouTube: an expired session AFTER final-chunk submission_started refuses to restart and never double-posts', async () => {
+    const accessTokenEnc = await encryptToken('yt-access-token', cryptoCfg);
+    let completed = null;
+    let initCalls = 0;
+    await withFetch({
+        claim_due_social_post_targets_v2: async () => [youtubeTarget({
+            access_token_enc: accessTokenEnc,
+            provider_state: {
+                phase: 'uploading', session_uri: 'https://upload.example/finalized-or-expired',
+                total_bytes: 1000, mime_type: 'video/mp4', bytes_confirmed: 0,
+                submission_started: true, started_at: new Date().toISOString(),
+            },
+        })],
+        complete_social_post_target: async (body) => { completed = body; return { ok: true }; },
+    }, async (calls) => {
+        const real = globalThis.fetch;
+        globalThis.fetch = async (url, init) => {
+            const u = new URL(url);
+            if (u.href === 'https://upload.example/finalized-or-expired') return new Response('', { status: 404 });
+            if (u.pathname === '/upload/youtube/v3/videos') { initCalls += 1; return new Response('', { status: 200 }); }
+            return real(url, init);
+        };
+        const out = await runPublishSweep(asyncDeps);
+        assert.deepEqual(out, { ok: true, claimed: 1, published: 0, failed: 1, errors: 0 });
+        assert.equal(initCalls, 0);
+        assert.equal(completed.p_ok, false);
+        assert.equal(completed.p_error, 'provider_result_unknown_reconcile_before_retry');
+        assert.ok(!calls.includes('report_social_post_progress'));
+    });
+});
+
+test('YouTube: probe confirming completion after submission_started reconciles into processing without re-uploading', async () => {
+    const accessTokenEnc = await encryptToken('yt-access-token', cryptoCfg);
+    let progress = null;
+    await withFetch({
+        claim_due_social_post_targets_v2: async () => [youtubeTarget({
+            access_token_enc: accessTokenEnc,
+            provider_state: {
+                phase: 'uploading', session_uri: 'https://upload.example/session-done',
+                total_bytes: 1000, mime_type: 'video/mp4', bytes_confirmed: 0,
+                submission_started: true, started_at: new Date().toISOString(),
+            },
+        })],
+        report_social_post_progress: async (body) => { progress = body.p_provider_state; return { ok: true }; },
+    }, async (calls) => {
+        const real = globalThis.fetch;
+        globalThis.fetch = async (url, init) => {
+            if (String(url) === 'https://upload.example/session-done') {
+                return Response.json({ id: 'video-reconciled' }, { status: 200 });
+            }
+            return real(url, init);
+        };
+        const out = await runPublishSweep(asyncDeps);
+        assert.deepEqual(out, { ok: true, claimed: 1, published: 0, failed: 0, errors: 0 });
+        assert.equal(progress.phase, 'processing');
+        assert.equal(progress.video_id, 'video-reconciled');
+        assert.equal(progress.submission_started, true);
+        assert.ok(!calls.includes('mark_social_provider_submission'));
+    });
+});
+
+test('YouTube: intermediate non-final chunk does not mark submission_started until the final publishing chunk', async () => {
+    const accessTokenEnc = await encryptToken('yt-access-token', cryptoCfg);
+    const headerGet = (values) => ({ get: (k) => values[k.toLowerCase()] ?? null });
+    await withFetch({
+        claim_due_social_post_targets_v2: async () => [youtubeTarget({
+            access_token_enc: accessTokenEnc,
+            size_bytes: 2000,
+            provider_state: {
+                phase: 'uploading', session_uri: 'https://upload.example/session-multi',
+                total_bytes: 2000, mime_type: 'video/mp4', bytes_confirmed: 0,
+                started_at: new Date().toISOString(),
+            },
+        })],
+        report_social_post_progress: async (body) => {
+            assert.equal(body.p_provider_state.phase, 'uploading');
+            assert.equal(body.p_provider_state.bytes_confirmed, 1000);
+            assert.equal(body.p_provider_state.submission_started, undefined);
+            return { ok: true };
+        },
+    }, async (calls) => {
+        const real = globalThis.fetch;
+        globalThis.fetch = async (url, init) => {
+            const u = new URL(url);
+            if (u.hostname === 'acct.r2.cloudflarestorage.com') {
+                return { ok: true, status: 206, headers: headerGet({}), arrayBuffer: async () => new Uint8Array(1000).buffer };
+            }
+            if (u.href === 'https://upload.example/session-multi') {
+                if (init.headers['Content-Range'] === 'bytes */2000') {
+                    return { ok: false, status: 308, headers: headerGet({}) };
+                }
+                return { ok: false, status: 308, headers: headerGet({ range: 'bytes=0-999' }) };
+            }
+            return real(url, init);
+        };
+        const out = await runPublishSweep({ ...asyncDeps, youtubeChunkBytes: 1000 });
+        assert.deepEqual(out, { ok: true, claimed: 1, published: 0, failed: 0, errors: 0 });
+        assert.ok(!calls.includes('mark_social_provider_submission'));
+    });
 });
