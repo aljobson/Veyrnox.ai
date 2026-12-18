@@ -1,4 +1,5 @@
-import { offerAfterSave } from './offerAfterSave';
+import { needsPlanForQuote } from '../../lib/paywallPrompt';
+import { offerAfterSave, refusedAfterSave } from './offerAfterSave';
 import { CreateComposer } from './CreateComposer';
 import { PromptBox } from './PromptBox';
 import { OptionChip, OptionChipRow } from './OptionChip';
@@ -293,7 +294,6 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const resolution = resolveResolution(model, options, opts.resolution);
     const audio = resolveAudio(model, options, opts.audio);
     const freeLeft = freeLoading ? 0 : freeLeftFor(freeMap, model.id);
-    // The camera words go into the prompt for image and video models; the price and the model do not change.
     const takesCharacter = kindOf(model.modality) === 'image' && textInput(model)?.key === 'prompt';
     const takesCamera = (kindOf(model.modality) === 'image' || isVideo) && textInput(model)?.key === 'prompt' && !isAudioDriven(model) && !isSoundPass(model), speech = isSpeechModel(model);
     // Character first, then the camera, as on the web. Both only rewrite the prompt.
@@ -305,8 +305,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const photoContract =  !cameraOn && !characterOn && fidelityTemplateId(contract, templateBoundPrompt(contract, text, modelId, contract?.slotCount || 1), modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), duration_seconds: isVideo ? duration : null }) ? contract : null;
     const boundCount = contract?.class === 'bound' && modelId === contract.modelId ? contract.slotCount || 0 : 0; const photosUnavailable = contract?.class === 'bound' && modelId === contract.modelId && templatePhotosUnavailable(contract, model?.capabilities?.media);
     const slots = slotsFor(model, swapScene).filter(slot => !photoContract || slot.slot === 'image' || references.some(ref => ref.slot === slot.slot)).map(slot => photoContract ? { ...slot, maxFiles: Math.min(slot.maxFiles ?? 1, photoContract.slotCount || 1), minSide: Math.max(slot.minSide || 0, photoContract.minPhotoDimension) } : slot);
-    // New files join the latest references (never a stale copy), within each slot's room; the slot pickers show them
-    // without remounting, so an upload in progress is never aborted.
+    // Append to current slot capacity without remounting pickers or aborting uploads.
     const placeAttached = (added: GenerationReference[]) => {
         setReferences(all => {
             const next = [...all];
@@ -335,10 +334,11 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
-        if (model && missing > 0 && balance != null) return offerAfterSave(
+        if (unsupportedProofSource || !model) return;
+        if (balance != null && (missing > 0 || (!complete && needsPlanForQuote(balance, payable)))) return offerAfterSave(
             kindOf(model.modality) === 'video' ? 'video' : 'image', balance, payable,
             sceneServices.current.beginSessionTask(), keepBeforeOffer, () => setError(t('tryCreate.saveFailed')));
-        if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
+        if ((!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
         if (retry.current && !matchingRetry) newGeneration();
         const run: NonNullable<typeof retry.current> = matchingRetry ?? { signature, request, count: n, unit };
         retry.current = run;
@@ -381,6 +381,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 if (!current()) return;
                 retry.current = { ...run, unit: unitNow, quote: pending.current.snapshot(run.request, run.count, unitNow, freeLeftFor(fresh, model.id)) };
             } else retry.current = { ...run, quote: undefined };
+            if (err instanceof ApiError && err.status === 402 && err.code !== 'subscription_required') return await refusedAfterSave(
+                kindOf(model.modality) === 'video' ? 'video' : 'image', balance ?? 0, current, keepBeforeOffer, () => setError(t('tryCreate.saveFailed')));
             setError(generationMessage(err));
             if (run.count > 1) setNote(t(unknownGenerationOutcome(err) ? 'opt.startedUnknown' : 'opt.started', { started: String(started), count: String(run.count), next: String(started + 1) }));
         } finally {

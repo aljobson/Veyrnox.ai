@@ -1207,6 +1207,7 @@ export default {
   "chat.keepit": "保留",
   "chat.lLMChat": "LLM Chat",
   "chat.lost.nothing": "收到回复前连接已断开。未消耗积分。",
+  "chat.make.viewPlans": "查看创作套餐",
   "chat.make.button": "制作",
   "chat.make.buttonLabel.other": "开始制作。需 {count} 积分。",
   "chat.make.buttonPrice.other": "制作，{count} 积分",

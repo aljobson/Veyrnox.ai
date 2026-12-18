@@ -15,7 +15,7 @@ const mockBilling = {
     refreshSales: jest.fn(), refreshGenerationAccess: jest.fn(),
     offerings: { all: { generation: { availablePackages: [pkg('monthly', 'ai.veyrnox.generation.starter.monthly', 10)] } } },
 };
-jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => true }));
+jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => false }));
 const mockGetBalance = jest.fn(async (): Promise<unknown> => ({ balance: 0, free_credits: 0, free_expires_at: null }));
 const mockApi = { request: (path: string) => mockRequest(path), getBalance: () => mockGetBalance() };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn', signOut: jest.fn() }) }));
@@ -44,14 +44,14 @@ test('an account holding credits and no plan is not locked', async () => {
 test('zero credits and no plan opens only on Create', async () => {
     await render();
     expect(paywall()).toBe(0);
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
 });
 test('a failed balance read shows the retry state, never the plans, and retry recovers', async () => {
     mockGetBalance.mockRejectedValueOnce(new Error('offline'));
     await render();
     expect(paywall()).toBe(0);
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
     expect(textOf(root.container)).toContain(t('credits.hardPaywall.unavailable'));
     mockGetBalance.mockResolvedValue({ balance: 4, free_credits: 0, free_expires_at: null });
@@ -79,7 +79,7 @@ test('the screen change right after a spend is not judged; the next one is', asy
     mockPath = '/library';
     await render();
     expect(paywall()).toBe(0);
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
 });
 test('a screen change with no spend re-reads the balance', async () => {
@@ -89,14 +89,14 @@ test('a screen change with no spend re-reads the balance', async () => {
     mockPath = '/other';
     await render();
     expect(paywall()).toBe(0);
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
 });
 
 test('credit that arrives while locked is not a spend: the balance is read again and the paywall clears', async () => {
     await render();
     expect(paywall()).toBe(0);
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
     mockGetBalance.mockResolvedValue({ balance: 30, free_credits: 0, free_expires_at: null });
     await act(async () => { publishBalance('u1', 30); });
@@ -123,7 +123,7 @@ test('an accepted spend with no balance event still defers the next screen chang
     expect(paywall()).toBe(0);
 });
 
-import { guardedBeforeSend } from '../src/lib/guardedBeforeSend';
+import { guardedBeforeSend, onPaymentRequired } from '../src/lib/guardedBeforeSend';
 import { aiConsent } from '../src/lib/aiConsentStore';
 
 test('initial read and retry block chat dispatch until affirmative access, including delayed consent', async () => {
@@ -167,4 +167,40 @@ test('initial read and retry block chat dispatch until affirmative access, inclu
     await act(async () => { allow(); await expect(delayed).rejects.toMatchObject({ status: 402 }); });
     expect(send).toHaveBeenCalledTimes(1);
     consent.mockRestore();
+});
+
+test('dismissal permits browsing but cannot grant a paid send or a zero-price submission', async () => {
+    const send = jest.fn();
+    const client = createApiClient({
+        baseUrl: 'https://example.invalid', getAccessToken: async () => 'fixture',
+        onSessionLost: jest.fn(), beforeSend: guardedBeforeSend, streamFetch: send,
+    });
+    await render();
+    await act(async () => requestOffer('image', { balance: 0, price: 0 }));
+    expect(paywall()).toBeGreaterThan(0);
+    await act(async () => root.container.queryAll(n => n.props.onClick && n.props.accessibilityLabel === t('credits.paywall.later'))[0]
+        .props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    mockPath = '/library';
+    await render();
+    expect(paywall()).toBe(0);
+    await act(async () => {
+        await expect(client.stream('/api/v1/generations', { method: 'POST' })).rejects.toMatchObject({ status: 402 });
+    });
+    expect(paywall()).toBeGreaterThan(0);
+    expect(send).not.toHaveBeenCalled();
+});
+
+test('a server 402 overrides stale access without repeating the chat request', async () => {
+    mockGetBalance.mockResolvedValue({ balance: 5 });
+    await render();
+    const send = jest.fn(async () => ({ status: 402, ok: false } as Response));
+    const client = createApiClient({
+        baseUrl: 'https://example.invalid', getAccessToken: async () => 'fixture',
+        onSessionLost: jest.fn(), onPaymentRequired, streamFetch: send,
+    });
+    await act(async () => {
+        await expect(client.stream('/api/v1/chat/threads/x/messages', { method: 'POST' })).resolves.toMatchObject({ status: 402 });
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(paywall()).toBeGreaterThan(0);
 });

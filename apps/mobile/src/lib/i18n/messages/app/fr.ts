@@ -1238,6 +1238,7 @@ export default {
   "chat.keepit": "Conserver",
   "chat.lLMChat": "Chat avec les LLM",
   "chat.lost.nothing": "La connexion a été interrompue avant l’arrivée d’une réponse. Aucun crédit n’a été utilisé.",
+  "chat.make.viewPlans": "Voir les offres pour créer",
   "chat.make.button": "Créer",
   "chat.make.buttonLabel.many": "Créer. Coût : {count} crédits.",
   "chat.make.buttonLabel.one": "Créer. Coût : {count} crédit.",

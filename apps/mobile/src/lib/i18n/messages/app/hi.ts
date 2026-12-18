@@ -1222,6 +1222,7 @@ export default {
   "chat.keepit": "इसे रखें",
   "chat.lLMChat": "LLM चैट",
   "chat.lost.nothing": "जवाब आने से पहले कनेक्शन टूट गया। कोई क्रेडिट इस्तेमाल नहीं हुआ।",
+  "chat.make.viewPlans": "बनाने के लिए प्लान देखें",
   "chat.make.button": "बनाएँ",
   "chat.make.buttonLabel.one": "बनाएँ। लागत {count} क्रेडिट।",
   "chat.make.buttonLabel.other": "बनाएँ। लागत {count} क्रेडिट।",

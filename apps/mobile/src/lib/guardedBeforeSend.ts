@@ -1,5 +1,6 @@
 import { aiConsent } from './aiConsentStore';
-import { guardPaidAction } from './hardPaywall';
+import { requestShortfall } from './paywallPrompt';
+import { guardPaidAction, isPaidAction } from './hardPaywall';
 
 // The one beforeSend every owner-bound API client uses: the hard paywall's paid-action guard, then AI sharing consent.
 export const guardedBeforeSend = async (path: string, method: string): Promise<void> => {
@@ -7,3 +8,13 @@ export const guardedBeforeSend = async (path: string, method: string): Promise<v
     await aiConsent.ensure(path, method);
     guardPaidAction(path, method);
 };
+
+// Generation and editor export own their modal handoff and draft save.
+export function onPaymentRequired(path: string, method: string) {
+    if (!isPaidAction(path, method)) return;
+    const endpoint = path.split('?')[0].replace(/\/$/, '');
+    if (endpoint === '/api/v1/generations' || endpoint === '/api/v1/editor/server-render') return;
+    const kind = endpoint.includes('/music/videos/') || endpoint.includes('/montage') ? 'video'
+        : endpoint.includes('/music/') ? 'song' : 'studio';
+    requestShortfall(kind, 0);
+}

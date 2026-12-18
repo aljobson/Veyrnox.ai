@@ -1207,6 +1207,7 @@ export default {
   "chat.keepit": "유지",
   "chat.lLMChat": "LLM 채팅",
   "chat.lost.nothing": "답변이 도착하기 전에 연결이 끊겼습니다. 크레딧은 사용되지 않았습니다.",
+  "chat.make.viewPlans": "제작용 요금제 보기",
   "chat.make.button": "만들기",
   "chat.make.buttonLabel.other": "만들기. {count}크레딧이 듭니다.",
   "chat.make.buttonPrice.other": "만들기, {count}크레딧",

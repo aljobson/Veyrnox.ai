@@ -1277,6 +1277,7 @@ export default {
   "chat.keepit": "الاحتفاظ بها",
   "chat.lLMChat": "LLM Chat",
   "chat.lost.nothing": "انقطع الاتصال قبل وصول الرد. لم يُستخدم أي رصيد.",
+  "chat.make.viewPlans": "عرض خطط الإنشاء",
   "chat.make.button": "إنشاء",
   "chat.make.buttonLabel.few": "أنشئه. التكلفة {count} كريدت.",
   "chat.make.buttonLabel.many": "أنشئه. التكلفة {count} كريدت.",

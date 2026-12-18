@@ -48,7 +48,7 @@ test('real useBalance follows retries, purchases and later lower balances', asyn
     expect(control(t('videoAgentBalance.retry'))).toBeDefined();
     await click(approveLabel()); expect(approvePlan).not.toHaveBeenCalled();
     mockGetBalance.mockResolvedValue({ balance: 0 }); await click(t('videoAgentBalance.retry'));
-    const offer = jest.fn(), stop = listenForOffer('depleted', offer);
+    const offer = jest.fn(), stop = listenForOffer('plan', offer);
     await click(approveLabel()); expect(offer).toHaveBeenCalledWith('video'); stop();
     await act(async () => publishBalance('owner',100)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(false);
     await act(async () => publishBalance('owner',5)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(false);

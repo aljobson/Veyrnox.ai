@@ -1236,6 +1236,7 @@ export default {
   "chat.keepit": "Manter",
   "chat.lLMChat": "LLM Chat",
   "chat.lost.nothing": "A conexão caiu antes de chegar uma resposta. Nenhum crédito foi usado.",
+  "chat.make.viewPlans": "Ver planos para criar",
   "chat.make.button": "Criar",
   "chat.make.buttonLabel.many": "Criar. Custa {count} créditos.",
   "chat.make.buttonLabel.one": "Criar. Custa {count} crédito.",

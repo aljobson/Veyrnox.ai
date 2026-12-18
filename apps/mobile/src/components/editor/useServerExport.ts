@@ -1,6 +1,5 @@
 import { guardPaidAction } from '../../lib/hardPaywall';
 import { requestOffer, requestShortfall } from '../../lib/paywallPrompt';
-import { hardPaywallEnabled } from '../../lib/hardPaywall';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -70,7 +69,7 @@ export function useServerExport(props: ServerExportProps) {
         if (!current()) return;
         if ((error as ApiError).status === 402) {
             close();
-            if ((error as ApiError).code !== 'subscription_required') requestShortfall('edit', lastBalance.current, hardPaywallEnabled());
+            if ((error as ApiError).code !== 'subscription_required') requestShortfall('edit', lastBalance.current);
             return;
         }
         setMessage(exportError(error, uploads.current.size > 0)); setPhase('error');
@@ -197,7 +196,7 @@ export function useServerExport(props: ServerExportProps) {
             lastBalance.current = available;
             if (available < credits) {
                 close();
-                requestOffer('edit', { balance: available, price: credits, hard: hardPaywallEnabled() });
+                requestOffer('edit', { balance: available, price: credits });
                 return;
             }
             guardPaidAction(RENDER_PATH, 'POST');

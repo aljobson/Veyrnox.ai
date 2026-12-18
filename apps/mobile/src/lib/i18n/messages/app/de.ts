@@ -1223,6 +1223,7 @@ export default {
   "chat.keepit": "Behalten",
   "chat.lLMChat": "LLM-Chat",
   "chat.lost.nothing": "Die Verbindung brach ab, bevor eine Antwort ankam. Keine Credits verbraucht.",
+  "chat.make.viewPlans": "Pläne zum Erstellen ansehen",
   "chat.make.button": "Erstellen",
   "chat.make.buttonLabel.one": "Erstellen. Kostet {count} Credit.",
   "chat.make.buttonLabel.other": "Erstellen. Kostet {count} Credits.",
