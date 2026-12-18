@@ -7,7 +7,7 @@ import LegalLink from '../../../components/LegalLink';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { useLockWhileMounted } from '../_lib/hardPaywallLock';
-import { hardPaywallState, isHardPaywallExempt } from '../_lib/hardPaywall.mjs';
+import { hardPaywallState, isHardPaywallExempt, isOnboardingExempt } from '../_lib/hardPaywall.mjs';
 import { Modal } from './Modal';
 import { PaywallOffer } from './PaywallPrompt';
 import { runPaidPress } from '../_lib/paywallPrompt.mjs';
@@ -19,42 +19,90 @@ import { HardPaywallFirstRunNote } from './HardPaywallFirstRunNote';
 // The stored identity outlives an expired access token and a cookie restore; gatewayFetch refreshes behind the check.
 const account = () => getStoredUserId() || '';
 const noAccount = () => '';
+const ONBOARDING_SEEN_KEY = 'vx:onboarding-paywall-seen';
+let onboardingDismissedFallback = false;
 
-export function HardPaywallGate({ enabled, firstRun = false, children }) {
+function hasSeenOnboarding() {
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage.getItem(ONBOARDING_SEEN_KEY) === '1';
+  } catch {
+    return onboardingDismissedFallback;
+  }
+  return onboardingDismissedFallback;
+}
+
+function markOnboardingSeen() {
+  onboardingDismissedFallback = true;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(ONBOARDING_SEEN_KEY, '1');
+  } catch { /* Private mode or blocked storage: in-memory fallback keeps it closed for this tab. */ }
+}
+
+export function HardPaywallGate({ firstRun = false, onboarding = false, children }) {
   const id = useSyncExternalStore(onSessionChange, account, noAccount);
   const pathname = usePathname();
-  return <HardPaywallFlagProvider enabled={enabled}>
+  return <HardPaywallFlagProvider enabled={false}>
     {/* Exempt forms must retain clicks made before the stored account hydrates. */}
     {isHardPaywallExempt(pathname) ? children : (
-      <Plans key={id} enabled={enabled && Boolean(id)} account={id} firstRun={firstRun}>{children}</Plans>
+      <Plans key={id} account={id} firstRun={firstRun} onboarding={onboarding && !isOnboardingExempt(pathname)}>{children}</Plans>
     )}
   </HardPaywallFlagProvider>;
 }
 
 const FRESH = { generation: undefined, publish: undefined, failed: false, balance: undefined };
 
-function Plans({ account: id, enabled, firstRun, children }) {
+function Plans({ account: id, firstRun, onboarding = false, children }) {
   const [offer, setOffer] = useState(null);
+  const onboardingEvaluated = useRef(false);
   // Only press handlers consume access. Replace the entire snapshot synchronously
   // so even a handler captured before focus cannot spend against stale reads.
   const access = useRef(FRESH);
+  const maybeShowOnboarding = useCallback((snapshot) => {
+    if (!onboarding || onboardingEvaluated.current || hasSeenOnboarding()) return;
+    if (access.current !== snapshot) return;
+    if (snapshot.balance === undefined || snapshot.generation === undefined) return;
+    onboardingEvaluated.current = true;
+    if (snapshot.failed || snapshot.balance === null) return;
+    const state = hardPaywallState({ signedIn: true, ...snapshot });
+    if (state === 'locked') {
+      setOffer(current => current ?? { reason: 'onboarding', saved: false, attached: false, kind: undefined, planRequired: false });
+    }
+  }, [onboarding]);
   const check = useCallback(() => {
-    if (!enabled) return;
+    if (!id) return;
     const next = { ...FRESH, publish: null };
     access.current = next;
     // Each refresh owns its snapshot. Late responses only modify the old one.
     gatewayFetch('/balance').then(body => {
       next.balance = Number.isFinite(body?.balance) ? body.balance : null;
-    }).catch(() => { next.balance = null; });
+      maybeShowOnboarding(next);
+    }).catch(() => {
+      next.balance = null;
+      maybeShowOnboarding(next);
+    });
     gatewayFetch('/subscriptions').then(body => {
       next.generation = body.subscription ?? null;
-    }).catch(() => { next.failed = true; });
+      maybeShowOnboarding(next);
+    }).catch(() => {
+      next.failed = true;
+      maybeShowOnboarding(next);
+    });
     // Publish is optional and cannot delay either required result.
     gatewayFetch('/social/plan').then(body => {
       next.publish = body.entitlement?.subscription ?? null;
+      if (access.current === next && hardPaywallState({ signedIn: true, ...next }) === 'open') {
+        setOffer(current => (current?.reason === 'onboarding' ? null : current));
+      }
     }).catch(() => { next.publish = null; });
-  }, [enabled]);
+  }, [id, maybeShowOnboarding]);
   useEffect(() => {
+    if (!id) {
+      if (onboarding && !onboardingEvaluated.current && !hasSeenOnboarding()) {
+        onboardingEvaluated.current = true;
+        setOffer(current => current ?? { reason: 'onboarding', saved: false, attached: false, kind: undefined, planRequired: false });
+      }
+      return undefined;
+    }
     check();
     window.addEventListener('veyrnox:balance-changed', check);
     window.addEventListener('focus', check);
@@ -63,7 +111,7 @@ function Plans({ account: id, enabled, firstRun, children }) {
       window.removeEventListener('veyrnox:balance-changed', check);
       window.removeEventListener('focus', check);
     };
-  }, [check]);
+  }, [id, onboarding, check]);
 
   function guard(options, send) {
     if (!id || account() !== id) {
@@ -73,9 +121,9 @@ function Plans({ account: id, enabled, firstRun, children }) {
     const reads = access.current;
     const balance = options.balance ?? reads.balance;
     // An older quote must never override a failed or pending access check.
-    const state = enabled && (reads.failed || reads.balance == null || reads.generation === undefined)
-      ? 'unknown' : hardPaywallState({ enabled, signedIn: true, ...reads, balance });
-    return runPaidPress({ ...options, enabled, state, balance }, reason => {
+    const state = (reads.failed || reads.balance == null || reads.generation === undefined)
+      ? 'unknown' : hardPaywallState({ signedIn: true, ...reads, balance });
+    return runPaidPress({ ...options, state, balance }, reason => {
       let saved = false;
       if (reason !== 'unknown') {
         try { saved = options.keepIdea?.() === true; } catch { /* Never claim a failed save. */ }
@@ -86,7 +134,10 @@ function Plans({ account: id, enabled, firstRun, children }) {
       setOffer({ reason, saved, attached: Boolean(options.attached), kind: options.kind, planRequired: options.planRequired });
     }, send);
   }
-  const close = () => setOffer(null);
+  const close = () => {
+    if (offer?.reason === 'onboarding') markOnboardingSeen();
+    setOffer(null);
+  };
   return <PaidAction.Provider value={guard}>
     {children}
     {offer && (['credits','planRequired'].includes(offer.reason)

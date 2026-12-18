@@ -3,7 +3,6 @@ import { ageConfirmationEnabled } from '../../../lib/minimumAge';
 import { accountDeletionEnabled } from '../../../lib/accountDeletion';
 import FeatureTour from '../_components/FeatureTour';
 import { HardPaywallGate } from '../_components/HardPaywallGate';
-import { hardPaywallEnabled } from '../../../lib/hardPaywall.js';
 import { appRuntimeFlag } from '../../../lib/appRuntime.js';
 import { I18nProvider } from '../../../components/I18nProvider';
 import { getT } from '../../../lib/i18n/server';
@@ -17,7 +16,7 @@ export default async function AppTemplate({ children }) {
   const info = localeInfo(locale);
   return (
     <I18nProvider locale={locale} enabled={localesEnabled()} messages={messages}>
-      <div lang={info.hreflang} dir={info.dir} data-app-locale={locale}><AgeConfirmationGate enabled={ageConfirmationEnabled()} deletionEnabled={accountDeletionEnabled()}><HardPaywallGate enabled={hardPaywallEnabled()} firstRun={appRuntimeFlag('firstRun')}>{children}<FeatureTour /></HardPaywallGate></AgeConfirmationGate></div>
+      <div lang={info.hreflang} dir={info.dir} data-app-locale={locale}><AgeConfirmationGate enabled={ageConfirmationEnabled()} deletionEnabled={accountDeletionEnabled()}><HardPaywallGate onboarding firstRun={appRuntimeFlag('firstRun')}>{children}<FeatureTour /></HardPaywallGate></AgeConfirmationGate></div>
     </I18nProvider>
   );
 }

@@ -36,9 +36,9 @@ for (const [index, path] of callers.entries()) {
         assert.equal(options.price, 5);
         assert.equal(options.balance, balance);
         const calls = [];
-        runPaidPress({ ...options, enabled, state: balance ? 'allowed' : 'locked' },
+        runPaidPress({ ...options, state: balance ? 'open' : 'locked' },
           reason => calls.push(reason), () => calls.push('send'));
-        assert.deepEqual(calls, [balance === 5 ? 'send' : enabled && !balance ? 'plans' : 'credits']);
+        assert.deepEqual(calls, [balance === 5 ? 'send' : !balance ? 'plans' : 'credits']);
       }
     }
     if (/DialogueStudio|PerformanceStudio/.test(path)) {
@@ -76,9 +76,10 @@ test('a public song belongs only to the initiating account or current sign-in', 
   assert.equal(takeSong('other').savedPrompt, undefined);
 });
 
-test('inline public presets supply the same request-time guard as the app', () => {
+test('inline public presets supply the same flag-independent guard as the app', () => {
   for (const file of ['app/template.js', 'presets/[id]/layout.js']) {
     const source = readFileSync(new URL('../app/veyrnox/' + file, import.meta.url), 'utf8');
-    assert.match(source, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\}[^>]*>\s*\{children\}/);
+    assert.match(source, /<HardPaywallGate[^>]*>\s*\{children\}/);
+    assert.doesNotMatch(source, /hardPaywallEnabled/);
   }
 });

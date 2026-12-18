@@ -21,6 +21,14 @@ export function modelCounterLimit(model: MusicModel, field: 'prompt' | 'title' |
     const value = model.counters?.[field]?.max ?? model.limits?.[field];
     return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : null;
 }
+export function songLanguageOverhead(entitlements: MusicEntitlements | null | undefined, code: string | undefined, instrumental = false, style = false): number {
+    if (instrumental || !code || code === 'auto') return 0;
+    const entry = entitlements?.song_languages?.find(item => item.code === code);
+    const chars = style && entry && Number.isSafeInteger(entry.style_overhead_chars) && Number(entry.style_overhead_chars) > 0
+        ? Number(entry.style_overhead_chars)
+        : entry?.overhead_chars;
+    return chars !== undefined && Number.isSafeInteger(chars) && chars > 0 ? chars : 0;
+}
 export function effectiveLyricsLimit(model: MusicModel, entitlements: MusicEntitlements): number | null {
     return isSunoModel(model) ? modelCounterLimit(model, 'lyrics') : Math.min(3000, entitlements.custom_drafts.lyrics_max);
 }
@@ -91,11 +99,13 @@ export function quoteBlockers(o: {
     const lyricsMax = model ? effectiveLyricsLimit(model, e) : Math.min(3000, e.custom_drafts.lyrics_max);
     const stylesMax = model && suno ? modelCounterLimit(model, 'styles') : Math.min(500, e.custom_drafts.styles_max);
     const excludeMax = model && suno ? modelCounterLimit(model, 'exclude_styles') : MUSIC_EXCLUDE_STYLES_MAX;
+    const instrumental = model ? normalizeInput(input, model).instrumental : input.instrumental;
+    const langOverhead = songLanguageOverhead(e, input.songLanguage, instrumental, input.mode === 'custom');
     if (((input.mode === 'custom' || !suno || sunoDescribeControls(input, model).title) && titleMax !== null && musicTitleLength(input.title, suno) > titleMax)
-        || (input.mode === 'simple' && promptMax !== null && Array.from(input.prompt.trim()).length > promptMax)
+        || (input.mode === 'simple' && promptMax !== null && Array.from(input.prompt.trim()).length + (input.prompt.trim() ? langOverhead : 0) > promptMax)
         || (input.mode === 'simple' && !!model?.controls.exclude_styles && excludeMax !== null && Array.from(input.excludeStyles).length > excludeMax)
         || (input.mode === 'custom' && ((lyricsMax !== null && Array.from(input.lyrics).length > lyricsMax)
-            || (stylesMax !== null && Array.from(input.styles).length > stylesMax)
+            || (stylesMax !== null && Array.from(input.styles.trim()).length + (input.styles.trim() ? langOverhead : 0) > stylesMax)
             || (suno && excludeMax !== null && Array.from(input.excludeStyles).length > excludeMax)))) reasons.push('over_length');
     if (input.mode === 'custom' && suno && !normalizeInput(input, model!).instrumental
         && model?.controls.lyrics_required_for_custom_vocal && !input.lyrics.trim()) reasons.push('lyrics_required');
@@ -128,7 +138,8 @@ export function buildSimpleQuote(input: MusicInputSnapshot, e: MusicEntitlements
             ...(describe.title && title ? { title } : {}),
             // Null variety keeps the provider default but marks the length as chosen: a bare 60 reads as "not set" on the server.
             ...(describe.duration ? { duration_seconds: v.duration, variety: null } : {}),
-            ...(e.daily_allowance?.enabled ? { daily_allowance_capable: true } : {}) };
+            ...(e.daily_allowance?.enabled ? { daily_allowance_capable: true } : {}),
+            ...(!v.instrumental && v.songLanguage && v.songLanguage !== 'auto' ? { song_language: v.songLanguage } : {}) };
     }
     const tempo = model.controls.tempo_key_meter ? parseMusicTempoControls(tempoValues(v))
         : { ok: true as const, bpm: null, keyScale: null, timeSignature: null, used: false };
@@ -153,7 +164,8 @@ export function buildCustomQuote(input: MusicInputSnapshot, e: MusicEntitlements
             suno_model: pickSunoModel(model, v.sunoModel), vocal_gender: v.instrumental ? 'auto' : v.vocalGender,
             style_influence: v.styleInfluence, weirdness: v.weirdness, variety: v.variety,
             exclude_styles: v.excludeStyles.trim(),
-            ...(e.daily_allowance?.enabled ? { daily_allowance_capable: true } : {}) };
+            ...(e.daily_allowance?.enabled ? { daily_allowance_capable: true } : {}),
+            ...(!v.instrumental && v.songLanguage && v.songLanguage !== 'auto' ? { song_language: v.songLanguage } : {}) };
     }
     return { mode: 'custom', ...(typeof draft !== 'number' && draft.provider_contract && draft.id ? {
         provider_contract: draft.provider_contract, draft_id: draft.id,

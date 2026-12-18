@@ -69,7 +69,7 @@ test('saved title and lyrics are checked together before a custom quote', async 
     const body = { mode: 'custom', draft_revision: 1, instrumental: false, rights_confirmed: true, duration_seconds: 10 };
     const response = await routes[0].POST(request(body));
     assert.equal(response.status, 400);
-    assert.deepEqual(await response.json(), { error: 'prompt_not_allowed', policy_version: 'music-prompt-v2' });
+    assert.deepEqual(await response.json(), { error: 'prompt_not_allowed', policy_version: 'music-prompt-v3' });
     assert.deepEqual(calls.map(c => c.name), ['music_get_custom_draft']);
   } finally {
     delete draft.title;

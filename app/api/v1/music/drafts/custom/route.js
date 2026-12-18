@@ -1,5 +1,6 @@
 import { rpc, envConfig } from '../../../../../../packages/db/supabase-client.js';
 import { readFreshMusicCatalog } from '../../../../../../lib/publicCatalog.js';
+import { stripSongLanguageDirective } from '../../../../../../lib/musicSongLanguages.js';
 import {
     MUSIC_CRUN_CONTRACT, MUSIC_CRUN_JSON_MAX_BYTES, musicRpcStatus,
     musicSchemaEnabled, parseMusicCustomDraft, publicMusicError,
@@ -34,7 +35,11 @@ export async function GET(request) {
             p_auth_id: current.authId, p_provider_contract: providerContract,
         }, current.cfg);
         if (!result?.ok) return reply({ error: publicMusicError(result?.code) }, musicRpcStatus(result?.code));
-        return reply({ provider_contract: result.provider_contract, draft: result.draft });
+        return reply({
+            provider_contract: result.provider_contract,
+            draft: result.draft,
+            song_language: stripSongLanguageDirective(result.draft?.styles || '').code,
+        });
     } catch (error) {
         console.error('[music/custom-draft] read failed:', error?.message);
         return reply({ error: 'temporarily_unavailable' }, 502);
@@ -78,7 +83,10 @@ export async function PUT(request) {
                 ...(result?.code === 'REVISION_CONFLICT' ? { draft: result.draft } : {}),
             }, musicRpcStatus(result?.code));
         }
-        return reply({ draft: result.draft });
+        return reply({
+            draft: result.draft,
+            song_language: stripSongLanguageDirective(result.draft?.styles || '').code,
+        });
     } catch (error) {
         console.error('[music/custom-draft] save failed:', error?.message);
         return reply({ error: 'temporarily_unavailable' }, 502);

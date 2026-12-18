@@ -43,6 +43,7 @@ export interface ApiClientOptions {
     readonly onSessionLost: (generation?: number) => void;
     // Used for streamed responses; React Native's own fetch cannot stream a body.
     readonly streamFetch?: typeof fetch;
+    readonly onPaymentRequired?: (path: string, method: string) => void;
     // Runs before a call leaves the phone; throws to stop it (the AI-sharing consent, ADR-0128).
     readonly beforeSend?: (path: string, method: string) => Promise<void>;
 }
@@ -111,6 +112,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
                 lost();
                 throw new ApiError(401, 'not_authenticated');
             }
+        }
+        if (res.status === 402 && options.onPaymentRequired) {
+            check();
+            options.onPaymentRequired(path, init.method ?? 'GET');
         }
         return res;
     }

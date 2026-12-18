@@ -4,6 +4,7 @@ import { captureEvent } from '../lib/analytics/events';
 import type { OneQuestionGoal } from '../lib/firstProfile';
 import { browsePreAuthOnboarding, completePreAuthOnboarding, readPreAuthOnboarding, savePreAuthAnswers, skipPreAuthOnboarding, type PreAuthAnswers } from '../lib/preAuthOnboarding';
 import { markWelcomeSeen } from '../lib/markWelcomeSeen';
+import { OnboardingOffer } from './OnboardingOffer';
 import { FirstRunQuestion } from './FirstRunQuestion';
 
 
@@ -39,14 +40,21 @@ export function PreAuthOneQuestion() {
         return () => { alive = false; };
     }, []);
 
-    async function finish(done: PreAuthAnswers) {
+    const [offer, setOffer] = useState<PreAuthAnswers | null>(null);
+    function finish(done: PreAuthAnswers) {
+        if (done.goal === 'skipped') return proceed(done);
+        setOffer(done);
+    }
+
+    async function proceed(done: PreAuthAnswers, review = false) {
+        setOffer(null);
         if (leaving.current) return;
         leaving.current = true; setBusy(true);
         const goal = done.goal;
-        const needsAccount = goal === 'edit' || goal === 'publish';
+        const needsAccount = review || goal === 'edit' || goal === 'publish';
         await completePreAuthOnboarding(done, needsAccount ? 'sign-in' : 'preview');
         if (!needsAccount) captureEvent('guest_browse_started', { source: 'result' });
-        if (goal === 'image' || goal === 'video' || goal === 'audio') navigation.current.replace({ pathname: '/try-create', params: { kind: goal === 'audio' ? 'song' : goal } });
+        if (!review && (goal === 'image' || goal === 'video' || goal === 'audio')) navigation.current.replace({ pathname: '/try-create', params: { kind: goal === 'audio' ? 'song' : goal } });
         else if (needsAccount) navigation.current.replace({ pathname: '/sign-in', params: { from: 'onboarding' } });
         else {
             await markWelcomeSeen();
@@ -82,5 +90,6 @@ export function PreAuthOneQuestion() {
         leaving.current = false; setBusy(false);
     }
 
+    if (offer) return <OnboardingOffer close={() => void proceed(offer)} signIn={() => void proceed(offer, true)} />;
     return <FirstRunQuestion loading={loading} busy={busy} progress={{ step: 1, total: TOTAL }} onAnswer={goal => { void answer('goal', goal); }} onBrowse={() => { void browse(); }} onExisting={() => { void existing(); }} />;
 }

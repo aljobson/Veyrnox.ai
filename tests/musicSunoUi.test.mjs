@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { stripSongLanguageDirective } from '../lib/musicSongLanguages.js';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import { translator, tOr } from '../lib/i18n/translate.mjs';
@@ -144,6 +145,7 @@ test('draft hook refreshes stale identity unchanged and copies previous text onl
     react: harness.hooks,
     '../../_lib/gateway': { gatewayFetch: async () => responses.shift() },
     './musicSunoForm': { preserveSunoDraftText },
+    '../../../../lib/musicSongLanguages.js': { stripSongLanguageDirective },
   });
   const render = () => harness.render(() => useMusicCustomDraft({ active: true, defaultModelId: 'ace-step-1.5' }), true);
   let custom = render();
@@ -264,8 +266,8 @@ test('Custom song has no block reason when its model is available', () => {
 test('Create music shows the Custom block reason that Chat shows', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/SunoCustomDraftFields.jsx', import.meta.url), 'utf8');
   assert.match(source, /const blockReason = sunoCustomBlockReason\(model\);/);
-  assert.match(source, /const ready = !blockReason && sunoCustomReady/);
-  assert.match(source, /if \(sunoCustomBlockReason\(model\) \|\| !sunoCustomReady/);
+  assert.match(source, /const ready = !blockReason && (?:!styleTooLongForLanguage && )?sunoCustomReady/);
+  assert.match(source, /if \(sunoCustomBlockReason\(model\) \|\| (?:styleTooLongForLanguage \|\| )?!sunoCustomReady/);
   assert.doesNotMatch(source, /hint\.plan_required/);
 });
 
@@ -460,8 +462,8 @@ test('Chat switches only the Crun audio contract to Music pair submission', asyn
 test('draft saves and pair confirmation carry contract identity and refresh stale state', async () => {
   const draft = await readFile(new URL('../app/veyrnox/_components/music/useMusicCustomDraft.js', import.meta.url), 'utf8');
   const state = await readFile(new URL('../app/veyrnox/_components/music/useMusicServerState.js', import.meta.url), 'utf8');
-  assert.match(draft, /provider_contract: draft\.provider_contract/);
-  assert.match(draft, /draft_id: draft\.id/);
+  assert.match(draft, /provider_contract: (?:draft|current)\.provider_contract/);
+  assert.match(draft, /draft_id: (?:draft|current)\.id/);
   assert.match(draft, /contract_stale/);
   assert.match(draft, /draft_stale/);
   assert.match(draft, /setPreviousText/);
@@ -584,7 +586,7 @@ test('Custom Review price names the one thing still missing, in the order the fo
 test('the Create button describes the missing input and keeps rights visible', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
   const custom = readFileSync(new URL('../app/veyrnox/_components/music/SunoCustomDraftFields.jsx', import.meta.url), 'utf8');
-  assert.match(custom, /const missing = blockReason \|\| sunoCustomMissing\(\{ model, draft: custom\.draft, controls \}\);/);
+  assert.match(custom, /const missing = blockReason \|\| (?:\(styleTooLongForLanguage \? 'song_language_too_long' : )?sunoCustomMissing\(\{ model, draft: custom\.draft, controls \}\)\)?;/);
   const action = readFileSync(new URL('../app/veyrnox/_components/music/MusicCreateAction.jsx', import.meta.url), 'utf8');
   const button = readFileSync(new URL('../app/veyrnox/_components/create/PricedCreateButton.jsx', import.meta.url), 'utf8');
   assert.match(custom, /statusId="suno-custom-missing"/);
@@ -605,6 +607,7 @@ test('a restored draft says so and can be cleared to a fresh song', async t => {
   const { useMusicCustomDraft } = load('app/veyrnox/_components/music/useMusicCustomDraft.js', {
     react: harness.hooks,
     '../../_lib/gateway': { gatewayFetch: async () => restored },
+    '../../../../lib/musicSongLanguages.js': { stripSongLanguageDirective },
   });
   const render = () => harness.render(() => useMusicCustomDraft({ active: true, defaultModelId: 'ace-step-1.5' }), true);
   let custom = render();
@@ -628,6 +631,7 @@ test('an empty server draft is a fresh song, not a restored one', async t => {
   const { useMusicCustomDraft } = load('app/veyrnox/_components/music/useMusicCustomDraft.js', {
     react: harness.hooks,
     '../../_lib/gateway': { gatewayFetch: async () => ({ draft: { id: 'd1', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', lyrics: '', styles: ' ', title: '', revision: 2 } }) },
+    '../../../../lib/musicSongLanguages.js': { stripSongLanguageDirective },
   });
   const render = () => harness.render(() => useMusicCustomDraft({ active: true, defaultModelId: 'ace-step-1.5' }), true);
   render();

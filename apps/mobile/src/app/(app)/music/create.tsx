@@ -1,6 +1,5 @@
 import { shortfall } from '../../../lib/lowBalance';
-import { hardPaywallEnabled } from '../../../lib/hardPaywall';
-import { requestOffer } from '../../../lib/paywallPrompt';
+import { needsPlanForQuote, requestOffer } from '../../../lib/paywallPrompt';
 import { keepSongIdea, readSongIdea } from '../../../lib/music/songIdea';
 import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
@@ -29,7 +28,7 @@ import { getCacheUser } from '../../../lib/appCache';
 import { canMergeSmartDirectionText, mergeSmartDirectionText, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
-import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, sunoDescribeControls } from '../../../lib/music/createForm';
+import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, songLanguageOverhead, sunoDescribeControls } from '../../../lib/music/createForm';
 import { formatLocale, plural, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
@@ -46,7 +45,7 @@ const messageKey = (code: string) => code === 'rights' ? 'rights_required' : KNO
 const HINTS = { style_required: 'app.music.suno.hint.style_required', lyrics_required: 'app.music.suno.hint.lyrics_required', rights: 'app.music.suno.hint.rights_required' } as const;
 const HINT_ORDER = ['style_required', 'lyrics_required', 'rights'] as const;
 const PRICE_PAUSE_MS = 700;
-type Sheet = 'model' | 'version' | 'duration' | 'style' | 'review';
+type Sheet = 'model' | 'version' | 'duration' | 'style' | 'language' | 'review';
 export default function MusicCreate() {
     const { api, flow, state, pending, queue } = useMusicCreate(), s = useThemedStyles(sheets);
     const { generation: sessionGeneration = 0 } = useAuth();
@@ -153,8 +152,11 @@ export default function MusicCreate() {
     // Each side keeps its own words and Smart direction choices: the choices are part of the text, as on the website.
     const simple = input.mode === 'simple', styled = simple ? input.prompt : input.styles;
     const split = splitMusicStyleDirection(styled), direction: MusicSmartDirection = split.direction;
-    const promptMax = suno && model ? modelCounterLimit(model, 'prompt') ?? Infinity : 500;
-    const setWords = (text: string) => edit({ prompt: replaceMusicStyleText(input.prompt, text, promptMax) });
+    const langOverhead = songLanguageOverhead(e, input.songLanguage, input.instrumental);
+    const basePromptMax = suno && model ? modelCounterLimit(model, 'prompt') ?? Infinity : 500;
+    const promptMax = Number.isFinite(basePromptMax) ? Math.max(0, basePromptMax - langOverhead) : basePromptMax;
+    const editPromptMax = Number.isFinite(basePromptMax) ? Math.min(basePromptMax, Math.max(promptMax, Array.from(input.prompt).length)) : basePromptMax;
+    const setWords = (text: string) => edit({ prompt: replaceMusicStyleText(input.prompt, text, editPromptMax) });
     const voiceLocked = model?.controls.instrumental === 'required';
     const updateDirection = (choice: MusicSmartDirection, instrumentalOverride?: boolean) => {
         const next = voiceLocked ? { ...choice, voice: 'Instrumental' } : choice;
@@ -178,10 +180,15 @@ export default function MusicCreate() {
     const engines = e?.models.filter(m => m.generation_modes.includes(input.mode)) ?? [];
     const versions = !simple && suno ? model?.controls.suno_model ?? [] : [];
     const versionName = (id: MusicSunoModel) => model?.controls.suno_model_labels?.[id] ?? id;
+    const songLanguages = e?.song_languages ?? [];
+    const selectedLanguage = !input.instrumental && input.songLanguage && input.songLanguage !== 'auto'
+        ? songLanguages.find(item => item.code === input.songLanguage)?.label ?? t('music.create.songLanguageAuto')
+        : t('music.create.songLanguageAuto');
     const chips = <OptionChipRow>
         {engines.length > 1 ? <OptionChip icon="cube" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} /> : null}
         <ToggleChip icon={input.instrumental ? 'musicNote' : 'microphone'} setting={t('music.create.instrumental')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')}
             on={input.instrumental} disabled={!model?.controls.instrumental || voiceLocked} onChange={on => updateDirection({ ...direction, voice: on ? 'Instrumental' : '' }, on)} />
+        {!input.instrumental && songLanguages.length > 0 ? <OptionChip icon="globe" setting={t('music.create.songLanguage')} value={selectedLanguage} onPress={() => setSheet('language')} /> : null}
         {simple && suno && !describe.duration ? <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={t('music.create.suno.gender.auto')} disabled onPress={() => undefined} />
             : <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={`${input.duration}s`} spoken={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
         {versions.length > 1 ? <OptionChip icon="sparkle" setting={t('music.create.suno.model')} value={versionName(input.sunoModel)} onPress={() => setSheet('version')} /> : null}
@@ -231,7 +238,7 @@ export default function MusicCreate() {
         try {
             if (simple && !await keepSongIdea(owner, input.prompt, model.id)) { setDirectionError(t('tryCreate.saveFailed')); return; }
             if (flow.isDisposed() || owner !== getCacheUser() || flow.snapshot().input !== input) return;
-            requestOffer('song', { hard: hardPaywallEnabled(),
+            requestOffer('song', {
                 musicLocked: locked, price: pending?.quote.total_credits ?? model.total_credits, balance: pending?.quote.balance ?? e.balance });
         } finally { lock.current = false; }
     }
@@ -257,6 +264,7 @@ export default function MusicCreate() {
             directionError ? { text: directionError, danger: true } : null,
             lyricNotice ? { text: lyricNotice } : null,
             lyricReview ? { text: t('music.lyricAssistant.reviewTitle'), action: <Button variant="tertiary" label={t('music.lyricAssistant.reviewInMusic')} onPress={() => setSheet('review')} /> } : null,
+            reasons.includes('over_length') ? { text: t('music.create.over_length'), danger: true } : null,
             missing ? { text: t(HINTS[missing]) } : null,
             !simple && state.draft && state.saveStatus === 'saving' ? { text: t('music.draft.saving') } : null,
             allowanceText ? { text: allowanceText } : null,
@@ -267,7 +275,7 @@ export default function MusicCreate() {
             disabled: !canReview || !error, onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
         {pending && !showReview && !locked ? <CreateAction refund={false} action={{ label: ambiguous ? t('music.create.check') : pending.quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: pending.quote.total_credits }),
             disabled: state.busy || blockers.some(reason => reason !== 'not_affordable'), onPress: () => {
-                if (short && !ambiguous) { void openOffer(); return; }
+                if ((short || needsPlanForQuote(pending.quote.balance, pending.quote.total_credits)) && !ambiguous) { void openOffer(); return; }
                 if (lock.current || (!ambiguous && seenQuote.current !== pending.quote.quote_id)) return;
                 lock.current = true;
                 void flow.confirm().finally(() => { lock.current = false; });
@@ -307,8 +315,8 @@ export default function MusicCreate() {
                         <MusicModeSwitch mode={input.mode} onChange={mode => edit({ mode })} />
                         {simple ? <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={split.text}
                             enhanceLabel={t('app.music.suno.surprise')} enhanceIcon="magicWand" onEnhance={() => setWords(nextMusicPrompt(split.text))}
-                            counter={t('music.create.counter', { count: input.prompt.length, max: suno && model ? modelCounterLimit(model, 'prompt') ?? 500 : 500 })}
-                            maxLength={Number.isFinite(promptMax) ? promptMax : undefined} onChangeText={setWords} />
+                            counter={t('music.create.counter', { count: Array.from(input.prompt).length + (input.prompt.trim() ? langOverhead : 0), max: Number.isFinite(basePromptMax) ? basePromptMax : 500 })}
+                            maxLength={Number.isFinite(editPromptMax) ? editPromptMax : undefined} onChangeText={setWords} />
                             : <>
                                 {restoredNotice}
                                 <MusicLyricsPanel value={input.lyrics} max={lyricsMax} onChange={lyrics => edit({ lyrics })} tools={lyricTools} saved={saved} />
@@ -340,6 +348,15 @@ export default function MusicCreate() {
                         </OptionSheet>
                         <OptionSheet title={t('music.create.suno.model')} visible={sheet === 'version'} onClose={closeSheet}>
                             <View style={s.chips}>{versions.map(id => <Chip key={id} selected={input.sunoModel === id} label={versionName(id)} onPress={() => edit({ sunoModel: id })} />)}</View>
+                        </OptionSheet>
+                        <OptionSheet title={t('music.create.songLanguage')} visible={sheet === 'language'} onClose={closeSheet}>
+                            <Text variant="footnote" tone="secondary">{t('music.create.songLanguageHint')}</Text>
+                            <View style={s.chips}>
+                                <Chip selected={!input.songLanguage || input.songLanguage === 'auto'} label={t('music.create.songLanguageAuto')}
+                                    onPress={() => { edit({ songLanguage: 'auto' }); closeSheet(); }} />
+                                {songLanguages.map(lang => <Chip key={lang.code} selected={input.songLanguage === lang.code} label={lang.label}
+                                    onPress={() => { edit({ songLanguage: lang.code }); closeSheet(); }} />)}
+                            </View>
                         </OptionSheet>
                         <OptionSheet title={t('music.create.suno.duration')} visible={sheet === 'duration'} onClose={closeSheet}>
                             {suno && model?.controls.duration_seconds ? <MusicSunoDuration value={input.duration} bounds={model.controls.duration_seconds}

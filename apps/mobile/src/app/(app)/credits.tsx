@@ -125,8 +125,7 @@ export default function Credits() {
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
-    // The shared paid-only rule: a pack or plan is shown only as an immediate, full-price charge, and a plan only with
-    // the server's own no-trial grant for that billing period.
+    // Packs require an immediate full charge. Plans require verified store terms and the server grant.
     const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
         && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
     const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
@@ -143,7 +142,7 @@ export default function Credits() {
         ?? plans.find(plan => plan.interval === cadence)
         ?? null;
     // The plan button names the chosen plan, price and period, the same words the gate's button uses.
-    const planButtonLabel = chosenPlan
+    const planButtonLabel = chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosenPlan
         ? t(chosenPlan.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosenPlan.generationPlan), price: chosenPlan.priceString })
         : t('credits.subscriptions.continue');
     const catalogCredits = new Map(catalog.map((plan) => [plan.id, plan.credits]));
@@ -252,7 +251,7 @@ export default function Credits() {
                     </View>
                 ) : null}
                 {billing.generationActive || storeBusy ? null : plans.length === 0 && catalogStatus !== 'ready' && planPackages.length > 0 ? (
-                    // Paid plans need the server catalog's grant and its "no trial"; while it loads or fails, say so.
+                    // Paid plans need the server catalog's grant and valid terms; while it loads or fails, say so.
                     <View style={styles.list}><PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} /></View>
                 ) : plans.length === 0 ? (
                     <PurchaseState kind="unavailable" text={t('credits.subscriptions.unavailable')} />

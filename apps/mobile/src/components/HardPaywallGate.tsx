@@ -1,3 +1,4 @@
+import { GenerationAccessContext } from '../billing/GenerationAccessContext';
 import { offerDismissed, offerNavigated } from '../lib/offerDismissal';
 import { takeOfferOrigin } from '../lib/offerFocus';
 import { GoalImageExample } from './GoalImageExample';
@@ -13,9 +14,9 @@ import { useStorePurchase } from '../billing/useStorePurchase';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { renewalTerms } from '../lib/billing';
 import { acceptOffer } from '../billing/acceptedOffer';
-import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, subscriptionDays, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
+import { hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
 import { readFirstGoal } from '../lib/firstGoalStore';
@@ -36,14 +37,8 @@ import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { captureEvent } from '../lib/analytics/events';
 
-const ENABLED = hardPaywallEnabled();
-// ADR-0108 amendment 2: with the flag on, a signed-in person with no paid plan lands in the app and is shown this paywall,
-// which they can close. The API guard waits for confirmed credits or paid access. Trying
-// one brings the paywall back.
-// "Let them spend": an account holding credits is not locked. The balance comes from the account read, is judged when the
-// gate opens, on a screen change, on Retry and on an account change, and never when a spend moves it, so the paywall does
-// not open over a result. A failed read is 'unknown' (retry), never a lock.
-function useGateBalance(pathname: string | null, enabled: boolean) {
+// Always guard paid submissions. Browsing and saved-model navigation never open an offer.
+function useGateBalance(pathname: string | null) {
     const { api, status, generation } = useAuth();
     const [balance, setBalance] = useState<number | null | undefined>(undefined);
     const [account, setAccount] = useState(getCacheUser());
@@ -58,7 +53,7 @@ function useGateBalance(pathname: string | null, enabled: boolean) {
     }, [api]);
     // A sign-in, sign-out or account switch bumps the session generation: drop the old answer and read again.
     useLayoutEffect(() => { read.current++; spent.current = false; setBalance(undefined); }, [generation]);
-    useEffect(() => subscribeCacheUser(() => { setHardPaywallLocked(ENABLED); read.current++; spent.current = false; setBalance(undefined); setAccount(getCacheUser()); }), []);
+    useEffect(() => subscribeCacheUser(() => { setHardPaywallLocked(true); read.current++; spent.current = false; setBalance(undefined); setAccount(getCacheUser()); }), []);
     // A spend marks that the next screen change is the result flow and drops any read that began before it; it never
     // re-judges the balance by itself. Credit that arrives (a pack, a restore, credits added elsewhere) is not a spend: the
     // balance is read again, because a cached zero would otherwise keep the paywall up.
@@ -66,19 +61,26 @@ function useGateBalance(pathname: string | null, enabled: boolean) {
     known.current = balance;
     const spend = useCallback(() => { if (known.current !== undefined) read.current++; spent.current = true; }, []);
     useEffect(() => subscribeSpend(spend), [spend]);
-    useEffect(() => subscribeBalance((_user, next) => {
+    useEffect(() => subscribeBalance((user, next) => {
+        if (getCacheUser() && user !== getCacheUser()) return;
         const before = known.current;
-        if (hasSpendableBalance(before)) { if (next <= (before as number)) spend(); return; }
+        if (hasSpendableBalance(before)) {
+            if (next <= (before as number)) {
+                spend();
+                setBalance(next);
+            }
+            return;
+        }
         if (next > 0) refresh();
     }), [refresh, spend]);
     // Coming back to the app re-reads while the paywall is up, so credit added elsewhere clears it.
     useEffect(() => {
-        const sub = AppState.addEventListener('change', next => { if (next === 'active' && enabled && !hasSpendableBalance(known.current)) refresh(); });
+        const sub = AppState.addEventListener('change', next => { if (next === 'active' && !hasSpendableBalance(known.current)) refresh(); });
         return () => sub.remove();
-    }, [enabled, refresh]);
+    }, [refresh]);
     const seen = useRef(pathname);
     useEffect(() => {
-        if (!enabled || status !== 'signedIn') return;
+        if (status !== 'signedIn') return;
         if (seen.current !== pathname) {
             seen.current = pathname;
             const step = onNavigation(spent.current);
@@ -86,54 +88,45 @@ function useGateBalance(pathname: string | null, enabled: boolean) {
             if (!step.judge) return;
         }
         refresh();
-    }, [enabled, status, pathname, account, generation, refresh]);
-    return { balance: enabled ? balance : undefined, retry: () => { setBalance(undefined); refresh(); } };
+    }, [status, pathname, account, generation, refresh]);
+    return { balance, retry: () => { setBalance(undefined); refresh(); } };
 }
 
 export function HardPaywallGate({ children }: { children: ReactNode }) {
     const billing = useBilling();
+    const generationAccess = billing.generationActive ?? billing.paidAccess;
     const pathname = usePathname();
     useEffect(() => {
-        setOfferAccess(billing.paidAccess);
+        setOfferAccess(generationAccess);
         return () => setOfferAccess(false);
-    }, [billing.paidAccess]);
+    }, [generationAccess]);
     const [dismissed, setDismissed] = useState(true);
     const [requested, setRequested] = useState<CopyKind | null | undefined>(undefined);
-    const [musicPlan, setMusicPlan] = useState(false);
+    const [explicitPlan, setExplicitPlan] = useState(false);
     const { generation } = useAuth();
     useEffect(() => {
         setDismissed(true);
-        setMusicPlan(false); setRequested(null);
-        if (!ENABLED) return;
+        setExplicitPlan(false); setRequested(null);
         return listenForOffer('plan', kind => {
             setRequested(kind === 'song' ? 'audio' : copyKindForGoal(kind === 'studio' ? null : kind));
-            setMusicPlan(kind === 'song');
+            setExplicitPlan(true);
             setDismissed(false);
         });
     }, [generation]);
-    const { balance, retry } = useGateBalance(pathname, ENABLED);
-    const state = hardPaywallState({ enabled: ENABLED, paidAccess: billing.paidAccess, accessResolved: billing.accessResolved, billingStatus: billing.status, balance });
+    const { balance, retry } = useGateBalance(pathname);
+    const state = hardPaywallState({ enabled: true, paidAccess: generationAccess, accessResolved: billing.generationAccessResolved ?? billing.accessResolved, billingStatus: billing.status, balance });
     useLayoutEffect(() => {
         setHardPaywallLocked(state !== 'open');
-        return () => setHardPaywallLocked(ENABLED);
-    }, [state, generation, billing.paidAccess, balance]);
-    useEffect(() => onLockedAttempt(() => { setRequested(null); setMusicPlan(false); setDismissed(false); }), []);
+        return () => setHardPaywallLocked(true);
+    }, [state, generation, generationAccess, balance]);
+    useEffect(() => onLockedAttempt(() => { setRequested(null); setExplicitPlan(false); setDismissed(false); }), []);
     useEffect(() => {
-        if (state === 'open' && (!musicPlan || billing.paidAccess)) setDismissed(true);
-    }, [state, musicPlan, billing.paidAccess]);
-    const prompted = useRef<string | null>(null);
-    useEffect(() => {
-        const owner = getCacheUser();
-        if (!ENABLED || !owner || state !== 'locked' || !pathname || !firstRunEnabled()) return;
-        const model = signupKeptModel(owner);
-        if (!model || prompted.current === owner) return;
-        if (model === 'ace-step-1.5' ? pathname !== '/music/create' : pathname !== '/create/' + model) return;
-        prompted.current = owner;
-        setRequested(undefined);
-        setMusicPlan(false);
-        setDismissed(false);
-    }, [generation, pathname, state]);
-    const show = ((musicPlan && !billing.paidAccess) || state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
+        if (state === 'open') {
+            setDismissed(true);
+            setExplicitPlan(false);
+        }
+    }, [state, generationAccess]);
+    const show = ((explicitPlan && !generationAccess) || state !== 'open') && !dismissed && !isHardPaywallExempt(pathname);
     useEffect(() => { if (show) captureEvent('paywall_viewed', { mode: 'hard' }); }, [show]);
     const origin = useRef<(() => void) | undefined>(undefined);
     // Only a verified entitlement opening the gate can replace the invoking
@@ -150,18 +143,18 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     useLayoutEffect(() => {
         if (show) origin.current = takeOfferOrigin();
         if (!show && wasVisible.current) {
-            success.current = billing.paidAccess && !dismissed;
+            success.current = generationAccess && !dismissed;
             if (Platform.OS !== 'ios') restore();
         }
         wasVisible.current = show;
-    }, [show, billing.paidAccess, dismissed, restore]);
+    }, [show, generationAccess, dismissed, restore]);
     useLayoutEffect(() => {
         setConfirmed(false);
         success.current = false;
     }, [generation, pathname]);
     useLayoutEffect(() => {
-        if (show || !billing.paidAccess) setConfirmed(false);
-    }, [show, billing.paidAccess]);
+        if (show || !generationAccess) setConfirmed(false);
+    }, [show, generationAccess]);
     const navigating = useRef(false);
     function leaveForLink() {
         navigating.current = true;
@@ -172,14 +165,14 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     const [presented, setPresented] = useState(false);
     useLayoutEffect(() => { if (!show) setPresented(false); }, [show]);
     return <>
-        {confirmed && billing.paidAccess && !show ? <PlanConfirmation /> : null}
-        {children}
+        {confirmed && generationAccess && !show ? <PlanConfirmation /> : null}
+        <GenerationAccessContext.Provider value={billing}>{children}</GenerationAccessContext.Provider>
         <Modal visible={show} onDismiss={() => {
             if (navigating.current) return;
             restore();
             offerDismissed();
         }} onShow={() => { navigating.current = false; setPresented(true); }} animationType="slide" onRequestClose={() => setDismissed(true)}>
-            {show ? <LockedScreen onNavigate={leaveForLink} presented={presented} requested={requested} checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /> : null}
+            {show ? <LockedScreen onNavigate={leaveForLink} presented={presented} requested={requested} checking={state === 'checking'} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /> : null}
         </Modal>
     </>;
 }
@@ -223,23 +216,19 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     }, [requested, unknown]);
     useEffect(() => { if (!unknown) void billing.refreshSales(); }, [billing.refreshSales, unknown]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    // Paid-only: a plan with any introductory offer (free or paid, well-formed or not) or without a single server grant
-    // is withheld, so no calendar trial is ever misstated and no card shows credits the server did not confirm.
-    const { plans: rawPlans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
-    // Zero-trial posture (0659), kept literal so the web/mobile gate test can see it: no card with trial days survives.
-    const plans = useMemo(() => rawPlans.filter(plan => (plan.trialDays ?? 0) <= 0), [rawPlans]);
+    const { plans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
     const offer = useOfferSelection(plans);
     const { chosen, changed } = offer;
     const ready = billing.status === 'ready' && catalogStatus === 'ready';
     const noPlans = !checking && ready && plans.length === 0;
-    const showPlans = !unknown && plans.length > 0;
+    const showPlans = !checking && !unknown && plans.length > 0;
     const canBuy = billing.status === 'ready' && billing.canPurchase && billing.generationPurchaseReady && !!chosen && !changed && !purchase.busy;
     const notice = !showPlans ? null : !billing.canPurchase ? t('credits.notOpen') : changed ? t('paywallOffer.offerChanged') : !chosen ? t('paywallOffer.choose') : null;
     const statusKey = billing.status === 'unavailable' ? 'paywallOffer.storeUnavailable' : offerStatus(purchase.operation);
     function buy() {
         const pkg = packages.find(item => item.identifier === chosen?.id);
-        // Final handoff: the package must still be exactly the offer the person reviewed, and still a full-price charge.
-        if (!canBuy || !pkg || !chosen || paidOnlyTerms(pkg.product) !== 'ok') return;
+        // Final handoff: the package must still be exactly the offer the person reviewed, including eligibility and renewal price.
+        if (!canBuy || !pkg || !chosen || subscriptionDays(pkg.product) === null) return;
         if (offerFingerprint(pkg.product, chosen.grant) !== offer.fingerprint) return;
         // The reviewed offer travels with the purchase and is checked again against a fresh catalog at the handoff.
         const accepted = acceptOffer(pkg, 'generation', chosen.grant);
@@ -270,7 +259,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
         <ScrollView nativeID="offer-body" style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: 8, gap: dimensions.height < 740 ? 8 : 12 }]}>
             <View style={styles.header}>
                 <View accessible ref={title} accessibilityRole="header"><Text maxFontSizeMultiplier={0} variant="title2" accessibilityRole="header" style={styles.fg}>{t(kind ? PAYWALL_TITLE_KEYS[kind] : 'credits.hardPaywall.title')}</Text></View>
-                <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{t('credits.hardPaywall.paidBody')}</Text>
+                <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{chosen?.trialDays === 3 ? t('credits.trial.line') : t('credits.hardPaywall.paidBody')}</Text>
                 {!unknown && note.kind !== 'none' ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary} testID="hard-paywall-first-run-note">
                     {note.kind === 'savedPrice'
                         ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits })

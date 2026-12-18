@@ -1,6 +1,5 @@
 import { shortfall } from '../../../lib/lowBalance';
-import { requestOffer } from '../../../lib/paywallPrompt';
-import { hardPaywallEnabled } from '../../../lib/hardPaywall';
+import { needsPlanForQuote, requestOffer } from '../../../lib/paywallPrompt';
 import { ds } from '../../../theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
@@ -129,17 +128,18 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         const timer = setTimeout(() => void latestQuote.current(), 1200);
         return () => clearTimeout(timer);
     }, [body, complete, quoting, quoteError, quote, press.held, press.busy, boughtAs]);
+    const offerForVideo = async () => {
+        if (!quote || !now) return;
+        const version = asked.current;
+        const kept = await videoDraftOnPhone(account, now);
+        if (version !== asked.current) return;
+        if (!kept) { press.refuse({ code: 'storage_blocked' }); return; }
+        requestOffer('video', { price: quote.total_credits, balance: quote.balance });
+    };
     const action = videoReceiptAction({ quote, quoting, quoteError, press, canQuote: complete,
         boughtAs,
-        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('music.video.receipt.create'), quoteLabel: quoteError ? t('recovery.retry') : complete && !press.held ? t('editorAi.quoting') : t('chat.make.button') }, {
-        open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: async () => {
-            if (!quote || !now) return;
-            const version = asked.current;
-            const kept = await videoDraftOnPhone(account, now);
-            if (version !== asked.current) return;
-            if (!kept) { press.refuse({ code: 'storage_blocked' }); return; }
-            requestOffer('video', { hard: hardPaywallEnabled(), price: quote.total_credits, balance: quote.balance });
-        },
+        onQuote: () => void askQuote(), onPress: () => quote && needsPlanForQuote(quote.balance, quote.total_credits) && !press.held ? void offerForVideo() : void make(), pressLabel: t('music.video.receipt.create'), quoteLabel: quoteError ? t('recovery.retry') : complete && !press.held ? t('editorAi.quoting') : t('chat.make.button') }, {
+        open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: offerForVideo,
     });
     // Nothing can be priced without a song, so the button leads to it. A press that is still open keeps its own button.
     const needsSong = !song && action.kind === 'quote' && !press.held;

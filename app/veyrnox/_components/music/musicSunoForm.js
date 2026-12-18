@@ -1,3 +1,5 @@
+import { buildMusicDirection } from './musicStyleDirection.js';
+
 export function initialSunoInstrumental(model) {
   return Boolean(model?.instrumental_only);
 }
@@ -64,7 +66,7 @@ export function sunoModelFor(model, preferred = 'v6') {
   return list.includes(preferred) ? preferred : list[0];
 }
 
-export function sunoSimpleQuoteRequest({ model, prompt, instrumental }) {
+export function sunoSimpleQuoteRequest({ model, prompt, instrumental, songLanguage = 'auto' }) {
   return {
     mode: 'simple',
     provider_contract: model.provider_contract,
@@ -72,10 +74,11 @@ export function sunoSimpleQuoteRequest({ model, prompt, instrumental }) {
     prompt: String(prompt || '').trim(),
     instrumental: instrumental === true,
     suno_model: sunoModelFor(model),
+    ...(!instrumental && songLanguage && songLanguage !== 'auto' ? { song_language: songLanguage } : {}),
   };
 }
 
-export function sunoCustomQuoteRequest({ model, draft, controls }) {
+export function sunoCustomQuoteRequest({ model, draft, controls, songLanguage = 'auto' }) {
   return {
     mode: 'custom',
     provider_contract: model.provider_contract,
@@ -90,6 +93,7 @@ export function sunoCustomQuoteRequest({ model, draft, controls }) {
     weirdness: Number(controls.weirdness),
     variety: sunoVarietyValue(controls.variety),
     exclude_styles: String(controls.excludeStyles || '').trim(),
+    ...(!controls.instrumental && songLanguage && songLanguage !== 'auto' ? { song_language: songLanguage } : {}),
   };
 }
 
@@ -132,9 +136,41 @@ export function sunoVoiceControls(voice) {
   };
 }
 
+export function sunoLanguageOverhead(languages, code, { style = false } = {}) {
+  if (!code || code === 'auto' || !Array.isArray(languages)) return 0;
+  const entry = languages.find((item) => item?.code === code);
+  const chars = style && Number.isSafeInteger(entry?.style_overhead_chars) && entry.style_overhead_chars > 0
+    ? entry.style_overhead_chars
+    : entry?.overhead_chars;
+  return Number.isSafeInteger(chars) && chars > 0 ? chars : 0;
+}
+
+/** Preserves existing text beyond the language-adjusted cap so editing down never drops the tail. */
+export function sunoEditLimit(baseMax, effectiveMax, currentValue) {
+  if (!Number.isSafeInteger(baseMax)) return effectiveMax;
+  const currentLen = Array.from(String(currentValue || '')).length;
+  const floor = Number.isSafeInteger(effectiveMax) ? effectiveMax : baseMax;
+  return Math.min(baseMax, Math.max(floor, currentLen));
+}
+
+/** Measures the full Describe prompt before truncation so switching language surfaces a visible limit alert instead of slicing silently. */
+export function sunoDescribePromptState({ basePrompt, direction, promptMax, languageOverhead = 0, instrumental = false }) {
+  const overhead = instrumental ? 0 : Math.max(0, Number(languageOverhead) || 0);
+  const effectivePromptMax = Number.isSafeInteger(promptMax) ? Math.max(0, promptMax - overhead) : promptMax;
+  const fullDirectedPrompt = buildMusicDirection(basePrompt, direction);
+  const promptTooLongForLanguage = Boolean(
+    !instrumental && overhead > 0 && Number.isSafeInteger(promptMax)
+    && Array.from(fullDirectedPrompt.trim()).length + overhead > promptMax,
+  );
+  const directedPrompt = promptTooLongForLanguage
+    ? fullDirectedPrompt
+    : buildMusicDirection(basePrompt, direction, effectivePromptMax);
+  return { effectivePromptMax, directedPrompt, promptTooLongForLanguage };
+}
+
 /** Describe vocals stay on the provider's brief path; title/duration require custom instrumental mode. */
-export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds }) {
-  const request = sunoSimpleQuoteRequest({ model, prompt, instrumental });
+export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds, songLanguage = 'auto' }) {
+  const request = sunoSimpleQuoteRequest({ model, prompt, instrumental, songLanguage });
   if (!instrumental) return request;
   if (model.controls?.title && title.trim()) request.title = title.trim();
   if (model.controls?.duration_seconds) {

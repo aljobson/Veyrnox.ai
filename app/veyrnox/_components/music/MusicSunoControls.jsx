@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
-import { appendSunoStyle, capSunoText, sunoDuration, sunoLimit } from './musicSunoForm';
+import { appendSunoStyle, capSunoText, sunoDuration, sunoEditLimit, sunoLimit } from './musicSunoForm';
 
 const STYLE_KEYS = ['cinematic', 'electronic', 'indie', 'jazz', 'pop', 'rock'];
 
-function Counter({ id, value, max }) {
-  const count = Array.from(value).length;
+function Counter({ id, value, max, overhead = 0 }) {
+  const base = Array.from(value).length;
+  const count = base + (base > 0 ? overhead : 0);
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => setAnnouncement(count >= Math.ceil(max * 0.9) ? `${count}/${max}` : ''), 400);
@@ -16,10 +17,12 @@ function Counter({ id, value, max }) {
   return <><span id={id} className="font-vx-mono text-xs font-normal text-vx-fg-faint">{count}/{max}</span><span aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</span></>;
 }
 
-function StylePicker({ label, value, onChange, max, counter, note }) {
+function StylePicker({ label, value, onChange, max, counter, note, overhead = 0 }) {
   const { t } = useI18n();
   const details = useRef(null);
   const [open, setOpen] = useState(false);
+  const inputMax = Number.isSafeInteger(max) ? Math.max(0, max - overhead) : max;
+  const editMax = sunoEditLimit(max, inputMax, value);
   const close = (restoreFocus = false) => {
     if (details.current) details.current.open = false;
     setOpen(false);
@@ -36,9 +39,9 @@ function StylePicker({ label, value, onChange, max, counter, note }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body">
-        <span>{label}</span><Counter id={`${counter}-count`} value={value} max={max} />
+        <span>{label}</span><Counter id={`${counter}-count`} value={value} max={max} overhead={overhead} />
       </div>
-      <textarea value={value} onChange={(event) => onChange(capSunoText(event.target.value, max))} rows={2} aria-label={label}
+      <textarea value={value} onChange={(event) => onChange(capSunoText(event.target.value, editMax))} rows={2} aria-label={label}
         aria-describedby={`${counter}-count${note ? ` ${counter}-note` : ''}`}
         className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -47,7 +50,7 @@ function StylePicker({ label, value, onChange, max, counter, note }) {
           <div className="absolute start-0 z-20 mt-2 flex w-64 flex-wrap gap-2 rounded-2xl border border-vx-border bg-vx-panel p-3">
             {STYLE_KEYS.map((key) => {
               const style = t(`app.music.suno.style.${key}`);
-              return <button key={key} type="button" onClick={() => { onChange(appendSunoStyle(value, style, max)); close(true); }} className="min-h-11 rounded-full border border-vx-border px-3 text-xs font-bold hover:border-vx-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent">{style}</button>;
+              return <button key={key} type="button" onClick={() => { onChange(appendSunoStyle(value, style, inputMax)); close(true); }} className="min-h-11 rounded-full border border-vx-border px-3 text-xs font-bold hover:border-vx-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent">{style}</button>;
             })}
           </div>
         </details>
@@ -73,7 +76,7 @@ function Slider({ id, label, value, onChange, bounds }) {
   );
 }
 
-export function MusicSunoControls({ model, draft, updateDraft, controls, updateControl, compact = false, showTextFields = true, showRights = true, showVocalGender = true, lyricsFooter = null, showLyrics = true, showModel = true, showDuration = true, directionFields = null }) {
+export function MusicSunoControls({ model, draft, updateDraft, controls, updateControl, compact = false, showTextFields = true, showRights = true, showVocalGender = true, lyricsFooter = null, showLyrics = true, showModel = true, showDuration = true, directionFields = null, styleOverhead = 0 }) {
   const { t } = useI18n();
   const titleMax = sunoLimit(model, 'title');
   const lyricsMax = sunoLimit(model, 'lyrics');
@@ -101,7 +104,7 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
       </> : null}
 
       {/* In the chat composer the Style text lives in the composer's own box (same draft.styles): showing it twice confused editing. */}
-      {showTextFields ? <StylePicker label={t('app.music.suno.style')} value={draft.styles} onChange={(value) => updateDraft('styles', value)} max={stylesMax} counter="suno-style" /> : null}
+      {showTextFields ? <StylePicker label={t('app.music.suno.style')} value={draft.styles} onChange={(value) => updateDraft('styles', value)} max={stylesMax} overhead={styleOverhead} counter="suno-style" /> : null}
       <StylePicker label={t('app.music.suno.exclude')} value={controls.excludeStyles} onChange={(value) => updateControl('excludeStyles', value)} max={excludeMax} counter="suno-exclude"
         note={t('app.music.suno.excludeNote', { count: excludeApplied })} />
 
