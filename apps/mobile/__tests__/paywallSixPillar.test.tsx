@@ -1,3 +1,5 @@
+import { purchaseOutcomeText } from '../src/components/credits/PurchaseOutcomeState';
+import { verifiedProduct } from '../src/billing/paidOffer';
 import { requestOffer } from '../src/lib/paywallPrompt';
 import * as handoff from '../src/lib/offerDismissal';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
@@ -295,4 +297,20 @@ test.each([['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy'
         handoff.offerDismissed(); // A later offer must not wake the old panel either.
         expect(resume).not.toHaveBeenCalled();
     } finally { dismissal.mockRestore(); stop(); }
+});
+
+test('eligible trial with web off discloses the first paid renewal before purchase', async () => {
+    const starter = pkg('starter', 'monthly', 10, { introPrice: { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 } });
+    mockPackages = [{ ...starter, product: verifiedProduct(starter.product, 2) }];
+    await render();
+    expect(all()).toContain('Subscribe, 3 days free, cancel any time');
+    expect(all()).toContain('Plan credits start at the first paid renewal.');
+    expect(all()).not.toContain(t('credits.hardPaywall.paidBody'));
+    expect(textOf(cta())).toBe(t('credits.hardPaywall.buyTrial', { days: '3' }));
+    expect(mockStart).not.toHaveBeenCalled();
+});
+
+test('trial confirmation never promises an immediate grant and paid confirmations stay unchanged', () => {
+    expect(purchaseOutcomeText({ kind: 'subscribed', trial: true })).toBe('Plan active. Plan credits start at the first paid renewal.');
+    expect(purchaseOutcomeText({ kind: 'subscribed' })).toContain('New credits can take a moment to appear.');
 });

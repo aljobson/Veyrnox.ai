@@ -1,3 +1,4 @@
+import { resolvePaidPlans } from '../../billing/paidOffer';
 import { usePackCatalog } from '../../lib/usePackCatalog';
 import { Stack } from 'expo-router';
 import { useMemo } from 'react';
@@ -22,7 +23,13 @@ import { ds } from '../../theme';
 export default function Pricing() {
     const styles = useThemedStyles(sheets), billing = useBilling(), { api } = useAuth();
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
-    const plans = useMemo(() => toDisplayPackages(billing.offerings?.all.generation?.availablePackages ?? []).filter(p => p.generationPlan), [billing.offerings]);
+    const plans = useMemo(() => {
+        const packages = billing.offerings?.all.generation?.availablePackages ?? [];
+        const trials = resolvePaidPlans(packages, catalog).plans.filter(plan => plan.trialDays === 3);
+        return toDisplayPackages(packages).filter(p => p.generationPlan).map(plan => ({
+            ...plan, trialDays: trials.some(t => t.productId === plan.productId) ? 3 : null,
+        }));
+    }, [billing.offerings, catalog]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
     const packs = useMemo(() => webParityPacks(toDisplayPackages(billing.offerings?.all.credits?.availablePackages ?? [], packCatalog)), [billing.offerings, packCatalog]);
     const offersUnavailable = billing.status === 'unavailable' || (billing.status === 'ready' && packCatalogStatus === 'error') || (billing.status === 'ready' && packCatalogStatus === 'ready' && plans.length === 0 && packs.length === 0);

@@ -10,7 +10,7 @@ import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'r
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
 import { runExclusiveRestore } from '../../../billing/storePurchaseStore';
-import { paidPublishPackages } from '../../../billing/paidOffer';
+import { paidPublishPackages, subscriptionDays } from '../../../billing/paidOffer';
 import { acceptOffer } from '../../../billing/acceptedOffer';
 import { paywallsEnabled } from '../../../billing/paywallGate';
 import { renewalTerms, toDisplayPackages, type Interval } from '../../../lib/billing';
@@ -105,9 +105,10 @@ export default function Publish() {
     const chosenBrand = selectedBrand ? brands.find((brand) => brand.id === selectedBrand) ?? null : null;
     const brandName = chosenBrand?.label ?? t('brands.mine');
     const paid = data ? hasPublishPlan(data) || publishActive : publishActive;
-    // Only a known Publish plan sold at its full price straight away is offered (the shared paid-only rule).
+    // Only a known Publish plan with verified store terms is offered.
     const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
-    const plans = toDisplayPackages(paidPackages).filter((plan) => plan.interval !== null);
+    const trialIds = new Set(paidPackages.filter(pkg => subscriptionDays(pkg.product) === 3).map(pkg => pkg.product.identifier));
+    const plans = toDisplayPackages(paidPackages).map(plan => ({ ...plan, trialDays: trialIds.has(plan.productId) ? 3 : null })).filter((plan) => plan.interval !== null);
     const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? (plans.find((item) => item.interval === 'year') ?? plans[0])?.id)) ?? null;
     const canCreate = data ? canPublish(data.brandRole) : false;
     // Social OAuth currently belongs to the person's default brand. Never send a client-brand collaborator through a
@@ -235,12 +236,13 @@ export default function Publish() {
                                             </Card>
                                         ))}
                                     </View>
+                                    {chosenPlan?.trialDays === 3 ? <Text variant="footnote">{t('credits.trial.line')}</Text> : null}
                                     {chosenPlan?.interval ? <PriceText accessibilityLanguage="en" variant="caption" tone="secondary" text={renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)} price={chosenPlan.priceString} /> : null}
                                     {!canPurchase ? <Text variant="footnote" style={styles.muted}>{t('unlock.notOpen')}</Text> : null}
-                                    <Button label={t('unlock.subscribe')} variant="secondary" accessibilityRole="button" disabled={!canPurchase || busy || !chosenPlan}  onPress={() => void subscribe()}>
-                                        {busy ? <ActivityIndicator color={styles.textInk.color} /> : <Text variant="bodyStrong">{t('unlock.subscribe')}</Text>}
+                                    <Button label={chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')} variant="secondary" accessibilityRole="button" disabled={!canPurchase || busy || !chosenPlan}  onPress={() => void subscribe()}>
+                                        {busy ? <ActivityIndicator color={styles.textInk.color} /> : <Text variant="bodyStrong">{chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')}</Text>}
                                     </Button>
-                                    {paywallsEnabled() && canPurchase ? <Button label={t('billing.paywall.seePublish')} variant="tertiary" accessibilityRole="button" disabled={busy} onPress={() => router.push({ pathname: '/paywall', params: { offering: 'publish' } })}><Text variant="footnote" style={styles.link}>{t('billing.paywall.seePublish')}</Text></Button> : null}
+                                    {paywallsEnabled() && canPurchase && !paidPackages.some(pkg => pkg.product.introPrice || subscriptionDays(pkg.product) === 3) ? <Button label={t('billing.paywall.seePublish')} variant="tertiary" accessibilityRole="button" disabled={busy} onPress={() => router.push({ pathname: '/paywall', params: { offering: 'publish' } })}><Text variant="footnote" style={styles.link}>{t('billing.paywall.seePublish')}</Text></Button> : null}
                                 </>
                             ) : <Text variant="footnote" style={styles.muted}>{t('plan.unavailable')}</Text>}
                             {message ? <Text variant="footnote" style={styles.planMessage} accessibilityLiveRegion="polite">{message}</Text> : null}

@@ -61,6 +61,8 @@ export default {
     'credits.receipt.balance': "New balance",
     'credits.receipt.thanks': "Thank you for your purchase.",
     'credits.hardPaywall.title': 'Subscribe to start creating',
+    "credits.trial.line": "Subscribe, 3 days free, cancel any time",
+    "credits.trial.grant": "Plan credits start at the first paid renewal.",
     'credits.hardPaywall.paidBody': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',
     'credits.hardPaywall.bodyFree': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',
     'credits.hardPaywall.firstRun.saved': 'Your first prompt is saved. It will be waiting on Create as soon as you choose a plan.',

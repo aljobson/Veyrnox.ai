@@ -21,7 +21,7 @@ import { Button, Text, themedStyles, useThemedStyles } from '../../components/ui
 import { formatLocale, t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { creditsFor, generationPlanFor, hasRetiredGenerationPackages, type GenerationCatalogPlan, type PackCatalogRow } from '../../lib/billing';
-import { paidOnlyTerms, paidPublishPackages, resolvePaidPlans, restoreVerdict, type EntitlementKey } from '../../billing/paidOffer';
+import { subscriptionDays, paidOnlyTerms, paidPublishPackages, resolvePaidPlans, restoreVerdict, type EntitlementKey } from '../../billing/paidOffer';
 import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { useAuth } from '../../auth/AuthProvider';
 import { usePackCatalog } from '../../lib/usePackCatalog';
@@ -42,7 +42,7 @@ export default function Paywall() {
     const billing = useBilling();
     const { api } = useAuth();
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
-    // The server's plan list: a Generation plan is sold here only with its no-trial grant (trial_days exactly 0).
+    // The server's plan list: a Generation plan is sold here only with its verified grant (trial_days 0 or 3).
     const { catalog: planCatalog, status: planCatalogStatus, retry: retryPlanCatalog } = usePlanCatalog(api);
     const { startExternal, actions } = useStorePurchase();
     const offeringId = parsePaywallOffering(useLocalSearchParams<{ offering?: string }>().offering);
@@ -226,12 +226,13 @@ export default function Paywall() {
     if (!offering || !billing.canPurchase) return <Unavailable kind="unavailable" text={t(billing.salesOpen ? 'billing.paywall.notReady' : 'billing.paywall.salesClosed')} onRetry={retry} onClose={close} />;
     // The custom Credits screen filters retired packages even when the dashboard offering is stale.
     if (hasRetiredGenerationPackages(offering.availablePackages)) return <Redirect href="/credits" />;
-    // Paid-only (0659): the dashboard template would describe an introductory offer as a trial, so a Generation offering
-    // carrying any intro, or no positive price, is never shown here.
+    // Native dashboard copy is remote. Route trial offers to our own store-aware disclosures.
+    if (offeringId === 'publish' && offering.availablePackages.some(pkg => subscriptionDays(pkg.product) !== null
+        && paidOnlyTerms(pkg.product) !== 'ok')) return <Redirect href="/publish" />;
     if (offeringId === 'generation' && offering.availablePackages.some(pkg => generationPlanFor(pkg?.product?.identifier ?? '') !== null
         && paidOnlyTerms(pkg.product) !== 'ok')) return <Redirect href="/credits" />;
     // The dashboard template cannot be told the server's grant or trial, so it is shown only when the server's plan list
-    // says trial_days is exactly 0 and grants every listed plan; otherwise the app's own Credits screen sells instead.
+    // has a supported trial policy and grants every listed plan; otherwise the app's own Credits screen sells instead.
     if (offeringId === 'generation' && planCatalogStatus !== 'ready') return <Unavailable
         kind={planCatalogStatus === 'loading' ? 'loading' : 'unavailable'}
         text={t(planCatalogStatus === 'loading' ? 'common.loading' : 'credits.subscriptions.unavailable')}
@@ -283,7 +284,7 @@ function generationOfferingVerified(listed: readonly PurchasesPackage[], catalog
 
 // Each dashboard offering sells one family only, and only packages it actually lists. Every request carries the offer
 // accepted here, which the provider checks again against a fresh catalog right before the store sheet. A Generation
-// plan needs the server's own no-trial grant. Anything else is refused before the shared lock or StoreKit.
+// plan needs the server's own verified grant. Anything else is refused before the shared lock or StoreKit.
 function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], planCatalog: readonly GenerationCatalogPlan[],
     offeringId: string | null, listed: readonly PurchasesPackage[]): PurchaseRequest | null {
     const productId = pkg?.product?.identifier;
