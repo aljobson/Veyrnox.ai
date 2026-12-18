@@ -4,11 +4,7 @@ import {
     type DisplayPackage, type GenerationCatalogPlan, type GenerationPlan, type RcPackage,
 } from '../lib/billing';
 
-// Paid-only offer rules for the Generation paywall (0659 posture). Pure, so every rejected case is unit-tested.
-// A card is shown only when the store will take the full price straight away and the server says exactly how many
-// credits the plan grants. Anything else (any introductory phase, odd price data, a missing or disputed grant) is
-// withheld, never shown with a guess.
-
+// Packs and retention discounts stay paid-only. Subscription terms are checked separately.
 export type PaidTerms = 'ok' | 'no_price' | 'no_currency' | 'intro_offer' | 'malformed_intro' | 'store_option';
 export type PlanCadence = 'month' | 'year';
 export type RestoreVerdict = 'restored' | 'none' | 'unverified';
@@ -71,9 +67,8 @@ function storeOptionOk(product: Record<string, unknown>, os: string): boolean {
 }
 
 /**
- * Whether buying this product is an immediate, positive, full-price charge in a named currency. The one shared
- * paid-only rule: every screen checks it before showing an offer, and the provider checks it again right before the
- * store sheet opens.
+ * Whether buying this product is an immediate, positive, full-price charge in a named currency. Also validates
+ * the recurring charge following a verified free phase.
  */
 export function paidOnlyTerms(product: RcPackage['product'] | null | undefined, os: string = Platform.OS): PaidTerms {
     const shape = record(product);
@@ -89,6 +84,45 @@ export function paidOnlyTerms(product: RcPackage['product'] | null | undefined, 
     return 'ok';
 }
 
+// Eligibility belongs to one offerings snapshot, never to a product id across accounts.
+type Product = RcPackage['product'];
+const eligibility = new WeakMap<object, number>();
+export function verifiedProduct<T extends object>(product: T, status: number): T {
+    const snapshot = { ...product };
+    eligibility.set(snapshot, status);
+    return snapshot;
+}
+
+export function subscriptionDays(product: Product, os: string = Platform.OS): 0 | 3 | null {
+    const shape = record(product);
+    if (!shape) return null;
+    const option = record(shape.defaultOption);
+    if (os === 'android' && option?.freePhase != null) {
+        const phases = option.pricingPhases;
+        if (!Array.isArray(phases) || phases.length !== 2 || option.isBasePlan !== false || option.introPhase != null
+            || option.storeProductId !== product.identifier || !option.id) return null;
+        const free = (phase: Record<string, unknown> | null) => phase?.offerPaymentMode === 'FREE_TRIAL'
+            && phase.recurrenceMode === 2 && phase.billingCycleCount === 1 && record(phase.billingPeriod)?.iso8601 === 'P3D'
+            && record(phase.price)?.amountMicros === 0 && record(phase.price)?.currencyCode === product.currencyCode;
+        if (!free(record(phases[0])) || !free(record(option.freePhase))) return null;
+        // Validate the remaining recurring phase with the same price and period checks as a base plan.
+        const base = { ...product, defaultOption: { ...option, isBasePlan: true, freePhase: null, pricingPhases: phases.slice(1) } };
+        if (product.introPrice != null && !threeDays(record(product.introPrice))) return null;
+        return paidOnlyTerms({ ...base, introPrice: null }, os) === 'ok' ? 3 : null;
+    }
+    if (os === 'ios' && product.introPrice != null) {
+        if (!threeDays(record(product.introPrice)) || paidOnlyTerms({ ...product, introPrice: null }, os) !== 'ok') return null;
+        const status = eligibility.get(product);
+        return status === 2 ? 3 : status === 1 ? 0 : null;
+    }
+    return paidOnlyTerms(product, os) === 'ok' ? 0 : null;
+}
+
+function threeDays(intro: Record<string, unknown> | null): boolean {
+    return intro?.price === 0 && intro.periodUnit === 'DAY' && intro.periodNumberOfUnits === 3
+        && intro.cycles === 1 && intro.period === 'P3D';
+}
+
 // The store option the sheet will charge, so a changed option under the same product id is a different offer.
 function optionTerms(product: RcPackage['product']): unknown {
     const option = record((product as unknown as Record<string, unknown>).defaultOption);
@@ -99,7 +133,7 @@ function optionTerms(product: RcPackage['product']): unknown {
 
 /** What the person agreed to: a different product, price, currency, price text or grant is a different offer. */
 export function offerFingerprint(product: RcPackage['product'], grant: number | null): string {
-    return JSON.stringify([product.identifier, product.price ?? null, product.currencyCode ?? null, product.priceString, optionTerms(product), grant]);
+    return JSON.stringify([product.identifier, product.price ?? null, product.currencyCode ?? null, product.priceString, optionTerms(product), grant, subscriptionDays(product), product.introPrice ?? null]);
 }
 /** The same fingerprint for a shown card, so a choice can be compared with the package at the final handoff. */
 export const planFingerprint = (plan: PaidPlan): string => plan.fingerprint;
@@ -121,8 +155,8 @@ export function stayTermsOk(product: RcPackage['product'] | null | undefined, id
 function grantFor(catalog: readonly GenerationCatalogPlan[], id: string | null, interval: PlanCadence): number | null {
     if (!id) return null;
     const rows = catalog.filter(row => row.id === id);
-    // Paid-only (0659): the server must say, as the number 0, that the plan has no trial, and name the same period.
-    if (rows.length === 0 || rows.some(row => row.trialDays !== 0 || row.interval !== interval)) return null;
+    // Web trial settings never override the store. Reject malformed or conflicting rows.
+    if (rows.length === 0 || rows.some(row => (row.trialDays !== 0 && row.trialDays !== 3) || row.trialDays !== rows[0].trialDays || row.interval !== interval)) return null;
     const values = new Set(rows.map(row => row.credits));
     if (values.size !== 1) return null;
     const [credits] = values;
@@ -140,24 +174,25 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         const generationPlan = generationPlanFor(productId);
         const interval = intervalFor(productId);
         if (!generationPlan || (interval !== 'month' && interval !== 'year')) return [];
-        if (paidOnlyTerms(pkg.product) !== 'ok') return [];
+        const days = subscriptionDays(pkg.product);
+        if (days === null) return [];
         const grant = grantFor(catalog, generationCatalogId(productId), interval);
         if (grant === null) return [];
         return [{
             id: pkg.identifier, productId, title: pkg.product.title, priceString: pkg.product.priceString,
             price: pkg.product.price ?? null, currencyCode: pkg.product.currencyCode, pricePerMonthString: pkg.product.pricePerMonthString,
-            credits: null, interval, generationPlan, trialDays: null, grant, fingerprint: offerFingerprint(pkg.product, grant),
+            credits: null, interval, generationPlan, trialDays: days || null, grant, fingerprint: offerFingerprint(pkg.product, grant),
         }];
     }).sort((a, b) => TIER_ORDER[a.generationPlan] - TIER_ORDER[b.generationPlan] || (a.interval === b.interval ? 0 : a.interval === 'month' ? -1 : 1));
     return { plans, withheld: candidates.length - plans.length };
 }
 
-/** Publish plans that may be offered: a known weekly, monthly or annual Publish product sold at its full price. */
+/** Publish plans that may be offered: a known weekly, monthly or annual Publish product with verified terms. */
 export function paidPublishPackages<T extends RcPackage>(packages: readonly T[]): T[] {
     const counts = new Map<string, number>();
     packages.forEach(pkg => { const id = pkg?.product?.identifier; if (typeof id === 'string') counts.set(id, (counts.get(id) ?? 0) + 1); });
     return packages.filter(pkg => typeof pkg?.product?.identifier === 'string' && PUBLISH_FAMILY.test(pkg.product.identifier)
-        && counts.get(pkg.product.identifier) === 1 && intervalFor(pkg.product.identifier) !== null && paidOnlyTerms(pkg.product) === 'ok');
+        && counts.get(pkg.product.identifier) === 1 && intervalFor(pkg.product.identifier) !== null && subscriptionDays(pkg.product) !== null);
 }
 
 /** Monthly first; Starter when offered, else the first eligible plan. Selecting never charges. */

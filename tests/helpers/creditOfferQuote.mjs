@@ -13,5 +13,5 @@ export async function offerFor(row, { now = () => Date.now(), auth, session = QU
   const body = await res.json();
   if (!body.quotes?.[row.id]) throw new Error(`no quote for ${row.id}: ${JSON.stringify(body)}`);
   return { quote: body.quotes[row.id], billing_interval: row.billing_interval, currency: 'usd',
-    price_usd_cents: row.price_usd_cents, credits: row.credits, trial_days: 0 };
+    price_usd_cents: row.price_usd_cents, credits: row.credits, trial_days: body.trial_days };
 }

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isPaidOnlyCatalog, resolveOffers, defaultPlanId, planForCadence, planFamily, OFFER_SURFACES, offerSnapshot, checkoutRequest,
+  isPaidOnlyCatalog, isAllowedTrialCatalog, resolveOffers, defaultPlanId, planForCadence, planFamily, OFFER_SURFACES, offerSnapshot, checkoutRequest,
 } from '../app/veyrnox/_lib/paidOffer.mjs';
 
 const plan = (family, interval, cents, credits) => ({ id: `${family}-${interval}ly`, billing_interval: interval, price_usd_cents: cents, credits });
@@ -11,20 +11,30 @@ const PLANS = [
   plan('lite', 'month', 1000, 1050), plan('starter', 'month', 1900, 2000), plan('plus', 'month', 5900, 6200),
   plan('lite', 'year', 9699, 1050), plan('starter', 'year', 18299, 2000), plan('plus', 'year', 56900, 6200),
 ];
-const catalog = (extra = {}) => ({ plans: PLANS, consent_version: 'm', consent_version_yearly: 'y', trial_days: 0, ...extra });
+const catalog = (extra = {}) => ({ plans: PLANS, consent_version: 'm', consent_version_yearly: 'y', consent_version_trial: 't', trial_days: 0, ...extra });
 
-test('only a numeric integer trial_days of exactly zero counts as paid-only', () => {
+test('only numeric integer trial_days of 0 counts as paid-only, while 0 or 3 is allowed for generation offers', () => {
   assert.equal(isPaidOnlyCatalog(catalog()), true);
-  for (const trial_days of [7, 1, -1, 0.5, null, undefined, '0', '', false, Number.NaN, Infinity]) {
+  assert.equal(isPaidOnlyCatalog(catalog({ trial_days: 3 })), false);
+  assert.equal(isAllowedTrialCatalog(catalog({ trial_days: 0 })), true);
+  assert.equal(isAllowedTrialCatalog(catalog({ trial_days: 3 })), true);
+  for (const trial_days of [7, 1, -1, 0.5, null, undefined, '0', '3', '', false, Number.NaN, Infinity]) {
     assert.equal(isPaidOnlyCatalog(catalog({ trial_days })), false, String(trial_days));
+    assert.equal(isAllowedTrialCatalog(catalog({ trial_days })), false, String(trial_days));
   }
   const missing = catalog(); delete missing.trial_days;
   assert.equal(isPaidOnlyCatalog(missing), false, 'a missing field is never coerced to zero');
-  for (const value of [null, undefined, 'x', 3, []]) assert.equal(isPaidOnlyCatalog(value), false);
+  assert.equal(isAllowedTrialCatalog(missing), false, 'a missing field is never coerced to zero');
+  for (const value of [null, undefined, 'x', 3, []]) {
+    assert.equal(isPaidOnlyCatalog(value), false);
+    assert.equal(isAllowedTrialCatalog(value), false);
+  }
 });
 
-test('a generation catalog that offers a trial is unavailable, never shown as plans', () => {
-  for (const trial_days of [7, null, '0']) {
+test('a generation catalog accepts 0 or 3 trial days and refuses unsupported trial values', () => {
+  assert.equal(resolveOffers('generation', catalog({ trial_days: 0 })).status, 'open');
+  assert.equal(resolveOffers('generation', catalog({ trial_days: 3 })).status, 'open');
+  for (const trial_days of [7, 1, -1, null, '0', '3']) {
     assert.deepEqual(resolveOffers('generation', catalog({ trial_days })), { status: 'unavailable', reason: 'trial_terms', offers: [] });
   }
   assert.deepEqual(resolveOffers('generation', null), { status: 'unavailable', reason: 'no_catalog', offers: [] });
@@ -82,13 +92,18 @@ const ACCOUNT = 'acct-1';
 const quoted = (extra = {}) => catalog({ quotes: Object.fromEntries(PLANS.map((p) => [p.id, `q-${p.id}-${p.price_usd_cents}`])), ...extra });
 const starter = (c) => c.plans.find((p) => p.id === 'starter-monthly');
 
-test('the consent key names account, tier, plan, cadence, currency, price, grant, zero trial days and terms version', () => {
+test('the consent key names account, tier, plan, cadence, currency, price, grant, trial days (0 or 3) and terms version', () => {
   const key = JSON.parse(offerSnapshot(ACCOUNT, starter(quoted()), quoted()));
   assert.deepEqual(key, { account: ACCOUNT, family: 'starter', plan_id: 'starter-monthly', billing_interval: 'month', currency: 'usd',
     price_usd_cents: 1900, credits: 2000, trial_days: 0, consent_version: 'm' });
+  const trialKey = JSON.parse(offerSnapshot(ACCOUNT, starter(quoted({ trial_days: 3 })), quoted({ trial_days: 3 })));
+  assert.deepEqual(trialKey, { account: ACCOUNT, family: 'starter', plan_id: 'starter-monthly', billing_interval: 'month', currency: 'usd',
+    price_usd_cents: 1900, credits: 2000, trial_days: 3, consent_version: 't' });
+  assert.equal(offerSnapshot(ACCOUNT, starter(quoted({ trial_days: 3, consent_version_trial: '' })), quoted({ trial_days: 3, consent_version_trial: '' })), null, 'trial catalog requires trial consent version');
   assert.equal(offerSnapshot('', starter(quoted()), quoted()), null, 'no account, nothing to agree to');
-  assert.equal(offerSnapshot(ACCOUNT, starter(quoted()), quoted({ trial_days: 7 })), null, 'a trial catalog is never agreed to');
+  assert.equal(offerSnapshot(ACCOUNT, starter(quoted()), quoted({ trial_days: 7 })), null, 'an unsupported trial length is never agreed to');
   const base = offerSnapshot(ACCOUNT, starter(quoted()), quoted());
+  assert.notEqual(offerSnapshot(ACCOUNT, starter(quoted({ trial_days: 3 })), quoted({ trial_days: 3 })), base, 'trial vs paid-only is a distinct consent key');
   for (const [name, next] of [['price', { price_usd_cents: 2100 }], ['grant', { credits: 1900 }]]) {
     const changed = { ...starter(quoted()), ...next };
     assert.notEqual(offerSnapshot(ACCOUNT, changed, quoted()), base, name);

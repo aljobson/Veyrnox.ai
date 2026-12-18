@@ -1,18 +1,21 @@
 import { offerDismissed, offerNavigated } from '../src/lib/offerDismissal';
 import * as hardPaywall from '../src/lib/hardPaywall';
-import { listenForOffer } from '../src/lib/paywallPrompt';
+import { listenForOffer, setOfferAccess } from '../src/lib/paywallPrompt';
+import { GenerationAccessContext } from '../src/billing/GenerationAccessContext';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import * as ImagePicker from 'expo-image-picker';
 import { MakePanel } from '../src/components/chat/MakePanel';
 import { ApiError } from '../src/lib/api';
-import { plural, t } from '../src/lib/i18n';
+import { plural, setLocaleFromDevice, t } from '../src/lib/i18n';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { uploadSource } from '../src/lib/uploads';
 import { publishBalance } from '../src/lib/balanceEvents';
 import { fetchFreeAllowance } from '../src/lib/freeAllowance';
 import { getCacheUser } from '../src/lib/appCache';
+const mockBilling = { generationActive: false, generationAccessResolved: true };
+
 let mockModal: any;
 jest.mock('react-native/Libraries/Modal/Modal', () => {
     const { View } = jest.requireActual('react-native');
@@ -50,7 +53,11 @@ const hasText = (text: string) => root.container.queryAll(n => n.children.includ
 const disabled = (label: string) => control(label).props.accessibilityState.disabled;
 const paid = (n = 2) => plural('chat.make.buttonLabel', n);
 const deferred = <T,>() => { let resolve!: (value: T) => void, reject!: (reason: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
-const render = async (visible = true) => { await act(async () => root.render(<MakePanel visible={visible} initialPrompt="A quiet lake" onClose={mockClose} />)); };
+const render = async (visible = true) => { await act(async () => root.render(
+    <GenerationAccessContext.Provider value={{ ...mockBilling }}>
+        <MakePanel visible={visible} initialPrompt="A quiet lake" onClose={mockClose} />
+    </GenerationAccessContext.Provider>
+)); };
 const reopen = async () => { await render(false); await render(); };
 beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks();
@@ -78,10 +85,17 @@ test('an over-limit prompt remains visible, explains the model limit, and cannot
 
 test.each(['insufficient_balance', 'insufficient_credits'])('Make refusal %s offers native top-up and preserves the prompt', async code => {
     expect(control(t('lowBalance.buy'))).toBeUndefined();
-    mockCreate.mockRejectedValueOnce(new ApiError(402, code)); await press(paid());
-    expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.credits')))).toHaveLength(1);
     const offer = jest.fn(), stop = listenForOffer('credits', offer);
-    await press(t('lowBalance.buy')); await handOff(offer); expect(offer).toHaveBeenCalledWith('image'); expect(mockClose).not.toHaveBeenCalled(); stop();
+    try {
+        mockCreate.mockRejectedValueOnce(new ApiError(402, code));
+        await press(paid());
+        await handOff(offer);
+        expect(offer).toHaveBeenCalledWith('image');
+        expect(mockClose).not.toHaveBeenCalled();
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+        expect(promptField().props.value).toBe('A quiet lake');
+        expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.credits')))).toHaveLength(1);
+    } finally { stop(); }
     mockCreate.mockRejectedValueOnce(new ApiError(429, 'rate_limited')); await press(paid());
     expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.rate')))).toHaveLength(1);
     expect(control(t('lowBalance.buy'))).toBeUndefined();
@@ -100,6 +114,64 @@ test('low balance keeps Create pressable and offers credits without sending', as
     const offer = jest.fn(), stop = listenForOffer('credits', offer);
     await press(paid()); await handOff(offer); expect(offer).toHaveBeenCalledWith('image'); expect(mockCreate).not.toHaveBeenCalled(); stop();
 });
+test.each([
+    { balance: 0, entitled: false, sends: 0 },
+    { balance: 5, entitled: false, sends: 1 },
+    { balance: 0, entitled: true, sends: 1 },
+])('daily allowance at balance $balance with entitlement $entitled sends $sends times', async ({ balance, entitled, sends }) => {
+    const offer = jest.fn(), stop = listenForOffer('plan', offer);
+    mockBilling.generationActive = entitled;
+    setOfferAccess(entitled);
+    try {
+        mockBalance = balance;
+        mockApi.getBalance.mockResolvedValue({ balance });
+        jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
+        await reopen();
+        const name = sends ? t('opt.costFree') : 'View plans to create';
+        expect(hasText(t('create.workspace.generateFree'))).toBe(Boolean(sends));
+        expect(Boolean(control(t('opt.costFree')))).toBe(Boolean(sends));
+        expect(hasText('View plans to create')).toBe(!sends);
+        expect(control(name)).toBeDefined();
+        await press(name);
+        if (!sends) {
+            await handOff(offer);
+            expect(offer).toHaveBeenCalledWith('image');
+            expect(promptField().props.value).toBe('A quiet lake');
+        } else {
+            expect(mockCreate.mock.calls[0][0].maxCharge).toBe(0);
+            expect(offer).not.toHaveBeenCalled();
+        }
+        expect(mockCreate).toHaveBeenCalledTimes(sends);
+    } finally { stop(); mockBilling.generationActive = false; setOfferAccess(false); }
+});
+
+test('Arabic no-access copy matches the spoken plan action', async () => {
+    setLocaleFromDevice(['ar']);
+    try {
+        mockBalance = 0;
+        jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
+        await reopen();
+        expect(hasText('عرض خطط الإنشاء')).toBe(true);
+        expect(control('عرض خطط الإنشاء')).toBeDefined();
+        expect(hasText(t('create.workspace.generateFree'))).toBe(false);
+        expect(control(t('opt.costFree'))).toBeUndefined();
+    } finally { setLocaleFromDevice(['en']); }
+});
+
+test('a pending access check makes no free or plan claim', async () => {
+    mockBalance = 0;
+    mockBilling.generationAccessResolved = false;
+    try {
+        jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
+        await reopen();
+        expect(control(t('chat.make.button'))).toBeDefined();
+        expect(hasText(t('chat.make.button'))).toBe(true);
+        expect(hasText(t('create.workspace.generateFree'))).toBe(false);
+        expect(control(t('opt.costFree'))).toBeUndefined();
+        expect(control('View plans to create')).toBeUndefined();
+    } finally { mockBilling.generationAccessResolved = true; }
+});
+
 test('free allowance is invalidated at submit until the owned refresh returns', async () => {
     jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 }); await reopen();
     expect(hasText(t('create.workspace.generateFree'))).toBe(true);
@@ -132,9 +204,11 @@ test('balance and allowance answers cannot cross accounts', async () => {
     expect(publishBalance).not.toHaveBeenCalled(); expect(control(paid())).toBeDefined();
 });
 test('partial batches retry below the original total with the original keys', async () => {
+    const offer = jest.fn(), stop = listenForOffer('credits', offer);
     mockBalance = 6; mockApi.getBalance.mockResolvedValue({ balance: 4 });
     mockCreate.mockResolvedValueOnce({ job_id: 'first' }).mockRejectedValueOnce(new ApiError(402, 'insufficient_balance'));
     await press('3'); await press(paid(6));
+    await handOff(offer); stop();
     const firstKeys = mockCreate.mock.calls.map(([r]) => r.idempotencyKey);
     expect(disabled(paid(4))).toBe(false); expect(hasText(plural('chat.make.buttonPrice', 4))).toBe(true);
     expect(disabled(t('job.next.makeAnother'))).toBe(false);
@@ -362,8 +436,8 @@ async function handOff(offer: jest.Mock) {
     expect(mockModal.visible).toBe(true);
 }
 
-test('zero balance presents the plan after the chat modal leaves and restores the edited idea', async () => {
-    const flag = jest.spyOn(hardPaywall, 'hardPaywallEnabled').mockReturnValue(true);
+test.each([true, false])('zero balance presents the plan and restores the edited idea (hard flag %s)', async enabled => {
+    const flag = jest.spyOn(hardPaywall, 'hardPaywallEnabled').mockReturnValue(enabled);
     const offer = jest.fn(), stop = listenForOffer('plan', offer);
     try {
         mockBalance = 0;

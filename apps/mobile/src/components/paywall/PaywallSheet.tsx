@@ -56,8 +56,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
-    // The shared paid-only rule, as on Credits: a full-price pack listed once, and a plan only with the server's own
-    // no-trial grant for its billing period.
+    // Packs require an immediate full charge. Plans require verified store terms and the server grant.
     const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
         && packPackages.filter(other => other.product.identifier === pkg.product.identifier).length === 1), [packPackages]);
     const packs = useMemo(() => webParityPacks(toDisplayPackages(paidPackPackages, packCatalog)), [paidPackPackages, packCatalog]);
@@ -91,7 +90,8 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
     const unavailableCopy = billing.status === 'off' ? t('billing.paywall.unavailableBuild')
         : billing.canRestore ? t('credits.hardPaywall.unavailable')
         : `${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`;
-    const primaryLabel = showingPlans ? t('credits.paywall.buyPlan', { plan: planName(chosenPlan?.generationPlan ?? ''),
+    const primaryLabel = showingPlans && chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' })
+        : showingPlans ? t('credits.paywall.buyPlan', { plan: planName(chosenPlan?.generationPlan ?? ''),
         price: chosenPlan?.priceString ?? '', period: t(chosenPlan?.interval === 'year' ? 'credits.paywall.year' : 'credits.paywall.month') })
         : t('credits.paywall.buyPack', { credits: formatNumber(chosenPack?.credits ?? 0), price: chosenPack?.priceString ?? '' });
     function start(request: PurchaseRequest) {

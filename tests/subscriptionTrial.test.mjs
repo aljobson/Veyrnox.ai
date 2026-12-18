@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { subscriptionTrialDays, TRIAL_REMINDER_DAYS } from '../lib/subscriptions/trial.js';
+import { isAllowedTrialDays, SUBSCRIPTION_CONSENT_VERSION_TRIAL, SUBSCRIPTION_TRIAL_DAYS, subscriptionTrialDays, TRIAL_REMINDER_DAYS } from '../lib/subscriptions/trial.js';
 import { createCreditSubscriptionCheckout } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
 import { offerFor, signedIn } from './helpers/creditOfferQuote.mjs';
@@ -25,8 +25,17 @@ const withEnv = async (vars, run) => {
   try { return await run(); } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 
-test('paid-only policy disables trials regardless of stale environment values', () => {
-  for (const value of [undefined, '', 'false', 'true', 'TRUE', '1']) assert.equal(subscriptionTrialDays({ SUBSCRIPTION_TRIAL_ENABLED: value }), 0);
+test('trial policy returns 3 days only when SUBSCRIPTION_TRIAL_ENABLED is explicitly true, and 0 otherwise', () => {
+  assert.equal(SUBSCRIPTION_TRIAL_DAYS, 3);
+  assert.equal(subscriptionTrialDays({ SUBSCRIPTION_TRIAL_ENABLED: 'true' }), 3);
+  for (const value of [undefined, '', 'false', 'TRUE', '1']) {
+    assert.equal(subscriptionTrialDays({ SUBSCRIPTION_TRIAL_ENABLED: value }), 0, String(value));
+  }
+  assert.equal(isAllowedTrialDays(0), true);
+  assert.equal(isAllowedTrialDays(3), true);
+  for (const bad of [-1, 1, 7, 30, 1.5, '0', '3', null, undefined, Number.NaN]) {
+    assert.equal(isAllowedTrialDays(bad), false, String(bad));
+  }
 });
 
 test('the trial flag is false in production and staging', () => {
@@ -49,18 +58,51 @@ test('checkout sends trial_period_days only when a trial is asked for, and refus
   for (const trialDays of [-1, 31, 1.5, '7']) assert.equal((await createCreditSubscriptionCheckout({ ...checkoutInput, trialDays }, { ...cfg, fetch })).ok, false, String(trialDays));
 });
 
-test('plans always reports no trial and checkout uses the paid consent version', async () => {
+test('plans and checkout support both 3-day trial and no-trial modes and refuse mismatches or unsupported trial lengths', async () => {
   const rows = [{ id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 }];
   const rpcCall = async (fn) => fn === 'consume_account_read_request' ? { ok: true }
     : fn === 'start_credit_subscription_at_terms' ? { ok: true, status: 'pending', subscription_id: ID, plan_id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 } : rows;
   const body = (consent_version, offer) => ({ plan_id: 'starter-monthly', idempotency_key: 'trial-key-0001', consent: true, consent_version, offer });
-  for (const configured of ['true', 'false']) await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: configured }, async () => {
+
+  // No-trial mode (default): behaves as before with trial_days: 0 and paid consent version.
+  await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: 'false' }, async () => {
     const listed = await (await subscriptionHandler({ action: 'plans', authed: false, rpcCall })(request())).json();
     assert.equal(listed.trial_days, 0);
     let input;
-    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(request(body(SUBSCRIPTION_CONSENT_VERSION, await offerFor(rows[0], { auth: CALLER_ID }))));
+    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(
+      request(body(SUBSCRIPTION_CONSENT_VERSION, await offerFor(rows[0], { auth: CALLER_ID }))));
     assert.equal(ok.status, 200);
     assert.equal(input.trialDays, 0);
+  });
+
+  // 3-day trial mode: reports trial_days: 3, requires trial consent version, and passes trialDays: 3 to checkout.
+  await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: 'true' }, async () => {
+    const listed = await (await subscriptionHandler({ action: 'plans', authed: false, rpcCall })(request())).json();
+    assert.equal(listed.trial_days, 3);
+    const trialOffer = await offerFor(rows[0], { auth: CALLER_ID });
+    assert.equal(trialOffer.trial_days, 3);
+    let input;
+    const ok = await subscriptionHandler({ action: 'start', rpcCall, checkout: async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; } })(
+      request(body(SUBSCRIPTION_CONSENT_VERSION_TRIAL, trialOffer)));
+    assert.equal(ok.status, 200);
+    assert.equal(input.trialDays, 3);
+
+    // Unsupported trial length (e.g. 7) is rejected before quote check or DB writes.
+    const badLength = await subscriptionHandler({ action: 'start', rpcCall })(
+      request(body(SUBSCRIPTION_CONSENT_VERSION_TRIAL, { ...trialOffer, trial_days: 7 })));
+    assert.equal(badLength.status, 400);
+  });
+
+  // A quote issued under no-trial (0) is rejected with 409 offer_changed after trial mode turns on.
+  let paidOffer;
+  await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: 'false' }, async () => {
+    paidOffer = await offerFor(rows[0], { auth: CALLER_ID });
+  });
+  await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: 'true' }, async () => {
+    const stale = await subscriptionHandler({ action: 'start', rpcCall })(
+      request(body(SUBSCRIPTION_CONSENT_VERSION, paidOffer)));
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).error, 'offer_changed');
   });
 });
 

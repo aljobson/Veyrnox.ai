@@ -112,6 +112,7 @@ export default {
     'chat.make.placeholder': 'Describe what to create',
     'chat.make.promptLabel': 'What to create',
     'chat.make.more': 'Models that need a file, several images at once and other settings are in Create.',
+    'chat.make.viewPlans': 'View plans to create',
     'chat.make.button': 'Create',
     'chat.make.buttonPrice.one': 'Create, {count} credit',
     'chat.make.buttonPrice.other': 'Create, {count} credits',

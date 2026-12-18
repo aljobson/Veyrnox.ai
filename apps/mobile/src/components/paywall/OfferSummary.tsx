@@ -41,13 +41,14 @@ export function offerSummaryInline({ height, fontScale }: { height: number; font
 // details scroll inside a capped height while the CTA and links stay visible; inline, everything scrolls with the page
 // so nothing is ever out of reach.
 export function OfferSummary({ children, chosen, terms, notice, status, canBuy, showCta, bottomInset, onBuy, inline = false }: OfferSummaryProps) {
-    const label = chosen
+    const label = chosen?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosen
         ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
     const Details = inline ? View : ScrollView;
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
     return <View nativeID="offer-footer" testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
+            {chosen?.trialDays === 3 ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{t('credits.trial.grant')}</Text> : null}
             {chosen ? <>
                 <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
                 {terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
