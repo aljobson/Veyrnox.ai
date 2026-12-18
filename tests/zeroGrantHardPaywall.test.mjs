@@ -86,8 +86,10 @@ test('every public locale and legal bundle removes the 50-credit signup grant', 
   }
 });
 
-test('web and mobile subscription gates reject free-trial paths', () => {
-  assert.match(read('../lib/subscriptions/trial.js'), /subscriptionTrialDays = \(\) => 0/);
+test('web trial policy is bounded to 3 days behind SUBSCRIPTION_TRIAL_ENABLED while mobile gate remains untouched in this PR', () => {
+  const trial = read('../lib/subscriptions/trial.js');
+  assert.match(trial, /SUBSCRIPTION_TRIAL_DAYS = 3/);
+  assert.match(trial, /SUBSCRIPTION_TRIAL_ENABLED === 'true'/);
   assert.match(read('../wrangler.jsonc'), /"SUBSCRIPTION_TRIAL_ENABLED": "false"/);
   const mobile = read('../apps/mobile/src/components/HardPaywallGate.tsx');
   assert.match(mobile, /rawPlans\.filter\(plan => \(plan\.trialDays \?\? 0\) <= 0\)/);

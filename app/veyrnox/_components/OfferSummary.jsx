@@ -27,9 +27,9 @@ export function scrollAboveBar(targetRect, barRect, clearance = FOCUS_CLEARANCE)
 
 /**
  * @param {{ plan: null | { billing_interval: string }, planName?: string, price?: string, interval?: string, grant?: string,
- *           ctaDisabled: boolean, onCheckout: () => void, footer?: any, children?: any }} props
+ *           trialDays?: number, ctaDisabled: boolean, onCheckout: () => void, footer?: any, children?: any }} props
  */
-export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabled, onCheckout, footer, children }) {
+export function OfferSummary({ plan, planName, price, interval, grant, trialDays = 0, ctaDisabled, onCheckout, footer, children }) {
   const { t } = useI18n();
   const summary = useRef(null);
   const [slot, setSlot] = useState(undefined);
@@ -55,6 +55,7 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
     return () => { resize.disconnect(); observer.disconnect(); };
   }, []);
   const hasPlan = Boolean(plan);
+  const hasTrial = Number.isSafeInteger(trialDays) && trialDays > 0;
   useEffect(() => {
     if (!slot || !below || !hasPlan || slot.closest?.('dialog')) return;
     const root = document.documentElement;
@@ -100,6 +101,11 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
           {slot === null ? bar : slot && below && createPortal(bar, slot)}
           <p className="mt-2 text-xl font-black">{planName}</p>
           <p className="mt-1 font-vx-mono text-2xl">{price} / {interval}</p>
+          {hasTrial && (
+            <p data-paywall-trial-line className="mt-1 text-sm font-semibold text-[#FFD184]">
+              {t('app.paywall.trust.trialLine', { days: trialDays })}
+            </p>
+          )}
           {grant && <p className="mt-2 text-[#C9CBD1]">{grant}</p>}
           <p className="mt-3 text-sm text-[#C9CBD1]">
             {plan.billing_interval === 'year' ? t('app.paywall.summary.annual') : t('app.paywall.summary.monthly')}{' '}
@@ -113,14 +119,28 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
             </svg>
             <span>{t('app.paywall.trust.secure')}</span>
           </p>
-          <button type="button"
-            className={`vx-press mt-2 min-h-[52px] w-full rounded-full bg-[#FFD184] px-5 py-3 font-bold text-[#101113] disabled:opacity-50 ${FOCUS_RING}`}
-            disabled={ctaDisabled} onClick={onCheckout}>
-            {t('app.credits.subscription.checkout')}
-          </button>
-          <p data-paywall-trust-renews className="mt-2 text-center text-xs text-[#C9CBD1]">
-            {t('app.paywall.trust.renews')}
-          </p>
+          {hasTrial ? (
+            <button type="button"
+              className={`vx-press mt-2 min-h-[52px] w-full rounded-full bg-[#FFD184] px-5 py-3 font-bold text-[#101113] disabled:opacity-50 ${FOCUS_RING}`}
+              disabled={ctaDisabled} onClick={onCheckout}>
+              {t('app.credits.subscription.checkoutTrial', { days: trialDays })}
+            </button>
+          ) : (
+            <button type="button"
+              className={`vx-press mt-2 min-h-[52px] w-full rounded-full bg-[#FFD184] px-5 py-3 font-bold text-[#101113] disabled:opacity-50 ${FOCUS_RING}`}
+              disabled={ctaDisabled} onClick={onCheckout}>
+              {t('app.credits.subscription.checkout')}
+            </button>
+          )}
+          {hasTrial ? (
+            <p data-paywall-trust-renews className="mt-2 text-center text-xs text-[#C9CBD1]">
+              {t('app.paywall.trust.renewsTrial', { days: trialDays, price, interval })}
+            </p>
+          ) : (
+            <p data-paywall-trust-renews className="mt-2 text-center text-xs text-[#C9CBD1]">
+              {t('app.paywall.trust.renews')}
+            </p>
+          )}
           {footer && <div data-paywall-trust-links className="mt-2">{footer}</div>}
         </>
       ) : (

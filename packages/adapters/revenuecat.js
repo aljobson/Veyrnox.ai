@@ -118,8 +118,9 @@ export function parseStoreEvent(body) {
         && event.purchased_at_ms <= 8640000000000000 ? event.purchased_at_ms : null;
     if (action === 'activate' && expires === null) return { kind: 'ignore', reason: 'period_end' };
     return {
-        // A generation free trial is told apart from a paid purchase: it entitles the account and carries the
-        // starter credits, and mints no plan credits (0422). The RENEWAL that ends the trial is the paid grant.
+        // A generation free trial (e.g. 3-day intro offer) is told apart from a paid purchase: it entitles the
+        // account without minting paid plan credits (0422/0659). The RENEWAL that ends the trial is the paid grant.
+        // Publish is entitlement-only (no credits), so its trial activates under initial_purchase until RENEWAL/EXPIRATION.
         kind: 'subscription', family, eventId, action,
         type: type === 'INITIAL_PURCHASE' && family === 'generation' && String(event.period_type || '').toUpperCase() === 'TRIAL'
             ? 'initial_purchase_trial' : type.toLowerCase(), channel, productId, originalTransactionId: original,

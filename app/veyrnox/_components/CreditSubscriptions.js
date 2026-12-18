@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { getSession, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch, notifyBalanceChanged } from '../_lib/gateway';
-import { isPaidOnlyCatalog, defaultPlanId, planForCadence, resolveOffers, offerSnapshot, checkoutRequest } from '../_lib/paidOffer.mjs';
+import { isAllowedTrialCatalog, defaultPlanId, planForCadence, resolveOffers, offerSnapshot, checkoutRequest } from '../_lib/paidOffer.mjs';
 import {
   subscriptionCheckoutUrl, canCheckCoolingOffRefund, checkoutRecheckDelay,
   subscriptionReturnFrom,
@@ -68,8 +68,8 @@ async function publicPlans() {
     }),
     b = await r.json();
   if (!r.ok) throw Object.assign(Error('plans unavailable'), { code: b.error });
-  // Paid-only terms (0659): a catalog that does not say zero trial days, as a number, is not sold from.
-  if (!isPaidOnlyCatalog(b)) throw Object.assign(Error('plans unavailable'), { code: 'trial_terms' });
+  // Supported terms: a catalog must report either 0 (no trial) or 3 (3-day intro trial) as an integer.
+  if (!isAllowedTrialCatalog(b)) throw Object.assign(Error('plans unavailable'), { code: 'trial_terms' });
   // Only known, unique, positively priced rows with a positive grant are offered (resolveOffers).
   return { ...b, plans: [...resolveOffers('generation', b).offers] };
 }
@@ -387,7 +387,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
     // for, so a new price, grant, default plan or terms text always needs a new one. A chosen plan that left the
     // catalog is unchosen. The retry identity is kept separately and survives unchanged terms.
     const terms = plans.status === 'fulfilled'
-      ? JSON.stringify([plans.value.plans, plans.value.trial_days, plans.value.consent_version, plans.value.consent_version_yearly])
+      ? JSON.stringify([plans.value.plans, plans.value.trial_days, plans.value.consent_version, plans.value.consent_version_yearly, plans.value.consent_version_trial])
       : null;
     setAgreedTo(false);
     if (shownTerms.current !== null && terms !== null && terms !== shownTerms.current) setOfferChanged(true);
@@ -477,8 +477,8 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
   async function checkout() {
     const plan = catalog?.plans.find((p) => p.id === chosen);
     if (!account || !plan || !agreedTo || busy) return;
-    // Checked again on submit: a stale or trial-bearing catalog never reaches a checkout.
-    if (!isPaidOnlyCatalog(catalog)) {
+    // Checked again on submit: an unsupported trial catalog never reaches a checkout.
+    if (!isAllowedTrialCatalog(catalog)) {
       setError(t('app.credits.subscription.offersUnavailable'));
       return;
     }
@@ -811,6 +811,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
                 price={plan && formatUsd(plan.price_usd_cents / 100, locale)}
                 interval={plan && tOr(t, `cinema.pass.${plan.billing_interval}`, plan.billing_interval)}
                 grant={plan && t('app.paywall.summary.grant', { count: number(plan.credits) })}
+                trialDays={catalog?.trial_days ?? 0}
                 ctaDisabled={busy || !agreed}
                 onCheckout={checkout}
                 footer={

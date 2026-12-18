@@ -260,9 +260,16 @@ test('a generation free trial is typed apart from a paid purchase (0422)', () =>
     assert.equal(parseStoreEvent(sub('INITIAL_PURCHASE', { product_id: gen, period_type: 'NORMAL' })).type, 'initial_purchase');
     assert.equal(parseStoreEvent(sub('INITIAL_PURCHASE', { product_id: gen, period_type: 'INTRO' })).type, 'initial_purchase');
     assert.equal(parseStoreEvent(sub('INITIAL_PURCHASE', { product_id: gen })).type, 'initial_purchase');
-    // The renewal that ends the trial is the paid grant, and a Publish trial is not a generation trial.
+    // The renewal that ends the trial is the paid grant, and a Publish trial activates entitlement under initial_purchase.
     assert.equal(parseStoreEvent(sub('RENEWAL', { product_id: gen, period_type: 'NORMAL' })).type, 'renewal');
-    assert.equal(parseStoreEvent(sub('INITIAL_PURCHASE', { product_id: 'ai.veyrnox.publish.weekly', period_type: 'TRIAL' })).type, 'initial_purchase');
+    for (const [store, id] of [['APP_STORE', 'ai.veyrnox.generation.lite.monthly'], ['PLAY_STORE', 'ai.veyrnox.generation.plus.annual:annual']]) {
+        const genTrial = parseStoreEvent(sub('INITIAL_PURCHASE', { store, product_id: id, period_type: 'TRIAL' }));
+        assert.deepEqual([genTrial.family, genTrial.action, genTrial.type], ['generation', 'activate', 'initial_purchase_trial']);
+    }
+    for (const [store, id] of [['APP_STORE', 'ai.veyrnox.publish.weekly'], ['PLAY_STORE', 'ai.veyrnox.publish.monthly:monthly']]) {
+        const pubTrial = parseStoreEvent(sub('INITIAL_PURCHASE', { store, product_id: id, period_type: 'TRIAL' }));
+        assert.deepEqual([pubTrial.family, pubTrial.action, pubTrial.type], ['publish', 'activate', 'initial_purchase']);
+    }
 });
 
 test('routes AI Generation subscriptions to the credit subscription ledger', async () => {
