@@ -84,23 +84,47 @@ test.each([null, 'edit', 'publish', 'unsure', 'skipped'])('no media goal (%s) ke
     expect(header()).toContain(t('credits.hardPaywall.title'));
 });
 
-test('fresh examples share one request across mounts until expiry or account change', async () => {
+test('expired examples disappear across remounts without another fetch until account change', async () => {
     const [a, b] = await Promise.all([exampleCatalog(), exampleCatalog()]);
     expect(a).toBe(b);
     expect(await exampleCatalog()).toBe(a);
     expect(mockCatalog).toHaveBeenCalledTimes(1);
     const now = jest.spyOn(Date, 'now').mockReturnValue(a.expires);
     try {
-        expect(await exampleCatalog()).not.toBe(a);
+        await render();
+        expect(note().join(' ')).not.toContain('12 credits');
+        await act(async () => root.unmount());
+        root = createRoot();
+        await render();
+        expect(note().join(' ')).not.toContain('12 credits');
+        expect(mockCatalog).toHaveBeenCalledTimes(1);
         clearExampleCatalog();
         await exampleCatalog();
-        expect(mockCatalog).toHaveBeenCalledTimes(3);
+        expect(mockCatalog).toHaveBeenCalledTimes(2);
     } finally { now.mockRestore(); }
 });
 test('image example names the scene, model and fresh cost', async () => {
     mockGoal = 'image';
     mockCatalog.mockResolvedValueOnce({ value: [{ id: 'nano-banana-pro-grsai', credits: 17 }], meta: { fromCache: false, stale: false } });
     await render();
-    expect(root.container.queryAll(n => n.props.accessibilityLabel === t('paywallOffer.cabin')).length).toBeGreaterThan(0);
+    const label = root.container.queryAll(n => n.props.testID === 'goal-image-example')[0].props.accessibilityLabel;
+    expect(label).toContain(t('paywallOffer.cabin'));
+    expect(label).toContain(t('paywallOffer.example'));
+    expect(label).toMatch(/Nano Banana Pro · 17/);
     expect(textOf(root.container)).toMatch(/Nano Banana Pro · 17/);
+});
+
+test('enlarged captions follow the picture, with no expired prices on the spoken label', async () => {
+    const dims = jest.spyOn(RN as { useWindowDimensions: unknown }, 'useWindowDimensions', 'get').mockReturnValue(() => ({ width: 375, height: 667, fontScale: 1.6, scale: 2 }));
+    try {
+        mockGoal = 'image';
+        mockCatalog.mockRejectedValueOnce(new Error('offline'));
+        await render();
+        const picture = root.container.queryAll(n => n.props.testID === 'goal-image-example')[0];
+        expect(picture.props.style.flexDirection).toBe('column');
+        expect(picture.props.accessibilityLabel).toContain('Nano Banana Pro');
+        expect(picture.props.accessibilityLabel).not.toMatch(/credits/);
+        await exampleCatalog();
+        expect(mockCatalog).toHaveBeenCalledTimes(1);
+    } finally { dims.mockRestore(); }
 });

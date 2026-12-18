@@ -41,7 +41,8 @@ jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
-jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ push: jest.fn() }) }));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ push: mockNavigate }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
 
 let root: Root;
@@ -115,9 +116,11 @@ test('both periods show monthly output and the yearly card announces its saving'
         expect(all()).toContain('Or 40 songs each month (60 seconds max) at 5 credits each');
     };
     checkCounts();
+    expect(all()).not.toContain('Over 12 months');
     expect(all()).not.toContain('Save £20.00 a year');
     await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
     checkCounts();
+    expect(all()).toContain('Over 12 months, up to 1,200 images, 120 videos or 480 songs');
     const annual = radio('starter-annual');
     for (const line of ['Credits arrive monthly', 'Save £20.00 a year', 'About £8.33 per month']) {
         expect(textOf(annual)).toContain(line);
@@ -218,7 +221,12 @@ test('Restore starts the tracked, exclusive restore and the legal links stay rea
     const restore = root.container.queryAll(n => n.props.accessibilityLabel === t('credits.restore') && n.props.onClick)[0];
     await press(restore);
     expect(mockStart).toHaveBeenCalledWith({ kind: 'restore' });
-    expect(all()).toContain(t('account.legal.terms'));
+    expect(all()).toContain('Secure payment through Apple or Google');
+    expect(all()).toContain('Renews automatically. Cancel anytime in your store account.');
+    for (const [label, path] of [['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']]) {
+        await press(root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0]);
+        expect(mockNavigate).toHaveBeenCalledWith(path);
+    }
 });
 
 test.each([
@@ -240,4 +248,22 @@ test('largest text stacks periods and places the inline renewal after account co
         expect(nodes.find(n => n.props.testID === 'hard-paywall')?.props.experimental_accessibilityOrder).toEqual(['offer-body', 'offer-dismiss']);
         expect(nodes.find(n => n.props.testID === 'toggle-tool-guide')?.props.accessibilityState.expanded).toBe(false);
     } finally { dims.mockRestore(); }
+});
+
+test('verified plan access leaves a focus target after dismissal, ordinary dismissal does not', async () => {
+    const active = () => root.container.queryAll(n => n.props.testID === 'plan-active-confirmation');
+    await render();
+    const dismiss = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    await act(async () => dismiss.onRequestClose());
+    await act(async () => dismiss.onDismiss());
+    expect(active()).toHaveLength(0);
+    await render();
+    try {
+        const presented = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+        mockBilling.paidAccess = true;
+        await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+        await act(async () => presented.onDismiss());
+        expect(active()[0].props.accessibilityLabel).toBe(t('paywallOffer.active'));
+        expect(active()[0].props.accessible).toBe(true);
+    } finally { mockBilling.paidAccess = false; }
 });

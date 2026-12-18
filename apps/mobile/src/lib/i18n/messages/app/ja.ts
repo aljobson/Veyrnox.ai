@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "paywallOffer.annualCounts": "12か月で最大画像{i}枚、動画{v}本、または楽曲{s}曲（最長60秒）",
     "paywallOffer.image": "画像は1枚{c}クレジットで月に最大{n}枚",
     "paywallOffer.video": "または動画は1本{c}クレジットで月に{n}本",
     "paywallOffer.song": "または楽曲（最大60秒）は1曲{c}クレジットで月に{n}曲",
@@ -9290,6 +9291,9 @@ export default {
     "paywallOffer.ctaMonthly": "{plan}に登録 · 月額{price}",
     "paywallOffer.ctaYearly": "{plan}に登録 · 年額{price}",
     "paywallOffer.subscribe": "登録する",
+    "paywallOffer.secure": "Apple または Google 経由の安全な決済",
+    "paywallOffer.renewal": "自動更新されます。ストアのアカウントからいつでも解約できます。",
+    "paywallOffer.terms": "利用規約",
     "paywallOffer.checking": "プランを確認中…",
     "paywallOffer.loadFailed": "プランを読み込めませんでした。",
     "paywallOffer.offerChanged": "このオファーは変更されました。新しい合計金額をご確認ください。",

@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "paywallOffer.annualCounts": "In 12 Monaten bis zu {i} Bilder, {v} Videos oder {s} Songs (max. 60 Sekunden)",
     "paywallOffer.image": "Bis zu {n} Bilder pro Monat für je {c} Credits",
     "paywallOffer.video": "Oder {n} Videos pro Monat für je {c} Credits",
     "paywallOffer.song": "Oder {n} Songs (max. 60 Sekunden) pro Monat für je {c} Credits",
@@ -9410,6 +9411,9 @@ export default {
     "paywallOffer.ctaMonthly": "{plan} abonnieren · {price} pro Monat",
     "paywallOffer.ctaYearly": "{plan} abonnieren · {price} pro Jahr",
     "paywallOffer.subscribe": "Abonnieren",
+    "paywallOffer.secure": "Sichere Zahlung über Apple oder Google",
+    "paywallOffer.renewal": "Automatische Verlängerung. Jederzeit im Store-Konto kündbar.",
+    "paywallOffer.terms": "Nutzungsbedingungen",
     "paywallOffer.checking": "Pläne werden geprüft…",
     "paywallOffer.loadFailed": "Wir konnten die Pläne nicht laden.",
     "paywallOffer.offerChanged": "Dieses Angebot hat sich geändert. Prüfe den neuen Gesamtbetrag.",

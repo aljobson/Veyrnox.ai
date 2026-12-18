@@ -8,6 +8,7 @@ import { OfferButton } from './OfferButton';
 import { OFFER } from './offerPalette';
 
 interface OfferSummaryProps {
+    children?: React.ReactNode;
     chosen: PaidPlan | null;
     terms: string | null;
     notice: string | null;
@@ -39,7 +40,7 @@ export function offerSummaryInline({ height, fontScale }: { height: number; font
 // The sticky footer: what renews and when, the one charging action, and Restore with the legal links. Pinned, its
 // details scroll inside a capped height while the CTA and links stay visible; inline, everything scrolls with the page
 // so nothing is ever out of reach.
-export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, bottomInset, onBuy, inline = false }: OfferSummaryProps) {
+export function OfferSummary({ children, chosen, terms, notice, status, canBuy, showCta, bottomInset, onBuy, inline = false }: OfferSummaryProps) {
     const label = chosen
         ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
@@ -54,7 +55,12 @@ export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, b
             {notice ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{notice}</Text> : null}
             {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
         </Details>
-        {showCta ? <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} /> : null}
+        {showCta ? <>
+            <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={t('paywallOffer.secure')}>{'🔒 '}{t('paywallOffer.secure')}</Text>
+            <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} />
+            <Text maxFontSizeMultiplier={0} variant="caption" style={styles.trust}>{t('paywallOffer.renewal')}</Text>
+        </> : null}
+        {children}
 
     </View>;
 }
@@ -62,7 +68,7 @@ export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, b
 export function OfferLinks({ canRestore, onRestore, onLink }: OfferLinksProps) {
     return (<View style={styles.links}>
             <OfferButton variant="link" label={t('credits.restore')} disabled={!canRestore} onPress={onRestore} />
-            {LEGAL_LINKS.slice(0, 2).map(item => <OfferButton key={item.route} variant="link" accessibilityRole="link" label={t(item.labelKey)} onPress={() => onLink(item.route)} />)}
+            {LEGAL_LINKS.slice(0, 2).map(item => <OfferButton key={item.route} variant="link" accessibilityRole="link" label={t(item.route === '/legal/terms' ? 'paywallOffer.terms' : 'chrome.privacyPolicy')} onPress={() => onLink(item.route)} />)}
         </View>);
 }
 
@@ -71,6 +77,7 @@ const styles = StyleSheet.create({
     inline: { gap: 8, paddingTop: OFFER.gap, borderTopWidth: 1, borderTopColor: OFFER.outline },
     scroll: { flexGrow: 0, flexShrink: 1 },
     body: { gap: 4 },
+    trust: { textAlign: 'center', color: OFFER.secondary },
     links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
     fg: { color: OFFER.fg },
     secondary: { color: OFFER.secondary },

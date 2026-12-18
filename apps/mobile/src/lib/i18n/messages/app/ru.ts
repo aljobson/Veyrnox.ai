@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "paywallOffer.annualCounts": "За 12 месяцев до {i} изображений, {v} видео или {s} песен (до 60 секунд)",
     "paywallOffer.image": "До {n} изображений в месяц по {c} кредитов",
     "paywallOffer.video": "Или {n} видео в месяц по {c} кредитов",
     "paywallOffer.song": "Или {n} песен (до 60 секунд) в месяц по {c} кредитов",
@@ -9647,6 +9648,9 @@ export default {
     "paywallOffer.ctaMonthly": "Оформить {plan} · {price} в месяц",
     "paywallOffer.ctaYearly": "Оформить {plan} · {price} в год",
     "paywallOffer.subscribe": "Оформить",
+    "paywallOffer.secure": "Безопасная оплата через Apple или Google",
+    "paywallOffer.renewal": "Подписка продлевается автоматически. Отменить её можно в любое время в аккаунте магазина.",
+    "paywallOffer.terms": "Условия использования",
     "paywallOffer.checking": "Проверяем тарифы…",
     "paywallOffer.loadFailed": "Не удалось загрузить тарифы.",
     "paywallOffer.offerChanged": "Предложение изменилось. Проверьте новую сумму.",

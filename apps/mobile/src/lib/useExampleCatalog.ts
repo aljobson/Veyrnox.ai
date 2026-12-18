@@ -3,31 +3,25 @@ import { subscribeCacheUser } from './appCache';
 import { fetchAllCatalog, type CatalogModel } from './media';
 
 type Snapshot = { models: CatalogModel[]; expires: number };
-let snapshot: Snapshot | undefined;
-let pending: Promise<Snapshot> | undefined;
-let session = 0;
+// Each session owns one attempt, including failed and empty responses. Expiry
+// removes examples locally. It never triggers another request on offer reopen.
+let request: Promise<Snapshot> | undefined;
 export function clearExampleCatalog() {
-    session++;
-    snapshot = pending = undefined;
+    request = undefined;
 }
 subscribeCacheUser(clearExampleCatalog);
 
 export function exampleCatalog() {
-    if (snapshot && snapshot.expires > Date.now()) return Promise.resolve(snapshot);
-    if (pending) return pending;
-    const started = session;
-    pending = fetchAllCatalog({ freshOnly: true }).then(models => {
-        const result = { models, expires: Date.now() + 300_000 };
-        if (started === session && models.length) snapshot = result;
-        return result;
-    }).finally(() => { if (started === session) pending = undefined; });
-    return pending;
+    request ??= fetchAllCatalog({ freshOnly: true })
+        .then(models => ({ models, expires: Date.now() + 300_000 }))
+        .catch(() => ({ models: [], expires: 0 }));
+    return request;
 }
 
 export function useExampleCatalog(enabled: boolean) {
     const [models, setModels] = useState<CatalogModel[]>([]);
     useEffect(() => {
-        if (!enabled) return;
+        if (!enabled) { setModels([]); return; }
         let live = true;
         let timer: ReturnType<typeof setTimeout>;
         const stop = subscribeCacheUser(() => { live = false; setModels([]); });

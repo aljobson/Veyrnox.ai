@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "paywallOffer.annualCounts": "12개월간 최대 이미지 {i}장, 동영상 {v}개 또는 노래 {s}곡(최대 60초)",
     "paywallOffer.image": "이미지당 {c}크레딧으로 매달 최대 {n}장",
     "paywallOffer.video": "또는 영상당 {c}크레딧으로 매달 {n}개",
     "paywallOffer.song": "또는 곡당 {c}크레딧으로 매달 {n}곡(최대 60초)",
@@ -9290,6 +9291,9 @@ export default {
     "paywallOffer.ctaMonthly": "{plan} 구독 · 월 {price}",
     "paywallOffer.ctaYearly": "{plan} 구독 · 연 {price}",
     "paywallOffer.subscribe": "구독하기",
+    "paywallOffer.secure": "Apple 또는 Google을 통한 안전한 결제",
+    "paywallOffer.renewal": "자동으로 갱신됩니다. 스토어 계정에서 언제든지 해지할 수 있습니다.",
+    "paywallOffer.terms": "이용 약관",
     "paywallOffer.checking": "플랜 확인 중…",
     "paywallOffer.loadFailed": "플랜을 불러오지 못했습니다.",
     "paywallOffer.offerChanged": "이 혜택이 변경되었습니다. 새 총액을 확인하세요.",

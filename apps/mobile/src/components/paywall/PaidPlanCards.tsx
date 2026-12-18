@@ -44,6 +44,15 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
                     <PlanCard saving={amount} plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
                     {examples ? (['image', 'video', 'song'] as const).map(key =>
                         <Text maxFontSizeMultiplier={0} key={key} variant="footnote" style={styles.fg}>{t(key === 'image' ? 'paywallOffer.image' : key === 'video' ? 'paywallOffer.video' : 'paywallOffer.song', { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
+                    {examples && plan.interval === 'year' ? (
+                        <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>
+                            {t('paywallOffer.annualCounts', {
+                                i: formatNumber(Math.floor(plan.grant / examples.image) * 12),
+                                v: formatNumber(Math.floor(plan.grant / examples.video) * 12),
+                                s: formatNumber(Math.floor(plan.grant / examples.song) * 12),
+                            })}
+                        </Text>
+                    ) : null}
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}{publish ? ' · ' + t('paywallOffer.perMonth', { price: publish }) : ''}</Text>
                 </View>;
@@ -54,6 +63,7 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
 
 function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: string | null; plan: PaidPlan; selected: boolean; disabled: boolean; onChoose: (id: string) => void }) {
     const name = planName(plan.generationPlan);
+    const enlarged = useWindowDimensions().fontScale >= 1.6;
     const recommended = isRecommendedPlan(plan);
     const price = t(plan.interval === 'year' ? 'paywallOffer.perYear' : 'paywallOffer.perMonth', { price: plan.priceString });
     const grant = t('credits.plan.allowance', { count: formatNumber(plan.grant) });
@@ -66,9 +76,10 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
         <View style={styles.top}>
             <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.dot} /> : null}</View>
             <Text maxFontSizeMultiplier={0} variant="title3" style={[styles.fg, styles.name]}>{name}</Text>
-            {recommended ? <View style={styles.pill}><Text maxFontSizeMultiplier={0} variant="caption" style={styles.pillInk}>{t('paywallOffer.recommended')}</Text></View> : null}
+            {recommended && !enlarged ? <View style={styles.pill}><Text maxFontSizeMultiplier={0} variant="caption" style={styles.pillInk}>{t('paywallOffer.recommended')}</Text></View> : null}
         </View>
-        <Text maxFontSizeMultiplier={0} variant="title2" style={styles.fg}>{price}</Text>
+        {recommended && enlarged ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.amber}>{t('paywallOffer.recommended')}</Text> : null}
+        <Text maxFontSizeMultiplier={0} variant="title2"  style={styles.fg}>{price}</Text>
         <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{grant}</Text>
         {yearly.filter(Boolean).map(line => <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
         {savingLine ? <Text maxFontSizeMultiplier={0} style={styles.amber}>{savingLine}</Text> : null}

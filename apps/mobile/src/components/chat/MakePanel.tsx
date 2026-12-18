@@ -1,3 +1,4 @@
+import { afterOfferDismissal } from '../../lib/offerDismissal';
 import { requestShortfall } from '../../lib/paywallPrompt';
 import { hardPaywallEnabled } from '../../lib/hardPaywall';
 import { generationSignature } from '../../lib/generationSubmit';
@@ -5,7 +6,7 @@ import { rawText } from '../../lib/i18n/translate';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { subscribeCacheUser } from '../../lib/appCache';
 import { MIN_TARGET } from '../../lib/a11y';
@@ -105,11 +106,38 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const waiting = Object.values(sending).some(Boolean);
     const ready = !!model && !promptTooLong && makeReady(model, text, references, waiting, opts) && !state.submitting;
     const close = () => { epoch.current++; state.close(); onClose(); };
-    const buy = () => requestShortfall(kind === 'audio' ? 'song' : kind, balance ?? 0, hardPaywallEnabled());
+    // Keep the form mounted while iOS hands its presentation slot to the offer.
+    const [yielding, setYielding] = useState(false);
+    const queued = useRef<(() => void) | null>(null);
+    const stop = useRef<(() => void) | null>(null);
+    useEffect(() => {
+        const cancel = () => {
+            queued.current = null;
+            stop.current?.();
+            stop.current = null;
+        };
+        setYielding(false);
+        const unsubscribe = subscribeCacheUser(() => { cancel(); setYielding(false); });
+        return () => { cancel(); unsubscribe(); };
+    }, [visible]);
+    function buy() {
+        const open = () => requestShortfall(kind === 'audio' ? 'song' : kind, balance ?? 0, hardPaywallEnabled());
+        if (Platform.OS !== 'ios') return open();
+        if (queued.current || yielding) return;
+        queued.current = open;
+        setYielding(true);
+    }
+    function dismissed() {
+        const open = queued.current;
+        if (!visible || !open) return;
+        queued.current = null;
+        stop.current = afterOfferDismissal(() => setYielding(false));
+        open();
+    }
     const label = retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price);
 
     return (
-        <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={close}>
+        <Modal visible={visible && !yielding} onDismiss={dismissed} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={close}>
             <KeyboardScreen style={styles.screen}>
             <KeyboardFormScrollView onAccessibilityEscape={close} contentContainerStyle={[styles.content, modalSafePadding(insets), { paddingTop: Math.max(56, insets.top + 16) }]} keyboardShouldPersistTaps="handled">
                 <Text variant="title2" accessibilityRole="header">{t('chat.make.title')}</Text>

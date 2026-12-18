@@ -1,3 +1,4 @@
+import { offerDismissed } from '../lib/offerDismissal';
 import { takeOfferOrigin } from '../lib/offerFocus';
 import { GoalImageExample } from './GoalImageExample';
 import { creationExamples } from '../lib/creditOffers';
@@ -132,25 +133,59 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
         setMusicPlan(false);
         setDismissed(false);
     }, [generation, pathname, state]);
-    const show = (musicPlan || state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
+    const show = ((musicPlan && !billing.paidAccess) || state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
     useEffect(() => { if (show) captureEvent('paywall_viewed', { mode: 'hard' }); }, [show]);
     const origin = useRef<(() => void) | undefined>(undefined);
+    // Only a verified entitlement opening the gate can replace the invoking
+    // control as the focus destination. Credits alone also open the gate.
+    const [confirmed, setConfirmed] = useState(false);
+    const wasVisible = useRef(false);
+    const success = useRef(false);
     const restore = useCallback(() => {
-        origin.current?.();
+        if (success.current) setConfirmed(true);
+        else origin.current?.();
         origin.current = undefined;
+        success.current = false;
     }, []);
     useLayoutEffect(() => {
         if (show) origin.current = takeOfferOrigin();
-        else if (Platform.OS !== 'ios') restore();
-    }, [show, restore]);
+        if (!show && wasVisible.current) {
+            success.current = billing.paidAccess && !dismissed;
+            if (Platform.OS !== 'ios') restore();
+        }
+        wasVisible.current = show;
+    }, [show, billing.paidAccess, dismissed, restore]);
+    useLayoutEffect(() => {
+        setConfirmed(false);
+        success.current = false;
+    }, [generation, pathname]);
+    useLayoutEffect(() => {
+        if (show || !billing.paidAccess) setConfirmed(false);
+    }, [show, billing.paidAccess]);
     const [presented, setPresented] = useState(false);
     useLayoutEffect(() => { if (!show) setPresented(false); }, [show]);
     return <>
+        {confirmed && billing.paidAccess && !show ? <PlanConfirmation /> : null}
         {children}
-        <Modal visible={show} onDismiss={restore} onShow={() => setPresented(true)} animationType="slide" onRequestClose={() => setDismissed(true)}>
+        <Modal visible={show} onDismiss={() => { restore(); offerDismissed(); }} onShow={() => setPresented(true)} animationType="slide" onRequestClose={() => setDismissed(true)}>
             {show ? <LockedScreen presented={presented} requested={requested} checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /> : null}
         </Modal>
     </>;
+}
+
+function PlanConfirmation() {
+    const insets = useOptionalSafeAreaInsets();
+    const target = useRef<React.ComponentRef<typeof View>>(null);
+    const focused = useRef(false);
+    return <View testID="plan-active-confirmation" accessible accessibilityLabel={t('paywallOffer.active')}
+        ref={target} onLayout={() => {
+            if (target.current && !focused.current) {
+                focused.current = true;
+                AccessibilityInfo.sendAccessibilityEvent(target.current, 'focus');
+            }
+        }} style={{ paddingTop: insets.top + 8, paddingBottom: 8, alignItems: 'center' }}>
+        <Text variant="callout">{t('paywallOffer.active')}</Text>
+    </View>;
 }
 
 function LockedScreen({ presented, requested, checking, unknown, onRetry, onClose }: { presented: boolean; requested: CopyKind | null | undefined; checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
@@ -213,7 +248,9 @@ function LockedScreen({ presented, requested, checking, unknown, onRetry, onClos
     const summary = <OfferSummary inline={inline} chosen={showPlans ? chosen : null} showCta={showPlans}
         terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
         notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy}
-        bottomInset={safe.paddingBottom} onBuy={buy} />;
+        bottomInset={safe.paddingBottom} onBuy={buy}>
+        {!unknown ? <OfferLinks canRestore={!purchase.busy && billing.canRestore} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} /> : null}
+    </OfferSummary>;
     return <View style={styles.screen} testID="hard-paywall" experimental_accessibilityOrder={inline ? ['offer-body', 'offer-dismiss'] : ['offer-body', 'offer-footer', 'offer-dismiss']} accessibilityViewIsModal onAccessibilityEscape={onClose}>
         {/* Fixed above the scroll area: its opaque band covers the clock area, and "Not now" stays reachable while the page scrolls. */}
         <View nativeID="offer-dismiss" testID="hard-paywall-top" style={[styles.topBar, { paddingTop: Math.max(20, insets.top) + 4, paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight }]}>
@@ -229,7 +266,7 @@ function LockedScreen({ presented, requested, checking, unknown, onRetry, onClos
                         : t('credits.hardPaywall.firstRun.saved')}
                 </Text> : null}
             </View>
-            {kind === 'video' ? <GoalPreviewStage models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
+            {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
             {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
             {unknown ? <View style={styles.block}>
                 <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>
@@ -250,7 +287,6 @@ function LockedScreen({ presented, requested, checking, unknown, onRetry, onClos
                 {showPlans && changed && chosen ? <OfferButton label={[t('paywallOffer.review'), t(chosen.interval === 'month' ? 'paywallOffer.perMonth' : 'paywallOffer.perYear', { price: chosen.priceString })].join(' · ')} onPress={() => offer.choose(chosen.id)} disabled={purchase.busy} /> : null}
                 {showPlans ? <PaidPlanCards examples={creationExamples(live)} publish={publish} plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
-                <OfferLinks canRestore={!purchase.busy && billing.canRestore} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />
                 <OfferButton testID="toggle-tool-guide" expanded={guide} variant="link" label={t(guide ? 'paywallOffer.less' : 'paywallOffer.guide.title')} onPress={() => setGuide(!guide)} />
                 {guide ? <>
                 <View style={styles.block}>

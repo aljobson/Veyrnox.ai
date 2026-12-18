@@ -101,3 +101,10 @@ test('stalls release each player and stop after two explicit retries', async () 
     }
     expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(0);
 });
+
+test('paywall shows its poster before the native modal is presented, without starting a stream', async () => {
+    await act(async () => root.render(<GoalPreviewStage presented={false} />));
+    expect(mockPlayers).toHaveLength(0);
+    await act(async () => root.render(<GoalPreviewStage presented />));
+    expect(mockPlayers).toHaveLength(1);
+});

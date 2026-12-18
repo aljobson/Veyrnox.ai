@@ -11,7 +11,7 @@ import { OfferButton } from './paywall/OfferButton';
 import { Text } from './ui';
 
 // Owner approved Ellis on 17 December 2026. The other showcase clips remain available outside first run.
-export function GoalPreviewStage({ firstRun = false, models }: { firstRun?: boolean; models?: CatalogModel[] }) {
+export function GoalPreviewStage({ firstRun = false, models, presented = true }: { presented?: boolean; firstRun?: boolean; models?: CatalogModel[] }) {
     const catalog = useExampleCatalog(firstRun);
     const parts = ['nano-banana-pro-edit', 'kling-3.0-i2v'].map(id => (models ?? catalog).find(m => !m.gated && m.id === id)?.credits ?? 0);
     const total = parts.every(n => Number.isSafeInteger(n) && n > 0) ? parts[0] + parts[1] : null;
@@ -34,7 +34,7 @@ export function GoalPreviewStage({ firstRun = false, models }: { firstRun?: bool
     const [failures, setFailures] = useState(0);
     const [failed, setFailed] = useState(false);
     const [shown, setShown] = useState(false);
-    const playing = active && !failed && (manual ?? autoplay);
+    const playing = presented && active && !failed && (manual ?? autoplay);
     const fail = useCallback(() => {
         setFailed(true);
         setFailures(n => n + 1);

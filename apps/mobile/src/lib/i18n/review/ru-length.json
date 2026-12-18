@@ -5298,6 +5298,12 @@
     "ratio": 1.75
   },
   {
+    "id": "paywallOffer.terms",
+    "english": "Terms of Use",
+    "translation": "Условия использования",
+    "ratio": 1.75
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",

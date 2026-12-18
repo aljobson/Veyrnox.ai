@@ -26,8 +26,8 @@ import { usePaywallFeedback } from './PaywallFeedback';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
-export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
-    reason: PaywallReason; onClose: () => void; onOptions: () => void; onLegal: (index: number) => void;
+export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOptions, onLegal }: {
+    visible?: boolean; onDismiss?: () => void; reason: PaywallReason; onClose: () => void; onOptions: () => void; onLegal: (index: number) => void;
 }) {
     const s = useThemedStyles(sheets);
     const { height, fontScale } = useWindowDimensions();
@@ -123,7 +123,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     }
     const close = () => { if (actions.close) onClose(); };
     const short = height < 500;
-    return <Modal transparent visible animationType={feedback.still ? 'none' : 'fade'} onRequestClose={close}>
+    return <Modal transparent visible={visible} onDismiss={onDismiss} animationType={feedback.still ? 'none' : 'fade'} onRequestClose={close}>
         <View style={[s.backdrop, modalSafePadding(insets)]} onAccessibilityEscape={close}>
             <View testID="purchase-paywall" style={[s.card, { maxHeight: Math.max(240, height - insets.top - insets.bottom - 32) }]} accessibilityViewIsModal>
                 <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">

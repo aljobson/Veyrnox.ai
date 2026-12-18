@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "paywallOffer.annualCounts": "12 个月内最多可生成 {i} 张图片、{v} 个视频或 {s} 首歌曲（最长 60 秒）",
     "paywallOffer.image": "每张 {c} 积分，每月最多 {n} 张图片",
     "paywallOffer.video": "或每个 {c} 积分，每月共 {n} 个视频",
     "paywallOffer.song": "或每首 {c} 积分，每月共 {n} 首歌曲（最长 60 秒）",
@@ -9290,6 +9291,9 @@ export default {
     "paywallOffer.ctaMonthly": "订阅 {plan} · 每月 {price}",
     "paywallOffer.ctaYearly": "订阅 {plan} · 每年 {price}",
     "paywallOffer.subscribe": "订阅",
+    "paywallOffer.secure": "通过 Apple 或 Google 安全付款",
+    "paywallOffer.renewal": "自动续订。可随时在商店账户中取消。",
+    "paywallOffer.terms": "使用条款",
     "paywallOffer.checking": "正在检查套餐…",
     "paywallOffer.loadFailed": "无法加载套餐。",
     "paywallOffer.offerChanged": "此优惠已变更。请查看新的总额。",

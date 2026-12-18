@@ -8016,6 +8016,12 @@
     "ratio": 2
   },
   {
+    "id": "paywallOffer.terms",
+    "english": "Terms of Use",
+    "translation": "Conditions d’utilisation",
+    "ratio": 2
+  },
+  {
     "id": "paywallOffer.checking",
     "english": "Checking plans…",
     "translation": "Vérification des forfaits…",

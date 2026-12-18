@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "paywallOffer.annualCounts": "12 महीनों में अधिकतम {i} चित्र, {v} वीडियो या {s} गाने (अधिकतम 60 सेकंड)",
     "paywallOffer.image": "{c} क्रेडिट प्रति चित्र पर हर महीने {n} चित्र तक",
     "paywallOffer.video": "या {c} क्रेडिट प्रति वीडियो पर हर महीने {n} वीडियो",
     "paywallOffer.song": "या {c} क्रेडिट प्रति गाने पर हर महीने {n} गाने (अधिकतम 60 सेकंड)",
@@ -9409,6 +9410,9 @@ export default {
     "paywallOffer.ctaMonthly": "{plan} सब्सक्राइब करें · {price} प्रति माह",
     "paywallOffer.ctaYearly": "{plan} सब्सक्राइब करें · {price} प्रति वर्ष",
     "paywallOffer.subscribe": "सब्सक्राइब करें",
+    "paywallOffer.secure": "Apple या Google से सुरक्षित भुगतान",
+    "paywallOffer.renewal": "सदस्यता अपने आप रिन्यू होती है। अपने स्टोर खाते से कभी भी रद्द करें।",
+    "paywallOffer.terms": "उपयोग की शर्तें",
     "paywallOffer.checking": "प्लान जांचे जा रहे हैं…",
     "paywallOffer.loadFailed": "हम प्लान लोड नहीं कर सके।",
     "paywallOffer.offerChanged": "यह ऑफ़र बदल गया है। नई कुल राशि देखें।",
