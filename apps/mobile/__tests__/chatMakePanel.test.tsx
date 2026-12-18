@@ -1,6 +1,6 @@
 import { offerDismissed, offerNavigated } from '../src/lib/offerDismissal';
 import * as hardPaywall from '../src/lib/hardPaywall';
-import { listenForOffer } from '../src/lib/paywallPrompt';
+import { listenForOffer, setOfferAccess } from '../src/lib/paywallPrompt';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -107,6 +107,31 @@ test('low balance keeps Create pressable and offers credits without sending', as
     const offer = jest.fn(), stop = listenForOffer('credits', offer);
     await press(paid()); await handOff(offer); expect(offer).toHaveBeenCalledWith('image'); expect(mockCreate).not.toHaveBeenCalled(); stop();
 });
+test.each([
+    { balance: 0, entitled: false, sends: 0 },
+    { balance: 5, entitled: false, sends: 1 },
+    { balance: 0, entitled: true, sends: 1 },
+])('daily allowance at balance $balance with entitlement $entitled sends $sends times', async ({ balance, entitled, sends }) => {
+    const offer = jest.fn(), stop = listenForOffer('plan', offer);
+    setOfferAccess(entitled);
+    try {
+        mockBalance = balance;
+        mockApi.getBalance.mockResolvedValue({ balance });
+        jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
+        await reopen();
+        await press(t('opt.costFree'));
+        if (!sends) {
+            await handOff(offer);
+            expect(offer).toHaveBeenCalledWith('image');
+            expect(promptField().props.value).toBe('A quiet lake');
+        } else {
+            expect(mockCreate.mock.calls[0][0].maxCharge).toBe(0);
+            expect(offer).not.toHaveBeenCalled();
+        }
+        expect(mockCreate).toHaveBeenCalledTimes(sends);
+    } finally { stop(); setOfferAccess(false); }
+});
+
 test('free allowance is invalidated at submit until the owned refresh returns', async () => {
     jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 }); await reopen();
     expect(hasText(t('create.workspace.generateFree'))).toBe(true);
