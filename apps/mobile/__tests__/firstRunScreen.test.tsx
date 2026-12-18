@@ -262,8 +262,10 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
         // The first button is Vey, which is hidden from assistive technology.
-        expect(buttons().slice(-6).map(n => n.props.accessibilityLabel))
-            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.editVideo'), t('create.firstGoal.editMusic'), t('create.firstGoal.skip')]);
+        expect(labelled(t('create.firstGoal.editVideo'))).toBeFalsy();
+        await press(t('paywallOffer.more'));
+        expect(buttons().slice(-8).map(n => n.props.accessibilityLabel))
+            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.editVideo'), t('create.firstGoal.editMusic'), t('create.firstGoal.publish'), t('paywallOffer.less'), t('create.firstGoal.skip')]);
         // One app takes them from making to editing to publishing.
         expect(hasText(t('create.firstRun.journey.title'))).toBe(true);
         for (const step of ['make', 'edit', 'share'] as const) expect(hasText(t(`create.firstRun.journey.${step}`))).toBe(true);
@@ -278,6 +280,7 @@ describe('one question (ADR-0380 phase 4)', () => {
     test('image opens the starter form with the everyday example, and nothing about role or destination is written', async () => {
         await mount();
         await press(t('create.firstGoal.image'));
+        await press(t('create.firstGoal.image'));
         expect(writeFirstGoal).toHaveBeenCalledWith('image');
         expect(writeFirstProfile).not.toHaveBeenCalled();
         expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image'), expect.anything());
@@ -291,6 +294,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         jest.mocked(loadFirstOnboarding).mockResolvedValue({ goal: null, role: 'business', destination: 'reels', version: 1, currentStep: 'goal', completed: false });
         await mount();
         await press(t('create.firstGoal.image'));
+        await press(t('create.firstGoal.image'));
         expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image', 'business', 'reels'), expect.anything());
         expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { modelId: 'prompt-image', prompt: t('create.firstRun.example.work.image') } }));
     });
@@ -298,12 +302,15 @@ describe('one question (ADR-0380 phase 4)', () => {
     test('audio opens Music at Song, not the Audio hub', async () => {
         await mount();
         await press(t('create.firstGoal.audio'));
+        await press(t('create.firstGoal.audio'));
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/music/create');
     });
 
     test('edit a video opens the Editor tab', async () => {
         await mount();
+        await press(t('paywallOffer.more'));
+        await press(t('create.firstGoal.editVideo'));
         await press(t('create.firstGoal.editVideo'));
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/editor');
@@ -311,6 +318,8 @@ describe('one question (ADR-0380 phase 4)', () => {
 
     test('edit music opens the Beat editor', async () => {
         await mount();
+        await press(t('paywallOffer.more'));
+        await press(t('create.firstGoal.editMusic'));
         await press(t('create.firstGoal.editMusic'));
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/beats');
@@ -341,6 +350,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         jest.mocked(createDraftToKeep).mockResolvedValueOnce(kept);
         await mount();
         await press(t('create.firstGoal.image'));
+        await press(t('create.firstGoal.image'));
         expect(createDraftToKeep).toHaveBeenCalledWith('A', expect.anything());
         expect(mockPush.mock.calls).toEqual([[href]]);
     });
@@ -349,6 +359,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         let release!: (value: null) => void;
         jest.mocked(createDraftToKeep).mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
         await mount();
+        await press(t('create.firstGoal.image'));
         await press(t('create.firstGoal.image'));
         expect(mockReplace).not.toHaveBeenCalled();
         await act(async () => { release(null); await Promise.resolve(); });
@@ -381,7 +392,8 @@ describe('one question (ADR-0380 phase 4)', () => {
 
     test('a double tap completes once', async () => {
         await mount();
-        await act(async () => { labelled(t('create.firstGoal.audio'))!.props.onClick(event); labelled(t('create.firstGoal.video'))!.props.onClick(event); jest.advanceTimersByTime(400); });
+        await press(t('create.firstGoal.audio'));
+        await act(async () => { labelled(t('create.firstGoal.audio'))!.props.onClick(event); labelled(t('create.firstGoal.audio'))!.props.onClick(event); jest.advanceTimersByTime(400); });
         expect(writeFirstGoal).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledTimes(1);
     });

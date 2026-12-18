@@ -1,5 +1,17 @@
 // Generation paywall: plan cards, the six-tool guide, the renewal summary and purchase states.
 export default {
+    "paywallOffer.image": "Up to {n} images at {c} credits each",
+    "paywallOffer.video": "Or {n} videos at {c} credits each",
+    "paywallOffer.song": "Or {n} songs (60 seconds max) at {c} credits each",
+    "paywallOffer.saving": "Save {amount} a year",
+    "paywallOffer.more": "See everything",
+    "paywallOffer.less": "See less",
+    "paywallOffer.excluded": "Not included in this plan",
+    "paywallOffer.change": "Change",
+    "paywallOffer.ellis": "Start with Ellis’s photo",
+    "paywallOffer.example": "Example created with AI",
+    "paywallOffer.createPrice": "Create · {credits} credits",
+    "paywallOffer.review": "Review new total",
     'paywallOffer.title': 'Choose your creation plan',
     'paywallOffer.body': 'Get credits each month for AI tools. The cost depends on the model and settings.',
     'paywallOffer.publishSeparate': 'Publishing is a separate subscription.',

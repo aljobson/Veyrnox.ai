@@ -1,14 +1,17 @@
+import { shortfall } from '../../../lib/lowBalance';
+import { requestOffer } from '../../../lib/paywallPrompt';
+import { hardPaywallEnabled } from '../../../lib/hardPaywall';
 import { ds } from '../../../theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Chip, Text, useThemedStyles } from '../../ui';
 import { LoadingSkeleton } from '../../LoadingSkeleton';
-import { t } from '../../../lib/i18n';
+import { plural, t } from '../../../lib/i18n';
 import { english } from '../../../lib/i18n/binding';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
-import { boughtWith, pressedWith, readVideoDraft, saveVideoWords } from '../../../lib/music/video/drafts';
+import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
 import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, overflowingShots, styleDirection, textProblem, videoRequest } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
@@ -112,10 +115,31 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         await press.press(quote);
     };
     const now = form.draft();
+    const boughtAs = now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null;
+    const latestQuote = useRef(askQuote);
+    latestQuote.current = askQuote;
+    useEffect(() => {
+        if (quote?.expires_at && !press.held && !press.busy) {
+            const expiry = Date.parse(quote.expires_at);
+            if (!Number.isFinite(expiry)) return;
+            const timer = setTimeout(() => setQuoted(null), Math.min(2147483647, Math.max(0, expiry - Date.now())));
+            return () => clearTimeout(timer);
+        }
+        if (boughtAs || !complete || quoting || quoteError || quote || press.held || press.busy) return;
+        const timer = setTimeout(() => void latestQuote.current(), 1200);
+        return () => clearTimeout(timer);
+    }, [body, complete, quoting, quoteError, quote, press.held, press.busy, boughtAs]);
     const action = videoReceiptAction({ quote, quoting, quoteError, press, canQuote: complete,
-        boughtAs: now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null,
-        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('music.video.receipt.create'), quoteLabel: t('create.oneScreen.getPrice') }, {
-        open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: () => router.push('/credits'),
+        boughtAs,
+        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('music.video.receipt.create'), quoteLabel: quoteError ? t('recovery.retry') : complete && !press.held ? t('editorAi.quoting') : t('chat.make.button') }, {
+        open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: async () => {
+            if (!quote || !now) return;
+            const version = asked.current;
+            const kept = await videoDraftOnPhone(account, now);
+            if (version !== asked.current) return;
+            if (!kept) { press.refuse({ code: 'storage_blocked' }); return; }
+            requestOffer('video', { hard: hardPaywallEnabled(), price: quote.total_credits, balance: quote.balance });
+        },
     });
     // Nothing can be priced without a song, so the button leads to it. A press that is still open keeps its own button.
     const needsSong = !song && action.kind === 'quote' && !press.held;
@@ -124,8 +148,8 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
     const footer = <View style={s.tight}>
         {/* The counter can scroll behind the price on small phones. Keep the notice above that button while typing. */}
         {promptFocused ? limitNotice : null}
-        {needsSong ? <Button look="create" testID="video-choose-song" label={t('create.oneScreen.chooseSong')} onPress={() => setSheet('song')} /> : <Button look="create" testID={action.testID} label={action.kind === 'buy' && !press.busy && action.credits !== null ? `${action.label} · ${credits(action.credits)}` : action.label}
-            disabled={action.disabled} loading={action.loading} onPress={action.onPress} />}
+        {needsSong ? <Button look="create" testID="video-choose-song" label={t('create.oneScreen.chooseSong')} onPress={() => setSheet('song')} /> : <Button look="create" testID={action.testID} label={action.kind === 'credits' && quote ? t('paywallOffer.createPrice', { credits: quote.total_credits }) : action.kind === 'buy' && !press.busy && action.credits !== null ? `${action.label} · ${action.credits === 0 ? t('library.costFree') : credits(action.credits)}` : action.label}
+            disabled={action.disabled || (action.kind === 'quote' && !quoteError)} loading={action.loading} onPress={action.onPress} />}
         {action.reQuote ? <Button variant="tertiary" disabled={action.noQuote} loading={quoting} label={action.again} onPress={action.reQuote} /> : null}
     </View>;
     // Every panel covers the form, so each one shows the prompt above its content (A7). Only the Look panel edits it.
@@ -152,7 +176,9 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         <VideoVisual />
         <ComposerStatus messages={[
             refusal,
-            action.status,
+            action.kind === 'credits' && quote && quote.balance < quote.total_credits && !action.error
+                ? { text: plural('create.short', shortfall(quote.balance, quote.total_credits), { have: String(quote.balance), need: String(quote.total_credits) }), danger: true }
+                : action.status,
             form.songError ? { text: videoErrorText(form.songError), danger: true } : null,
             (touched || look) && lookProblem ? { text: problem(lookProblem)!, danger: true } : null,
             overflow.length > 0 ? { text: shotProblem(overflow[0].ordinal - 1)!, danger: true } : null,

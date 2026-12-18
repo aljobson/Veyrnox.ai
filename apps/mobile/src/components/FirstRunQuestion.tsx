@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Image } from 'expo-image';
 import { ActivityIndicator, I18nManager, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
@@ -12,7 +14,8 @@ import { OnboardingChoice } from './OnboardingChoice';
 import { GoalPreviewStage } from './GoalPreviewStage';
 import { OnboardingQuestionProgress } from './OnboardingQuestionProgress';
 
-const LABEL: Record<OneQuestionChoice, () => string> = {
+const LABEL: Record<OneQuestionChoice | 'publish', () => string> = {
+    publish: () => t('create.firstGoal.publish'),
     image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio'),
     'edit-video': () => t('create.firstGoal.editVideo'), 'edit-music': () => t('create.firstGoal.editMusic'),
 };
@@ -27,13 +30,29 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
     useAnnouncement(loading ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
+    const [expanded, expand] = useState(false);
+    const [selection, select] = useState<{goal: OneQuestionGoal; choice: OneQuestionChoice | 'publish'} | null>(null);
+    if (!loading && selection) {
+        const { goal, choice } = selection;
+        return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+            <OnboardingQuestionProgress step={2} total={3} busy={busy} />
+            <ScrollView contentContainerStyle={styles.body}>
+                <Text variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
+                {goal === 'video' ? <GoalPreviewStage firstRun /> : null}
+                {goal === 'image' ? <Image source={require('../../assets/first-run/first-run-image.webp')} contentFit="contain" style={{ width: '100%', height: 220 }} /> : null}
+                <Text>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
+                <Button label={LABEL[choice]()} disabled={busy} onPress={() => onAnswer(goal, choice === 'publish' ? undefined : choice)} />
+                <Button variant="tertiary" label={t('preview.back')} disabled={busy} onPress={() => select(null)} />
+            </ScrollView>
+        </View>;
+    }
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-            <GoalPreviewStage />
+
             <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>
@@ -46,9 +65,12 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
                 </View>
             </View>
             <View style={styles.list}>
-                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
-                    layout="row" role="button" disabled={busy} onPress={() => onAnswer(choice.goal, choice.id)} />)}
+                {ONE_QUESTION_CHOICES.slice(0, expanded ? undefined : 3).map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
+                    layout="row" role="button" disabled={busy} onPress={() => select({ goal: choice.goal, choice: choice.id })} />)}
+                {expanded ? <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} layout="row" role="button" disabled={busy}
+                    onPress={() => select({ goal: 'publish', choice: 'publish' })} /> : null}
             </View>
+            <Button variant="secondary" label={t(expanded ? 'paywallOffer.less' : 'paywallOffer.more')} disabled={busy} onPress={() => expand(!expanded)} />
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
             {onBrowse ? <Button variant="secondary" label={t('onboarding.preview')} accessibilityHint={rawText(t('preview.browseHint'))} disabled={busy} onPress={onBrowse} /> : null}
             {onExisting ? <Button variant="tertiary" label={t('onboarding.existing')} disabled={busy} onPress={onExisting} /> : null}

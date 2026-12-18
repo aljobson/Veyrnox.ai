@@ -1,3 +1,7 @@
+import { shortfall } from '../../../lib/lowBalance';
+import { hardPaywallEnabled } from '../../../lib/hardPaywall';
+import { requestOffer } from '../../../lib/paywallPrompt';
+import { keepSongIdea, readSongIdea } from '../../../lib/music/songIdea';
 import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow, ToggleChip } from '../../../components/create/OptionChip';
@@ -26,7 +30,7 @@ import { canMergeSmartDirectionText, mergeSmartDirectionText, type MusicSmartDir
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
 import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, sunoDescribeControls } from '../../../lib/music/createForm';
-import { formatLocale, t } from '../../../lib/i18n';
+import { formatLocale, plural, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
 import { handoffTitle, resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
@@ -192,10 +196,44 @@ export default function MusicCreate() {
     // No new Lyricist request while a save choice is open or the screen is busy.
     const lyricistOff = !!state.conflict || state.busy;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
-    const showReview = !pending || (!ambiguous && blockers.length > 0);
+    const locked = !!e && modelState(model, e) === 'locked_plan';
+    const short = blockers.includes('not_affordable');
+    const expired = blockers.includes('quote_expired');
+    const showReview = !pending || (!ambiguous && blockers.some(b => b !== 'not_affordable'));
+    useEffect(() => {
+        const owner = getCacheUser();
+        if (!owner || !ready || started || touched.current === flow || !simple || input.prompt) return;
+        let live = true;
+        void readSongIdea(owner).then(idea => {
+            if (live && idea && touched.current !== flow && !flow.isDisposed()) {
+                const saved = e?.models.find(item => item.id === idea.modelId && item.generation_modes.includes('simple'));
+                flow.edit({ prompt: idea.prompt, ...(saved ? { model_id: saved.id } : {}) });
+            }
+        });
+        return () => { live = false; };
+    }, [ready, started, flow, simple, input.prompt, sessionGeneration, e]);
     const lyricsMax = suno && model ? modelCounterLimit(model, 'lyrics') ?? undefined : Math.min(3000, e?.custom_drafts.lyrics_max ?? 3000);
     const sung = !simple && !input.instrumental;
     const reasons = e ? quoteBlockers({ input, entitlements: e, rights: state.rights, activeCount: flow.tracker.activeCount() }) : [];
+    const canReview = ready && !state.busy && !ambiguous && !state.conflict && (simple || !!state.draft)
+        && !reasons.some(reason => reason !== 'locked_plan');
+    const auto = canReview && !locked && !state.error && (!pending || expired);
+    useEffect(() => {
+        if (!auto) return;
+        const timer = setTimeout(() => { void flow.review(); }, 1200);
+        return () => clearTimeout(timer);
+    }, [auto, flow, input, state.rights]);
+    async function openOffer() {
+        const owner = getCacheUser();
+        if (!owner || !e || !model || lock.current) return;
+        lock.current = true;
+        try {
+            if (simple && !await keepSongIdea(owner, input.prompt, model.id)) { setDirectionError(t('tryCreate.saveFailed')); return; }
+            if (flow.isDisposed() || owner !== getCacheUser() || flow.snapshot().input !== input) return;
+            requestOffer('song', { hard: hardPaywallEnabled(),
+                musicLocked: locked, price: pending?.quote.total_credits ?? model.total_credits, balance: pending?.quote.balance ?? e.balance });
+        } finally { lock.current = false; }
+    }
     // A voice alone does not describe a song, also when it is the only thing in the text.
     const undescribed = musicDirectionMissing(styled);
     const missing = simple ? undefined : HINT_ORDER.find(reason => reason === 'style_required' ? undescribed : reasons.includes(reason));
@@ -209,7 +247,9 @@ export default function MusicCreate() {
     const actions = ready && e ? <View style={s.footer}>
         <ComposerStatus messages={[
             error ? { text: error, danger: true, action: !simple && !state.draft ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void flow.loadDraft()} /> : null } : null,
-            pending && blockers.length ? { text: t(`music.create.${messageKey(blockers[0])}`),
+            locked ? { text: t('music.create.locked_plan') } : pending && blockers.length ? { text: blockers[0] === 'not_affordable' && pending.quote.balance < pending.quote.total_credits
+                ? plural('create.short', shortfall(pending.quote.balance, pending.quote.total_credits), { have: String(pending.quote.balance), need: String(pending.quote.total_credits) })
+                : t(`music.create.${messageKey(blockers[0])}`),
                 // Opens the in-app store screen. The form lives in the session, so it is still here on return.
                 action: blockers[0] === 'not_affordable' ? <Button variant="tertiary" label={t('lowBalance.buy')} onPress={() => router.push('/credits')} /> : null } : null,
             flow.tracker.activeCount() >= e.concurrency_limit ? { text: t('music.create.no_slot') } : null,
@@ -220,12 +260,13 @@ export default function MusicCreate() {
             !simple && state.draft && state.saveStatus === 'saving' ? { text: t('music.draft.saving') } : null,
             allowanceText ? { text: allowanceText } : null,
         ]} />
-        {showReview ? <CreateAction refund={false} action={{ label: t('create.oneScreen.getPrice'),
-            disabled: state.busy || ambiguous || !!state.conflict || (!simple && !state.draft) || undescribed || reasons.length > 0,
-            // The first tap only asks for the price. The button then shows it, and the next tap makes the song.
-            onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
-        {pending && !showReview ? <CreateAction refund={false} action={{ label: ambiguous ? t('music.create.check') : t('music.create.confirm', { credits: pending.quote.total_credits }),
-            disabled: state.busy || blockers.length > 0, onPress: () => {
+        {locked && model ? <CreateAction refund={false} action={{ label: t('paywallOffer.createPrice', { credits: model.total_credits }),
+            disabled: !canReview, onPress: () => void openOffer() }} /> :
+        showReview ? <CreateAction refund={false} action={{ label: error ? t('recovery.retry') : canReview ? t('editorAi.quoting') : t('chat.make.button'),
+            disabled: !canReview || !error, onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
+        {pending && !showReview && !locked ? <CreateAction refund={false} action={{ label: ambiguous ? t('music.create.check') : pending.quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: pending.quote.total_credits }),
+            disabled: state.busy || blockers.some(reason => reason !== 'not_affordable'), onPress: () => {
+                if (short && !ambiguous) { void openOffer(); return; }
                 if (lock.current || (!ambiguous && seenQuote.current !== pending.quote.quote_id)) return;
                 lock.current = true;
                 void flow.confirm().finally(() => { lock.current = false; });
@@ -289,8 +330,8 @@ export default function MusicCreate() {
                                 const status = modelState(m, e);
                                 return <Chip key={m.id} selected={input.model_id === m.id}
                                     label={status === 'locked_plan' ? t('music.create.paidModel', { model: m.name }) : m.name}
-                                    disabled={status !== 'usable'} accessibilityState={{ disabled: status !== 'usable' }}
-                                    onPress={() => { if (status === 'usable') {
+                                    disabled={status === 'unavailable'} accessibilityState={{ disabled: status === 'unavailable' }}
+                                    onPress={() => { if (status !== 'unavailable') {
                                         edit({ model_id: m.id, ...(m.controls.instrumental === 'required' ? { instrumental: true, vocalGender: 'auto' as const } : {}) });
                                     } }} />;
                             })}

@@ -1,3 +1,5 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -37,7 +39,7 @@ beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocal
 afterEach(async () => act(async () => root.unmount()));
 
 const note = () => root.container.queryAll(n => n.props.testID === 'hard-paywall-first-run-note').map(textOf);
-const render = () => act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer(mockGoal === 'audio' ? 'song' : mockGoal === 'image' || mockGoal === 'video' ? mockGoal : 'studio', { hard: true, balance: 0, price: 1 })); };
 
 test('kept words: the paywall says they are saved and quotes the catalog price', async () => {
     await render();

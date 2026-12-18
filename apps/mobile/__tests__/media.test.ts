@@ -1,4 +1,4 @@
-import { estimateCredits, fetchCatalog, isSupported, kindOf, promptRequired, textInput, mediaApi, waitForJob, type CatalogModel } from '../src/lib/media';
+import { estimateCredits, fetchAllCatalog, fetchCatalog, isSupported, kindOf, promptRequired, textInput, mediaApi, waitForJob, type CatalogModel } from '../src/lib/media';
 import type { ApiClient } from '../src/lib/api';
 
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => undefined, hasAgreed: async () => true } }));
@@ -53,6 +53,13 @@ describe('catalog helpers', () => {
         expect(promptRequired(model({ capabilities: { inputs: { topic: { max: 200 } }, media: {} } }))).toBe(true);
         // video-agent takes brief + plan_id and needs the plan step first.
         expect(isSupported(model({ capabilities: { inputs: { brief: {}, plan_id: {}, aspect_ratio: {} }, media: {} } }))).toBe(false);
+    });
+    test('offer counts ignore a fallback catalog without changing the ordinary list', async () => {
+        globalThis.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ stale: true, models: [model({ id: 'a' })] }))) as unknown as typeof fetch;
+        const [offer, ordinary] = await Promise.all([fetchAllCatalog({ freshOnly: true }), fetchAllCatalog()]);
+        expect(offer).toEqual([]);
+        expect(ordinary.map(row => row.id)).toEqual(['a']);
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     });
     test('catalog keeps open, supported, known kinds', async () => {
         const fileOnly = model({ id: 'd', modality: 'image-to-image', capabilities: { inputs: {}, media: { image: { required: true } } } });

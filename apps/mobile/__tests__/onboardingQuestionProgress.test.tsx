@@ -84,15 +84,15 @@ test('the pre-sign-in goal question is step 1 of the same three', () => {
     expect(src).toMatch(/<FirstRunQuestion[^>]*progress=\{\{ step: 1, total: TOTAL \}\}/);
 });
 
-test.each(['light', 'dark', 'oled'] as const)('all five goal rows keep their own colour and distinct icons in %s', async theme => {
+test.each(['light', 'dark', 'oled'] as const)('three primary goal rows keep their own colour and distinct icons in %s', async theme => {
     const settings = { ...DEFAULT_APPEARANCE, theme };
     await act(async () => root.render(<AppearanceContext.Provider value={settings}><FirstRunQuestion onAnswer={() => undefined} /></AppearanceContext.Provider>));
     const cards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-row');
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(3);
     const styles = cards.map(card => StyleSheet.flatten(card.props.style));
     const scheme = theme === 'light' ? 'light' : 'dark';
     expect(styles.map(style => style.backgroundColor)).toEqual(
-        ['pink', 'purple', 'blue', 'green', 'orange'].map(hue => vividHue(hue as 'pink' | 'purple' | 'blue' | 'green' | 'orange', scheme).fill),
+        ['pink', 'purple', 'blue'].map(hue => vividHue(hue as 'pink' | 'purple' | 'blue' | 'green' | 'orange', scheme).fill),
     );
     expect(styles.every(style => style.borderRadius === ds.radius.lg)).toBe(true);
     expect(new Set(Object.values(GOAL_CHOICE_ICON)).size).toBe(5);

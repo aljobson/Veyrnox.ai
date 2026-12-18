@@ -40,7 +40,7 @@ export const firstRunEnabled = (
     value: string | undefined = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED,
 ): boolean => value === 'true' || (value === undefined && releaseFirstRunDefault());
 
-export type SignupKind = 'image' | 'video';
+export type SignupKind = 'image' | 'video' | 'song';
 export interface SignupDraft {
     readonly kind: SignupKind;
     readonly modelId: string;
@@ -49,9 +49,10 @@ export interface SignupDraft {
 
 function usable(value: Partial<Record<keyof SignupDraft, unknown>>): SignupDraft | null {
     const { kind, modelId, prompt } = value;
-    if (kind !== 'image' && kind !== 'video') return null;
+    if (kind !== 'image' && kind !== 'video' && kind !== 'song') return null;
     if (typeof modelId !== 'string' || !MODEL_ID.test(modelId)) return null;
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > GENERATION_PROMPT_MAX) return null;
+    if ((kind === 'song') !== (modelId === 'ace-step-1.5') || (kind === 'song' && prompt.length > 500)) return null;
     return { kind, modelId, prompt };
 }
 

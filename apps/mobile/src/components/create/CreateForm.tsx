@@ -1,3 +1,5 @@
+import { requestOffer } from '../../lib/paywallPrompt';
+import { hardPaywallEnabled } from '../../lib/hardPaywall';
 import { CreateComposer } from './CreateComposer';
 import { PromptBox } from './PromptBox';
 import { OptionChip, OptionChipRow } from './OptionChip';
@@ -126,7 +128,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const balance = useBalance();
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
-    const { saved, forgetSaved, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft, turn, resaveDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices, front);
+    const { saved, forgetSaved, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, keepBeforeOffer, flushDraft, turn, resaveDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices, front);
     useEffect(() => { if (complete) forgetSaved(); }, [complete, forgetSaved]); // sent: the draft is gone from the phone
     useEffect(() => {
         const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); if (firstRunEnabled()) setOpts(value => ({ ...value, aspect: null })); unsaved.current = null; draftReady.current = false; };
@@ -334,6 +336,15 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
+        if (model && missing > 0 && balance != null) {
+            const session = sceneServices.current.beginSessionTask();
+            const kept = await keepBeforeOffer().catch(() => false);
+            if (!session.current()) return;
+            if (!kept) { setError(t('tryCreate.saveFailed')); return; }
+            requestOffer(kindOf(model.modality) === 'video' ? 'video' : 'image',
+                { balance, price: payable, hard: hardPaywallEnabled() });
+            return;
+        }
         if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
         if (retry.current && !matchingRetry) newGeneration();
         const run: NonNullable<typeof retry.current> = matchingRetry ?? { signature, request, count: n, unit };
@@ -394,7 +405,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const inProgress = complete && settled < (results?.ids.length ?? 0);
     const payable = quote.payable ?? price;
     const missing = complete ? 0 : shortfall(balance, payable);
-    const disabled = busy || waiting || inProgress || (!complete && (unsupportedProofSource || freeLoading || (!ready && !matchingRetry) || missing > 0));
+    const disabled = busy || waiting || inProgress || (!complete && (unsupportedProofSource || freeLoading || (!ready && !matchingRetry)));
     // A swap scene, a Tools recipe or a bound template is made for one model; anywhere else the model row opens the picker.
     const choices = modelChoices(catalog, model, references.length > 0), changeModel = choices.length > 1 && !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && !busy && !waiting ? modelSwitch.open : undefined;
     const needKey = complete || busy || waiting || inProgress || missing > 0 ? null : missingNeedKey(model, references, !!startFile, missingPrompt);

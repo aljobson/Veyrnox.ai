@@ -1,3 +1,7 @@
+import { Image } from 'expo-image';
+import { creationExamples } from '../lib/creditOffers';
+import { GoalPreviewStage } from './GoalPreviewStage';
+import { listenForOffer, setOfferAccess } from '../lib/paywallPrompt';
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, AppState, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -15,13 +19,13 @@ import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
 import { readFirstGoal } from '../lib/firstGoalStore';
 import { copyKindForGoal, PAYWALL_TITLE_KEYS, type CopyKind } from '../lib/goalCopy';
 import { firstRunEnabled, signupKeptModel } from '../lib/signupDraft';
-import { fetchCatalogCached, type CatalogModel } from '../lib/media';
+import { fetchAllCatalog, fetchCatalogCached, type CatalogModel } from '../lib/media';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
 import { Text } from './ui';
 import { OfferButton } from './paywall/OfferButton';
-import { OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
+import { OfferLinks, OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
 import { offerStatus } from './paywall/offerStatus';
 import { OFFER } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
@@ -87,20 +91,52 @@ function useGateBalance(pathname: string | null, enabled: boolean) {
 export function HardPaywallGate({ children }: { children: ReactNode }) {
     const billing = useBilling();
     const pathname = usePathname();
-    const [dismissed, setDismissed] = useState(false);
+    useEffect(() => {
+        setOfferAccess(billing.paidAccess);
+        return () => setOfferAccess(false);
+    }, [billing.paidAccess]);
+    const [dismissed, setDismissed] = useState(true);
+    const [requested, setRequested] = useState<CopyKind | null | undefined>(undefined);
+    const [musicPlan, setMusicPlan] = useState(false);
+    const { generation } = useAuth();
+    useEffect(() => {
+        setDismissed(true);
+        setMusicPlan(false); setRequested(null);
+        if (!ENABLED) return;
+        return listenForOffer((kind, offer) => {
+            setRequested(kind === 'song' ? 'audio' : copyKindForGoal(kind === 'studio' ? null : kind));
+            setMusicPlan(kind === 'song' && offer === 'plan');
+            setDismissed(offer !== 'plan');
+        });
+    }, [generation]);
     const { balance, retry } = useGateBalance(pathname, ENABLED);
     const state = hardPaywallState({ enabled: ENABLED, paidAccess: billing.paidAccess, accessResolved: billing.accessResolved, billingStatus: billing.status, balance });
     useEffect(() => { setHardPaywallLocked(state === 'locked' || state === 'unknown'); return () => setHardPaywallLocked(false); }, [state]);
-    useEffect(() => onLockedAttempt(() => setDismissed(false)), []);
-    const show = (state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
+    useEffect(() => onLockedAttempt(() => { setRequested(null); setMusicPlan(false); setDismissed(false); }), []);
+    useEffect(() => {
+        if (state === 'open' && (!musicPlan || billing.paidAccess)) setDismissed(true);
+    }, [state, musicPlan, billing.paidAccess]);
+    const prompted = useRef<string | null>(null);
+    useEffect(() => {
+        const owner = getCacheUser();
+        if (!ENABLED || !owner || state !== 'locked' || !pathname || !firstRunEnabled()) return;
+        const model = signupKeptModel(owner);
+        if (!model || prompted.current === owner) return;
+        if (model === 'ace-step-1.5' ? pathname !== '/music/create' : pathname !== '/create/' + model) return;
+        prompted.current = owner;
+        setRequested(undefined);
+        setMusicPlan(false);
+        setDismissed(false);
+    }, [generation, pathname, state]);
+    const show = (musicPlan || state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
     useEffect(() => { if (show) captureEvent('paywall_viewed', { mode: 'hard' }); }, [show]);
     return <>
         {children}
-        {show ? <Modal animationType="slide" onRequestClose={() => setDismissed(true)}><LockedScreen checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /></Modal> : null}
+        {show ? <Modal animationType="slide" onRequestClose={() => setDismissed(true)}><LockedScreen requested={requested} checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /></Modal> : null}
     </>;
 }
 
-function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
+function LockedScreen({ requested, checking, unknown, onRetry, onClose }: { requested: CopyKind | null | undefined; checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
     const insets = useOptionalSafeAreaInsets();
     const { api, signOut } = useAuth();
     const router = useRouter();
@@ -110,6 +146,19 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const accountId = getCacheUser();
     const keptModelId = firstRunEnabled() && accountId ? signupKeptModel(accountId) : null;
+    const [live, setLive] = useState<CatalogModel[]>([]);
+    useEffect(() => {
+        let active = true;
+        let timer: ReturnType<typeof setTimeout>;
+        void fetchAllCatalog({ freshOnly: true }).then(list => {
+            if (!active) return;
+            setLive(list);
+            timer = setTimeout(() => setLive([]), 5 * 60_000);
+        }).catch(() => undefined);
+        return () => { active = false; clearTimeout(timer); };
+    }, []);
+    const publish = Object.values(billing.offerings?.all ?? {}).flatMap(o => o.availablePackages)
+        .find(pkg => pkg?.product?.identifier === 'ai.veyrnox.publish.monthly')?.product.priceString;
     const [models, setModels] = useState<CatalogModel[] | null>(null);
     useEffect(() => {
         if (!keptModelId) return;
@@ -156,19 +205,25 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     function retryPlans() { void billing.refreshSales(); void billing.refreshGenerationAccess(); retryCatalog(); }
     const safe = modalSafePadding(insets, OFFER.inset);
     const inline = offerSummaryInline(dimensions);
+    const [guide, setGuide] = useState(false);
+    // Only the one-time signup offer falls back to the onboarding answer.
+    const kind = requested === undefined ? goalKind : requested;
     const summary = <OfferSummary inline={inline} chosen={showPlans ? chosen : null} showCta={showPlans}
         terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
-        notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy} canRestore={!purchase.busy && billing.canRestore}
-        bottomInset={safe.paddingBottom} onBuy={buy} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />;
+        notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy}
+        bottomInset={safe.paddingBottom} onBuy={buy} />;
     return <View style={styles.screen} testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
         {/* Fixed above the scroll area: its opaque band covers the clock area, and "Not now" stays reachable while the page scrolls. */}
         <View testID="hard-paywall-top" style={[styles.topBar, { paddingTop: Math.max(20, insets.top) + 4, paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight }]}>
             <OfferButton variant="link" label={t('credits.paywall.later')} onPress={onClose} />
         </View>
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: OFFER.inset }]}>
+        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: 8, gap: dimensions.height < 740 ? 8 : 12 }]}>
+            {kind === 'video' ? <GoalPreviewStage models={live} /> : kind === 'image' ? <View style={styles.row}>
+                <Image source={require('../../assets/first-run/first-run-image.webp')} contentFit="contain" style={{ width: 88, height: 88, borderRadius: 16 }} />
+                <Text variant="footnote" style={[styles.fg, { flexShrink: 1 }]}>{t('paywallOffer.example')}</Text>
+            </View> : null}
             <View style={styles.header}>
-                <View style={styles.rule} />
-                <Text variant="title1" accessibilityRole="header" style={styles.fg}>{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
+                <Text variant="title2" accessibilityRole="header" style={styles.fg}>{t(kind ? PAYWALL_TITLE_KEYS[kind] : 'credits.hardPaywall.title')}</Text>
                 <Text variant="callout" style={styles.secondary}>{t('credits.hardPaywall.paidBody')}</Text>
                 {!unknown && note.kind !== 'none' ? <Text variant="callout" style={styles.secondary} testID="hard-paywall-first-run-note">
                     {note.kind === 'savedPrice'
@@ -182,11 +237,6 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
                 <Text variant="callout" style={styles.secondary}>{t('credits.hardPaywall.unavailable')}</Text>
                 <OfferButton label={t('credits.hardPaywall.retry')} onPress={onRetry} />
             </View> : <>
-                <View style={styles.block}>
-                    <Text variant="title2" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.title')}</Text>
-                    <Text style={styles.secondary}>{t('paywallOffer.body')}</Text>
-                    <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}</Text>
-                </View>
                 {catalogStatus === 'loading' ? <View style={styles.row}>
                     <ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text variant="footnote" style={styles.secondary} accessibilityLiveRegion="polite">{t('credits.planDetails.loading')}</Text>
@@ -198,9 +248,19 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
                     <Text style={styles.fg}>{t('paywallOffer.loadFailed')}</Text>
                     <OfferButton label={t('paywallOffer.retry')} onPress={retryPlans} />
                 </View> : null}
-                {showPlans ? <PaidPlanCards plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
+                {showPlans && changed && chosen ? <OfferButton label={t('paywallOffer.review')} onPress={() => offer.choose(chosen.id)} disabled={purchase.busy} /> : null}
+                {showPlans ? <PaidPlanCards examples={creationExamples(live)} publish={publish} plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
+                <OfferLinks canRestore={!purchase.busy && billing.canRestore} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} />
+                <OfferButton testID="toggle-tool-guide" variant="link" label={t(guide ? 'paywallOffer.less' : 'paywallOffer.guide.title')} onPress={() => setGuide(!guide)} />
+                {guide ? <>
+                <View style={styles.block}>
+                    <Text variant="title2" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.title')}</Text>
+                    <Text style={styles.secondary}>{t('paywallOffer.body')}</Text>
+                    <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}</Text>
+                </View>
                 <SixPillarGuide />
+                </> : null}
             </>}
             {inline ? summary : null}
             <View style={styles.account}>

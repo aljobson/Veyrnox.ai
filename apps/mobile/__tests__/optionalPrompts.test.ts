@@ -80,10 +80,10 @@ test.each([
     [{ created_at: NEW, assets: '2' }, 'unknown'], [{ created_at: NEW, assets: -1 }, 'unknown'],
 ])('%j is %s', (value, expected) => { expect(firstResultState(value, SINCE)).toBe(expected); });
 
-test.each([['EXPO_PUBLIC_FIRST_RUN_ENABLED'], ['EXPO_PUBLIC_FIRST_RUN_SINCE']])('%s unset: check-in and the pack prompt appear as today', async name => {
+test.each([['EXPO_PUBLIC_FIRST_RUN_ENABLED'], ['EXPO_PUBLIC_FIRST_RUN_SINCE']])('%s unset: only check-in appears', async name => {
     delete process.env[name];
     await render(CheckInModal, PaywallPrompt);
-    expect(checkin()).toBe(true); expect(pack()).toBe(true); expect(accountReads()).toBe(1); // the pack prompt's own read
+    expect(checkin()).toBe(true); expect(pack()).toBe(false); expect(accountReads()).toBe(0);
 });
 
 test('a new account sees no optional prompt, and one read serves all three', async () => {
@@ -109,7 +109,7 @@ test('the first result releases them on the next screen, not on the one showing 
     account(1); await render(...all);
     expect(pack()).toBe(false);
     await go('/', ...all);
-    expect(checkin()).toBe(true); expect(pack()).toBe(true);
+    expect(checkin()).toBe(true); expect(pack()).toBe(false);
     await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
     expect(mockPush).toHaveBeenCalledWith('/notification-primer');
 });
@@ -123,7 +123,7 @@ test('once released, this phone does not ask again, even after the creation is d
 
 test('an account from before the switch keeps its prompts with nothing made', async () => {
     account(0, '2026-01-01T00:00:00Z'); await render(CheckInModal, PaywallPrompt);
-    expect(checkin()).toBe(true); expect(pack()).toBe(true);
+    expect(checkin()).toBe(true); expect(pack()).toBe(false);
 });
 
 test('failed reads show nothing, retry three times, then ask again on the next screen', async () => {

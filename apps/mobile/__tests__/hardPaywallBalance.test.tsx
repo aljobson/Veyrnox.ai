@@ -1,3 +1,5 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -38,13 +40,17 @@ test('an account holding credits and no plan is not locked', async () => {
     expect(paywall()).toBe(0);
     expect(textOf(root.container)).toContain('Inside');
 });
-test('zero credits and no plan meets the paywall', async () => {
+test('zero credits and no plan opens only on Create', async () => {
     await render();
+    expect(paywall()).toBe(0);
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
 });
 test('a failed balance read shows the retry state, never the plans, and retry recovers', async () => {
     mockGetBalance.mockRejectedValueOnce(new Error('offline'));
     await render();
+    expect(paywall()).toBe(0);
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
     expect(textOf(root.container)).toContain(t('credits.hardPaywall.unavailable'));
     mockGetBalance.mockResolvedValue({ balance: 4, free_credits: 0, free_expires_at: null });
@@ -71,6 +77,8 @@ test('the screen change right after a spend is not judged; the next one is', asy
     expect(paywall()).toBe(0);
     mockPath = '/library';
     await render();
+    expect(paywall()).toBe(0);
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
 });
 test('a screen change with no spend re-reads the balance', async () => {
@@ -79,11 +87,15 @@ test('a screen change with no spend re-reads the balance', async () => {
     mockGetBalance.mockResolvedValue({ balance: 0, free_credits: 0, free_expires_at: null });
     mockPath = '/other';
     await render();
+    expect(paywall()).toBe(0);
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
 });
 
 test('credit that arrives while locked is not a spend: the balance is read again and the paywall clears', async () => {
     await render();
+    expect(paywall()).toBe(0);
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(paywall()).toBeGreaterThan(0);
     mockGetBalance.mockResolvedValue({ balance: 30, free_credits: 0, free_expires_at: null });
     await act(async () => { publishBalance('u1', 30); });

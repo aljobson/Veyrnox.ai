@@ -1,29 +1,21 @@
-import { LOW_CREDIT_THRESHOLD, NEW_ACCOUNT_DAYS, paywallReason } from '../src/lib/paywallPrompt';
+import { createDecision } from '../src/lib/paywallPrompt';
 
-describe('mobile paywall parity with the website', () => {
-    const now = Date.parse('2026-10-25T12:00:00Z');
-
-    test('keeps the website thresholds', () => {
-        expect(LOW_CREDIT_THRESHOLD).toBe(10);
-        expect(NEW_ACCOUNT_DAYS).toBe(7);
+describe('Create offer parity with web', () => {
+    const form = { balance: 9, price: 8, hard: true, plan: false };
+    test('Music Pro requires a plan or pass even when funded', () => {
+        expect(createDecision({ ...form, musicLocked: true })).toBe('plan');
+        expect(createDecision({ ...form, hard: false, musicLocked: true })).toBe('planSheet');
+        expect(createDecision({ ...form, musicLocked: false })).toBe('send');
     });
-
-    test('shows once to a new account even with the full signup grant', () => {
-        expect(paywallReason({ credits: 10, createdAt: '2026-10-24T12:00:00Z', seenFirst: false, shownThisSession: false, now })).toBe('first');
-        expect(paywallReason({ credits: 10, createdAt: '2026-10-24T12:00:00Z', seenFirst: true, shownThisSession: false, now })).toBeNull();
-    });
-
-    test('shows once per sign-in below ten credits', () => {
-        expect(paywallReason({ credits: 9, createdAt: '2026-09-01T12:00:00Z', seenFirst: true, shownThisSession: false, now })).toBe('low');
-        expect(paywallReason({ credits: 9, createdAt: '2026-09-01T12:00:00Z', seenFirst: true, shownThisSession: true, now })).toBeNull();
-    });
-
-    test('treats each zero-balance cycle independently', () => {
-        expect(paywallReason({ credits: 0, createdAt: null, seenFirst: true, shownThisSession: true, shownDepletedBalance: false, now })).toBe('depleted');
-        expect(paywallReason({ credits: 0, createdAt: null, seenFirst: true, shownThisSession: true, shownDepletedBalance: true, now })).toBeNull();
-    });
-
-    test('never opens before a numeric balance is known', () => {
-        expect(paywallReason({ credits: null, createdAt: null, seenFirst: false, shownThisSession: false, now })).toBeNull();
+    test('a short balance selects one offer', () => {
+        expect(createDecision({ ...form, balance: 1 })).toBe('credits');
+        expect(createDecision({ ...form, balance: 0 })).toBe('plan');
+        expect(createDecision({ ...form, balance: 0, plan: true })).toBe('credits');
+        expect(createDecision({ ...form, balance: 0, hard: false })).toBe('credits');
+        expect(createDecision({ ...form, price: 0, balance: 0 })).toBe('send');
+        expect(createDecision({ ...form, price: 0, balance: NaN })).toBe('send');
+        expect(createDecision({ ...form, balance: NaN })).toBe('wait');
+        expect(createDecision({ ...form, price: -1 })).toBe('wait');
+        expect(createDecision({ ...form, price: NaN })).toBe('wait');
     });
 });

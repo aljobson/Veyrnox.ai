@@ -1,3 +1,4 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -52,7 +53,9 @@ const button = (label: string) => nodes('button').find(n => n.props.accessibilit
 const mood = (value: string) => root.container.queryAll(n => n.props.testID === `vey-${value}`).length > 0;
 async function click(node: TestInstance) { expect(node).toBeDefined(); await act(async () => node.props.onClick?.({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function press(label: string) { await click(button(label)); }
-async function mount() { await act(async () => root.render(<PaywallPrompt />)); }
+async function mount(pressCreate = true) { await act(async () => root.render(<PaywallPrompt />));
+    if (pressCreate) await act(async () => requestOffer('image', { hard: false, balance: mockBalance, price: mockBalance + 1 }));
+}
 async function balance(value: number) { mockBalance = value; await act(async () => publishBalance(getCacheUser()!, value)); }
 const buy = () => nodes('button').find(n => n.props.accessibilityLabel?.startsWith('Buy ') || n.props.accessibilityLabel?.startsWith('Start '))!;
 const tick = async (ms: number) => { await act(async () => jest.advanceTimersByTimeAsync(ms)); };
@@ -91,7 +94,7 @@ test('success announces, claps then cheers for 1.5s, suppresses first/low and ig
     expect(useAnnouncement).toHaveBeenCalledWith(t('credits.subscriptions.started'), { onMount: true });
     await tick(700); expect(mood('cheer')).toBe(true); await tick(799); expect(button(t('credits.paywall.later'))).toBeDefined();
     await tick(1); expect(nodes('radio')).toHaveLength(0); await balance(5); expect(nodes('radio')).toHaveLength(0);
-    await balance(0); expect(mood('worried')).toBe(true); expect(text()).not.toContain(t('credits.subscriptions.started'));
+    await balance(0); expect(nodes('radio')).toHaveLength(0); await mount(); expect(mood('worried')).toBe(true); expect(text()).not.toContain(t('credits.subscriptions.started'));
     await tick(2000); expect(nodes('radio')).toHaveLength(3); expect(playSuccess).toHaveBeenCalledTimes(1);
 });
 test('Reduce Motion announces success and closes immediately', async () => {
@@ -220,17 +223,18 @@ test.each([['new', 0], ['new', 1], ['old', 0], ['old', 1]] as const)('%s account
     if (age === 'old') mockCreated = '2020-01-01T00:00:00Z'; await mount();
     await click(nodes('link').find(n => n.props.accessibilityLabel === t(LEGAL_LINKS[index].labelKey))!);
     expect(nodes('radio')).toHaveLength(0); expect(mockPush).toHaveBeenCalledWith(LEGAL_LINKS[index].route);
-    mockPath = LEGAL_LINKS[index].route; await mount(); mockPath = '/'; await mount(); expect(nodes('radio')).toHaveLength(0);
-    await balance(100); await balance(0); expect(nodes('radio')).toHaveLength(3); expect(mood('worried')).toBe(true);
+    mockPath = LEGAL_LINKS[index].route; await mount(false); mockPath = '/'; await mount(false); expect(nodes('radio')).toHaveLength(0);
+    await balance(100); await balance(0); expect(nodes('radio')).toHaveLength(0); await mount(); expect(nodes('radio')).toHaveLength(3); expect(mood('worried')).toBe(true);
 });
-test.each(['first', 'low'])('%s opens once and Not now suppresses future first/low openings', async reason => {
-    mockBalance = reason === 'first' ? 100 : 5; if (reason === 'low') mockCreated = '2020-01-01T00:00:00Z';
-    await mount(); expect(text()).toContain(t(`credits.paywall.${reason}Title`)); expect(mood(reason === 'first' ? 'wave' : 'idle')).toBe(true);
-    if (reason === 'first') { await tick(1260); expect(mood('idle')).toBe(true); }
+test.each([0, 5, 100])('no automatic offer at balance %i or on spend', async amount => {
+    mockBalance = amount;
+    await mount(false); await tick(2000); await balance(0);
+    expect(nodes('radio')).toHaveLength(0);
+    await mount(); expect(nodes('radio')).toHaveLength(3);
     await press(t('credits.paywall.later')); await balance(4); expect(nodes('radio')).toHaveLength(0);
 });
 test('new session at zero can open depleted and a previous Credits purchase outcome is ignored', async () => {
-    mockBalance = 100; mockPath = '/credits'; await mount();
+    mockBalance = 100; mockPath = '/credits'; await mount(false);
     mockBilling.purchase.mockResolvedValue('purchased');
     const result = startPurchase({ kind: 'plan', pkg: plans[0] as any, accepted: acceptOffer(plans[0] as any, 'generation', 200)! }, { api: mockApi, billing: mockBilling, beginSessionTask: mockBegin });
     if (typeof result === 'string') throw Error(result); await act(async () => result.completion);

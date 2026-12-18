@@ -123,7 +123,7 @@ const ASPECT: Readonly<Record<string, string>> = { tiktok: '9:16', reels: '9:16'
 export const defaultAspectFor = (d: string | null | undefined): string | null => (typeof d === 'string' && Object.prototype.hasOwnProperty.call(ASPECT, d) ? ASPECT[d] : null);
 
 export const ONE_QUESTION_GOALS = ['image', 'video', 'audio', 'edit'] as const;
-export type OneQuestionGoal = (typeof ONE_QUESTION_GOALS)[number] | 'skipped';
+export type OneQuestionGoal = (typeof ONE_QUESTION_GOALS)[number] | 'publish' | 'skipped';
 // The buttons on the one question; keep in step with app/veyrnox/_lib/firstProfile.js. Both edit buttons save the goal
 // word "edit" (the stored list is fixed); the button only decides where the person lands.
 export const ONE_QUESTION_CHOICES = [

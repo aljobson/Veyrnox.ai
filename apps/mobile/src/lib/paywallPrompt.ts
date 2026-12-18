@@ -1,34 +1,26 @@
-// Mirrors app/veyrnox/_lib/paywallPrompt.mjs. Keep the thresholds and ordering in sync.
+export type PaywallReason = 'first' | 'low' | 'depleted' | 'plan';
+export type CreateKind = 'song' | 'video' | 'image' | 'edit' | 'studio';
+type Price = { balance: number; price: number; hard: boolean; plan: boolean; musicLocked?: boolean };
 
-export const LOW_CREDIT_THRESHOLD = 10;
-export const NEW_ACCOUNT_DAYS = 7;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-export type PaywallReason = 'first' | 'low' | 'depleted';
-
-export interface PaywallInputs {
-    readonly credits: number | null;
-    readonly createdAt: string | null;
-    readonly seenFirst: boolean;
-    readonly shownThisSession: boolean;
-    readonly shownDepletedBalance?: boolean;
-    readonly now?: number;
+export function createDecision({ balance, price, hard, plan, musicLocked }: Price) {
+    if (musicLocked) return hard ? 'plan' : 'planSheet';
+    if (!Number.isSafeInteger(price) || price < 0) return 'wait';
+    if (!price) return 'send';
+    if (!Number.isSafeInteger(balance)) return 'wait';
+    if (balance >= price) return 'send';
+    return hard && !plan && balance <= 0 ? 'plan' : 'credits';
 }
 
-export function paywallReason({
-    credits,
-    createdAt,
-    seenFirst,
-    shownThisSession,
-    shownDepletedBalance = false,
-    now = Date.now(),
-}: PaywallInputs): PaywallReason | null {
-    if (!Number.isFinite(credits)) return null;
-    if ((credits as number) <= 0 && !shownDepletedBalance) return 'depleted';
-    if (shownThisSession) return null;
-    const created = Date.parse(createdAt ?? '');
-    if (!seenFirst && Number.isFinite(created) && now - created < NEW_ACCOUNT_DAYS * DAY_MS) return 'first';
-    if ((credits as number) < LOW_CREDIT_THRESHOLD) return 'low';
-    return null;
+let paid = false;
+export function setOfferAccess(value: boolean) { paid = value; }
+
+type Listener = (kind: CreateKind, offer: 'plan' | 'planSheet' | 'credits' | 'depleted') => void;
+const listeners = new Set<Listener>();
+export function listenForOffer(listener: Listener) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+}
+export function requestOffer(kind: CreateKind, price: Omit<Price, 'plan'>) {
+    const decision = createDecision({ ...price, plan: paid });
+    if (decision !== 'send' && decision !== 'wait') listeners.forEach(listener => listener(kind, decision === 'credits' && price.balance <= 0 ? 'depleted' : decision));
 }

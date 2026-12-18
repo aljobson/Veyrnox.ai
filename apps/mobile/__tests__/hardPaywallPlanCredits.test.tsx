@@ -1,3 +1,5 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -29,6 +31,7 @@ afterEach(async () => act(async () => root.unmount()));
 test('the paywall says so when plan credits could not be loaded, and the retry loads them', async () => {
     mockRequest.mockRejectedValueOnce(new Error('offline'));
     await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(root.container.queryAll(n => n.props.testID === 'hard-paywall').length).toBeGreaterThan(0);
     expect(mockRequest).toHaveBeenCalledWith('/api/credit-subscription-plans');
     expect(textOf(root.container)).toContain(t('credits.planDetails.failed'));
@@ -43,5 +46,6 @@ test('the paywall says so when plan credits could not be loaded, and the retry l
 test('the paywall shows a loading line while plan credits are on their way', async () => {
     mockRequest.mockImplementationOnce(() => new Promise(() => {}));
     await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
     expect(textOf(root.container)).toContain(t('credits.planDetails.loading'));
 });

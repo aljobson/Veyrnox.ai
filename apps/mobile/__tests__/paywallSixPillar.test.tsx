@@ -1,3 +1,5 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -44,7 +46,7 @@ const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 
 const radio = (id: string) => radios().find(n => n.props.testID === `plan-${id}`)!;
 const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
 const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-const render = () => act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 })); };
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,6 +63,8 @@ afterEach(async () => act(async () => root.unmount()));
 
 test('shows the header and all six tools in their three groups, with no icons', async () => {
     await render();
+    expect(root.container.queryAll(n => n.props.testID === 'six-pillar-guide')).toHaveLength(0);
+    await press(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')[0]);
     for (const key of ['paywallOffer.title', 'paywallOffer.body', 'paywallOffer.publishSeparate', 'paywallOffer.guide.title',
         'paywallOffer.guide.credits', 'paywallOffer.guide.tools', 'paywallOffer.guide.toolsNote', 'paywallOffer.guide.discover',
         'paywallOffer.guide.video', 'paywallOffer.guide.videoBody', 'paywallOffer.guide.audio', 'paywallOffer.guide.audioBody',
@@ -74,7 +78,7 @@ test('shows the header and all six tools in their three groups, with no icons', 
 
 test('three monthly cards show the store price verbatim and the server grant, with Starter recommended and selected', async () => {
     await render();
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-monthly', 'plan-starter-monthly', 'plan-plus-monthly']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-starter-monthly', 'plan-lite-monthly', 'plan-plus-monthly']);
     expect(all()).toContain('£10.00 / month');
     expect(all()).toContain('200 creation credits each month');
     expect(all()).toContain('500 creation credits each month');
@@ -102,7 +106,7 @@ test('switching to yearly keeps the tier and shows yearly terms with the store m
     await render();
     const yearly = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
     await press(yearly);
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-annual', 'plan-starter-annual']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-starter-annual', 'plan-lite-annual']);
     expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
     expect(all()).toContain(t('paywallOffer.billedYearly'));
     expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
