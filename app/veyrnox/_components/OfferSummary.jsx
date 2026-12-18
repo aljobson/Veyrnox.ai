@@ -27,9 +27,9 @@ export function scrollAboveBar(targetRect, barRect, clearance = FOCUS_CLEARANCE)
 
 /**
  * @param {{ plan: null | { billing_interval: string }, planName?: string, price?: string, interval?: string, grant?: string,
- *           ctaDisabled: boolean, onCheckout: () => void, children?: any }} props
+ *           ctaDisabled: boolean, onCheckout: () => void, footer?: any, children?: any }} props
  */
-export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabled, onCheckout, children }) {
+export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabled, onCheckout, footer, children }) {
   const { t } = useI18n();
   const summary = useRef(null);
   const [slot, setSlot] = useState(undefined);
@@ -106,11 +106,22 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
             {t('app.paywall.summary.noRollover')}
           </p>
           <div className={`mt-4 ${CONSENT_FOCUS}`}>{children}</div>
+          <p data-paywall-trust-lock className="mt-4 flex items-center justify-center gap-1.5 text-xs text-[#C9CBD1]">
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-3.5 w-3.5 shrink-0 text-[#FFD184]">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" />
+              <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+            </svg>
+            <span>{t('app.paywall.trust.secure')}</span>
+          </p>
           <button type="button"
-            className={`vx-press mt-4 min-h-[52px] w-full rounded-full bg-[#FFD184] px-5 py-3 font-bold text-[#101113] disabled:opacity-50 ${FOCUS_RING}`}
+            className={`vx-press mt-2 min-h-[52px] w-full rounded-full bg-[#FFD184] px-5 py-3 font-bold text-[#101113] disabled:opacity-50 ${FOCUS_RING}`}
             disabled={ctaDisabled} onClick={onCheckout}>
             {t('app.credits.subscription.checkout')}
           </button>
+          <p data-paywall-trust-renews className="mt-2 text-center text-xs text-[#C9CBD1]">
+            {t('app.paywall.trust.renews')}
+          </p>
+          {footer && <div data-paywall-trust-links className="mt-2">{footer}</div>}
         </>
       ) : (
         <p role="status" className="mt-2 text-[#C9CBD1]">{t('app.paywall.summary.choose')}</p>

@@ -806,6 +806,17 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
                 grant={plan && t('app.paywall.summary.grant', { count: number(plan.credits) })}
                 ctaDisabled={busy || !agreed}
                 onCheckout={checkout}
+                footer={
+                  <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#C9CBD1]">
+                    <LegalLink element="Link" href="/legal/terms" className={`inline-flex min-h-11 items-center underline ${FOCUS_RING}`}>
+                      {t("label.Terms of Service")}
+                    </LegalLink>
+                    <span aria-hidden="true">·</span>
+                    <LegalLink element="Link" href="/legal/privacy" className={`inline-flex min-h-11 items-center underline ${FOCUS_RING}`}>
+                      {t("label.Privacy Policy")}
+                    </LegalLink>
+                  </div>
+                }
               >
                 {plan && (plan.billing_interval === 'year' ? (
                   <BindingText id="subscriptionYearly" values={{ plan: names[plan.id] || plan.id, price: usd.format(plan.price_usd_cents / 100), interval: intervalName(plan.billing_interval), credits: plan.credits }} ><label lang="en" dir="ltr" className="flex items-start gap-3">
@@ -836,12 +847,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
                   </span>
                 </label></BindingText>))}
                 <p className="mt-3 text-sm">
-                  {t("app.credits.subscription.renewalHelp")}{' '}
-                  <LegalLink element="Link" href="/legal/terms" className="underline">
-                    {t("home.publish.terms")}</LegalLink>{' '}
-                  ·{' '}
-                  <LegalLink element="Link" href="/legal/privacy" className="underline">
-                    {t("cinema.report.privacy")}</LegalLink>
+                  {t("app.credits.subscription.renewalHelp")}
                 </p>
               </OfferSummary>
             </div>

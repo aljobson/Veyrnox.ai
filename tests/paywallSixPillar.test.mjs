@@ -299,3 +299,20 @@ test('standalone sticky review bar reserves its measured height and keeps focuse
     Object.assign(globalThis, saved);
   }
 });
+
+test('the paywall card shows a Stripe lock line above checkout, auto-renewal fine print below, and legal footer links without fake ratings or trial claims', () => {
+  const html = billing();
+  const lockIndex = html.indexOf('data-paywall-trust-lock');
+  const ctaIndex = html.indexOf('Continue to secure checkout');
+  const renewsIndex = html.indexOf('data-paywall-trust-renews');
+  const linksIndex = html.indexOf('data-paywall-trust-links');
+  assert.ok(lockIndex > 0, 'lock line rendered');
+  assert.ok(lockIndex < ctaIndex, 'lock line sits above the main CTA');
+  assert.ok(ctaIndex < renewsIndex, 'auto-renewal fine print sits under the main CTA');
+  assert.ok(renewsIndex < linksIndex, 'footer legal links sit below the fine print');
+  assert.match(html, /Secure payment through Stripe/);
+  assert.doesNotMatch(html, /Apple or Google|Restore purchases|★|out of 5/i);
+  assert.match(html, /Renews automatically\. Cancel anytime on the credits page\./);
+  assert.match(html, /Terms of Service/);
+  assert.match(html, /Privacy Policy/);
+});
