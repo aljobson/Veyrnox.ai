@@ -13,9 +13,9 @@ DO $$
 DECLARE
  v_pred_pub  CONSTANT TEXT := 'veyrnox:migration:0704_your_wins_detail';
  v_self      CONSTANT TEXT := 'veyrnox:migration:0706_your_wins_trim_provenance';
- v_priv_0706_sha256 CONSTANT TEXT := '563185c7c2149cee7318ae7d565ac4c58dead708be24cf9691075bf9f3c72a17';
+ v_priv_0706_sha256 CONSTANT TEXT := 'ae605be1bbd50643f01e72acf9b0690fd753a5db0a23f20d66f7e73993a20ce1';
  v_pub_0704_sha256  CONSTANT TEXT := 'f154068ff333df25bdd56beb7e733f0b4e72a207c3b7220fc6f61c2004df88bd';
- v_save_0706_sha256 CONSTANT TEXT := 'fa54d1ef3ebcace17fe3908102ed18e1a83e3da8a9a442c0918d3dcf8be7aab4';
+ v_save_0706_sha256 CONSTANT TEXT := 'be955feb50bd02cf066134920303cd1e0e49c38e0ea9d8264b182b5a67de273d';
  v_expected_owner OID := (SELECT oid FROM pg_roles WHERE rolname = current_user);
  v_service_role OID := to_regrole('service_role');
  v_auth_role OID := to_regrole('authenticated');

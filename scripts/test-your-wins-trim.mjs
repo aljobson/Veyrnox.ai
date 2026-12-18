@@ -133,7 +133,8 @@ const privTables = [
     'private.smart_cut_applications',
     'private.smart_cut_cuts',
     'private.smart_cut_surviving_segments',
-    'private.smart_cut_scope_state'
+    'private.smart_cut_scope_state',
+    'private.smart_cut_reconciliations'
 ];
 for (const tbl of privTables) {
     const rls = (await q(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = to_regclass($1)`, [tbl]))[0];
@@ -190,6 +191,20 @@ try {
     }
     await q('ROLLBACK TO SAVEPOINT sp_disabled');
     assert.equal(disabledBlocked, true, 'commit must fail closed when capture_enabled=false');
+
+    // 2b. Finding 4: display-only startup MUST NOT start coverage_since or invent zeros.
+    await q('SAVEPOINT sp_display_only');
+    await q(`SET LOCAL ROLE service_role`);
+    const cfgDispOnly = await scalar(`SELECT private.set_wins_trim_config(false, true, false) AS r`);
+    await q(`RESET ROLE`);
+    assert.equal(cfgDispOnly.capture_enabled, false);
+    assert.equal(cfgDispOnly.display_enabled, true);
+    assert.equal(cfgDispOnly.coverage_since, null, 'display-only startup must not create coverage_since');
+    const detDispOnly = await detail(u1);
+    assert.equal(detDispOnly.all.editing.pauses_trimmed_ms, null, 'display-only startup must return null, never 0');
+    assert.equal(detDispOnly.week.editing.pauses_trimmed_ms, null, 'display-only startup week must return null');
+    assert.equal(detDispOnly.all.editing.coverage.pauses_since, null, 'display-only startup pauses_since must be null');
+    await q('ROLLBACK TO SAVEPOINT sp_display_only');
 
     // 3. Activate capture & display as service_role -> coverage_since persisted; pre-coverage days null, today 0.
     await q('SAVEPOINT sp_sr_cfg');
@@ -368,7 +383,7 @@ try {
 
     // 8. Membership loss (BILLING downgrade) suppresses contribution immediately.
     await q(`UPDATE public.organisation_members SET role = 'BILLING' WHERE organisation_id = $1 AND user_id = $2::uuid`, [u1.orgId, u1.auth]);
-    assert.equal((await detail(u1)).all.editing.pauses_trimmed_ms, 0, 'BILLING downgrade suppresses project trims immediately');
+    assert.equal((await detail(u1)).all.editing.pauses_trimmed_ms, null, 'BILLING downgrade on only eligible scope returns null (unknown), never invented 0');
     await q(`UPDATE public.organisation_members SET role = 'OWNER' WHERE organisation_id = $1 AND user_id = $2::uuid`, [u1.orgId, u1.auth]);
     assert.equal((await detail(u1)).all.editing.pauses_trimmed_ms, 500, 'restored OWNER regains access');
 
@@ -409,7 +424,7 @@ try {
         [actId, aHeld.srcJobId, `held/${aHeld.srcJobId}.mp4`]
     );
     // While held, reader suppresses pHeld's 350 ms immediately (still only 500 ms from p1).
-    assert.equal((await detail(u1)).all.editing.pauses_trimmed_ms, 500, 'active hold suppresses held source trims immediately');
+    assert.equal((await detail(u1)).all.editing.pauses_trimmed_ms, null, 'active hold returns null for affected range without disclosing hidden facts');
     // Deleting source asset while held defers purge rather than losing held record.
     await q(`DELETE FROM public.assets WHERE id = $1`, [aHeld.assetId]);
     assert.equal(
@@ -428,6 +443,366 @@ try {
         0,
         'releasing hold must finish deferred purge automatically'
     );
+
+    // 10c. Releasing hold & completing deferred purge restores u1's clean 500 ms total.
+    assert.equal((await detail(u1)).all.editing.pauses_trimmed_ms, 500, 'after deferred purge completes, remaining accessible total is 500 ms');
+
+    // 10d. Finding 1: Project role overrides (both directions), REVIEWER read access, deleted caller,
+    //      reconcile kind/rate parity, and unavailable source (commit & reader).
+    await q('SAVEPOINT sp_f1_auth');
+    const uRestr = await createUser();
+    const uElev = await createUser();
+    const uRev = await createUser();
+    // uRestr: org EDITOR, project VIEWER -> must be DENIED writes on both commit & reconcile (even on retry).
+    await q(`INSERT INTO public.organisation_members(organisation_id, user_id, role) VALUES($1, $2::uuid, 'EDITOR')`, [u1.orgId, uRestr.auth]);
+    await q(`INSERT INTO public.project_members(project_id, user_id, role) VALUES($1, $2::uuid, 'VIEWER')`, [p1, uRestr.auth]);
+    // uElev: org VIEWER, project EDITOR -> must be ALLOWED writes on both commit & reconcile.
+    await q(`INSERT INTO public.organisation_members(organisation_id, user_id, role) VALUES($1, $2::uuid, 'VIEWER')`, [u1.orgId, uElev.auth]);
+    await q(`INSERT INTO public.project_members(project_id, user_id, role) VALUES($1, $2::uuid, 'EDITOR')`, [p1, uElev.auth]);
+    // uRev: org REVIEWER -> denied writes, ALLOWED to read own trims in read_your_wins_detail.
+    await q(`INSERT INTO public.organisation_members(organisation_id, user_id, role) VALUES($1, $2::uuid, 'REVIEWER')`, [u1.orgId, uRev.auth]);
+
+    const aRestr = await createCompletedAnalysis(uRestr, 10);
+    await q('SAVEPOINT sp_f1_restr_commit');
+    let restrCommitDenied = false;
+    try {
+        await q(
+            `SELECT private.commit_smart_cut_document($1,$2,5,$3::jsonb,'req-restr-c1',$4,$5,'occ-restr','smart_cut_v1','natural',$6,1000,'[{"start_tick":0,"end_tick":100}]'::jsonb,100)`,
+            [uRestr.auth, p1, JSON.stringify(makeDoc(p1, 10, 9.4)), randomUUID(), aRestr.analysisId, sha256('restr-c1')]
+        );
+    } catch (e) {
+        restrCommitDenied = /NOT_FOUND/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_restr_commit');
+    assert.equal(restrCommitDenied, true, 'org EDITOR restricted to project VIEWER must be denied commit');
+
+    await q('SAVEPOINT sp_f1_restr_rec');
+    let restrRecDenied = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,5,$3::jsonb,'req-restr-r1','occ-1',$4,1000,'[{"start_tick":100,"end_tick":200}]'::jsonb,'[]'::jsonb)`,
+            [uRestr.auth, p1, JSON.stringify(makeDoc(p1, 10, 9.6)), sha256('restr-r1')]
+        );
+    } catch (e) {
+        restrRecDenied = /NOT_FOUND/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_restr_rec');
+    assert.equal(restrRecDenied, true, 'org EDITOR restricted to project VIEWER must be denied reconcile');
+
+    // Org VIEWER elevated to project EDITOR succeeds on both commit and reconcile!
+    const aElev = await createCompletedAnalysis(uElev, 10);
+    const opElev = randomUUID();
+    const docElev1 = makeDoc(p1, 10, 9.3);
+    const resElevC = await scalar(
+        `SELECT private.commit_smart_cut_document($1,$2,5,$3::jsonb,'req-elev-c1',$4,$5,'occ-elev','smart_cut_v1','natural',$6,1000,'[{"start_tick":0,"end_tick":200}]'::jsonb,200) AS r`,
+        [uElev.auth, p1, JSON.stringify(docElev1), opElev, aElev.analysisId, sha256('elev-c1')]
+    );
+    assert.equal(resElevC.revision, 6, 'org VIEWER elevated to project EDITOR must succeed on commit');
+    const docElev2 = makeDoc(p1, 10, 9.4);
+    const resElevR = await scalar(
+        `SELECT private.reconcile_smart_cut_survivors($1,$2,6,$3::jsonb,'req-elev-r1','occ-elev',$4,1000,'[{"start_tick":0,"end_tick":100}]'::jsonb,'[]'::jsonb) AS r`,
+        [uElev.auth, p1, JSON.stringify(docElev2), sha256('elev-r1')]
+    );
+    assert.equal(resElevR.revision, 7, 'org VIEWER elevated to project EDITOR must succeed on reconcile');
+    assert.equal((await detail(uElev)).all.editing.pauses_trimmed_ms, 100, 'elevated editor sees own 100 ms trim');
+
+    // Now demote uElev to project REVIEWER: write/retry denied, read STILL ALLOWED (REVIEWER included in reader)!
+    await q(`UPDATE public.project_members SET role = 'REVIEWER' WHERE project_id = $1 AND user_id = $2::uuid`, [p1, uElev.auth]);
+    assert.equal((await detail(uElev)).all.editing.pauses_trimmed_ms, 100, 'REVIEWER must still read accessible trims');
+    await q('SAVEPOINT sp_f1_rev_retry');
+    let revRetryDenied = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,6,$3::jsonb,'req-elev-r1','occ-elev',$4,1000,'[{"start_tick":0,"end_tick":100}]'::jsonb,'[]'::jsonb)`,
+            [uElev.auth, p1, JSON.stringify(docElev2), sha256('elev-r1')]
+        );
+    } catch (e) {
+        revRetryDenied = /NOT_FOUND/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_rev_retry');
+    assert.equal(revRetryDenied, true, 'demoted REVIEWER must be denied even on reconcile retry');
+
+    // Unavailable source (expired asset): commit fails closed AND reader returns null (no disclosure).
+    await q(`UPDATE public.assets SET expires_at = now() - interval '1 minute' WHERE id = $1`, [aElev.assetId]);
+    assert.equal((await detail(uElev)).all.editing.pauses_trimmed_ms, null, 'expired source makes affected trim range null (no disclosure)');
+    await q(`UPDATE public.project_members SET role = 'EDITOR' WHERE project_id = $1 AND user_id = $2::uuid`, [p1, uElev.auth]);
+    await q('SAVEPOINT sp_f1_unavail_src');
+    let unavailSrcBlocked = false;
+    try {
+        await q(
+            `SELECT private.commit_smart_cut_document($1,$2,7,$3::jsonb,'req-unavail-1',$4,$5,'occ-elev','smart_cut_v1','natural',$6,1000,'[{"start_tick":200,"end_tick":300}]'::jsonb,100)`,
+            [uElev.auth, p1, JSON.stringify(makeDoc(p1, 10, 9.2)), randomUUID(), aElev.analysisId, sha256('unavail-1')]
+        );
+    } catch (e) {
+        unavailSrcBlocked = /SOURCE_UNAVAILABLE/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_unavail_src');
+    assert.equal(unavailSrcBlocked, true, 'expired source asset must fail commit with SOURCE_UNAVAILABLE');
+
+    // Deleted caller on reconcile -> UNAUTHORIZED.
+    await q('SAVEPOINT sp_f1_del_caller');
+    await q(`UPDATE public.users SET deleted_at = now() WHERE id = $1`, [uElev.id]);
+    let delCallerBlocked = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,7,$3::jsonb,'req-del-rec1','occ-elev',$4,1000,'[{"start_tick":100,"end_tick":200}]'::jsonb,'[]'::jsonb)`,
+            [uElev.auth, p1, JSON.stringify(makeDoc(p1, 10, 9.5)), sha256('del-rec1')]
+        );
+    } catch (e) {
+        delCallerBlocked = /UNAUTHORIZED/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_del_caller');
+    assert.equal(delCallerBlocked, true, 'deleted caller must be rejected on reconcile with UNAUTHORIZED');
+
+    // Reconcile unsupported document kind & rate limit parity.
+    await q('SAVEPOINT sp_f1_rec_kind');
+    let recKindBlocked = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,7,$3::jsonb,'req-kind-rec1','occ-elev',$4,1000,'[{"start_tick":100,"end_tick":200}]'::jsonb,'[]'::jsonb)`,
+            [uElev.auth, p1, JSON.stringify({ schema_version: 4, project_id: p1, brief: {}, canvas: {}, oddlings: [] }), sha256('kind-rec1')]
+        );
+    } catch (e) {
+        recKindBlocked = /UNSUPPORTED_TIMELINE|INVALID_DOCUMENT|KIND_CONFLICT/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_rec_kind');
+    assert.equal(recKindBlocked, true, 'reconcile must reject unsupported schema_version 4');
+
+    await q('SAVEPOINT sp_f1_rec_rate');
+    for (let i = 0; i < 30; i += 1) {
+        await q(`INSERT INTO public.audit_events(request_id, actor_id, organisation_id, action, resource_id) VALUES(gen_random_uuid(), $1::uuid, $2, 'PROJECT_DOCUMENT_SAVED', $3)`, [uElev.auth, u1.orgId, p1]);
+    }
+    let recRateBlocked = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,7,$3::jsonb,'req-rate-rec1','occ-elev',$4,1000,'[{"start_tick":100,"end_tick":200}]'::jsonb,'[]'::jsonb)`,
+            [uElev.auth, p1, JSON.stringify(makeDoc(p1, 10, 9.5)), sha256('rate-rec1')]
+        );
+    } catch (e) {
+        recRateBlocked = /RATE_LIMITED/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f1_rec_rate');
+    assert.equal(recRateBlocked, true, 'reconcile must enforce 30/min rate limit');
+    await q('ROLLBACK TO SAVEPOINT sp_f1_auth');
+
+    // 10e. Finding 2: Duplicate redo across actors & UTC weeks (exact Architect counterexample) + mixed timebase after full undo.
+    await q('SAVEPOINT sp_f2_dup_redo');
+    const uA = await createUser();
+    const uB = await createUser();
+    const { projId: pDup } = await createProjectWithBase(uA);
+    await q(`INSERT INTO public.organisation_members(organisation_id, user_id, role) VALUES($1, $2::uuid, 'EDITOR')`, [uA.orgId, uB.auth]);
+    const aA = await createCompletedAnalysis(uA, 10);
+    const aB = await createCompletedAnalysis(uB, 10);
+
+    // Cut 1 by uA on [100,400) backdated 8 days ago (prior UTC week), then restore fully.
+    const opA = randomUUID();
+    await q(
+        `SELECT private.commit_smart_cut_document($1,$2,1,$3::jsonb,'req-dup-a1',$4,$5,'occ-dup','smart_cut_v1','natural',$6,1000,'[{"start_tick":100,"end_tick":400}]'::jsonb,300)`,
+        [uA.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 9.7)), opA, aA.analysisId, sha256('dup-a1')]
+    );
+    await q(`UPDATE private.smart_cut_applications SET applied_at = now() - interval '8 days' WHERE edit_scope_id = $1 AND operation_id = $2`, [pDup, opA]);
+    await q(
+        `SELECT private.reconcile_smart_cut_survivors($1,$2,2,$3::jsonb,'req-dup-u1','occ-dup',$4,1000,'[{"start_tick":100,"end_tick":400}]'::jsonb,'[]'::jsonb)`,
+        [uA.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 10)), sha256('dup-u1')]
+    );
+
+    // Mixed timebase after full undo (0 surviving segments) MUST still fail with TIMEBASE_MISMATCH!
+    await q('SAVEPOINT sp_f2_mixed_tb_after_undo');
+    let mixedTbAfterUndoBlocked = false;
+    try {
+        await q(
+            `SELECT private.commit_smart_cut_document($1,$2,3,$3::jsonb,'req-dup-tb1',$4,$5,'occ-dup','smart_cut_v1','natural',$6,30000,'[{"start_tick":100,"end_tick":400}]'::jsonb,300)`,
+            [uA.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 9.7)), randomUUID(), aA.analysisId, sha256('dup-tb1')]
+        );
+    } catch (e) {
+        mixedTbAfterUndoBlocked = /TIMEBASE_MISMATCH/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f2_mixed_tb_after_undo');
+    assert.equal(mixedTbAfterUndoBlocked, true, 'mixed timebase after full undo must fail with TIMEBASE_MISMATCH');
+
+    // Cut 2 by uB on the SAME [100,400) today (current UTC week), then restore fully.
+    const opB = randomUUID();
+    await q(
+        `SELECT private.commit_smart_cut_document($1,$2,3,$3::jsonb,'req-dup-b1',$4,$5,'occ-dup','smart_cut_v1','natural',$6,1000,'[{"start_tick":100,"end_tick":400}]'::jsonb,300)`,
+        [uB.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 9.7)), opB, aB.analysisId, sha256('dup-b1')]
+    );
+    await q(
+        `SELECT private.reconcile_smart_cut_survivors($1,$2,4,$3::jsonb,'req-dup-u2','occ-dup',$4,1000,'[{"start_tick":100,"end_tick":400}]'::jsonb,'[]'::jsonb)`,
+        [uB.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 10)), sha256('dup-u2')]
+    );
+
+    // Unqualified redo on [100,400) MUST reject with REDO_AMBIGUOUS (never double-insert 600 ms!).
+    await q('SAVEPOINT sp_f2_ambig');
+    let ambigBlocked = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,5,$3::jsonb,'req-dup-ambig','occ-dup',$4,1000,'[]'::jsonb,'[{"start_tick":100,"end_tick":400}]'::jsonb)`,
+            [uA.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 9.7)), sha256('dup-ambig')]
+        );
+    } catch (e) {
+        ambigBlocked = /REDO_AMBIGUOUS/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f2_ambig');
+    assert.equal(ambigBlocked, true, 'ambiguous redo across two historical cuts must raise REDO_AMBIGUOUS');
+
+    // Wrong timebase on reconcile MUST reject with TIMEBASE_MISMATCH.
+    await q('SAVEPOINT sp_f2_rec_tb');
+    let recTbBlocked = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,5,$3::jsonb,'req-dup-rtb','occ-dup',$4,30000,'[]'::jsonb,$5::jsonb)`,
+            [uA.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 9.7)), sha256('dup-rtb'), JSON.stringify([{ start_tick: 100, end_tick: 400, operation_id: opA }])]
+        );
+    } catch (e) {
+        recTbBlocked = /TIMEBASE_MISMATCH/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f2_rec_tb');
+    assert.equal(recTbBlocked, true, 'wrong timebase on redo must raise TIMEBASE_MISMATCH');
+
+    // Disambiguated redo bound to opA reinstates EXACTLY 300 ms once on uA's original UTC day (8 days ago), never 600 ms!
+    await q(
+        `SELECT private.reconcile_smart_cut_survivors($1,$2,5,$3::jsonb,'req-dup-redo-a','occ-dup',$4,1000,'[]'::jsonb,$5::jsonb)`,
+        [uA.auth, pDup, JSON.stringify(makeDoc(pDup, 10, 9.7)), sha256('dup-redo-a'), JSON.stringify([{ start_tick: 100, end_tick: 400, operation_id: opA }])]
+    );
+    const detA = await detail(uA);
+    const detB = await detail(uB);
+    assert.equal(detA.all.editing.pauses_trimmed_ms, 300, 'disambiguated redo attributes exactly 300 ms once, never 600');
+    assert.equal(detA.week.editing.pauses_trimmed_ms, 0, 'disambiguated redo adds 0 ms to current week');
+    assert.equal(detA.daily[21].editing.pauses_trimmed_ms, 300, 'disambiguated redo attributes 300 ms to original UTC day');
+    assert.equal(detB.all.editing.pauses_trimmed_ms, 0, 'other actor uB gets 0 ms from uA redo');
+
+    // Table-level overlap trigger prevents a second overlapping surviving segment across cuts.
+    await q('SAVEPOINT sp_f2_overlap_trg');
+    let overlapTrgBlocked = false;
+    const appB = await scalar(`SELECT id AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1 AND operation_id = $2`, [pDup, opB]);
+    try {
+        await q(
+            `INSERT INTO private.smart_cut_surviving_segments(edit_scope_id, cut_id, start_tick, end_tick, application_id, source_occurrence_id, timebase)
+             VALUES($1, $2, 100, 400, $3, 'occ-dup', 1000)`,
+            [pDup, `${opB}:1`, appB]
+        );
+    } catch (e) {
+        overlapTrgBlocked = /OVERLAPPING_SURVIVING_SEGMENT/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f2_overlap_trg');
+    assert.equal(overlapTrgBlocked, true, 'surviving_segments trigger must block overlapping spans across cuts');
+    await q('ROLLBACK TO SAVEPOINT sp_f2_dup_redo');
+
+    // 10f. Finding 3: Reconciliation retry contract (exact retry, changed digest/intervals/occurrence conflict,
+    //      ordinary save collision in both directions, and no-match restore refusal).
+    await q('SAVEPOINT sp_f3_retry');
+    const recKey = 'req-split-01'; // already used at rev 3 -> 4 (split [200,300) on occ-1)
+    const exactRecRetry = await scalar(
+        `SELECT private.reconcile_smart_cut_survivors($1,$2,3,$3::jsonb,$4,'occ-1',$5,1000,'[{"start_tick":200,"end_tick":300}]'::jsonb,'[]'::jsonb) AS r`,
+        [u1.auth, p1, JSON.stringify(docR4), recKey, sha256('split')]
+    );
+    assert.equal(exactRecRetry.idempotent, true, 'exact reconcile retry returns idempotent: true even after rev 5');
+    assert.equal(exactRecRetry.revision, 4, 'exact reconcile retry returns original revision 4');
+
+    // Changed intervals with same key & same request_digest -> IDEMPOTENCY_CONFLICT (canonical_digest).
+    await q('SAVEPOINT sp_f3_chg_iv');
+    let chgIvConflict = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,3,$3::jsonb,$4,'occ-1',$5,1000,'[{"start_tick":200,"end_tick":250}]'::jsonb,'[]'::jsonb)`,
+            [u1.auth, p1, JSON.stringify(docR4), recKey, sha256('split')]
+        );
+    } catch (e) {
+        chgIvConflict = /IDEMPOTENCY_CONFLICT/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f3_chg_iv');
+    assert.equal(chgIvConflict, true, 'same-key reconcile with changed intervals must raise IDEMPOTENCY_CONFLICT');
+
+    // Changed occurrence with same key -> IDEMPOTENCY_CONFLICT.
+    await q('SAVEPOINT sp_f3_chg_occ');
+    let chgOccConflict = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,3,$3::jsonb,$4,'occ-other',$5,1000,'[{"start_tick":200,"end_tick":300}]'::jsonb,'[]'::jsonb)`,
+            [u1.auth, p1, JSON.stringify(docR4), recKey, sha256('split')]
+        );
+    } catch (e) {
+        chgOccConflict = /IDEMPOTENCY_CONFLICT/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f3_chg_occ');
+    assert.equal(chgOccConflict, true, 'same-key reconcile with changed occurrence must raise IDEMPOTENCY_CONFLICT');
+
+    // Collision with ordinary save (both directions):
+    // Direction A: save_project_document using reconcile's request_key -> IDEMPOTENCY_CONFLICT.
+    await q('SAVEPOINT sp_f3_col_save');
+    await q(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [u1.auth]);
+    let saveColConflict = false;
+    try {
+        await q(`SELECT private.save_project_document($1, 3, $2::jsonb, $3, NULL)`, [p1, JSON.stringify(docR4), recKey]);
+    } catch (e) {
+        saveColConflict = /IDEMPOTENCY_CONFLICT/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f3_col_save');
+    assert.equal(saveColConflict, true, 'ordinary save colliding with reconcile request_key must raise IDEMPOTENCY_CONFLICT');
+
+    // Direction B: reconcile using ordinary save's request_key -> IDEMPOTENCY_CONFLICT.
+    await q('SAVEPOINT sp_f3_col_rec');
+    const ordDoc = makeDoc(p1, 10, 8.8);
+    await q(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [u1.auth]);
+    await q(`SELECT private.save_project_document($1, 5, $2::jsonb, 'req-ord-save-01', NULL)`, [p1, JSON.stringify(ordDoc)]);
+    let recColConflict = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,5,$3::jsonb,'req-ord-save-01','occ-1',$4,1000,'[{"start_tick":100,"end_tick":200}]'::jsonb,'[]'::jsonb)`,
+            [u1.auth, p1, JSON.stringify(ordDoc), sha256('col-rec')]
+        );
+    } catch (e) {
+        recColConflict = /IDEMPOTENCY_CONFLICT/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f3_col_rec');
+    assert.equal(recColConflict, true, 'reconcile colliding with ordinary save request_key must raise IDEMPOTENCY_CONFLICT');
+
+    // No-match restore MUST fail with RESTORE_UNMATCHED and MUST NOT advance reconciled_revision.
+    await q('SAVEPOINT sp_f3_nomatch');
+    const revBeforeNoMatch = await scalar(`SELECT reconciled_revision AS r FROM private.smart_cut_scope_state WHERE edit_scope_id = $1`, [p1]);
+    let noMatchBlocked = false;
+    try {
+        await q(
+            `SELECT private.reconcile_smart_cut_survivors($1,$2,5,$3::jsonb,'req-nomatch-01','occ-1',$4,1000,'[{"start_tick":900,"end_tick":950}]'::jsonb,'[]'::jsonb)`,
+            [u1.auth, p1, JSON.stringify(makeDoc(p1, 10, 9.5)), sha256('nomatch')]
+        );
+    } catch (e) {
+        noMatchBlocked = /RESTORE_UNMATCHED/.test(e.message);
+    }
+    await q('ROLLBACK TO SAVEPOINT sp_f3_nomatch');
+    assert.equal(noMatchBlocked, true, 'no-match restore must raise RESTORE_UNMATCHED');
+    assert.equal(
+        await scalar(`SELECT reconciled_revision AS r FROM private.smart_cut_scope_state WHERE edit_scope_id = $1`, [p1]),
+        revBeforeNoMatch,
+        'no-match restore must not advance reconciled_revision'
+    );
+    await q('ROLLBACK TO SAVEPOINT sp_f3_retry');
+
+    // 10g. Finding 4: Stopping capture automatically records interruption; interrupted coverage returns
+    //      NULL pauses_trimmed_ms (never 0) and reports the last good coverage.pauses_since;
+    //      restarting capture begins a new measured epoch (with genuinely measured zero = 0).
+    await q('SAVEPOINT sp_f4_interrupted');
+    const lastGoodSince = (await detail(u1)).all.editing.coverage.pauses_since;
+    assert.ok(lastGoodSince, 'active coverage must have lastGoodSince');
+    await q(`SET LOCAL ROLE service_role`);
+    const cfgStopped = await scalar(`SELECT private.set_wins_trim_config(false, true, false) AS r`);
+    await q(`RESET ROLE`);
+    assert.ok(cfgStopped.coverage_interrupted_at, 'stopping capture must automatically set coverage_interrupted_at');
+    const detInt = await detail(u1);
+    assert.equal(detInt.all.editing.pauses_trimmed_ms, null, 'interrupted coverage must return null, never 0');
+    assert.equal(detInt.week.editing.pauses_trimmed_ms, null, 'interrupted coverage week must return null');
+    assert.equal(detInt.daily[29].editing.pauses_trimmed_ms, null, 'interrupted coverage daily must return null');
+    assert.equal(detInt.all.editing.coverage.pauses_since, lastGoodSince, 'interrupted coverage must report last good pauses_since');
+
+    // Restarting capture creates a new measured epoch; pre-gap cuts excluded, genuinely measured zero = 0.
+    await q(`SET LOCAL ROLE service_role`);
+    const cfgRestarted = await scalar(`SELECT private.set_wins_trim_config(true, true, false) AS r`);
+    await q(`RESET ROLE`);
+    assert.equal(cfgRestarted.coverage_interrupted_at, null, 'restarted capture clears coverage_interrupted_at');
+    assert.notEqual(new Date(cfgRestarted.coverage_since).toISOString(), lastGoodSince, 'restarted capture starts a new measured epoch');
+    const detRestarted = await detail(u1);
+    assert.equal(detRestarted.all.editing.pauses_trimmed_ms, 0, 'new measured epoch with no post-epoch cuts reports genuinely measured 0');
+    await q('ROLLBACK TO SAVEPOINT sp_f4_interrupted');
 
     console.log('Your wins trim (0706 B2b): RLS, flag, overlap/split/redo math, idempotency, save-path invalidation, 30d sweep decoupling, isolation, and hold-aware purge passed');
 } finally {
@@ -496,15 +871,66 @@ try {
         [pRb, JSON.stringify(makeDoc(pRb, 10, 9.5)), uRb.auth]
     );
     await q(
-        `INSERT INTO private.smart_cut_applications(edit_scope_id, operation_id, actor_id, user_id, applied_at, base_revision, result_revision, analysis_id, source_asset_id, source_job_id, source_fingerprint, method_version, preset, request_key, request_digest, net_reduction_ticks, timebase)
-         VALUES($1, $2, $3::uuid, $4, now(), 1, 2, $5, $6, $7, $8, 'smart_cut_v1', 'natural', 'req-rb-cleanup-1', $9, 500, 1000)`,
-        [pRb, randomUUID(), uRb.auth, uRb.id, aRb.analysisId, aRb.assetId, aRb.srcJobId, aRb.fp, sha256('rb')]
+        `INSERT INTO private.smart_cut_applications(edit_scope_id, operation_id, actor_id, user_id, applied_at, base_revision, result_revision, analysis_id, source_asset_id, source_job_id, source_fingerprint, method_version, preset, request_key, request_digest, canonical_digest, net_reduction_ticks, timebase)
+         VALUES($1, $2, $3::uuid, $4, now(), 1, 2, $5, $6, $7, $8, 'smart_cut_v1', 'natural', 'req-rb-cleanup-1', $9, $10, 500, 1000)`,
+        [pRb, randomUUID(), uRb.auth, uRb.id, aRb.analysisId, aRb.assetId, aRb.srcJobId, aRb.fp, sha256('rb'), sha256('rb-canon')]
     );
     await q(`UPDATE public.projects SET deleted_at = now() WHERE id = $1`, [pRb]);
     assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1`, [pRb]), 0, 'post-rollback project deletion trigger must still purge evidence');
 } finally {
     await q('ROLLBACK');
 }
+
+// Finding 5a: Foreign same-name trigger on public.users MUST cause 0706 reapply to abort AND survive untouched.
+await c.query(`
+    DROP TRIGGER users_smart_cut_erased ON public.users;
+    CREATE FUNCTION private.foreign_dummy_trigger_fn() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
+    CREATE TRIGGER users_smart_cut_erased
+     AFTER UPDATE OF deleted_at ON public.users
+     FOR EACH ROW EXECUTE FUNCTION private.foreign_dummy_trigger_fn();
+`);
+await assertSqlBlocked(migration0706Sql, /PREEXISTING_TRIGGER_COLLISION/, '0706 must abort on foreign same-name trigger');
+const foreignTrigStillThere = await scalar(
+    `SELECT count(*)::int AS r FROM pg_trigger WHERE tgrelid = 'public.users'::regclass AND tgname = 'users_smart_cut_erased' AND tgfoid = to_regprocedure('private.foreign_dummy_trigger_fn()')`
+);
+assert.equal(foreignTrigStillThere, 1, 'foreign same-name trigger must survive aborted 0706 untouched');
+await c.query(`
+    DROP TRIGGER users_smart_cut_erased ON public.users;
+    DROP FUNCTION private.foreign_dummy_trigger_fn();
+    CREATE TRIGGER users_smart_cut_erased
+     AFTER UPDATE OF deleted_at ON public.users
+     FOR EACH ROW EXECUTE FUNCTION private.smart_cut_user_erased();
+    COMMENT ON TRIGGER users_smart_cut_erased ON public.users IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+`);
+
+// Finding 5b: Duplicate trigger calling the same cleanup function under another name MUST abort 0706.
+await c.query(`
+    CREATE TRIGGER projects_duplicate_cleanup
+     AFTER UPDATE OF deleted_at ON public.projects
+     FOR EACH ROW EXECUTE FUNCTION private.smart_cut_project_deleted();
+`);
+await assertSqlBlocked(migration0706Sql, /PREEXISTING_TRIGGER_COLLISION/, '0706 must abort on duplicate cleanup trigger targeting same function');
+await c.query(`DROP TRIGGER projects_duplicate_cleanup ON public.projects`);
+
+// Finding 5c: Marked-but-drifted retained table (extra column) MUST abort 0706 on reapply.
+await c.query(`ALTER TABLE private.wins_trim_config ADD COLUMN unexpected_drift_col TEXT`);
+await assertSqlBlocked(migration0706Sql, /PREEXISTING_OBJECT_DRIFT/, '0706 must abort on marked-but-drifted retained table shape');
+await c.query(`ALTER TABLE private.wins_trim_config DROP COLUMN unexpected_drift_col`);
+
+// Finding 5d: Marked-but-drifted retained function (altered body keeping 0706 comment) MUST abort 0706 on reapply.
+const cleanSetCfg = await snapshotFn('private.set_wins_trim_config(boolean,boolean,boolean)');
+await c.query(`
+    CREATE OR REPLACE FUNCTION private.set_wins_trim_config(p_capture_enabled BOOLEAN, p_display_enabled BOOLEAN, p_mark_interrupted BOOLEAN DEFAULT false)
+    RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ BEGIN RETURN '{"drifted":true}'::jsonb; END $$;
+    REVOKE ALL ON FUNCTION private.set_wins_trim_config(BOOLEAN, BOOLEAN, BOOLEAN) FROM PUBLIC, anon, authenticated, service_role;
+    COMMENT ON FUNCTION private.set_wins_trim_config(BOOLEAN, BOOLEAN, BOOLEAN) IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+`);
+await assertSqlBlocked(migration0706Sql, /PREEXISTING_OBJECT_DRIFT/, '0706 must abort on marked-but-drifted retained function body');
+await c.query(cleanSetCfg.def);
+await c.query(`
+    REVOKE ALL ON FUNCTION private.set_wins_trim_config(BOOLEAN, BOOLEAN, BOOLEAN) FROM PUBLIC, anon, authenticated, service_role;
+    COMMENT ON FUNCTION private.set_wins_trim_config(BOOLEAN, BOOLEAN, BOOLEAN) IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+`);
 
 // Reapply 0706 cleanly and verify exact restored 0706 definitions + unchanged wrapper.
 await c.query(migration0706Sql);
