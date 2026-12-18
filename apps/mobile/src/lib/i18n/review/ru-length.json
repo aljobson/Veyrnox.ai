@@ -1,5 +1,11 @@
 [
   {
+    "id": "toolsDir.section.fileTools",
+    "english": "File tools",
+    "translation": "Инструменты для файлов",
+    "ratio": 2.2
+  },
+  {
     "id": "videoShape.square",
     "english": "Square",
     "translation": "Квадратный",

@@ -1,5 +1,11 @@
 [
   {
+    "id": "toolsDir.section.generativeAi",
+    "english": "Generative AI",
+    "translation": "الذكاء الاصطناعي التوليدي",
+    "ratio": 1.92
+  },
+  {
     "id": "crunTemplates.subject.filter.pets",
     "english": "Pets only",
     "translation": "حيوانات أليفة فقط",

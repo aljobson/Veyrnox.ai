@@ -1,6 +1,14 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "toolsDir.section.generativeAi": "生成式 AI",
+    "toolsDir.section.videoEditing": "视频剪辑",
+    "toolsDir.section.photoEditing": "照片编辑",
+    "toolsDir.section.musicAudio": "音乐与音频",
+    "toolsDir.section.avatarsPerformance": "数字人与演绎",
+    "toolsDir.section.productsAds": "商品与广告",
+    "toolsDir.section.publishingStreaming": "发布与流媒体",
+    "toolsDir.section.fileTools": "文件工具",
     "paywallOffer.annualCounts": "12 个月内最多可生成 {i} 张图片、{v} 个视频或 {s} 首歌曲（最长 60 秒）",
     "paywallOffer.image": "每张 {c} 积分，每月最多 {n} 张图片",
     "paywallOffer.video": "或每个 {c} 积分，每月共 {n} 个视频",
