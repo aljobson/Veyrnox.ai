@@ -1,12 +1,13 @@
+import { isHardPaywallLocked } from '../../lib/hardPaywall';
 import { afterOfferDismissal } from '../../lib/offerDismissal';
-import { requestShortfall } from '../../lib/paywallPrompt';
-import { hardPaywallEnabled } from '../../lib/hardPaywall';
+import { needsPlanForQuote, requestShortfall } from '../../lib/paywallPrompt';
 import { generationSignature } from '../../lib/generationSubmit';
 import { rawText } from '../../lib/i18n/translate';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
+import { GenerationAccessContext } from '../../billing/GenerationAccessContext';
 import { useAuth } from '../../auth/AuthProvider';
 import { subscribeCacheUser } from '../../lib/appCache';
 import { MIN_TARGET } from '../../lib/a11y';
@@ -46,6 +47,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const { api } = useAuth();
     const router = useRouter();
     const balance = useBalance();
+    const billing = useContext(GenerationAccessContext);
     const state = useMakePanelState(api, visible);
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -120,8 +122,8 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
         const unsubscribe = subscribeCacheUser(() => { cancel(); setYielding(false); });
         return () => { cancel(); unsubscribe(); };
     }, [visible]);
-    function buy() {
-        const open = () => requestShortfall(kind === 'audio' ? 'song' : kind, balance ?? 0, hardPaywallEnabled());
+    function buy(blocked = false) {
+        const open = () => requestShortfall(kind === 'audio' ? 'song' : kind, blocked ? 0 : balance ?? 0);
         if (Platform.OS !== 'ios') return open();
         if (queued.current || yielding) return;
         queued.current = open;
@@ -134,7 +136,10 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
         stop.current = afterOfferDismissal(() => setYielding(false), close);
         open();
     }
-    const label = retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price);
+    const zeroLabel = price === 0 && !billing.generationActive && !(balance !== null && balance > 0)
+        ? t(balance === null || !billing.generationAccessResolved ? 'chat.make.button' : 'chat.make.viewPlans')
+        : null;
+    const label = zeroLabel ?? (retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price));
 
     return (
         <Modal visible={visible && !yielding} onDismiss={dismissed} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={close}>
@@ -178,10 +183,21 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                 {missing > 0 ? <Text accessibilityLiveRegion="polite">{plural('create.short', missing, { have: String(balance ?? 0), need: String(price) })}</Text> : null}
                 {state.error || loadError ? <Text tone="danger" accessibilityRole="alert">{state.error ?? loadError}</Text> : null}
                 {state.note ? <Text variant="caption" accessibilityLiveRegion="polite">{state.note}</Text> : null}
-                {!missing && state.lowBalance ? <Button label={t('lowBalance.buy')} variant="secondary" onPress={buy} /> : null}
+                {!missing && state.lowBalance ? <Button label={t('lowBalance.buy')} variant="secondary" onPress={() => buy()} /> : null}
                 <Button accessibilityRole="button" accessibilityLabel={rawText(label)} disabled={!ready} containerStyle={styles.go}
-                    onPress={() => { if (ready && missing > 0) return buy(); if (ready && request && model) void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote, async () => { const all = await fetchCatalog(); const again = all.find(m => m.id === model.id); if (!again) return null; setCatalog(all); return estimateCredits(again, length); }); }} variant="secondary" label={label}>
-                    {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
+                    onPress={() => {
+                        if (!ready || !request || !model || price === null) return;
+                        if (isHardPaywallLocked()) return buy(true);
+                        if (missing > 0 || needsPlanForQuote(balance, price)) return buy();
+                        void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote, async () => {
+                            const all = await fetchCatalog();
+                            const again = all.find(m => m.id === model.id);
+                            if (!again) return null;
+                            setCatalog(all);
+                            return estimateCredits(again, length);
+                        }, () => buy(isHardPaywallLocked()));
+                    }} variant="secondary" label={label}>
+                    {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{zeroLabel || retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
                 </Button>
                 <Button variant="tertiary" onPress={close} label={t('chat.make.close')} />
             </KeyboardFormScrollView>

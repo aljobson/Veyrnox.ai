@@ -134,13 +134,20 @@ test('the header is drawn in CSS with the generation words and a six-tool guide,
   assert.doesNotMatch(header, /glass-record|\.mp4|<video|<img|<svg|Icon/);
 });
 
-test('no trial path is left in the web subscription UI, and a trial catalog is refused on load and on submit', () => {
+test('web subscription UI stays paid-only at trial_days 0, shows 3-day trial copy at trial_days 3, and refuses unsupported trial lengths', () => {
   const source = read(path.join(COMPONENTS, 'CreditSubscriptions.js'));
-  assert.doesNotMatch(source, /trial_days > 0|checkoutTrial|trialTerms|consent_version_trial|TRIAL_REMINDER_DAYS/);
-  assert.match(source, /if \(!isPaidOnlyCatalog\(b\)\) throw/);
-  assert.match(source, /if \(!isPaidOnlyCatalog\(catalog\)\) \{\s*setError/);
-  assert.doesNotMatch(billing(), /free trial|Free for|trial/i);
-  // HardPaywallSteps (the trial introduction) stays unmounted.
+  assert.match(source, /if \(!isAllowedTrialCatalog\(b\)\) throw/);
+  assert.match(source, /if \(!isAllowedTrialCatalog\(catalog\)\) \{\s*setError/);
+  assert.doesNotMatch(billing(), /free trial|Free for|3 days free|trial/i);
+  const trialHtml = billing('', [], { catalog: { ...CATALOG, consent_version_trial: 't', trial_days: 3 } });
+  assert.match(trialHtml, /data-paywall-trial-line/);
+  assert.match(trialHtml, /Subscribe, 3 days free, cancel any time/);
+  assert.match(trialHtml, /Start 3-day free trial/);
+  assert.match(trialHtml, /data-paywall-trust-renews[^>]*>Subscribe, 3 days free, cancel any time\. Then \$19 \/ month/);
+  assert.match(trialHtml, /data-trial-consent-version="t"/);
+  assert.match(trialHtml, /Free for 3 days, then \$19 plus applicable tax every month\. No payment is due now\./);
+  assert.doesNotMatch(trialHtml, /I agree to .* after each confirmed/);
+  // HardPaywallSteps (the legacy 3-step trial introduction) stays unmounted.
   assert.doesNotMatch(read(path.join(COMPONENTS, 'HardPaywallGate.jsx')), /HardPaywallSteps/);
 });
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBilling } from '../billing/BillingProvider';
 import { runExclusiveRestore } from '../billing/storePurchaseStore';
-import { paidPublishPackages } from '../billing/paidOffer';
+import { paidPublishPackages, subscriptionDays } from '../billing/paidOffer';
 import { acceptOffer } from '../billing/acceptedOffer';
 import { touchTarget } from '../lib/a11y';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
@@ -24,9 +24,10 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
 
-    // Only a known Publish plan sold at its full price straight away is offered (the shared paid-only rule).
+    // Only a known Publish plan with verified store terms is offered.
     const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
-    const plans = toDisplayPackages(paidPackages).filter((p) => p.interval !== null);
+    const trialIds = new Set(paidPackages.filter(pkg => subscriptionDays(pkg.product) === 3).map(pkg => pkg.product.identifier));
+    const plans = toDisplayPackages(paidPackages).map(plan => ({ ...plan, trialDays: trialIds.has(plan.productId) ? 3 : null })).filter((p) => p.interval !== null);
     const chosen = plans.find((p) => p.id === (selected ?? (plans.find((x) => x.interval === 'year') ?? plans[0])?.id)) ?? null;
     const canBuy = status === 'ready' && plans.length > 0;
 
@@ -96,10 +97,11 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
                             </Pressable>
                         ))}
                     </View>
+                    {chosen?.trialDays === 3 ? <Text style={styles.muted}>{t('credits.trial.line')}</Text> : null}
                     {chosen?.interval ? <Text accessibilityLanguage="en" style={styles.muted}>{renewalTerms(chosen.interval, chosen.priceString, store)}</Text> : null}
                     {!canPurchase ? <Text style={styles.muted}>{t('unlock.notOpen')}</Text> : null}
                     <Pressable accessibilityRole="button" disabled={!canPurchase || busy || !chosen} accessibilityState={{ disabled: !canPurchase || busy || !chosen }} style={[styles.button, touchTarget, (!canPurchase || busy || !chosen) && styles.off]} onPress={subscribe}>
-                        {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{t('unlock.subscribe')}</Text>}
+                        {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{chosen?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')}</Text>}
                     </Pressable>
                 </>
             )}

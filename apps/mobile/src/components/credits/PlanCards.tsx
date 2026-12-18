@@ -28,6 +28,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                 const count = credits.get(generationCatalogId(plan.productId) ?? '');
                 const saving = subscriptionSavingPercent(plan, count, packs), yearly = yearlySaving(plan, plans);
                 const recommended = isRecommendedPlan(plan), selected = !readOnly && chosenId === plan.id;
+                const trial = plan.trialDays === 3 ? [t('credits.trial.line'), t('credits.trial.grant')].join('. ') : '';
                 const allowance = count ? t('credits.plan.allowance', { count: formatNumber(count) }) : t('credits.plan.creationCredits');
                 const price = t(plan.interval === 'year' ? 'creditsPage.perYear' : 'creditsPage.perMonth', { price: plan.priceString });
                 const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
@@ -36,7 +37,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                 const annualSaving = yearly != null && yearly >= 1 ? t('creditsPage.yearlySave', { pct: yearly }) : null;
                 const expiry = t(plan.interval === 'year' ? 'creditsPage.yearlyExpiry' : 'creditsPage.monthlyExpiry');
                 return <Card key={plan.id} style={[s.card, selected && s.selected]} accessibilityRole={readOnly ? undefined : 'radio'} selected={selected}
-                    accessibilityLabel={rawText([planName(plan.generationPlan ?? ''), recommended && t('creditsPage.recommended'), allowance, price, monthly, packSaving, annualSaving, expiry].filter(Boolean).join(', '))}
+                    accessibilityLabel={rawText([planName(plan.generationPlan ?? ''), recommended && t('creditsPage.recommended'), trial, allowance, price, monthly, packSaving, annualSaving, expiry].filter(Boolean).join(', '))}
                     disabled={disabled} accessibilityState={{ disabled, ...(!readOnly ? { checked: chosenId === plan.id } : {}) }} onPress={readOnly ? undefined : () => { if (!disabled) onChoose?.(plan.id); }}>
                     <View style={s.header}>
                         <Text variant="title3" style={s.name}>{planName(plan.generationPlan ?? '')}</Text>
@@ -47,6 +48,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                             </View> : null}
                         </View>
                     </View>
+                    {trial ? <Text variant="footnote">{trial}</Text> : null}
                     <View style={s.valueBand}><Icon name="sparkleFill" tint={s.value.color} /><Text variant="title2" tone="primary" style={s.value}>{allowance}</Text></View>
                     <View style={s.priceRow}><Text variant="title3" tone="primary">{price}</Text>
                         {packSaving ? <Text variant="micro" tone="secondary">{packSaving}</Text> : null}

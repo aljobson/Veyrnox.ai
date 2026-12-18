@@ -1,7 +1,7 @@
 import { ApiError } from './api';
 import type { BillingStatus } from '../billing/BillingProvider';
 
-// Hard paywall (ADR-0108 amendment 2): signed in without a paid plan means the paywall and nothing else.
+// Legacy welcome routing only. Signed-in paid actions are checked independently.
 // Off unless EXPO_PUBLIC_HARD_PAYWALL_ENABLED is exactly "true".
 export const hardPaywallEnabled = (value: string | undefined = process.env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED): boolean => value === 'true';
 
@@ -64,7 +64,7 @@ export function introTrialDays(plans: readonly { readonly trialDays?: number | n
 export const hasIntroSteps = (trialDays: number, step: number): boolean => trialDays > 0 && step < HARD_PAYWALL_STEP_COUNT;
 
 // ---- Paid actions (owner, 2026-11-01): people can look around the app and the paywall can be closed, but nothing that
-// costs credits runs until they subscribe. The check sits in the API client's beforeSend, so every create, chat, editor
+// costs credits runs without confirmed access or spendable credits. The check sits in the API client's beforeSend, so every create, chat, editor
 // export and montage path goes through it. It is an app-side guard (ADR-0108 amendment 2, "Limits").
 const PAID_ACTIONS: readonly RegExp[] = [
     /^\/api\/v1\/music\/songs\/[^/?]+\/track-adds$/,
