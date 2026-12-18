@@ -170,22 +170,154 @@ try {
         'music_collaboration_profiles without consent must fail'
     );
 
-    // Wrong expected_handle on consent RPC returns HANDLE_MISMATCH.
+    // NULL surface, invalid surface, and stale/wrong expected_handle MUST be rejected.
+    const nullSurf = await scalar(`SELECT public.grant_handle_public_consent($1, NULL, $2) AS r`, [uFull.authId, uFull.user.handle]);
+    assert.equal(nullSurf.ok, false);
+    assert.equal(nullSurf.code, 'INVALID_INPUTS');
+    const badSurf = await scalar(`SELECT public.grant_handle_public_consent($1, 'invalid_surface', $2) AS r`, [uFull.authId, uFull.user.handle]);
+    assert.equal(badSurf.ok, false);
+    assert.equal(badSurf.code, 'INVALID_INPUTS');
     const badConsent = await scalar(`SELECT public.grant_handle_public_consent($1, 'cinema', 'wrong_handle') AS r`, [uFull.authId]);
     assert.equal(badConsent.ok, false);
     assert.equal(badConsent.code, 'HANDLE_MISMATCH');
 
-    // Exact expected_handle grants consent and unlocks all 3 surfaces for uFull's canonical handle.
-    const okConsent = await scalar(`SELECT public.grant_handle_public_consent($1, 'cinema', $2) AS r`, [uFull.authId, uFull.user.handle]);
-    assert.equal(okConsent.ok, true);
-    assert.equal(okConsent.handle, uFull.user.handle);
+    // Direct timestamp grant on public.users.handle_public_consent_at MUST NOT unlock any surface.
+    await q('SAVEPOINT sp_direct_ts');
+    await q(`UPDATE public.users SET handle_public_consent_at = now() WHERE id = $1`, [uFull.user.id]);
+    await assertThrows(
+        () => q(`INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'Ada', '', $3)`,
+            [uFull.user.id, uFull.user.handle, randomUUID()]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'direct users.handle_public_consent_at update must not bypass per-surface consent'
+    );
+    await q('ROLLBACK TO SAVEPOINT sp_direct_ts');
+
+    // Cinema consent unlocks ONLY cinema_profiles; music_creator & music_collaboration MUST still fail!
+    const okCinema = await scalar(`SELECT public.grant_handle_public_consent($1, 'cinema', $2) AS r`, [uFull.authId, uFull.user.handle]);
+    assert.equal(okCinema.ok, true);
+    assert.equal(okCinema.surface, 'cinema');
+    assert.equal(okCinema.handle, uFull.user.handle);
 
     await q(`INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'Ada', '', $3)`,
         [uFull.user.id, uFull.user.handle, randomUUID()]);
+    await assertThrows(
+        () => q(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Ada')`,
+            [uFull.user.id, uFull.user.handle]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'cinema-only consent must not unlock music_creator_profiles'
+    );
+    await assertThrows(
+        () => q(`INSERT INTO public.music_collaboration_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Ada')`,
+            [uFull.user.id, uFull.user.handle]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'cinema-only consent must not unlock music_collaboration_profiles'
+    );
+
+    // Music creator consent unlocks ONLY music_creator_profiles; music_collaboration still fails.
+    const okCreator = await scalar(`SELECT public.grant_handle_public_consent($1, 'music_creator', $2) AS r`, [uFull.authId, uFull.user.handle]);
+    assert.equal(okCreator.ok, true);
     await q(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Ada')`,
         [uFull.user.id, uFull.user.handle]);
+    await assertThrows(
+        () => q(`INSERT INTO public.music_collaboration_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Ada')`,
+            [uFull.user.id, uFull.user.handle]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'cinema+music_creator consent must not unlock music_collaboration_profiles'
+    );
+
+    // Music collaboration consent unlocks music_collaboration_profiles.
+    const okCollab = await scalar(`SELECT public.grant_handle_public_consent($1, 'music_collaboration', $2) AS r`, [uFull.authId, uFull.user.handle]);
+    assert.equal(okCollab.ok, true);
     await q(`INSERT INTO public.music_collaboration_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Ada')`,
         [uFull.user.id, uFull.user.handle]);
+
+    // Wrong-surface isolation on a second user (music_collaboration-only cannot publish cinema or music_creator) + revocation.
+    const uSurfIso = await signUp({ full_name: 'Surface Isolation' });
+    const okIsoCollab = await scalar(`SELECT public.grant_handle_public_consent($1, 'music_collaboration', $2) AS r`, [uSurfIso.authId, uSurfIso.user.handle]);
+    assert.equal(okIsoCollab.ok, true);
+    await assertThrows(
+        () => q(`INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'Iso', '', $3)`,
+            [uSurfIso.user.id, uSurfIso.user.handle, randomUUID()]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'music_collaboration-only consent must not unlock cinema_profiles'
+    );
+    await assertThrows(
+        () => q(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Iso')`,
+            [uSurfIso.user.id, uSurfIso.user.handle]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'music_collaboration-only consent must not unlock music_creator_profiles'
+    );
+    const revIso = await scalar(`SELECT public.revoke_handle_public_consent($1, 'music_collaboration') AS r`, [uSurfIso.authId]);
+    assert.equal(revIso.ok, true);
+    await assertThrows(
+        () => q(`INSERT INTO public.music_collaboration_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Iso')`,
+            [uSurfIso.user.id, uSurfIso.user.handle]),
+        /HANDLE_PUBLIC_CONSENT_REQUIRED/,
+        'revoked surface consent must block new exposure'
+    );
+
+    // Revoking consent preserves existing unchanged links (non-handle updates still work).
+    const revCinema = await scalar(`SELECT public.revoke_handle_public_consent($1, 'cinema') AS r`, [uFull.authId]);
+    assert.equal(revCinema.ok, true);
+    await q(`UPDATE public.cinema_profiles SET display_name = 'Ada Updated' WHERE user_id = $1`, [uFull.user.id]);
+
+    // New exposure via legacy_reservation alias MUST fail even if owned by user, while unchanged legacy binding stays updatable.
+    const legacyAlias = `leg_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    await q(`INSERT INTO private.handle_registry(handle, kind, owner_user_id) VALUES ($1, 'legacy_reservation', $2)`, [legacyAlias, uSurfIso.user.id]);
+    await assertThrows(
+        () => q(`INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'Iso', '', $3)`,
+            [uSurfIso.user.id, legacyAlias, randomUUID()]),
+        /HANDLE_OWNERSHIP_VIOLATION/,
+        'new exposure via legacy_reservation alias must be rejected'
+    );
+
+    // Active NULL handle insert MUST fail; already-deleted NULL handle insert is allowed.
+    await assertThrows(
+        () => q(`INSERT INTO public.users(auth_id, email, handle) VALUES ($1, $2, NULL)`, [randomUUID(), `null-${randomUUID()}@example.test`]),
+        /HANDLE_REQUIRED_FOR_ACTIVE_USER/,
+        'active NULL handle insert must fail'
+    );
+    await q('SAVEPOINT sp_del_null');
+    await q(`INSERT INTO public.users(auth_id, email, handle, deleted_at) VALUES ($1, $2, NULL, now())`, [randomUUID(), `del-${randomUUID()}@example.test`]);
+    await q('ROLLBACK TO SAVEPOINT sp_del_null');
+
+    // Immutable owner checks: reject users.id change and surface user_id transfers (unchanged, simultaneous swap, and erased_* placeholder).
+    await assertThrows(
+        () => q(`UPDATE public.users SET id = gen_random_uuid() WHERE id = $1`, [uSurfIso.user.id]),
+        /HANDLE_OWNER_IMMUTABLE/,
+        'public.users id transfer must fail'
+    );
+    await assertThrows(
+        () => q(`UPDATE public.cinema_profiles SET user_id = $2 WHERE user_id = $1`, [uFull.user.id, uSurfIso.user.id]),
+        /HANDLE_OWNER_IMMUTABLE/,
+        'surface user_id transfer with unchanged handle must fail'
+    );
+    await scalar(`SELECT public.grant_handle_public_consent($1, 'cinema', $2) AS r`, [uSurfIso.authId, uSurfIso.user.handle]);
+    await assertThrows(
+        () => q(`UPDATE public.cinema_profiles SET user_id = $2, username = $3 WHERE user_id = $1`, [uFull.user.id, uSurfIso.user.id, uSurfIso.user.handle]),
+        /HANDLE_OWNER_IMMUTABLE/,
+        'simultaneous owner and handle swap must fail'
+    );
+
+    // Forced fallback test (attempts 1..8 collide -> attempt 9 uses member_ + 6 CSPRNG symbols, NEVER 8) on BOTH paths.
+    await q('SAVEPOINT sp_forced_fallback');
+    await q(`
+        CREATE OR REPLACE FUNCTION private.is_protected_handle(p_candidate TEXT)
+        RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+            SELECT p_candidate LIKE 'testfb_%' OR EXISTS (SELECT 1 FROM private.reserved_handles WHERE normalized = p_candidate);
+        $$
+    `);
+    const fbAuth1 = randomUUID();
+    const fbUid1 = await scalar(`SELECT private.provision_user_with_name($1, $2, 'testfb') AS r`, [fbAuth1, `${fbAuth1}@example.test`]);
+    const fbHandle1 = await scalar(`SELECT handle AS r FROM public.users WHERE id = $1`, [fbUid1]);
+    assert.match(fbHandle1, /^member_[abcdefghjkmnpqrstuvwxyz23456789]{6}$/, 'provision_user_with_name fallback must use 6 CSPRNG symbols');
+    const fbAuth2 = randomUUID();
+    await q(`UPDATE private.handle_runtime_state SET assignment_enabled = false WHERE id = true`);
+    const fbUid2 = await scalar(`INSERT INTO public.users(auth_id, email, handle) VALUES ($1, $2, NULL) RETURNING id AS r`, [fbAuth2, `${fbAuth2}@example.test`]);
+    await q(`UPDATE private.handle_runtime_state SET assignment_enabled = true WHERE id = true`);
+    const fbHandle2 = await scalar(`SELECT private.claim_generated_handle($1, 'testfb') AS r`, [fbUid2]);
+    assert.match(fbHandle2, /^member_[abcdefghjkmnpqrstuvwxyz23456789]{6}$/, 'claim_generated_handle fallback must use 6 CSPRNG symbols');
+    await q('ROLLBACK TO SAVEPOINT sp_forced_fallback');
 
     // Cross-user handle theft & unregistered handle MUST fail.
     await scalar(`SELECT public.grant_handle_public_consent($1, 'cinema', $2) AS r`, [uName.authId, uName.user.handle]);
@@ -266,17 +398,28 @@ try {
     // Exact placeholder succeeds ONCE.
     await q(`UPDATE public.music_creator_profiles SET handle = $2 WHERE user_id = $1`, [uFull.user.id, ph]);
 
-    // Replaying a second update in the SAME transaction MUST be DENIED!
+    // Restore exact original precondition on music_creator_profiles in the SAME transaction and repeat the EXACT same transition -> MUST be DENIED!
+    await q(`SET LOCAL session_replication_role = 'replica'`);
+    await q(`UPDATE public.music_creator_profiles SET handle = $2 WHERE user_id = $1`, [uFull.user.id, uFull.user.handle]);
+    await q(`SET LOCAL session_replication_role = 'origin'`);
     await assertThrows(
-        () => q(`UPDATE public.music_creator_profiles SET handle = 'erased_aaaaaaaaaaaaaaaaaaaaaaa' WHERE user_id = $1`, [uFull.user.id]),
+        () => q(`UPDATE public.music_creator_profiles SET handle = $2 WHERE user_id = $1`, [uFull.user.id, ph]),
         /HANDLE_ERASURE_UNAUTHORIZED/,
-        'same-transaction replay on music_creator_profiles must be denied'
+        'exact-transition same-transaction replay on music_creator_profiles must be denied'
     );
 
     // Exact users.handle = NULL succeeds ONCE.
     await q(`UPDATE public.users SET handle = NULL WHERE id = $1`, [uFull.user.id]);
 
-    // Re-setting and clearing again (or replaying) in the SAME transaction MUST be DENIED!
+    // Restore exact original precondition on public.users in the SAME transaction and repeat the EXACT same transition -> MUST be DENIED!
+    await q(`SET LOCAL session_replication_role = 'replica'`);
+    await q(`UPDATE public.users SET handle = $2 WHERE id = $1`, [uFull.user.id, uFull.user.handle]);
+    await q(`SET LOCAL session_replication_role = 'origin'`);
+    await assertThrows(
+        () => q(`UPDATE public.users SET handle = NULL WHERE id = $1`, [uFull.user.id]),
+        /HANDLE_ERASURE_UNAUTHORIZED/,
+        'exact-transition same-transaction replay on public.users must be denied'
+    );
     assert.equal(await scalar(`SELECT users_consumed AS r FROM private.handle_erasure_authorizations WHERE user_id = $1`, [uFull.user.id]), true);
     assert.equal(await scalar(`SELECT creator_consumed AS r FROM private.handle_erasure_authorizations WHERE user_id = $1`, [uFull.user.id]), true);
     await q('ROLLBACK TO SAVEPOINT sp_replay');
@@ -291,10 +434,32 @@ try {
     const doneE = await scalar(`SELECT public.erase_account($1, $2) AS r`, [uErase.authId, prepE.confirmation_token]);
     assert.equal(doneE.ok, true);
     assert.equal(await scalar(`SELECT handle AS r FROM public.users WHERE id = $1`, [uErase.user.id]), null, 'users.handle cleared on erasure');
+    assert.equal(await scalar(`SELECT handle_set_at AS r FROM public.users WHERE id = $1`, [uErase.user.id]), null, 'users.handle_set_at cleared on erasure');
+    assert.equal(await scalar(`SELECT handle_public_consent_at AS r FROM public.users WHERE id = $1`, [uErase.user.id]), null, 'users.handle_public_consent_at cleared on erasure');
+    assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_surface_consents WHERE user_id = $1`, [uErase.user.id]), 0, 'handle_surface_consents cleared on erasure');
     const erasedCreatorHandle = await scalar(`SELECT handle AS r FROM public.music_creator_profiles WHERE user_id = $1`, [uErase.user.id]);
     assert.match(erasedCreatorHandle, /^erased_[a-z0-9]{23}$/, 'music_creator_profiles rewritten with single erased_* placeholder');
     assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_erasure_authorizations WHERE user_id = $1`, [uErase.user.id]), 0, 'erasure authorization cleaned up');
     assert.equal(await scalar(`SELECT private.is_handle_retired($1) AS r`, [uErase.user.handle]), true, 'erased handle retired with HMAC');
+
+    // Transferring an unchanged erased_* placeholder row to another user MUST fail with HANDLE_OWNER_IMMUTABLE.
+    await assertThrows(
+        () => q(`UPDATE public.music_creator_profiles SET user_id = $2 WHERE user_id = $1`, [uErase.user.id, uSurfIso.user.id]),
+        /HANDLE_OWNER_IMMUTABLE/,
+        'transferring unchanged erased_* placeholder must fail'
+    );
+
+    // Live legacy 'erased_artist' handle (allowed by 0132/0463/0471) MUST be preserved and retired on erasure!
+    const uLegacyErased = await signUp({ full_name: 'Legacy Erased Alias' });
+    const legacyErasedHandle = `erased_artist_${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+    await q(`SET LOCAL session_replication_role = 'replica'`);
+    await q(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Legacy')`, [uLegacyErased.user.id, legacyErasedHandle]);
+    await q(`SET LOCAL session_replication_role = 'origin'`);
+    const prepLE = await scalar(`SELECT public.prepare_account_deletion($1) AS r`, [uLegacyErased.authId]);
+    const doneLE = await scalar(`SELECT public.erase_account($1, $2) AS r`, [uLegacyErased.authId, prepLE.confirmation_token]);
+    assert.equal(doneLE.ok, true);
+    assert.equal(await scalar(`SELECT private.is_handle_retired($1) AS r`, [legacyErasedHandle]), true, 'live legacy erased_artist alias must be retired with HMAC');
+    assert.equal(await scalar(`SELECT handle_set_at AS r FROM public.users WHERE id = $1`, [uLegacyErased.user.id]), null, 'handle_set_at cleared for legacy erased_artist user');
 
     // Rotate active HMAC key to v2 -> v1 tombstone MUST still be enforced!
     await q(`UPDATE private.retired_handle_keys SET is_active = false WHERE is_active = true`);
@@ -307,6 +472,7 @@ try {
     await q('SAVEPOINT sp_late_rb');
     const uLate = await signUp({ full_name: 'Late Rollback' });
     await scalar(`SELECT public.grant_handle_public_consent($1, 'cinema', $2) AS r`, [uLate.authId, uLate.user.handle]);
+    await scalar(`SELECT public.grant_handle_public_consent($1, 'music_creator', $2) AS r`, [uLate.authId, uLate.user.handle]);
     const cpId = await scalar(
         `INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'Late', '', $3) RETURNING id AS r`,
         [uLate.user.id, uLate.user.handle, randomUUID()]
@@ -419,21 +585,104 @@ try {
     }
 }
 
-// ── Suite 3: Downgrade (rollback-0707.sql) preserves reservations/tombstones & clean reapply ──
+// ── Suite 2b: Fresh-snapshot retirement guard & parallel last-owner quarantine exit ──
+{
+    const sA = new pg.Client({ connectionString: url });
+    const sB = new pg.Client({ connectionString: url });
+    await Promise.all([sA.connect(), sB.connect()]);
+    const authA = randomUUID(), authB = randomUUID();
+    const emailA = `par-a-${authA}@example.test`, emailB = `par-b-${authB}@example.test`;
+    const sharedQ = `parq_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    try {
+        await sA.query(`INSERT INTO auth.users(id, email, email_confirmed_at, raw_user_meta_data) VALUES ($1, $2, now(), '{"full_name":"Par A"}'::jsonb)`, [authA, emailA]);
+        await sA.query(`INSERT INTO auth.users(id, email, email_confirmed_at, raw_user_meta_data) VALUES ($1, $2, now(), '{"full_name":"Par B"}'::jsonb)`, [authB, emailB]);
+        const uidA = (await sA.query(`SELECT id FROM public.users WHERE auth_id = $1`, [authA])).rows[0].id;
+        const uidB = (await sA.query(`SELECT id FROM public.users WHERE auth_id = $1`, [authB])).rows[0].id;
+
+        // REPEATABLE READ must be refused by retire_user_handles_for_erasure.
+        await sA.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+        let rrErr = null;
+        try {
+            await sA.query(`SELECT private.retire_user_handles_for_erasure($1, NULL)`, [uidA]);
+        } catch (e) {
+            rrErr = e;
+        }
+        await sA.query('ROLLBACK');
+        assert.ok(rrErr && /HANDLE_RETIREMENT_REQUIRES_READ_COMMITTED/.test(rrErr.message), 'retirement under REPEATABLE READ must fail');
+
+        // Seed a quarantined handle owned by both A and B, then erase both in parallel!
+        await sA.query(`INSERT INTO private.handle_registry(handle, kind, owner_user_id) VALUES ($1, 'quarantined', NULL)`, [sharedQ]);
+        await sA.query(`INSERT INTO private.handle_legacy_bindings(surface, user_id, handle) VALUES ('cinema_profiles', $1, $2), ('music_creator_profiles', $3, $2)`, [uidA, sharedQ, uidB]);
+        const prepA = (await sA.query(`SELECT public.prepare_account_deletion($1) AS r`, [authA])).rows[0].r;
+        const prepB = (await sB.query(`SELECT public.prepare_account_deletion($1) AS r`, [authB])).rows[0].r;
+        assert.equal(prepA.eligible, true);
+        assert.equal(prepB.eligible, true);
+
+        const [resA, resB] = await Promise.all([
+            sA.query(`SELECT public.erase_account($1, $2) AS r`, [authA, prepA.confirmation_token]),
+            sB.query(`SELECT public.erase_account($1, $2) AS r`, [authB, prepB.confirmation_token]),
+        ]);
+        assert.equal(resA.rows[0].r.ok, true);
+        assert.equal(resB.rows[0].r.ok, true);
+        assert.equal((await sA.query(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [sharedQ])).rows[0].r, 0, 'parallel last-owner exit must delete quarantined handle_registry row');
+        assert.equal((await sA.query(`SELECT private.is_handle_retired($1) AS r`, [sharedQ])).rows[0].r, true, 'parallel last-owner exit must retire quarantined handle with HMAC');
+    } finally {
+        await sA.query(`DELETE FROM public.users WHERE auth_id IN ($1, $2)`, [authA, authB]).catch(() => {});
+        await sA.query(`DELETE FROM auth.users WHERE id IN ($1, $2)`, [authA, authB]).catch(() => {});
+        await Promise.all([sA.end(), sB.end()]);
+    }
+    console.log('User public handles (0707): REPEATABLE READ retirement refusal and parallel last-owner quarantine exit passed');
+}
+
+// ── Suite 3: Privacy-preserving downgrade (rollback-0707.sql) & clean reapply ──
 {
     const preAuth = randomUUID();
-    const preUserId = await scalar(`SELECT private.provision_user_with_name($1, $2, 'Rollback Keep') AS r`, [preAuth, `${preAuth}@example.test`]);
-    const preHandle = await scalar(`SELECT handle AS r FROM public.users WHERE id = $1`, [preUserId]);
-    const regCountBefore = await scalar(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [preHandle]);
-    assert.equal(regCountBefore, 1);
+    const preEmail = `${preAuth}@example.test`;
+    await c.query(`INSERT INTO auth.users(id, email, email_confirmed_at, raw_user_meta_data) VALUES ($1, $2, now(), '{"full_name":"Rollback Keep"}'::jsonb)`, [preAuth, preEmail]);
+    const preUser = (await c.query(`SELECT id, handle FROM public.users WHERE auth_id = $1`, [preAuth])).rows[0];
+    const preUserId = preUser.id;
+    const preHandle = preUser.handle;
+    assert.equal((await scalar(`SELECT public.grant_handle_public_consent($1, 'music_creator', $2) AS r`, [preAuth, preHandle])).ok, true);
+    await c.query(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Keep')`, [preUserId, preHandle]);
+    assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [preHandle]), 1);
 
     // Apply rollback-0707.sql.
     await c.query(rollback0707Sql);
-    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.erase_account(text,text)'), 'pg_proc') AS r`), null, 'rollback restores 0649 erase_account');
     assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.provision_user(text,text)'), 'pg_proc') AS r`), null, 'rollback restores 0422 provision_user');
-    assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), false, 'rollback revokes consent RPC');
+    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.erase_account(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0707_user_public_handles', 'rollback RETAINS 0707 handle-clearing erase_account');
+    assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), false, 'rollback revokes consent grant RPC');
+    assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.revoke_handle_public_consent(text,text)', 'EXECUTE') AS r`), false, 'rollback revokes consent revoke RPC');
     assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [preHandle]), 1, 'rollback preserves handle_registry reservations');
     assert.ok((await scalar(`SELECT count(*)::int AS r FROM private.retired_handles`)) >= 1, 'rollback preserves retired_handles tombstones');
+
+    // During downgrade: (a) new signup succeeds with handle IS NULL (no new assignment).
+    const dgAuth = randomUUID();
+    const dgEmail = `${dgAuth}@example.test`;
+    await c.query(`INSERT INTO auth.users(id, email, email_confirmed_at, raw_user_meta_data) VALUES ($1, $2, now(), '{"full_name":"Downgrade Signup"}'::jsonb)`, [dgAuth, dgEmail]);
+    const dgUser = (await c.query(`SELECT id, handle FROM public.users WHERE auth_id = $1`, [dgAuth])).rows[0];
+    assert.equal(dgUser.handle, null, 'signup during downgrade must not assign a handle');
+
+    // During downgrade: (b) prohibited new publication is blocked on surfaces while existing unchanged updates remain allowed.
+    await c.query(`UPDATE public.music_creator_profiles SET display_name = 'Keep Updated' WHERE user_id = $1`, [preUserId]);
+    let pubErr = null;
+    try {
+        await c.query(`INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'No', '', $3)`, [preUserId, preHandle, randomUUID()]);
+    } catch (e) {
+        pubErr = e;
+    }
+    assert.ok(pubErr && /HANDLE_PUBLICATION_DISABLED/.test(pubErr.message), 'new public exposure during downgrade must be refused');
+
+    // During downgrade: (c) soft deletion STILL clears handle, handle_set_at, consent rows & retires handle with HMAC!
+    const prepDg = await scalar(`SELECT public.prepare_account_deletion($1) AS r`, [preAuth]);
+    assert.equal(prepDg.eligible, true);
+    const doneDg = await scalar(`SELECT public.erase_account($1, $2) AS r`, [preAuth, prepDg.confirmation_token]);
+    assert.equal(doneDg.ok, true);
+    const erasedRow = (await c.query(`SELECT handle, handle_set_at, handle_public_consent_at FROM public.users WHERE id = $1`, [preUserId])).rows[0];
+    assert.equal(erasedRow.handle, null, 'downgrade soft delete must clear users.handle');
+    assert.equal(erasedRow.handle_set_at, null, 'downgrade soft delete must clear users.handle_set_at');
+    assert.equal(erasedRow.handle_public_consent_at, null, 'downgrade soft delete must clear users.handle_public_consent_at');
+    assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_surface_consents WHERE user_id = $1`, [preUserId]), 0, 'downgrade soft delete must purge surface consents');
+    assert.equal(await scalar(`SELECT private.is_handle_retired($1) AS r`, [preHandle]), true, 'downgrade soft delete must retire handle with HMAC');
 
     // Second rollback MUST refuse with ROLLBACK_OWNERSHIP_MISMATCH.
     let secondRbErr = null;
@@ -445,13 +694,15 @@ try {
     }
     assert.ok(secondRbErr && /ROLLBACK_OWNERSHIP_MISMATCH/.test(secondRbErr.message), 'second rollback-0707 must abort');
 
-    // Clean reapply of 0707 succeeds idempotently.
+    // Clean reapply of 0707 succeeds idempotently and restores active mode.
     await c.query(migration0707Sql);
-    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.erase_account(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0707_user_public_handles');
+    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.provision_user(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0707_user_public_handles');
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), true);
+    assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.revoke_handle_public_consent(text,text)', 'EXECUTE') AS r`), true);
 
-    await c.query(`DELETE FROM public.users WHERE id = $1`, [preUserId]);
-    console.log('User public handles (0707): downgrade (rollback-0707.sql), reservation/tombstone preservation, double-rollback refusal, and clean reapply passed');
+    await c.query(`DELETE FROM public.users WHERE id = $1`, [dgUser.id]);
+    await c.query(`DELETE FROM auth.users WHERE id IN ($1, $2)`, [preAuth, dgAuth]);
+    console.log('User public handles (0707): privacy-preserving downgrade (signup, blocked publication, soft-delete retirement), double-rollback refusal, and clean reapply passed');
 }
 
 await c.end();

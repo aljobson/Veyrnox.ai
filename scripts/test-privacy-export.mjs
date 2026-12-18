@@ -45,8 +45,12 @@ const otherIds = [];
 async function person(label, confirmed = true) {
     const auth = randomUUID(), email = `${label}-${randomUUID()}@example.invalid`;
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,$3)', [auth, email, confirmed ? new Date() : null]);
-    const { id } = await one('SELECT id FROM public.users WHERE auth_id=$1', [auth]);
-    const username = 'p_' + randomUUID().replaceAll('-', '').slice(0, 20), createKey = randomUUID();
+    const { id, handle } = await one('SELECT id, handle FROM public.users WHERE auth_id=$1', [auth]);
+    const username = handle || ('p_' + randomUUID().replaceAll('-', '').slice(0, 20)), createKey = randomUUID();
+    if (handle) {
+        const consent = (await one("SELECT public.grant_handle_public_consent($1,'cinema',$2) AS r", [auth, username])).r;
+        assert.equal(consent.ok, true);
+    }
     await q('INSERT INTO public.cinema_profiles(user_id,username,display_name,create_key) VALUES($1,$2,$3,$4)', [id, username, label, createKey]);
     await q("INSERT INTO public.cinema_memberships(user_id) VALUES($1) ON CONFLICT DO NOTHING", [id]);
     secrets.push(createKey);
@@ -328,6 +332,9 @@ try {
         'smart_cut_first_edits',
         // Content-free manual-editor debit/coverage tombstone; imported source identities are retained only as SHA-256 hashes.
         'editor_manual_commit_receipts', 'editor_manual_commit_operations',
+        // Public handles (0707): private server-internal handle registry, legacy bindings, conflict audit,
+        // per-surface publication consents, and single-use erasure authorizations; all erased on account deletion.
+        'handle_registry', 'handle_legacy_bindings', 'handle_backfill_conflicts', 'handle_erasure_authorizations', 'handle_surface_consents',
         // Provider reference links contain public metadata only, are available in-app,
         // and are erased with the account. The generic export has no Music section yet.
         // Music actors and blocks (ADR-0367) follow the existing Music exclusion: no generic Music export section.

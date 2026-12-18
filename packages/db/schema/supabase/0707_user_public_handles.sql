@@ -173,6 +173,39 @@ ALTER TABLE private.handle_erasure_authorizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_erasure_authorizations FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_erasure_authorizations FROM PUBLIC, anon, authenticated, service_role;
 
+-- 7b. Protected per-user, per-surface, per-spelling publication consents (never trust users.handle_public_consent_at).
+CREATE TABLE IF NOT EXISTS private.handle_surface_consents (
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    surface TEXT NOT NULL CHECK (surface IN ('cinema_profiles', 'music_creator_profiles', 'music_collaboration_profiles')),
+    handle TEXT NOT NULL CHECK (handle ~ '^[a-z][a-z0-9_]{2,29}$'),
+    consented_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at TIMESTAMPTZ NULL,
+    PRIMARY KEY (user_id, surface)
+);
+COMMENT ON TABLE private.handle_surface_consents IS 'veyrnox:migration:0707_user_public_handles';
+ALTER TABLE private.handle_surface_consents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.handle_surface_consents FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.handle_surface_consents FROM PUBLIC, anon, authenticated, service_role;
+
+-- 7c. Single-row runtime state so rollback disables new assignment & exposure while retaining ownership, erasure & HMAC guards.
+CREATE TABLE IF NOT EXISTS private.handle_runtime_state (
+    id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id = true),
+    assignment_enabled BOOLEAN NOT NULL DEFAULT true,
+    publication_enabled BOOLEAN NOT NULL DEFAULT true,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE private.handle_runtime_state IS 'veyrnox:migration:0707_user_public_handles';
+ALTER TABLE private.handle_runtime_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.handle_runtime_state FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.handle_runtime_state FROM PUBLIC, anon, authenticated, service_role;
+
+INSERT INTO private.handle_runtime_state (id, assignment_enabled, publication_enabled, updated_at)
+VALUES (true, true, true, now())
+ON CONFLICT (id) DO UPDATE
+   SET assignment_enabled = true,
+       publication_enabled = true,
+       updated_at = now();
+
 -- 8. Trusted schema-verified pgcrypto helpers (fail closed; never fall back to random() or timestamps).
 CREATE OR REPLACE FUNCTION private.handle_csprng_bytes(p_len INTEGER)
 RETURNS BYTEA
@@ -553,17 +586,19 @@ BEGIN
 
     -- Collect all existing non-erased legacy surface spellings across all 3 surfaces.
     WITH raw_bindings AS (
-        SELECT 'cinema_profiles'::text AS surface, user_id, lower(btrim(username)) AS handle
-          FROM public.cinema_profiles
-         WHERE username IS NOT NULL AND lower(btrim(username)) !~ '^erased_'
+        SELECT 'cinema_profiles'::text AS surface, cp.user_id, lower(btrim(cp.username)) AS handle
+          FROM public.cinema_profiles cp
+         WHERE cp.username IS NOT NULL AND btrim(cp.username) <> ''
         UNION ALL
-        SELECT 'music_creator_profiles'::text AS surface, user_id, lower(btrim(handle)) AS handle
-          FROM public.music_creator_profiles
-         WHERE handle IS NOT NULL AND lower(btrim(handle)) !~ '^erased_'
+        SELECT 'music_creator_profiles'::text AS surface, mc.user_id, lower(btrim(mc.handle)) AS handle
+          FROM public.music_creator_profiles mc
+          JOIN public.users u ON u.id = mc.user_id
+         WHERE mc.handle IS NOT NULL AND btrim(mc.handle) <> ''
+           AND NOT (u.deleted_at IS NOT NULL AND lower(btrim(mc.handle)) ~ '^erased_[a-z0-9]{12,24}$')
         UNION ALL
-        SELECT 'music_collaboration_profiles'::text AS surface, user_id, lower(btrim(handle)) AS handle
-          FROM public.music_collaboration_profiles
-         WHERE handle IS NOT NULL AND lower(btrim(handle)) !~ '^erased_'
+        SELECT 'music_collaboration_profiles'::text AS surface, mcol.user_id, lower(btrim(mcol.handle)) AS handle
+          FROM public.music_collaboration_profiles mcol
+         WHERE mcol.handle IS NOT NULL AND btrim(mcol.handle) <> ''
     ),
     handle_stats AS (
         SELECT handle,
@@ -610,17 +645,19 @@ BEGIN
 
     -- Record every existing per-surface legacy binding (including both owners of quarantined spellings).
     WITH raw_bindings AS (
-        SELECT 'cinema_profiles'::text AS surface, user_id, lower(btrim(username)) AS handle
-          FROM public.cinema_profiles
-         WHERE username IS NOT NULL AND lower(btrim(username)) !~ '^erased_'
+        SELECT 'cinema_profiles'::text AS surface, cp.user_id, lower(btrim(cp.username)) AS handle
+          FROM public.cinema_profiles cp
+         WHERE cp.username IS NOT NULL AND btrim(cp.username) <> ''
         UNION ALL
-        SELECT 'music_creator_profiles'::text AS surface, user_id, lower(btrim(handle)) AS handle
-          FROM public.music_creator_profiles
-         WHERE handle IS NOT NULL AND lower(btrim(handle)) !~ '^erased_'
+        SELECT 'music_creator_profiles'::text AS surface, mc.user_id, lower(btrim(mc.handle)) AS handle
+          FROM public.music_creator_profiles mc
+          JOIN public.users u ON u.id = mc.user_id
+         WHERE mc.handle IS NOT NULL AND btrim(mc.handle) <> ''
+           AND NOT (u.deleted_at IS NOT NULL AND lower(btrim(mc.handle)) ~ '^erased_[a-z0-9]{12,24}$')
         UNION ALL
-        SELECT 'music_collaboration_profiles'::text AS surface, user_id, lower(btrim(handle)) AS handle
-          FROM public.music_collaboration_profiles
-         WHERE handle IS NOT NULL AND lower(btrim(handle)) !~ '^erased_'
+        SELECT 'music_collaboration_profiles'::text AS surface, mcol.user_id, lower(btrim(mcol.handle)) AS handle
+          FROM public.music_collaboration_profiles mcol
+         WHERE mcol.handle IS NOT NULL AND btrim(mcol.handle) <> ''
     )
     INSERT INTO private.handle_legacy_bindings (surface, user_id, handle)
     SELECT rb.surface, rb.user_id, rb.handle
@@ -630,17 +667,19 @@ BEGIN
 
     -- Record conflicts without choosing a winner or overwriting any existing URL.
     WITH raw_bindings AS (
-        SELECT 'cinema_profiles'::text AS surface, user_id, lower(btrim(username)) AS handle
-          FROM public.cinema_profiles
-         WHERE username IS NOT NULL AND lower(btrim(username)) !~ '^erased_'
+        SELECT 'cinema_profiles'::text AS surface, cp.user_id, lower(btrim(cp.username)) AS handle
+          FROM public.cinema_profiles cp
+         WHERE cp.username IS NOT NULL AND btrim(cp.username) <> ''
         UNION ALL
-        SELECT 'music_creator_profiles'::text AS surface, user_id, lower(btrim(handle)) AS handle
-          FROM public.music_creator_profiles
-         WHERE handle IS NOT NULL AND lower(btrim(handle)) !~ '^erased_'
+        SELECT 'music_creator_profiles'::text AS surface, mc.user_id, lower(btrim(mc.handle)) AS handle
+          FROM public.music_creator_profiles mc
+          JOIN public.users u ON u.id = mc.user_id
+         WHERE mc.handle IS NOT NULL AND btrim(mc.handle) <> ''
+           AND NOT (u.deleted_at IS NOT NULL AND lower(btrim(mc.handle)) ~ '^erased_[a-z0-9]{12,24}$')
         UNION ALL
-        SELECT 'music_collaboration_profiles'::text AS surface, user_id, lower(btrim(handle)) AS handle
-          FROM public.music_collaboration_profiles
-         WHERE handle IS NOT NULL AND lower(btrim(handle)) !~ '^erased_'
+        SELECT 'music_collaboration_profiles'::text AS surface, mcol.user_id, lower(btrim(mcol.handle)) AS handle
+          FROM public.music_collaboration_profiles mcol
+         WHERE mcol.handle IS NOT NULL AND btrim(mcol.handle) <> ''
     ),
     handle_stats AS (
         SELECT handle, count(DISTINCT user_id) AS owner_cnt, private.is_protected_handle(handle) AS is_prot
@@ -675,11 +714,20 @@ SET search_path = ''
 AS $$
 DECLARE
     v_consumed INTEGER;
+    v_assignment_enabled BOOLEAN;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF NEW.handle IS NULL THEN
-            -- Allow NULL on insert only for already-deleted/pre-backfill compatibility rows.
-            RETURN NEW;
+            IF NEW.deleted_at IS NOT NULL THEN
+                RETURN NEW;
+            END IF;
+            SELECT rs.assignment_enabled INTO v_assignment_enabled
+              FROM private.handle_runtime_state rs
+             WHERE rs.id = true;
+            IF NOT COALESCE(v_assignment_enabled, true) THEN
+                RETURN NEW;
+            END IF;
+            RAISE EXCEPTION 'HANDLE_REQUIRED_FOR_ACTIVE_USER' USING ERRCODE = '23514';
         END IF;
         IF NEW.handle !~ '^[a-z][a-z0-9_]{2,29}$'
            OR private.is_protected_handle(NEW.handle)
@@ -697,7 +745,11 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- TG_OP = 'UPDATE'
+    -- TG_OP = 'UPDATE': reject immutable owner id changes BEFORE any early return or erasure check.
+    IF NEW.id IS DISTINCT FROM OLD.id THEN
+        RAISE EXCEPTION 'HANDLE_OWNER_IMMUTABLE' USING ERRCODE = '42501';
+    END IF;
+
     IF NEW.handle IS NOT DISTINCT FROM OLD.handle THEN
         RETURN NEW;
     END IF;
@@ -755,10 +807,14 @@ DECLARE
     v_surface TEXT := TG_TABLE_NAME;
     v_new_handle TEXT;
     v_old_handle TEXT;
-    v_reg_kind TEXT;
     v_consumed INTEGER;
-    v_consent_at TIMESTAMPTZ;
+    v_pub_enabled BOOLEAN;
 BEGIN
+    -- Reject owner transfers FIRST, before any early return or erasure placeholder check.
+    IF TG_OP = 'UPDATE' AND NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+        RAISE EXCEPTION 'HANDLE_OWNER_IMMUTABLE' USING ERRCODE = '42501';
+    END IF;
+
     IF v_surface = 'cinema_profiles' THEN
         v_new_handle := NEW.username;
         v_old_handle := CASE WHEN TG_OP = 'UPDATE' THEN OLD.username ELSE NULL END;
@@ -769,7 +825,12 @@ BEGIN
 
     -- Unrelated profile updates preserving an unchanged valid binding are permitted.
     IF TG_OP = 'UPDATE' AND v_new_handle IS NOT DISTINCT FROM v_old_handle THEN
-        IF v_surface = 'music_creator_profiles' AND v_new_handle ~ '^erased_[a-z0-9]{12,24}$' THEN
+        IF v_surface = 'music_creator_profiles'
+           AND v_new_handle ~ '^erased_[a-z0-9]{12,24}$'
+           AND EXISTS (
+               SELECT 1 FROM public.users u
+                WHERE u.id = NEW.user_id AND u.deleted_at IS NOT NULL
+           ) THEN
             RETURN NEW;
         END IF;
         IF EXISTS (
@@ -806,6 +867,14 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- During downgrade, block all new public handle exposures while keeping ownership & erasure active.
+    SELECT rs.publication_enabled INTO v_pub_enabled
+      FROM private.handle_runtime_state rs
+     WHERE rs.id = true;
+    IF NOT COALESCE(v_pub_enabled, false) THEN
+        RAISE EXCEPTION 'HANDLE_PUBLICATION_DISABLED' USING ERRCODE = '42501';
+    END IF;
+
     -- Any INSERT or handle rename must pass format, impersonation, and retirement checks.
     IF v_new_handle IS NULL
        OR v_new_handle !~ '^[a-z][a-z0-9_]{2,29}$'
@@ -814,25 +883,30 @@ BEGIN
         RAISE EXCEPTION 'HANDLE_INVALID_OR_UNAVAILABLE' USING ERRCODE = '23514';
     END IF;
 
-    -- Must match private.handle_registry owned by NEW.user_id with kind IN ('canonical', 'legacy_reservation').
-    -- Never permits quarantined spellings, other owners' handles, or unregistered claims.
-    SELECT hr.kind INTO v_reg_kind
-      FROM private.handle_registry hr
-     WHERE hr.handle = v_new_handle
-       AND hr.owner_user_id = NEW.user_id
-       AND hr.kind IN ('canonical', 'legacy_reservation');
-    IF NOT FOUND THEN
+    -- New exposure must match the user's canonical handle in private.handle_registry.
+    -- Rejects legacy_reservation, quarantined spellings, other owners' handles, and unregistered claims.
+    IF NOT EXISTS (
+        SELECT 1 FROM private.handle_registry hr
+         WHERE hr.handle = v_new_handle
+           AND hr.owner_user_id = NEW.user_id
+           AND hr.kind = 'canonical'
+    ) THEN
         RAISE EXCEPTION 'HANDLE_OWNERSHIP_VIOLATION' USING ERRCODE = '42501';
     END IF;
 
-    -- Server-enforced explicit publication consent before any first public exposure of a canonical handle.
-    IF v_reg_kind = 'canonical' THEN
-        SELECT u.handle_public_consent_at INTO v_consent_at
-          FROM public.users u
-         WHERE u.id = NEW.user_id AND u.deleted_at IS NULL;
-        IF v_consent_at IS NULL THEN
-            RAISE EXCEPTION 'HANDLE_PUBLIC_CONSENT_REQUIRED' USING ERRCODE = '42501';
-        END IF;
+    -- Server-enforced explicit publication consent bound to exact (user_id, surface, handle).
+    -- Never trusts public.users.handle_public_consent_at directly.
+    IF NOT EXISTS (
+        SELECT 1
+          FROM private.handle_surface_consents sc
+          JOIN public.users u ON u.id = sc.user_id
+         WHERE sc.user_id = NEW.user_id
+           AND u.deleted_at IS NULL
+           AND sc.surface = v_surface
+           AND sc.handle = v_new_handle
+           AND sc.revoked_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'HANDLE_PUBLIC_CONSENT_REQUIRED' USING ERRCODE = '42501';
     END IF;
 
     RETURN NEW;
@@ -858,7 +932,7 @@ CREATE TRIGGER music_collaboration_profiles_enforce_handle_write
     FOR EACH ROW EXECUTE FUNCTION private.enforce_surface_handle_write();
 COMMENT ON TRIGGER music_collaboration_profiles_enforce_handle_write ON public.music_collaboration_profiles IS 'veyrnox:migration:0707_user_public_handles';
 
--- 14. Server-enforced explicit publication consent RPC (verifies exact previewed handle before opt-in).
+-- 14. Server-enforced explicit per-surface publication consent RPCs (verifies exact previewed handle before opt-in).
 CREATE OR REPLACE FUNCTION public.grant_handle_public_consent(
     p_auth_id TEXT,
     p_surface TEXT,
@@ -870,12 +944,28 @@ SET search_path = ''
 AS $$
 DECLARE
     v_user public.users%ROWTYPE;
+    v_surface_table TEXT;
+    v_pub_enabled BOOLEAN;
     v_now TIMESTAMPTZ := now();
 BEGIN
-    IF p_auth_id IS NULL OR p_surface NOT IN ('cinema', 'music_creator', 'music_collaboration')
-       OR p_expected_handle IS NULL THEN
+    IF p_auth_id IS NULL OR btrim(p_auth_id) = ''
+       OR p_surface IS NULL OR p_surface NOT IN ('cinema', 'music_creator', 'music_collaboration')
+       OR p_expected_handle IS NULL OR btrim(p_expected_handle) = '' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_INPUTS');
     END IF;
+
+    SELECT rs.publication_enabled INTO v_pub_enabled
+      FROM private.handle_runtime_state rs
+     WHERE rs.id = true;
+    IF NOT COALESCE(v_pub_enabled, false) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PUBLICATION_DISABLED');
+    END IF;
+
+    v_surface_table := CASE p_surface
+        WHEN 'cinema' THEN 'cinema_profiles'
+        WHEN 'music_creator' THEN 'music_creator_profiles'
+        WHEN 'music_collaboration' THEN 'music_collaboration_profiles'
+    END;
 
     SELECT * INTO v_user
       FROM public.users u
@@ -889,14 +979,21 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'HANDLE_MISMATCH');
     END IF;
 
+    INSERT INTO private.handle_surface_consents (user_id, surface, handle, consented_at, revoked_at)
+    VALUES (v_user.id, v_surface_table, v_user.handle, v_now, NULL)
+    ON CONFLICT (user_id, surface) DO UPDATE
+       SET handle = EXCLUDED.handle,
+           consented_at = EXCLUDED.consented_at,
+           revoked_at = NULL;
+
     UPDATE public.users
        SET handle_public_consent_at = COALESCE(handle_public_consent_at, v_now),
            updated_at = now()
-     WHERE id = v_user.id
-    RETURNING handle_public_consent_at INTO v_now;
+     WHERE id = v_user.id;
 
     RETURN jsonb_build_object(
         'ok', true,
+        'surface', p_surface,
         'handle', v_user.handle,
         'consented_at', v_now
     );
@@ -904,6 +1001,66 @@ END $$;
 REVOKE ALL ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) TO service_role;
 COMMENT ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+
+CREATE OR REPLACE FUNCTION public.revoke_handle_public_consent(
+    p_auth_id TEXT,
+    p_surface TEXT
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user public.users%ROWTYPE;
+    v_surface_table TEXT;
+    v_now TIMESTAMPTZ := now();
+    v_remaining INTEGER;
+BEGIN
+    IF p_auth_id IS NULL OR btrim(p_auth_id) = ''
+       OR p_surface IS NULL OR p_surface NOT IN ('cinema', 'music_creator', 'music_collaboration') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_INPUTS');
+    END IF;
+
+    v_surface_table := CASE p_surface
+        WHEN 'cinema' THEN 'cinema_profiles'
+        WHEN 'music_creator' THEN 'music_creator_profiles'
+        WHEN 'music_collaboration' THEN 'music_collaboration_profiles'
+    END;
+
+    SELECT * INTO v_user
+      FROM public.users u
+     WHERE u.auth_id = p_auth_id AND u.deleted_at IS NULL
+     FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND');
+    END IF;
+
+    UPDATE private.handle_surface_consents
+       SET revoked_at = v_now
+     WHERE user_id = v_user.id
+       AND surface = v_surface_table
+       AND revoked_at IS NULL;
+
+    SELECT count(*)::int INTO v_remaining
+      FROM private.handle_surface_consents
+     WHERE user_id = v_user.id AND revoked_at IS NULL;
+
+    IF v_remaining = 0 THEN
+        UPDATE public.users
+           SET handle_public_consent_at = NULL,
+               updated_at = now()
+         WHERE id = v_user.id;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'ok', true,
+        'surface', p_surface,
+        'revoked_at', v_now
+    );
+END $$;
+REVOKE ALL ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) TO service_role;
+COMMENT ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
 
 -- 15. Bounded CSPRNG handle claim for an existing active user (fresh CSPRNG draw on every retry,
 --     READ COMMITTED fresh-snapshot check under per-candidate advisory lock, narrowed retry).
@@ -943,7 +1100,7 @@ BEGIN
         IF v_attempt <= 8 THEN
             v_candidate := v_stem || '_' || private.generate_handle_suffix(6);
         ELSE
-            v_candidate := 'member_' || private.generate_handle_suffix(8);
+            v_candidate := 'member_' || private.generate_handle_suffix(6);
         END IF;
 
         -- Serialize claim, adoption, and retirement on the candidate spelling.
@@ -1033,7 +1190,7 @@ BEGIN
         IF v_attempt <= 8 THEN
             v_candidate := v_stem || '_' || private.generate_handle_suffix(6);
         ELSE
-            v_candidate := 'member_' || private.generate_handle_suffix(8);
+            v_candidate := 'member_' || private.generate_handle_suffix(6);
         END IF;
 
         PERFORM pg_advisory_xact_lock(hashtextextended('handle_lifecycle:' || v_candidate, 0));
@@ -1163,6 +1320,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+    v_iso TEXT;
+    v_user_deleted_at TIMESTAMPTZ;
     v_old_users_handle TEXT;
     v_old_creator_handle TEXT;
     v_key_version SMALLINT;
@@ -1172,6 +1331,12 @@ DECLARE
     v_other_survivor BOOLEAN;
     v_mac BYTEA;
 BEGIN
+    -- Enforce READ COMMITTED fresh snapshots for concurrent last-owner quarantine retirement.
+    SELECT current_setting('transaction_isolation') INTO v_iso;
+    IF v_iso <> 'read committed' THEN
+        RAISE EXCEPTION 'HANDLE_RETIREMENT_REQUIRES_READ_COMMITTED';
+    END IF;
+
     SELECT key_version, secret_key
       INTO v_key_version, v_secret_key
       FROM private.retired_handle_keys
@@ -1180,7 +1345,7 @@ BEGIN
         RAISE EXCEPTION 'HANDLE_HMAC_KEY_UNAVAILABLE';
     END IF;
 
-    SELECT u.handle INTO v_old_users_handle
+    SELECT u.handle, u.deleted_at INTO v_old_users_handle, v_user_deleted_at
       FROM public.users u
      WHERE u.id = p_user_id
      FOR UPDATE;
@@ -1226,13 +1391,15 @@ BEGIN
               UNION ALL
               SELECT cp.username AS h FROM public.cinema_profiles cp WHERE cp.user_id = p_user_id
               UNION ALL
-              SELECT mc.handle AS h FROM public.music_creator_profiles mc WHERE mc.user_id = p_user_id
+              SELECT mc.handle AS h
+                FROM public.music_creator_profiles mc
+               WHERE mc.user_id = p_user_id
+                 AND NOT (v_user_deleted_at IS NOT NULL AND lower(btrim(mc.handle)) ~ '^erased_[a-z0-9]{12,24}$')
               UNION ALL
               SELECT mcol.handle AS h FROM public.music_collaboration_profiles mcol WHERE mcol.user_id = p_user_id
           ) raw_aliases
          WHERE h IS NOT NULL
            AND btrim(h) <> ''
-           AND lower(btrim(h)) !~ '^erased_'
          ORDER BY alias
     LOOP
         PERFORM pg_advisory_xact_lock(hashtextextended('handle_lifecycle:' || v_alias, 0));
@@ -1260,6 +1427,7 @@ BEGIN
         END IF;
     END LOOP;
 
+    DELETE FROM private.handle_surface_consents WHERE user_id = p_user_id;
     DELETE FROM private.handle_backfill_conflicts WHERE user_id = p_user_id;
 END $$;
 REVOKE ALL ON FUNCTION private.retire_user_handles_for_erasure(UUID, TEXT) FROM PUBLIC, anon, authenticated, service_role;
@@ -1501,10 +1669,22 @@ BEGIN
            SET email = 'deleted-' || id::text || '@erased.invalid',
                auth_id = 'erased:' || id::text,
                handle = NULL,
+               handle_set_at = NULL,
                handle_public_consent_at = NULL,
                deleted_at = now(),
                updated_at = now()
          WHERE id = v_user.id;
+
+        IF EXISTS (
+            SELECT 1 FROM private.handle_erasure_authorizations a
+             WHERE a.user_id = v_user.id
+               AND (
+                   (a.allow_users_handle_clear AND NOT a.users_consumed)
+                   OR (a.old_creator_handle IS NOT NULL AND NOT a.creator_consumed)
+               )
+        ) THEN
+            RAISE EXCEPTION 'HANDLE_ERASURE_INCOMPLETE' USING ERRCODE = '42501';
+        END IF;
 
         DELETE FROM private.handle_erasure_authorizations WHERE user_id = v_user.id;
     EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN
