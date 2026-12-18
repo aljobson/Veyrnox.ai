@@ -1,5 +1,4 @@
-import { requestOffer } from '../../lib/paywallPrompt';
-import { hardPaywallEnabled } from '../../lib/hardPaywall';
+import { offerAfterSave } from './offerAfterSave';
 import { CreateComposer } from './CreateComposer';
 import { PromptBox } from './PromptBox';
 import { OptionChip, OptionChipRow } from './OptionChip';
@@ -336,15 +335,9 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
-        if (model && missing > 0 && balance != null) {
-            const session = sceneServices.current.beginSessionTask();
-            const kept = await keepBeforeOffer().catch(() => false);
-            if (!session.current()) return;
-            if (!kept) { setError(t('tryCreate.saveFailed')); return; }
-            requestOffer(kindOf(model.modality) === 'video' ? 'video' : 'image',
-                { balance, price: payable, hard: hardPaywallEnabled() });
-            return;
-        }
+        if (model && missing > 0 && balance != null) return offerAfterSave(
+            kindOf(model.modality) === 'video' ? 'video' : 'image', balance, payable,
+            sceneServices.current.beginSessionTask(), keepBeforeOffer, () => setError(t('tryCreate.saveFailed')));
         if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
         if (retry.current && !matchingRetry) newGeneration();
         const run: NonNullable<typeof retry.current> = matchingRetry ?? { signature, request, count: n, unit };

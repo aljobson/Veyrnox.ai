@@ -11,12 +11,6 @@ type Stage = 'goal';
 const TOTAL = 3;
 const EMPTY: PreAuthAnswers = { role: null, goal: null, destination: null };
 
-// Old answers survive the transition to the shorter flow.
-export function firstOpenStage(answers: PreAuthAnswers): Stage | null {
-    if (!answers.goal) return 'goal';
-    return null;
-}
-
 export function PreAuthOneQuestion() {
     const router = useRouter();
     const navigation = useRef(router);
@@ -36,9 +30,9 @@ export function PreAuthOneQuestion() {
                 return;
             }
             const restored = { role: saved.role, goal: saved.goal, destination: saved.destination };
-            const next = firstOpenStage(restored);
+            // Back reopens the goal picker even when an earlier goal is saved.
             setAnswers(restored);
-            if (!next) void finish(restored);
+            if (restored.goal && !saved.reopened) void finish(restored);
             captureEvent('onboarding_started', { cohort: 'new' });
             setLoading(false);
         });

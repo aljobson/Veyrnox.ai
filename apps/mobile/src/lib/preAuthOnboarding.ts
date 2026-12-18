@@ -19,6 +19,7 @@ export interface PreAuthAnswers {
 }
 
 export interface PreAuthOnboarding extends PreAuthAnswers {
+    readonly reopened?: boolean;
     readonly completed: boolean;
     readonly pending: boolean;
     readonly resume: 'sign-in' | 'preview';
@@ -44,6 +45,7 @@ export function parsePreAuthOnboarding(raw: string | null | undefined): PreAuthO
             role,
             goal,
             destination,
+            ...(value.reopened === true && !value.completed ? { reopened: true } : {}),
             completed: value.completed === true,
             pending: value.pending === true,
             resume: value.resume === 'preview' ? 'preview' : 'sign-in',
@@ -72,6 +74,7 @@ export async function reopenPreAuthOnboarding(): Promise<boolean> {
         if (current.owner) return await write({ ...EMPTY, resume: current.resume });
         return await write({
             ...current,
+            reopened: true,
             completed: false,
             pending: false,
             owner: null,

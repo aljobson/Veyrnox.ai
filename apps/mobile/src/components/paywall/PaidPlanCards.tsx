@@ -43,7 +43,7 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
                     <PlanCard plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
                     {amount ? <Text style={styles.amber}>{t('paywallOffer.saving', { amount })}</Text> : null}
                     {examples ? (['image', 'video', 'song'] as const).map(key =>
-                        <Text key={key} variant="footnote" style={styles.fg}>{t(`paywallOffer.${key}`, { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
+                        <Text key={key} variant="footnote" style={styles.fg}>{t(key === 'image' ? 'paywallOffer.image' : key === 'video' ? 'paywallOffer.video' : 'paywallOffer.song', { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
                     <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
                     <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}{publish ? ' · ' + t('paywallOffer.perMonth', { price: publish }) : ''}</Text>
                 </View>;

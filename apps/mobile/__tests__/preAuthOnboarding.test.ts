@@ -272,7 +272,7 @@ describe('one question (ADR-0380 phase 4)', () => {
 test('reopening a complete record keeps Q1/Q2 and resume, opens Q3 and retires the handoff', async () => {
     mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, ...answers, completed: true, pending: true, resume: 'preview' }));
     await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
-    expect(await readPreAuthOnboarding()).toEqual({ ...answers, destination: null, completed: false, pending: false, owner: null, resume: 'preview' });
+    expect(await readPreAuthOnboarding()).toEqual({ ...answers, reopened: true, destination: null, completed: false, pending: false, owner: null, resume: 'preview' });
 });
 
 test('reopening answers claimed by an account starts afresh, so another account never receives them', async () => {
@@ -297,7 +297,7 @@ test.each([
 ])('reopening partial answers preserves them: %s', async partial => {
     mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, ...partial, completed: true, pending: true, resume: 'sign-in' }));
     await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
-    expect(await readPreAuthOnboarding()).toEqual({ ...partial, completed: false, pending: false, owner: null, resume: 'sign-in' });
+    expect(await readPreAuthOnboarding()).toEqual({ ...partial, reopened: true, completed: false, pending: false, owner: null, resume: 'sign-in' });
 });
 
 test('reopening after a failed read writes nothing and keeps the saved answers', async () => {
