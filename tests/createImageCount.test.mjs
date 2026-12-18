@@ -28,7 +28,7 @@ test('the total drives the price, the balance guard and the button', () => {
     assert.match(page, /const cost = quote.total;/);
     assert.match(submit, /payable > balance\) return;/);
     assert.match(page, /const payable = quote.payable \?\? cost;/);
-    assert.match(page, /guard\(\{ kind: model\?\.kind, balance, price: payable \}, onSubmit\)/);
+    assert.match(page, /guard\(\{ kind: model\?\.kind, keepIdea: draftRecovery\.keepIdea, attached: draftRecovery\.attached, balance, price: payable \}, onSubmit\)/);
     assert.match(page, /payable > balance && <p role="status"/);
     assert.match(page, /price=\{[^\n]*creditLabel\(payable\)/);
 });

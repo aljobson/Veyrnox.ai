@@ -66,8 +66,9 @@ test('Video Agent returning focus refreshes the balance without submitting and b
     await expect(page.getByTestId('agent-balance-status')).toHaveCount(0);
     await expect(page.getByTestId('agent-balance')).toHaveCount(0);
     await expect(page.getByTestId('agent-shortfall')).toBeVisible();
-    await expect(page.getByTestId('agent-shortfall')).toHaveText('You need 65 more Credits to approve this plan.');
-    await expect(approve).toBeDisabled();
+    await expect(page.getByTestId('agent-shortfall')).toHaveText('You have 100 credits and this costs 165. You need 65 more.');
+    await expect(approve).toBeEnabled();
+    await expect(approve).toHaveAccessibleName('Create · 165 credits');
     expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
   } finally { release(); }
 });

@@ -24,7 +24,10 @@ export function HardPaywallGate({ enabled, firstRun = false, children }) {
   const id = useSyncExternalStore(onSessionChange, account, noAccount);
   const pathname = usePathname();
   return <HardPaywallFlagProvider enabled={enabled}>
-    <Plans key={id} enabled={enabled && Boolean(id) && !isHardPaywallExempt(pathname)} account={id} firstRun={firstRun}>{children}</Plans>
+    {/* Exempt forms must retain clicks made before the stored account hydrates. */}
+    {isHardPaywallExempt(pathname) ? children : (
+      <Plans key={id} enabled={enabled && Boolean(id)} account={id} firstRun={firstRun}>{children}</Plans>
+    )}
   </HardPaywallFlagProvider>;
 }
 
