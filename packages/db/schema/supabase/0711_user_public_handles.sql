@@ -1,4 +1,4 @@
--- 0707: Unified unique public handle schema, pre-activation reservations,
+-- 0711: Unified unique public handle schema, pre-activation reservations,
 -- CSPRNG auto-generator, global ownership & consent triggers, and keyed-HMAC erasure
 -- (USER-HANDLE-01 v5, PR 1).
 --
@@ -30,7 +30,7 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS users_handle_unique_idx
     ON public.users (handle)
     WHERE handle IS NOT NULL;
-COMMENT ON INDEX public.users_handle_unique_idx IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON INDEX public.users_handle_unique_idx IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 2. Authoritative global handle registry (spelling PK IMMEDIATE; owner FK DEFERRED).
 CREATE TABLE IF NOT EXISTS private.handle_registry (
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS private.handle_registry (
         OR (kind = 'quarantined' AND owner_user_id IS NULL)
     )
 );
-COMMENT ON TABLE private.handle_registry IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.handle_registry IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.handle_registry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_registry FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_registry FROM PUBLIC, anon, authenticated, service_role;
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS private.handle_legacy_bindings (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (surface, user_id)
 );
-COMMENT ON TABLE private.handle_legacy_bindings IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.handle_legacy_bindings IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.handle_legacy_bindings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_legacy_bindings FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_legacy_bindings FROM PUBLIC, anon, authenticated, service_role;
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS private.handle_backfill_conflicts (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (surface, user_id, handle, reason)
 );
-COMMENT ON TABLE private.handle_backfill_conflicts IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.handle_backfill_conflicts IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.handle_backfill_conflicts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_backfill_conflicts FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_backfill_conflicts FROM PUBLIC, anon, authenticated, service_role;
@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS private.reserved_handles (
     normalized TEXT PRIMARY KEY CHECK (normalized ~ '^[a-z0-9_]{2,30}$'),
     category TEXT NOT NULL CHECK (category IN ('brand_staff', 'route_infra'))
 );
-COMMENT ON TABLE private.reserved_handles IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.reserved_handles IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.reserved_handles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.reserved_handles FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.reserved_handles FROM PUBLIC, anon, authenticated, service_role;
@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS private.retired_handle_keys (
     is_active BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE private.retired_handle_keys IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.retired_handle_keys IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.retired_handle_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.retired_handle_keys FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.retired_handle_keys FROM PUBLIC, anon, authenticated, service_role;
@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS private.retired_handles (
     retired_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (key_version, handle_mac)
 );
-COMMENT ON TABLE private.retired_handles IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.retired_handles IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.retired_handles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.retired_handles FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.retired_handles FROM PUBLIC, anon, authenticated, service_role;
@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS private.handle_erasure_authorizations (
     users_consumed BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE private.handle_erasure_authorizations IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.handle_erasure_authorizations IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.handle_erasure_authorizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_erasure_authorizations FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_erasure_authorizations FROM PUBLIC, anon, authenticated, service_role;
@@ -182,7 +182,7 @@ CREATE TABLE IF NOT EXISTS private.handle_surface_consents (
     revoked_at TIMESTAMPTZ NULL,
     PRIMARY KEY (user_id, surface)
 );
-COMMENT ON TABLE private.handle_surface_consents IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.handle_surface_consents IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.handle_surface_consents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_surface_consents FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_surface_consents FROM PUBLIC, anon, authenticated, service_role;
@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS private.handle_runtime_state (
     publication_enabled BOOLEAN NOT NULL DEFAULT true,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE private.handle_runtime_state IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TABLE private.handle_runtime_state IS 'veyrnox:migration:0711_user_public_handles';
 ALTER TABLE private.handle_runtime_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.handle_runtime_state FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.handle_runtime_state FROM PUBLIC, anon, authenticated, service_role;
@@ -234,7 +234,7 @@ BEGIN
     RETURN v_bytes;
 END $$;
 REVOKE ALL ON FUNCTION private.handle_csprng_bytes(INTEGER) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.handle_csprng_bytes(INTEGER) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.handle_csprng_bytes(INTEGER) IS 'veyrnox:migration:0711_user_public_handles';
 
 CREATE OR REPLACE FUNCTION private.handle_hmac_sha256(p_value TEXT, p_key BYTEA)
 RETURNS BYTEA
@@ -265,7 +265,7 @@ BEGIN
     RETURN v_mac;
 END $$;
 REVOKE ALL ON FUNCTION private.handle_hmac_sha256(TEXT, BYTEA) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.handle_hmac_sha256(TEXT, BYTEA) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.handle_hmac_sha256(TEXT, BYTEA) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- Seed initial CSPRNG HMAC key v1 if no active key exists (fail closed if pgcrypto unavailable).
 DO $$
@@ -324,7 +324,7 @@ BEGIN
     RETURN v_out;
 END $$;
 REVOKE ALL ON FUNCTION private.generate_handle_suffix(INTEGER) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.generate_handle_suffix(INTEGER) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.generate_handle_suffix(INTEGER) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 10. Protected-name, confusable, impersonation, email-like, and mixed-script checks.
 CREATE OR REPLACE FUNCTION private.is_protected_handle(p_candidate TEXT)
@@ -416,7 +416,7 @@ BEGIN
     RETURN false;
 END $$;
 REVOKE ALL ON FUNCTION private.is_protected_handle(TEXT) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.is_protected_handle(TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.is_protected_handle(TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- Deterministic ASCII stem normalization with pre-strip email-like & mixed-script rejection.
 CREATE OR REPLACE FUNCTION private.normalize_handle_stem(p_raw_name TEXT)
@@ -475,7 +475,7 @@ BEGIN
     RETURN v_stem;
 END $$;
 REVOKE ALL ON FUNCTION private.normalize_handle_stem(TEXT) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.normalize_handle_stem(TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.normalize_handle_stem(TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- Allowlisted metadata provenance extraction (never reads email, helper, or provider IDs).
 CREATE OR REPLACE FUNCTION private.extract_safe_profile_name(p_meta JSONB)
@@ -532,7 +532,7 @@ BEGIN
     RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION private.extract_safe_profile_name(JSONB) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.extract_safe_profile_name(JSONB) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.extract_safe_profile_name(JSONB) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 11. Keyed-HMAC retirement lookup across ALL active and retained key versions (fail closed if no active key).
 CREATE OR REPLACE FUNCTION private.is_handle_retired(p_handle TEXT)
@@ -576,7 +576,7 @@ BEGIN
     RETURN false;
 END $$;
 REVOKE ALL ON FUNCTION private.is_handle_retired(TEXT) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.is_handle_retired(TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.is_handle_retired(TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 12. Atomic pre-activation legacy reservation (before activating any surface trigger).
 DO $$
@@ -789,13 +789,13 @@ BEGIN
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION private.enforce_users_handle_write() FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.enforce_users_handle_write() IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.enforce_users_handle_write() IS 'veyrnox:migration:0711_user_public_handles';
 
 DROP TRIGGER IF EXISTS users_enforce_handle_write ON public.users;
 CREATE TRIGGER users_enforce_handle_write
     BEFORE INSERT OR UPDATE ON public.users
     FOR EACH ROW EXECUTE FUNCTION private.enforce_users_handle_write();
-COMMENT ON TRIGGER users_enforce_handle_write ON public.users IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TRIGGER users_enforce_handle_write ON public.users IS 'veyrnox:migration:0711_user_public_handles';
 
 CREATE OR REPLACE FUNCTION private.enforce_surface_handle_write()
 RETURNS TRIGGER
@@ -912,25 +912,25 @@ BEGIN
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION private.enforce_surface_handle_write() FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.enforce_surface_handle_write() IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.enforce_surface_handle_write() IS 'veyrnox:migration:0711_user_public_handles';
 
 DROP TRIGGER IF EXISTS cinema_profiles_enforce_handle_write ON public.cinema_profiles;
 CREATE TRIGGER cinema_profiles_enforce_handle_write
     BEFORE INSERT OR UPDATE ON public.cinema_profiles
     FOR EACH ROW EXECUTE FUNCTION private.enforce_surface_handle_write();
-COMMENT ON TRIGGER cinema_profiles_enforce_handle_write ON public.cinema_profiles IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TRIGGER cinema_profiles_enforce_handle_write ON public.cinema_profiles IS 'veyrnox:migration:0711_user_public_handles';
 
 DROP TRIGGER IF EXISTS music_creator_profiles_enforce_handle_write ON public.music_creator_profiles;
 CREATE TRIGGER music_creator_profiles_enforce_handle_write
     BEFORE INSERT OR UPDATE ON public.music_creator_profiles
     FOR EACH ROW EXECUTE FUNCTION private.enforce_surface_handle_write();
-COMMENT ON TRIGGER music_creator_profiles_enforce_handle_write ON public.music_creator_profiles IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TRIGGER music_creator_profiles_enforce_handle_write ON public.music_creator_profiles IS 'veyrnox:migration:0711_user_public_handles';
 
 DROP TRIGGER IF EXISTS music_collaboration_profiles_enforce_handle_write ON public.music_collaboration_profiles;
 CREATE TRIGGER music_collaboration_profiles_enforce_handle_write
     BEFORE INSERT OR UPDATE ON public.music_collaboration_profiles
     FOR EACH ROW EXECUTE FUNCTION private.enforce_surface_handle_write();
-COMMENT ON TRIGGER music_collaboration_profiles_enforce_handle_write ON public.music_collaboration_profiles IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TRIGGER music_collaboration_profiles_enforce_handle_write ON public.music_collaboration_profiles IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 14. Server-enforced explicit per-surface publication consent RPCs (verifies exact previewed handle before opt-in).
 CREATE OR REPLACE FUNCTION public.grant_handle_public_consent(
@@ -1000,7 +1000,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) TO service_role;
-COMMENT ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 CREATE OR REPLACE FUNCTION public.revoke_handle_public_consent(
     p_auth_id TEXT,
@@ -1060,7 +1060,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) TO service_role;
-COMMENT ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 15. Bounded CSPRNG handle claim for an existing active user (fresh CSPRNG draw on every retry,
 --     READ COMMITTED fresh-snapshot check under per-candidate advisory lock, narrowed retry).
@@ -1145,7 +1145,7 @@ BEGIN
     RAISE EXCEPTION 'handle_generation_exhausted';
 END $$;
 REVOKE ALL ON FUNCTION private.claim_generated_handle(UUID, TEXT) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.claim_generated_handle(UUID, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.claim_generated_handle(UUID, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 16. Non-circular new-account provisioning with profile name (preserving 0422 lock order &
 --     concurrent idempotence, 0347 erasure guard, and 0659 zero-grant behavior).
@@ -1258,7 +1258,7 @@ BEGIN
     RAISE EXCEPTION 'handle_generation_exhausted';
 END $$;
 REVOKE ALL ON FUNCTION private.provision_user_with_name(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.provision_user_with_name(TEXT, TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.provision_user_with_name(TEXT, TEXT, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- Thin 2-argument wrapper preserving existing provision_user(TEXT, TEXT) signature & grants.
 CREATE OR REPLACE FUNCTION public.provision_user(p_auth_id TEXT, p_email TEXT)
@@ -1272,7 +1272,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.provision_user(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.provision_user(TEXT, TEXT) TO service_role;
-COMMENT ON FUNCTION public.provision_user(TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION public.provision_user(TEXT, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 -- Forward safe metadata names from BOTH auth triggers while preserving 0659 anonymous/null-email guards.
 DO $$
@@ -1321,8 +1321,8 @@ BEGIN
 
     EXECUTE 'REVOKE ALL ON FUNCTION public.handle_auth_user_created() FROM PUBLIC, anon, authenticated';
     EXECUTE 'REVOKE ALL ON FUNCTION public.handle_auth_user_confirmed() FROM PUBLIC, anon, authenticated';
-    EXECUTE $c$COMMENT ON FUNCTION public.handle_auth_user_created() IS 'veyrnox:migration:0707_user_public_handles'$c$;
-    EXECUTE $c$COMMENT ON FUNCTION public.handle_auth_user_confirmed() IS 'veyrnox:migration:0707_user_public_handles'$c$;
+    EXECUTE $c$COMMENT ON FUNCTION public.handle_auth_user_created() IS 'veyrnox:migration:0711_user_public_handles'$c$;
+    EXECUTE $c$COMMENT ON FUNCTION public.handle_auth_user_confirmed() IS 'veyrnox:migration:0711_user_public_handles'$c$;
 END $$;
 
 -- 17. Pre-cleanup keyed-HMAC handle retirement & single-use erasure authorization (called inside
@@ -1447,7 +1447,7 @@ BEGIN
     DELETE FROM private.handle_backfill_conflicts WHERE user_id = p_user_id;
 END $$;
 REVOKE ALL ON FUNCTION private.retire_user_handles_for_erasure(UUID, TEXT) FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.retire_user_handles_for_erasure(UUID, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.retire_user_handles_for_erasure(UUID, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 CREATE OR REPLACE FUNCTION private.users_hard_delete_retire_handles()
 RETURNS TRIGGER
@@ -1460,13 +1460,13 @@ BEGIN
     RETURN OLD;
 END $$;
 REVOKE ALL ON FUNCTION private.users_hard_delete_retire_handles() FROM PUBLIC, anon, authenticated, service_role;
-COMMENT ON FUNCTION private.users_hard_delete_retire_handles() IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.users_hard_delete_retire_handles() IS 'veyrnox:migration:0711_user_public_handles';
 
 DROP TRIGGER IF EXISTS users_before_delete_retire_handles ON public.users;
 CREATE TRIGGER users_before_delete_retire_handles
     BEFORE DELETE ON public.users
     FOR EACH ROW EXECUTE FUNCTION private.users_hard_delete_retire_handles();
-COMMENT ON TRIGGER users_before_delete_retire_handles ON public.users IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON TRIGGER users_before_delete_retire_handles ON public.users IS 'veyrnox:migration:0711_user_public_handles';
 
 -- 18. Update 0649 private.music_erase_account and public.erase_account to reuse ONE placeholder
 --     and retire handles atomically inside 0649's rollback block BEFORE line 143.
@@ -1555,7 +1555,7 @@ BEGIN
    WHERE user_id=p_user_id;
 END $$;
 REVOKE ALL ON FUNCTION private.music_erase_account(UUID) FROM PUBLIC,anon,authenticated,service_role;
-COMMENT ON FUNCTION private.music_erase_account(UUID) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION private.music_erase_account(UUID) IS 'veyrnox:migration:0711_user_public_handles';
 
 CREATE OR REPLACE FUNCTION public.erase_account(p_auth_id TEXT, p_token TEXT)
 RETURNS JSONB
@@ -1720,6 +1720,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.erase_account(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.erase_account(TEXT, TEXT) TO service_role;
-COMMENT ON FUNCTION public.erase_account(TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+COMMENT ON FUNCTION public.erase_account(TEXT, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
 
 COMMIT;

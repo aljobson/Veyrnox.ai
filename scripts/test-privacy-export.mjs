@@ -335,7 +335,7 @@ try {
         'smart_cut_applications', 'smart_cut_reconciliations',
         // Content-free manual-editor debit/coverage tombstone; imported source identities are retained only as SHA-256 hashes.
         'editor_manual_commit_receipts', 'editor_manual_commit_operations',
-        // Public handles (0707): private server-internal handle registry, legacy bindings, conflict audit,
+        // Public handles (0711): private server-internal handle registry, legacy bindings, conflict audit,
         // per-surface publication consents, and single-use erasure authorizations; all erased on account deletion.
         'handle_registry', 'handle_legacy_bindings', 'handle_backfill_conflicts', 'handle_erasure_authorizations', 'handle_surface_consents',
         // Provider reference links contain public metadata only, are available in-app,

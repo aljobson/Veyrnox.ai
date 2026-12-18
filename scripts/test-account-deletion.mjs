@@ -46,9 +46,9 @@ try {
     const current = (await readFile(new URL('../packages/db/schema/supabase/0649_music_account_erasure.sql', import.meta.url), 'utf8'))
         .replace(/^(BEGIN|COMMIT);$/gm, '');
     await c.query(current); await c.query(current);
-    const current0707 = (await readFile(new URL('../packages/db/schema/supabase/0707_user_public_handles.sql', import.meta.url), 'utf8'))
+    const current0711 = (await readFile(new URL('../packages/db/schema/supabase/0711_user_public_handles.sql', import.meta.url), 'utf8'))
         .replace(/^(BEGIN|COMMIT);$/gm, '');
-    await c.query(current0707); await c.query(current0707);
+    await c.query(current0711); await c.query(current0711);
 
     // 1. Nobody else's account, nobody's guess.
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
@@ -252,7 +252,7 @@ try {
         'social_brands', 'social_api_keys', 'social_webhook_endpoints', 'social_posts', 'jobs', 'music_reference_links', 'music_actors', 'music_user_blocks', 'music_song_reactions', 'music_creator_follows', 'music_social_mutations', 'music_comments', 'music_comment_reports', 'music_comment_mutations', 'music_remix_sources', 'music_listen_history', 'music_hooks', 'music_song_covers', 'music_play_listens', 'music_song_reports', 'music_album_mutations', 'music_album_reports', 'labs_rank_pairs',
         'push_tokens', 'push_outbox', 'push_token_writes', 'user_blocks', 'creator_profiles', 'first_goals', 'library_favourites', 'create_drafts', 'checkin_streaks', 'paid_music_passes',
         'smart_cut_applications', 'smart_cut_reconciliations', // purged by hold-aware deleted_at trigger (0706)
-        'handle_registry', 'handle_legacy_bindings', 'handle_backfill_conflicts', 'handle_erasure_authorizations', 'handle_surface_consents', // retired/purged by 0707 inside erase_account
+        'handle_registry', 'handle_legacy_bindings', 'handle_backfill_conflicts', 'handle_erasure_authorizations', 'handle_surface_consents', // retired/purged by 0711 inside erase_account
     ]);
     const WITH_AUTH_USER = new Set(['organisation_members', 'workspace_members', 'project_members', 'api_requests', 'editor_requests',
         'social_connection_selections', 'social_oauth_states', 'film_studio_projects', 'film_studio_save_windows', 'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes', 'music_beat_save_windows', 'mfa_recovery_codes', 'mfa_recovery_attempts']);

@@ -1,12 +1,12 @@
--- Rollback for packages/db/schema/supabase/0707_user_public_handles.sql
+-- Rollback for packages/db/schema/supabase/0711_user_public_handles.sql
 -- Non-destructive, privacy-preserving, and provenance-guarded:
 -- 1. Verifies exact expected function bodies (SHA-256 of pg_proc.prosrc), execution attributes
 --    (language, return type, SECURITY DEFINER, volatility, strictness, search_path), enabled trigger
 --    bindings (target table, function OID, timing/event bitmask, enabled state, WHEN/column clauses),
---    0707 ownership markers, and active runtime state BEFORE any mutation.
+--    0711 ownership markers, and active runtime state BEFORE any mutation.
 -- 2. Disables new handle assignment (restores 0422 provision_user & 0659 auth triggers) and blocks new
 --    public handle exposure (revokes consent RPCs & flips private.handle_runtime_state.publication_enabled = false).
--- 3. RETAINS ownership/immutability triggers, keyed-HMAC retirement, and 0707 handle-clearing erase_account /
+-- 3. RETAINS ownership/immutability triggers, keyed-HMAC retirement, and 0711 handle-clearing erase_account /
 --    music_erase_account so soft deletes during downgrade never retain plaintext handles/consents or skip retirement.
 BEGIN;
 
@@ -14,7 +14,7 @@ SET LOCAL lock_timeout = '5s';
 
 DO $$
 DECLARE
-    v_self CONSTANT TEXT := 'veyrnox:migration:0707_user_public_handles';
+    v_self CONSTANT TEXT := 'veyrnox:migration:0711_user_public_handles';
     v_expected_config CONSTANT TEXT[] := ARRAY['search_path=""'];
     v_exp RECORD;
     v_oid OID;
@@ -35,7 +35,7 @@ DECLARE
     v_assign BOOLEAN;
     v_pub BOOLEAN;
 BEGIN
-    -- Verify runtime state table exists, carries 0707 marker, and is not already downgraded.
+    -- Verify runtime state table exists, carries 0711 marker, and is not already downgraded.
     IF to_regclass('private.handle_runtime_state') IS NULL
        OR obj_description('private.handle_runtime_state'::regclass, 'pg_class') IS DISTINCT FROM v_self THEN
         RAISE EXCEPTION 'ROLLBACK_OWNERSHIP_MISMATCH: private.handle_runtime_state missing or unexpected marker';
@@ -46,10 +46,10 @@ BEGIN
      WHERE id = true
      FOR UPDATE;
     IF NOT FOUND OR (NOT v_assign AND NOT v_pub) THEN
-        RAISE EXCEPTION 'ROLLBACK_OWNERSHIP_MISMATCH: 0707 runtime state already downgraded or missing';
+        RAISE EXCEPTION 'ROLLBACK_OWNERSHIP_MISMATCH: 0711 runtime state already downgraded or missing';
     END IF;
 
-    -- Guard ALL 0707-owned functions against body, execution-attribute, or marker drift.
+    -- Guard ALL 0711-owned functions against body, execution-attribute, or marker drift.
     FOR v_exp IN
         SELECT * FROM (VALUES
             ('public.provision_user(text,text)',                  'plpgsql', 'uuid',    true, 'v', false, '01201d4e00e97c9177a9cd62277da1e49b3c1ea0ac88b62fe4879d3f46af6818'),
@@ -186,7 +186,7 @@ UPDATE private.handle_runtime_state
        updated_at = now()
  WHERE id = true;
 
--- 2. Revoke EXECUTE on 0707 consent RPCs.
+-- 2. Revoke EXECUTE on 0711 consent RPCs.
 REVOKE ALL ON FUNCTION public.grant_handle_public_consent(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.revoke_handle_public_consent(TEXT, TEXT) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -263,8 +263,8 @@ BEGIN
     EXECUTE 'COMMENT ON FUNCTION public.handle_auth_user_confirmed() IS NULL';
 END $$;
 
--- 5. Intentionally RETAIN 0707 ownership/immutability triggers, keyed-HMAC retirement, and
---    0707 handle-clearing private.music_erase_account(UUID) + public.erase_account(TEXT, TEXT)
+-- 5. Intentionally RETAIN 0711 ownership/immutability triggers, keyed-HMAC retirement, and
+--    0711 handle-clearing private.music_erase_account(UUID) + public.erase_account(TEXT, TEXT)
 --    so soft/hard deletes during downgrade continue to clear handle, handle_set_at, consent rows
 --    and retire every handle alias with HMAC tombstones.
 

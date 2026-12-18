@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0707 (USER-HANDLE-01 v5, PR 1): unified unique public handles, 30-symbol CSPRNG generator,
+// 0711 (USER-HANDLE-01 v5, PR 1): unified unique public handles, 30-symbol CSPRNG generator,
 // metadata provenance, both auth triggers, ownership & server-enforced consent, single-use
 // exact-transition erasure authorization (same-transaction replay denied), late rollback,
 // two-session concurrency, and downgrade/reapply.
@@ -13,12 +13,12 @@ if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostna
     throw new Error('isolated local replay DATABASE_URL is required');
 }
 
-const migration0707Sql = await readFile(
-    new URL('../packages/db/schema/supabase/0707_user_public_handles.sql', import.meta.url),
+const migration0711Sql = await readFile(
+    new URL('../packages/db/schema/supabase/0711_user_public_handles.sql', import.meta.url),
     'utf8'
 );
-const rollback0707Sql = await readFile(
-    new URL('../packages/db/schema/rollbacks/rollback-0707.sql', import.meta.url),
+const rollback0711Sql = await readFile(
+    new URL('../packages/db/schema/rollbacks/rollback-0711.sql', import.meta.url),
     'utf8'
 );
 
@@ -342,7 +342,7 @@ try {
     await q(`INSERT INTO private.handle_registry(handle, kind, owner_user_id) VALUES ($1, 'quarantined', NULL)`, [qHandle]);
     await q(`INSERT INTO private.handle_legacy_bindings(surface, user_id, handle) VALUES ('cinema_profiles', $1, $2), ('music_creator_profiles', $3, $2)`,
         [uQ1.user.id, qHandle, uQ2.user.id]);
-    // Simulate pre-existing rows before 0707 by temporarily disabling trigger? Better: verify quarantined new claim is denied!
+    // Simulate pre-existing rows before 0711 by temporarily disabling trigger? Better: verify quarantined new claim is denied!
     await assertThrows(
         () => q(`INSERT INTO public.cinema_profiles(user_id, username, display_name, bio, create_key) VALUES ($1, $2, 'Q1', '', $3)`,
             [uQ1.user.id, qHandle, randomUUID()]),
@@ -501,7 +501,7 @@ try {
     await q('ROLLBACK TO SAVEPOINT sp_iso');
     assert.ok(uIso.user.handle);
 
-    console.log('User public handles (0707): provenance, 30-symbol CSPRNG, triggers, ownership, consent, single-use erasure replay denial, key rotation, and late rollback passed');
+    console.log('User public handles (0711): provenance, 30-symbol CSPRNG, triggers, ownership, consent, single-use erasure replay denial, key rotation, and late rollback passed');
 } finally {
     await q('ROLLBACK');
 }
@@ -575,7 +575,7 @@ try {
         await sA.query('COMMIT');
         assert.equal(probeRes.rows[0].retired, true, 'after erasure commits, waiting claimant immediately observes committed HMAC tombstone');
 
-        console.log('User public handles (0707): two-session concurrency (same-auth_id signup, REPEATABLE READ denial, claim-vs-retirement lock) passed');
+        console.log('User public handles (0711): two-session concurrency (same-auth_id signup, REPEATABLE READ denial, claim-vs-retirement lock) passed');
     } finally {
         for (const a of cleanupAuthIds) {
             await c.query(`DELETE FROM public.users WHERE auth_id = $1`, [a]).catch(() => {});
@@ -631,10 +631,10 @@ try {
         await sA.query(`DELETE FROM auth.users WHERE id IN ($1, $2)`, [authA, authB]).catch(() => {});
         await Promise.all([sA.end(), sB.end()]);
     }
-    console.log('User public handles (0707): REPEATABLE READ retirement refusal and parallel last-owner quarantine exit passed');
+    console.log('User public handles (0711): REPEATABLE READ retirement refusal and parallel last-owner quarantine exit passed');
 }
 
-// ── Suite 3: Privacy-preserving downgrade (rollback-0707.sql) & clean reapply ──
+// ── Suite 3: Privacy-preserving downgrade (rollback-0711.sql) & clean reapply ──
 {
     const preAuth = randomUUID();
     const preEmail = `${preAuth}@example.test`;
@@ -646,16 +646,16 @@ try {
     await c.query(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Keep')`, [preUserId, preHandle]);
     assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [preHandle]), 1);
 
-    // Drift Case 1: modified public.provision_user with UNCHANGED 0707 comment must abort without mutating state, grants, or function.
+    // Drift Case 1: modified public.provision_user with UNCHANGED 0711 comment must abort without mutating state, grants, or function.
     await c.query(`
         CREATE OR REPLACE FUNCTION public.provision_user(p_auth_id TEXT, p_email TEXT)
         RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $drift$
         BEGIN /* drift */ RETURN private.provision_user_with_name(p_auth_id, p_email, NULL); END $drift$;
-        COMMENT ON FUNCTION public.provision_user(TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+        COMMENT ON FUNCTION public.provision_user(TEXT, TEXT) IS 'veyrnox:migration:0711_user_public_handles';
     `);
     let driftFnErr = null;
     try {
-        await c.query(rollback0707Sql);
+        await c.query(rollback0711Sql);
     } catch (e) {
         driftFnErr = e;
         await c.query('ROLLBACK').catch(() => {});
@@ -666,18 +666,18 @@ try {
     assert.equal(stateAfterFnDrift.publication_enabled, true, 'failed rollback must not flip publication_enabled');
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), true, 'failed rollback must not revoke consent grants');
     assert.match(await scalar(`SELECT prosrc AS r FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('public.provision_user(text,text)')`), /\/\* drift \*\//, 'failed rollback must not overwrite modified provision_user');
-    await c.query(migration0707Sql);
+    await c.query(migration0711Sql);
 
-    // Drift Case 2: disabled surface trigger with UNCHANGED 0707 comment must abort without mutating state or grants.
+    // Drift Case 2: disabled surface trigger with UNCHANGED 0711 comment must abort without mutating state or grants.
     await c.query(`ALTER TABLE public.cinema_profiles DISABLE TRIGGER cinema_profiles_enforce_handle_write`);
     assert.equal(
         await scalar(`SELECT obj_description(oid, 'pg_trigger') AS r FROM pg_catalog.pg_trigger WHERE tgrelid = 'public.cinema_profiles'::regclass AND tgname = 'cinema_profiles_enforce_handle_write' AND NOT tgisinternal`),
-        'veyrnox:migration:0707_user_public_handles',
-        'disabled trigger retains 0707 comment'
+        'veyrnox:migration:0711_user_public_handles',
+        'disabled trigger retains 0711 comment'
     );
     let driftTrigErr = null;
     try {
-        await c.query(rollback0707Sql);
+        await c.query(rollback0711Sql);
     } catch (e) {
         driftTrigErr = e;
         await c.query('ROLLBACK').catch(() => {});
@@ -689,10 +689,10 @@ try {
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), true, 'failed rollback on trigger drift must not revoke consent grants');
     await c.query(`ALTER TABLE public.cinema_profiles ENABLE TRIGGER cinema_profiles_enforce_handle_write`);
 
-    // Apply rollback-0707.sql cleanly.
-    await c.query(rollback0707Sql);
+    // Apply rollback-0711.sql cleanly.
+    await c.query(rollback0711Sql);
     assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.provision_user(text,text)'), 'pg_proc') AS r`), null, 'rollback restores 0422 provision_user');
-    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.erase_account(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0707_user_public_handles', 'rollback RETAINS 0707 handle-clearing erase_account');
+    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.erase_account(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0711_user_public_handles', 'rollback RETAINS 0711 handle-clearing erase_account');
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), false, 'rollback revokes consent grant RPC');
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.revoke_handle_public_consent(text,text)', 'EXECUTE') AS r`), false, 'rollback revokes consent revoke RPC');
     assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [preHandle]), 1, 'rollback preserves handle_registry reservations');
@@ -747,22 +747,22 @@ try {
     // Second rollback MUST refuse with ROLLBACK_OWNERSHIP_MISMATCH.
     let secondRbErr = null;
     try {
-        await c.query(rollback0707Sql);
+        await c.query(rollback0711Sql);
     } catch (e) {
         secondRbErr = e;
         await c.query('ROLLBACK').catch(() => {});
     }
-    assert.ok(secondRbErr && /ROLLBACK_OWNERSHIP_MISMATCH/.test(secondRbErr.message), 'second rollback-0707 must abort');
+    assert.ok(secondRbErr && /ROLLBACK_OWNERSHIP_MISMATCH/.test(secondRbErr.message), 'second rollback-0711 must abort');
 
-    // Clean reapply of 0707 succeeds idempotently and restores active mode.
-    await c.query(migration0707Sql);
-    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.provision_user(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0707_user_public_handles');
+    // Clean reapply of 0711 succeeds idempotently and restores active mode.
+    await c.query(migration0711Sql);
+    assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.provision_user(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0711_user_public_handles');
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), true);
     assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.revoke_handle_public_consent(text,text)', 'EXECUTE') AS r`), true);
 
     await c.query(`DELETE FROM public.users WHERE id = $1`, [dgUser.id]);
     await c.query(`DELETE FROM auth.users WHERE id IN ($1, $2)`, [preAuth, dgAuth]);
-    console.log('User public handles (0707): privacy-preserving downgrade (signup, blocked publication, soft-delete retirement), double-rollback refusal, and clean reapply passed');
+    console.log('User public handles (0711): privacy-preserving downgrade (signup, blocked publication, soft-delete retirement), double-rollback refusal, and clean reapply passed');
 }
 
 await c.end();
