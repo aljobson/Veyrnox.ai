@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from './HardPaywallFlag';
 import { pushJobHistory } from '../_lib/jobHistory';
 import { mixedShapes, shapeMismatch, shapeValue } from '../../../lib/videoShape.mjs';
 import { VideoShapeBadge } from './VideoShapeBadge';
@@ -64,7 +65,8 @@ function EditorIcon({ name }) {
  * @param {{ clips: {job_id:string, asset_url:string, name?:string}[], audios: {job_id:string, name?:string}[],
  *           credits5s: number|null, onClose: () => void, onSubmitted: (job:object) => void }} props
  */
-export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose, onSubmitted, smartCut = false }) {
+export function EditSheet({ clips, audios, balance, credits5s: initialCredits5s, onClose, onSubmitted, smartCut = false }) {
+  const guard = usePaidPress();
   const { t, locale } = useI18n();
   const [refreshedCredits, setRefreshedCredits] = useState(undefined);
   const credits5s = refreshedCredits === undefined ? initialCredits5s : refreshedCredits;
@@ -320,7 +322,7 @@ export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose,
         <div id={smartCut ? 'clip-create-controls' : undefined} className="shrink-0 border-t border-vx-border bg-vx-base px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] pt-3 sm:px-6 sm:pb-6">
           <div className="flex items-center justify-between gap-3">
             <span className="font-vx-mono text-xs text-vx-fg-muted vx-num">{t('app.editor.sheet.output', { seconds: locale === 'en' ? output.toFixed(1) : output.toLocaleString(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
-            <button onClick={() => smartCut ? setConfirmCreate(true) : submit()} disabled={blocked}
+            <button onClick={smartCut ? () => setConfirmCreate(true) : guard({ kind: 'editing', balance, price: cost }, submit)} disabled={blocked}
               className="vx-press min-h-11 rounded-full px-5 py-2.5 font-bold bg-vx-accent text-vx-accent-ink disabled:opacity-40">
               {busy ? t("app.editor.sheet.starting") : cost == null ? t("app.editor.sheet.create") : smartCut ? t('app.smartCut.price.review', { cost: number(cost) }) : t('app.editor.sheet.createCost', { cost: number(cost) })}
             </button>
@@ -359,10 +361,10 @@ export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose,
       body={t('app.smartCut.price.body')}
       confirmLabel={t('app.smartCut.price.confirm', { cost: number(cost) })}
       onCancel={() => setConfirmCreate(false)}
-      onConfirm={() => {
+      onConfirm={guard({ kind: 'editing', balance, price: cost }, () => {
         setConfirmCreate(false);
         submit();
-      }}
+      })}
     />}
   </>);
 }

@@ -15,7 +15,7 @@ export function MusicCreateResults({ mode, custom, customReady, generations, ref
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-vx-border pb-4"><div><p className="text-sm font-semibold text-vx-accent">{mode === 'simple' ? 'Your track' : 'Revision-safe writing'}</p><h2 id="results-title" className="mt-1 font-vx text-xl font-black">{mode === 'simple' ? 'Current creation' : 'Lyrics workspace'}</h2></div><span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 text-xs font-semibold text-vx-fg-muted">Private</span></div>
           {mode === 'custom' && !generations.length ? (
             <div className="rounded-2xl border border-vx-border p-8 sm:p-12">
-              <p className="font-vx text-2xl font-black">{customReady ? 'Your draft can become a private track.' : 'Draft first. Generate only when verified.'}</p>
+              <p className="font-vx text-2xl font-black">{customReady ? 'Your draft can become a private track.' : 'Draft first. Create only when verified.'}</p>
               <p className="mt-3 max-w-xl text-vx-fg-muted">{customReady ? 'The selected paid model uses your saved style and, unless the track is instrumental, your lyrics. Lyrics need your ownership declaration. Nothing is spent until you review the price and confirm.' : 'This workspace keeps original lyrics, style direction and title with optimistic revisions. Choose a Custom-ready catalog model before any quote or spend.'}</p>
               <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-2xl bg-vx-panel p-4"><dt className="text-vx-fg-muted">Current revision</dt><dd className="mt-1 font-vx-mono font-bold">{custom.draft.revision}</dd></div>

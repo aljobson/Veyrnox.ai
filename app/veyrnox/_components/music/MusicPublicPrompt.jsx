@@ -2,24 +2,25 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
-import { getSession } from '../../../lib/authClient';
+import { cancelSongHandoff, stageSong } from '../../../lib/songHandoff.mjs';
+import { getSession, getStoredUserId } from '../../../lib/authClient';
 import { nextMusicPrompt } from './musicWriting';
 import { withBrandName } from '../BrandName';
 
-export const MUSIC_PUBLIC_DRAFT_KEY = 'veyrnox.music.public-draft.v1';
 
 export function MusicPublicPrompt({ available = false }) {
   const { t } = useI18n();
   const router = useRouter();
   const [direction, setDirection] = useState('');
   const prompt = direction.trim();
+  useEffect(() => cancelSongHandoff, []);
 
   function continueToStudio(event) {
     event.preventDefault();
     if (!prompt) return;
-    sessionStorage.setItem(MUSIC_PUBLIC_DRAFT_KEY, JSON.stringify({ prompt, saved_at: Date.now() }));
+    stageSong(prompt, getStoredUserId());
     const returnTo = '/app/music/create?from=public';
     if (getSession()?.access_token) {
       router.push(returnTo);

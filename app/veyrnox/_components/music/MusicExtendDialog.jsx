@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from '../HardPaywallFlag';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
@@ -17,6 +18,7 @@ function friendlyError(reason) {
 }
 
 export function MusicExtendDialog({ song, onClose, onSaved }) {
+  const guard = usePaidPress();
   const closeRef = useRef(null);
   const attemptRef = useRef(null);
   const [prompt, setPrompt] = useState('Continue the instrumental naturally while preserving its tempo, key, and production character');
@@ -106,7 +108,7 @@ export function MusicExtendDialog({ song, onClose, onSaved }) {
               <div className="rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-4">
                 <p className="font-bold text-vx-fg">Two 30-second continuations · {quote.total_credits} Credits total</p>
                 <p className="mt-1 text-sm text-vx-fg-muted">{quote.credits_per_candidate} each · balance {quote.balance} → {quote.balance_after} · measured source {Number(quote.source_duration_seconds).toFixed(1)}s</p>
-                <button type="button" onClick={confirm} disabled={busy || !quote.affordable} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and extend · ${quote.total_credits} Credits`}</button>
+                <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and extend · ${quote.total_credits} Credits`}</button>
               </div>
             )}
           </form>

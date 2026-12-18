@@ -134,8 +134,9 @@ test('catalog quote state is tri-state and stale prices cannot submit', () => {
   const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));
   assert.match(page, /const catalogStatus = catalogLoading \? 'loading' : catalogLive \? 'live' : 'unavailable';/);
   assert.match(submit, /catalogStatus !== 'live'/);
-  assert.match(page, /disabled=\{videoBlocked \|\| draftRecovery.restoring \|\| draftRecovery.blocked \|\| sending \|\| attachConverting \|\| sourcesConverting \|\| \(\(!hasJobs \|\| editedAfterResult\) && \(catalogStatus !== 'live' \|\|/);
-  assert.match(page, /Live prices are unavailable[\s\S]*generation is paused/);
+  assert.match(page, /disabled=\{videoBlocked \|\| draftRecovery.restoring \|\| draftRecovery.blocked \|\| sending \|\| attachConverting \|\| sourcesConverting \|\| \(!offerNew && \(balance == null \|\| !Number\.isFinite\(payable\)\)\) \|\| \(\(!hasJobs \|\| editedAfterResult\) && \(catalogStatus !== 'live' \|\|/);
+  assert.match(page, /The price did not load/);
+  assert.match(page, /onClick=\{reloadCatalog\}/);
 });
 
 test('Create does not repeat the Terms under the Create button and keeps the refund line', () => {

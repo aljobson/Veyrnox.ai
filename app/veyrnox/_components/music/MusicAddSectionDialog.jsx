@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from '../HardPaywallFlag';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
@@ -17,6 +18,7 @@ function friendlyError(reason) {
 }
 
 export function MusicAddSectionDialog({ song, onClose, onSaved }) {
+  const guard = usePaidPress();
   const closeRef = useRef(null);
   const attemptRef = useRef(null);
   const [position, setPosition] = useState('end');
@@ -107,7 +109,7 @@ export function MusicAddSectionDialog({ song, onClose, onSaved }) {
             <label className="block text-sm font-bold">Section lyrics <span className="font-normal text-vx-fg-muted">(optional)</span><textarea aria-label="Section lyrics" value={lyrics} onChange={(event) => invalidate(setLyrics, event.target.value)} maxLength={3000} rows={5} placeholder="Leave empty for an instrumental section. You may use [Verse], [Chorus], or [Bridge]." className="mt-2 w-full rounded-2xl border border-vx-border bg-vx-base p-3 font-normal" /></label>
             <label className="flex items-start gap-3 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm"><input type="checkbox" checked={rights} onChange={(event) => invalidate(setRights, event.target.checked)} className="mt-1 size-4" /><span><strong className="block text-vx-fg">I own or have permission to extend this recording and use these lyrics.</strong><span className="mt-1 block leading-5 text-vx-fg-muted">The attestation, exact source, position, duration, style, and lyrics are frozen with the quote.</span></span></label>
             {!quote ? <button type="submit" disabled={busy || !styles.trim() || !rights} className="min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Measuring source and quoting…' : 'Review exact Add Section quote'}</button> : (
-              <div className="rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-4"><p className="font-bold text-vx-fg">Two {quote.duration_seconds}-second {quote.position} sections · {quote.total_credits} Credits total</p><p className="mt-1 text-sm text-vx-fg-muted">{quote.instrumental ? 'Instrumental' : 'Structured lyrics'} · measured source {Number(quote.source_duration_seconds).toFixed(1)}s · balance {quote.balance} → {quote.balance_after}</p><button type="button" onClick={confirm} disabled={busy || !quote.affordable} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and add section · ${quote.total_credits} Credits`}</button></div>
+              <div className="rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-4"><p className="font-bold text-vx-fg">Two {quote.duration_seconds}-second {quote.position} sections · {quote.total_credits} Credits total</p><p className="mt-1 text-sm text-vx-fg-muted">{quote.instrumental ? 'Instrumental' : 'Structured lyrics'} · measured source {Number(quote.source_duration_seconds).toFixed(1)}s · balance {quote.balance} → {quote.balance_after}</p><button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and add section · ${quote.total_credits} Credits`}</button></div>
             )}
           </form>
         ) : (

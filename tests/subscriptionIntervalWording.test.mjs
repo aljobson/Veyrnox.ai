@@ -22,7 +22,7 @@ const YEARLY = PLANS.filter((p) => p.billing_interval === 'year');
 const OWNED = (id, status) => { const { id: plan_id, ...plan } = PLANS.find((p) => p.id === id); return { ...plan, id: 'row', plan_id, status, checkout_wait_seconds: status === 'pending' ? 60 : null }; };
 // Billing's own fourteen states, then the Monthly/Yearly choice inside Plans.
 const billing = (locale, messages, sub, cadence = 'month') => visibleText(renderScenario({ area: 'billing', name: 'Billing', props: { account: 'test-user' },
-  states: [CATALOG, sub, false, true, '', false, false, '', '', '', false, null, null, false, false, cadence] }, locale, messages));
+  states: [CATALOG, sub, false, true, '', false, false, '', '', '', false, null, null, false, false, null, null, cadence] }, locale, messages));
 const pricing = (locale, ...cadence) => {
   const f = fixture(locale, '/pricing', { states: { [FILE]: [{ phase: 'open', catalog: { plans: PLANS }, packs: PACKS }, ...cadence] } });
   return visibleText(f.render(React.createElement(f.load(FILE).CreditSubscriptionOffer))).replaceAll('&amp;', '&');

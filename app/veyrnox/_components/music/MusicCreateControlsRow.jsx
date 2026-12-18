@@ -1,4 +1,5 @@
 import { useI18n } from '../../../../components/I18nProvider';
+import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { ControlChip } from '../create/ControlChip';
 import { ControlPopover } from '../create/ControlPopover';
 export function MusicCreateControlsRow({ instrumental, locked, onInstrumental, duration, durationText, durationDisabled, models, modelText, style }) {
@@ -12,8 +13,10 @@ export function MusicCreateControlsRow({ instrumental, locked, onInstrumental, d
 }
 
 export function MusicModelChoices({ models, selected, onSelect, custom = false }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return <div role="group" aria-label={t('app.music.suno.model')} className="space-y-2">{models.map(item => <button key={item.id} type="button" aria-pressed={selected === item.id} disabled={item.available === false || (custom && !item.generation_modes?.includes('custom'))} onClick={() => onSelect(item.id)} className="block min-h-11 w-full rounded-xl border border-vx-border px-3 text-start aria-pressed:border-vx-accent disabled:opacity-40">
-    {item.name}{item.available === false ? <span className="block text-xs">{t('app.music.suno.hint.plan_required')}</span> : null}
+    {item.name}
+    {Number.isFinite(item.total_credits) && <> · {t(pluralKey(t, locale, 'app.music.suno.credits', item.total_credits), { count: item.total_credits.toLocaleString(locale) })}</>}
+    {item.available === false ? <span className="block text-xs">{t('app.music.suno.hint.plan_required')}</span> : null}
   </button>)}</div>;
 }

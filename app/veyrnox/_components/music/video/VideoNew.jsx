@@ -9,7 +9,7 @@ import { CHARACTER_MAX, LOOK_MAX, PROMPT_MAX, SHOT_MAX, buildStoryboard, partBou
 import { migrateLegacyForm, overflowingShots, styleDirection, videoRequest } from '../../../_lib/music/video/promptRules.mjs';
 import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS } from '../../../_lib/music/video/model.mjs';
 import englishMusicVideo from '../../../../../lib/i18n/messages/app/en/music-video.mjs';
-import { DRAFT_FORMAT, clearVideoDraft, pressedWith, readVideoDraft, saveVideoDraft, saveVideoWords } from './VideoDraft';
+import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, saveVideoDraft, saveVideoWords } from './VideoDraft';
 import { VideoBody } from './VideoDetail';
 import { VideoPending } from './VideoPending';
 import { CARD, SECONDARY, VideoSignIn, VideoTextField, useVideoText } from './VideoParts';
@@ -279,6 +279,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   const askQuote = async () => {
     if (press.held || !complete || quoteInFlight.current === body) return;
     quoteInFlight.current = body;
+    autoQuoted.current.clear();
     autoQuoted.current.add(body);
     const balanceToken = captureBalance();
     const mine = (asked.current += 1);
@@ -308,6 +309,8 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   }, [body, complete, press.held, press.busy]);
   useEffect(() => () => { asked.current += 1; }, []);
 
+  const keepIdea = () => matchesVideoDraft(account, { song, part, lookId: form.lookId, templateId: form.templateId,
+    look, mvMode, character, lyricGuide, board, ...form.beat });
   const boughtAs = body ? press.bought(pressedWith(account, { song, part, lookId: form.lookId, templateId: form.templateId, look, mvMode, character, lyricGuide, board, ...form.beat })) : null;
 
   return (
@@ -353,7 +356,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
         </div>
         {song ? null : <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.part.needsSong')}</p>}
       </section>
-      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{part.resolution === '1080p' ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}</p><VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
+      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{part.resolution === '1080p' ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
         : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
     </CreatePageLayout>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from './HardPaywallFlag';
 import { useMemo, useState } from 'react';
 import {
   DUBBING_BATCH_EXAMPLE,
@@ -33,6 +34,7 @@ export function DubbingLocalePlanner({
   disabled = false,
   mode = 'dubbing',
 }) {
+  const guard = usePaidPress();
   const [plan, setPlan] = useState(blankPlan);
   const normalized = useMemo(() => normalizeDubbingBatch(plan), [plan]);
   const quote = useMemo(() => dubbingBatchQuote(plan, unitCredits), [plan, unitCredits]);
@@ -65,7 +67,7 @@ export function DubbingLocalePlanner({
   }
 
   const insufficientCredits = quote && Number.isFinite(balance) && quote.totalCredits > balance;
-  const generateDisabled = disabled || !normalized || !onGenerateBatch || Boolean(generationBlockedReason) || insufficientCredits;
+  const generateDisabled = disabled || !normalized || !onGenerateBatch || Boolean(generationBlockedReason);
   const productPresenter = mode === 'product-presenter';
   const outputNoun = productPresenter ? 'presenter videos' : 'dubbed videos';
   const stageDescription = productPresenter ? 'speech and presenter-animation' : 'speech and lip-sync';
@@ -129,10 +131,10 @@ export function DubbingLocalePlanner({
           <button
             type="button"
             disabled={generateDisabled}
-            onClick={() => onGenerateBatch?.(normalized)}
+            onClick={guard({ kind: 'video', balance, price: quote?.totalCredits }, () => onGenerateBatch?.(normalized))}
             className="min-h-12 w-full rounded-full bg-vx-accent px-5 text-sm font-black text-vx-accent-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {quote ? `Generate ${quote.locales} ${outputNoun} · ${quote.totalCredits} credits` : 'Complete the batch plan'}
+            {quote ? `Create ${quote.locales} ${outputNoun} · ${quote.totalCredits} credits` : 'Complete the batch plan'}
           </button>
           <p aria-live="polite" className={`mt-2 text-center text-[11px] leading-4 ${insufficientCredits ? 'text-vx-danger' : 'text-vx-fg-muted'}`}>
             {insufficientCredits

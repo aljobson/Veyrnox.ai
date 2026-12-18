@@ -438,7 +438,7 @@ test('a refresh reads every older video that is still live, and keeps the rows i
 test('nothing asks for a price or speaks of charges while a press is unresolved; the end and a lone shot are told rightly', () => {
   const read = (name) => readFileSync(new URL(`../app/veyrnox/_components/music/video/${name}`, import.meta.url), 'utf8');
   const receipt = read('VideoReceipt.jsx');
-  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 4); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 4);
+  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 5); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 5);
   assert.match(receipt, /const noQuote = quoting \|\| held \|\| press\.busy/);
   assert.match(receipt, /held && quoteError && !saysNothingOfPress\(quoteError\) \? null/);
   for (const file of ['VideoNew.jsx', 'VideoRedo.jsx']) { assert.match(read(file), /if \(press\.held(?: \|\| [^)]*)?\) return;/); assert.match(read(file), /=== body && !press\.held \?/); }

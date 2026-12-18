@@ -1,3 +1,4 @@
+import { takeSong } from '../app/lib/songHandoff.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -85,7 +86,7 @@ function* elements(node) {
 
 function studioHarness(challengeSeed) {
   let cursor = 0, dirty = false, effects = [];
-  const slots = [], timers = [], store = new Map([['veyrnox.music.public-draft.v1', JSON.stringify({ prompt: 'stored public prompt' })]]);
+  const slots = [], timers = [], store = new Map([['veyrnox.music.public-draft.v1', JSON.stringify({ prompt: 'stored public prompt', userId: 'A', saved_at: Date.now() })]]);
   const memo = (make, deps) => {
     const index = cursor++, old = slots[index];
     if (!old || deps.some((value, at) => !Object.is(value, old.deps[at]))) slots[index] = { deps, value: make() };
@@ -111,7 +112,7 @@ function studioHarness(challengeSeed) {
   const custom = { loaded: true, status: 'saved', conflict: null, draft: { model_id: 'ace', title: '', lyrics: '', styles: '', revision: 0 } };
   const compiled = load('app/veyrnox/_components/music/MusicServerStudio.jsx', {
     react: hooks,
-    '../../../lib/authClient': { getStoredUserId: () => null, onSessionChange: () => () => {} },
+    '../../../lib/authClient': { getStoredUserId: () => 'A', onSessionChange: () => () => {} },
     './MusicCreateSession': { MusicCreateSession: { Provider: 'test-provider' } },
     './MusicSimpleFields': { MusicSimpleFields: 'test-simple-fields' },
     './useMusicServerState': { useMusicServerState: () => server },
@@ -127,7 +128,7 @@ function studioHarness(challengeSeed) {
     },
     '../../../../lib/licensedTrackTemplates.js': templates,
     '../../../../lib/musicDiscover.js': { buildMusicSamplePrompt: () => '', MUSIC_SAMPLE_DIRECTION_MAX: 200 },
-    './MusicPublicPrompt': { MUSIC_PUBLIC_DRAFT_KEY: 'veyrnox.music.public-draft.v1' },
+    '../../../lib/songHandoff.mjs': { takeSong },
     './musicLyricHandoff': { readMusicLyricHandoff: () => null },
     '../../../../components/I18nProvider': { useI18n: () => ({ t: key => `translated:${key}`, locale: 'en' }) },
     '../../../../lib/i18n/translate.mjs': { pluralKey: () => 'credits', tOr: (_t, _key, fallback) => fallback },

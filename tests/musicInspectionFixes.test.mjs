@@ -87,6 +87,7 @@ function action(session = {}, props = {}) {
   const { MusicCreateAction } = loadMusic(`${base}music/MusicCreateAction.jsx`, {
     '../../../../components/I18nProvider': i18n,
     './MusicCreateSession': { useMusicCreateSession: () => ({ entitlements: { available: true }, signedIn: true, ...session }) },
+    '../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     './useMusicAutoQuote': { useMusicAutoQuote: () => ({}) },
     './musicCreateCopy': { sunoError: () => 'draft save failed' },
     '../../../../lib/i18n/translate.mjs': { pluralKey: () => 'credits' },

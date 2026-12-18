@@ -19,7 +19,6 @@ import { useSharedNav } from './FirstRunFlag';
 import { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES } from '../_lib/tokens';
 import { AnnouncementBar } from './AnnouncementBar';
 import { ModelsMenu } from './ModelsMenu';
-import { PaywallPrompt } from './PaywallPrompt';
 import { LanguageMenu } from './LanguageMenu';
 import { HelpLauncher } from './HelpLauncher';
 import { useI18n } from '../../../components/I18nProvider';
@@ -370,7 +369,6 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
       expandLabel={t('app.nav.side.expand')}
     />
     <header data-print="hide" className="sticky top-0 z-40 flex h-16 items-center justify-between gap-1.5 border-b border-vx-border bg-vx-base/88 px-2 backdrop-blur-sm min-[430px]:gap-2 min-[430px]:px-3 sm:px-8">
-      {summary && <PaywallPrompt credits={summary.credits} createdAt={summary.created_at} />}
       <Link
         href="/app"
         aria-label={t("app.nav.explore")}

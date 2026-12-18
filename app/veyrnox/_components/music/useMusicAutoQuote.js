@@ -51,5 +51,5 @@ export function useMusicAutoQuote({ request, ready, custom, review, context }) {
       return next;
     } finally { pressing.current = false; }
   }
-  return { press, expired, alreadyUsed, notice: notice && notice.quoteId === quote?.quote_id ? notice.text : '' };
+  return { press, attempted: attemptedKey === requestKey, expired, alreadyUsed, notice: notice && notice.quoteId === quote?.quote_id ? notice.text : '' };
 }

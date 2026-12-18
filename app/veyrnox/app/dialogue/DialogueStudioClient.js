@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from '../../_components/HardPaywallFlag';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppNav } from '../../_components/NavBar';
@@ -90,6 +91,7 @@ function TurnCard({ turn, index, total, voice, side, onChange, onMove, onRemove,
 }
 
 export default function DialogueStudio() {
+  const guard = usePaidPress();
   const { models, live, loading: catalogLoading } = useCatalog();
   const [modeId, setModeId] = useState('audio-script');
   const [turns, setTurns] = useState(initialTurns);
@@ -309,7 +311,7 @@ export default function DialogueStudio() {
   }
 
   const photoMissing = modeId === 'photo-dialogue' && (!portrait || !consent || !scene.trim());
-  const blocked = busy || catalogLoading || !validation.ok || !model || photoMissing || balance == null || model.credits > balance;
+  const blocked = busy || catalogLoading || !validation.ok || !model || photoMissing || balance == null;
   const errorCopy = error ? ERROR_COPY[error.code] || 'The dialogue did not start. Check Library before trying again.' : '';
 
   return (
@@ -504,7 +506,7 @@ export default function DialogueStudio() {
               <div className="flex items-baseline justify-between"><p className="text-xs font-semibold text-vx-fg-muted">Approve total</p><p className="font-vx-mono text-[11px] text-vx-fg-muted">balance {balance ?? '—'} cr</p></div>
               <p className="mt-2 font-vx-mono text-[38px] font-black text-vx-money">{model ? `−${model.credits} cr` : 'Unavailable'}</p>
               <p className="mt-2 text-xs leading-5 text-vx-fg-muted">One {modeId === 'photo-dialogue' ? 'short 480p video' : 'audio'} job. A failed job follows the existing refund path; nothing is spent while editing.</p>
-              <Button className="mt-5 w-full justify-between" cost={model?.credits} disabled={blocked} onClick={submit}>{!model ? 'Model unavailable' : sending ? 'Submitting…' : generating ? 'Creating dialogue…' : modeId === 'photo-dialogue' ? 'Create video dialogue' : 'Create dialogue audio'}</Button>
+              <Button className="mt-5 w-full justify-between" cost={model?.credits} disabled={blocked} onClick={guard({ kind: 'video', balance, price: model?.credits }, submit)}>{!model ? 'Model unavailable' : sending ? 'Submitting…' : generating ? 'Creating dialogue…' : modeId === 'photo-dialogue' ? 'Create video dialogue' : 'Create dialogue audio'}</Button>
               {!catalogLoading && !model && <p className="mt-3 text-xs text-vx-fg-muted">This mode is not listed in the live catalog and cannot be submitted.</p>}
               {!validation.ok && <p className="mt-3 text-xs text-vx-fg-muted">Complete at least two valid speakers and turns.</p>}
               {modeId === 'photo-dialogue' && !portrait && <p className="mt-3 text-xs text-vx-fg-muted">Add one permitted two-person portrait.</p>}

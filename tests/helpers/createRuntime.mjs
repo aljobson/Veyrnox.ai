@@ -32,6 +32,7 @@ export function loadCreateFlow(external, transform = (file, text) => text) {
     cache.set(file, module.exports);
     new Function('require', 'module', 'exports', sources.get(key))(id => {
       if (id === 'react/jsx-runtime') return { ...jsx, jsx: element, jsxs: element };
+      if (id.endsWith('/HardPaywallFlag')) return { usePaidPress: () => (_, send) => send };
       if (id.endsWith('/_components/PromptCount')) return promptCount;
       const local = id.startsWith('.') ? resolve(dirname(file), id.endsWith('.js') ? id : id + '.js') : '';
       if (local.startsWith(flow + '/') || local.startsWith(shared + '/')) return load(local);

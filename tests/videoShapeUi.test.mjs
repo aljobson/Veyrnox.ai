@@ -152,6 +152,7 @@ test('applying a plan can change the shape anchor; planning blocks but Undo rest
         ...common, react: planner.react, '../_lib/smartCutAnalysis': {}, '../_lib/smartCutFillers': {},
     });
     const { EditSheet } = load('app/veyrnox/_components/EditSheet.js', {
+        './HardPaywallFlag': { usePaidPress: () => (_, send) => send },
         ...common, react: sheet.react, '../../../lib/videoShape.mjs': shapes,
         '../_lib/jobHistory': { pushJobHistory() {} },
         '../../../lib/i18n/translate.mjs': { pluralKey: (_t, _locale, key) => key },
@@ -271,6 +272,7 @@ test('no paid Smart Cut step is open while the clips\' sound is still being read
             './SmartCutFeedback': { SmartCutFeedback: 'feedback' } };
         const { SmartCutPlanner } = load('app/veyrnox/_components/SmartCutPlanner.js', { ...common, react: planner.react, '../_lib/smartCutAnalysis': {}, '../_lib/smartCutFillers': {} });
         const { EditSheet } = load('app/veyrnox/_components/EditSheet.js', {
+        './HardPaywallFlag': { usePaidPress: () => (_, send) => send },
             ...common, react: sheet.react, '../../../lib/videoShape.mjs': shapes,
             '../_lib/jobHistory': { pushJobHistory() {} },
             '../../../lib/i18n/translate.mjs': { pluralKey: (_t, _locale, key) => key },

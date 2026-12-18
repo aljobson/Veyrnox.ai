@@ -12,6 +12,7 @@ async function fixtureFor(page, options = {}) {
     }
     if (url.pathname === '/api/popular-templates') return json({ templates: [] });
     if (url.pathname === '/api/credit-subscription-plans') return json({ error: 'subscriptions_not_open' }, 403);
+    if (url.pathname === '/api/v1/social/plan') return json({ plans: [], entitlement: { tier: 'free', subscription: null } });
     if (url.pathname === '/api/v1/subscriptions/plans') return json({ error: 'subscriptions_not_open' }, 403);
     if (url.pathname === '/api/v1/subscriptions') return json({ subscription: null });
     if (url.pathname === '/api/credit-packs' || url.pathname === '/api/v1/credit-packs') return json({ packs: [

@@ -68,7 +68,7 @@ test('the linked template summary targets the existing Create controls instead o
   assert.match(create, /settings=\{\{[\s\S]*prompt,[\s\S]*model: model\?\.name,[\s\S]*aspect:[\s\S]*duration:[\s\S]*sourceRequired:/);
   assert.match(create, /onEdit=\{focusCreateControl\}/);
   assert.doesNotMatch(create.slice(create.indexOf('<TemplateHandoffCard'), create.indexOf('onEdit={focusCreateControl}')), /cost:/);
-  assert.match(create, /price=\{[^\n]*generationCostLabel\(cost\)/);
+  assert.match(create, /price=\{[^\n]*creditLabel\(payable\)/);
   assert.match(create, /const CREATE_CONTROL_TARGETS = Object\.freeze\(\{/);
   for (const target of ['prompt', 'models', 'duration', 'aspect', 'upload', 'cost']) {
     assert.match(create, new RegExp(`${target}: '\\\[data-assistant-target="create\\.${target}"\\\]'`));

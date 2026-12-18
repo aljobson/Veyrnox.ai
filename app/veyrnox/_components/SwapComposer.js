@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress, useOfferBalance } from './HardPaywallFlag';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { useSwapDraft } from '../_lib/useSwapDraft.js';
@@ -12,6 +13,8 @@ import { useResolvedSwap } from './TemplateSwapBoundary.js';
 // KLING-V4-DEFAULT-01: the model cannot change until this job's result is known (do not reuse unsettled: it includes refund_pending).
 const CHOICE_LOCK = new Set(['processing', 'uploading', 'submitting', 'unknown', 'unresolved', 'queued', 'running']);
 export function SwapComposer({ offer }) {
+  const guard = usePaidPress();
+  const balance = useOfferBalance(true);
   const { t } = useI18n();
   const { attempts, accountId } = useSwapDraft(offer.id);
   const a = attempts.at(-1), online = useOnlineStatus(), field = useId();
@@ -86,11 +89,11 @@ export function SwapComposer({ offer }) {
     {choice && choiceLocked && <p id={`${field}-choice-locked`} role="status" className="text-sm text-vx-fg-muted">{t('presets.swap.modelLocked')}</p>}
     <p className="text-vx-money">{t('presets.swap.price', { credits: offer.credits })}</p>
     <button className={`${swapControl} min-h-13 border-vx-accent bg-vx-accent text-vx-accent-ink`} disabled={!accountId || !offer.name || !ready || busy || !online}
-      onClick={() => {
+      onClick={guard({ kind: 'video', balance, price: offer.credits }, () => {
         if (sending) return;
         tap.current = a?.body ? { key: null, previous: a.key } : { key: a?.key ?? null, previous: null };
         void Promise.resolve(swapActions.submit(offer.id, offer)).catch(() => { tap.current = null; });
-      }}>{t('presets.swap.generate')}</button>
+      })}>{t('presets.swap.generate')} · {offer.credits}</button>
     {sending && <p ref={feedback} role="status" data-swap-feedback>{t('presets.swap.sending')}{slow ? ` ${t('presets.swap.slow')}` : ''}</p>}
     {uploadError && <p ref={feedback} role="alert" className="text-sm text-vx-danger" data-swap-feedback>{t(swapErrorKey(a.errorCode))}</p>}
   </section>;
