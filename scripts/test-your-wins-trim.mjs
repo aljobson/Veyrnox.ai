@@ -1178,4 +1178,238 @@ assert.deepEqual(await snapshotFn('private.save_project_document(uuid,integer,js
 assert.deepEqual(await snapshotFn('public.read_your_wins_detail(text)'), clean0704Pub);
 console.log('Your wins trim (0706 B2b): hard-guard drift refusals, rollback-0706 equivalence, post-rollback cleanup, and reapply passed');
 
+// 12. Pass 4 two-session concurrency proof: serialize receipt writes with held-source deletion,
+//     actor tombstoning (0347 auth_id replacement), and concurrent hold release, including undo by
+//     a collaborator other than the source owner.
+{
+    const sA = new pg.Client({ connectionString: url });
+    const sB = new pg.Client({ connectionString: url });
+    await sA.connect();
+    await sB.connect();
+
+    const pidA = (await sA.query('SELECT pg_backend_pid() AS p')).rows[0].p;
+    const pidB = (await sB.query('SELECT pg_backend_pid() AS p')).rows[0].p;
+
+    const waitForLock = async (targetPid, label) => {
+        for (let i = 0; i < 200; i += 1) {
+            const row = (await c.query(
+                `SELECT wait_event_type, wait_event, state FROM pg_stat_activity WHERE pid = $1`,
+                [targetPid]
+            )).rows[0];
+            if (row && row.wait_event_type === 'Lock') return row;
+            await new Promise((r) => setTimeout(r, 10));
+        }
+        throw new Error(`Timed out waiting for pid ${targetPid} to block on Lock (${label})`);
+    };
+
+    const placeHoldCommitted = async (userId, jobId, reason) => {
+        const actId = await scalar(
+            `INSERT INTO public.account_actions(user_id, action, actor, reason, job_id) VALUES($1, 'csam_escalation', 'admin@example.invalid', $2, $3) RETURNING id AS r`,
+            [userId, reason, jobId]
+        );
+        return scalar(
+            `INSERT INTO public.evidence_holds(action_id, job_id, r2_key, mime_type, size_bytes) VALUES($1, $2, $3, 'video/mp4', 4096) RETURNING id AS r`,
+            [actId, jobId, `held/${jobId}-${reason}.mp4`]
+        );
+    };
+
+    const releaseHoldOnClient = async (client, userId, jobId, holdId) => {
+        const relActId = (await client.query(
+            `INSERT INTO public.account_actions(user_id, action, actor, reason, job_id) VALUES($1, 'evidence_released', 'admin@example.invalid', 'conc release', $2) RETURNING id AS r`,
+            [userId, jobId]
+        )).rows[0].r;
+        await client.query(`UPDATE public.evidence_holds SET released_at = now(), release_action_id = $1 WHERE id = $2`, [relActId, holdId]);
+    };
+
+    const setupCommittedScenario = async (tag) => {
+        const owner = await createUser();
+        const collab = await createUser();
+        const { projId } = await createProjectWithBase(owner);
+        await q(`INSERT INTO public.organisation_members(organisation_id, user_id, role) VALUES($1, $2::uuid, 'EDITOR')`, [owner.orgId, collab.auth]);
+        const analysis = await createCompletedAnalysis(owner, 10);
+        const docCommit = makeDoc(projId, 10, 9.5);
+        await q(
+            `SELECT private.commit_smart_cut_document($1,$2,1,$3::jsonb,$4,$5,$6,'occ-conc','smart_cut_v1','natural',$7,1000,'[{"start_tick":100,"end_tick":600}]'::jsonb,500)`,
+            [owner.auth, projId, JSON.stringify(docCommit), `req-conc-c-${tag}`, randomUUID(), analysis.analysisId, sha256(`cc-${tag}`)]
+        );
+        return { owner, collab, projId, analysis };
+    };
+
+    try {
+        await q(`UPDATE private.wins_trim_config SET capture_enabled = true, display_enabled = true, coverage_since = now() - interval '1 hour', coverage_interrupted_at = NULL WHERE singleton`);
+
+        // 12a. Ordering 1: Held source deletion starts FIRST (Session B), then collaborator undo (Session A) runs concurrently.
+        //      Session A blocks on assets FOR SHARE, wakes up after Session B commits, fails with SOURCE_UNAVAILABLE,
+        //      and rolls back with zero receipt and unchanged project history.
+        {
+            const { owner, collab, projId, analysis } = await setupCommittedScenario('ord1');
+            const docUndo = makeDoc(projId, 10, 9.7);
+
+            await sB.query('BEGIN');
+            const actIdB = (await sB.query(
+                `INSERT INTO public.account_actions(user_id, action, actor, reason, job_id) VALUES($1, 'csam_escalation', 'admin@example.invalid', 'conc-ord1', $2) RETURNING id AS r`,
+                [owner.id, analysis.srcJobId]
+            )).rows[0].r;
+            const holdIdB = (await sB.query(
+                `INSERT INTO public.evidence_holds(action_id, job_id, r2_key, mime_type, size_bytes) VALUES($1, $2, $3, 'video/mp4', 4096) RETURNING id AS r`,
+                [actIdB, analysis.srcJobId, `held/${analysis.srcJobId}-ord1.mp4`]
+            )).rows[0].r;
+            await sB.query(`DELETE FROM public.assets WHERE id = $1`, [analysis.assetId]);
+
+            await sA.query('BEGIN');
+            const undoPromise = sA.query(
+                `SELECT private.reconcile_smart_cut_survivors($1,$2,2,$3::jsonb,'req-conc-ord1-u','occ-conc',$4,1000,'[{"start_tick":200,"end_tick":400}]'::jsonb,'[]'::jsonb)`,
+                [collab.auth, projId, JSON.stringify(docUndo), sha256('conc-ord1-u')]
+            );
+            await waitForLock(pidA, 'ordering1-undo-waits-on-asset-delete');
+
+            await sB.query('COMMIT');
+
+            let undoFailedCode = '';
+            try {
+                await undoPromise;
+            } catch (e) {
+                undoFailedCode = e.message;
+            }
+            await sA.query('ROLLBACK');
+            assert.match(undoFailedCode, /SOURCE_UNAVAILABLE|SOURCE_ON_HOLD|RESTORE_UNMATCHED/, 'ordering 1: concurrent collaborator undo must abort after held source deletion commits');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_reconciliations WHERE edit_scope_id = $1`, [projId]), 0, 'ordering 1: zero identifying receipt written');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 2, 'ordering 1: losing edit rolled back with unchanged project history');
+
+            await releaseHoldOnClient(c, owner.id, analysis.srcJobId, holdIdB);
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1`, [projId]), 0, 'ordering 1: final release purges deferred application');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_reconciliations WHERE edit_scope_id = $1`, [projId]), 0, 'ordering 1: zero surviving identifying receipt after final release');
+        }
+
+        // 12b. Ordering 2: Collaborator undo starts FIRST (Session A, holding FOR SHARE on asset), then held source
+        //      deletion (Session B) runs concurrently. Session B blocks on asset DELETE until Session A commits,
+        //      then marks Session A's newly committed receipt deferred_purge_at IS NOT NULL + source_asset_id = NULL;
+        //      final release deletes the receipt, preserves immutable history, and preserves ordinary-save conflict!
+        {
+            const { owner, collab, projId, analysis } = await setupCommittedScenario('ord2');
+            const docUndo = makeDoc(projId, 10, 9.7);
+            const recKey = 'req-conc-ord2-u';
+
+            await sA.query('BEGIN');
+            await sA.query(
+                `SELECT private.reconcile_smart_cut_survivors($1,$2,2,$3::jsonb,$4,'occ-conc',$5,1000,'[{"start_tick":200,"end_tick":400}]'::jsonb,'[]'::jsonb)`,
+                [collab.auth, projId, JSON.stringify(docUndo), recKey, sha256('conc-ord2-u')]
+            );
+
+            await sB.query('BEGIN');
+            const actIdB = (await sB.query(
+                `INSERT INTO public.account_actions(user_id, action, actor, reason, job_id) VALUES($1, 'csam_escalation', 'admin@example.invalid', 'conc-ord2', $2) RETURNING id AS r`,
+                [owner.id, analysis.srcJobId]
+            )).rows[0].r;
+            const holdIdB = (await sB.query(
+                `INSERT INTO public.evidence_holds(action_id, job_id, r2_key, mime_type, size_bytes) VALUES($1, $2, $3, 'video/mp4', 4096) RETURNING id AS r`,
+                [actIdB, analysis.srcJobId, `held/${analysis.srcJobId}-ord2.mp4`]
+            )).rows[0].r;
+            const deletePromise = sB.query(`DELETE FROM public.assets WHERE id = $1`, [analysis.assetId]);
+            await waitForLock(pidB, 'ordering2-delete-waits-on-undo-asset-share');
+
+            await sA.query('COMMIT');
+            await deletePromise;
+            await sB.query('COMMIT');
+
+            const deferredRec = (await q(`SELECT deferred_purge_at, source_asset_id FROM private.smart_cut_reconciliations WHERE edit_scope_id = $1`, [projId]))[0];
+            assert.ok(deferredRec && deferredRec.deferred_purge_at, 'ordering 2: committed collaborator receipt must be marked deferred_purge_at by serialized source deletion');
+            assert.equal(deferredRec.source_asset_id, null, 'ordering 2: serialized held source deletion must clear source_asset_id on committed receipt');
+
+            await releaseHoldOnClient(c, owner.id, analysis.srcJobId, holdIdB);
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_reconciliations WHERE edit_scope_id = $1`, [projId]), 0, 'ordering 2: zero surviving identifying receipt after final release');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1`, [projId]), 0, 'ordering 2: zero surviving applications after final release');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 3, 'ordering 2: immutable project history unchanged');
+
+            // Post-purge ordinary save reusing the purged collaborator reconciliation key MUST still raise IDEMPOTENCY_CONFLICT.
+            let ordConflict = false;
+            try {
+                await sA.query('BEGIN');
+                await sA.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [collab.auth]);
+                await sA.query(`SET LOCAL ROLE authenticated`);
+                await sA.query(`SELECT private.save_project_document($1, 2, $2::jsonb, $3, NULL)`, [projId, JSON.stringify(docUndo), recKey]);
+            } catch (e) {
+                ordConflict = /IDEMPOTENCY_CONFLICT/.test(e.message);
+            } finally {
+                await sA.query('ROLLBACK');
+            }
+            assert.equal(ordConflict, true, 'ordering 2: ordinary-save conflict protection must persist after receipt purge');
+        }
+
+        // 12c. Two-session actor tombstoning (0347 auth_id replacement) vs concurrent collaborator undo:
+        //      Session A holds FOR SHARE on public.users(collab.id); Session B blocks on tombstoning UPDATE
+        //      until Session A commits, then users_smart_cut_erased purges the committed receipt immediately.
+        {
+            const { collab, projId } = await setupCommittedScenario('tomb');
+            const docUndo = makeDoc(projId, 10, 9.7);
+
+            await sA.query('BEGIN');
+            await sA.query(
+                `SELECT private.reconcile_smart_cut_survivors($1,$2,2,$3::jsonb,'req-conc-tomb-u','occ-conc',$4,1000,'[{"start_tick":200,"end_tick":400}]'::jsonb,'[]'::jsonb)`,
+                [collab.auth, projId, JSON.stringify(docUndo), sha256('conc-tomb-u')]
+            );
+
+            await sB.query('BEGIN');
+            const tombstonePromise = sB.query(
+                `UPDATE public.users
+                    SET email = 'deleted-' || id::text || '@erased.invalid',
+                        auth_id = 'erased:' || id::text,
+                        deleted_at = now(),
+                        updated_at = now()
+                  WHERE id = $1`,
+                [collab.id]
+            );
+            await waitForLock(pidB, 'tombstone-waits-on-user-share');
+
+            await sA.query('COMMIT');
+            await tombstonePromise;
+            await sB.query('COMMIT');
+
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_reconciliations WHERE edit_scope_id = $1`, [projId]), 0, 'actor tombstoning: serialized erasure must purge newly committed receipt');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 3, 'actor tombstoning: immutable project history unchanged');
+        }
+
+        // 12d. Two-session hold deferral vs concurrent hold release (advisory lock 706):
+        //      Session B defers receipt under active hold while Session A concurrently releases the hold.
+        //      Advisory lock 706 serializes them so zero deferred rows are stranded after both commit.
+        {
+            const { owner, collab, projId, analysis } = await setupCommittedScenario('hrel');
+            const docUndo = makeDoc(projId, 10, 9.7);
+            await q(
+                `SELECT private.reconcile_smart_cut_survivors($1,$2,2,$3::jsonb,'req-conc-hrel-u','occ-conc',$4,1000,'[{"start_tick":200,"end_tick":400}]'::jsonb,'[]'::jsonb)`,
+                [collab.auth, projId, JSON.stringify(docUndo), sha256('conc-hrel-u')]
+            );
+            const holdId = await placeHoldCommitted(owner.id, analysis.srcJobId, 'conc-hrel');
+
+            await sB.query('BEGIN');
+            await sB.query(`DELETE FROM public.assets WHERE id = $1`, [analysis.assetId]);
+
+            await sA.query('BEGIN');
+            const relActId = (await sA.query(
+                `INSERT INTO public.account_actions(user_id, action, actor, reason, job_id) VALUES($1, 'evidence_released', 'admin@example.invalid', 'conc-hrel-rel', $2) RETURNING id AS r`,
+                [owner.id, analysis.srcJobId]
+            )).rows[0].r;
+            const releasePromise = sA.query(
+                `UPDATE public.evidence_holds SET released_at = now(), release_action_id = $1 WHERE id = $2`,
+                [relActId, holdId]
+            );
+            await waitForLock(pidA, 'hold-release-waits-on-deferral-advisory-706');
+
+            await sB.query('COMMIT');
+            await releasePromise;
+            await sA.query('COMMIT');
+
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1`, [projId]), 0, 'hold-release race: zero stranded applications');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_reconciliations WHERE edit_scope_id = $1`, [projId]), 0, 'hold-release race: zero stranded identifying receipts');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 3, 'hold-release race: immutable project history unchanged');
+        }
+
+        console.log('Your wins trim (0706 B2b): two-session concurrency serialization (erasure-first, undo-first, actor tombstoning, hold-release race) passed');
+    } finally {
+        await q(`UPDATE private.wins_trim_config SET capture_enabled = false, display_enabled = false, coverage_since = NULL, coverage_interrupted_at = NULL WHERE singleton`).catch(() => {});
+        await sA.end().catch(() => {});
+        await sB.end().catch(() => {});
+    }
+}
+
 await c.end();

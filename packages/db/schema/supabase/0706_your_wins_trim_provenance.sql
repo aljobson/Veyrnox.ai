@@ -1,4 +1,4 @@
--- PR B2b (WINS-B2B PASS 3):
+-- PR B2b (WINS-B2B PASS 4):
 -- Server-verified Smart Cut speech-pause trim provenance, split-survivor tracking,
 -- hold-aware lifecycle cleanup, universal save-path reconciliation, and disabled-by-default
 -- projection of editing.pauses_trimmed_ms + editing.coverage.pauses_since inside
@@ -259,12 +259,12 @@ BEGIN
  FOR v_fn_spec IN
   SELECT * FROM (VALUES
    ('private.set_wins_trim_config(boolean,boolean,boolean)', 'jsonb', true, 'c775f4516114557b03e82070efa5f91510d06d5428962891786354da7418d8f9'),
-   ('private.commit_smart_cut_document(uuid,uuid,integer,jsonb,text,uuid,uuid,text,text,text,text,integer,jsonb,bigint)', 'jsonb', true, 'fb2451434189257d0c4357a20355a6c0f7415c57540f9671f2dca5a0d5fa20f3'),
-   ('private.reconcile_smart_cut_survivors(uuid,uuid,integer,jsonb,text,text,text,integer,jsonb,jsonb)', 'jsonb', true, 'a28598761c608be4573bc6272e879bf58f3bc381f58cde277fdf308731f2338d'),
-   ('private.smart_cut_user_erased()', 'trigger', false, '7edf6139fe58abd44369c8cfdc20b1560f1070a83a6b20eadc1ca967231364de'),
-   ('private.smart_cut_project_deleted()', 'trigger', false, '9c4c32dd060f94cc2428ff0b4e1a16b733f44179fa799f573e6c7a3e4f3cc077'),
-   ('private.smart_cut_source_deleted()', 'trigger', false, '20f87126d9835a097265884dea864e1a34b7f20e610d942b375f001d19c1d171'),
-   ('private.smart_cut_hold_released()', 'trigger', false, 'a6b46328dbcb4d66b1de05008284a8159638f51d5e28af6cbd101d54fec99cbe'),
+   ('private.commit_smart_cut_document(uuid,uuid,integer,jsonb,text,uuid,uuid,text,text,text,text,integer,jsonb,bigint)', 'jsonb', true, 'ff1b060c47331276008c3368e8de0cdad9ba6d98e3c45544f9f110481bac7e62'),
+   ('private.reconcile_smart_cut_survivors(uuid,uuid,integer,jsonb,text,text,text,integer,jsonb,jsonb)', 'jsonb', true, 'f5c80b336fdf17c1d9c27fd65e05c11e231d1e4766950063e38e37759273eef9'),
+   ('private.smart_cut_user_erased()', 'trigger', false, '88588e4a76ab4c089689cf7700d6dcabdcb5915e54962bce88cdc3d371c634d3'),
+   ('private.smart_cut_project_deleted()', 'trigger', false, '0392244896feca00a86c7c8f077e2efde49ca6804364cf5fdcc734f88c5fabd7'),
+   ('private.smart_cut_source_deleted()', 'trigger', false, '7e0833f52d8fa38a6574bb09a27941d998462912387029c49037995862579bab'),
+   ('private.smart_cut_hold_released()', 'trigger', false, '94bbeede0954efe8b993cf4c62f1c4267f8b36e3aec109c2d5640c8727d055fe'),
    ('private.smart_cut_enforce_no_overlap()', 'trigger', false, 'd32275bd4c21cac09b2bebae3280194ce59b3886be5632028e7e1fcdeacf6c13')
   ) AS f(fn_sig, ret_type, allow_service_exec, expected_sha)
  LOOP
@@ -677,10 +677,10 @@ BEGIN
   RAISE EXCEPTION 'INVALID_REQUEST' USING ERRCODE = 'PT400';
  END IF;
 
- -- Stable lock order: actor (seed 34) -> project -> analysis -> asset.
+ -- Stable lock order: actor (seed 34) -> user (FOR SHARE) -> project -> analysis -> asset -> job.
  PERFORM pg_advisory_xact_lock(hashtextextended(p_actor_id::text, 34));
 
- SELECT * INTO v_user FROM public.users WHERE auth_id = p_actor_id::text AND deleted_at IS NULL;
+ SELECT * INTO v_user FROM public.users WHERE auth_id = p_actor_id::text AND deleted_at IS NULL FOR SHARE;
  IF NOT FOUND THEN
   RAISE EXCEPTION 'UNAUTHORIZED' USING ERRCODE = 'PT401';
  END IF;
@@ -765,13 +765,6 @@ BEGIN
   RAISE EXCEPTION 'ANALYSIS_UNAVAILABLE' USING ERRCODE = 'PT400';
  END IF;
 
- SELECT * INTO v_job
-   FROM public.jobs
-  WHERE id = v_analysis.asset_job_id AND user_id = v_user.id AND deleted_at IS NULL AND state = 'STORED';
- IF NOT FOUND THEN
-  RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
- END IF;
-
  SELECT * INTO v_asset
    FROM public.assets
   WHERE id = v_analysis.asset_id AND job_id = v_analysis.asset_job_id
@@ -780,6 +773,14 @@ BEGIN
   OR v_asset.sha256 IS DISTINCT FROM v_analysis.source_fingerprint
   OR v_asset.held_at IS NOT NULL
   OR (v_asset.expires_at IS NOT NULL AND v_asset.expires_at <= now()) THEN
+  RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
+ END IF;
+
+ SELECT * INTO v_job
+   FROM public.jobs
+  WHERE id = v_analysis.asset_job_id AND user_id = v_user.id AND deleted_at IS NULL AND state = 'STORED'
+  FOR SHARE;
+ IF NOT FOUND THEN
   RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
  END IF;
 
@@ -992,8 +993,12 @@ DECLARE
  v_touched_app_ids UUID[] := ARRAY[]::uuid[];
  v_src_asset_cnt INTEGER;
  v_src_job_cnt INTEGER;
+ v_live_touched_cnt INTEGER;
+ v_invalid_touched_cnt INTEGER;
  v_src_asset_id UUID;
  v_src_job_id UUID;
+ v_asset public.assets%ROWTYPE;
+ v_job public.jobs%ROWTYPE;
 BEGIN
  SELECT * INTO v_cfg FROM private.wins_trim_config WHERE singleton;
  IF NOT FOUND OR v_cfg.capture_enabled IS NOT TRUE THEN
@@ -1015,7 +1020,7 @@ BEGIN
 
  PERFORM pg_advisory_xact_lock(hashtextextended(p_actor_id::text, 34));
 
- SELECT * INTO v_user FROM public.users WHERE auth_id = p_actor_id::text AND deleted_at IS NULL;
+ SELECT * INTO v_user FROM public.users WHERE auth_id = p_actor_id::text AND deleted_at IS NULL FOR SHARE;
  IF NOT FOUND THEN
   RAISE EXCEPTION 'UNAUTHORIZED' USING ERRCODE = 'PT401';
  END IF;
@@ -1147,6 +1152,55 @@ BEGIN
  ) THEN
   RAISE EXCEPTION 'INVALID_INTERVALS' USING ERRCODE = 'PT400';
  END IF;
+
+ -- Lock candidate live source assets -> jobs -> applications in strict deterministic order
+ -- BEFORE any document or segment writes to serialize with concurrent source deletion / hold deferral.
+ PERFORM 1
+   FROM public.assets ast
+  WHERE ast.id IN (
+   SELECT DISTINCT a.source_asset_id
+     FROM private.smart_cut_applications a
+     JOIN private.smart_cut_cuts c
+       ON c.edit_scope_id = a.edit_scope_id
+      AND c.application_id = a.id
+    WHERE a.edit_scope_id = p_project_id
+      AND a.deferred_purge_at IS NULL
+      AND a.source_asset_id IS NOT NULL
+      AND c.source_occurrence_id = p_source_occurrence_id
+      AND c.timebase = p_timebase
+  )
+  ORDER BY ast.id
+  FOR SHARE;
+
+ PERFORM 1
+   FROM public.jobs jb
+  WHERE jb.id IN (
+   SELECT DISTINCT a.source_job_id
+     FROM private.smart_cut_applications a
+     JOIN private.smart_cut_cuts c
+       ON c.edit_scope_id = a.edit_scope_id
+      AND c.application_id = a.id
+    WHERE a.edit_scope_id = p_project_id
+      AND a.deferred_purge_at IS NULL
+      AND a.source_job_id IS NOT NULL
+      AND c.source_occurrence_id = p_source_occurrence_id
+      AND c.timebase = p_timebase
+  )
+  ORDER BY jb.id
+  FOR SHARE;
+
+ PERFORM 1
+   FROM private.smart_cut_applications a
+  WHERE a.edit_scope_id = p_project_id
+    AND EXISTS (
+     SELECT 1 FROM private.smart_cut_cuts c
+      WHERE c.edit_scope_id = a.edit_scope_id
+        AND c.application_id = a.id
+        AND c.source_occurrence_id = p_source_occurrence_id
+        AND c.timebase = p_timebase
+    )
+  ORDER BY a.id
+  FOR SHARE;
 
  -- Persist new document version + audit event + non-identifying revision discriminator atomically with survivor updates.
  INSERT INTO public.project_document_versions(project_id, revision, document, actor_id, restored_from, expected_revision, request_key)
@@ -1327,17 +1381,55 @@ BEGIN
   END IF;
  END LOOP;
 
- -- Bind reconciliation receipt to the touched source asset & job for hold-aware lifecycle purge.
- SELECT count(DISTINCT a.source_asset_id),
+ -- Revalidate all touched applications against a single live, unheld source asset & job
+ -- inside the transaction before writing the identifying reconciliation receipt.
+ SELECT count(DISTINCT a.id),
+        count(DISTINCT a.source_asset_id),
         min(a.source_asset_id::text)::uuid,
         count(DISTINCT a.source_job_id),
-        min(a.source_job_id::text)::uuid
-   INTO v_src_asset_cnt, v_src_asset_id, v_src_job_cnt, v_src_job_id
+        min(a.source_job_id::text)::uuid,
+        count(*) FILTER (
+         WHERE a.deferred_purge_at IS NOT NULL
+            OR a.source_asset_id IS NULL
+            OR a.source_job_id IS NULL
+        )
+   INTO v_live_touched_cnt, v_src_asset_cnt, v_src_asset_id, v_src_job_cnt, v_src_job_id, v_invalid_touched_cnt
    FROM private.smart_cut_applications a
   WHERE a.edit_scope_id = p_project_id
     AND a.id = ANY(v_touched_app_ids);
  IF v_src_asset_cnt > 1 OR v_src_job_cnt > 1 THEN
   RAISE EXCEPTION 'SOURCE_MISMATCH' USING ERRCODE = 'PT400';
+ END IF;
+ IF v_live_touched_cnt IS DISTINCT FROM (SELECT count(DISTINCT x) FROM unnest(v_touched_app_ids) x)
+  OR v_live_touched_cnt = 0
+  OR v_invalid_touched_cnt > 0
+  OR v_src_asset_cnt <> 1
+  OR v_src_job_cnt <> 1
+  OR v_src_asset_id IS NULL
+  OR v_src_job_id IS NULL THEN
+  RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
+ END IF;
+
+ SELECT * INTO v_asset
+   FROM public.assets
+  WHERE id = v_src_asset_id AND job_id = v_src_job_id
+  FOR SHARE;
+ IF NOT FOUND
+  OR v_asset.held_at IS NOT NULL
+  OR (v_asset.expires_at IS NOT NULL AND v_asset.expires_at <= now()) THEN
+  RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
+ END IF;
+
+ SELECT * INTO v_job
+   FROM public.jobs
+  WHERE id = v_src_job_id AND deleted_at IS NULL AND state = 'STORED'
+  FOR SHARE;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
+ END IF;
+
+ IF EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = v_job.id AND h.released_at IS NULL) THEN
+  RAISE EXCEPTION 'SOURCE_ON_HOLD' USING ERRCODE = 'PT403';
  END IF;
 
  INSERT INTO private.smart_cut_reconciliations(
@@ -1346,7 +1438,7 @@ BEGIN
   timebase, request_digest, canonical_digest
  ) VALUES (
   p_project_id, p_actor_id, v_user.id, p_request_key, 'reconcile_survivors',
-  p_expected_revision, v_saved.revision, p_source_occurrence_id, v_src_asset_id, v_src_job_id,
+  p_expected_revision, v_saved.revision, p_source_occurrence_id, v_asset.id, v_job.id,
   p_timebase, p_request_digest, v_canonical_digest
  );
 
@@ -1373,10 +1465,19 @@ COMMENT ON FUNCTION private.reconcile_smart_cut_survivors(UUID, UUID, INTEGER, J
  IS 'veyrnox:migration:0706_your_wins_trim_provenance';
 
 -- 9. Hold-aware lifecycle cleanup & deferred purge triggers (retained across rollback).
+--    Advisory lock seed 706 per source_job_id serializes hold deferral against concurrent hold release.
 CREATE OR REPLACE FUNCTION private.smart_cut_user_erased()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
  IF NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(j_id::text, 706))
+    FROM (
+     SELECT a.source_job_id AS j_id FROM private.smart_cut_applications a WHERE a.user_id = NEW.id AND a.source_job_id IS NOT NULL
+     UNION
+     SELECT r.source_job_id AS j_id FROM private.smart_cut_reconciliations r WHERE r.user_id = NEW.id AND r.source_job_id IS NOT NULL
+    ) jobs
+   ORDER BY j_id;
+
   UPDATE private.smart_cut_applications a
      SET deferred_purge_at = coalesce(a.deferred_purge_at, now())
    WHERE a.user_id = NEW.id
@@ -1412,6 +1513,14 @@ CREATE OR REPLACE FUNCTION private.smart_cut_project_deleted()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
  IF NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(j_id::text, 706))
+    FROM (
+     SELECT a.source_job_id AS j_id FROM private.smart_cut_applications a WHERE a.edit_scope_id = NEW.id AND a.source_job_id IS NOT NULL
+     UNION
+     SELECT r.source_job_id AS j_id FROM private.smart_cut_reconciliations r WHERE r.edit_scope_id = NEW.id AND r.source_job_id IS NOT NULL
+    ) jobs
+   ORDER BY j_id;
+
   UPDATE private.smart_cut_applications a
      SET deferred_purge_at = coalesce(a.deferred_purge_at, now())
    WHERE a.edit_scope_id = NEW.id
@@ -1446,6 +1555,14 @@ COMMENT ON TRIGGER projects_smart_cut_deleted ON public.projects
 CREATE OR REPLACE FUNCTION private.smart_cut_source_deleted()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended(j_id::text, 706))
+   FROM (
+    SELECT a.source_job_id AS j_id FROM private.smart_cut_applications a WHERE a.source_asset_id = OLD.id AND a.source_job_id IS NOT NULL
+    UNION
+    SELECT r.source_job_id AS j_id FROM private.smart_cut_reconciliations r WHERE r.source_asset_id = OLD.id AND r.source_job_id IS NOT NULL
+   ) jobs
+  ORDER BY j_id;
+
  UPDATE private.smart_cut_applications a
     SET deferred_purge_at = coalesce(a.deferred_purge_at, now()),
         source_asset_id = NULL
@@ -1482,6 +1599,7 @@ CREATE OR REPLACE FUNCTION private.smart_cut_hold_released()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
  IF NEW.released_at IS NOT NULL AND OLD.released_at IS NULL THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.job_id::text, 706));
   DELETE FROM private.smart_cut_applications a
    WHERE a.source_job_id = NEW.job_id
      AND a.deferred_purge_at IS NOT NULL
