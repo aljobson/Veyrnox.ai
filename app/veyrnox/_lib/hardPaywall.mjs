@@ -23,7 +23,7 @@ export const hasSpendableBalance = (balance) => typeof balance === 'number' && N
  *   balance: from the account's own balance read, never computed here.
  * @returns {'open' | 'checking' | 'unknown' | 'locked'}
  */
-export function hardPaywallState({ enabled, signedIn, generation, publish, failed, balance }) {
+export function hardPaywallState({ enabled = true, signedIn, generation, publish, failed, balance }) {
   if (!enabled || !signedIn) return 'open';
   if (isLivePlan(generation) || isLivePlan(publish)) return 'open';
   if (hasSpendableBalance(balance)) return 'open';
@@ -36,6 +36,11 @@ export function hardPaywallState({ enabled, signedIn, generation, publish, faile
 const EXEMPT_PREFIXES = ['/app/admin'];
 export const isHardPaywallExempt = (pathname) =>
   typeof pathname === 'string' && EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
+// Pages where a first-visit onboarding modal should not interrupt (admin tools, Credits/Plans, legal pages).
+const ONBOARDING_EXEMPT_PREFIXES = ['/app/admin', '/app/credits', '/legal'];
+export const isOnboardingExempt = (pathname) =>
+  typeof pathname === 'string' && ONBOARDING_EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
 /** The introduction screens are shown only while the server offers a trial; with none the single plans screen stands. */
 export const hasIntroSteps = (trialDays, step) => Number.isSafeInteger(trialDays) && trialDays > 0 && step < STEP_COUNT;

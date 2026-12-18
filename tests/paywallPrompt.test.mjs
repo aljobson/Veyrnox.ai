@@ -6,24 +6,24 @@ for (const kind of ['image','video','song','music-video','speech','agent']) {
   test(kind + ' gates before sending and never replays a dismissed press', t => {
     const network = t.mock.method(globalThis, 'fetch', () => {});
     const offers = [];
-    const press = options => runPaidPress({kind, price: 8, balance: 0, enabled:true, state:'locked', ...options},
+    const press = options => runPaidPress({kind, price: 8, balance: 0, state:'locked', ...options},
       reason => offers.push(reason), () => fetch('/create'));
     press({});
     press({enabled:false});
     press({balance:3,state:'open'});
     press({state:'unknown'});
     press({state:'checking'});
-    assert.deepEqual(offers,['plans','credits','credits','unknown','unknown']);
+    assert.deepEqual(offers,['plans','plans','credits','unknown','unknown']);
     assert.equal(network.mock.callCount(),0);
     press({balance:8,state:'open'});
     assert.equal(network.mock.callCount(),1);
   });
 }
-for (const enabled of [false,true]) test('Music Pro requires a pass even with credits, flag '+enabled, () => {
+test('Music Pro requires a pass even with credits, independent of any flag', () => {
   const actions = [];
-  for (const planRequired of [true,false]) runPaidPress({enabled, state:'open',balance:10,price:2,planRequired},
+  for (const planRequired of [true,false]) runPaidPress({state:'open',balance:10,price:2,planRequired},
     action => actions.push(action), () => actions.push('send'));
-  assert.deepEqual(actions,[enabled?'plans':'planRequired','send']);
+  assert.deepEqual(actions,['plans','send']);
 });
 test('live counts exclude special tools, missing inputs and stale snapshots', () => {
   const row = (modality,credits,inputs={},media={}) => ({modality,credits,capabilities:{inputs,media}});
@@ -57,7 +57,7 @@ test('real gate keeps the studio mounted, never sends on open, close or focus, a
     '../_lib/paywallPrompt.mjs': { runPaidPress },
     './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
   }, ['Plans']);
-  const view = () => h.render(Plans, { account:'one', enabled:true, children:'studio' }).props;
+  const view = () => h.render(Plans, { account:'one', children:'studio' }).props;
   const settle = () => new Promise(resolve => setImmediate(resolve));
   const press = (balance, keepIdea) => view().value({ balance, price:5, kind:'image', keepIdea }, () => gatewayFetch('/create'));
   assert.deepEqual(view().children, ['studio', null]);
@@ -116,7 +116,7 @@ test('failed access cannot be replaced by a cached five-credit quote, retry need
     '../_lib/paywallPrompt.mjs': { runPaidPress },
     './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
   }, ['Plans']);
-  const view = () => h.render(Plans, { account:'one', enabled:true, children:'studio' }).props;
+  const view = () => h.render(Plans, { account:'one', children:'studio' }).props;
   const settle = () => new Promise(resolve => setImmediate(resolve));
   const press = () => view().value({ balance:5, price:5 }, () => sends++);
   view();
@@ -153,7 +153,7 @@ test('focus invalidates funded access while subscription fails and Publish is st
     '../_lib/paywallPrompt.mjs': { runPaidPress },
     './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
   }, ['Plans']);
-  const view = () => h.render(Plans, { account:'one', enabled:true, children:'studio' }).props;
+  const view = () => h.render(Plans, { account:'one', children:'studio' }).props;
   const settle = () => new Promise(resolve => setImmediate(resolve));
   view();
   await settle();
@@ -181,4 +181,82 @@ test('focus invalidates funded access while subscription fails and Publish is st
   assert.equal(view().children[1].props.unknown, false, 'the older Publish response cannot reopen access');
   assert.equal(sends, 1);
   h.dispose();
+});
+
+test('first-visit onboarding paywall opens closably on signed-out and unpaid visits, grants nothing on close, and returns on Create', async () => {
+  const { hookHarness } = await import('./helpers/editorRoundHarness.mjs');
+  const { hardPaywallState } = await import('../app/veyrnox/_lib/hardPaywall.mjs');
+  const storage = new Map();
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: k => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: k => storage.delete(k),
+  };
+  try {
+    const calls = [];
+    const gatewayFetch = async path => { calls.push(path); return { balance: 0, subscription: null }; };
+    const h = hookHarness({ browser: { addEventListener() {}, removeEventListener() {} } });
+    const { Plans } = h.load('app/veyrnox/_components/HardPaywallGate.jsx', {
+      '../../lib/authClient': { getStoredUserId: () => 'one' },
+      '../_lib/gateway': { gatewayFetch },
+      '../_lib/hardPaywall.mjs': { hardPaywallState },
+      '../_lib/paywallPrompt.mjs': { runPaidPress },
+      './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
+    }, ['Plans']);
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+
+    // 1. Signed-out first visit sees the closable onboarding paywall; closing marks it seen and sends nothing.
+    const signedOutView = () => h.render(Plans, { account: '', onboarding: true, children: 'studio' }).props;
+    assert.equal(signedOutView().children[0], 'studio');
+    assert.ok(signedOutView().children[1], 'signed-out first visit opens onboarding dialog');
+    assert.equal(signedOutView().children[1].props.unknown, false);
+    signedOutView().children[1].props.onClose();
+    assert.equal(storage.get('vx:onboarding-paywall-seen'), '1');
+    assert.deepEqual(signedOutView().children, ['studio', null]);
+    assert.deepEqual(calls, [], 'closing onboarding makes zero network calls and grants nothing');
+    h.dispose();
+
+    // 2. Signed-in first visit (fresh device, no plan, 0 balance) sees onboarding; closing lets user browse, and Create brings the paywall back.
+    storage.clear();
+    const h2 = hookHarness({ browser: { addEventListener() {}, removeEventListener() {} } });
+    const { Plans: Plans2 } = h2.load('app/veyrnox/_components/HardPaywallGate.jsx', {
+      '../../lib/authClient': { getStoredUserId: () => 'one' },
+      '../_lib/gateway': { gatewayFetch },
+      '../_lib/hardPaywall.mjs': { hardPaywallState },
+      '../_lib/paywallPrompt.mjs': { runPaidPress },
+      './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
+    }, ['Plans']);
+    const signedInView = () => h2.render(Plans2, { account: 'one', onboarding: true, children: 'studio' }).props;
+    signedInView();
+    await settle();
+    assert.ok(signedInView().children[1], 'unpaid signed-in first visit opens onboarding dialog');
+    signedInView().children[1].props.onClose();
+    assert.equal(storage.get('vx:onboarding-paywall-seen'), '1');
+    assert.deepEqual(signedInView().children, ['studio', null]);
+    calls.length = 0;
+    signedInView().value({ balance: 0, price: 5, kind: 'image' }, () => calls.push('/create'));
+    assert.deepEqual(calls, [], 'Create without access never sends');
+    assert.ok(signedInView().children[1], 'paywall returns when Create is pressed without access');
+    assert.equal(signedInView().children[1].props.kind, 'image');
+    h2.dispose();
+
+    // 3. Signed-in funded user on fresh device does NOT see the onboarding paywall.
+    storage.clear();
+    const h3 = hookHarness({ browser: { addEventListener() {}, removeEventListener() {} } });
+    const { Plans: Plans3 } = h3.load('app/veyrnox/_components/HardPaywallGate.jsx', {
+      '../../lib/authClient': { getStoredUserId: () => 'funded' },
+      '../_lib/gateway': { gatewayFetch: async () => ({ balance: 25, subscription: null }) },
+      '../_lib/hardPaywall.mjs': { hardPaywallState },
+      '../_lib/paywallPrompt.mjs': { runPaidPress },
+      './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
+    }, ['Plans']);
+    const fundedView = () => h3.render(Plans3, { account: 'funded', onboarding: true, children: 'studio' }).props;
+    fundedView();
+    await settle();
+    assert.deepEqual(fundedView().children, ['studio', null], 'funded account is not interrupted by onboarding');
+    h3.dispose();
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
 });

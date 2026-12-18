@@ -100,6 +100,9 @@ export async function installProductFixtures(page, options = {}) {
     if (!localStorage.getItem('veyrnox_analytics_preference_v1')) {
       localStorage.setItem('veyrnox_analytics_preference_v1', JSON.stringify({ version: 1, analytics: false, replay: false }));
     }
+    if (!localStorage.getItem('vx:onboarding-paywall-seen')) {
+      localStorage.setItem('vx:onboarding-paywall-seen', '1');
+    }
     if (value?.user?.id && !localStorage.getItem(`veyrnox_feature_tours_v1:${value.user.id}`)) {
       localStorage.setItem(`veyrnox_feature_tours_v1:${value.user.id}`, JSON.stringify(tourIds));
     }
@@ -178,6 +181,8 @@ export async function installProductFixtures(page, options = {}) {
         if (url.pathname === '/api/v1/account') return state.user ? json({ email: state.user.email, credits: state.balance, balance: state.balance, assets: 0 }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/account/language') return state.user ? json({ locale: null }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/balance') return state.user ? json({ balance: state.balance }) : json({ error: 'not_authenticated' }, 401);
+        if (url.pathname === '/api/v1/subscriptions') return state.user ? json({ subscription: null }) : json({ error: 'not_authenticated' }, 401);
+        if (url.pathname === '/api/v1/social/plan') return state.user ? json({ plans: [], entitlement: { tier: 'free', subscription: null } }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/checkin') return state.user
           ? json({ ok: true, claimed_today: true, streak: 3, next_day: 4, next_credits: 4, rewards: [1, 2, 3, 4, 5, 5] })
           : json({ error: 'not_authenticated' }, 401);
