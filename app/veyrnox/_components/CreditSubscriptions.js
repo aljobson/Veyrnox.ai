@@ -826,7 +826,23 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
                   </div>
                 }
               >
-                {plan && (plan.billing_interval === 'year' ? (
+                {plan && (catalog?.trial_days > 0 ? (
+                  <label data-trial-consent-version={catalog.consent_version_trial} className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={agreed}
+                      onChange={(e) => { setAgreed(e.target.checked); }}
+                    />
+                    <span>
+                      {t('app.credits.subscription.trialTerms', {
+                        days: catalog.trial_days,
+                        price: usd.format(plan.price_usd_cents / 100),
+                        interval: tOr(t, `app.credits.subscription.trialInterval.${intervalName(plan.billing_interval)}`, intervalName(plan.billing_interval)),
+                        reminder: catalog.trial_days,
+                      })}
+                    </span>
+                  </label>
+                ) : plan.billing_interval === 'year' ? (
                   <BindingText id="subscriptionYearly" values={{ plan: names[plan.id] || plan.id, price: usd.format(plan.price_usd_cents / 100), interval: intervalName(plan.billing_interval), credits: plan.credits }} ><label lang="en" dir="ltr" className="flex items-start gap-3">
                     <input
                       type="checkbox"

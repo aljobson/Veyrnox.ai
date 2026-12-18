@@ -144,6 +144,9 @@ test('web subscription UI stays paid-only at trial_days 0, shows 3-day trial cop
   assert.match(trialHtml, /Subscribe, 3 days free, cancel any time/);
   assert.match(trialHtml, /Start 3-day free trial/);
   assert.match(trialHtml, /data-paywall-trust-renews[^>]*>Subscribe, 3 days free, cancel any time\. Then \$19 \/ month/);
+  assert.match(trialHtml, /data-trial-consent-version="t"/);
+  assert.match(trialHtml, /Free for 3 days, then \$19 plus applicable tax every month\. No payment is due now\./);
+  assert.doesNotMatch(trialHtml, /I agree to .* after each confirmed/);
   // HardPaywallSteps (the legacy 3-step trial introduction) stays unmounted.
   assert.doesNotMatch(read(path.join(COMPONENTS, 'HardPaywallGate.jsx')), /HardPaywallSteps/);
 });
