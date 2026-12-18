@@ -18,7 +18,7 @@ const CONSENT_FOCUS = ['[&_input:focus-visible]:outline', '[&_input:focus-visibl
 export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabled, onCheckout, children }) {
   const { t } = useI18n();
   const summary = useRef(null);
-  const [slot, setSlot] = useState(null);
+  const [slot, setSlot] = useState(undefined);
   const [below, setBelow] = useState(false);
   useEffect(() => {
     if (!summary.current || typeof IntersectionObserver === 'undefined') return;
@@ -52,7 +52,7 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
       <h3 className="text-sm font-semibold text-[#FFD184]">{t('app.paywall.summary.title')}</h3>
       {plan ? (
         <>
-          {slot ? (below && createPortal(bar, slot)) : bar}
+          {slot === null ? bar : slot && below && createPortal(bar, slot)}
           <p className="mt-2 text-xl font-black">{planName}</p>
           <p className="mt-1 font-vx-mono text-2xl">{price} / {interval}</p>
           {grant && <p className="mt-2 text-[#C9CBD1]">{grant}</p>}

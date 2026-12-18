@@ -72,6 +72,7 @@ test('EditSheet refreshes a refused price and shows the new cost before retry', 
         return {ok:true, json:async () => ({models:[{id:'clip-edit',credits:5}]})};
     });
     const { EditSheet } = h.load('app/veyrnox/_components/EditSheet.js', {
+        './HardPaywallFlag': { usePaidPress: () => (_, send) => send },
         '../../../components/I18nProvider': {useI18n:() => ({locale:'en',t:(key,values) => values?.cost ? `${key}:${values.cost}` : key})},
         '../../../lib/videoShape.mjs':shapes,
         '../../../lib/i18n/translate.mjs':{pluralKey:(_t,_locale,key) => key,tOr:(_t,key) => key},

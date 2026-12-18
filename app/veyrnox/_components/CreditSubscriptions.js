@@ -112,7 +112,7 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
     <>
       {intro?.(yearlyShown)}
       {hasYearly && (
-        <div role="radiogroup" aria-label={t('public.subscription.cadence.label')} className="mt-6 flex flex-wrap gap-1 rounded-3xl border border-vx-border p-1">
+        <div role="radiogroup" aria-label={t('public.subscription.cadence.label')} className="mt-6 flex flex-wrap gap-1 rounded-2xl border border-vx-border p-1">
           {CADENCES.map((value) => (
             <label key={value} className={`flex min-h-11 flex-[1_0_9rem] cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold focus-within:outline focus-within:outline-2 focus-within:outline-[#FFD184] ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}>
               <input type="radio" name={`cadence-${uid}`} checked={cadence === value}

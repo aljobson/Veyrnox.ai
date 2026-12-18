@@ -29,12 +29,10 @@ import { AppleMark, PasskeyMark, GoogleMark } from "./AuthMarks.jsx";
 import PhoneOtpForm from "./PhoneOtpForm.jsx";
 import { captchaNotice, noticeAfterCaptchaFailure, noticeAfterCaptchaToken, noticeWhileCaptchaWaits, CAPTCHA_BLOCKED_CODE, CAPTCHA_UNSUPPORTED, CAPTCHA_WAITING } from "../app/lib/turnstileFailure.js";
 import { authCallbackUrl, safeAuthReturnPath } from "../app/lib/authReturn.js";
-
 import { useEmailResend } from './useEmailResend.js';
 import { humanAuthError } from './humanAuthError.js';
 import EmailResendControls from './EmailResendControls.jsx';
 import { Icon } from '../app/veyrnox/_components/Icon';
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthGate() {
@@ -175,12 +173,13 @@ export default function AuthGate() {
         setShowPassword(false);
     }, [resetResend]);
     const close = useCallback(() => {
+        cancelSongHandoff();
         setOpen(false);
         forgetCredentials();
         setCaptchaFailure(null);
         setNotice(noticeAfterCaptchaToken);
     }, [forgetCredentials]);
-    const dismiss = () => { cancelSongHandoff(); close(); };
+    const dismiss = close;
 
     // Close when a session appears (from any tab), and empty the fields when
     // one ends. Only on a change: a repeated "signed out" notice (another 401
