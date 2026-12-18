@@ -349,7 +349,7 @@ BEGIN
     v_clean := lower(btrim(p_candidate));
 
     -- Reserve erased / erased_* namespace unconditionally.
-    IF v_clean = 'erased' OR v_clean LIKE 'erased\_%' ESCAPE '\' OR v_clean LIKE 'erased%' THEN
+    IF v_clean LIKE 'erased%' THEN
         RETURN true;
     END IF;
 
