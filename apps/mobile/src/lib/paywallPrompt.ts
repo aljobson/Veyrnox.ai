@@ -14,13 +14,21 @@ export function createDecision({ balance, price, hard, plan, musicLocked }: Pric
 let paid = false;
 export function setOfferAccess(value: boolean) { paid = value; }
 
-type Listener = (kind: CreateKind, offer: 'plan' | 'planSheet' | 'credits' | 'depleted') => void;
-const listeners = new Set<Listener>();
-export function listenForOffer(listener: Listener) {
-    listeners.add(listener);
-    return () => { listeners.delete(listener); };
+type Route = 'plan' | 'planSheet' | 'credits' | 'depleted';
+type Listener = (kind: CreateKind) => void;
+const routes: Record<Route, Set<Listener>> = { plan: new Set(), planSheet: new Set(), credits: new Set(), depleted: new Set() };
+export function listenForOffer(route: Route, listener: Listener) {
+    routes[route].add(listener);
+    return () => { routes[route].delete(listener); };
+}
+// A server shortfall is authoritative even if our last balance covered the quote.
+export function requestShortfall(kind: CreateKind, balance: number, hard: boolean) {
+    const route = balance > 0 ? 'credits' : hard && !paid ? 'plan' : 'depleted';
+    routes[route].forEach(listener => listener(kind));
 }
 export function requestOffer(kind: CreateKind, price: Omit<Price, 'plan'>) {
     const decision = createDecision({ ...price, plan: paid });
-    if (decision !== 'send' && decision !== 'wait') listeners.forEach(listener => listener(kind, decision === 'credits' && price.balance <= 0 ? 'depleted' : decision));
+    if (decision === 'send' || decision === 'wait') return;
+    const route = decision === 'credits' && price.balance <= 0 ? 'depleted' : decision;
+    routes[route].forEach(listener => listener(kind));
 }

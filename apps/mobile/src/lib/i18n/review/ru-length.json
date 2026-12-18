@@ -5244,12 +5244,6 @@
     "ratio": 2.2
   },
   {
-    "id": "tryCreate.signUpTitle",
-    "english": "Sign up to generate",
-    "translation": "Зарегистрируйтесь, чтобы сгенерировать",
-    "ratio": 2
-  },
-  {
     "id": "tryCreate.keepSaved",
     "english": "Keep saved",
     "translation": "Оставить сохранённый",

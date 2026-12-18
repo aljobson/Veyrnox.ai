@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image } from 'expo-image';
+import { GoalImageExample } from './GoalImageExample';
 import { ActivityIndicator, I18nManager, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
@@ -37,10 +37,10 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
         return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <OnboardingQuestionProgress step={2} total={3} busy={busy} />
             <ScrollView contentContainerStyle={styles.body}>
-                <Text variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
+                <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
                 {goal === 'video' ? <GoalPreviewStage firstRun /> : null}
-                {goal === 'image' ? <Image source={require('../../assets/first-run/first-run-image.webp')} contentFit="contain" style={{ width: '100%', height: 220 }} /> : null}
-                <Text>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
+                {goal === 'image' ? <GoalImageExample /> : null}
+                <Text maxFontSizeMultiplier={0}>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
                 <Button label={LABEL[choice]()} disabled={busy} onPress={() => onAnswer(goal, choice === 'publish' ? undefined : choice)} />
                 <Button variant="tertiary" label={t('preview.back')} disabled={busy} onPress={() => select(null)} />
             </ScrollView>
@@ -50,17 +50,17 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
-            <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
+            <ActivityIndicator /><Text maxFontSizeMultiplier={0} tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
 
-            <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
-            <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
+            <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
+            <Text maxFontSizeMultiplier={0} tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>
-                <Text variant="footnote" tone="secondary">{t('create.firstRun.journey.title')}</Text>
+                <Text maxFontSizeMultiplier={0} variant="footnote" tone="secondary">{t('create.firstRun.journey.title')}</Text>
                 <View style={styles.steps}>
                     {JOURNEY_STEPS.map((step, index) => <View key={step} style={styles.step}>
                         {index > 0 ? <View style={styles.arrow}><Icon name="arrowRight" size={16} tone="tertiary" /></View> : null}
-                        <View style={styles.pill}><Text variant="footnote" tone="primary">{STEP[step]()}</Text></View>
+                        <View style={styles.pill}><Text maxFontSizeMultiplier={0} variant="footnote" tone="primary">{STEP[step]()}</Text></View>
                     </View>)}
                 </View>
             </View>

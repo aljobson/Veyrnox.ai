@@ -1,3 +1,4 @@
+import { rememberButton } from '../../lib/offerFocus';
 import { rawText } from '../../lib/i18n/translate';
 import { ControlLabelContext } from './ControlLabelContext';
 import { getLocale } from '../../lib/i18n';
@@ -76,6 +77,7 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
                     if (blocked) return;
                     if (feedback === 'impact') void playImpact();
                     if (feedback === 'selection') void playSelection();
+                    if (event) rememberButton(event.currentTarget);
                     onPress?.(event);
                 }}
                 style={({ pressed: nativePressed }) => [s.base, s[size], s[variant], nativePressed && !blocked && s[`${variant}Pressed`], look === 'create' && s.create, style, blocked && (greyed ? s.disabledPrimary : s.disabled), blocked && disabledStyle]}

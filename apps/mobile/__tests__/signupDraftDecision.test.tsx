@@ -472,3 +472,18 @@ test.each([0, 1])('a previous song is never overwritten before the decision %i',
     expect((await readSongIdea('A'))?.prompt).toBe(choice ? 'New song' : 'Saved song');
     expect(mockRun).not.toHaveBeenCalled();
 });
+
+test.each(['rejection', 'malformed'])('song read %s keeps existing idea and reports the failure', async failure => {
+    await keepSongIdea('A', 'Saved song', 'ace-step-1.5');
+    await writeSignupDraft({ kind: 'song', modelId: 'ace-step-1.5', prompt: 'New song' });
+    const docs = cacheModule.userDocStorage;
+    const get = docs.get.bind(docs);
+    const spy = jest.spyOn(docs, 'get').mockImplementation(key => key === 'song-idea-A'
+        ? failure === 'rejection' ? Promise.reject(new Error('disk')) : Promise.resolve('{')
+        : get(key));
+    await mountGate();
+    spy.mockRestore();
+    expect((await readSongIdea('A'))?.prompt).toBe('Saved song');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalledWith('/music/create');
+});

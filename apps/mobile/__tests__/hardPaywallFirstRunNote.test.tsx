@@ -26,16 +26,18 @@ jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
 let mockPath = '/';
 let mockKept: string | null = 'm1';
 let mockGoal: string | null = null;
-jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => mockGoal }));
+jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: jest.fn(async () => mockGoal) }));
 const mockCatalog = jest.fn(async () => ({ value: [{ id: 'm1', name: 'Model One', credits: 12 }] as unknown[], meta: { fromCache: false, stale: false } }));
 jest.mock('../src/lib/signupDraft', () => ({ ...jest.requireActual('../src/lib/signupDraft'), firstRunEnabled: () => true, signupKeptModel: () => mockKept }));
 jest.mock('../src/lib/appCache', () => ({ ...jest.requireActual('../src/lib/appCache'), getCacheUser: () => 'u1' }));
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: () => mockCatalog() }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchAllCatalog: async () => { const { value, meta } = await mockCatalog(); return meta.stale || meta.fromCache ? [] : value; } }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ push: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
 let root: Root;
 const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); mockPath = '/'; mockKept = 'm1'; mockGoal = null; mockCatalog.mockClear(); root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
+import { readFirstGoal } from '../src/lib/firstGoalStore';
+import { exampleCatalog, clearExampleCatalog } from '../src/lib/useExampleCatalog';
+beforeEach(() => { jest.mocked(readFirstGoal).mockClear(); clearExampleCatalog(); (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); mockPath = '/'; mockKept = 'm1'; mockGoal = null; mockCatalog.mockClear(); root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
 afterEach(async () => act(async () => root.unmount()));
 
 const note = () => root.container.queryAll(n => n.props.testID === 'hard-paywall-first-run-note').map(textOf);
@@ -73,10 +75,32 @@ test.each([
 ])('the first goal %s names what the paywall unlocks', async (goal, title) => {
     mockGoal = goal;
     await render();
+    expect(readFirstGoal).not.toHaveBeenCalled();
     expect(header()).toContain(title);
 });
 test.each([null, 'edit', 'publish', 'unsure', 'skipped'])('no media goal (%s) keeps the general title', async goal => {
     mockGoal = goal;
     await render();
     expect(header()).toContain(t('credits.hardPaywall.title'));
+});
+
+test('fresh examples share one request across mounts until expiry or account change', async () => {
+    const [a, b] = await Promise.all([exampleCatalog(), exampleCatalog()]);
+    expect(a).toBe(b);
+    expect(await exampleCatalog()).toBe(a);
+    expect(mockCatalog).toHaveBeenCalledTimes(1);
+    const now = jest.spyOn(Date, 'now').mockReturnValue(a.expires);
+    try {
+        expect(await exampleCatalog()).not.toBe(a);
+        clearExampleCatalog();
+        await exampleCatalog();
+        expect(mockCatalog).toHaveBeenCalledTimes(3);
+    } finally { now.mockRestore(); }
+});
+test('image example names the scene, model and fresh cost', async () => {
+    mockGoal = 'image';
+    mockCatalog.mockResolvedValueOnce({ value: [{ id: 'nano-banana-pro-grsai', credits: 17 }], meta: { fromCache: false, stale: false } });
+    await render();
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === t('paywallOffer.cabin')).length).toBeGreaterThan(0);
+    expect(textOf(root.container)).toMatch(/Nano Banana Pro · 17/);
 });

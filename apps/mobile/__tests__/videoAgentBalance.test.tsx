@@ -1,3 +1,4 @@
+import { listenForOffer } from '../src/lib/paywallPrompt';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -47,10 +48,11 @@ test('real useBalance follows retries, purchases and later lower balances', asyn
     expect(control(t('videoAgentBalance.retry'))).toBeDefined();
     await click(approveLabel()); expect(approvePlan).not.toHaveBeenCalled();
     mockGetBalance.mockResolvedValue({ balance: 0 }); await click(t('videoAgentBalance.retry'));
-    expect(hasText(t('videoAgent.buy'))).toBe(true);
+    const offer = jest.fn(), stop = listenForOffer('depleted', offer);
+    await click(approveLabel()); expect(offer).toHaveBeenCalledWith('video'); stop();
     await act(async () => publishBalance('owner',100)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(false);
-    await act(async () => publishBalance('owner',5)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(true);
-    await act(async () => publishBalance('someone-else',100)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(true);
+    await act(async () => publishBalance('owner',5)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(false);
+    await act(async () => publishBalance('someone-else',100)); expect(control(approveLabel()).props.accessibilityState.disabled).toBe(false);
 });
 test('failed retry keeps unavailable status and checking disables Retry', async () => {
     await plan(); let reject!: (e: Error) => void;

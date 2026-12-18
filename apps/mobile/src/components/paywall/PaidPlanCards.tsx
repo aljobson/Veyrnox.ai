@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useWindowDimensions, Pressable, StyleSheet, View } from 'react-native';
 import type { PaidPlan, PlanCadence } from '../../billing/paidOffer';
 import { isRecommendedPlan } from '../../lib/billing';
 import { annualDifference, creationExamples, planName, storePricePerMonth } from '../../lib/creditOffers';
@@ -21,18 +21,19 @@ interface PaidPlanCardsProps {
 // Lite / Starter / Plus radio cards for one billing period. The price is the store's own string, the credits are the
 // server's grant, and there are no savings badges or crossed-out prices. Choosing a card never charges.
 export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, disabled, onCadence, onChoose }: PaidPlanCardsProps) {
+    const stack = useWindowDimensions().fontScale >= 1.6;
     const both = plans.some(p => p.interval === 'month') && plans.some(p => p.interval === 'year');
     const shown = plans.filter(p => p.interval === cadence)
         .sort((a, b) => Number(b.generationPlan === 'starter') - Number(a.generationPlan === 'starter'));
     return <View style={styles.list}>
-        {both ? <View accessibilityRole="radiogroup" accessibilityLabel={t('paywallOffer.billingPeriod')} style={styles.cadence}>
+        {both ? <View accessibilityRole="radiogroup" accessibilityLabel={t('paywallOffer.billingPeriod')} style={[styles.cadence, stack && { flexDirection: 'column' }]}>
             {(['month', 'year'] as const).map(value => {
                 const on = value === cadence;
                 const label = t(value === 'month' ? 'creditsPage.monthly' : 'creditsPage.yearly');
                 return <Pressable key={value} testID={`cadence-${value}`} accessibilityRole="radio" accessibilityLabel={label}
                     accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={() => { if (!on) onCadence(value); }}
-                    style={[styles.segment, on && styles.segmentOn]}>
-                    <Text variant="callout" style={on ? styles.segmentOnInk : styles.fg}>{label}</Text>
+                    style={[styles.segment, stack && { flex: 0 }, on && styles.segmentOn]}>
+                    <Text maxFontSizeMultiplier={0} variant="callout" style={on ? styles.segmentOnInk : styles.fg}>{label}</Text>
                 </Pressable>;
             })}
         </View> : null}
@@ -41,11 +42,11 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
                 const amount = annualDifference(plan, plans, formatLocale());
                 return <View key={plan.id} style={styles.group}>
                     <PlanCard plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
-                    {amount ? <Text style={styles.amber}>{t('paywallOffer.saving', { amount })}</Text> : null}
+                    {amount ? <Text maxFontSizeMultiplier={0} style={styles.amber}>{t('paywallOffer.saving', { amount })}</Text> : null}
                     {examples ? (['image', 'video', 'song'] as const).map(key =>
-                        <Text key={key} variant="footnote" style={styles.fg}>{t(key === 'image' ? 'paywallOffer.image' : key === 'video' ? 'paywallOffer.video' : 'paywallOffer.song', { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
-                    <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
-                    <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}{publish ? ' · ' + t('paywallOffer.perMonth', { price: publish }) : ''}</Text>
+                        <Text maxFontSizeMultiplier={0} key={key} variant="footnote" style={styles.fg}>{t(key === 'image' ? 'paywallOffer.image' : key === 'video' ? 'paywallOffer.video' : 'paywallOffer.song', { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
+                    <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
+                    <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}{publish ? ' · ' + t('paywallOffer.perMonth', { price: publish }) : ''}</Text>
                 </View>;
             })}
         </View>
@@ -64,13 +65,13 @@ function PlanCard({ plan, selected, disabled, onChoose }: { plan: PaidPlan; sele
         disabled={disabled} onPress={() => onChoose(plan.id)} style={[styles.card, selected && styles.cardOn]}>
         <View style={styles.top}>
             <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.dot} /> : null}</View>
-            <Text variant="title3" style={[styles.fg, styles.name]}>{name}</Text>
-            {recommended ? <View style={styles.pill}><Text variant="caption" style={styles.pillInk}>{t('paywallOffer.recommended')}</Text></View> : null}
+            <Text maxFontSizeMultiplier={0} variant="title3" style={[styles.fg, styles.name]}>{name}</Text>
+            {recommended ? <View style={styles.pill}><Text maxFontSizeMultiplier={0} variant="caption" style={styles.pillInk}>{t('paywallOffer.recommended')}</Text></View> : null}
         </View>
-        <Text variant="title2" style={styles.fg}>{price}</Text>
-        <Text variant="callout" style={styles.secondary}>{grant}</Text>
-        {yearly.filter(Boolean).map(line => <Text key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
-        {selected ? <Text variant="caption" style={styles.amber}>{t('paywallOffer.selected')}</Text> : null}
+        <Text maxFontSizeMultiplier={0} variant="title2" style={styles.fg}>{price}</Text>
+        <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{grant}</Text>
+        {yearly.filter(Boolean).map(line => <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
+        {selected ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.amber}>{t('paywallOffer.selected')}</Text> : null}
     </Pressable>;
 }
 

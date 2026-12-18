@@ -23,13 +23,13 @@ const GROUPS: readonly (readonly [Key, Key | null, readonly (readonly [Key, Key]
 // The six tools a plan's credits reach, in words only: no media, no bare type icons.
 export function SixPillarGuide() {
     return <View testID="six-pillar-guide" style={styles.guide}>
-        <Text variant="title3" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.guide.title')}</Text>
+        <Text maxFontSizeMultiplier={0} variant="title3" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.guide.title')}</Text>
         {GROUPS.map(([title, note, tools]) => <View key={title} style={styles.group}>
-            <Text variant="caption" accessibilityRole="header" style={styles.amber}>{t(title)}</Text>
-            {note ? <Text variant="footnote" style={styles.secondary}>{t(note)}</Text> : null}
+            <Text maxFontSizeMultiplier={0} variant="caption" accessibilityRole="header" style={styles.amber}>{t(title)}</Text>
+            {note ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t(note)}</Text> : null}
             {tools.map(([name, body]) => <View key={name} style={styles.tool} accessible accessibilityLabel={`${t(name)}. ${t(body)}`}>
-                <Text variant="bodyStrong" style={styles.fg}>{t(name)}</Text>
-                <Text variant="footnote" style={styles.secondary}>{t(body)}</Text>
+                <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t(name)}</Text>
+                <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t(body)}</Text>
             </View>)}
         </View>)}
     </View>;

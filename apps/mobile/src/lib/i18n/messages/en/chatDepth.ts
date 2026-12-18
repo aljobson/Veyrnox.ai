@@ -28,7 +28,7 @@ export default {
   "chatDepth.wfOutcome": "Outcome",
   "chatDepth.wfStart": "Start workflow",
   "chatDepth.wfApprove": "You approve every generation.",
-  "chatDepth.wfPriceNote": "No generation runs until you press Generate.",
+  "chatDepth.wfPriceNote": "No generation runs until you press Create.",
   "chatDepth.wfClose": "Close workflow",
   "chatDepth.video": "Attach a video",
   "chatDepth.videoLabel": "Attach video frames",

@@ -206,3 +206,15 @@ test.each([
     expect(radios()).toHaveLength(0);
     expect(all()).not.toMatch(/trial|free for|free week|free month/i);
 });
+
+test('largest text stacks periods and places the inline renewal after account controls', async () => {
+    const dims = jest.spyOn(RN as { useWindowDimensions: unknown }, 'useWindowDimensions', 'get').mockReturnValue(() => ({ width: 375, height: 667, fontScale: 3, scale: 2 }));
+    try {
+        await render();
+        const nodes = root.container.queryAll(n => !!n.props.nativeID || !!n.props.testID || n.props.accessibilityRole === 'radiogroup');
+        const periods = nodes.find(n => n.props.accessibilityRole === 'radiogroup')!;
+        expect(RN.StyleSheet.flatten(periods.props.style).flexDirection).toBe('column');
+        expect(nodes.find(n => n.props.testID === 'hard-paywall')?.props.experimental_accessibilityOrder).toEqual(['offer-body', 'offer-dismiss']);
+        expect(nodes.find(n => n.props.testID === 'toggle-tool-guide')?.props.accessibilityState.expanded).toBe(false);
+    } finally { dims.mockRestore(); }
+});

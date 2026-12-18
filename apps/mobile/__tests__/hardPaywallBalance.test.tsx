@@ -1,3 +1,4 @@
+import { createApiClient } from '../src/lib/api';
 import { requestOffer } from '../src/lib/paywallPrompt';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 import { act } from 'react';
@@ -120,4 +121,50 @@ test('an accepted spend with no balance event still defers the next screen chang
     mockPath = '/job/1';
     await render();
     expect(paywall()).toBe(0);
+});
+
+import { guardedBeforeSend } from '../src/lib/guardedBeforeSend';
+import { aiConsent } from '../src/lib/aiConsentStore';
+
+test('initial read and retry block chat dispatch until affirmative access, including delayed consent', async () => {
+    const send = jest.fn(async () => ({ status: 200, ok: true } as Response));
+    const client = createApiClient({
+        baseUrl: 'https://example.invalid', getAccessToken: async () => 'fixture',
+        onSessionLost: jest.fn(), beforeSend: guardedBeforeSend, streamFetch: send,
+    });
+    const press = (path = 'chat/threads/x/messages') => client.stream('/api/v1/' + path, { method: 'POST' });
+    const consent = jest.spyOn(aiConsent, 'ensure').mockResolvedValue(undefined);
+    let reject!: (reason: Error) => void;
+    const pending = () => new Promise<never>((_, fail) => { reject = fail; });
+    mockGetBalance.mockImplementationOnce(pending).mockImplementationOnce(pending);
+    await render();
+    const blocked = async () => act(async () => {
+        for (const path of ['generations', 'music/generations', 'music/videos/submit', 'chat/threads/x/messages', 'editor/server-render', 'montage']) {
+            await expect(press(path)).rejects.toMatchObject({ status: 402 });
+        }
+    });
+    await blocked();
+    const fail = () => act(async () => reject(new Error('offline')));
+    await fail();
+    const retry = () => act(async () => {
+        root.container.queryAll(n => n.props.accessibilityLabel === t('credits.hardPaywall.retry') && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 });
+    });
+    await retry();
+    await blocked();
+    await fail();
+    await blocked();
+    expect(send).not.toHaveBeenCalled();
+    mockGetBalance.mockResolvedValue({ balance: 2 });
+    await retry();
+    await press();
+    expect(send).toHaveBeenCalledTimes(1);
+    let allow!: () => void;
+    consent.mockImplementationOnce(() => new Promise<void>(resolve => { allow = resolve; }));
+    const delayed = press();
+    mockGetBalance.mockResolvedValue({ balance: 0 });
+    mockPath = '/chat';
+    await render();
+    await act(async () => { allow(); await expect(delayed).rejects.toMatchObject({ status: 402 }); });
+    expect(send).toHaveBeenCalledTimes(1);
+    consent.mockRestore();
 });

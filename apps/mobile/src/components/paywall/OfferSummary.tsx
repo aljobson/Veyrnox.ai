@@ -45,14 +45,14 @@ export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, b
         : t('paywallOffer.subscribe');
     const Details = inline ? View : ScrollView;
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
-    return <View testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
+    return <View nativeID="offer-footer" testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
             {chosen ? <>
-                <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
-                {terms ? <Text variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
+                <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
+                {terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
             </> : null}
-            {notice ? <Text variant="footnote" style={styles.fg}>{notice}</Text> : null}
-            {status ? <Text variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
+            {notice ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{notice}</Text> : null}
+            {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
         </Details>
         {showCta ? <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} /> : null}
 

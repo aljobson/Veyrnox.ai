@@ -108,7 +108,7 @@ function SignedOutCreate() {
                     value={kind}
                     onChange={next => { setKind(next); setKeptModel(null); }}
                 />
-                {candidates.length > 1 ? <Button variant="tertiary" label={t('paywallOffer.change')} onPress={() => setChanging(!changing)} /> : null}
+                {candidates.length > 1 ? <Button variant="tertiary" label={t('paywallOffer.change')} accessibilityLabel={rawText([t('paywallOffer.change'), model?.name].filter(Boolean).join(' · '))} accessibilityState={{ expanded: changing }} onPress={() => setChanging(!changing)} /> : null}
                 {changing ? candidates.map(item => <Button key={item.id} variant="secondary"
                     label={rawText(item.name + ' · ' + t('app.create.cost', { count: String(estimateCredits(item, item.durations[0] ?? null)) }))}
                     onPress={() => { setKeptModel(item.id); setChanging(false); }} />) : null}

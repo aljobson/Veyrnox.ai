@@ -10,7 +10,7 @@ export default {
     'tryCreate.retry': 'Try again',
     'tryCreate.unavailable': 'No model is available for this right now.',
     'tryCreate.saveFailed': 'Could not keep your words on this phone. Try again.',
-    'tryCreate.signUpTitle': 'Sign up to generate',
+    'tryCreate.signUpTitle': "Sign up to create",
     'tryCreate.signUpBody': 'Your words stay on this phone and come back after you sign in.',
     "tryCreate.draftChoiceTitle": "Which draft do you want to keep?",
     "tryCreate.draftChoiceBody": "Saved words: “{saved}”\n\nNew words: “{fresh}”\n\nChoose which draft to keep. The other will be deleted.",

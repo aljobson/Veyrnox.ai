@@ -1,3 +1,4 @@
+import { listenForOffer } from '../src/lib/paywallPrompt';
 import { act } from 'react';
 import { Alert, AppState, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -56,7 +57,7 @@ test.each([new ApiError(501, 'editor_server_render_disabled'), new ApiError(403,
 test('confirm displays server credits and only then submits a durable immutable attempt', async () => {
     await render(); expect(visible('Export at 1080p for 17 credits?')).toBe(true);
     expect(request.mock.calls.filter(([path]) => path === '/api/v1/editor/server-render')).toHaveLength(0);
-    await press('Confirm export'); const createIndex = request.mock.calls.findIndex(([path]) => path === '/api/v1/editor/server-render');
+    await press('Confirm export · 17 credits'); const createIndex = request.mock.calls.findIndex(([path]) => path === '/api/v1/editor/server-render');
     expect(mockWrite).toHaveBeenCalled(); expect(mockWrite.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[createIndex]);
     const init = request.mock.calls[createIndex][1]; expect(JSON.parse(init.body)).toMatchObject({ quoted_credits: 17, resolution: '1080p', label: 'Project' }); expect(init.headers['Idempotency-Key']).toBe(B);
 });
@@ -71,17 +72,19 @@ test('offers 4K and sends a 2160p quote before any paid create', async () => {
 test('402 offers credits', async () => {
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path === '/api/v1/editor/server-render' ? Promise.reject(new ApiError(402, 'insufficient_balance')) : normal(path, init));
-    await render(); await press('Confirm export'); await press('Get credits'); expect(push).toHaveBeenCalledWith('/credits');
+    const offer = jest.fn(), stop = listenForOffer('credits', offer);
+    await render(); await press('Confirm export · 17 credits');
+    expect(offer).toHaveBeenCalledWith('edit'); expect(push).not.toHaveBeenCalled(); stop();
 });
 test('offline before prepare sends nothing, offline before confirm sends no create', async () => {
     markOffline(); await render(); expect(request).not.toHaveBeenCalled(); expect(visible(OFFLINE_PAID_MESSAGE)).toBe(true);
-    markOnline(); await press('Check again'); markOffline(); await press('Confirm export');
+    markOnline(); await press('Check again'); markOffline(); await press('Confirm export · 17 credits');
     expect(request.mock.calls.some(([path]) => path === '/api/v1/editor/server-render')).toBe(false);
 });
 test('succeeded offers Share, Library and Publish with the render job', async () => {
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.resolve({ job_id: B, render_id: A, state: 'succeeded' }) : normal(path, init));
-    await render(); await press('Confirm export'); expect(visible('Your export is ready')).toBe(true);
+    await render(); await press('Confirm export · 17 credits'); expect(visible('Your export is ready')).toBe(true);
     await press('Share export'); expect(shareOutput).toHaveBeenCalledWith('https://files.test/export', A, 'video/mp4');
     await press('Open in Library'); expect(push).toHaveBeenCalledWith('/library/files');
     await press('Publish export'); expect(push).toHaveBeenCalledWith({ pathname: '/publish/compose', params: { jobId: B } }); expect(mockRemove).toHaveBeenCalled();
@@ -90,7 +93,7 @@ test('succeeded offers Save to Photos and says when it saved or when Photos acce
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.resolve({ job_id: B, render_id: A, state: 'succeeded' }) : normal(path, init));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    await render(); await press('Confirm export');
+    await render(); await press('Confirm export · 17 credits');
     await press('Save to Photos'); expect(saveOutput).toHaveBeenCalledWith('https://files.test/export', A, 'video/mp4'); expect(visible('Saved to your Photos.')).toBe(true);
     jest.mocked(saveOutput).mockResolvedValueOnce(false);
     await press('Save to Photos'); expect(alert).toHaveBeenCalledWith('Photos access is off', expect.stringContaining('Photos'));
@@ -118,7 +121,7 @@ test('mid-send recovery replays once without quoting and keeps the original key'
 test('polling stops after five failures and Check again resumes while Cancel remains available', async () => {
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.reject(new ApiError(503, 'unavailable')) : normal(path, init));
-    await render(); await press('Confirm export'); await act(async () => jest.advanceTimersByTimeAsync(60000));
+    await render(); await press('Confirm export · 17 credits'); await act(async () => jest.advanceTimersByTimeAsync(60000));
     expect(request.mock.calls.filter(([path]) => path.includes('?job_id='))).toHaveLength(5);
     expect(root.container.queryAll(node => node.props.accessibilityLabel === 'Cancel export').length).toBeGreaterThan(0);
     await press('Check again'); expect(request.mock.calls.filter(([path]) => path.includes('?job_id='))).toHaveLength(6);
@@ -126,7 +129,7 @@ test('polling stops after five failures and Check again resumes while Cancel rem
 test('polling pauses in background and resumes when active', async () => {
     let changed!: (state: 'active' | 'background') => void;
     const listener = jest.spyOn(AppState, 'addEventListener').mockImplementation((_name, fn) => { changed = fn; return { remove: jest.fn() }; });
-    await render(); await press('Confirm export'); const count = request.mock.calls.filter(([path]) => path.includes('?job_id=')).length;
+    await render(); await press('Confirm export · 17 credits'); const count = request.mock.calls.filter(([path]) => path.includes('?job_id=')).length;
     await act(async () => changed('background')); await act(async () => jest.advanceTimersByTimeAsync(60000));
     expect(request.mock.calls.filter(([path]) => path.includes('?job_id='))).toHaveLength(count);
     await act(async () => changed('active')); expect(request.mock.calls.filter(([path]) => path.includes('?job_id='))).toHaveLength(count + 1); listener.mockRestore();
@@ -143,7 +146,7 @@ async function confirmCancel() {
 test('confirmed cancel sends DELETE and shows the returned credits', async () => {
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => init?.method === 'DELETE' ? Promise.resolve({ job_id: B, state: 'REFUNDED' }) : normal(path, init));
-    await render(); await press('Confirm export');
+    await render(); await press('Confirm export · 17 credits');
     const record = mockRecord; await confirmCancel();
     expect(request).toHaveBeenCalledWith(`/api/v1/editor/server-render?job_id=${B}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' } });
     expect(visible('The export stopped. Your credits were returned.')).toBe(true);
@@ -151,7 +154,7 @@ test('confirmed cancel sends DELETE and shows the returned credits', async () =>
     const count = polls().length; await act(async () => jest.advanceTimersByTimeAsync(60000)); expect(polls()).toHaveLength(count);
 });
 test('cancel losing to job_finished refreshes the completed render', async () => {
-    await render(); await press('Confirm export'); const count = polls().length;
+    await render(); await press('Confirm export · 17 credits'); const count = polls().length;
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => init?.method === 'DELETE' ? Promise.reject(new ApiError(409, 'job_finished'))
         : path.includes('?job_id=') ? Promise.resolve({ job_id: B, state: 'succeeded', render_id: A }) : normal(path, init));
@@ -162,12 +165,12 @@ test.each([new ApiError(409, 'price_changed'), new ApiError(409, 'render_refunde
     jest.mocked(randomUUID).mockReturnValueOnce(B).mockReturnValueOnce(A);
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path === '/api/v1/editor/server-render' ? Promise.reject(error) : normal(path, init));
-    await render(); await press('Confirm export');
+    await render(); await press('Confirm export · 17 credits');
     const retired = mockWrite.mock.calls[0][0];
     expect(mockRemove).toHaveBeenCalledWith(retired); expect(mockRecord).toBeNull(); expect(creates()).toHaveLength(1);
     request.mockImplementation(normal);
     await press('Check again'); expect(visible('Export at 1080p for 17 credits?')).toBe(true);
-    expect(creates()).toHaveLength(1); await press('Confirm export');
+    expect(creates()).toHaveLength(1); await press('Confirm export · 17 credits');
     expect(creates()).toHaveLength(2);
     expect(creates().map(([, init]) => init.headers['Idempotency-Key'])).toEqual([B, A]);
     expect(randomUUID).toHaveBeenCalledTimes(2); expect(mockRecord?.key).toBe(A);
@@ -190,7 +193,7 @@ test.each([new ApiError(501, 'editor_server_render_disabled'), new ApiError(403,
 test('uncertain send retains its record and Check again replays the identical attempt', async () => {
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path === '/api/v1/editor/server-render' ? Promise.reject(new ApiError(0, 'network')) : normal(path, init));
-    await render(); await press('Confirm export');
+    await render(); await press('Confirm export · 17 credits');
     const record = mockRecord!; expect(record).not.toBeNull(); expect(mockRemove).not.toHaveBeenCalled(); expect(creates()).toHaveLength(2);
     request.mockImplementation(normal); await press('Check again'); expect(creates()).toHaveLength(3);
     for (const [, init] of creates()) expect(init).toMatchObject({ headers: { 'Idempotency-Key': record.key }, body: JSON.stringify(record.body) });
@@ -200,7 +203,7 @@ test('failed render keeps checking until the delayed refund appears', async () =
     const normal = request.getMockImplementation()!;
     let refunded = false;
     request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.resolve({ job_id: B, state: 'failed', refunded }) : normal(path, init));
-    await render(); await press('Confirm export');
+    await render(); await press('Confirm export · 17 credits');
     expect(visible('The export failed. A credit refund has not been confirmed.')).toBe(true);
     refunded = true; await act(async () => jest.advanceTimersByTimeAsync(10000));
     expect(visible('The export stopped. Your credits were returned.')).toBe(true);
@@ -209,7 +212,7 @@ test('failed render keeps checking until the delayed refund appears', async () =
 test('refund follow-up polling is bounded and Check again can refresh it', async () => {
     const normal = request.getMockImplementation()!;
     request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.resolve({ job_id: B, state: 'failed', refunded: false }) : normal(path, init));
-    await render(); await press('Confirm export'); await act(async () => jest.advanceTimersByTimeAsync(60000));
+    await render(); await press('Confirm export · 17 credits'); await act(async () => jest.advanceTimersByTimeAsync(60000));
     expect(polls()).toHaveLength(6); // Initial failure plus five refund checks.
     await act(async () => jest.advanceTimersByTimeAsync(60000)); expect(polls()).toHaveLength(6);
     request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.resolve({ job_id: B, state: 'failed', refunded: true }) : normal(path, init));
@@ -225,12 +228,12 @@ test.each(['preparing', 'quoted', 'uploading'])('local backup metadata arriving 
     let finishQuote!: (quote: unknown) => void;
     if (phase === 'preparing') request.mockImplementationOnce(() => new Promise(resolve => { finishQuote = resolve; }));
     await render();
-    if (phase === 'uploading') await press('Confirm export');
+    if (phase === 'uploading') await press('Confirm export · 17 credits');
     const timeline = props.document.timeline as typeof document.timeline;
     props.document = { ...props.document, timeline: { ...timeline, media: { ...timeline.media, [id]: { ...timeline.media[id], assetSource: { projectId: B, assetId: A } } } } };
     props.dirty = true; await render();
     if (phase === 'preparing') await act(async () => finishQuote({ credits: 17, seconds: 4, resolution: '1080p', max_seconds: 120 }));
-    if (phase !== 'uploading') { expect(visible('Export at 1080p for 17 credits?')).toBe(true); await press('Confirm export'); }
+    if (phase !== 'uploading') { expect(visible('Export at 1080p for 17 credits?')).toBe(true); await press('Confirm export · 17 credits'); }
     else await act(async () => finishUpload(new Map([[id, `u-${A}`]])));
     expect(visible('The project changed. Save it and check the export price again.')).toBe(false);
     expect(creates()).toHaveLength(1);
@@ -241,9 +244,18 @@ test('the title and an X stay on screen above the scrolling content, also while 
     const { fixed, scrolling } = closeButtons(root.container);
     expect(fixed).toHaveLength(1); expect(scrolling).toHaveLength(1);
     expect(tapHeight(fixed[0]).width).toBeGreaterThanOrEqual(44); expect(tapHeight(fixed[0]).height).toBeGreaterThanOrEqual(44);
-    await press('Confirm export');
+    await press('Confirm export · 17 credits');
     expect(closeButtons(root.container).fixed).toHaveLength(1); expect(visible('Cancel export')).toBe(true);
     const before = request.mock.calls.length;
     await act(async () => closeButtons(root.container).fixed[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(close).toHaveBeenCalledTimes(1); expect(request.mock.calls).toHaveLength(before); expect(mockRemove).not.toHaveBeenCalled();
+});
+
+test('a known shortfall opens the offer before starting an export', async () => {
+    const offer = jest.fn(), stop = listenForOffer('credits', offer);
+    jest.mocked(props.api.getBalance).mockResolvedValue({ balance: 2 } as never);
+    await render(); await press('Confirm export · 17 credits');
+    expect(offer).toHaveBeenCalledWith('edit');
+    expect(request.mock.calls.some(([path]) => path === '/api/v1/editor/server-render')).toBe(false);
+    stop();
 });

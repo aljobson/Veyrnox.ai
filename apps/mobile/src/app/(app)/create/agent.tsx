@@ -1,3 +1,5 @@
+import { requestOffer } from '../../../lib/paywallPrompt';
+import { hardPaywallEnabled } from '../../../lib/hardPaywall';
 import { rawText } from '../../../lib/i18n/translate';
 import { getCacheUser } from '../../../lib/appCache';
 import { markSpend, publishBalance } from '../../../lib/balanceEvents';
@@ -111,7 +113,8 @@ export default function Agent() {
     }
 
     async function approve() {
-        if (!plan || busy || expired || balanceState !== 'ready') return;
+        if (!plan || busy || expired || balanceState === 'unavailable' || balance === null) return;
+        if (balanceState === 'insufficient') return requestOffer('video', { balance, price: plan.credits, hard: hardPaywallEnabled() });
         setBusy('approving');
         setError(null);
         try {
@@ -131,7 +134,7 @@ export default function Agent() {
     const footer = <View style={{ gap: ds.space.xs }}>
         {plan && !expired ? <>
             <Button accessibilityRole="button" accessibilityLabel={rawText(t('videoAgent.approve', { credits: String(plan.credits) }))} accessibilityState={{ busy: busy === 'approving' }}
-                disabled={!!busy || balanceState !== 'ready'} onPress={() => void approve()} loading={busy === 'approving'} label={t('videoAgent.approve', { credits: String(plan.credits) })} />
+                disabled={!!busy || balanceState === 'unavailable'} onPress={() => void approve()} loading={busy === 'approving'} label={t('videoAgent.approve', { credits: String(plan.credits) })} />
             <Button variant="tertiary" disabled={!!busy} label={t('videoAgent.change')} onPress={() => { setPlan(null); setError(null); }} />
         </> : <Button accessibilityRole="button" accessibilityState={{ busy: busy === 'planning' }} disabled={!!problem || !narrationResult.ok || !!busy}
             onPress={() => void makePlan()} loading={busy === 'planning'} label={t('agent.free', { value1: t(plan ? 'videoAgent.replan' : 'videoAgent.plan') })} />}
@@ -168,7 +171,7 @@ export default function Agent() {
             showLibrary ? resumeMessage : null,
             error ? { text: error, danger: true, action: showLibrary ? libraryButton : null } : null,
             !narrationResult.ok ? { text: t('videoAgent.narrationLimit'), danger: true } : null,
-            plan && balanceState === 'insufficient' ? { text: t('videoAgent.shortfall', { count: String(shortfall) }), action: <Button variant="tertiary" label={t('videoAgent.buy')} onPress={() => router.push('/credits')} /> } : null,
+            plan && balanceState === 'insufficient' ? { text: t('videoAgent.shortfall', { count: String(shortfall) }), action: <Button variant="tertiary" label={t('videoAgent.buy')} onPress={() => void approve()} /> } : null,
             plan && balanceState === 'unavailable' ? { text: t(retrying ? 'videoAgentBalance.checking' : 'videoAgentBalance.unavailable'), action: <Button variant="tertiary" label={t('videoAgentBalance.retry')} disabled={retrying || !!busy} onPress={() => void retryBalance()} /> } : null,
             resumeMessage,
         ]} />

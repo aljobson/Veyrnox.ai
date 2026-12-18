@@ -465,10 +465,10 @@ describe('making one', () => {
         expect(text()).toContain(plural('create.short', 38, { have: '3', need: '41' }));
         expect(button(t('app.music.video.receipt.again'))).toBeDefined();
         const offer = jest.fn();
-        const stop = listenForOffer(offer);
+        const stop = listenForOffer('credits', offer);
         try {
             await click(t('paywallOffer.createPrice', { credits: 41 }));
-            expect(offer).toHaveBeenCalledWith('video', 'credits');
+            expect(offer).toHaveBeenCalledWith('video');
             expect(posts('submit')).toHaveLength(0);
         } finally { stop(); }
     });

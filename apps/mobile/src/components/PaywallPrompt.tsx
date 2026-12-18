@@ -14,10 +14,10 @@ export function PaywallPrompt() {
     useEffect(() => {
         setReason(null);
         const unsubscribe = subscribeCacheUser(() => setReason(null));
-        const stop = listenForOffer((_, offer) => {
-            if (getCacheUser()) setReason(offer === 'plan' ? null : offer === 'planSheet' ? 'plan' : offer === 'depleted' ? 'depleted' : 'low');
-        });
-        return () => { unsubscribe(); stop(); };
+        const show = (value: PaywallReason | null) => () => { if (getCacheUser()) setReason(value); };
+        const stops = [listenForOffer('plan', show(null)), listenForOffer('planSheet', show('plan')),
+            listenForOffer('depleted', show('depleted')), listenForOffer('credits', show('low'))];
+        return () => { unsubscribe(); stops.forEach(stop => stop()); };
     }, [generation]);
     function close() {
         const operation = getPurchaseSnapshot();

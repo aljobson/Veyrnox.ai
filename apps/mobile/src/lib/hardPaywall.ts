@@ -93,7 +93,7 @@ export const isPaidAction = (path: string, method: string): boolean => {
     return PAID_ACTIONS.some(pattern => pattern.test(clean));
 };
 
-let locked = false;
+let locked = hardPaywallEnabled();
 const attempts = new Set<() => void>();
 export const setHardPaywallLocked = (value: boolean): void => { locked = value; };
 export const isHardPaywallLocked = (): boolean => locked;

@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AppState, AccessibilityInfo } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { GoalPreviewStage } from '../src/components/GoalPreviewStage';
 
@@ -36,11 +36,14 @@ jest.mock('expo-video', () => ({
 }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 
+jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [] }));
 let root: Root;
 let reduceMotion = false;
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     jest.clearAllMocks();
+    AppState.currentState = 'active';
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     mockPlayers.length = 0;
     reduceMotion = false;
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => reduceMotion);
@@ -65,7 +68,36 @@ test('approved Ellis clip loops silently, with poster through the first frame', 
 test('reduced motion never starts playback automatically', async () => {
     reduceMotion = true;
     await act(async () => root.render(<GoalPreviewStage />));
-    expect(mockPlayers[0].play).not.toHaveBeenCalled();
+    expect(mockPlayers).toHaveLength(0);
     expect(nodes('Image')).toHaveLength(1);
     expect(nodes('VideoView')).toHaveLength(0);
+});
+
+const toggle = () => act(() => { root.container.queryAll(n => !!n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+test('VoiceOver waits for manual play and dismissal releases the player', async () => {
+    jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(true);
+    await act(async () => root.render(<GoalPreviewStage />));
+    expect(mockPlayers).toHaveLength(0);
+    toggle();
+    expect(mockPlayers[0].play).toHaveBeenCalled();
+    act(() => root.render(<></>));
+    expect(mockPlayers[0].pause).toHaveBeenCalled();
+    expect(mockPlayers[0].release).toHaveBeenCalledTimes(1);
+});
+test('stalls release each player and stop after two explicit retries', async () => {
+    jest.useFakeTimers();
+    await act(async () => root.render(<GoalPreviewStage />));
+    for (let i = 0; i < 3; i++) {
+        if (i) toggle();
+        const frame = nodes('VideoView')[0].props.onFirstFrameRender;
+        act(() => {
+            jest.advanceTimersByTime(9000);
+            mockPlayers[i].emitStatus('loading');
+            jest.advanceTimersByTime(1000);
+        });
+        act(() => frame());
+        expect(mockPlayers[i].release).toHaveBeenCalledTimes(1);
+        expect(nodes('Image')).toHaveLength(1);
+    }
+    expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(0);
 });

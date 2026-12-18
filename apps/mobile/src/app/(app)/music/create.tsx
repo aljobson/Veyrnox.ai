@@ -205,6 +205,7 @@ export default function MusicCreate() {
         if (!owner || !ready || started || touched.current === flow || !simple || input.prompt) return;
         let live = true;
         void readSongIdea(owner).then(idea => {
+            if (live && idea === undefined) setDirectionError(t('tryCreate.saveFailed'));
             if (live && idea && touched.current !== flow && !flow.isDisposed()) {
                 const saved = e?.models.find(item => item.id === idea.modelId && item.generation_modes.includes('simple'));
                 flow.edit({ prompt: idea.prompt, ...(saved ? { model_id: saved.id } : {}) });

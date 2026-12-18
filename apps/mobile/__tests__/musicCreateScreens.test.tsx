@@ -172,12 +172,12 @@ test('price and balance after appear before confirm and only confirm spends', as
 test('insufficient balance offers credits only on Create and preserves the song', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, affordable: false, balance: 0, balance_after: -10 } : baseResponse(path, init));
     const offer = jest.fn();
-    const stop = listenForOffer(offer);
+    const stop = listenForOffer('depleted', offer);
     try {
         await mount(); await edit('prompt', 'Piano'); await waitForPrice();
         expect(offer).not.toHaveBeenCalled();
         await click(t('paywallOffer.createPrice', { credits: 10 }));
-        expect(offer).toHaveBeenCalledWith('song', 'depleted');
+        expect(offer).toHaveBeenCalledWith('song');
         expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
         expect(field(t('music.create.prompt')).props.value).toBe('Piano');
     } finally { stop(); }
@@ -195,12 +195,12 @@ test('Music Pro without access asks for a plan despite a positive balance and ne
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? { ...entitlements, models: entitlements.models.filter(m => m.requires_paid_plan).map(m => ({ ...m, available: false })) } : baseResponse(path, init));
     await mount(); await edit('prompt', 'Piano');
     const offer = jest.fn();
-    const stop = listenForOffer(offer);
+    const stop = listenForOffer('planSheet', offer);
     try {
         await waitForPrice();
         expect(offer).not.toHaveBeenCalled();
         await click(t('paywallOffer.createPrice', { credits: 20 }));
-        expect(offer).toHaveBeenCalledWith('song', 'planSheet');
+        expect(offer).toHaveBeenCalledWith('song');
         expect(mockApi.request.mock.calls.filter(([p]) => /generation/.test(p))).toHaveLength(0);
     } finally { stop(); }
 });
