@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -238,7 +239,15 @@ test('parseOnlyList fails closed on empty, whitespace, mistyped, or duplicate en
 
 test('parseCliArgs accepts --only and APPLY_MIGRATIONS_ONLY and rejects mistyped or ambiguous invocations', () => {
     assert.deepEqual(parseCliArgs(['plan'], {}), { mode: 'plan', only: null });
-    assert.deepEqual(parseCliArgs(['apply'], {}), { mode: 'apply', only: null });
+    assert.deepEqual(
+        parseCliArgs(['apply'], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push' }),
+        { mode: 'apply', only: null },
+    );
+    assert.throws(() => parseCliArgs(['apply'], {}), /manual apply requires an explicit --only/);
+    assert.throws(
+        () => parseCliArgs(['apply'], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch' }),
+        /manual apply requires an explicit --only/,
+    );
     assert.deepEqual(
         parseCliArgs(['apply', '--only', '0705_b,0704_a', '--i-mean-production'], {}),
         { mode: 'apply', only: ['0704_a.sql', '0705_b.sql'] },
@@ -373,7 +382,7 @@ test('scoped applyPending never applies any file when the list is empty, mistype
         sql('0705_d.sql'),
     ];
 
-    for (const badOnly of ['', '   ', [], '0704_c,', '0704_BAD', '0704_c,0704_c']) {
+    for (const badOnly of ['', '   ', [], undefined, null, '0704_c,', '0704_BAD', '0704_c,0704_c']) {
         const deps = fakeDeps({ appliedSeq: [['0701_a']] });
         await assert.rejects(applyPending(files, deps, files, { only: badOnly }));
         assert.equal(deps.calls.apply.length, 0, `must not apply for ${String(badOnly)}`);
@@ -465,4 +474,64 @@ test('CLI fails closed with exit 2 on empty or mistyped --only / APPLY_MIGRATION
         assert.equal(code, 2, `expected exit 2 for ${args.join(' ')}`);
         assert.match(stderr, /nothing was applied|only list|unknown argument/);
     }
+});
+
+test('enforces production ledger version numbers even when a higher ledger row matches an older file by descriptive name', async () => {
+    const files = [
+        sql('0701_drop_removed_swap_offer_telemetry.sql'),
+        sql('0703_store_purchase_pack_telemetry_path.sql'),
+        sql('0704_your_wins_detail.sql'),
+        sql('0705_your_wins_detail_models.sql'),
+        sql('0706_your_wins_trim_provenance.sql'),
+    ];
+    // Synthetic ledger row 0710 matches 0701 by descriptive name; its version number 0710
+    // must still raise highestApplied to 0710 and block lower migrations 0704, 0705, 0706.
+    const appliedNames = ['0710_drop_removed_swap_offer_telemetry'];
+    const only = '0704_your_wins_detail,0705_your_wins_detail_models,0706_your_wins_trim_provenance';
+
+    assert.throws(
+        () => pendingMigrations(appliedNames, files, files, { only }),
+        /out of order:.*0704_your_wins_detail.sql.*0705_your_wins_detail_models.sql.*0706_your_wins_trim_provenance.sql.*0710/s,
+    );
+    assert.throws(
+        () => pendingMigrations(appliedNames, files, files),
+        /out of order:.*0704_your_wins_detail.sql.*0710/s,
+    );
+
+    const deps = fakeDeps({ appliedSeq: [appliedNames] });
+    await assert.rejects(applyPending(files, deps, files, { only }), /out of order.*0710/s);
+    assert.equal(deps.calls.apply.length, 0, 'zero files applied when ledger version 0710 exceeds listed files');
+});
+
+test('blank or missing manual scope fails closed with zero applies across CLI and workflow_dispatch', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const script = join(root, 'scripts/apply-migrations.mjs');
+    const cases = [
+        { args: ['apply'], env: {} },
+        { args: ['apply', '--only='], env: {} },
+        { args: ['apply', '--only=   '], env: {} },
+        { args: ['apply'], env: { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch' } },
+        { args: ['apply', '--only='], env: { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch' } },
+    ];
+    for (const { args, env } of cases) {
+        let code = 0;
+        let stderr = '';
+        try {
+            execFileSync(process.execPath, [script, ...args], {
+                env: { PATH: process.env.PATH, ...env },
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+            });
+        } catch (err) {
+            code = err.status;
+            stderr = String(err.stderr ?? '');
+        }
+        assert.equal(code, 2, `expected exit 2 for ${args.join(' ')}`);
+        assert.match(stderr, /nothing was applied/);
+    }
+
+    const workflow = readFileSync(join(root, '.github/workflows/apply-migrations.yml'), 'utf8');
+    assert.match(workflow, /workflow_dispatch:[\s\S]*?only:[\s\S]*?required:\s*true/);
+    assert.match(workflow, /if \[ "\$EVENT_NAME" = "workflow_dispatch" \]; then\s+node scripts\/apply-migrations\.mjs plan --only="\$INPUT_ONLY"/);
+    assert.match(workflow, /if \[ "\$EVENT_NAME" = "workflow_dispatch" \]; then\s+node scripts\/apply-migrations\.mjs apply --only="\$INPUT_ONLY"/);
 });

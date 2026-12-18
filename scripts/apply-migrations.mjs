@@ -70,6 +70,14 @@ function fileNumber(name) {
     return Number(FILE_RE.exec(name)[1]);
 }
 
+/** Numeric version from a production ledger row (handles NNNN_*, phaseN_NNNN_*, and NNNN_MMMM_* ranges). */
+function ledgerNumber(name) {
+    const range = batchRange(name);
+    if (range && !range.invalid) return range.to;
+    const m = /^(?:phase\d+_)?(\d{4,})_/.exec(String(name));
+    return m ? Number(m[1]) : -1;
+}
+
 const stem = (name) => name.replace(/\.sql$/, '');
 
 /**
@@ -162,6 +170,10 @@ export function parseCliArgs(argv, env = {}) {
         throw new Error(`specify either --only or ${ONLY_ENV_VAR}, not both; nothing was applied.`);
     }
     const rawOnly = cliOnly !== undefined ? cliOnly : (hasEnvOnly ? env[ONLY_ENV_VAR] : null);
+    const isAutomatedPushApply = env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'push';
+    if (mode === 'apply' && rawOnly === null && !isAutomatedPushApply) {
+        throw new Error(`manual apply requires an explicit --only list or ${ONLY_ENV_VAR}; nothing was applied.`);
+    }
     return { mode, only: parseOnlyList(rawOnly) };
 }
 
@@ -191,8 +203,16 @@ export function missingMigrationReceipts(appliedNames, files) {
  * @param {{only?: string | string[] | null}} [options]  optional explicit allowlist of migrations
  * @returns {{name: string, text: string}[]} unapplied files, lowest number first
  */
+function resolveScopeOption(options) {
+    if (!options || !Object.prototype.hasOwnProperty.call(options, 'only')) return null;
+    if (options.only === undefined || options.only === null) {
+        throw new Error('only list must not be empty; specify migration names (nothing was applied).');
+    }
+    return parseOnlyList(options.only);
+}
+
 export function pendingMigrations(appliedNames, files, repoFiles = files, options = {}) {
-    const allowed = parseOnlyList(options?.only);
+    const allowed = resolveScopeOption(options);
     const missing = unaccounted(appliedNames, repoFiles);
     if (missing.length) {
         throw new Error(
@@ -219,6 +239,9 @@ export function pendingMigrations(appliedNames, files, repoFiles = files, option
 
     const pending = [];
     let highestApplied = -1;
+    for (const name of appliedNames) {
+        highestApplied = Math.max(highestApplied, ledgerNumber(name));
+    }
     for (const f of numbered) {
         if (isApplied(f, applied, appliedStems, ranges)) highestApplied = Math.max(highestApplied, fileNumber(f.name));
         else pending.push(f);
@@ -249,7 +272,7 @@ export function pendingMigrations(appliedNames, files, repoFiles = files, option
  * @param {{only?: string | string[] | null}} [options]
  */
 export async function applyPending(files, deps, repoFiles = files, options = {}) {
-    const allowed = parseOnlyList(options?.only);
+    const allowed = resolveScopeOption(options);
     const allowedSet = allowed ? new Set(allowed) : null;
     const planOptions = allowed ? { only: allowed } : undefined;
     const log = deps.log ?? console.log;

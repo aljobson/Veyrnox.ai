@@ -32,8 +32,8 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Optional comma-separated migration names to apply (e.g. 0704_your_wins_detail,0705_your_wins_detail_models)"
-        required: false
+        description: "Comma-separated migration names to apply (required for manual runs; blank fails closed, e.g. 0704_your_wins_detail,0705_your_wins_detail_models)"
+        required: true
         type: string
 
 permissions: {}
@@ -61,9 +61,10 @@ jobs:
       - name: Plan
         id: plan
         env:
+          EVENT_NAME: ${{ github.event_name }}
           INPUT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
         run: |
-          if [ -n "$INPUT_ONLY" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             node scripts/apply-migrations.mjs plan --only="$INPUT_ONLY" | tee plan.txt
           else
             node scripts/apply-migrations.mjs plan | tee plan.txt
@@ -130,9 +131,10 @@ jobs:
         if: env.HAS_TOKEN == 'true' && steps.tip.outputs.stale != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
           INPUT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
         run: |
-          if [ -n "$INPUT_ONLY" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             node scripts/apply-migrations.mjs apply --only="$INPUT_ONLY"
           else
             node scripts/apply-migrations.mjs apply
