@@ -1,7 +1,11 @@
 // Shared transport for the additional native adapters. Errors never contain
 // provider payloads (which can include credentials or signed media URLs).
 export async function jsonRequest(url, init = {}, fetcher = fetch) {
-    const response = await fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15000) });
+    const response = await fetcher(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(15000) });
+    if (response.status >= 300 && response.status < 400) {
+        void response.body?.cancel().catch(() => {});
+        throw new Error(`provider_request_failed_${response.status}`);
+    }
     const data = await response.json().catch(() => null);
     if (!response.ok || !data || data.error) throw new Error(`provider_request_failed_${response.status}`);
     return data;
@@ -39,7 +43,11 @@ export function requireImage(mediaType) {
 
 // Bound image buffering before upload, including responses without Content-Length.
 export async function readImage(url, maxBytes, fetcher = fetch) {
-    const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(20000) });
+    const response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    if (response.status >= 300 && response.status < 400) {
+        void response.body?.cancel().catch(() => {});
+        throw new Error('unsupported_image');
+    }
     const mime = response.headers.get('content-type')?.split(';')[0];
     if (!response.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) throw new Error('unsupported_image');
     if (Number(response.headers.get('content-length')) > maxBytes) throw new Error('image_too_large');

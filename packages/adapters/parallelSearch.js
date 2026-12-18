@@ -76,10 +76,10 @@ export async function searchWeb({ query, sessionId, modelName, signal, timeoutMs
         ac.signal.throwIfAborted();
         const id = ++requestId;
         const response = await fetchImpl(PARALLEL_MCP_URL, {
-            method: 'POST', redirect: 'error', signal: ac.signal, headers: { ...headers },
+            method: 'POST', redirect: 'manual', signal: ac.signal, headers: { ...headers },
             body: JSON.stringify({ jsonrpc: '2.0', ...(notification ? {} : { id }), method, ...(params === undefined ? {} : { params }) }),
         });
-        if (!response.ok) {
+        if ((response.status >= 300 && response.status < 400) || !response.ok) {
             void response.body?.cancel().catch(() => {});
             throw new SearchError(httpError(response.status));
         }
@@ -133,10 +133,11 @@ export async function searchWeb({ query, sessionId, modelName, signal, timeoutMs
             // Cleanup failures must not replace useful results or the original error.
             if (headers['Mcp-Session-Id'] && !ac.signal.aborted) {
                 const response = await fetchImpl(PARALLEL_MCP_URL, {
-                    method: 'DELETE', redirect: 'error', signal: ac.signal,
+                    method: 'DELETE', redirect: 'manual', signal: ac.signal,
                     headers: { ...headers, 'MCP-Protocol-Version': headers['MCP-Protocol-Version'] || PROTOCOL },
                 });
                 void response.body?.cancel().catch(() => {});
+                if (response.status >= 300 && response.status < 400) throw new SearchError('search_unavailable');
             }
         } catch { /* best-effort MCP session cleanup */ }
         finally {
