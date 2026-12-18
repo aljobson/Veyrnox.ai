@@ -132,3 +132,53 @@ test('failed access cannot be replaced by a cached five-credit quote, retry need
   assert.equal(sends, 1);
   h.dispose();
 });
+
+test('focus invalidates funded access while subscription fails and Publish is still pending', async () => {
+  const { hookHarness } = await import('./helpers/editorRoundHarness.mjs');
+  const { hardPaywallState } = await import('../app/veyrnox/_lib/hardPaywall.mjs');
+  const events = new Map();
+  const h = hookHarness({ browser: { addEventListener: (key, fn) => events.set(key, fn), removeEventListener() {} } });
+  const stale = Promise.withResolvers();
+  const publish = Promise.withResolvers();
+  let refreshing = false, failed = false, sends = 0;
+  const gatewayFetch = async path => {
+    if (path === '/social/plan') return refreshing ? publish.promise : stale.promise;
+    if (failed && path === '/subscriptions') throw Error('offline');
+    return { balance: 5 };
+  };
+  const { Plans } = h.load('app/veyrnox/_components/HardPaywallGate.jsx', {
+    '../../lib/authClient': { getStoredUserId: () => 'one' },
+    '../_lib/gateway': { gatewayFetch },
+    '../_lib/hardPaywall.mjs': { hardPaywallState },
+    '../_lib/paywallPrompt.mjs': { runPaidPress },
+    './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
+  }, ['Plans']);
+  const view = () => h.render(Plans, { account:'one', enabled:true, children:'studio' }).props;
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  view();
+  await settle();
+  const cached = view().value;
+  const press = (guard = view().value) => guard({ balance:5, price:5 }, () => sends++);
+  refreshing = failed = true;
+  events.get('focus')();
+  await settle();
+  press();
+  assert.equal(sends, 0);
+  assert.equal(view().children[1].props.unknown, true);
+  failed = false;
+  view().children[1].props.onRetry();
+  press(cached);
+  assert.equal(sends, 0, 'even an existing callback must wait for the new reads');
+  await settle();
+  view().children[1].props.onClose();
+  press();
+  assert.equal(sends, 1, 'Publish must not hold up a successful access check');
+  publish.resolve({});
+  await settle();
+  stale.resolve({ entitlement: { subscription: { status: 'active' } } });
+  await settle();
+  view().value({ balance:0, price:5 }, () => sends++);
+  assert.equal(view().children[1].props.unknown, false, 'the older Publish response cannot reopen access');
+  assert.equal(sends, 1);
+  h.dispose();
+});

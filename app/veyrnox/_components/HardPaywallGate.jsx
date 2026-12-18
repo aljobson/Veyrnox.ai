@@ -34,48 +34,32 @@ export function HardPaywallGate({ enabled, firstRun = false, children }) {
 const FRESH = { generation: undefined, publish: undefined, failed: false, balance: undefined };
 
 function Plans({ account: id, enabled, firstRun, children }) {
-  const [reads, setReads] = useState(FRESH);
   const [offer, setOffer] = useState(null);
-  const live = useRef(true);
-  const latest = useRef(0);
-  const checking = useRef(0);
-  // Refreshes only update access data. Only the paid press can display an offer.
-  const checkBalance = useCallback(async () => {
-    const seq = ++checking.current;
-    let balance;
-    try {
-      const body = await gatewayFetch('/balance');
-      balance = typeof body?.balance === 'number' && Number.isFinite(body.balance) ? body.balance : null;
-    } catch { balance = null; }
-    if (!live.current || seq !== checking.current) return;
-
-    setReads((current) => ({ ...current, balance }));
-  }, []);
-  const checkPlans = useCallback(async () => {
-    const seq = ++latest.current;
-    const [generation, publish] = await Promise.allSettled([gatewayFetch('/subscriptions'), gatewayFetch('/social/plan')]);
-    // Overlapping checks (focus, checkout, retry): only the newest answer counts.
-    if (!live.current || seq !== latest.current) return;
-    setReads((current) => ({
-      ...current,
-      generation: generation.status === 'fulfilled' ? generation.value.subscription ?? null : undefined,
-      // Publish plans may be closed (503) or unreadable: that only means no Publish plan.
-      publish: publish.status === 'fulfilled' ? publish.value.entitlement?.subscription ?? null : null,
-      failed: generation.status === 'rejected',
-    }));
-  }, []);
+  // Only press handlers consume access. Replace the entire snapshot synchronously
+  // so even a handler captured before focus cannot spend against stale reads.
+  const access = useRef(FRESH);
   const check = useCallback(() => {
     if (!enabled) return;
-    checkBalance();
-    checkPlans();
-  }, [enabled, checkBalance, checkPlans]);
+    const next = { ...FRESH, publish: null };
+    access.current = next;
+    // Each refresh owns its snapshot. Late responses only modify the old one.
+    gatewayFetch('/balance').then(body => {
+      next.balance = Number.isFinite(body?.balance) ? body.balance : null;
+    }).catch(() => { next.balance = null; });
+    gatewayFetch('/subscriptions').then(body => {
+      next.generation = body.subscription ?? null;
+    }).catch(() => { next.failed = true; });
+    // Publish is optional and cannot delay either required result.
+    gatewayFetch('/social/plan').then(body => {
+      next.publish = body.entitlement?.subscription ?? null;
+    }).catch(() => { next.publish = null; });
+  }, [enabled]);
   useEffect(() => {
-    live.current = true;
     check();
     window.addEventListener('veyrnox:balance-changed', check);
     window.addEventListener('focus', check);
     return () => {
-      live.current = false;
+      access.current = FRESH;
       window.removeEventListener('veyrnox:balance-changed', check);
       window.removeEventListener('focus', check);
     };
@@ -86,6 +70,7 @@ function Plans({ account: id, enabled, firstRun, children }) {
       window.dispatchEvent(new CustomEvent('veyrnox:auth-required'));
       return;
     }
+    const reads = access.current;
     const balance = options.balance ?? reads.balance;
     // An older quote must never override a failed or pending access check.
     const state = enabled && (reads.failed || reads.balance == null || reads.generation === undefined)
@@ -107,7 +92,7 @@ function Plans({ account: id, enabled, firstRun, children }) {
     {offer && (['credits','planRequired'].includes(offer.reason)
       ? <PaywallOffer reason={offer.reason} onClose={close} />
       : <PlanDialog saved={offer.saved} attached={offer.attached} planRequired={offer.planRequired} kind={offer.kind} unknown={offer.reason === 'unknown'} account={id} firstRun={firstRun}
-          onClose={close} onRetry={() => { close(); setReads(FRESH); check(); }} />)}
+          onClose={close} onRetry={() => { close(); check(); }} />)}
   </PaidAction.Provider>;
 }
 

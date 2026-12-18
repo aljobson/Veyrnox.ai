@@ -32,6 +32,7 @@ for (const [index, path] of callers.entries()) {
           kind: 'image', keepIdea: null, draftRecovery: {}, free: false, cost: 5, credits: 5, payable: 5,
           speechCredits: 5, totalCredits: 5, model: { credits: 5 }, offer: { credits: 5 }, plan: { credits: 5 }, g: { balance, quote } };
         const options = Function(...Object.keys(fields), 'return (' + args + ')')(...Object.values(fields));
+        if (path.endsWith('EditSheet.js')) assert.equal(options.kind, 'editing');
         assert.equal(options.price, 5);
         assert.equal(options.balance, balance);
         const calls = [];

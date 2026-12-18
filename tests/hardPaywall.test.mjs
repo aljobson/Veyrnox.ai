@@ -65,9 +65,9 @@ test('the app template wraps the page in the gate without a free-reward host', (
 
 test('the gate reads the Publish plan from entitlement, uses the stored identity and keeps only the newest check', () => {
   const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
-  assert.match(gate, /publish\.value\.entitlement\?\.subscription/);
+  assert.match(gate, /next\.publish = body\.entitlement\?\.subscription/);
   assert.match(gate, /getStoredUserId\(\)/);
-  assert.match(gate, /seq !== latest\.current/);
+  assert.match(gate, /const next = \{ \.\.\.FRESH, publish: null \};\s*access\.current = next;/);
   assert.match(gate, /t\(planRequired \? 'app.b90.pro' : 'app.paywall.generation.body'\)/);
   assert.doesNotMatch(gate, /HARD_PAYWALL_STARTER_CREDITS|bodyFree/);
 });

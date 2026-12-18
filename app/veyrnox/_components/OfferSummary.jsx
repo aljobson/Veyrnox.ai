@@ -23,10 +23,14 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
   useEffect(() => {
     if (!summary.current || typeof IntersectionObserver === 'undefined') return;
     const panel = summary.current.closest('dialog');
-    const target = panel?.querySelector('[data-review-slot]');
-    if (!target) return;
+    const target = panel ? panel.querySelector('[data-review-slot]')
+      : summary.current.closest('#credit-subscriptions')?.querySelector('[data-credits-review]');
+    if (!target) {
+      setSlot(null);
+      return;
+    }
     // Reserve real layout space. At large text the review action stays in flow.
-    const measure = () => setSlot(parseFloat(getComputedStyle(panel).fontSize) >= 22 ? null : target);
+    const measure = () => setSlot(parseFloat(getComputedStyle(panel ?? summary.current).fontSize) >= 22 ? null : target);
     const resize = new ResizeObserver(measure);
     resize.observe(summary.current);
     measure();

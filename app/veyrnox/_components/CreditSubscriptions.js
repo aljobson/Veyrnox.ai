@@ -114,7 +114,7 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
       {hasYearly && (
         <div role="radiogroup" aria-label={t('public.subscription.cadence.label')} className="mt-6 flex flex-wrap gap-1 rounded-2xl border border-vx-border p-1">
           {CADENCES.map((value) => (
-            <label key={value} className={`flex min-h-11 flex-[1_0_9rem] cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold focus-within:outline focus-within:outline-2 focus-within:outline-[#FFD184] ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}>
+            <label key={value} onFocus={event => event.currentTarget.scrollIntoView({ block: 'center', inline: 'nearest' })} className={`flex min-h-11 flex-[1_0_9rem] cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold focus-within:outline focus-within:outline-2 focus-within:outline-[#FFD184] ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}>
               <input type="radio" name={`cadence-${uid}`} checked={cadence === value}
                 onChange={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(planForCadence(selected, plans, value)); }} />
               {value === CADENCES[1] ? t('public.subscription.cadence.year') : t('public.subscription.cadence.month')}
@@ -848,6 +848,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
           )}
         </div>
       )}
+      {account && offering && <div data-credits-review className="sticky bottom-0 z-10" />}
     </section>
   );
 }

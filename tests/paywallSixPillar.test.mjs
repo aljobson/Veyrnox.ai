@@ -219,3 +219,11 @@ test('text and focus on the dark gate keep their contrast in light, dark and hig
   assert.match(summary, /<div className=\{`mt-4 \$\{CONSENT_FOCUS\}`\}>\{children\}<\/div>/);
   assert.match(read(path.join(COMPONENTS, 'OfferHeader.jsx')), /<summary className=\{`[^`]*\$\{FOCUS_RING\}/);
 });
+
+test('standalone Credits reserves a review slot after the cards and cadence focus reveals the whole label', () => {
+  const source = read(path.join(COMPONENTS, 'CreditSubscriptions.js'));
+  const summary = read(path.join(COMPONENTS, 'OfferSummary.jsx'));
+  assert.match(source, /<Plans [\s\S]*<OfferSummary[\s\S]*data-credits-review/);
+  assert.match(summary, /data-credits-review/);
+  assert.match(source, /onFocus=.*currentTarget\.scrollIntoView/);
+});
