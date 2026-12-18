@@ -4,6 +4,15 @@ import { getMusicDiscoverSeed, normalizeMusicSampleMix } from '../../../../../li
 import { isMusicSavedMixId } from '../../../_lib/music/savedMixes.js';
 import { musicRuntimeFlag } from '../../../../../lib/musicRuntime.js';
 import { musicDailyChallengeAt } from '../../../../../lib/musicDailyChallenge.js';
+import {
+  musicAlbumsEnabled,
+  musicBeatEditorEnabled,
+  musicLibraryEnabled,
+  musicPlaylistsEnabled,
+  musicUiEnabled,
+} from '../../../../../lib/musicBackend.js';
+import { musicLibraryTabsEnabled } from '../../../../../lib/musicLibraryTabs.js';
+import { musicBlocksEnabled } from '../../../../../lib/musicBlocks.js';
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -29,5 +38,14 @@ export default async function MusicDiscoverPage({ searchParams }) {
   const initialSavedMixId = initialSample && isMusicSavedMixId(rawSavedMixId) ? rawSavedMixId : '';
   const initialMixName = initialSavedMixId && typeof rawMixName === 'string' ? rawMixName.slice(0, 64) : '';
   const dailyChallenge = musicRuntimeFlag('dailyChallenge') ? musicDailyChallengeAt() : null;
-  return <MusicDiscover initialSample={initialSample} initialMix={initialMix} initialSavedMixId={initialSavedMixId} initialMixName={initialMixName} dailyChallenge={dailyChallenge} />;
+  const uiEnabled = musicUiEnabled();
+  const discoverFlags = {
+    libraryEnabled: uiEnabled && musicLibraryEnabled(),
+    albumsEnabled: uiEnabled && musicAlbumsEnabled(),
+    playlistsEnabled: uiEnabled && musicPlaylistsEnabled(),
+    beatEditorEnabled: uiEnabled && musicBeatEditorEnabled(),
+    tabsEnabled: uiEnabled && musicLibraryTabsEnabled(),
+    blocksEnabled: musicBlocksEnabled(),
+  };
+  return <MusicDiscover initialSample={initialSample} initialMix={initialMix} initialSavedMixId={initialSavedMixId} initialMixName={initialMixName} dailyChallenge={dailyChallenge} discoverFlags={discoverFlags} />;
 }
