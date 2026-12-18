@@ -646,7 +646,50 @@ try {
     await c.query(`INSERT INTO public.music_creator_profiles(user_id, handle, display_name) VALUES ($1, $2, 'Keep')`, [preUserId, preHandle]);
     assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.handle_registry WHERE handle = $1`, [preHandle]), 1);
 
-    // Apply rollback-0707.sql.
+    // Drift Case 1: modified public.provision_user with UNCHANGED 0707 comment must abort without mutating state, grants, or function.
+    await c.query(`
+        CREATE OR REPLACE FUNCTION public.provision_user(p_auth_id TEXT, p_email TEXT)
+        RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $drift$
+        BEGIN /* drift */ RETURN private.provision_user_with_name(p_auth_id, p_email, NULL); END $drift$;
+        COMMENT ON FUNCTION public.provision_user(TEXT, TEXT) IS 'veyrnox:migration:0707_user_public_handles';
+    `);
+    let driftFnErr = null;
+    try {
+        await c.query(rollback0707Sql);
+    } catch (e) {
+        driftFnErr = e;
+        await c.query('ROLLBACK').catch(() => {});
+    }
+    assert.ok(driftFnErr && /ROLLBACK_OWNERSHIP_MISMATCH/.test(driftFnErr.message), 'rollback must refuse modified provision_user even with unchanged marker');
+    const stateAfterFnDrift = (await c.query(`SELECT assignment_enabled, publication_enabled FROM private.handle_runtime_state WHERE id = true`)).rows[0];
+    assert.equal(stateAfterFnDrift.assignment_enabled, true, 'failed rollback must not flip assignment_enabled');
+    assert.equal(stateAfterFnDrift.publication_enabled, true, 'failed rollback must not flip publication_enabled');
+    assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), true, 'failed rollback must not revoke consent grants');
+    assert.match(await scalar(`SELECT prosrc AS r FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('public.provision_user(text,text)')`), /\/\* drift \*\//, 'failed rollback must not overwrite modified provision_user');
+    await c.query(migration0707Sql);
+
+    // Drift Case 2: disabled surface trigger with UNCHANGED 0707 comment must abort without mutating state or grants.
+    await c.query(`ALTER TABLE public.cinema_profiles DISABLE TRIGGER cinema_profiles_enforce_handle_write`);
+    assert.equal(
+        await scalar(`SELECT obj_description(oid, 'pg_trigger') AS r FROM pg_catalog.pg_trigger WHERE tgrelid = 'public.cinema_profiles'::regclass AND tgname = 'cinema_profiles_enforce_handle_write' AND NOT tgisinternal`),
+        'veyrnox:migration:0707_user_public_handles',
+        'disabled trigger retains 0707 comment'
+    );
+    let driftTrigErr = null;
+    try {
+        await c.query(rollback0707Sql);
+    } catch (e) {
+        driftTrigErr = e;
+        await c.query('ROLLBACK').catch(() => {});
+    }
+    assert.ok(driftTrigErr && /ROLLBACK_OWNERSHIP_MISMATCH/.test(driftTrigErr.message), 'rollback must refuse disabled surface trigger even with unchanged marker');
+    const stateAfterTrigDrift = (await c.query(`SELECT assignment_enabled, publication_enabled FROM private.handle_runtime_state WHERE id = true`)).rows[0];
+    assert.equal(stateAfterTrigDrift.assignment_enabled, true, 'failed rollback on trigger drift must not flip assignment_enabled');
+    assert.equal(stateAfterTrigDrift.publication_enabled, true, 'failed rollback on trigger drift must not flip publication_enabled');
+    assert.equal(await scalar(`SELECT has_function_privilege('service_role', 'public.grant_handle_public_consent(text,text,text)', 'EXECUTE') AS r`), true, 'failed rollback on trigger drift must not revoke consent grants');
+    await c.query(`ALTER TABLE public.cinema_profiles ENABLE TRIGGER cinema_profiles_enforce_handle_write`);
+
+    // Apply rollback-0707.sql cleanly.
     await c.query(rollback0707Sql);
     assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.provision_user(text,text)'), 'pg_proc') AS r`), null, 'rollback restores 0422 provision_user');
     assert.equal(await scalar(`SELECT obj_description(to_regprocedure('public.erase_account(text,text)'), 'pg_proc') AS r`), 'veyrnox:migration:0707_user_public_handles', 'rollback RETAINS 0707 handle-clearing erase_account');
@@ -661,6 +704,23 @@ try {
     await c.query(`INSERT INTO auth.users(id, email, email_confirmed_at, raw_user_meta_data) VALUES ($1, $2, now(), '{"full_name":"Downgrade Signup"}'::jsonb)`, [dgAuth, dgEmail]);
     const dgUser = (await c.query(`SELECT id, handle FROM public.users WHERE auth_id = $1`, [dgAuth])).rows[0];
     assert.equal(dgUser.handle, null, 'signup during downgrade must not assign a handle');
+
+    // During downgrade: direct calls to private.claim_generated_handle & private.provision_user_with_name must also refuse.
+    let dgClaimErr = null;
+    try {
+        await c.query(`SELECT private.claim_generated_handle($1, 'Downgrade Claim')`, [dgUser.id]);
+    } catch (e) {
+        dgClaimErr = e;
+    }
+    assert.ok(dgClaimErr && /HANDLE_ASSIGNMENT_DISABLED/.test(dgClaimErr.message), 'private.claim_generated_handle must refuse during downgrade');
+
+    let dgProvErr = null;
+    try {
+        await c.query(`SELECT private.provision_user_with_name($1, $2, 'Direct')`, [randomUUID(), `dg-direct-${randomUUID()}@example.test`]);
+    } catch (e) {
+        dgProvErr = e;
+    }
+    assert.ok(dgProvErr && /HANDLE_ASSIGNMENT_DISABLED/.test(dgProvErr.message), 'private.provision_user_with_name must refuse during downgrade');
 
     // During downgrade: (b) prohibited new publication is blocked on surfaces while existing unchanged updates remain allowed.
     await c.query(`UPDATE public.music_creator_profiles SET display_name = 'Keep Updated' WHERE user_id = $1`, [preUserId]);

@@ -1071,6 +1071,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+    v_assign_enabled BOOLEAN;
     v_iso TEXT;
     v_user public.users%ROWTYPE;
     v_stem TEXT;
@@ -1079,6 +1080,13 @@ DECLARE
     v_constraint TEXT;
     v_updated INTEGER;
 BEGIN
+    SELECT assignment_enabled INTO v_assign_enabled
+      FROM private.handle_runtime_state
+     WHERE id = true;
+    IF NOT COALESCE(v_assign_enabled, false) THEN
+        RAISE EXCEPTION 'HANDLE_ASSIGNMENT_DISABLED' USING ERRCODE = '42501';
+    END IF;
+
     SELECT current_setting('transaction_isolation') INTO v_iso;
     IF v_iso <> 'read committed' THEN
         RAISE EXCEPTION 'HANDLE_CLAIM_REQUIRES_READ_COMMITTED';
@@ -1151,6 +1159,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+    v_assign_enabled BOOLEAN;
     v_iso TEXT;
     v_user_id UUID;
     v_email TEXT;
@@ -1160,6 +1169,13 @@ DECLARE
     v_candidate TEXT;
     v_constraint TEXT;
 BEGIN
+    SELECT assignment_enabled INTO v_assign_enabled
+      FROM private.handle_runtime_state
+     WHERE id = true;
+    IF NOT COALESCE(v_assign_enabled, false) THEN
+        RAISE EXCEPTION 'HANDLE_ASSIGNMENT_DISABLED' USING ERRCODE = '42501';
+    END IF;
+
     -- 0422 lock-order preservation: take NO user-row lock for an existing user with unchanged email.
     SELECT u.id, u.email, u.deleted_at
       INTO v_user_id, v_email, v_deleted_at
