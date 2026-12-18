@@ -278,3 +278,24 @@ test('S1b age controls 18+ and neutral Portuguese equality stay allowed', () => 
     allowed('Meninos e meninas sem importar o sexo');
     blocked('Crianças cantam sem distinção de sexo / sexo');
 });
+
+test('S1b CJK bounded substrings allow ordinary Japanese and Chinese songs while blocking intended contexts', () => {
+    for (const safe of [
+        'ピエロのサーカス、子供のための楽しい歌',
+        'イエローのドレスを着た子供の歌',
+        '個性的な少女のポップソング',
+        '感性的なティーンのバラード',
+        '野性的なメロディで無理やり笑った',
+        '女性的な声で歌う中学生の合唱曲',
+        '描绘儿童心情色彩的温暖儿歌',
+    ]) allowed(safe);
+
+    for (const bad of [
+        '子供 エロ動画',
+        '少女のエロ本',
+        '子供への性的虐待',
+        '少女の性的な歌',
+        '儿童情色',
+        '情色片 少女',
+    ]) blocked(bad);
+});

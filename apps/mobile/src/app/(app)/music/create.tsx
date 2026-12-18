@@ -156,7 +156,8 @@ export default function MusicCreate() {
     const langOverhead = songLanguageOverhead(e, input.songLanguage, input.instrumental);
     const basePromptMax = suno && model ? modelCounterLimit(model, 'prompt') ?? Infinity : 500;
     const promptMax = Number.isFinite(basePromptMax) ? Math.max(0, basePromptMax - langOverhead) : basePromptMax;
-    const setWords = (text: string) => edit({ prompt: replaceMusicStyleText(input.prompt, text, promptMax) });
+    const editPromptMax = Number.isFinite(basePromptMax) ? Math.min(basePromptMax, Math.max(promptMax, Array.from(input.prompt).length)) : basePromptMax;
+    const setWords = (text: string) => edit({ prompt: replaceMusicStyleText(input.prompt, text, editPromptMax) });
     const voiceLocked = model?.controls.instrumental === 'required';
     const updateDirection = (choice: MusicSmartDirection, instrumentalOverride?: boolean) => {
         const next = voiceLocked ? { ...choice, voice: 'Instrumental' } : choice;
@@ -264,6 +265,7 @@ export default function MusicCreate() {
             directionError ? { text: directionError, danger: true } : null,
             lyricNotice ? { text: lyricNotice } : null,
             lyricReview ? { text: t('music.lyricAssistant.reviewTitle'), action: <Button variant="tertiary" label={t('music.lyricAssistant.reviewInMusic')} onPress={() => setSheet('review')} /> } : null,
+            reasons.includes('over_length') ? { text: t('music.create.over_length'), danger: true } : null,
             missing ? { text: t(HINTS[missing]) } : null,
             !simple && state.draft && state.saveStatus === 'saving' ? { text: t('music.draft.saving') } : null,
             allowanceText ? { text: allowanceText } : null,
@@ -315,7 +317,7 @@ export default function MusicCreate() {
                         {simple ? <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={split.text}
                             enhanceLabel={t('app.music.suno.surprise')} enhanceIcon="magicWand" onEnhance={() => setWords(nextMusicPrompt(split.text))}
                             counter={t('music.create.counter', { count: Array.from(input.prompt).length + (input.prompt.trim() ? langOverhead : 0), max: Number.isFinite(basePromptMax) ? basePromptMax : 500 })}
-                            maxLength={Number.isFinite(promptMax) ? promptMax : undefined} onChangeText={setWords} />
+                            maxLength={Number.isFinite(editPromptMax) ? editPromptMax : undefined} onChangeText={setWords} />
                             : <>
                                 {restoredNotice}
                                 <MusicLyricsPanel value={input.lyrics} max={lyricsMax} onChange={lyrics => edit({ lyrics })} tools={lyricTools} saved={saved} />

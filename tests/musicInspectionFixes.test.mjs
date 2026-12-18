@@ -79,7 +79,7 @@ test('R7: only non-Suno prompts have the browser UTF-16 maxLength limit', () => 
   }
   const astral = '\u{20000}';
   assert.equal(capSunoText(astral.repeat(6), 5), astral.repeat(5));
-  assert.match(readFileSync(`${base}music/SunoSimpleFields.jsx`, 'utf8'), /<MusicPromptBox limitByCodePoint[\s\S]*?setDescription\(capSunoText\(value, promptMax\)\)/);
+  assert.match(readFileSync(`${base}music/SunoSimpleFields.jsx`, 'utf8'), /<MusicPromptBox limitByCodePoint[\s\S]*?setDescription\(capSunoText\(value, (?:promptMax|editPromptMax)\)\)/);
   assert.doesNotMatch(readFileSync(`${base}music/MusicSimpleFields.jsx`, 'utf8'), /limitByCodePoint/);
 });
 

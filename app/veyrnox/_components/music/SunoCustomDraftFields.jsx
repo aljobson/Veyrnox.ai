@@ -6,7 +6,7 @@ import { MusicDescribeRestoredNotice } from './MusicDescribeRestoredNotice';
 import { MusicSunoControls } from './MusicSunoControls';
 import { useI18n } from '../../../../components/I18nProvider';
 
-import { capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomMissing, sunoCustomReady, sunoLimit, sunoLanguageOverhead, sunoVoiceControls } from './musicSunoForm';
+import { capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomMissing, sunoCustomReady, sunoEditLimit, sunoLimit, sunoLanguageOverhead, sunoVoiceControls } from './musicSunoForm';
 import { MusicSongLanguageField } from './MusicSongLanguageField';
 
 import { canMergeMusicStyleDirection, mergeMusicStyleDirection, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
@@ -81,7 +81,8 @@ export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, 
   function updateDraft(field, value) {
     clearQuote();
     if (field !== 'styles') return custom.update(field, value);
-    return custom.update('styles', (current) => replaceMusicStyleText(current, value, effectiveStylesMax ?? Infinity));
+    const editStylesMax = sunoEditLimit(stylesMax, effectiveStylesMax, custom.draft.styles);
+    return custom.update('styles', (current) => replaceMusicStyleText(current, value, editStylesMax ?? Infinity));
   }
 
   function startFresh() {

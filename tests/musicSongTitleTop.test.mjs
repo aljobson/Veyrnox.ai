@@ -25,7 +25,8 @@ function load(name, imports = {}) {
   return loaded.exports;
 }
 
-const sunoForm = load('musicSunoForm.js');
+const styleDirection = load('musicStyleDirection.js');
+const sunoForm = load('musicSunoForm.js', { './musicStyleDirection.js': styleDirection });
 const premium = { id: 'ace-step-1.5', name: 'Premium', ...crunEntitlement({ id: 'ace-step-1.5' }) };
 const basic = { id: 'ace-step', name: 'Basic', ...crunEntitlement({ id: 'ace-step' }) };
 
@@ -44,6 +45,7 @@ const { SunoSimpleFields } = load('SunoSimpleFields.jsx', {
   './MusicCreateSession': { useMusicCreateSession: () => ({ pendingConfirmation: null, busy: '' }) },
   './musicSunoForm': sunoForm,
   './MusicAdvancedDirectionFields': { buildMusicDirection: (text) => text, EMPTY_MUSIC_DIRECTION: { voice: '' }, MusicAdvancedDirectionFields: () => null },
+  './MusicSongLanguageField': { MusicSongLanguageField: () => null },
 });
 
 function* walk(node) {

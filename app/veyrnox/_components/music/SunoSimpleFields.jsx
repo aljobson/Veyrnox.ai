@@ -10,8 +10,8 @@ import { MusicCreateControlsRow, MusicModelChoices } from './MusicCreateControls
 import { MusicCreateAction } from './MusicCreateAction';
 import { MusicDurationField } from './MusicDurationField';
 import { useMusicCreateSession } from './MusicCreateSession';
-import { capSunoText, initialSunoInstrumental, MUSIC_SONG_TITLE_MAX, sunoLimit, sunoDescribeQuoteRequest, sunoDuration, sunoLanguageOverhead } from './musicSunoForm';
-import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
+import { capSunoText, initialSunoInstrumental, MUSIC_SONG_TITLE_MAX, sunoDescribePromptState, sunoDescribeQuoteRequest, sunoDuration, sunoEditLimit, sunoLanguageOverhead, sunoLimit } from './musicSunoForm';
+import { EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
 import { MusicSongLanguageField } from './MusicSongLanguageField';
 
 export function SunoSimpleFields({ describeRestored, setDescribeRestored, entitlements, model, modelId, setModelId, description, setDescription, sampleSeed, sampleMix, onRemoveSample, instrumental, setInstrumental, clearQuote, reviewQuote, canQuote, hasSharedSlot, title, setTitle, activeTemplate, onRemoveTemplate }) {
@@ -24,14 +24,12 @@ export function SunoSimpleFields({ describeRestored, setDescribeRestored, entitl
   const [songLanguage, setSongLanguage] = useState('auto');
   const durationSeconds = sunoDuration(model, wantedDuration);
   const languageOverhead = instrumental ? 0 : sunoLanguageOverhead(entitlements?.song_languages, songLanguage);
-  const effectivePromptMax = Number.isSafeInteger(promptMax) ? Math.max(0, promptMax - languageOverhead) : promptMax;
   const basePrompt = sampleSeed ? buildMusicSamplePrompt(sampleSeed, description, sampleMix) : description;
-  const directedPrompt = buildMusicDirection(basePrompt, direction, effectivePromptMax);
-  const promptTooLongForLanguage = Boolean(
-    !instrumental && languageOverhead > 0 && Number.isSafeInteger(promptMax)
-    && Array.from(directedPrompt.trim()).length + languageOverhead > promptMax,
-  );
-  const request = model ? sunoDescribeQuoteRequest({
+  const { effectivePromptMax, directedPrompt, promptTooLongForLanguage } = sunoDescribePromptState({
+    basePrompt, direction, promptMax, languageOverhead, instrumental,
+  });
+  const editPromptMax = sunoEditLimit(promptMax, effectivePromptMax, description);
+  const request = model && !promptTooLongForLanguage ? sunoDescribeQuoteRequest({
     model, prompt: directedPrompt, instrumental, title, durationSeconds,
     songLanguage: instrumental ? 'auto' : songLanguage,
   }) : null;
@@ -54,7 +52,7 @@ export function SunoSimpleFields({ describeRestored, setDescribeRestored, entitl
       {describeRestored ? <MusicDescribeRestoredNotice onStartFresh={startFresh} /> : null}
       <MusicSampleSeedCard seed={sampleSeed} mix={sampleMix} onRemove={onRemoveSample} />
       <LicensedTemplateCard disabled={Boolean(busy)} template={activeTemplate} onRemove={onRemoveTemplate} />
-      <MusicPromptBox limitByCodePoint value={description} max={effectivePromptMax} onChange={value => { setDescription(capSunoText(value, effectivePromptMax)); clearQuote(); }} title={{ value: title, max: titleMax, onChange: value => { setTitle(capSunoText(value, titleMax)); clearQuote(); } }} />
+      <MusicPromptBox limitByCodePoint value={description} max={effectivePromptMax} onChange={value => { setDescription(capSunoText(value, editPromptMax)); clearQuote(); }} title={{ value: title, max: titleMax, onChange: value => { setTitle(capSunoText(value, titleMax)); clearQuote(); } }} />
       <MusicCreateControlsRow instrumental={instrumental} locked={model?.instrumental_only}
         onInstrumental={checked => { setInstrumental(checked); setDirection(current => ({ ...current, voice: checked ? 'Instrumental' : '' })); clearQuote(); }}
         durationDisabled={!instrumental} durationText={instrumental ? `${durationSeconds}s` : t('app.music.suno.gender.auto')} duration={model?.controls?.duration_seconds && <MusicDurationField id="music-duration" ariaLabel={t('app.music.suno.duration')} value={durationSeconds} onChange={event => { setDurationSeconds(Number(event.target.value)); clearQuote(); }} bounds={model.controls.duration_seconds} blockSeconds={model.controls.duration_price_block_seconds} />}

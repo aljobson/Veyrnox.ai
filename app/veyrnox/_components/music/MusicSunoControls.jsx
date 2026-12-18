@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
-import { appendSunoStyle, capSunoText, sunoDuration, sunoLimit } from './musicSunoForm';
+import { appendSunoStyle, capSunoText, sunoDuration, sunoEditLimit, sunoLimit } from './musicSunoForm';
 
 const STYLE_KEYS = ['cinematic', 'electronic', 'indie', 'jazz', 'pop', 'rock'];
 
@@ -22,6 +22,7 @@ function StylePicker({ label, value, onChange, max, counter, note, overhead = 0 
   const details = useRef(null);
   const [open, setOpen] = useState(false);
   const inputMax = Number.isSafeInteger(max) ? Math.max(0, max - overhead) : max;
+  const editMax = sunoEditLimit(max, inputMax, value);
   const close = (restoreFocus = false) => {
     if (details.current) details.current.open = false;
     setOpen(false);
@@ -40,7 +41,7 @@ function StylePicker({ label, value, onChange, max, counter, note, overhead = 0 
       <div className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body">
         <span>{label}</span><Counter id={`${counter}-count`} value={value} max={max} overhead={overhead} />
       </div>
-      <textarea value={value} onChange={(event) => onChange(capSunoText(event.target.value, inputMax))} rows={2} aria-label={label}
+      <textarea value={value} onChange={(event) => onChange(capSunoText(event.target.value, editMax))} rows={2} aria-label={label}
         aria-describedby={`${counter}-count${note ? ` ${counter}-note` : ''}`}
         className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
       <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -44,7 +44,7 @@ function buildDraftPayload(current) {
 const CUSTOM_MODEL_ID = 'ace-step-1.5';
 const retargeted = (draft) => (draft.model_id === CUSTOM_MODEL_ID ? draft : { ...draft, model_id: CUSTOM_MODEL_ID });
 
-const MERGE_FIELDS = ['model_id', 'lyrics', 'styles', 'title'];
+const MERGE_FIELDS = ['model_id', 'lyrics', 'styles', 'title', 'song_language'];
 const hasText = (draft) => ['lyrics', 'styles', 'title'].some((field) => String(draft?.[field] || '').trim());
 
 function mergeDraft(base, local, server) {
@@ -217,7 +217,11 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
       if (['contract_stale', 'draft_stale'].includes(String(reason?.code || '').toLowerCase())) {
         await rebind();
       } else if (reason?.code === 'revision_conflict' && reason?.body?.draft) {
-        const server = reason.body.draft;
+        const server = unpackServerDraft(
+          reason.body.draft,
+          payload.provider_contract || draftRef.current.provider_contract,
+          reason.body.song_language,
+        );
         const base = baseDraft.current;
         const local = draftRef.current;
         const resolution = mergeDraft(base, local, server);

@@ -30,8 +30,9 @@ function CountedField({ label, value, counted = value, max, overhead = 0, multil
     inputStyle?: TextStyle;
 }) {
     const inputMax = Math.max(0, max - overhead);
+    const editMax = Math.min(max, Math.max(inputMax, codePoints(value).length));
     return <View style={styles.field}>
-        <TextField label={label} value={value} multiline={multiline} style={inputStyle} onChangeText={next => onChange(capMusicText(next, inputMax))} />
+        <TextField label={label} value={value} multiline={multiline} style={inputStyle} onChangeText={next => onChange(capMusicText(next, editMax))} />
         <Counter value={counted} max={max} overhead={overhead} />
     </View>;
 }
@@ -89,7 +90,7 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
         {instrumentalRow}
         {showLyrics && !input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : null}
         <StyleField kind="style" value={splitMusicStyleDirection(input.styles).text} counted={input.styles} max={stylesMax} overhead={styleOverhead}
-            onChange={text => onChange({ styles: replaceMusicStyleText(input.styles, text, Math.max(0, stylesMax - styleOverhead)) })} />
+            onChange={text => onChange({ styles: replaceMusicStyleText(input.styles, text, Math.min(stylesMax, Math.max(Math.max(0, stylesMax - styleOverhead), codePoints(input.styles).length))) })} />
         <StyleField kind="exclude" value={input.excludeStyles} max={excludeMax} applied={model.counters?.exclude_styles.applied}
             onChange={excludeStyles => onChange({ excludeStyles })} />
         {showModel ? <View style={styles.field}>
