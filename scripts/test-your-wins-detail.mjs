@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Isolated local Postgres acceptance test for 0702_your_wins_detail.sql (PR B1, Pass 2).
+// Isolated local Postgres acceptance test for 0704_your_wins_detail.sql (PR B1, Pass 3).
 // Run against a throwaway database rebuilt by scripts/replay-migrations.mjs. All fixtures roll back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -137,10 +137,10 @@ async function assertDeniedRole(role, fnCall, auth) {
     }
 }
 
-const migrationSql = await readFile(new URL('../packages/db/schema/supabase/0702_your_wins_detail.sql', import.meta.url), 'utf8');
-const rollbackSql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0702.sql', import.meta.url), 'utf8');
+const migrationSql = await readFile(new URL('../packages/db/schema/supabase/0704_your_wins_detail.sql', import.meta.url), 'utf8');
+const rollbackSql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0704.sql', import.meta.url), 'utf8');
 
-// 1. Idempotent reapply of 0702 outside fixture transaction (it has its own BEGIN/COMMIT).
+// 1. Idempotent reapply of 0704 outside fixture transaction (it has its own BEGIN/COMMIT).
 await c.query(migrationSql);
 await c.query(migrationSql);
 
@@ -448,7 +448,7 @@ try {
     await detail(u);
     assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'), beforeBalances);
 
-    console.log('Your wins detail (0702 Pass 2): parity, ACL, isolation, lost membership, R1-R6 regressions, exports, and milestones passed');
+    console.log('Your wins detail (0704 Pass 3): parity, ACL, isolation, lost membership, R1-R6 regressions, exports, and milestones passed');
 } finally {
     await q('ROLLBACK');
 }
@@ -458,18 +458,18 @@ await c.query(rollbackSql);
 assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null, 'public detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.read_your_wins_detail(text)') AS r"), null, 'private detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.wins_canonical_timeline(jsonb)') AS r"), null, 'canonical helper dropped');
-assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), null, '0702 index dropped');
+assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), null, '0704 index dropped');
 assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins(text)') AS r"), 'read_your_wins preserved');
 assert.equal(await scalar("SELECT has_function_privilege('service_role','public.read_your_wins(text)','EXECUTE') AS r"), true);
 assert.equal(await scalar("SELECT has_function_privilege('authenticated','public.read_your_wins(text)','EXECUTE') AS r"), false);
 
-// 8b. Pre-existing object survival proof: create same-named index & function WITHOUT 0702 ownership marker.
+// 8b. Pre-existing object survival proof: create same-named index & function WITHOUT 0704 ownership marker.
 await c.query(`CREATE INDEX project_document_versions_actor_created_wins_idx ON public.project_document_versions (actor_id)`);
 await c.query(`CREATE FUNCTION public.read_your_wins_detail(p_auth_id TEXT) RETURNS JSONB LANGUAGE sql STABLE AS $$ SELECT '{"preexisting":true}'::jsonb $$`);
 const preIdxOid = await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r");
 const preFnDef = await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r");
 
-// Forward 0702 MUST refuse to overwrite/adopt pre-existing objects.
+// Forward 0704 MUST refuse to overwrite/adopt pre-existing objects.
 let applyBlocked = false;
 try {
     await c.query(migrationSql);
@@ -477,11 +477,11 @@ try {
     applyBlocked = /PREEXISTING_OBJECT_COLLISION/.test(e.message);
     await c.query('ROLLBACK').catch(() => {});
 }
-assert.equal(applyBlocked, true, '0702 must abort on pre-existing same-name object collision');
-assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index untouched after failed 0702');
-assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function untouched after failed 0702');
+assert.equal(applyBlocked, true, '0704 must abort on pre-existing same-name object collision');
+assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index untouched after failed 0704');
+assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function untouched after failed 0704');
 
-// Rollback 0702 MUST refuse to drop pre-existing objects not owned by 0702.
+// Rollback 0704 MUST refuse to drop pre-existing objects not owned by 0704.
 let rollbackBlocked = false;
 try {
     await c.query(rollbackSql);
@@ -489,7 +489,7 @@ try {
     rollbackBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
     await c.query('ROLLBACK').catch(() => {});
 }
-assert.equal(rollbackBlocked, true, 'rollback-0702 must abort on pre-existing non-0702 objects');
+assert.equal(rollbackBlocked, true, 'rollback-0704 must abort on pre-existing non-0704 objects');
 assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index survived rollback attempt');
 assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function survived rollback attempt');
 
@@ -504,6 +504,6 @@ assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_
 await c.query(migrationSql);
 assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), 'reapply restored public detail');
 assert.ok(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), 'reapply restored index');
-console.log('Your wins detail (0702 Pass 2): pre-existing collision survival, clean rollback, and reapply verification passed');
+console.log('Your wins detail (0704 Pass 3): pre-existing collision survival, clean rollback, and reapply verification passed');
 
 await c.end();

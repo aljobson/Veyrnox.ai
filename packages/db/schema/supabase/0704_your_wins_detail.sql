@@ -10,7 +10,7 @@ SET LOCAL lock_timeout = '5s';
 -- pre-existing index or function not created by this migration.
 DO $$
 DECLARE
- v_marker CONSTANT TEXT := 'veyrnox:migration:0702_your_wins_detail';
+ v_marker CONSTANT TEXT := 'veyrnox:migration:0704_your_wins_detail';
  v_oid OID;
  v_desc TEXT;
 BEGIN
@@ -22,7 +22,7 @@ BEGIN
  IF v_oid IS NOT NULL THEN
   v_desc := obj_description(v_oid, 'pg_class');
   IF v_desc IS DISTINCT FROM v_marker THEN
-   RAISE EXCEPTION 'PREEXISTING_OBJECT_COLLISION: index public.project_document_versions_actor_created_wins_idx is not owned by 0702';
+   RAISE EXCEPTION 'PREEXISTING_OBJECT_COLLISION: index public.project_document_versions_actor_created_wins_idx is not owned by 0704';
   END IF;
  END IF;
 
@@ -36,7 +36,7 @@ BEGIN
  LOOP
   v_desc := obj_description(v_oid, 'pg_proc');
   IF v_desc IS DISTINCT FROM v_marker THEN
-   RAISE EXCEPTION 'PREEXISTING_OBJECT_COLLISION: function % is not owned by 0702', v_oid::regprocedure;
+   RAISE EXCEPTION 'PREEXISTING_OBJECT_COLLISION: function % is not owned by 0704', v_oid::regprocedure;
   END IF;
  END LOOP;
 END $$;
@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS project_document_versions_actor_created_wins_idx
  INCLUDE (project_id, revision);
 
 COMMENT ON INDEX public.project_document_versions_actor_created_wins_idx
- IS 'veyrnox:migration:0702_your_wins_detail';
+ IS 'veyrnox:migration:0704_your_wins_detail';
 
 -- Canonicalize material playback fields of a v2/v3 project timeline so that:
 -- - Unused media imports, display names, media labels, markers, folders, fonts,
@@ -289,7 +289,7 @@ EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR inva
 END $$;
 REVOKE ALL ON FUNCTION private.wins_canonical_timeline(JSONB) FROM PUBLIC, anon, authenticated, service_role;
 COMMENT ON FUNCTION private.wins_canonical_timeline(JSONB)
- IS 'veyrnox:migration:0702_your_wins_detail';
+ IS 'veyrnox:migration:0704_your_wins_detail';
 
 CREATE OR REPLACE FUNCTION private.read_your_wins_detail(p_auth_id TEXT)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -718,7 +718,7 @@ END $$;
 REVOKE ALL ON FUNCTION private.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role;
 COMMENT ON FUNCTION private.read_your_wins_detail(TEXT)
- IS 'veyrnox:migration:0702_your_wins_detail';
+ IS 'veyrnox:migration:0704_your_wins_detail';
 
 CREATE OR REPLACE FUNCTION public.read_your_wins_detail(p_auth_id TEXT)
 RETURNS JSONB LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
@@ -728,6 +728,6 @@ $$;
 REVOKE ALL ON FUNCTION public.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.read_your_wins_detail(TEXT) TO service_role;
 COMMENT ON FUNCTION public.read_your_wins_detail(TEXT)
- IS 'veyrnox:migration:0702_your_wins_detail';
+ IS 'veyrnox:migration:0704_your_wins_detail';
 
 COMMIT;
