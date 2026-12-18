@@ -4,7 +4,7 @@ import { register } from 'node:module';
 
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s === 'next/server' ? 'next/server.js' : s, c); }`));
 const { GET } = await import('../app/api/v1/store-purchases/pack/route.js');
-const { parseStoreProductId, parseStoreChannel } = await import('../lib/storePackLookup.js');
+const { lookupStorePack, parseStoreProductId, parseStoreChannel } = await import('../lib/storePackLookup.js');
 
 const AUTH_ID = '11111111-1111-4111-8111-111111111111';
 const realFetch = globalThis.fetch;
@@ -18,7 +18,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 function applyFilters(table, search) {
     let out = table;
     for (const [key, value] of search.entries()) {
-        if (key === 'select' || key === 'limit') continue;
+        if (key === 'select' || key === 'limit' || key === 'order') continue;
         if (value.startsWith('eq.')) {
             const want = value.slice(3);
             out = out.filter((r) => String(r[key]) === want);
@@ -149,4 +149,39 @@ test('rate limit and database failure fail closed with no internal details', asy
     const failed = await get('productId=ai.veyrnox.credits.156', owner);
     assert.equal(failed.status, 503);
     assert.deepEqual(await failed.json(), { error: 'temporarily_unavailable' });
+});
+
+test('accountReadLimit NOT_FOUND fails closed with clean 404 JSON instead of 200 or 500 TypeError', async () => {
+    process.env.ACCOUNT_READ_RATE_LIMIT_ENABLED = 'true';
+    rpcResult = { ok: false, code: 'NOT_FOUND' };
+    const res = await get('productId=ai.veyrnox.credits.156', owner);
+    assert.equal(res.status, 404);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await res.json(), { error: 'account_unavailable' });
+    assert.equal(dbCalls().length, 0);
+});
+
+test('omitted channel selects deterministically regardless of DB row order and requests explicit SQL order', async () => {
+    const androidRow = { id: 'android-156', sales_channel: 'android', store_product_id: 'ai.veyrnox.credits.156', credits: 1050, price_usd_cents: 999 };
+    const iosRow = { id: 'ios-156', sales_channel: 'ios', store_product_id: 'ai.veyrnox.credits.156', credits: 1050, price_usd_cents: 999 };
+
+    let seenFilter = '';
+    const first = await lookupStorePack({
+        productId: 'ai.veyrnox.credits.156',
+        channel: null,
+        cfg: {},
+        selectRows: async (_table, opts) => { seenFilter = opts.filter; return [androidRow, iosRow]; },
+    });
+    const second = await lookupStorePack({
+        productId: 'ai.veyrnox.credits.156',
+        channel: null,
+        cfg: {},
+        selectRows: async () => [iosRow, androidRow],
+    });
+    assert.match(seenFilter, /(?:^|&)order=sales_channel\.desc,id\.asc(?:&|$)/);
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
+    assert.deepEqual(first.pack, second.pack);
+    assert.equal(first.pack.id, 'ios-156');
+    assert.equal(first.pack.sales_channel, 'ios');
 });

@@ -27,7 +27,13 @@ export async function GET(req) {
     const cfg = envConfig();
     if (!cfg.supabaseUrl || !cfg.serviceRoleKey) return json({ error: 'gateway_not_configured' }, 503);
 
-    const limited = await accountReadLimit(authId, cfg);
+    let limited;
+    try {
+        limited = await accountReadLimit(authId, cfg, { error: 'account_unavailable' }, 404);
+    } catch (err) {
+        console.error('[store-purchases] pack rate limit failed:', err && err.message);
+        return json({ error: 'temporarily_unavailable' }, 503);
+    }
     if (limited) return limited;
 
     const searchParams = new URL(req.url).searchParams;
