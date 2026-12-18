@@ -7,12 +7,14 @@ import { createRoot, type Root } from 'test-renderer';
 import * as ImagePicker from 'expo-image-picker';
 import { MakePanel } from '../src/components/chat/MakePanel';
 import { ApiError } from '../src/lib/api';
-import { plural, t } from '../src/lib/i18n';
+import { plural, setLocaleFromDevice, t } from '../src/lib/i18n';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { uploadSource } from '../src/lib/uploads';
 import { publishBalance } from '../src/lib/balanceEvents';
 import { fetchFreeAllowance } from '../src/lib/freeAllowance';
 import { getCacheUser } from '../src/lib/appCache';
+const mockBilling = { generationActive: false, generationAccessResolved: true };
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
 let mockModal: any;
 jest.mock('react-native/Libraries/Modal/Modal', () => {
     const { View } = jest.requireActual('react-native');
@@ -113,13 +115,19 @@ test.each([
     { balance: 0, entitled: true, sends: 1 },
 ])('daily allowance at balance $balance with entitlement $entitled sends $sends times', async ({ balance, entitled, sends }) => {
     const offer = jest.fn(), stop = listenForOffer('plan', offer);
+    mockBilling.generationActive = entitled;
     setOfferAccess(entitled);
     try {
         mockBalance = balance;
         mockApi.getBalance.mockResolvedValue({ balance });
         jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
         await reopen();
-        await press(t('opt.costFree'));
+        const name = sends ? t('opt.costFree') : 'View plans to create';
+        expect(hasText(t('create.workspace.generateFree'))).toBe(Boolean(sends));
+        expect(Boolean(control(t('opt.costFree')))).toBe(Boolean(sends));
+        expect(hasText('View plans to create')).toBe(!sends);
+        expect(control(name)).toBeDefined();
+        await press(name);
         if (!sends) {
             await handOff(offer);
             expect(offer).toHaveBeenCalledWith('image');
@@ -129,7 +137,34 @@ test.each([
             expect(offer).not.toHaveBeenCalled();
         }
         expect(mockCreate).toHaveBeenCalledTimes(sends);
-    } finally { stop(); setOfferAccess(false); }
+    } finally { stop(); mockBilling.generationActive = false; setOfferAccess(false); }
+});
+
+test('Arabic no-access copy matches the spoken plan action', async () => {
+    setLocaleFromDevice(['ar']);
+    try {
+        mockBalance = 0;
+        jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
+        await reopen();
+        expect(hasText('عرض خطط الإنشاء')).toBe(true);
+        expect(control('عرض خطط الإنشاء')).toBeDefined();
+        expect(hasText(t('create.workspace.generateFree'))).toBe(false);
+        expect(control(t('opt.costFree'))).toBeUndefined();
+    } finally { setLocaleFromDevice(['en']); }
+});
+
+test('a pending access check makes no free or plan claim', async () => {
+    mockBalance = 0;
+    mockBilling.generationAccessResolved = false;
+    try {
+        jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 });
+        await reopen();
+        expect(control(t('chat.make.button'))).toBeDefined();
+        expect(hasText(t('chat.make.button'))).toBe(true);
+        expect(hasText(t('create.workspace.generateFree'))).toBe(false);
+        expect(control(t('opt.costFree'))).toBeUndefined();
+        expect(control('View plans to create')).toBeUndefined();
+    } finally { mockBilling.generationAccessResolved = true; }
 });
 
 test('free allowance is invalidated at submit until the owned refresh returns', async () => {

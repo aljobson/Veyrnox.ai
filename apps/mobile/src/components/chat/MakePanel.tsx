@@ -7,6 +7,7 @@ import { useReducedMotion } from '../ui/useReducedMotion';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
+import { useBilling } from '../../billing/BillingProvider';
 import { useAuth } from '../../auth/AuthProvider';
 import { subscribeCacheUser } from '../../lib/appCache';
 import { MIN_TARGET } from '../../lib/a11y';
@@ -46,6 +47,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const { api } = useAuth();
     const router = useRouter();
     const balance = useBalance();
+    const billing = useBilling();
     const state = useMakePanelState(api, visible);
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -134,7 +136,10 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
         stop.current = afterOfferDismissal(() => setYielding(false), close);
         open();
     }
-    const label = retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price);
+    const zeroLabel = price === 0 && !billing.generationActive && !(balance !== null && balance > 0)
+        ? t(balance === null || !billing.generationAccessResolved ? 'chat.make.button' : 'chat.make.viewPlans')
+        : null;
+    const label = zeroLabel ?? (retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price));
 
     return (
         <Modal visible={visible && !yielding} onDismiss={dismissed} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={close}>
@@ -192,7 +197,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                             return estimateCredits(again, length);
                         }, () => buy(isHardPaywallLocked()));
                     }} variant="secondary" label={label}>
-                    {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
+                    {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{zeroLabel || retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
                 </Button>
                 <Button variant="tertiary" onPress={close} label={t('chat.make.close')} />
             </KeyboardFormScrollView>

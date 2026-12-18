@@ -1207,6 +1207,7 @@ export default {
   "chat.keepit": "残す",
   "chat.lLMChat": "LLM Chat",
   "chat.lost.nothing": "返信が届く前に接続が切れました。クレジットは使用されていません。",
+  "chat.make.viewPlans": "作成用のプランを見る",
   "chat.make.button": "作成",
   "chat.make.buttonLabel.other": "作成します。{count}クレジットかかります。",
   "chat.make.buttonPrice.other": "作成、{count}クレジット",

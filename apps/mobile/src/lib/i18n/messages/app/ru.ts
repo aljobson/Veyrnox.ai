@@ -1249,6 +1249,7 @@ export default {
   "chat.keepit": "Оставить",
   "chat.lLMChat": "LLM Chat",
   "chat.lost.nothing": "Соединение прервалось до получения ответа. Кредиты не списаны.",
+  "chat.make.viewPlans": "Посмотреть тарифы для создания",
   "chat.make.button": "Создать",
   "chat.make.buttonLabel.few": "Создать. Стоимость: {count} кредита.",
   "chat.make.buttonLabel.many": "Создать. Стоимость: {count} кредитов.",

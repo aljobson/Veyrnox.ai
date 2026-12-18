@@ -1238,6 +1238,7 @@ export default {
   "chat.keepit": "Conservar",
   "chat.lLMChat": "Chat con LLM",
   "chat.lost.nothing": "La conexión se interrumpió antes de recibir una respuesta. No se usaron créditos.",
+  "chat.make.viewPlans": "Ver planes para crear",
   "chat.make.button": "Crear",
   "chat.make.buttonLabel.many": "Crear. Cuesta {count} créditos.",
   "chat.make.buttonLabel.one": "Crear. Cuesta {count} crédito.",
