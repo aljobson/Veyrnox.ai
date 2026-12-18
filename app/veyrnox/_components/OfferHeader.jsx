@@ -1,8 +1,6 @@
 'use client';
 import { useI18n } from '../../../components/I18nProvider';
 
-// The paywall header (PAYWALL-6PILLAR-WEB-01). A dark-cinema backdrop drawn in CSS alone: no video file, no
-// poster image and no icons, so it renders the same before any media ships and never shows a broken player.
 // Each surface has its own words; Generation plans, credit packs and Publish plans never share a header.
 const COPY = {
   generation: { eyebrow: 'app.paywall.generation.eyebrow', heading: 'app.paywall.generation.title', body: 'app.paywall.generation.body', note: 'app.paywall.generation.note' },
@@ -23,12 +21,13 @@ const BACKDROP = {
  * children follow the body (the six-tool guide).
  * @param {{ surface: 'generation' | 'packs' | 'publish', id?: string, as?: 'h1' | 'h2', children?: any }} props
  */
-export function OfferHeader({ surface, id, as: Heading = 'h2', children }) {
+export function OfferHeader({ surface, id, as: Heading = 'h2', children, example }) {
   const { t } = useI18n();
   const copy = COPY[surface];
   if (!copy) return null;
   return (
     <header data-offer-surface={surface} className="relative overflow-hidden rounded-[18px] border border-[#85898F]/30 p-4 text-[#FAFAFA] sm:p-6" style={BACKDROP}>
+      {example}
       <p className="text-xs font-semibold text-[#FFD184]">{t(copy.eyebrow)}</p>
       {copy.heading ? <Heading id={id} className={HEADING}>{t(copy.heading)}</Heading> : children}
       <p className="mt-3 max-w-[58ch] leading-[1.6] text-[#C9CBD1]">{t(copy.body)}</p>
@@ -49,7 +48,7 @@ export function SixToolGuide() {
   const { t } = useI18n();
   return (
     <details data-six-tool-guide className="mt-4 rounded-[18px] border border-[#85898F]/40 bg-[#1B1D20] p-4 text-[#FAFAFA]">
-      <summary className={`cursor-pointer rounded font-bold text-[#FFD184] ${FOCUS_RING}`}>{t('app.paywall.guide.toggle')}</summary>
+      <summary className={`inline-flex min-h-[44px] cursor-pointer items-center rounded font-bold text-[#FFD184] ${FOCUS_RING}`}>{t('app.paywall.guide.toggle')}</summary>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         {GUIDE.map(({ group, note, tools }) => (
           <section key={group} aria-label={t(group)}>

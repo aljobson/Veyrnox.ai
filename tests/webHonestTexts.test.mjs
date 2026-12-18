@@ -61,14 +61,14 @@ test('Refresh prices keeps the choice of Yearly', async () => {
     draw('section', CreditSubscriptionOffer);
     stores.section[0] = { phase: 'open', catalog: { plans }, packs: [] };
     // The press on Yearly, inside the plans.
-    find(draw('plans', Plans, shown()), (node) => node.type === 'button' && node.key === 'year').props.onClick();
+    find(draw('plans', Plans, shown()), (node) => node.type === 'label' && node.key === 'year').props.children[0].props.onChange();
     const reading = refresh();
     assert.equal(shown(), undefined, 'the plans leave the page while prices are read');
     await reading;
     // The plans come back as new: they start from what the section hands them.
     stores.plans = [];
-    const yearly = find(draw('plans', Plans, shown()), (node) => node.type === 'button' && node.key === 'year');
-    assert.equal(yearly.props['aria-pressed'], true);
+    const yearly = find(draw('plans', Plans, shown()), (node) => node.type === 'label' && node.key === 'year');
+    assert.equal(yearly.props.children[0].props.checked, true);
   } finally { globalThis.fetch = before; }
 });
 

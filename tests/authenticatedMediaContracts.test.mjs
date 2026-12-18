@@ -90,6 +90,7 @@ function agent(balance, loading = false) {
   let stateIndex = 0;
   const fakeReact = { ...React, useState: initial => [stateIndex++ === 2 ? 'A lighthouse' : initial === null ? nullStates.shift() : initial === true ? loading : initial, () => {}], useEffect() {}, useCallback: fn => fn, useRef: value => ({ current: value }) };
   const { default: Page } = load('app/veyrnox/app/video-agent/page.js', {
+    '../../_components/HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     react: fakeReact,
     '../../_components/create/CreatePageLayout': load('app/veyrnox/_components/create/CreatePageLayout.jsx'),
     '../../_components/create/ControlPopover': load('app/veyrnox/_components/create/ControlPopover.jsx', { './ControlChip': load('app/veyrnox/_components/create/ControlChip.jsx'), '../Modal': load('app/veyrnox/_components/Modal.js') }),
@@ -110,7 +111,7 @@ test('Video Agent offers a read-only balance retry and never enables paid approv
   assert.doesNotMatch(agent(null), /You need 165 more/);
   assert.match(approval(agent(200, true)), /\sdisabled=/);
   assert.doesNotMatch(approval(agent(200)), /\sdisabled=/);
-  assert.match(approval(agent(164)), /\sdisabled=/);
+  assert.doesNotMatch(approval(agent(164)), /\sdisabled=/);
   const source = read('app/veyrnox/app/video-agent/page.js');
   assert.match(source, /catch\s*\{\s*if \(request === balanceRequest\.current\) setBalance\(null\)/);
   assert.match(source, /onClick=\{refreshBalance\}/);

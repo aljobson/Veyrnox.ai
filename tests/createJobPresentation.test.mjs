@@ -160,7 +160,7 @@ test('after a result, changing the model makes the primary button Generate at th
   page.render();
   const after = button(page.render());
   assert.doesNotMatch(text(after), /Create another|No charge/);
-  assert.match(text(after), /−9 cr/, "the price the Total shows");
+  assert.match(text(after), /Create · 9 credits/, "the price the Total shows");
 });
 
 test('a model changed while the job runs still settles on the no-charge reset, never a paid Generate', async () => {

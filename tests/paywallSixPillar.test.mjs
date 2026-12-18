@@ -49,6 +49,7 @@ function load(states) {
     '../_lib/creditSubscriptionUi': { ...ui, canCheckCoolingOffRefund: () => false },
     './VeyCardPeek': { VeyCardPeek: () => null },
     './Skeleton': { Bones: () => null },
+    './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null },
     './OfferHeader': header,
     './OfferSummary': transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header }),
     '../../lib/authClient': {}, '../_lib/gateway': {},
@@ -67,16 +68,32 @@ const billing = (selected = '', extra = [], { catalog = CATALOG, loaded = true, 
 const starterKey = (catalog = CATALOG) => paidOffer.offerSnapshot('owner', catalog.plans.find((p) => p.id === 'starter-monthly'), catalog);
 const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure checkout<\/button>/;
 // The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
-const checkedRadio = (html) => html.split(/<li /).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
+const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
+
+test('annual output uses twelve whole monthly allowances and requires current prices', () => {
+  const { Plans } = load([]);
+  const models = ['text-to-image', 'text-to-video', 'text-to-audio'].map((modality, i) => ({
+    modality, credits: [7, 20, 5][i], capabilities: { inputs: { lyrics: true } },
+  }));
+  const cards = (initialCadence, stale = false) => renderToStaticMarkup(React.createElement(Plans, {
+    plans: PLANS, packs: [], initialCadence, values: { models, stale },
+  }));
+  const annual = cards('year');
+  assert.match(annual, /Up to 285 images, 100 videos or 400 songs/);
+  assert.match(annual, /Over 12 months, up to 3,420 images, 1,200 videos or 4,800 songs/);
+  assert.equal((annual.match(/Over 12 months/g) || []).length, 3);
+  assert.doesNotMatch(cards('month'), /Over 12 months/);
+  assert.doesNotMatch(cards('year', true), /Over 12 months/);
+});
 
 test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {
   const html = billing();
   assert.match(html, /role="radiogroup"/);
-  assert.equal((html.match(/type="radio"/g) || []).length, 3, 'monthly is shown first: Lite, Starter, Plus');
+  assert.equal((html.match(/type="radio"/g) || []).length, 5, 'two billing periods and three monthly plans');
   assert.equal(checkedRadio(html), 'Starter');
   assert.equal((html.match(/>Recommended</g) || []).length, 1);
   const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
-  assert.deepEqual(cards.map((card) => /^data-plan-card="" role="none" class="[^"]*border-\[#FFD184\][^"]*bg-\[#29241B\]/.test(card)), [false, true, false], 'only the selected card is amber on warm charcoal');
+  assert.deepEqual(cards.map((card) => /^data-plan-card="" role="none" class="[^"]*border-\[#FFD184\][^"]*bg-\[#29241B\]/.test(card)), [true, false, false], 'only the selected card is amber on warm charcoal');
   assert.doesNotMatch(html, /-monthly|-yearly/, 'a raw plan id never reaches the page');
   assert.match(html, />Selected</);
 });
@@ -142,11 +159,11 @@ test('packs and Publish keep their own headers and wording, and never promise th
   assert.equal(appEnglish['app.paywall.publish.note'], 'Publishing doesn’t add AI generation credits.');
 });
 
-test('the web gate stays blocking: no Later, no Escape, legal and account links remain', () => {
+test('the offer supports dismissal with the shared modal and keeps legal links', () => {
   const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
   assert.match(gate, /bg-\[#101113\]/);
   assert.doesNotMatch(gate, /'Escape'|onKeyDown|app\.hardPaywall\.later|restorePurchases/);
-  for (const needle of ['/legal/terms', '/legal/privacy', 'signOut', 'DeleteAccountPanel', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
+  for (const needle of ['/legal/terms', '/legal/privacy', 'app.credits.paywall.later', '<Modal initialFocusRef={heading} onCancel={onClose}', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
 });
 
 test('each card is one radio in a radiogroup with no list items in between, named by its plan, price, period and grant', () => {
@@ -154,12 +171,12 @@ test('each card is one radio in a radiogroup with no list items in between, name
   const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
   assert.equal(cards.length, 3);
   for (const card of cards) assert.match(card, /^data-plan-card="" role="none"/, 'the list item is presentational inside the radiogroup');
-  const selected = cards[1];
+  const selected = cards[0];
   const ids = selected.match(/<input type="radio"[^>]*aria-labelledby="([^"]+)"/)[1].split(' ');
   const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</(?:h3|p|span)>`))?.[1].trim(); // plain text only: a nested element fails rather than being stripped
   const name = ids.map(text).join(' ');
-  assert.equal(ids.length, 5);
-  for (const part of ['Selected', 'Starter', 'Monthly', '$19 / month', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
+  assert.equal(ids.length, 4);
+  for (const part of ['Starter', 'Monthly', '$19 / month', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
   assert.doesNotMatch(selected.match(/aria-labelledby="[^"]+"/)[0], /-monthly|-yearly/, 'ids never carry the raw plan id');
   assert.match(selected, /<label class="[^"]*after:absolute after:inset-0/, 'the label covers the whole card, so a click anywhere selects it');
   assert.match(selected, /<input type="radio"[^>]*class="[^"]*focus-visible:outline-\[#FFD184\]/);
@@ -201,11 +218,11 @@ test('the sales header stands only above plans that can be bought', () => {
 
 test('text and focus on the dark gate keep their contrast in light, dark and high-contrast themes', () => {
   const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
-  const locked = gate.slice(gate.indexOf('function Locked'));
-  assert.match(locked, /<Main className="vx-dark-surface [^"]*bg-\[#101113\]/);
+  const locked = gate.slice(gate.indexOf('function PlanDialog'));
+  assert.match(locked, /<div className="vx-dark-surface [^"]*bg-\[#101113\]/);
   assert.doesNotMatch(locked, /text-vx-fg-body/, 'no theme-following body text on the fixed dark canvas');
-  assert.match(locked, /text-\[#C9CBD1\]">\{t\('app\.hardPaywall\.paidBody'\)\}/);
-  assert.match(gate, /const link = \[[^\]]*'focus-visible:outline-\[#FFD184\]'\]\.join\(' '\);/);
+  assert.match(locked, /text-\[#C9CBD1\]">\{t\(planRequired \? 'app.b90.pro' : 'app.paywall.generation.body'\)\}/);
+  assert.match(gate, /focus-visible:outline-\[#FFD184\]/);
   const css = read('app/veyrnox/veyrnox.css');
   const scope = css.slice(css.indexOf('.vx-dark-surface {'), css.indexOf('}', css.indexOf('.vx-dark-surface {')));
   assert.match(scope, /--vx-fg-body: 201 201 207;/);
@@ -217,4 +234,101 @@ test('text and focus on the dark gate keep their contrast in light, dark and hig
   assert.match(summary, /'\[&_input:focus-visible\]:outline-\[#FFD184\]'/, 'the pinned consent box still gets the amber focus ring');
   assert.match(summary, /<div className=\{`mt-4 \$\{CONSENT_FOCUS\}`\}>\{children\}<\/div>/);
   assert.match(read(path.join(COMPONENTS, 'OfferHeader.jsx')), /<summary className=\{`[^`]*\$\{FOCUS_RING\}/);
+});
+
+test('standalone Credits reserves a review slot after the cards and cadence focus reveals the whole label', () => {
+  const source = read(path.join(COMPONENTS, 'CreditSubscriptions.js'));
+  const summary = read(path.join(COMPONENTS, 'OfferSummary.jsx'));
+  assert.match(source, /<Plans [\s\S]*<OfferSummary[\s\S]*data-credits-review/);
+  assert.match(summary, /data-credits-review/);
+  assert.match(source, /onFocus=.*currentTarget\.scrollIntoView/);
+});
+
+test('standalone sticky review bar reserves its measured height and keeps focused controls above a single-line or wrapped bar', () => {
+  const shared = { '../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) } };
+  const header = transpile(path.join(COMPONENTS, 'OfferHeader.jsx'), shared);
+  const { scrollAboveBar } = transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header });
+  assert.equal(typeof scrollAboveBar, 'function');
+  // Single-line bar (72 px, top 595): guide at y543–587 is shifted clear of the bar + focus ring clearance.
+  const single = { top: 595, bottom: 667, height: 72 };
+  const shiftSingle = scrollAboveBar({ top: 543, bottom: 587, height: 44 }, single);
+  assert.ok(shiftSingle > 0 && 587 - shiftSingle <= single.top - 12);
+  // Wrapped two-line bar (104 px, top 563): partial obstruction (y543–587) and full obstruction at 90 px offset (y609–653).
+  const wrapped = { top: 563, bottom: 667, height: 104 };
+  const shiftPartial = scrollAboveBar({ top: 543, bottom: 587, height: 44 }, wrapped);
+  assert.equal(shiftPartial, 36);
+  assert.ok(587 - shiftPartial <= wrapped.top - 12);
+  const shiftCovered = scrollAboveBar({ top: 609, bottom: 653, height: 44 }, wrapped);
+  assert.equal(shiftCovered, 102);
+  assert.ok(653 - shiftCovered <= wrapped.top - 12);
+  // Already clear above the bar, or desktop hidden bar (height 0): no scroll.
+  assert.equal(scrollAboveBar({ top: 320, bottom: 364, height: 44 }, wrapped), 0);
+  assert.equal(scrollAboveBar({ top: 609, bottom: 653, height: 44 }, { top: 667, bottom: 667, height: 0 }), 0);
+  // Tall element never scrolls its top past the top clearance.
+  assert.equal(scrollAboveBar({ top: 20, bottom: 640, height: 620 }, wrapped), 8);
+  // Standalone effect reserves scrollPaddingBottom for single-line and wrapped bar heights, scrolls obscured focusin targets, ignores bar-internal focus, and restores on cleanup.
+  let barRect = { top: 595, bottom: 667, height: 72 };
+  const insideBar = { getBoundingClientRect: () => ({ top: 607, bottom: 655, height: 48 }) };
+  const slot = { closest: () => null, contains: (el) => el === insideBar, getBoundingClientRect: () => barRect };
+  const effects = [];
+  const states = [slot, true];
+  const { OfferSummary } = transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), {
+    ...shared,
+    './OfferHeader': header,
+    'react-dom': { createPortal: () => null },
+    react: { ...React, useState: () => [states.shift(), () => {}], useRef: (v) => ({ current: v }), useEffect: (fn) => effects.push(fn) },
+  });
+  renderToStaticMarkup(React.createElement(OfferSummary, { plan: PLANS[0], planName: 'Starter', price: '$19', interval: 'month', ctaDisabled: true, onCheckout: () => {} }));
+  const listeners = new Map();
+  const scrolls = [];
+  let resizeCb = null;
+  let disconnected = false;
+  const saved = { document: globalThis.document, window: globalThis.window, ResizeObserver: globalThis.ResizeObserver };
+  try {
+    globalThis.document = {
+      documentElement: { style: { scrollPaddingBottom: '8px' } },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type, fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+    };
+    globalThis.window = { innerHeight: 667, scrollBy: (opts) => scrolls.push(opts) };
+    globalThis.ResizeObserver = class { constructor(cb) { resizeCb = cb; } observe() {} disconnect() { disconnected = true; } };
+    const cleanup = effects[1]();
+    assert.equal(globalThis.document.documentElement.style.scrollPaddingBottom, '84px', 'single-line bar reserves 72 + 12 px');
+    // Bar wraps to two lines (104 px, top 563): ResizeObserver updates scrollPaddingBottom.
+    barRect = { top: 563, bottom: 667, height: 104 };
+    resizeCb();
+    assert.equal(globalThis.document.documentElement.style.scrollPaddingBottom, '116px', 'wrapped bar reserves 104 + 12 px');
+    const onFocusIn = listeners.get('focusin');
+    assert.equal(typeof onFocusIn, 'function');
+    // Focus inside the sticky bar itself never triggers a scroll.
+    onFocusIn({ target: insideBar });
+    assert.equal(scrolls.length, 0);
+    // Focus on Explore all six tools (partially covered y543–587 and fully covered y609–653) scrolls clear of the wrapped bar.
+    onFocusIn({ target: { getBoundingClientRect: () => ({ top: 543, bottom: 587, height: 44 }) } });
+    onFocusIn({ target: { getBoundingClientRect: () => ({ top: 609, bottom: 653, height: 44 }) } });
+    assert.deepEqual(scrolls, [{ top: 36, behavior: 'instant' }, { top: 102, behavior: 'instant' }]);
+    cleanup();
+    assert.equal(disconnected, true);
+    assert.equal(listeners.size, 0);
+    assert.equal(globalThis.document.documentElement.style.scrollPaddingBottom, '8px', 'restores prior scrollPaddingBottom');
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
+
+test('the paywall card shows a Stripe lock line above checkout, auto-renewal fine print below, and legal footer links without fake ratings or trial claims', () => {
+  const html = billing();
+  const lockIndex = html.indexOf('data-paywall-trust-lock');
+  const ctaIndex = html.indexOf('Continue to secure checkout');
+  const renewsIndex = html.indexOf('data-paywall-trust-renews');
+  const linksIndex = html.indexOf('data-paywall-trust-links');
+  assert.ok(lockIndex > 0, 'lock line rendered');
+  assert.ok(lockIndex < ctaIndex, 'lock line sits above the main CTA');
+  assert.ok(ctaIndex < renewsIndex, 'auto-renewal fine print sits under the main CTA');
+  assert.ok(renewsIndex < linksIndex, 'footer legal links sit below the fine print');
+  assert.match(html, /Secure payment through Stripe/);
+  assert.doesNotMatch(html, /Apple or Google|Restore purchases|★|out of 5/i);
+  assert.match(html, /Renews automatically\. Cancel anytime on the credits page\./);
+  assert.match(html, /Terms of Service/);
+  assert.match(html, /Privacy Policy/);
 });

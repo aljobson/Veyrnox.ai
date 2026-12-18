@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from '../HardPaywallFlag';
 import { generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { Icon } from '../Icon';
 import BindingText, { BindingPolicyLink } from '../../../../components/BindingText';
@@ -44,6 +45,7 @@ function OutputFact({ children, title }) {
 }
 
 function ChatSunoComposer({ media, prompt, onPrompt }) {
+  const guard = usePaidPress();
   const { t, locale } = useI18n();
   const { model, availableModels, offerId, selectOffer, customMode, setCustom, custom, controls, updateControl, updateDraft, quote, busy, error, action, canAct, promptMax, loading, reload } = media;
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -94,7 +96,7 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
           <span aria-live="polite" className="mt-1 block text-end font-vx-mono text-xs text-vx-fg-faint">{Array.from(brief).length}/{briefMax}</span>
         </label>
         <DictateButton disabled={disabled} onText={(spoken) => updateBrief(capSunoText(appendSpoken(brief, spoken), briefMax))} />
-        <button data-testid="chat-music-send" type="button" onClick={action} disabled={!canAct || disabled || !media.hasSharedSlot} aria-describedby={sendHintId} className="min-h-11 shrink-0 rounded-full bg-vx-accent px-4 text-sm font-semibold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-50">
+        <button data-testid="chat-music-send" type="button" onClick={quote ? guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, action) : action} disabled={!canAct || disabled || !media.hasSharedSlot} aria-describedby={sendHintId} className="min-h-11 shrink-0 rounded-full bg-vx-accent px-4 text-sm font-semibold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-50">
           {busy === 'quoting' ? t('app.music.suno.quoting') : busy === 'confirming' ? t('app.music.suno.sending') : quote ? t('app.chat.workspace.send', { price: credits(t, locale, quote.total_credits) }) : t('app.music.suno.reviewPrice')}
         </button>
       </div>
@@ -107,6 +109,7 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
 }
 
 export function MediaComposer({ kind, media, prompt, onPrompt }) {
+  const guard = usePaidPress();
   const i18n = useI18n();
   if (media.suno) return <ChatSunoComposer media={media} prompt={prompt} onPrompt={onPrompt} />;
   const { t, locale } = i18n;
@@ -127,7 +130,8 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
   const missingPrompt = mediaPromptIsMissing(model, prompt);
   const { used, max, over: promptTooLong } = promptUse(prompt, model);
   const canGenerate = catalogLive && model && !model.gated && !busy && !converting && !missingPrompt && !missingSource && !missingConsent
-    && !promptTooLong && !missingVoice && !invalidAudioDuration && balance != null && cost <= balance;
+    && !promptTooLong && !missingVoice && !invalidAudioDuration && balance != null;
+  const create = guard({ kind, balance, price: cost }, () => generate(prompt));
   const resultReady = jobs.some((job) => job.state === 'succeeded');
   const errorCopy = error ? error.code === 'source_reattach_required' ? t('app.create.reattach') : tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || t('app.chat.media.failed')) : '';
   const sourceDurationMax = sourceDurationLimit(model);
@@ -153,7 +157,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
           <textarea id="chat-media-prompt" rows={3} value={prompt} placeholder={placeholder}
             aria-describedby="chat-media-prompt-count" aria-invalid={promptTooLong}
             onChange={(event) => onPrompt(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (canGenerate) generate(prompt); } }}
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (canGenerate) create(event); } }}
             className="max-h-56 min-h-[4.5rem] w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent placeholder:text-vx-fg-faint" />
         </div>
         <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
@@ -214,7 +218,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
         </div>
           <DictateButton disabled={busy} onText={(spoken) => onPrompt(appendSpoken(prompt, spoken))} />
           <EnhanceButton disabled={busy} text={prompt} />
-          <button data-testid="chat-media-generate" type="button" onClick={() => generate(prompt)} disabled={!canGenerate}
+          <button data-testid="chat-media-generate" type="button" onClick={create} disabled={!canGenerate}
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-vx-accent px-4 text-sm font-semibold text-vx-accent-ink transition-colors hover:bg-vx-accent-hover disabled:opacity-50">
             {sending ? t("app.editor.sheet.starting") : generating ? t("app.chat.media.generating") : freeLeft > 0 && cost === 0 ? t("app.chat.media.free") : t('app.chat.media.generate', { cost: number(cost) })}
           </button>

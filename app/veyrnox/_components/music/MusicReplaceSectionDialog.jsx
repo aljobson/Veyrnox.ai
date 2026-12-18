@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from '../HardPaywallFlag';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
@@ -18,6 +19,7 @@ function friendlyError(reason) {
 }
 
 export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
+  const guard = usePaidPress();
   const closeRef = useRef(null);
   const attemptRef = useRef(null);
   const [prompt, setPrompt] = useState('Replace this passage with a cohesive instrumental variation that preserves the surrounding tempo and key');
@@ -121,7 +123,7 @@ export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
           <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-vx-accent">Exact-range inpaint</p><h2 id="replace-title" className="mt-2 font-vx text-2xl font-black">Replace a section of “{song.title}”</h2></div>
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border">×</button>
         </div>
-        <p className="mt-4 text-sm leading-6 text-vx-fg-muted">Generate two instrumental alternatives for one exact 1–30 second range. Each result is a separate full-song branch and the source stays recoverable.</p>
+        <p className="mt-4 text-sm leading-6 text-vx-fg-muted">Create two instrumental alternatives for one exact 1–30 second range. Each result is a separate full-song branch and the source stays recoverable.</p>
         <p className="mt-3 rounded-2xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-muted">Audition both full-song takes, then commit one as current. The other take and the original remain recoverable in version history.</p>
         {!generation ? (
           <form onSubmit={requestQuote} className="mt-6 space-y-5">
@@ -135,7 +137,7 @@ export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
               <div className="rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-4">
                 <p className="font-bold text-vx-fg">Two section alternatives · {quote.total_credits} Credits total</p>
                 <p className="mt-1 text-sm text-vx-fg-muted">{Number(quote.start_seconds).toFixed(1)}s–{Number(quote.end_seconds).toFixed(1)}s of a measured {Number(quote.source_duration_seconds).toFixed(1)}s source · balance {quote.balance} → {quote.balance_after}</p>
-                <button type="button" onClick={confirm} disabled={busy || !quote.affordable} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and generate · ${quote.total_credits} Credits`}</button>
+                <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and generate · ${quote.total_credits} Credits`}</button>
               </div>
             )}
           </form>

@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from '../../_components/HardPaywallFlag';
 
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
@@ -50,7 +51,8 @@ function errorFor(error) {
 }
 
 export default function TextToSpeechStudio() {
-  const { models, loading: catalogLoading } = useCatalog();
+  const guard = usePaidPress();
+  const { models, loading: catalogLoading, live: catalogLive, reload: reloadCatalog } = useCatalog();
   const { t, locale } = useI18n();
   const [modelId, setModelId] = useState('qwen3-tts');
   const availableModels = models.filter(item => SPEECH_MODEL_IDS.includes(item.id) && item.isSpeech && !item.gated);
@@ -170,7 +172,7 @@ export default function TextToSpeechStudio() {
     setError(null);
   }
 
-  const blocked = busy || catalogLoading || !model || !cleanScript || script.length > scriptLimit || balance == null || totalCredits > balance || (boardActive && !boardReady);
+  const blocked = !catalogLive || busy || balance == null || catalogLoading || !model || !cleanScript || script.length > scriptLimit || !Number.isFinite(model.credits) || (boardActive && !boardReady);
   const errorCopy = error?.code === 'recipe_unavailable' ? t('app.audio.qwen.recipeUnavailable') : error?.code === 'inputs_invalid:tts_voice' ? t('app.create.error.inputs_invalid:tts_voice') : error ? ERROR_COPY[error.code] || 'The speech job did not start. Check Library before trying again.' : '';
   const reusedRecipeMatches = Boolean(reusedRecipe && voiceRecipesMatch({ ...settings, modelId }, reusedRecipe.settings));
 
@@ -222,8 +224,13 @@ export default function TextToSpeechStudio() {
               <span className="ms-auto font-vx-mono text-xs text-vx-fg-muted">{script.length}/{scriptLimit}</span>
             </PromptBox>
             <div className="mt-3 flex flex-wrap gap-2">
+              {catalogLive && availableModels.length === 1 && <p className="text-sm">{availableModels[0].name} · {t('app.b90.only')}</p>}
               {availableModels.length > 1 && <ControlPopover closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.create.generationModel')} value={model?.name}>
-                <ControlSelect label={t('app.create.generationModel')} options={availableModels.map(item => item.id)} value={modelId} onChange={switchModel} disabled={busy} formatOption={id => availableModels.find(item => item.id === id)?.name || id} />
+                <ControlSelect label={t('app.create.generationModel')} options={availableModels.map(item => item.id)} value={modelId} onChange={switchModel} disabled={busy} formatOption={id => {
+                  const item = availableModels.find(option => option.id === id);
+                  if (!catalogLive || !Number.isFinite(item?.credits)) return item?.name || id;
+                  return item.name + ' · ' + t(pluralKey(t, locale, 'app.create.credits', item.credits), { count: item.credits.toLocaleString(localeTag(locale)) });
+                }} />
               </ControlPopover>}
               <ControlPopover closeLabel={t('create.oneScreen.close')} icon="microphone" label={t('create.oneScreen.voice')} value={contract.voices.find(item => item.id === settings.voice)?.label}>
                 <select aria-label={t('create.oneScreen.voice')} value={settings.voice} disabled={busy} onChange={event => setSettings({ ...settings, voice: event.target.value })} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 focus-visible:outline-2 focus-visible:outline-vx-accent">
@@ -239,12 +246,12 @@ export default function TextToSpeechStudio() {
             </div>
           </section>
           {error ? <p role="alert" className="text-xs text-vx-danger">{errorCopy}{error.retryAfter ? ` Retry in ${error.retryAfter}s.` : ''}{error.note ? ` ${error.note}` : ''}</p>
-            : !catalogLoading && !model ? <p role="status" className="text-xs text-vx-fg-muted">{t('app.create.pricingUnavailable')}</p>
+            : !catalogLoading && (!catalogLive || !model) ? <p role="status" className="text-xs text-vx-fg-muted">{t('app.b90.failed')} <button type="button" className="min-h-12 underline" onClick={reloadCatalog}>{t('app.hardPaywall.retry')}</button></p>
             : script.length > scriptLimit ? <p role="alert" className="text-xs text-vx-danger">{t('app.audio.qwen.tooLong', { limit: scriptLimit })}</p>
-            : balance != null && totalCredits > balance ? <p role="status" className="text-xs text-vx-danger">You need {totalCredits - balance} more credits. <Link href="/app/credits" className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-vx-accent">Add credits</Link>.</p>
+            : balance != null && totalCredits > balance ? <p role="status" className="text-xs text-vx-danger">{t('app.b90.need', { have: balance, cost: totalCredits, short: totalCredits - balance })} <Link href="/app/credits" className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-vx-accent">Add credits</Link>.</p>
             : reusedRecipe ? <div role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-5 ${reusedRecipeMatches?'border-vx-accent/30 bg-vx-accent/[0.06] text-vx-fg-muted':'border-vx-danger/30 bg-vx-danger/[0.05] text-vx-danger'}`}><strong>{reusedRecipeMatches?'Voice Recipe loaded:':'Voice Recipe modified:'}</strong> {reusedRecipe.name}. {reusedRecipeMatches?'Add a fresh script, review every setting and approve the current price when ready. No script or audio was carried here.':'Current controls no longer match this saved recipe.'}{!reusedRecipeMatches&&<button type="button" onClick={()=>applyRecipe(reusedRecipe.settings, reusedRecipe.name)} className="ml-2 min-h-11 font-extrabold underline focus-visible:outline-2 focus-visible:outline-vx-accent">Restore recipe</button>}</div>
             : !cleanScript ? <p role="status" className="text-xs text-vx-fg-muted">Add a script to continue.</p> : null}
-          <PricedCreateButton creditsText={model ? t(pluralKey(t, locale, 'app.create.credits', totalCredits), { count: totalCredits.toLocaleString(localeTag(locale)) }) : undefined} disabled={blocked} busy={busy} onPress={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
+          <PricedCreateButton creditsText={catalogLoading ? undefined : catalogLive && model ? t(pluralKey(t, locale, 'app.create.credits', totalCredits), { count: totalCredits.toLocaleString(localeTag(locale)) }) : t('app.b90.noPrice')} disabled={blocked} busy={busy} onPress={guard({ kind: 'speech', price: totalCredits, balance }, submit)} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : catalogLoading ? t('app.b90.check') : t('app.b90.create')} />
         </CreatePageLayout>
     </div>
   );

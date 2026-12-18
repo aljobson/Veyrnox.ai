@@ -241,7 +241,7 @@ test.afterEach(async ({ page }) => {
   page.musicAbortGuard?.markTeardown();
 });
 
-test('F01-H1 guest prompt survives sign-up handoff into private Create', async ({ page }) => {
+test('F01-H1 a guest prompt cannot be claimed by a later unrelated session', async ({ page }) => {
   // Cloudflare rejects localhost with its production site key. The sign-up
   // handoff itself is still exercised; this exact third-party refusal is an
   // expected local-only console signal.
@@ -270,7 +270,7 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
   expect(await page.evaluate(() => window.__musicAuthEvents[0])).toEqual({
     mode: 'sign_up', returnTo: '/app/music/create?from=public',
   });
-  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('veyrnox.music.public-draft.v1')).prompt)).toBe(direction);
+  expect(await page.evaluate(() => sessionStorage.getItem('veyrnox.music.public-draft.v1'))).toBeNull();
   await page.evaluate(() => {
     localStorage.setItem('veyrnox_supabase_session', JSON.stringify({
       access_token: 'mock-browser-token', refresh_token: null,
@@ -282,6 +282,10 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
   });
   await page.goto('/app/music/create?from=public');
   await closeMusicControl(page);
+  await expect(page.getByRole('textbox', { name: /song brief/i })).toHaveValue('');
+  await page.goto('/music');
+  await page.getByRole('textbox', { name: 'What should it feel like?' }).fill(direction);
+  await page.getByRole('button', { name: 'Continue to private creation' }).click();
   await expect(page.getByRole('textbox', { name: /song brief/i })).toHaveValue(direction);
   await closeMusicControl(page);
   await expect(page.getByTestId('music-quote')).toBeVisible();

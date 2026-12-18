@@ -27,7 +27,8 @@ test('creation actions name the outcome instead of using a generic generate labe
   assert.equal(createActionLabel(models[1], 1, t), 'Animate image');
   assert.equal(createActionLabel(models[2], 1, t), 'Add sound to video');
   assert.equal(createActionLabel({ kind: 'image' }, 4, t), 'Create 4 images');
-  assert.match(action, /createActionLabel\(model, n, t\)/);
+  assert.match(action, /'app.b90.check' : 'app.b90.create'/);
+  assert.match(action, /creditLabel\(payable\)/);
 });
 
 test('the modular model picker exposes all-price filtering, search and recovery', () => {

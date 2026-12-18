@@ -32,6 +32,7 @@ function load(states) {
     './VeyCardPeek': { VeyCardPeek: () => null },
     './Skeleton': { Bones: () => null },
     '../_lib/paidOffer.mjs': paidOffer,
+    './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null },
     './OfferHeader': { OfferHeader: ({ children }) => React.createElement('header', null, children), SixToolGuide: () => null },
     './OfferSummary': { OfferSummary: ({ children }) => React.createElement('aside', null, children) },
     '../../lib/authClient': {}, '../_lib/gateway': {},

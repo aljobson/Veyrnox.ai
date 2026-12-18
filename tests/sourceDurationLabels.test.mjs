@@ -26,6 +26,7 @@ function component(path, name, stateValues) {
   }).outputText;
   let stateIndex = 0;
   const imports = {
+    '../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     '../../../lib/creditUnit.js': creditUnit,
     ...(stateValues ? { react: { ...require('react'), useState: initial => require('react').useState(stateIndex < stateValues.length ? stateValues[stateIndex++] : initial) } } : {}),
     '../PromptCount': promptCount, './PromptCount': promptCount,
@@ -79,11 +80,12 @@ test('Kling O1 price slips and Chat preserve selected 5s/10s clip labels and cat
   }
 });
 
-test('prompt-less Chat transforms enable with valid sources while all other submit guards remain active', () => {
+test('prompt-less Chat transforms allow an offer at zero balance and require valid inputs and live prices', () => {
   const model = modelFor('fal-ai/latentsync');
   const generateButton = (html) => html.match(/<button\b[^>]*data-testid="chat-media-generate"[^>]*>[^<]*<\/button>/)[0];
   assert.doesNotMatch(generateButton(renderComposer(model, { prompt: '', missingSource: false, missingConsent: false })), /\sdisabled=/);
-  for (const guard of [{ missingSource: true }, { missingConsent: true }, { missingVoice: true }, { balance: 0 }, { catalogLive: false }]) {
+  assert.doesNotMatch(generateButton(renderComposer(model, { prompt: '', balance: 0 })), /\sdisabled=/);
+  for (const guard of [{ missingSource: true }, { missingConsent: true }, { missingVoice: true }, { catalogLive: false }]) {
     assert.match(generateButton(renderComposer(model, { prompt: '', ...guard })), /\sdisabled=/);
   }
   assert.match(generateButton(renderComposer(modelFor('fal-ai/wan-25-preview/text-to-video'), { prompt: '' })), /\sdisabled=/);

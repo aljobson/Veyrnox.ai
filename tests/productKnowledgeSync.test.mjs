@@ -266,7 +266,17 @@ const retiredIntroKnowledge = {
 
 // WEB-UI-SMELLS-01 reworded these items (Create, not Make; plainer ledger and
 // error copy). Each old line must be replaced by its new wording, never dropped.
+// The credit-pack sheet is no longer on every route through the navigation bar.
+// Both the tax disclosure and the refund link must remain on Credits.
+function movedToCredits(field, text) {
+    const packTax = 'Prices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for credit pack purchases and charges and remits any VAT or sales tax for your location; your total including tax is shown at checkout before you pay.';
+    if (!(field === 'links' && text === '/legal/refund') && !(field === 'descriptions' && text === packTax)) return false;
+    return AUTO_PRODUCT_INVENTORY.find(item => item.route === '/app/credits')?.[field]?.includes(text);
+}
+
 const rewordedCopyKnowledge = new Map([
+    ['You can stop renewal here. An unused initial cycle may qualify for a full cooling-off refund within fourteen days. Terms · Privacy',
+     'You can stop renewal on the credits page. An unused initial cycle may qualify for a full cooling-off refund within fourteen days. Terms · Privacy'],
     ["Lines are never edited.", "Your full history stays in your account."],
     ["Your balance is the sum of them, and the full history is in your account.", "Every charge and refund is listed there."],
     ["Nothing in Music is available right now. You can still make an image or a video. Create", "Nothing in Music is available right now. You can still create an image or a video. Create"],
@@ -321,6 +331,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 // deliberately. Keep each removed item explicit so later
                 // knowledge loss still requires a conscious decision.
                 if (entry.route === '/app/film-studio' && retiredFilmStudioKnowledge[field]?.has(value)) continue;
+                if (movedToCredits(field, value)) continue;
                 if (rewordedCopyKnowledge.has(value) && actual.has(normal(rewordedCopyKnowledge.get(value)))) continue;
                 // Oddlings now uploads a source image for the recommended edit
                 // pipeline instead of treating it as a local-only moodboard.
@@ -438,6 +449,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 // series. Do not restore nonexistent HTTP-200 fallback copy.
                 if (route === '/social-cinema/series/[slug]' && field === 'descriptions' && expected === 'This series is not available.') continue;
                 if (route === '/app/film-studio' && retiredFilmStudioKnowledge[field]?.has(expected)) continue;
+                if (movedToCredits(field, expected)) continue;
                 if (rewordedCopyKnowledge.has(expected) && actual.has(normal(rewordedCopyKnowledge.get(expected)))) continue;
                 if (route === '/app/oddlings' && retiredOddlingsKnowledge[field]?.has(expected)) continue;
                 if (route === '/social-cinema' && retiredSocialCinemaKnowledge[field]?.has(expected)) continue;

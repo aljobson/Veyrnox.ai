@@ -27,6 +27,7 @@ function fixture({ upload, submit, sourceModel = model, allowance = false, panel
     const { GenerationPanel } = h.load(file, {
         ...englishAppImports, '../Icon': { Icon: 'span' }, '../Button': { Button: 'button' },
         '../../_lib/useCatalog': { useCatalog: () => catalog }, '../../_lib/useStudioJobs': jobs,
+        '../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
         '../../_lib/gateway': gateway, '../../_lib/jobHistory': history,
         '../../../lib/authClient': { getSession: () => session, onSessionChange: () => () => {} },
         '../../_lib/editorGeneration.mjs': generation, '../../../../lib/generationSourceSlots.mjs': slots,
@@ -171,7 +172,7 @@ for (const [name, sourceModel, panelProps, mode] of pricePanels) {
             const select = nodes(tree).find(node => node.type === 'select' && (node.props['data-testid'] === 'editor-generation-type' || node.props['aria-label'] === 'Audio generation tool'));
             assert.ok(select, name); select.props.onChange({ target: { value: mode } }); tree = f.render().tree;
         }
-        const expected = mode === 'separation' ? 'Separate audio' : mode === 'movement' ? 'Generate movement' : price === 'paid' ? 'Confirm 12 credits' : 'Generate';
+        const expected = mode && price === 'paid' ? 'Create · 12 credits' : mode === 'separation' ? 'Separate audio' : mode === 'movement' ? 'Create' : price === 'paid' ? 'Confirm 12 credits' : 'Generate';
         assert.equal(f.primary().props.children, expected);
         assert.equal(f.keys, 0); assert.equal(f.calls.filter(call => call.path === '/generations').length, 0); f.h.dispose();
     });

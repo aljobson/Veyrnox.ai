@@ -97,7 +97,7 @@ test('the plan cards show a Monthly/Yearly choice, the yearly price, a monthly e
   const f = fixture('en', '/pricing');
   const { Plans } = f.load('app/veyrnox/_components/CreditSubscriptions.js');
   const monthly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true }));
-  assert.match(monthly, /aria-pressed="true"[^>]*>Monthly</);
+  assert.match(monthly, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
   assert.match(monthly, /\$19 \/ month/);
   assert.doesNotMatch(monthly, /billed yearly/);
   const yearly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true, initialCadence: 'year' }));

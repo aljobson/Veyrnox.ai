@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { filterModelsForPicker } from '../../_lib/createModelPicker';
 
 export function CreateModelList({
-    t, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel, modelSwapIssueText, modelId,
+    t, catalogStatus, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel, modelSwapIssueText, modelId,
     freeMap, locale, number, receiptLayout
 }) {
   const [query, setQuery] = useState('');
@@ -15,8 +15,7 @@ export function CreateModelList({
   return (<>            <div className="flex items-baseline justify-between mb-3">
               <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-vx-accent">
-                  <Icon name="dot" size={10} className="inline-block align-[1px]" />{' '}{t("app.create.livePrices")}</span>
+                goalModels?.length === 1 && <span className="text-xs text-vx-fg-muted">{t('app.b90.only')}</span>
               ) : catalogStatus === 'loading' ? (
                 <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.checkingPrices")}</span>
               ) : (
@@ -27,7 +26,7 @@ export function CreateModelList({
               <p role="status" className={`mb-3 rounded-lg border px-3 py-2 text-xs ${catalogStatus === 'loading' ? 'border-vx-border text-vx-fg-muted' : 'border-vx-border bg-vx-panel text-vx-danger'}`}>
                 {catalogStatus === 'loading'
                   ? t("app.create.pricingLoading")
-                  : t("app.create.pricingUnavailable")}
+                  : t("app.b90.failed")}
               </p>
             )}
             <label className="mb-3 block text-xs font-bold text-vx-fg-body">

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from '../../_components/HardPaywallFlag';
 import StudioExampleCard from '../../_components/StudioExampleCard';
 import { PromptBox } from '../../_components/PromptBox';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -467,6 +468,7 @@ function PreviewGate() {
 }
 
 export default function PerformanceStudio({ initialWorkflowId = null, initialRecipeId = null } = {}) {
+  const guard = usePaidPress();
   const pathname = usePathname();
   const dedicatedLipSync = pathname === '/app/lip-sync';
   const dedicatedDubbing = pathname === '/app/video-dubbing';
@@ -1663,7 +1665,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
     ? Boolean(script.trim()) && !scriptTooLong && Boolean(ttsModel)
     : Boolean(audio) && !knownAudioTooLong(audio?.duration, activeMaxSeconds);
   const blocked = busy || catalogLoading || !visual || !speechReady || !consent || !lipModel || !compositionStatus.ready
-    || balance == null || quote.totalCredits > balance;
+    || balance == null;
   const dubbingBatchBlockedReason = catalogLoading
     ? 'Checking live model prices…'
     : !visual
@@ -2145,7 +2147,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
               )}
               {composition.subtitles && <p className="mt-2 text-xs leading-5 text-vx-fg-muted">The base performance is created first, then up to {captionsCredits} credits are charged for burned subtitles, based on the finished video&apos;s length. If captioning fails, that second job is refunded and the base video remains in Library.</p>}
               {composition.pictureInPicture && <p className="mt-2 text-xs leading-5 text-vx-fg-muted">Picture-in-picture adds no credits. After the performance succeeds, this browser combines it with the selected background and prepares a local WebM download.</p>}
-              <Button className="mt-5 w-full justify-between" cost={quoteAvailable ? quote.totalCredits : undefined} disabled={blocked} onClick={submit}>
+              <Button className="mt-5 w-full justify-between" cost={quoteAvailable ? quote.totalCredits : undefined} disabled={blocked} onClick={guard({ kind: 'video', balance, price: quote.totalCredits }, submit)}>
                 {!quoteAvailable ? 'Model unavailable' : sending ? 'Preparing…' : generating ? 'Generation running' : workflow.id === 'video-dubbing' ? 'Create dubbed video' : workflow.id === 'product-presenter' ? 'Create product presenter' : workflow.id === 'baby-podcast' ? 'Create synthetic baby podcast' : workflow.id === 'talking-animal' ? 'Create talking animal' : workflow.id === 'talking-cartoon' ? 'Create talking illustration' : 'Create performance'}
               </Button>
               {!visual && <p className="mt-3 text-xs text-vx-fg-muted">Add the required source.</p>}

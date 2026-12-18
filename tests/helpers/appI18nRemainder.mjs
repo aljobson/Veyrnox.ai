@@ -30,7 +30,7 @@ export const scenarios=[
  {area:'motion',name:'OddlingMotionPanel',props:{portrait:{name:'User character',image:'/portrait.webp'},priceLine:'Provider price',motionId:'',onMotion:noop}},
  {area:'portrait',name:'CharacterPortrait',props:{oddling}},
  {area:'sheet',name:'OddlingSheet',props:{oddling,onClose:noop,onRecreate:noop,onAnimate:noop}},
- ...['first','low','depleted'].map(reason=>({area:'paywall',name:'PaywallOffer',props:{reason,onClose:noop,subscriptionsOpen:reason==='depleted'}})),
+ ...['planRequired','credits','credits'].map(reason=>({area:'paywall',name:'PaywallOffer',props:{reason,onClose:noop,subscriptionsOpen:true}})),
  ...[0,1,2,11,21].map(referred=>({area:'referral',name:'ReferralPanel',states:[{code:'user-code',referred}]})),
  {area:'duration',name:'SourceDurationCard',props:{model:{id:'latentsync',media:{video:{maxSeconds:30,required:true}}}}},
  {area:'topups',name:'TopUpHistory',states:[null,true,null,false]},

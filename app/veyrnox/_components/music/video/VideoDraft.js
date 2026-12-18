@@ -104,3 +104,8 @@ export function saveVideoWords(account, videoId, words) {
 export function readVideoWords(account, videoId) {
   return readWords(account).find(([id]) => id === videoId)?.[1] ?? null;
 }
+
+export function matchesVideoDraft(account, draft) {
+  const stored = readVideoDraft(account);
+  return Boolean(stored && form(stored) === form(draft));
+}

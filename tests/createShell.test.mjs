@@ -29,7 +29,8 @@ test('the shared button shows the supplied price once, including zero, and block
   assert.doesNotMatch(html(PricedCreateButton, { label: 'Make plan' }), /credits/);
   const busy = html(PricedCreateButton, { label: 'Make', busy: true, busyText: 'Pricing…' });
   assert.match(busy, /disabled=""/); assert.match(busy, /aria-busy="true"/); assert.match(busy, /Pricing…/);
-  assert.doesNotMatch(html(PricedCreateButton, { label: 'Make' }), /aria-busy|disabled=/);
+  assert.match(html(PricedCreateButton, { label: 'Create' }), /disabled=""/);
+  assert.doesNotMatch(html(PricedCreateButton, { label: 'Plan', nonPayment: true }), /disabled=/);
   let presses = 0;
   const button = PricedCreateButton({ label: 'Make', creditsText: '١٦٥ رصيد', testId: 'video-press', onPress: () => presses++, describedBy: 'price', 'aria-label': 'Approve video', 'aria-live': 'polite' }).props.children[0];
   assert.equal(button.type, 'button');
