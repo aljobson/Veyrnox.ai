@@ -30,6 +30,11 @@ on:
     paths:
       - "packages/db/schema/supabase/**"
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Optional comma-separated migration names to apply (e.g. 0704_your_wins_detail,0705_your_wins_detail_models)"
+        required: false
+        type: string
 
 permissions: {}
 
@@ -55,8 +60,14 @@ jobs:
       # Node builtins and global fetch only, so no npm install.
       - name: Plan
         id: plan
+        env:
+          INPUT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
         run: |
-          node scripts/apply-migrations.mjs plan | tee plan.txt
+          if [ -n "$INPUT_ONLY" ]; then
+            node scripts/apply-migrations.mjs plan --only="$INPUT_ONLY" | tee plan.txt
+          else
+            node scripts/apply-migrations.mjs plan | tee plan.txt
+          fi
           { echo '### Migrations pending on production'; echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   apply:
@@ -119,7 +130,13 @@ jobs:
         if: env.HAS_TOKEN == 'true' && steps.tip.outputs.stale != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/apply-migrations.mjs apply
+          INPUT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
+        run: |
+          if [ -n "$INPUT_ONLY" ]; then
+            node scripts/apply-migrations.mjs apply --only="$INPUT_ONLY"
+          else
+            node scripts/apply-migrations.mjs apply
+          fi
 
       - name: Ledger accounts for every applied migration
         if: env.HAS_TOKEN == 'true' && steps.tip.outputs.stale != 'true'

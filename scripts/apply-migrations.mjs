@@ -8,8 +8,15 @@
  * is the one path: .github/workflows/apply-migrations.yml runs it on main,
  * serialised, behind the owner's approval (ADR-0023).
  *
- *   node scripts/apply-migrations.mjs plan    list pending files (public ledger, no secret)
- *   node scripts/apply-migrations.mjs apply   apply them (SUPABASE_ACCESS_TOKEN)
+ *   node scripts/apply-migrations.mjs plan  [--only a,b]  list pending files (public ledger, no secret)
+ *   node scripts/apply-migrations.mjs apply [--only a,b]  apply them (SUPABASE_ACCESS_TOKEN)
+ *
+ * Scope:
+ *   - By default, plan and apply consider every pending file in numeric order.
+ *   - Passing --only <name1,name2,...> or setting APPLY_MIGRATIONS_ONLY scopes
+ *     the run strictly to those migration files, applied in numeric order.
+ *   - An empty, mistyped, duplicate, or missing entry in --only /
+ *     APPLY_MIGRATIONS_ONLY fails closed before anything is applied.
  *
  * Pending = a packages/db/schema/supabase/NNNN_*.sql file that production
  * has not applied. A file counts as applied when production has a migration
@@ -25,9 +32,11 @@
  *     file, e.g. an uncommitted hotfix numbered above the pending files,
  *     would otherwise be invisible to the order check. Nothing is planned
  *     until the ledger is clean.
- *   - A pending file numbered below an applied one stops the run: either
- *     the accounting is wrong (and applying would re-run old DDL) or a file
- *     was merged out of order. A human decides.
+ *   - A file this run would apply that is numbered below an applied one stops
+ *     the run: either the accounting is wrong (and applying would re-run old
+ *     DDL) or a file was merged out of order. A human decides. When scoped
+ *     with --only / APPLY_MIGRATIONS_ONLY, pending files outside the list are
+ *     never applied and do not block the run.
  *   - The ledger is re-read before every apply, so a migration someone else
  *     applied meanwhile is skipped, not recorded twice.
  *   - Each file is sent byte for byte under its own name, with an
@@ -41,13 +50,14 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkProductionAck } from '../packages/security/productionGuard.js';
+import { checkProductionAck, PRODUCTION_FLAG } from '../packages/security/productionGuard.js';
 import { batchRange, descriptiveName, fetchLedger, readSchemaFiles, supabaseConfig, unaccounted } from './check-migration-ledger.mjs';
 
 const MANAGEMENT_API = 'https://api.supabase.com/v1';
 const FILE_RE = /^(\d{4})_[a-z0-9_]+\.sql$/;
 const APPLIED_HEADER_RE = /^--\s*Applied name:\s*([0-9]{4}_[a-z0-9_]+)/gim;
 const TIMEOUT_MS = 60000;
+export const ONLY_ENV_VAR = 'APPLY_MIGRATIONS_ONLY';
 
 /** 'https://<20 lowercase letters or digits>.supabase.co' -> ref. Anything else throws. */
 export function projectRef(url) {
@@ -58,6 +68,101 @@ export function projectRef(url) {
 
 function fileNumber(name) {
     return Number(FILE_RE.exec(name)[1]);
+}
+
+const stem = (name) => name.replace(/\.sql$/, '');
+
+/**
+ * Parse and validate an explicit allowlist of migration names (comma-separated
+ * string or array of strings). Returns canonical ".sql" filenames in numeric
+ * order, or null when no allowlist was supplied (undefined/null).
+ * Fails closed on empty, whitespace, duplicate, or invalid entries.
+ *
+ * @param {string | string[] | null | undefined} raw
+ * @returns {string[] | null}
+ */
+export function parseOnlyList(raw) {
+    if (raw === undefined || raw === null) return null;
+    let parts;
+    if (typeof raw === 'string') {
+        if (raw.trim() === '') {
+            throw new Error('only list must not be empty; specify comma-separated migration names (nothing was applied).');
+        }
+        parts = raw.split(',');
+    } else if (Array.isArray(raw)) {
+        if (raw.length === 0) {
+            throw new Error('only list must not be empty; specify migration names (nothing was applied).');
+        }
+        parts = raw;
+    } else {
+        throw new Error('invalid only list: expected a comma-separated string or array of migration names (nothing was applied).');
+    }
+
+    const seen = new Set();
+    const out = [];
+    for (const part of parts) {
+        if (typeof part !== 'string') {
+            throw new Error('invalid migration name in only list: expected a string (nothing was applied).');
+        }
+        const trimmed = part.trim();
+        if (!trimmed) {
+            throw new Error('only list contains an empty entry; check for leading, trailing or repeated commas (nothing was applied).');
+        }
+        const fileName = trimmed.endsWith('.sql') ? trimmed : `${trimmed}.sql`;
+        if (!FILE_RE.test(fileName)) {
+            throw new Error(`invalid migration name in only list: ${trimmed}. Expected NNNN_name (comma-separated, optional .sql); nothing was applied.`);
+        }
+        if (seen.has(fileName)) {
+            throw new Error(`duplicate migration in only list: ${stem(fileName)}; nothing was applied.`);
+        }
+        seen.add(fileName);
+        out.push(fileName);
+    }
+    return out.sort((a, b) => fileNumber(a) - fileNumber(b) || a.localeCompare(b));
+}
+
+/**
+ * Parse CLI arguments and environment for plan/apply.
+ * Rejects unknown flags, duplicate --only, empty --only / APPLY_MIGRATIONS_ONLY,
+ * and supplying both --only and APPLY_MIGRATIONS_ONLY at once.
+ *
+ * @param {string[]} argv  arguments after the script path (process.argv.slice(2))
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {{ mode: 'plan' | 'apply', only: string[] | null }}
+ */
+export function parseCliArgs(argv, env = {}) {
+    const mode = argv[0];
+    if (mode !== 'plan' && mode !== 'apply') {
+        throw new Error('usage: node scripts/apply-migrations.mjs plan|apply [--only name1,name2]');
+    }
+
+    let cliOnly;
+    for (let i = 1; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === PRODUCTION_FLAG) {
+            if (mode !== 'apply') throw new Error(`unknown argument for plan: ${arg}`);
+            continue;
+        }
+        if (arg === '--only') {
+            if (cliOnly !== undefined) throw new Error('duplicate --only argument; nothing was applied.');
+            if (i + 1 >= argv.length) throw new Error('--only requires a comma-separated list of migration names; nothing was applied.');
+            cliOnly = argv[++i];
+            continue;
+        }
+        if (arg.startsWith('--only=')) {
+            if (cliOnly !== undefined) throw new Error('duplicate --only argument; nothing was applied.');
+            cliOnly = arg.slice('--only='.length);
+            continue;
+        }
+        throw new Error(`unknown argument: ${arg}; nothing was applied.`);
+    }
+
+    const hasEnvOnly = Object.prototype.hasOwnProperty.call(env, ONLY_ENV_VAR) && env[ONLY_ENV_VAR] !== undefined;
+    if (cliOnly !== undefined && hasEnvOnly) {
+        throw new Error(`specify either --only or ${ONLY_ENV_VAR}, not both; nothing was applied.`);
+    }
+    const rawOnly = cliOnly !== undefined ? cliOnly : (hasEnvOnly ? env[ONLY_ENV_VAR] : null);
+    return { mode, only: parseOnlyList(rawOnly) };
 }
 
 function isApplied(file, applied, appliedStems, ranges) {
@@ -83,9 +188,11 @@ export function missingMigrationReceipts(appliedNames, files) {
  * @param {string[]} appliedNames  production's migration names
  * @param {{name: string, text: string}[]} files  supabase schema files (the ones that can be applied)
  * @param {{name: string, text: string}[]} [repoFiles]  every schema file and README, for the ledger check
+ * @param {{only?: string | string[] | null}} [options]  optional explicit allowlist of migrations
  * @returns {{name: string, text: string}[]} unapplied files, lowest number first
  */
-export function pendingMigrations(appliedNames, files, repoFiles = files) {
+export function pendingMigrations(appliedNames, files, repoFiles = files, options = {}) {
+    const allowed = parseOnlyList(options?.only);
     const missing = unaccounted(appliedNames, repoFiles);
     if (missing.length) {
         throw new Error(
@@ -98,25 +205,37 @@ export function pendingMigrations(appliedNames, files, repoFiles = files) {
     const ranges = appliedNames.map(batchRange).filter((r) => r && !r.invalid);
 
     const numbered = files.filter((f) => FILE_RE.test(f.name));
+    let allowedSet = null;
+    if (allowed) {
+        const numberedNames = new Set(numbered.map((f) => f.name));
+        const notFound = allowed.filter((name) => !numberedNames.has(name));
+        if (notFound.length) {
+            throw new Error(
+                `only list contains migration(s) not found in packages/db/schema/supabase/: ${notFound.join(', ')}; nothing was applied.`,
+            );
+        }
+        allowedSet = new Set(allowed);
+    }
+
     const pending = [];
     let highestApplied = -1;
     for (const f of numbered) {
         if (isApplied(f, applied, appliedStems, ranges)) highestApplied = Math.max(highestApplied, fileNumber(f.name));
         else pending.push(f);
     }
-    pending.sort((a, b) => fileNumber(a.name) - fileNumber(b.name) || a.name.localeCompare(b.name));
 
-    const early = pending.filter((f) => fileNumber(f.name) < highestApplied);
+    const candidates = (allowedSet ? pending.filter((f) => allowedSet.has(f.name)) : pending)
+        .sort((a, b) => fileNumber(a.name) - fileNumber(b.name) || a.name.localeCompare(b.name));
+
+    const early = candidates.filter((f) => fileNumber(f.name) < highestApplied);
     if (early.length) {
         throw new Error(
             `out of order: ${early.map((f) => f.name).join(', ')} not applied, but production has ` +
             `migration ${String(highestApplied).padStart(4, '0')}. Check the accounting or renumber; nothing was applied.`,
         );
     }
-    return pending;
+    return candidates;
 }
-
-const stem = (name) => name.replace(/\.sql$/, '');
 
 /**
  * Apply pending files in order. The ledger is read once to plan and again
@@ -126,15 +245,23 @@ const stem = (name) => name.replace(/\.sql$/, '');
  * @param {{listApplied: () => Promise<string[]>,
  *   apply: (req: {name: string, query: string, idempotencyKey: string}) => Promise<{ok: boolean, error?: string}>,
  *   log?: (...a: any[]) => void}} deps
+ * @param {{name: string, text: string}[]} [repoFiles]
+ * @param {{only?: string | string[] | null}} [options]
  */
-export async function applyPending(files, deps, repoFiles = files) {
+export async function applyPending(files, deps, repoFiles = files, options = {}) {
+    const allowed = parseOnlyList(options?.only);
+    const allowedSet = allowed ? new Set(allowed) : null;
+    const planOptions = allowed ? { only: allowed } : undefined;
     const log = deps.log ?? console.log;
     const out = { applied: [], skipped: [], failed: null };
-    const planned = pendingMigrations(await deps.listApplied(), files, repoFiles);
+    const planned = pendingMigrations(await deps.listApplied(), files, repoFiles, planOptions);
 
     for (const file of planned) {
+        if (allowedSet && !allowedSet.has(file.name)) {
+            throw new Error(`refusing to apply unlisted migration ${file.name}`);
+        }
         const name = stem(file.name);
-        const stillPending = pendingMigrations(await deps.listApplied(), files, repoFiles).some((f) => f.name === file.name);
+        const stillPending = pendingMigrations(await deps.listApplied(), files, repoFiles, planOptions).some((f) => f.name === file.name);
         if (!stillPending) {
             log(`skip ${name}: applied by someone else since the plan`);
             out.skipped.push(name);
@@ -195,13 +322,21 @@ function output(key, value) {
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const mode = process.argv[2];
+    let parsed;
+    try {
+        parsed = parseCliArgs(process.argv.slice(2), process.env);
+    } catch (err) {
+        console.error(err && err.message);
+        process.exit(2);
+    }
+    const { mode, only } = parsed;
     const files = readSupabaseFiles(root);
+    const scopeOptions = only ? { only } : undefined;
 
     if (mode === 'plan') {
         let pending;
         try {
-            pending = pendingMigrations(await fetchLedger(supabaseConfig(root)), files, readSchemaFiles(root));
+            pending = pendingMigrations(await fetchLedger(supabaseConfig(root)), files, readSchemaFiles(root), scopeOptions);
         } catch (err) {
             console.error(`could not plan: ${err && err.message}`);
             process.exit(2);
@@ -226,7 +361,7 @@ if (isMain) {
                 ref: projectRef(supabaseConfig(root).url),
                 fetch: globalThis.fetch,
             });
-            result = await applyPending(files, client, readSchemaFiles(root));
+            result = await applyPending(files, client, readSchemaFiles(root), scopeOptions);
         } catch (err) {
             console.error(`could not apply: ${err && err.message}`);
             process.exit(2);
@@ -238,7 +373,4 @@ if (isMain) {
         }
         process.exit(0);
     }
-
-    console.error('usage: node scripts/apply-migrations.mjs plan|apply');
-    process.exit(2);
 }

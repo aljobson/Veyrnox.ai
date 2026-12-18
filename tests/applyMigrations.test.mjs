@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
+    ONLY_ENV_VAR,
     projectRef,
+    parseOnlyList,
+    parseCliArgs,
     pendingMigrations,
     applyPending,
     managementClient,
@@ -187,4 +193,276 @@ test('managementClient reports a failed apply without leaking the response body'
     assert.deepEqual(await c.apply({ name: 'n', query: 'q', idempotencyKey: 'k' }), { ok: false, error: 'supabase 400' });
     await assert.rejects(c.listApplied(), /supabase 400/);
     assert.throws(() => managementClient({ token: '', ref: 'xdxdzmsztyzbnzeforxx', fetch }), /SUPABASE_ACCESS_TOKEN/);
+});
+
+test('parseOnlyList returns null when omitted and sorts valid comma-separated or array lists in numeric order', () => {
+    assert.equal(parseOnlyList(undefined), null);
+    assert.equal(parseOnlyList(null), null);
+    assert.deepEqual(
+        parseOnlyList('0706_your_wins_trim_provenance, 0704_your_wins_detail.sql, 0705_your_wins_detail_models'),
+        [
+            '0704_your_wins_detail.sql',
+            '0705_your_wins_detail_models.sql',
+            '0706_your_wins_trim_provenance.sql',
+        ],
+    );
+    assert.deepEqual(
+        parseOnlyList(['0705_b', '0704_a.sql']),
+        ['0704_a.sql', '0705_b.sql'],
+    );
+});
+
+test('parseOnlyList fails closed on empty, whitespace, mistyped, or duplicate entries', () => {
+    for (const bad of [
+        '',
+        '   ',
+        [],
+        ',',
+        '0704_a,',
+        ',0704_a',
+        '0704_a,,0705_b',
+        '0704_a 0705_b',
+        '0704',
+        '0704_UPPER',
+        '../0704_a.sql',
+        '0704_a;drop',
+        '0704_a,0704_a',
+        '0704_a,0704_a.sql',
+        ['0704_a', ''],
+        [123],
+        42,
+    ]) {
+        assert.throws(() => parseOnlyList(bad), /nothing was applied|only list/, String(bad));
+    }
+});
+
+test('parseCliArgs accepts --only and APPLY_MIGRATIONS_ONLY and rejects mistyped or ambiguous invocations', () => {
+    assert.deepEqual(parseCliArgs(['plan'], {}), { mode: 'plan', only: null });
+    assert.deepEqual(parseCliArgs(['apply'], {}), { mode: 'apply', only: null });
+    assert.deepEqual(
+        parseCliArgs(['apply', '--only', '0705_b,0704_a', '--i-mean-production'], {}),
+        { mode: 'apply', only: ['0704_a.sql', '0705_b.sql'] },
+    );
+    assert.deepEqual(
+        parseCliArgs(['apply', '--only=0704_a,0705_b'], {}),
+        { mode: 'apply', only: ['0704_a.sql', '0705_b.sql'] },
+    );
+    assert.deepEqual(
+        parseCliArgs(['apply'], { [ONLY_ENV_VAR]: '0704_a,0706_c' }),
+        { mode: 'apply', only: ['0704_a.sql', '0706_c.sql'] },
+    );
+    assert.deepEqual(
+        parseCliArgs(['plan', '--only=0704_a'], {}),
+        { mode: 'plan', only: ['0704_a.sql'] },
+    );
+
+    assert.throws(() => parseCliArgs(['apply', '--olny=0704_a'], {}), /unknown argument/);
+    assert.throws(() => parseCliArgs(['apply', '--only'], {}), /requires a comma-separated list/);
+    assert.throws(() => parseCliArgs(['apply', '--only='], {}), /must not be empty/);
+    assert.throws(() => parseCliArgs(['apply'], { [ONLY_ENV_VAR]: '' }), /must not be empty/);
+    assert.throws(() => parseCliArgs(['apply'], { [ONLY_ENV_VAR]: '   ' }), /must not be empty/);
+    assert.throws(() => parseCliArgs(['apply', '--only=0704_a', '--only=0705_b'], {}), /duplicate --only/);
+    assert.throws(() => parseCliArgs(['apply', '--only=0704_a'], { [ONLY_ENV_VAR]: '0704_a' }), /not both/);
+    assert.throws(() => parseCliArgs(['plan', '--i-mean-production'], {}), /unknown argument/);
+    assert.throws(() => parseCliArgs(['bogus'], {}), /usage:/);
+});
+
+test('scoped pendingMigrations selects only listed files in numeric order and ignores unlisted pending files', () => {
+    const files = [
+        sql('0701_drop_removed_swap_offer_telemetry.sql'),
+        sql('0703_store_purchase_pack_telemetry_path.sql'),
+        sql('0704_your_wins_detail.sql'),
+        sql('0705_your_wins_detail_models.sql'),
+        sql('0706_your_wins_trim_provenance.sql'),
+        sql('0709_youtube_submission_fence.sql'),
+    ];
+    const only = '0706_your_wins_trim_provenance,0704_your_wins_detail,0705_your_wins_detail_models';
+
+    // Initial state: production at 0701. Only 0704, 0705, 0706 are planned.
+    assert.deepEqual(
+        pendingMigrations(['0701_drop_removed_swap_offer_telemetry'], files, files, { only }).map((f) => f.name),
+        ['0704_your_wins_detail.sql', '0705_your_wins_detail_models.sql', '0706_your_wins_trim_provenance.sql'],
+    );
+
+    // After 0704 is applied, unlisted pending 0703 sits below 0704 and must NOT block 0705/0706.
+    assert.deepEqual(
+        pendingMigrations(
+            ['0701_drop_removed_swap_offer_telemetry', '0704_your_wins_detail'],
+            files,
+            files,
+            { only },
+        ).map((f) => f.name),
+        ['0705_your_wins_detail_models.sql', '0706_your_wins_trim_provenance.sql'],
+    );
+
+    // Unscoped plan mode still refuses out-of-order 0703 once 0704 is applied.
+    assert.throws(
+        () => pendingMigrations(['0701_drop_removed_swap_offer_telemetry', '0704_your_wins_detail'], files, files),
+        /out of order.*0703_store_purchase_pack_telemetry_path/s,
+    );
+
+    // Refuses when a listed file itself sits below an applied migration.
+    assert.throws(
+        () => pendingMigrations(
+            ['0701_drop_removed_swap_offer_telemetry', '0704_your_wins_detail'],
+            files,
+            files,
+            { only: '0703_store_purchase_pack_telemetry_path,0705_your_wins_detail_models' },
+        ),
+        /out of order.*0703_store_purchase_pack_telemetry_path/s,
+    );
+
+    // Refuses when the allowlist contains a file that does not exist.
+    assert.throws(
+        () => pendingMigrations(
+            ['0701_drop_removed_swap_offer_telemetry'],
+            files,
+            files,
+            { only: '0704_your_wins_detail,0799_does_not_exist' },
+        ),
+        /not found.*0799_does_not_exist/s,
+    );
+});
+
+test('scoped applyPending applies only listed files in order even as earlier unlisted 0703 falls below newly applied 0704', async () => {
+    const t0704 = '-- 0704 exact bytes\nselect 704;\n';
+    const t0705 = '-- 0705 exact bytes\nselect 705;\n';
+    const t0706 = '-- 0706 exact bytes\nselect 706;\n';
+    const files = [
+        sql('0701_drop_removed_swap_offer_telemetry.sql'),
+        sql('0703_store_purchase_pack_telemetry_path.sql'),
+        sql('0704_your_wins_detail.sql', t0704),
+        sql('0705_your_wins_detail_models.sql', t0705),
+        sql('0706_your_wins_trim_provenance.sql', t0706),
+        sql('0709_youtube_submission_fence.sql'),
+    ];
+    const appliedSeq = [
+        ['0701_drop_removed_swap_offer_telemetry'], // initial plan
+        ['0701_drop_removed_swap_offer_telemetry'], // re-read before 0704
+        ['0701_drop_removed_swap_offer_telemetry', '0704_your_wins_detail'], // re-read before 0705 (0703 < 0704!)
+        ['0701_drop_removed_swap_offer_telemetry', '0704_your_wins_detail', '0705_your_wins_detail_models'], // re-read before 0706
+    ];
+    const deps = fakeDeps({ appliedSeq });
+    const out = await applyPending(
+        files,
+        deps,
+        files,
+        { only: '0706_your_wins_trim_provenance,0704_your_wins_detail,0705_your_wins_detail_models' },
+    );
+    assert.deepEqual(out, {
+        applied: ['0704_your_wins_detail', '0705_your_wins_detail_models', '0706_your_wins_trim_provenance'],
+        skipped: [],
+        failed: null,
+    });
+    assert.equal(deps.calls.list, 4, 'initial plan plus one ledger re-read before each file');
+    assert.deepEqual(
+        deps.calls.apply.map((r) => r.name),
+        ['0704_your_wins_detail', '0705_your_wins_detail_models', '0706_your_wins_trim_provenance'],
+    );
+    assert.equal(deps.calls.apply[0].query, t0704);
+    assert.equal(deps.calls.apply[0].idempotencyKey, `0704_your_wins_detail-${createHash('sha256').update(t0704).digest('hex').slice(0, 32)}`);
+    assert.equal(deps.calls.apply[1].query, t0705);
+    assert.equal(deps.calls.apply[2].query, t0706);
+});
+
+test('scoped applyPending never applies any file when the list is empty, mistyped, missing a file, or out of order', async () => {
+    const files = [
+        sql('0701_a.sql'),
+        sql('0703_b.sql'),
+        sql('0704_c.sql'),
+        sql('0705_d.sql'),
+    ];
+
+    for (const badOnly of ['', '   ', [], '0704_c,', '0704_BAD', '0704_c,0704_c']) {
+        const deps = fakeDeps({ appliedSeq: [['0701_a']] });
+        await assert.rejects(applyPending(files, deps, files, { only: badOnly }));
+        assert.equal(deps.calls.apply.length, 0, `must not apply for ${String(badOnly)}`);
+        assert.equal(deps.calls.list, 0, `must fail before contacting ledger for ${String(badOnly)}`);
+    }
+
+    // Nonexistent file in list: fails before any apply.
+    {
+        const deps = fakeDeps({ appliedSeq: [['0701_a']] });
+        await assert.rejects(applyPending(files, deps, files, { only: '0704_c,0799_missing' }), /not found/);
+        assert.equal(deps.calls.apply.length, 0);
+    }
+
+    // Listed file sits below an already applied migration: fails before any apply.
+    {
+        const deps = fakeDeps({ appliedSeq: [['0701_a', '0704_c']] });
+        await assert.rejects(applyPending(files, deps, files, { only: '0703_b,0705_d' }), /out of order/);
+        assert.equal(deps.calls.apply.length, 0);
+    }
+});
+
+test('scoped applyPending still skips concurrently applied files, stops on first failure, and stops if a higher migration appears mid-run', async () => {
+    const files = [
+        sql('0701_a.sql'),
+        sql('0703_skipped_unlisted.sql'),
+        sql('0704_c.sql'),
+        sql('0705_d.sql'),
+        sql('0706_e.sql'),
+        sql('0709_f.sql'),
+    ];
+
+    // Concurrent apply of 0705 mid-run skips 0705 and continues to 0706.
+    {
+        const deps = fakeDeps({
+            appliedSeq: [
+                ['0701_a'],
+                ['0701_a'],
+                ['0701_a', '0704_c', '0705_d'],
+                ['0701_a', '0704_c', '0705_d'],
+            ],
+        });
+        const out = await applyPending(files, deps, files, { only: '0704_c,0705_d,0706_e' });
+        assert.deepEqual(out, { applied: ['0704_c', '0706_e'], skipped: ['0705_d'], failed: null });
+        assert.deepEqual(deps.calls.apply.map((r) => r.name), ['0704_c', '0706_e']);
+    }
+
+    // First failure stops the run before later listed files.
+    {
+        const deps = fakeDeps({
+            appliedSeq: [['0701_a']],
+            applyResults: [{ ok: false, error: 'supabase 500' }],
+        });
+        const out = await applyPending(files, deps, files, { only: '0704_c,0705_d' });
+        assert.deepEqual(out, { applied: [], skipped: [], failed: { name: '0704_c', error: 'supabase 500' } });
+        assert.equal(deps.calls.apply.length, 1);
+    }
+
+    // Another session applies 0709 mid-run -> 0705 is now below 0709 -> stops before 0705.
+    {
+        const deps = fakeDeps({
+            appliedSeq: [['0701_a'], ['0701_a'], ['0701_a', '0704_c', '0709_f']],
+        });
+        await assert.rejects(applyPending(files, deps, files, { only: '0704_c,0705_d' }), /out of order.*0705_d/s);
+        assert.deepEqual(deps.calls.apply.map((r) => r.name), ['0704_c']);
+    }
+});
+
+test('CLI fails closed with exit 2 on empty or mistyped --only / APPLY_MIGRATIONS_ONLY before touching production', () => {
+    const script = join(dirname(fileURLToPath(import.meta.url)), '../scripts/apply-migrations.mjs');
+    const cases = [
+        { args: ['apply', '--only='], env: {} },
+        { args: ['apply', '--olny=0704_your_wins_detail'], env: {} },
+        { args: ['apply'], env: { [ONLY_ENV_VAR]: '' } },
+        { args: ['plan', '--only=0704_BAD'], env: {} },
+    ];
+    for (const { args, env } of cases) {
+        let code = 0;
+        let stderr = '';
+        try {
+            execFileSync(process.execPath, [script, ...args], {
+                env: { PATH: process.env.PATH, ...env },
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+            });
+        } catch (err) {
+            code = err.status;
+            stderr = String(err.stderr ?? '');
+        }
+        assert.equal(code, 2, `expected exit 2 for ${args.join(' ')}`);
+        assert.match(stderr, /nothing was applied|only list|unknown argument/);
+    }
 });
