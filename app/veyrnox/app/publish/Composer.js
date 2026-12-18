@@ -65,6 +65,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
     const [uploading, setUploading] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const submittingRef = useRef(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
     const [queues, setQueues] = useState(null);
@@ -183,6 +184,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
 
     async function onSubmit(e) {
         e.preventDefault();
+        if (submittingRef.current) return;
         setError(''); setSuccess(''); setReviewLinks([]);
         const mode = e.nativeEvent.submitter?.value;
         const destinations = mode === 'queue' ? queueAccounts : selectedAccounts;
@@ -213,6 +215,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             publishNow ? null : useQueue ? queueId : scheduledAt, Object.entries(networkText).sort(([a], [b]) => a.localeCompare(b)),
             youtubeVisibility, useApproval ? [...reviewers].sort() : [], useApproval ? approvalPolicy : null]);
         if (signature.current !== nextSignature) { signature.current = nextSignature; idempotencyKey.current = newIdempotencyKey(); }
+        submittingRef.current = true;
         setSubmitting(mode);
         try {
             const reservation = useQueue ? await reserveSocialQueueSlot(queueId, idempotencyKey.current) : null;
@@ -248,6 +251,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             const code = err?.code === 'rate_limited' ? 'rate_limited' : err?.body?.error;
             setError(tOr(t, `app.publish.composer.error.${code}`, t('app.publish.composer.submitFailed')));
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     }
