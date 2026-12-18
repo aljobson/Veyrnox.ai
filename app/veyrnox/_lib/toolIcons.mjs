@@ -383,26 +383,31 @@ export function toolIconForKey(key) {
 export const ALL_TOOLS_SECTION_DEFS = Object.freeze([
   Object.freeze({
     id: 'generative-ai',
+    titleKey: 'tools.section.generativeAi',
     title: 'Generative AI',
     keys: Object.freeze(['create', 'canvas', 'features', 'ai-character']),
   }),
   Object.freeze({
     id: 'video-editing',
+    titleKey: 'tools.section.videoEditing',
     title: 'Video editing',
     keys: Object.freeze(['smartCut', 'editor', 'image-motion', 'video-enhancer', 'video-upscale', 'video-sound']),
   }),
   Object.freeze({
     id: 'photo-editing',
+    titleKey: 'tools.section.photoEditing',
     title: 'Photo editing',
     keys: Object.freeze(['edit', 'background', 'background-changer', 'expand', 'upscale', 'image-colorizer', 'professional-headshot', 'owned-overlay-cleanup']),
   }),
   Object.freeze({
     id: 'music-audio',
+    titleKey: 'tools.section.musicAudio',
     title: 'Music and audio',
     keys: Object.freeze(['audio', 'beats', 'text-to-speech', 'audio-separation']),
   }),
   Object.freeze({
     id: 'avatars-performance',
+    titleKey: 'tools.section.avatarsPerformance',
     title: 'Avatars and performance',
     keys: Object.freeze([
       'ai-avatar-generator',
@@ -419,16 +424,19 @@ export const ALL_TOOLS_SECTION_DEFS = Object.freeze([
   }),
   Object.freeze({
     id: 'products-ads',
+    titleKey: 'tools.section.productsAds',
     title: 'Products and ads',
     keys: Object.freeze(['product-image-generator', 'product-video-generator', 'product-avatar', 'ai-ad-clone']),
   }),
   Object.freeze({
     id: 'publishing-streaming',
+    titleKey: 'tools.section.publishingStreaming',
     title: 'Publishing and streaming',
     keys: Object.freeze(['publish', 'cinema']),
   }),
   Object.freeze({
     id: 'file-tools',
+    titleKey: 'tools.section.fileTools',
     title: 'File tools',
     keys: Object.freeze(['tools', 'other']),
   }),
@@ -593,7 +601,8 @@ export function buildAllToolsSections({
   return ALL_TOOLS_SECTION_DEFS
     .map((section) => ({
       id: section.id,
-      title: section.title,
+      titleKey: section.titleKey,
+      title: sayOr(t, section.titleKey, section.title),
       items: section.keys.map(resolveEntry).filter(Boolean),
     }))
     .filter((section) => section.items.length > 0);

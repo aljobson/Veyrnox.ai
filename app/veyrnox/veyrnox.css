@@ -560,20 +560,20 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
   }
 }
 
-/* Compact 9-entry web menu grid: 16px horizontal padding, 8px col gap, 16px row gap, min 104px cell (2 cols @320, 3 cols @375, up to 6). */
+.vx-tool-control:focus-visible {
+  outline: 2px solid var(--vx-tool-focus);
+  outline-offset: 2px;
+}
+
+/* Compact 9-entry web menu grid: 16px horizontal padding, 8px col gap, 16px row gap, min 6.5rem (104px @16px root; 2 cols @320, 3 cols @375, up to 6; reflows at 200% root text). */
 .vx-tool-menu-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(6.5rem, calc((100% - 40px) / 6))), 1fr));
   column-gap: 8px;
   row-gap: 16px;
   padding-inline: 16px;
   list-style: none;
   margin: 0;
-}
-@media (min-width: 700px) {
-  .vx-tool-menu-grid {
-    grid-template-columns: repeat(6, minmax(104px, 1fr));
-  }
 }
 .vx-tool-menu-item {
   display: flex;
@@ -597,8 +597,8 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 .vx-tool-menu-label {
   display: block;
   max-width: 100%;
-  font-size: 14px;
-  line-height: 19px;
+  font-size: 0.875rem;
+  line-height: 1.357;
   font-weight: 500;
   color: var(--vx-tool-ink);
   overflow-wrap: break-word;
@@ -634,25 +634,20 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 .vx-all-tools-heading {
   margin: 0 0 16px;
   text-align: start;
-  font-size: 20px;
-  line-height: 26px;
+  font-size: 1.25rem;
+  line-height: 1.3;
   font-weight: 600;
   color: var(--vx-tool-ink);
 }
 .vx-all-tools-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 78px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(4.875rem, calc((100% - 40px) / 6))), 1fr));
   column-gap: 8px;
   row-gap: 20px;
   align-items: stretch;
   list-style: none;
   margin: 0;
   padding: 0;
-}
-@media (min-width: 560px) {
-  .vx-all-tools-grid {
-    grid-template-columns: repeat(6, minmax(78px, 1fr));
-  }
 }
 .vx-all-tools-cell {
   display: flex;
@@ -723,8 +718,8 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
   display: block;
   margin-top: 8px;
   max-width: 100%;
-  font-size: 14px;
-  line-height: 19px;
+  font-size: 0.875rem;
+  line-height: 1.357;
   font-weight: 500;
   color: var(--vx-tool-ink);
   overflow-wrap: break-word;
@@ -752,8 +747,8 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
   display: block;
   margin-top: 2px;
   max-width: 100%;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.385;
   color: var(--vx-tool-ink);
   overflow-wrap: break-word;
 }

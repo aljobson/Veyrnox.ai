@@ -16,6 +16,9 @@ import {
   toolIconForKey,
 } from '../app/veyrnox/_lib/toolIcons.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
+import { CATALOGS } from '../lib/i18n/catalogs.mjs';
+import { LOCALES, localizedHref } from '../lib/i18n/locales.mjs';
+import { translator } from '../lib/i18n/translate.mjs';
 import site from '../lib/i18n/messages/en.mjs';
 
 const en = await appMessagesFor('en');
@@ -114,13 +117,21 @@ test('All tools grouped view preserves section order, respects flags, excludes b
   assert.ok(gatedKeys.includes('cinema'));
 });
 
-test('ToolIcon and AllToolsView render accessible 28px SVG markup, headings, lock badge, and disabled semantics', () => {
+test('ToolIcon and AllToolsView render accessible 28px SVG markup, headings, lock badge, localized hrefs, and disabled semantics', () => {
   const ToolIconMod = loadJsx('app/veyrnox/_components/ToolIcon.jsx', {
     '../_lib/toolIcons.mjs': { TOOL_ICON_DISPLAY_PX, TOOL_ICON_STROKE_WIDTH, TOOL_ICON_VIEWBOX, toolIconForKey },
   });
+  const enI18n = {
+    useI18n: () => ({
+      locale: 'en',
+      t: translator('en', CATALOGS.en),
+      href: (p) => localizedHref('en', p),
+    }),
+  };
   const AllToolsMod = loadJsx('app/veyrnox/_components/AllToolsView.jsx', {
     'next/link': { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
     './ToolIcon': ToolIconMod,
+    '../../../components/I18nProvider': enI18n,
   });
 
   const html = renderToStaticMarkup(React.createElement(AllToolsMod.AllToolsView, {
@@ -149,9 +160,71 @@ test('ToolIcon and AllToolsView render accessible 28px SVG markup, headings, loc
   assert.match(html, /role="group" aria-disabled="true" aria-label="Creative tools"/);
   assert.match(html, /Temporarily unavailable/);
   assert.doesNotMatch(html, /href="\/app\/features"/, 'disabled tile must not render an active link');
+
+  // Arabic locale: item.href is localized to match activeHref, and Plan required + headings translate.
+  const arT = translator('ar', CATALOGS.ar);
+  const arSections = buildAllToolsSections({ t: arT, flags: { editor: true, publish: true }, includeToolsLauncher: true });
+  for (const sec of arSections) {
+    assert.notEqual(sec.title, ALL_TOOLS_SECTION_DEFS.find((d) => d.id === sec.id)?.title, `Arabic heading must be translated: ${sec.id}`);
+  }
+  const AllToolsArMod = loadJsx('app/veyrnox/_components/AllToolsView.jsx', {
+    'next/link': { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    './ToolIcon': ToolIconMod,
+    '../../../components/I18nProvider': {
+      useI18n: () => ({
+        locale: 'ar',
+        t: arT,
+        href: (p) => localizedHref('ar', p),
+      }),
+    },
+  });
+  const arHtml = renderToStaticMarkup(React.createElement(AllToolsArMod.AllToolsView, {
+    activeHref: '/ar/social-cinema',
+    sections: [
+      {
+        id: 'publishing-streaming',
+        title: arT('tools.section.publishingStreaming'),
+        items: [
+          { key: 'cinema', icon: 'cinema', label: arT('label.Cinema'), href: '/social-cinema' },
+          { key: 'publish', icon: 'publish', label: arT('label.Publish'), href: '/app/publish', locked: true },
+        ],
+      },
+    ],
+  }));
+  assert.match(arHtml, /href="\/ar\/social-cinema"[^>]*aria-current="page"/, 'localized public href matches activeHref');
+  assert.ok(arHtml.includes(CATALOGS.ar['tools.planRequired']), 'locked status uses translated tools.planRequired');
+  assert.doesNotMatch(arHtml, /Plan required/, 'no raw English Plan required in Arabic');
 });
 
-test('CSS defines exact light/dark palette tokens, focus rings, and 320/375px responsive grid geometry', () => {
+test('all 11 locales provide ui.close, tools.allTools, tools.planRequired, and all 8 section headings', () => {
+  const requiredKeys = [
+    'ui.close',
+    'tools.allTools',
+    'tools.planRequired',
+    ...ALL_TOOLS_SECTION_DEFS.map((sec) => sec.titleKey),
+  ];
+  for (const { code } of LOCALES) {
+    const catalog = CATALOGS[code];
+    for (const key of requiredKeys) {
+      assert.ok(typeof catalog[key] === 'string' && catalog[key].trim().length > 0, `${code} missing ${key}`);
+      if (code !== 'en') {
+        assert.notEqual(catalog[key], CATALOGS.en[key], `${code} ${key} should be translated`);
+      }
+    }
+  }
+});
+
+test('MobileMenu uses theme-aware focus controls, translated labels, and avoids showAllTools focus-effect re-run', () => {
+  const src = read('app/veyrnox/_components/MobileMenu.js');
+  assert.doesNotMatch(src, /outline-\[#146755\]/, 'dark-mode controls must use var(--vx-tool-focus), not hardcoded light #146755');
+  assert.match(src, /vx-tool-control/, 'controls use .vx-tool-control focus styling');
+  assert.match(src, /t\('tools\.allTools'\)/, 'All tools label uses catalog key');
+  assert.match(src, /t\('ui\.close'\)/, 'Close aria-label uses catalog key');
+  assert.match(src, /showAllToolsRef\.current/, 'Escape handler reads showAllToolsRef without re-running initial-focus effect');
+  assert.match(src, /\}, \[open\]\);/, 'initial-focus effect depends only on [open]');
+});
+
+test('CSS defines exact light/dark palette tokens, focus rings, and rem-scaled 200% reflow grid geometry', () => {
   const css = read('app/veyrnox/veyrnox.css');
   for (const hex of [
     '#19232C', '#FFFFFF', '#F1F5F9', '#131B24',
@@ -162,8 +235,12 @@ test('CSS defines exact light/dark palette tokens, focus rings, and 320/375px re
   ]) {
     assert.ok(css.includes(hex), `missing exact spec colour ${hex} in veyrnox.css`);
   }
-  assert.match(css, /minmax\(min\(100%, 104px\), 1fr\)/, 'web menu fits 2 cols at 320px and 3 cols at 375px');
-  assert.match(css, /minmax\(min\(100%, 78px\), 1fr\)/, 'All tools fits 3 cols at 320px and 4 cols at 375px');
+  assert.match(css, /\.vx-tool-control:focus-visible\s*\{\s*outline: 2px solid var\(--vx-tool-focus\);\s*outline-offset: 2px;\s*\}/, 'controls use theme-aware focus ring (>=3:1 in dark & light)');
+  assert.match(css, /minmax\(min\(100%, max\(6\.5rem, calc\(\(100% - 40px\) \/ 6\)\)\), 1fr\)/, 'web menu fits 2 cols @320px, 3 cols @375px, max 6 cols, and reflows at 200% root text');
+  assert.match(css, /minmax\(min\(100%, max\(4\.875rem, calc\(\(100% - 40px\) \/ 6\)\)\), 1fr\)/, 'All tools fits 3 cols @320px, 4 cols @375px, max 6 cols, and reflows at 200% root text');
+  assert.match(css, /\.vx-tool-menu-label\s*\{[^}]*font-size: 0\.875rem;/, 'menu label scales with root font-size');
+  assert.match(css, /\.vx-all-tools-label\s*\{[^}]*font-size: 0\.875rem;/, 'All tools label scales with root font-size');
+  assert.match(css, /\.vx-all-tools-heading\s*\{[^}]*font-size: 1\.25rem;/, 'All tools heading scales with root font-size');
   assert.match(css, /box-shadow: inset 0 0 0 2px var\(--vx-tool-focus\)/, '2px inset focus ring on compact menu');
   assert.match(css, /outline: 2px solid var\(--vx-tool-focus\);\s*outline-offset: 3px;/, '2px focus outline with 3px offset on All tools');
   assert.equal(ALL_TOOLS_SECTION_DEFS.length, 8);

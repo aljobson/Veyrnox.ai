@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ToolIcon, ToolLockBadge } from './ToolIcon';
+import { useI18n } from '../../../components/I18nProvider';
 
 // All tools grouped view (TOOLS-ICONS.md revision 2):
 // Semantic section headings (20/26 semibold), 56x56 round tiles with 28x28 icons centered inside,
@@ -15,7 +16,9 @@ export function AllToolsView({
   className = '',
   testId = 'all-tools-grouped',
 }) {
+  const { t, href: localHref } = useI18n();
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
+  const normalizedActiveHref = activeHref ? localHref(activeHref) : '';
   if (!sections.length) return null;
 
   return (
@@ -31,9 +34,10 @@ export function AllToolsView({
               {section.items.map((item) => {
                 const disabled = Boolean(item.disabled);
                 const locked = Boolean(item.locked) && !disabled;
-                const statusText = item.status || (locked ? 'Plan required' : '');
+                const statusText = item.status || (locked ? t('tools.planRequired') : '');
                 const statusId = statusText ? `vx-all-tools-status-${section.id}-${item.key}` : undefined;
-                const current = Boolean(activeHref) && item.href === activeHref;
+                const resolvedHref = item.href ? localHref(item.href) : '';
+                const current = Boolean(normalizedActiveHref) && resolvedHref === normalizedActiveHref;
 
                 const tileBody = (
                   <>
@@ -70,12 +74,12 @@ export function AllToolsView({
                   );
                 }
 
-                const usePlainAnchor = item.href.includes('#');
+                const usePlainAnchor = resolvedHref.includes('#');
                 const LinkTag = usePlainAnchor ? 'a' : Link;
                 return (
                   <li key={item.key} className="vx-all-tools-cell">
                     <LinkTag
-                      href={item.href}
+                      href={resolvedHref}
                       onClick={onSelect}
                       aria-label={item.label}
                       aria-current={current ? 'page' : undefined}

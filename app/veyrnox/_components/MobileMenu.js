@@ -24,9 +24,14 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
   const triggerRef = useRef(null);
   const allToolsTriggerRef = useRef(null);
   const allToolsBackRef = useRef(null);
+  const showAllToolsRef = useRef(false);
   const wrapRef = useRef(null);
   const oddlingsPublic = useOddlingsPublic();
   const { t, href: localHref } = useI18n();
+
+  useEffect(() => {
+    showAllToolsRef.current = showAllTools;
+  }, [showAllTools]);
 
   const toolItems = useMemo(() => {
     const byKey = new Map(items.filter((it) => WEB_MENU_TOOL_KEY_SET.has(it.key)).map((it) => [it.key, it]));
@@ -63,7 +68,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
     document.querySelector('#vx-mobile-menu a, #vx-mobile-menu button')?.focus();
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
-      if (showAllTools) {
+      if (showAllToolsRef.current) {
         setShowAllTools(false);
         requestAnimationFrame(() => allToolsTriggerRef.current?.focus());
         return;
@@ -85,7 +90,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('focusin', onFocusIn);
     };
-  }, [open, showAllTools]);
+  }, [open]);
 
   useEffect(() => {
     if (open && showAllTools) {
@@ -162,9 +167,9 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
           type="button"
           onClick={() => setShowAllTools(true)}
           aria-expanded={showAllTools}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-vx-border px-4 text-sm font-semibold transition-colors hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146755]"
+          className="vx-tool-control inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-vx-border px-4 text-sm font-semibold transition-colors hover:border-vx-accent"
         >
-          <span>All tools</span>
+          <span>{t('tools.allTools')}</span>
           <Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
         </button>
       </div>
@@ -203,7 +208,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
           />
           <nav
             id="vx-mobile-menu"
-            aria-label={showAllTools ? 'All tools' : navLabel}
+            aria-label={showAllTools ? t('tools.allTools') : navLabel}
             className={`vx-drop-in fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-vx-border px-4 py-3 shadow-xl ${showAllTools ? 'vx-tool-surface' : 'bg-vx-base'}`}
           >
             {showAllTools ? (
@@ -213,16 +218,16 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
                     ref={allToolsBackRef}
                     type="button"
                     onClick={closeAllTools}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146755]"
+                    className="vx-tool-control inline-flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold"
                   >
                     <Icon name="arrowLeft" size={16} className="rtl:-scale-x-100" />
-                    <span>All tools</span>
+                    <span>{t('tools.allTools')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={closeAllTools}
                     aria-label={t('ui.close')}
-                    className="inline-flex h-12 w-12 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146755]"
+                    className="vx-tool-control inline-flex h-12 w-12 items-center justify-center rounded-full"
                   >
                     <Icon name="close" size={18} />
                   </button>
