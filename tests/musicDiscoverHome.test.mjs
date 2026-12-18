@@ -141,3 +141,27 @@ test('MusicDiscoverHome meets Designer conditions: Create not Make, single playe
   assert.match(library, />Clear filters<\/button>/);
   assert.match(library, /Recent covers/);
 });
+
+test('MusicDiscoverHome guards private rows, playback races, and focus restore against account switch and selector injection', () => {
+  const src = read('app/veyrnox/_components/music/MusicDiscoverHome.jsx');
+
+  // Monotonic request guard + account render gate on loadPersonal
+  assert.match(src, /personalRequestIdRef = useRef\(0\)/);
+  assert.match(src, /const requestId = \+\+personalRequestIdRef\.current/);
+  assert.match(src, /if \(personalRequestIdRef\.current !== requestId\) return/);
+  assert.match(src, /personalRequestIdRef\.current \+= 1/);
+  assert.match(src, /account && personalState\.accountId === account/);
+
+  // stopPlayback() called on account change and increments playTokenRef
+  assert.match(src, /useEffect\(\(\) => \(\) => stopPlayback\(\), \[account, stopPlayback\]\)/);
+  assert.match(src, /playTokenRef = useRef\(0\)/);
+  assert.match(src, /playTokenRef\.current \+= 1/);
+
+  // Monotonic play-token guard across await gatewayFetch and post-await cancellation check
+  assert.match(src, /const playToken = \+\+playTokenRef\.current/);
+  assert.match(src, /await gatewayFetch\(src\.replace\(\/\^\\\/api\\\/v1\/, ''\)\);\s*if \(playTokenRef\.current !== playToken\) return;/);
+
+  // Safe dataset match instead of interpolated document.querySelector
+  assert.doesNotMatch(src, /document\.querySelector\(`?\[data-discover-tile=/);
+  assert.match(src, /tile\.dataset\?\.discoverTile === targetTile/);
+});

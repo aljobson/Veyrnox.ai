@@ -340,7 +340,7 @@ export function MusicDiscoverHome({
   const [mood, setMood] = useState(() => (typeof window !== 'undefined' ? readDiscoverBrowseState(window.sessionStorage)?.mood || 'All' : 'All'));
   const [seeAllRowId, setSeeAllRowId] = useState(() => (typeof window !== 'undefined' ? readDiscoverBrowseState(window.sessionStorage)?.seeAllRow || '' : ''));
 
-  const [personalState, setPersonalState] = useState({ recentlyPlayed: [], yourSongs: [], error: false });
+  const [personalState, setPersonalState] = useState({ accountId: null, recentlyPlayed: [], yourSongs: [], error: false });
   const [publicAlbums, setPublicAlbums] = useState([]);
 
   const [playingKey, setPlayingKey] = useState(null);
@@ -350,6 +350,8 @@ export function MusicDiscoverHome({
 
   const audioRef = useRef(null);
   const stopSampleRef = useRef(null);
+  const personalRequestIdRef = useRef(0);
+  const playTokenRef = useRef(0);
   const railsRef = useRef(new Map());
   const restoreRef = useRef(
     typeof window !== 'undefined'
@@ -381,6 +383,7 @@ export function MusicDiscoverHome({
   }, [mood, query, seeAllRowId]);
 
   const stopPlayback = useCallback(() => {
+    playTokenRef.current += 1;
     if (audioRef.current) {
       const currentTime = audioRef.current.currentTime || 0;
       restoreRef.current = { ...restoreRef.current, playbackTime: currentTime };
@@ -398,12 +401,15 @@ export function MusicDiscoverHome({
     releaseAudioFocus(AUDIO_FOCUS_ID);
   }, []);
 
-  useEffect(() => () => stopPlayback(), [stopPlayback]);
+  // Stop active playback and invalidate in-flight audio fetches on unmount or account switch/sign-out.
+  useEffect(() => () => stopPlayback(), [account, stopPlayback]);
 
   // Load private personal rows only when signed in; keep strictly out of public collections.
   const loadPersonal = useCallback(async () => {
-    if (!account) {
-      setPersonalState({ recentlyPlayed: [], yourSongs: [], error: false });
+    const requestId = ++personalRequestIdRef.current;
+    const requestedAccount = account;
+    if (!requestedAccount) {
+      setPersonalState({ accountId: null, recentlyPlayed: [], yourSongs: [], error: false });
       return;
     }
     try {
@@ -411,17 +417,32 @@ export function MusicDiscoverHome({
         flags.tabsEnabled ? gatewayFetch('/music/library-tabs?tab=history').catch(() => null) : Promise.resolve(null),
         flags.libraryEnabled ? gatewayFetch('/music/songs?limit=12').catch((err) => (err?.status === 401 ? null : Promise.reject(err))) : Promise.resolve(null),
       ]);
+      if (personalRequestIdRef.current !== requestId) return;
       const built = buildPersonalRows(historyRes?.songs || [], songsRes?.songs || []);
-      setPersonalState({ ...built, error: false });
+      setPersonalState({ accountId: requestedAccount, ...built, error: false });
     } catch {
-      setPersonalState((prev) => ({ ...prev, error: true }));
+      if (personalRequestIdRef.current !== requestId) return;
+      setPersonalState((prev) => (
+        prev.accountId === requestedAccount
+          ? { ...prev, error: true }
+          : { accountId: requestedAccount, recentlyPlayed: [], yourSongs: [], error: true }
+      ));
     }
   }, [account, flags.libraryEnabled, flags.tabsEnabled]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadPersonal(); }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      personalRequestIdRef.current += 1;
+    };
   }, [loadPersonal]);
+
+  const visiblePersonalState = useMemo(() => (
+    account && personalState.accountId === account
+      ? personalState
+      : { accountId: null, recentlyPlayed: [], yourSongs: [], error: false }
+  ), [account, personalState]);
 
   // Load public albums when available (albums + blocks enabled and signed in).
   const canLoadAlbums = Boolean(account && flags.albumsEnabled && flags.blocksEnabled);
@@ -446,8 +467,15 @@ export function MusicDiscoverHome({
       const rail = railsRef.current.get(saved.scrollRowId);
       if (rail && saved.scrollLeft > 0) rail.scrollLeft = saved.scrollLeft;
       if (saved.tileId) {
-        const selector = `[data-discover-tile="${saved.scrollRowId}::${saved.tileId}"]`;
-        document.querySelector(selector)?.focus?.({ preventScroll: true });
+        const targetTile = `${saved.scrollRowId}::${saved.tileId}`;
+        const scope = rail || document;
+        const tiles = scope.querySelectorAll('[data-discover-tile]');
+        for (const tile of tiles) {
+          if (tile.dataset?.discoverTile === targetTile) {
+            tile.focus?.({ preventScroll: true });
+            break;
+          }
+        }
       }
     });
     return () => window.cancelAnimationFrame(frame);
@@ -479,20 +507,25 @@ export function MusicDiscoverHome({
       return;
     }
     stopPlayback();
+    const playToken = ++playTokenRef.current;
     setAudioError('');
     setLastPlayItem({ item, rowId });
     claimAudioFocus(AUDIO_FOCUS_ID, stopPlayback);
 
     try {
       if (item.kind === 'sample' && item.beat) {
+        if (playTokenRef.current !== playToken) return;
         setPlayingKey(item.key);
         setProgress(0);
         persistState({ scrollRowId: rowId, tileId: item.key, playbackId: item.key, playbackTime: 0 });
         stopSampleRef.current = startMusicSamplePreview(
           item.beat,
           DEFAULT_SAMPLE_MIX,
-          setProgress,
+          (nextProgress) => {
+            if (playTokenRef.current === playToken) setProgress(nextProgress);
+          },
           () => {
+            if (playTokenRef.current !== playToken) return;
             stopSampleRef.current = null;
             setPlayingKey(null);
             setProgress(0);
@@ -505,9 +538,11 @@ export function MusicDiscoverHome({
       let src = item.audioSrc;
       if (item.kind === 'personal' && src) {
         const signed = await gatewayFetch(src.replace(/^\/api\/v1/, ''));
+        if (playTokenRef.current !== playToken) return;
         src = signed?.url || src;
         if (flags.tabsEnabled) recordMusicListen(item.id);
       }
+      if (playTokenRef.current !== playToken) return;
       if (!src || typeof window.Audio !== 'function') throw new Error('audio_unavailable');
 
       const audio = new window.Audio(src);
@@ -516,22 +551,26 @@ export function MusicDiscoverHome({
 
       const resumeAt = restoreRef.current?.playbackId === item.key ? restoreRef.current.playbackTime || 0 : 0;
       audio.addEventListener('loadedmetadata', () => {
+        if (playTokenRef.current !== playToken) return;
         if (resumeAt > 0 && Number.isFinite(audio.duration) && resumeAt < audio.duration - 0.5) {
           audio.currentTime = resumeAt;
         }
       }, { once: true });
       audio.addEventListener('timeupdate', () => {
+        if (playTokenRef.current !== playToken) return;
         const pct = audio.duration ? Math.min(1, audio.currentTime / audio.duration) : 0;
         setProgress(pct);
         restoreRef.current = { ...restoreRef.current, playbackId: item.key, playbackTime: audio.currentTime };
       });
       audio.addEventListener('ended', () => {
+        if (playTokenRef.current !== playToken) return;
         setPlayingKey(null);
         setProgress(0);
         restoreRef.current = { ...restoreRef.current, playbackTime: 0 };
         releaseAudioFocus(AUDIO_FOCUS_ID);
       });
       audio.addEventListener('error', () => {
+        if (playTokenRef.current !== playToken) return;
         setPlayingKey(null);
         setProgress(0);
         setAudioError(tOr(t, 'musicDiscover.home.audioOffline', 'Preview could not play. Check your connection and retry.'));
@@ -542,7 +581,13 @@ export function MusicDiscoverHome({
       setProgress(0);
       persistState({ scrollRowId: rowId, tileId: item.key, playbackId: item.key });
       await audio.play();
+      if (playTokenRef.current !== playToken) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
     } catch {
+      if (playTokenRef.current !== playToken) return;
       stopPlayback();
       setAudioError(tOr(t, 'musicDiscover.home.audioOffline', 'Preview could not play. Check your connection and retry.'));
     }
@@ -581,19 +626,21 @@ export function MusicDiscoverHome({
   const activeSeeAllRow = useMemo(() => {
     if (!seeAllRowId) return null;
     if (seeAllRowId === 'row:recently-played') {
+      if (!account) return null;
       return {
         id: 'row:recently-played',
         kind: 'personal',
         title: tOr(t, 'musicDiscover.home.recentlyPlayed', 'Recently played'),
-        items: personalState.recentlyPlayed,
+        items: visiblePersonalState.recentlyPlayed,
       };
     }
     if (seeAllRowId === 'row:your-songs') {
+      if (!account) return null;
       return {
         id: 'row:your-songs',
         kind: 'personal',
         title: tOr(t, 'musicDiscover.home.yourSongs', 'Your songs'),
-        items: personalState.yourSongs,
+        items: visiblePersonalState.yourSongs,
       };
     }
     const found = browseRows.find((row) => row.id === seeAllRowId);
@@ -604,11 +651,11 @@ export function MusicDiscoverHome({
       title: tOr(t, found.titleKey, found.fallbackTitle),
       items: found.items,
     };
-  }, [browseRows, personalState.recentlyPlayed, personalState.yourSongs, seeAllRowId, t]);
+  }, [account, browseRows, seeAllRowId, t, visiblePersonalState.recentlyPlayed, visiblePersonalState.yourSongs]);
 
   const allRowsEmpty = browseRows.length === 0
-    && personalState.recentlyPlayed.length === 0
-    && personalState.yourSongs.length === 0
+    && visiblePersonalState.recentlyPlayed.length === 0
+    && visiblePersonalState.yourSongs.length === 0
     && visiblePublicAlbums.length === 0;
 
   return (
@@ -669,7 +716,7 @@ export function MusicDiscoverHome({
         </div>
       ) : null}
 
-      {personalState.error ? (
+      {visiblePersonalState.error ? (
         <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body">
           <span>{tOr(t, 'musicDiscover.home.personalError', 'Your private songs could not be loaded right now.')}</span>
           <button
@@ -734,11 +781,11 @@ export function MusicDiscoverHome({
           ) : (
             <>
               {/* 1. Recently played (private, only when signed in and history exists) */}
-              {personalState.recentlyPlayed.length > 0 ? (
+              {visiblePersonalState.recentlyPlayed.length > 0 ? (
                 <CoverRow
                   rowId="row:recently-played"
                   title={tOr(t, 'musicDiscover.home.recentlyPlayed', 'Recently played')}
-                  count={personalState.recentlyPlayed.length}
+                  count={visiblePersonalState.recentlyPlayed.length}
                   seeAllLabel={tOr(t, 'musicDiscover.home.seeAll', 'See all')}
                   prevLabel={tOr(t, 'musicDiscover.home.prevRow', 'Scroll previous')}
                   nextLabel={tOr(t, 'musicDiscover.home.nextRow', 'Scroll next')}
@@ -746,7 +793,7 @@ export function MusicDiscoverHome({
                   onScrollCapture={handleScrollCapture}
                   registerRail={registerRail}
                 >
-                  {personalState.recentlyPlayed.map((item) => (
+                  {visiblePersonalState.recentlyPlayed.map((item) => (
                     <PersonalSongTile
                       key={item.key}
                       item={item}
@@ -763,11 +810,11 @@ export function MusicDiscoverHome({
               ) : null}
 
               {/* 2. Your songs (private, only when signed in and songs exist) */}
-              {personalState.yourSongs.length > 0 ? (
+              {visiblePersonalState.yourSongs.length > 0 ? (
                 <CoverRow
                   rowId="row:your-songs"
                   title={tOr(t, 'musicDiscover.home.yourSongs', 'Your songs')}
-                  count={personalState.yourSongs.length}
+                  count={visiblePersonalState.yourSongs.length}
                   seeAllLabel={tOr(t, 'musicDiscover.home.seeAll', 'See all')}
                   prevLabel={tOr(t, 'musicDiscover.home.prevRow', 'Scroll previous')}
                   nextLabel={tOr(t, 'musicDiscover.home.nextRow', 'Scroll next')}
@@ -775,7 +822,7 @@ export function MusicDiscoverHome({
                   onScrollCapture={handleScrollCapture}
                   registerRail={registerRail}
                 >
-                  {personalState.yourSongs.map((item) => (
+                  {visiblePersonalState.yourSongs.map((item) => (
                     <PersonalSongTile
                       key={item.key}
                       item={item}
