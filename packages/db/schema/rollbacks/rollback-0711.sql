@@ -54,7 +54,7 @@ BEGIN
     -- Guard ALL 8 0711-owned functions against body, execution-attribute, or marker drift.
     FOR v_exp IN
         SELECT * FROM (VALUES
-            ('private.handle_csprng_bytes(integer)',        'plpgsql', 'bytea',   true, 'v', false, '1ea2c2e6af77429a82c1096fdd6be60ad535da578e3caeab3389e9c1129fb7ef'),
+            ('private.handle_csprng_bytes(integer)',        'plpgsql', 'bytea',   true, 'v', false, '1e560a6a19146bf0b06ea1c613a7bef8e15012331ff663f344f591152cfdd926'),
             ('private.handle_hmac_sha256(text,bytea)',      'plpgsql', 'bytea',   true, 'v', false, '7dfb660a2b2ba9afed8536c75dc023a28678c061caf79890b5bf3f06a8a1089e'),
             ('private.generate_handle_suffix(integer)',     'plpgsql', 'text',    true, 'v', false, '696b5e99e69daa8e25e5bb1e4c6f1a620a693efeba272810c96038c0f788fcbc'),
             ('private.is_protected_handle(text)',           'plpgsql', 'boolean', true, 's', false, '15caf825c17b915e678bf5c590f83e86db65abef4ce1925e8cf460fed42f63d5'),

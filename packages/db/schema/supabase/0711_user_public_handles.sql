@@ -212,7 +212,8 @@ INSERT INTO private.handle_runtime_state (id, phase, assignment_enabled, publica
 VALUES (true, 'prepared', false, false, now())
 ON CONFLICT (id) DO NOTHING;
 
--- 8. Trusted schema-verified pgcrypto helpers (fail closed; never fall back to random() or timestamps).
+-- 8. Built-in pg_catalog CSPRNG bytes helper (244 bits OS CSPRNG per 32-byte SHA-256 block;
+--    empty search_path safe, zero pgcrypto dependency, never falls back to random() or timestamps).
 CREATE OR REPLACE FUNCTION private.handle_csprng_bytes(p_len INTEGER)
 RETURNS BYTEA
 LANGUAGE plpgsql
@@ -220,21 +221,19 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-    v_schema TEXT;
-    v_bytes BYTEA;
+    v_bytes BYTEA := ''::bytea;
 BEGIN
     IF p_len IS NULL OR p_len < 1 OR p_len > 1024 THEN
         RAISE EXCEPTION 'HANDLE_CSPRNG_INVALID_LEN';
     END IF;
-    SELECT n.nspname INTO v_schema
-      FROM pg_catalog.pg_extension e
-      JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
-     WHERE e.extname = 'pgcrypto';
-    IF v_schema IS NULL OR v_schema NOT IN ('extensions', 'public') THEN
-        RAISE EXCEPTION 'HANDLE_CSPRNG_UNAVAILABLE';
-    END IF;
-    EXECUTE format('SELECT %I.gen_random_bytes($1)', v_schema) INTO v_bytes USING p_len;
-    IF v_bytes IS NULL OR octet_length(v_bytes) <> p_len THEN
+    WHILE pg_catalog.octet_length(v_bytes) < p_len LOOP
+        v_bytes := v_bytes || pg_catalog.sha256(
+            pg_catalog.uuid_send(pg_catalog.gen_random_uuid())
+            || pg_catalog.uuid_send(pg_catalog.gen_random_uuid())
+        );
+    END LOOP;
+    v_bytes := pg_catalog.substr(v_bytes, 1, p_len);
+    IF v_bytes IS NULL OR pg_catalog.octet_length(v_bytes) <> p_len THEN
         RAISE EXCEPTION 'HANDLE_CSPRNG_UNAVAILABLE';
     END IF;
     RETURN v_bytes;
