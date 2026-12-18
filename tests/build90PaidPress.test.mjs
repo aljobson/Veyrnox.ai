@@ -74,3 +74,10 @@ test('a public song belongs only to the initiating account or current sign-in', 
   records.set(PUBLIC_SONG, JSON.stringify({ prompt: 'legacy', saved_at: Date.now() }));
   assert.equal(takeSong('other').savedPrompt, undefined);
 });
+
+test('inline public presets supply the same request-time guard as the app', () => {
+  for (const file of ['app/template.js', 'presets/[id]/layout.js']) {
+    const source = readFileSync(new URL('../app/veyrnox/' + file, import.meta.url), 'utf8');
+    assert.match(source, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\}[^>]*>\s*\{children\}/);
+  }
+});
