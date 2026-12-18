@@ -520,3 +520,246 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
   .vx-root .vx-celebrate-mascot { width: 52px; }
   .vx-root .vx-celebrate-link { flex: none; padding: 0 8px; white-space: nowrap; }
 }
+
+/* ─── Tools icon menu & All tools grouped view (TOOLS-ICONS.md rev 2) ─── */
+.vx-tool-surface {
+  --vx-tool-bg: #131B24;
+  --vx-tool-ink: #F1F5F9;
+  --vx-tool-focus: #84DFCB;
+  --vx-tool-circle: #26394F;
+  --vx-tool-circle-pressed: #354D68;
+  --vx-tool-circle-disabled: #293441;
+  --vx-tool-icon-disabled: #B6C2D0;
+  --vx-tool-lock-bg: #C6E2FF;
+  --vx-tool-lock-fg: #131B24;
+  background-color: var(--vx-tool-bg);
+  color: var(--vx-tool-ink);
+}
+:root[data-theme='light'] .vx-tool-surface {
+  --vx-tool-bg: #FFFFFF;
+  --vx-tool-ink: #19232C;
+  --vx-tool-focus: #146755;
+  --vx-tool-circle: #E8F1FC;
+  --vx-tool-circle-pressed: #D2E5FA;
+  --vx-tool-circle-disabled: #EDF0F3;
+  --vx-tool-icon-disabled: #536173;
+  --vx-tool-lock-bg: #294766;
+  --vx-tool-lock-fg: #FFFFFF;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] .vx-tool-surface {
+    --vx-tool-bg: #FFFFFF;
+    --vx-tool-ink: #19232C;
+    --vx-tool-focus: #146755;
+    --vx-tool-circle: #E8F1FC;
+    --vx-tool-circle-pressed: #D2E5FA;
+    --vx-tool-circle-disabled: #EDF0F3;
+    --vx-tool-icon-disabled: #536173;
+    --vx-tool-lock-bg: #294766;
+    --vx-tool-lock-fg: #FFFFFF;
+  }
+}
+
+/* Compact 9-entry web menu grid: 16px horizontal padding, 8px col gap, 16px row gap, min 104px cell (2 cols @320, 3 cols @375, up to 6). */
+.vx-tool-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr));
+  column-gap: 8px;
+  row-gap: 16px;
+  padding-inline: 16px;
+  list-style: none;
+  margin: 0;
+}
+@media (min-width: 700px) {
+  .vx-tool-menu-grid {
+    grid-template-columns: repeat(6, minmax(104px, 1fr));
+  }
+}
+.vx-tool-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 88px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--vx-tool-ink);
+  text-align: center;
+  text-decoration: none;
+}
+.vx-tool-menu-item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--vx-tool-focus);
+}
+.vx-tool-menu-label {
+  display: block;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--vx-tool-ink);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.vx-tool-menu-item[aria-current='page'] .vx-tool-menu-label {
+  position: relative;
+  padding-bottom: 5px;
+}
+.vx-tool-menu-item[aria-current='page'] .vx-tool-menu-label::after {
+  content: '';
+  position: absolute;
+  inset-inline: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+[dir='rtl'] .vx-tool-menu-item[aria-current='page'] .vx-tool-menu-label::after {
+  transform: translateX(50%);
+}
+
+/* All tools grouped view: 20/26 semibold heading, 16px below, 28px between sections, 56x56 round tiles. */
+.vx-all-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-inline: 16px;
+  padding-block: 16px 24px;
+}
+.vx-all-tools-heading {
+  margin: 0 0 16px;
+  text-align: start;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--vx-tool-ink);
+}
+.vx-all-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 78px), 1fr));
+  column-gap: 8px;
+  row-gap: 20px;
+  align-items: stretch;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 560px) {
+  .vx-all-tools-grid {
+    grid-template-columns: repeat(6, minmax(78px, 1fr));
+  }
+}
+.vx-all-tools-cell {
+  display: flex;
+  min-width: 0;
+}
+.vx-all-tools-tile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 48px;
+  min-height: 88px;
+  width: 100%;
+  padding: 4px 2px;
+  border-radius: 14px;
+  color: var(--vx-tool-ink);
+  text-align: center;
+  text-decoration: none;
+}
+.vx-all-tools-tile:focus-visible {
+  outline: 2px solid var(--vx-tool-focus);
+  outline-offset: 3px;
+}
+.vx-all-tools-circle-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
+.vx-all-tools-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: var(--vx-tool-circle);
+  color: var(--vx-tool-ink);
+  border: none;
+  box-shadow: none;
+  transition: background-color 120ms ease-out;
+}
+.vx-all-tools-tile:not(.vx-all-tools-tile-disabled):active .vx-all-tools-circle {
+  background-color: var(--vx-tool-circle-pressed);
+}
+.vx-all-tools-circle-disabled {
+  background-color: var(--vx-tool-circle-disabled);
+  color: var(--vx-tool-icon-disabled);
+}
+.vx-all-tools-lock {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--vx-tool-lock-bg);
+  color: var(--vx-tool-lock-fg);
+}
+.vx-all-tools-label {
+  display: block;
+  margin-top: 8px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--vx-tool-ink);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.vx-all-tools-label-current {
+  position: relative;
+  padding-bottom: 5px;
+}
+.vx-all-tools-label-current::after {
+  content: '';
+  position: absolute;
+  inset-inline: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+[dir='rtl'] .vx-all-tools-label-current::after {
+  transform: translateX(50%);
+}
+.vx-all-tools-status {
+  display: block;
+  margin-top: 2px;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--vx-tool-ink);
+  overflow-wrap: break-word;
+}
+.vx-all-tools-status-disabled {
+  color: var(--vx-tool-icon-disabled);
+}
+.vx-all-tools-tile-disabled {
+  cursor: not-allowed;
+}
