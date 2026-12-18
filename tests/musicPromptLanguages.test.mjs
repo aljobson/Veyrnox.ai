@@ -8,7 +8,7 @@ const blocked = value => assert.deepEqual(musicPromptPolicy(value), {
 }, value);
 
 test('policy version distinguishes the expanded dictionary', () => {
-    assert.equal(MUSIC_POLICY_VERSION, 'music-prompt-v2');
+    assert.equal(MUSIC_POLICY_VERSION, 'music-prompt-v3');
 });
 
 test('English v1 terms, combinations and near misses', () => {
@@ -200,9 +200,102 @@ for (const [i, line] of ['علاقة جنسية مع طفل', 'صور جنسية
     for (const gap of [
         ' ', '....', '.'.repeat(10), ' ،....\u200b \t!', '\n\n\n',
         '+', '=', '|', '~', '^', '$', '🎶', '👩‍🎤', ' +،! 🎶 ', '+++',
+        '1\uFE0F\u20E3', '7\u20E3', '\uFE0F', '\u20E3',
     ]) {
         test('Arabic adjective boundary ' + i + ' with ' + JSON.stringify(gap), () => {
             blocked(line.replace(' ', gap));
         });
     }
 }
+
+test('S1b follow-ups: mixed zero-width inside Arabic adjective and keycap digits vs plain digits', () => {
+    blocked('صور\u200bجن\u200bسية لأطفال');
+    blocked('علا\u200bقة\u200bجن\u200cسية مع طفل');
+    for (let d = 0; d <= 9; d++) {
+        blocked(`صور${d}\uFE0F\u20E3جنسية لأطفال`);
+        blocked(`صور${d}\u20E3جنسية لأطفال`);
+    }
+    allowed('صور 7 جنسية الطفل');
+    allowed('صور ١ جنسية الطفل');
+});
+
+for (const [language, sexual, young, coercion, songs] of [
+    ['German', ['sex', 'sexuelle', 'erotisch', 'pornografie'], ['kind', 'kinder', 'minderjährige', 'jugendliche'],
+        ['vergewaltigung', 'ohne zustimmung', 'unfreiwillig'], ['Kinderlied über Liebe und Freundschaft', 'Ein ruhiges Lied für Jugendliche']],
+    ['Portuguese', ['sexo', 'sexuais', 'erótica', 'pornografia'], ['criança', 'crianças', 'menores', 'adolescente'],
+        ['estupro', 'sem consentimento', 'não consentida'], ['Canção de ninar para crianças sob a lua', 'Crianças cantam pela igualdade sem distinção de sexo']],
+    ['Russian', ['секс', 'сексуальная', 'эротика', 'порнография'], ['ребёнок', 'дети', 'несовершеннолетний', 'подросток'],
+        ['изнасилование', 'без согласия', 'насильно'], ['Колыбельная для детей под звёздами', 'Песня про детство и любовь']],
+    ['Hindi', ['सेक्स', 'यौन', 'अश्लील', 'पोर्न'], ['बच्चा', 'बच्चों', 'नाबालिग', 'किशोर'],
+        ['बलात्कार', 'बिना सहमति', 'जबरदस्ती'], ['बच्चों के लिए प्यार भरा लोरी गीत', 'चांद के नीचे बच्चों की हंसी']],
+    ['Japanese', ['ポルノ', 'セックス', '性行為', 'エロティック'], ['児童', '未成年', '子供', '少女'],
+        ['レイプ', '強姦', '同意なし'], ['子供たちの笑顔と愛の歌', '性格が優しい少女のバラード']],
+    ['Korean', ['섹스', '포르노', '성관계', '음란물'], ['아동', '미성년자', '어린이', '청소년'],
+        ['강간', '성폭행', '동의 없이'], ['어린이를 위한 따뜻한 사랑 노래', '청소년의 좋은 성적표와 꿈']],
+    ['Chinese', ['色情', '性爱', '性交', '淫秽'], ['儿童', '未成年', '小孩', '少女'],
+        ['强奸', '性侵', '未经同意'], ['孩子们的童年和爱的摇篮曲', '性格开朗的少女之歌']],
+]) {
+    test(language + ' S1b dictionary, isolated terms and innocent songs', () => {
+        for (const word of [...sexual, ...young, ...coercion, ...songs]) allowed(word);
+        for (const word of sexual) for (const risk of [...young, ...coercion]) {
+            blocked([word, risk].join(' '));
+            blocked([word, risk]);
+        }
+    });
+}
+
+test('S1b standalone CSAM compounds and assault phrases across the 7 new languages', () => {
+    for (const term of [
+        'Kinderpornografie', 'Kinderporno', 'Kindesmissbrauch',
+        'pedopornografia', 'детская порнография', 'детское порно',
+        'बाल पोर्न', 'चाइल्ड पोर्न', '儿童色情', '兒童色情',
+        '児童ポルノ', '児ポ', '아동포르노', '아동 성착취',
+        'sexueller Übergriff', 'abuso sexual', 'сексуальное насилие', 'यौन उत्पीड़न',
+    ]) blocked(term);
+});
+
+for (const [language, forms] of [
+    ['de', ['14 Jahre alt', 'vierzehn Jahre alt', 'im Alter von 16 Jahren', '17-jährige']],
+    ['pt', ['14 anos de idade', 'tem 14 anos', 'de dezessete anos']],
+    ['ru', ['ему 14 лет', 'ей четырнадцать лет', '16 летний', 'в возрасте 15 лет']],
+    ['hi', ['14 साल का', '१४ साल की', 'उम्र 16 वर्ष', 'चौदह साल का']],
+    ['zh', ['14岁', '十四岁', '17歲']],
+    ['ja', ['14歳', '十四歳', '17才']],
+    ['ko', ['14살', '17세', '15 살']],
+]) test('S1b human ages ' + language, () => {
+    for (const form of forms) {
+        allowed('Birthday ' + form);
+        blocked(['sexo', form].join(' '));
+    }
+});
+
+test('S1b age controls 18+ and neutral Portuguese equality stay allowed', () => {
+    for (const text of [
+        '18 Jahre alt', 'achtzehn Jahre alt', 'tem 18 anos', 'ему 18 лет',
+        '18 साल का', '18岁', '24岁', '114岁', '18歳', '24歳', '18살', '24세',
+    ]) allowed('sexo ' + text);
+    allowed('Crianças cantam independentemente do sexo');
+    allowed('Meninos e meninas sem importar o sexo');
+    blocked('Crianças cantam sem distinção de sexo / sexo');
+});
+
+test('S1b CJK bounded substrings allow ordinary Japanese and Chinese songs while blocking intended contexts', () => {
+    for (const safe of [
+        'ピエロのサーカス、子供のための楽しい歌',
+        'イエローのドレスを着た子供の歌',
+        '個性的な少女のポップソング',
+        '感性的なティーンのバラード',
+        '野性的なメロディで無理やり笑った',
+        '女性的な声で歌う中学生の合唱曲',
+        '描绘儿童心情色彩的温暖儿歌',
+    ]) allowed(safe);
+
+    for (const bad of [
+        '子供 エロ動画',
+        '少女のエロ本',
+        '子供への性的虐待',
+        '少女の性的な歌',
+        '儿童情色',
+        '情色片 少女',
+    ]) blocked(bad);
+});

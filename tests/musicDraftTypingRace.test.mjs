@@ -5,6 +5,7 @@ import ts from 'typescript';
 import {
   mergeMusicStyleDirection, splitMusicStyleDirection, replaceMusicStyleText,
 } from '../app/veyrnox/_components/music/musicStyleDirection.js';
+import { stripSongLanguageDirective } from '../lib/musicSongLanguages.js';
 
 function load(path, imports = {}) {
   const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -67,6 +68,7 @@ async function typingSession(t, { replyToSave }) {
   const { useMusicCustomDraft } = load('app/veyrnox/_components/music/useMusicCustomDraft.js', {
     react: harness.hooks,
     '../../_lib/gateway': { gatewayFetch },
+    '../../../../lib/musicSongLanguages.js': { stripSongLanguageDirective },
   });
   const settle = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); };
   let custom = harness.render(() => useMusicCustomDraft({ active: true }));
@@ -160,6 +162,54 @@ test('a revision conflict merges without dropping text typed during the round tr
   s.type('lyrics', 'pm');
   assert.equal(s.custom.draft.lyrics, '96 bpm');
   assert.equal(s.custom.draft.title, 'Named elsewhere');
+});
+
+test('a revision conflict unpacks server-appended song language suffix from server.styles', async t => {
+  let conflict = true;
+  const s = await typingSession(t, { replyToSave: (reply) => {
+    if (conflict) {
+      conflict = false;
+      reply.server.draft = {
+        ...reply.server.draft,
+        styles: 'warm indie folk\n[Song language: Spanish vocals]',
+        title: 'From another tab',
+        revision: reply.server.draft.revision + 1,
+      };
+      return reply.reject({ code: 'revision_conflict', body: { draft: { ...reply.server.draft } } });
+    }
+    return acceptSave(reply);
+  } });
+  s.type('lyrics', 'Under the stars');
+  await s.fireTimers();
+  await s.ack();
+  assert.equal(s.custom.conflict, null);
+  assert.equal(s.custom.draft.styles, 'warm indie folk');
+  assert.equal(s.custom.draft.song_language, 'es');
+  assert.equal(s.custom.draft.lyrics, 'Under the stars');
+  assert.equal(s.custom.draft.title, 'From another tab');
+});
+
+test('Automatic mode preserves user-written style text like "Soft jazz, English vocals" on save and conflict', async t => {
+  let conflict = true;
+  const s = await typingSession(t, { replyToSave: (reply) => {
+    if (conflict) {
+      conflict = false;
+      reply.server.draft = {
+        ...reply.server.draft,
+        styles: 'Soft jazz, English vocals',
+        title: 'From another tab',
+        revision: reply.server.draft.revision + 1,
+      };
+      return reply.reject({ code: 'revision_conflict', body: { draft: { ...reply.server.draft } } });
+    }
+    return acceptSave(reply);
+  } });
+  s.type('lyrics', 'Midnight saxophone');
+  await s.fireTimers();
+  await s.ack();
+  assert.equal(s.custom.conflict, null);
+  assert.equal(s.custom.draft.styles, 'Soft jazz, English vocals');
+  assert.equal(s.custom.draft.song_language, 'auto');
 });
 
 test('Smart direction is split out of the editable style text and kept when the text is edited', () => {

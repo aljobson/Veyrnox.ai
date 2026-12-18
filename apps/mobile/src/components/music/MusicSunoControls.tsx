@@ -17,34 +17,39 @@ export function appendMusicStyle(value: string, addition: string, max: number): 
     return capMusicText(parts.join(', '), max);
 }
 
-function Counter({ value, max }: { value: string; max: number }) {
+function Counter({ value, max, overhead = 0 }: { value: string; max: number; overhead?: number }) {
+    const base = codePoints(value).length;
+    const count = base + (base > 0 ? overhead : 0);
     return <Text variant="caption" tone="tertiary" accessibilityLiveRegion="polite">
-        {t('music.create.counter', { count: codePoints(value).length, max })}
+        {t('music.create.counter', { count, max })}
     </Text>;
 }
 
-function CountedField({ label, value, counted = value, max, multiline, onChange, inputStyle }: {
-    label: string; value: string; counted?: string; max: number; multiline?: boolean; onChange: (value: string) => void;
+function CountedField({ label, value, counted = value, max, overhead = 0, multiline, onChange, inputStyle }: {
+    label: string; value: string; counted?: string; max: number; overhead?: number; multiline?: boolean; onChange: (value: string) => void;
     inputStyle?: TextStyle;
 }) {
+    const inputMax = Math.max(0, max - overhead);
+    const editMax = Math.min(max, Math.max(inputMax, codePoints(value).length));
     return <View style={styles.field}>
-        <TextField label={label} value={value} multiline={multiline} style={inputStyle} onChangeText={next => onChange(capMusicText(next, max))} />
-        <Counter value={counted} max={max} />
+        <TextField label={label} value={value} multiline={multiline} style={inputStyle} onChangeText={next => onChange(capMusicText(next, editMax))} />
+        <Counter value={counted} max={max} overhead={overhead} />
     </View>;
 }
 
 /** `counted` is the whole text that is sent, with the Smart direction choices; the field shows only the person's words. */
-function StyleField({ kind, value, counted, max, applied, onChange }: {
-    kind: 'style' | 'exclude'; value: string; counted?: string; max: number; applied?: number; onChange: (value: string) => void;
+function StyleField({ kind, value, counted, max, overhead = 0, applied, onChange }: {
+    kind: 'style' | 'exclude'; value: string; counted?: string; max: number; overhead?: number; applied?: number; onChange: (value: string) => void;
 }) {
     const label = t(kind === 'style' ? 'music.create.suno.style' : 'music.create.suno.exclude');
+    const inputMax = Math.max(0, max - overhead);
     return <View style={styles.section}>
-        <CountedField label={label} value={value} counted={counted} max={max} multiline onChange={onChange} />
+        <CountedField label={label} value={value} counted={counted} max={max} overhead={overhead} multiline onChange={onChange} />
         <Text variant="footnote" tone="secondary">{t('music.create.suno.selectStyles')}</Text>
         <View style={styles.row}>{STYLE_KEYS.map(key => {
             const style = t(`music.create.suno.style.${key}`);
             return <Chip key={key} label={style}
-                onPress={() => onChange(appendMusicStyle(value, style, max))} />;
+                onPress={() => onChange(appendMusicStyle(value, style, inputMax))} />;
         })}</View>
         {value ? <Button size="md" variant="tertiary" label={t('music.create.suno.clear')} onPress={() => onChange('')} /> : null}
         {kind === 'exclude' && Number.isSafeInteger(applied) ? <Text variant="footnote" tone="secondary">
@@ -64,9 +69,9 @@ export function MusicSunoDuration({ value, bounds, onChange }: {
 }
 
 /** The show… switches leave out a setting that the screen offers elsewhere. */
-export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true, instrumentalRow, showLyrics = true, showModel = true, showDuration = true, showRights = true }: {
+export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true, instrumentalRow, showLyrics = true, showModel = true, showDuration = true, showRights = true, styleOverhead = 0 }: {
     input: MusicInputSnapshot; model: MusicModel; rights: boolean;
-    onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean; showLyrics?: boolean; showModel?: boolean; showDuration?: boolean; showRights?: boolean; instrumentalRow?: ReactNode;
+    onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean; showLyrics?: boolean; showModel?: boolean; showDuration?: boolean; showRights?: boolean; instrumentalRow?: ReactNode; styleOverhead?: number;
 }) {
     const titleMax = modelCounterLimit(model, 'title')!;
     const lyricsMax = modelCounterLimit(model, 'lyrics')!;
@@ -84,8 +89,8 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
         <CountedField label={t('music.create.songTitle')} value={input.title} max={titleMax} onChange={title => onChange({ title })} />
         {instrumentalRow}
         {showLyrics && !input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : null}
-        <StyleField kind="style" value={splitMusicStyleDirection(input.styles).text} counted={input.styles} max={stylesMax}
-            onChange={text => onChange({ styles: replaceMusicStyleText(input.styles, text, stylesMax) })} />
+        <StyleField kind="style" value={splitMusicStyleDirection(input.styles).text} counted={input.styles} max={stylesMax} overhead={styleOverhead}
+            onChange={text => onChange({ styles: replaceMusicStyleText(input.styles, text, Math.min(stylesMax, Math.max(Math.max(0, stylesMax - styleOverhead), codePoints(input.styles).length))) })} />
         <StyleField kind="exclude" value={input.excludeStyles} max={excludeMax} applied={model.counters?.exclude_styles.applied}
             onChange={excludeStyles => onChange({ excludeStyles })} />
         {showModel ? <View style={styles.field}>
