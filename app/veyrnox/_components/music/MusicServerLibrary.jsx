@@ -24,6 +24,7 @@ const MusicHistoryCollection = lazyTab('MusicHistoryCollection');
 const MusicHooksCollection = lazyTab('MusicHooksCollection');
 const MusicCoverArtCollection = lazyTab('MusicCoverArtCollection');
 const MusicWaveform = lazyTab('MusicWaveform');
+const MusicPrivateImage = lazyTab('MusicPrivateImage');
 
 function TrackAbout({ about, workspaceName }) {
   const { t } = useI18n();
@@ -281,11 +282,31 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
         ) : collection === 'trash' && visible.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-vx-border p-10"><h2 className="font-vx text-2xl font-black">Trash is empty.</h2><p className="mt-3 text-vx-fg-muted">Versions moved here can be restored. Permanent deletion remains unavailable while private asset cleanup is being validated.</p></div>
         ) : collection !== 'trash' && library.songs.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-vx-border p-10"><h2 className="font-vx text-2xl font-black">No completed private tracks yet.</h2><p className="mt-3 text-vx-fg-muted">Create a track and the completed result will appear here.</p><Link href="/app/music/create" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink">Open Create</Link></div>
+          <div className="rounded-2xl border border-dashed border-vx-border p-10"><h2 className="font-vx text-2xl font-black">No completed private tracks yet.</h2><p className="mt-3 text-vx-fg-muted">Create a track and the completed result will appear here.</p><Link href="/app/music/create" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink">Create a song</Link></div>
         ) : visible.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-vx-border p-10"><h2 className="font-vx text-2xl font-black">Nothing matches this private view.</h2><p className="mt-3 text-vx-fg-muted">Clear the search or choose another workspace.</p></div>
+          <div className="rounded-2xl border border-dashed border-vx-border p-10"><h2 className="font-vx text-2xl font-black">Nothing matches this private view.</h2><p className="mt-3 text-vx-fg-muted">Clear the search or choose another workspace.</p><button type="button" onClick={() => { setQuery(''); setWorkspaceId('all'); setCollection('all'); }} className="mt-6 inline-flex min-h-12 items-center rounded-full border border-vx-border-boost px-5 text-sm font-bold text-vx-fg hover:border-vx-accent hover:text-vx-accent">Clear filters</button></div>
         ) : (
           <>
+            {collection === 'all' && !query && activeWorkspaceId === 'all' && library.songs.length > 0 ? (
+              <section aria-labelledby="music-library-recent-covers" className="mb-6">
+                <h2 id="music-library-recent-covers" className="mb-3 font-vx text-xl font-black text-vx-fg">Recent covers</h2>
+                <div className="vx-music-discover-rail">
+                  {library.songs.slice(0, 8).map((song) => (
+                    <article key={`recent-${song.id}`} className="vx-music-discover-card">
+                      <div className="vx-music-discover-cover flex flex-col justify-center bg-vx-panel">
+                        {song.cover_url ? (
+                          <MusicPrivateImage src={song.cover_url} alt={song.title} className="h-full w-full" />
+                        ) : song.audio_url ? (
+                          <div className="px-3"><MusicWaveform src={song.audio_url} label={song.title} /></div>
+                        ) : null}
+                      </div>
+                      <Link href={`/app/music/songs/${song.id}`} className="vx-music-discover-title mt-2 block line-clamp-1 underline-offset-4 hover:text-vx-accent hover:underline">{song.title}</Link>
+                      <div className="mt-2"><PlayInBarButton song={song} /></div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
             {collection !== 'trash' ? <label className="mb-3 flex min-h-10 items-center gap-3 text-sm font-bold text-vx-fg-body"><input type="checkbox" checked={allVisibleSelected} onChange={() => library.selectVisible(visible.map((song) => song.id))} className="h-5 w-5 accent-vx-accent" />Select all shown</label> : null}
             <div data-testid="music-library-items" data-view={view} className={view === 'grid' ? 'grid gap-3 md:grid-cols-2' : 'space-y-3'}>{collection === 'trash' ? visible.map((song) => <TrashedSongRow key={song.id} song={song} onRestore={(item) => library.setSongLifecycle(item, 'restore')} busy={library.busy === `restore:${song.id}`} />) : visible.map((song) => <ServerSongRow key={song.id} beatEditor={beatEditor} song={song} checked={library.selectedIds.includes(song.id)} onToggle={library.toggle} onFeedback={library.setFeedback} onTrash={(item) => library.setSongLifecycle(item, 'trash')} busy={library.busy === `trash:${song.id}`} waveform={view === 'waveform'} tabsEnabled={tabsEnabled} />)}</div>
           </>

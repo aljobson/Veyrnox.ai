@@ -758,3 +758,124 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 .vx-all-tools-tile-disabled {
   cursor: not-allowed;
 }
+
+/* Music Discover cover-led layout (VEYRNOX-DISCOVER.md) */
+.vx-music-discover-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (min-width: 1200px) {
+  .vx-music-discover-layout {
+    grid-template-columns: minmax(0, 1fr) 264px;
+    gap: 1.5rem;
+  }
+}
+.vx-music-discover-side {
+  display: none;
+}
+.vx-music-discover-stacked {
+  display: block;
+}
+.vx-music-discover-shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (min-width: 1200px) {
+  .vx-music-discover-side {
+    display: block;
+  }
+  .vx-music-discover-stacked {
+    display: none;
+  }
+  .vx-music-discover-side .vx-music-discover-shortcut-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.vx-music-discover-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  min-width: 0;
+}
+.vx-music-discover-heading {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: rgb(var(--vx-fg));
+}
+@media (max-width: 767px) {
+  .vx-music-discover-heading {
+    font-size: 1.375rem;
+  }
+}
+.vx-music-discover-rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+.vx-music-discover-card {
+  flex: 0 0 9.5rem;
+  width: 9.5rem;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+@media (min-width: 768px) {
+  .vx-music-discover-card {
+    flex: 0 0 11.5rem;
+    width: 11.5rem;
+  }
+}
+@media (min-width: 1200px) {
+  .vx-music-discover-card {
+    flex: 0 0 12.5rem;
+    width: 12.5rem;
+  }
+}
+.vx-music-discover-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 1rem;
+  background-color: rgb(var(--vx-panel));
+  border: 1px solid rgb(var(--vx-border));
+}
+.vx-music-discover-mood-scrim {
+  background: linear-gradient(to top, rgb(0 0 0 / 0.88) 0%, rgb(0 0 0 / 0.54) 55%, transparent 100%);
+}
+.vx-music-discover-title {
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 700;
+  color: rgb(var(--vx-fg));
+  overflow-wrap: break-word;
+}
+.vx-music-discover-meta {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: rgb(var(--vx-fg-muted));
+  overflow-wrap: break-word;
+}
+.vx-music-discover-grid-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+  gap: 1rem;
+}
+@media (max-width: 767px) {
+  .vx-music-discover-grid-all {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.25rem), 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx-music-discover-rail {
+    scroll-behavior: auto;
+  }
+}

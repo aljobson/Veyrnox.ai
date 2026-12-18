@@ -17,6 +17,8 @@ import {
 } from '../../_lib/music/savedMixes.js';
 import { LicensedMusicLibrary } from './LicensedMusicLibrary.jsx';
 import { MusicBestOf } from './MusicBestOf';
+import { MusicDiscoverHome } from './MusicDiscoverHome.jsx';
+import { claimAudioFocus, releaseAudioFocus } from '../../_lib/audioFocus.js';
 import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import {
@@ -141,7 +143,7 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
   );
 }
 
-export function MusicDiscover({ initialSample = null, initialMix = null, initialSavedMixId = '', initialMixName = '', dailyChallenge = null }) {
+export function MusicDiscover({ initialSample = null, initialMix = null, initialSavedMixId = '', initialMixName = '', dailyChallenge = null, discoverFlags = {} }) {
   const { t } = useI18n();
   const [mood, setMood] = useState('All');
   const [search, setSearch] = useState('');
@@ -171,6 +173,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
     stopRef.current = null;
     setPlayingKey(null);
     setProgress(0);
+    releaseAudioFocus?.('music-discover-mixer');
   }
 
   function toggle(beat, sampleMix, key) {
@@ -180,6 +183,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
     }
     stopPlayback();
     setAudioError('');
+    claimAudioFocus?.('music-discover-mixer', stopPlayback);
     try {
       setPlayingKey(key);
       setProgress(0);
@@ -187,9 +191,11 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
         stopRef.current = null;
         setPlayingKey(null);
         setProgress(0);
+        releaseAudioFocus?.('music-discover-mixer');
       });
     } catch {
       setPlayingKey(null);
+      releaseAudioFocus?.('music-discover-mixer');
       setAudioError(t('musicDiscover.audioError'));
     }
   }
@@ -231,9 +237,11 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <header className="max-w-3xl">
+      {typeof MusicDiscoverHome === 'function' ? <MusicDiscoverHome flags={discoverFlags} onOpenMixer={openMixer} /> : null}
+
+      <header className="mt-14 max-w-3xl border-t border-vx-border pt-10">
         <p className="text-sm font-semibold text-vx-accent">{t('musicDiscover.eyebrow')}</p>
-        <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-6xl">{t('musicDiscover.title')}</h1>
+        <h2 className="mt-2 font-vx text-3xl font-black tracking-tight sm:text-4xl">{t('musicDiscover.title')}</h2>
         <p className="mt-4 text-lg leading-8 text-vx-fg-body">{t('musicDiscover.lead')}</p>
         <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold text-vx-fg-muted"><span className="rounded-full border border-vx-border px-3 py-1.5">{MUSIC_DISCOVER_LISTED_BEATS.length} original samples</span><span className="rounded-full border border-vx-border px-3 py-1.5">{MUSIC_DISCOVER_MOODS.length - 1} genres</span><span className="rounded-full border border-vx-border px-3 py-1.5">Tempo + 3-layer mixer</span></div>
       </header>
