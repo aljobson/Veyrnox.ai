@@ -14,7 +14,8 @@ let attempts = [];
 function load(file, mocks) {
   const mod = { exports: {} };
   const output = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  new Function('require', 'module', 'exports', output)(id => { if (id === 'react') return React; if (id === 'react/jsx-runtime') return jsx; if (Object.hasOwn(mocks, id)) return mocks[id]; throw Error(`missing mock ${id}`); }, mod, mod.exports);
+  new Function('require', 'module', 'exports', output)(id => { if (id === './HardPaywallFlag') return { usePaidPress: () => (_, send) => send, useOfferBalance: () => 1000 };
+    if (id === 'react') return React; if (id === 'react/jsx-runtime') return jsx; if (Object.hasOwn(mocks, id)) return mocks[id]; throw Error(`missing mock ${id}`); }, mod, mod.exports);
   return mod.exports;
 }
 const { SwapComposer } = load('app/veyrnox/_components/SwapComposer.js', {

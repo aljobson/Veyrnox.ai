@@ -281,6 +281,7 @@ test('every locale explains that Custom song is temporarily unavailable', async 
 test('Chat composer keeps editing enabled during generation but disables Send without a slot', () => {
   const t = translator('en', en);
   const { ChatSunoComposer } = load('app/veyrnox/_components/chat/MediaComposer.js', {
+    '../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     react: { useState: initial => [initial, () => {}] },
     '../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) },
     '../../../../lib/i18n/translate.mjs': { pluralKey: () => 'app.music.suno.credits.other', tOr },

@@ -27,6 +27,7 @@ function fixture({ upload, submit, sourceModel = model, allowance = false, panel
     const { GenerationPanel } = h.load(file, {
         ...englishAppImports, '../Icon': { Icon: 'span' }, '../Button': { Button: 'button' },
         '../../_lib/useCatalog': { useCatalog: () => catalog }, '../../_lib/useStudioJobs': jobs,
+        '../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
         '../../_lib/gateway': gateway, '../../_lib/jobHistory': history,
         '../../../lib/authClient': { getSession: () => session, onSessionChange: () => () => {} },
         '../../_lib/editorGeneration.mjs': generation, '../../../../lib/generationSourceSlots.mjs': slots,

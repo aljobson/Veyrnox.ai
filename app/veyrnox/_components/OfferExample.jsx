@@ -40,25 +40,18 @@ export function OfferExample({ kind, catalog }) {
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const image = kind === 'image';
-  useEffect(() => {
-    const player = video.current;
-    if (!player) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => motion.matches ? player.pause() : player.play().catch(() => {});
-    sync();
-    motion.addEventListener('change', sync);
-    return () => motion.removeEventListener('change', sync);
-  }, [kind]);
+  // Manual start works with reduced motion and screen readers without detection.
+  const scene = t(image ? 'app.b90.cabin' : 'app.b90.dance');
   if (!['video','agent','image'].includes(kind)) return null;
   const total = exampleCredits(catalog, kind);
   const poster = '/examples/ellis-dance-trio.jpg';
   return <figure className="mb-4 w-full sm:float-end sm:ms-6 sm:w-[300px]">
     {image || failed
-      ? <img className="w-full rounded-xl" alt="" src={image ? '/examples/first-run-image.webp' : poster} />
-      : <><video ref={video} className="w-full rounded-xl object-contain" src="/examples/ellis-dance-trio.mp4" poster={poster}
+      ? <img className="w-full rounded-xl" alt={scene} src={image ? '/examples/first-run-image.webp' : poster} />
+      : <><video aria-label={scene} ref={video} className="w-full rounded-xl object-contain" src="/examples/ellis-dance-trio.mp4" poster={poster}
           muted playsInline loop onError={() => setFailed(true)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
         <button className="min-h-11 min-w-11 underline" type="button" onClick={() => playing ? video.current.pause() : video.current.play().catch(() => setFailed(true))}>
-          {t(playing ? 'app.smartCut.workbench.pause' : 'app.smartCut.workbench.play')}
+          {t(playing ? 'app.b90.pause' : 'app.b90.play')}
         </button></>}
     <figcaption className="text-sm">{t('app.b90.example')}{image && ' · Nano Banana Pro'}
       {Number.isFinite(total) && ' · ' + t(pluralKey(t, locale, 'app.create.credits', total), { count: total.toLocaleString(locale) })}

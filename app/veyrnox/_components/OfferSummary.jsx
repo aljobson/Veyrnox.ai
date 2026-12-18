@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { FOCUS_RING } from './OfferHeader';
@@ -17,31 +18,41 @@ const CONSENT_FOCUS = ['[&_input:focus-visible]:outline', '[&_input:focus-visibl
 export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabled, onCheckout, children }) {
   const { t } = useI18n();
   const summary = useRef(null);
+  const [slot, setSlot] = useState(null);
   const [below, setBelow] = useState(false);
   useEffect(() => {
     if (!summary.current || typeof IntersectionObserver === 'undefined') return;
+    const panel = summary.current.closest('dialog');
+    const target = panel?.querySelector('[data-review-slot]');
+    if (!target) return;
+    // Reserve real layout space. At large text the review action stays in flow.
+    const measure = () => setSlot(parseFloat(getComputedStyle(panel).fontSize) >= 22 ? null : target);
+    const resize = new ResizeObserver(measure);
+    resize.observe(summary.current);
+    measure();
     const observer = new IntersectionObserver(([entry]) => {
       setBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0);
     });
     observer.observe(summary.current);
-    return () => observer.disconnect();
+    return () => { resize.disconnect(); observer.disconnect(); };
   }, []);
   function review() {
     summary.current.scrollIntoView({ block: 'center' });
     summary.current.querySelector('input[type="checkbox"]')?.focus({ preventScroll: true });
   }
+  const bar = <div className="flex flex-wrap items-center justify-between gap-2 bg-[#101113] p-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden">
+            <span>{planName} · {price} / {interval}</span>
+            <button type="button" onClick={review} className={`min-h-12 rounded-full bg-[#FFD184] px-4 font-bold text-[#101113] ${FOCUS_RING}`}>
+              {t('app.b90.review')}
+            </button>
+          </div>;
   return (
     <aside ref={summary} data-offer-summary aria-label={t('app.paywall.summary.title')}
       className="rounded-[18px] border-2 border-[#85898F] bg-[#1B1D20] p-4 text-[#FAFAFA] lg:sticky lg:top-6">
       <h3 className="text-sm font-semibold text-[#FFD184]">{t('app.paywall.summary.title')}</h3>
       {plan ? (
         <>
-          {below && <div className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-2 bg-[#101113] p-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden">
-            <span>{planName} · {price} / {interval}</span>
-            <button type="button" onClick={review} className={`min-h-12 rounded-full bg-[#FFD184] px-4 font-bold text-[#101113] ${FOCUS_RING}`}>
-              {t('app.b90.review')}
-            </button>
-          </div>}
+          {slot ? (below && createPortal(bar, slot)) : bar}
           <p className="mt-2 text-xl font-black">{planName}</p>
           <p className="mt-1 font-vx-mono text-2xl">{price} / {interval}</p>
           {grant && <p className="mt-2 text-[#C9CBD1]">{grant}</p>}

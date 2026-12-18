@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress } from '../HardPaywallFlag';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
@@ -43,6 +44,7 @@ function friendlyError(reason, kind) {
 }
 
 export function MusicRemixDialog({ kind, song, onClose }) {
+  const guard = usePaidPress();
   const copy = COPY[kind] || COPY.mashup;
   const closeRef = useRef(null);
   const attemptRef = useRef(null);
@@ -167,7 +169,7 @@ export function MusicRemixDialog({ kind, song, onClose }) {
               <div className="rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-4">
                 <p className="font-bold text-vx-fg">Two results · {quote.total_credits} credits total</p>
                 <p className="mt-1 text-sm text-vx-fg-muted">{quote.credits_per_candidate} each · balance {quote.balance} → {quote.balance_after} · source {Number(quote.source_duration_seconds).toFixed(1)}s · a failed result is refunded</p>
-                <button type="button" onClick={confirm} disabled={busy || !quote.affordable} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and create · ${quote.total_credits} credits`}</button>
+                <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and create · ${quote.total_credits} credits`}</button>
               </div>
             )}
           </form>

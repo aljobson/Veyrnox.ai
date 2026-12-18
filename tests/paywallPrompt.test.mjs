@@ -99,3 +99,36 @@ test('example prices use the exact live offers, never a similarly named model', 
   assert.equal(exampleCredits({ models: models.slice(2) }, 'video'), null);
   assert.equal(exampleCredits({ models, stale: true }, 'video'), null);
 });
+
+test('failed access cannot be replaced by a cached five-credit quote, retry needs another press', async () => {
+  const { hookHarness } = await import('./helpers/editorRoundHarness.mjs');
+  const { hardPaywallState } = await import('../app/veyrnox/_lib/hardPaywall.mjs');
+  const h = hookHarness({ browser: { addEventListener() {}, removeEventListener() {} } });
+  let offline = true, sends = 0;
+  const gatewayFetch = async path => {
+    if (offline || path === '/social/plan') throw Error('offline');
+    return { balance: 5 };
+  };
+  const { Plans } = h.load('app/veyrnox/_components/HardPaywallGate.jsx', {
+    '../../lib/authClient': { getStoredUserId: () => 'one' },
+    '../_lib/gateway': { gatewayFetch },
+    '../_lib/hardPaywall.mjs': { hardPaywallState },
+    '../_lib/paywallPrompt.mjs': { runPaidPress },
+    './HardPaywallFlag': { PaidAction: { Provider: 'provider' } },
+  }, ['Plans']);
+  const view = () => h.render(Plans, { account:'one', enabled:true, children:'studio' }).props;
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const press = () => view().value({ balance:5, price:5 }, () => sends++);
+  view();
+  await settle();
+  press();
+  assert.equal(sends, 0);
+  assert.equal(view().children[1].props.unknown, true);
+  offline = false;
+  view().children[1].props.onRetry();
+  await settle();
+  assert.equal(sends, 0);
+  press();
+  assert.equal(sends, 1);
+  h.dispose();
+});

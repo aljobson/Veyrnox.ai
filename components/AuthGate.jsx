@@ -1,4 +1,5 @@
 "use client";
+import { cancelSongHandoff } from "../app/lib/songHandoff.mjs";
 import { watchAccountLanguage } from '../app/lib/accountLanguageClient.js';
 import LegalLink from './LegalLink';
 import { rich } from '../lib/i18n/rich';
@@ -179,7 +180,7 @@ export default function AuthGate() {
         setCaptchaFailure(null);
         setNotice(noticeAfterCaptchaToken);
     }, [forgetCredentials]);
-    const dismiss = close;
+    const dismiss = () => { cancelSongHandoff(); close(); };
 
     // Close when a session appears (from any tab), and empty the fields when
     // one ends. Only on a change: a repeated "signed out" notice (another 401

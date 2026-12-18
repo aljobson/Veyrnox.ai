@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from './HardPaywallFlag';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider.jsx';
@@ -18,6 +19,7 @@ import { Icon } from './Icon';
 // catalog's (unitCost comes from the live model row), the quote caps the charge, and a failure is refunded by the
 // server exactly as on Create. The rights tick is asked for by the page when a photo is attached.
 export function TemplateGenerate({ preset, model, prompt, aspect, aspectOptions, durationSeconds, unitCost, photo = null, photos, requiredCount = 0, needsPhoto = false, preparing = false, templateClip = null }) {
+  const guard = usePaidPress();
   const { t, locale } = useI18n();
   const g = useTemplateGenerate({ preset, model, prompt, aspect, aspectOptions, durationSeconds, unitCost, photo, photos, requiredCount, needsPhoto, preparing, templateClip });
   const job = g.jobs[0] || null;
@@ -64,7 +66,7 @@ export function TemplateGenerate({ preset, model, prompt, aspect, aspectOptions,
       )}
       <button
         type="button"
-        onClick={(...args) => { tap.current = { previousJob: jobId }; return g.generate(...args); }}
+        onClick={guard({ kind: model?.kind, balance: g.balance, price: g.quote.payable ?? g.quote.total }, (...args) => { tap.current = { previousJob: jobId }; return g.generate(...args); })}
         disabled={!g.canGenerate}
         aria-busy={g.sending || undefined}
         className="vx-press mt-6 inline-flex w-full items-center justify-between gap-4 rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-50 sm:w-auto"

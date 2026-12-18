@@ -112,18 +112,13 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
     <>
       {intro?.(yearlyShown)}
       {hasYearly && (
-        <div role="group" aria-label={t('public.subscription.cadence.label')} className="mt-6 inline-flex rounded-full border border-vx-border p-1">
+        <div role="radiogroup" aria-label={t('public.subscription.cadence.label')} className="mt-6 flex flex-wrap gap-1 rounded-3xl border border-vx-border p-1">
           {CADENCES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={cadence === value}
-              className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-bold ${FOCUS_RING} ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}
-              // The tier stays across Monthly/Yearly; when that tier has no plan there, the choice is cleared.
-              onClick={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(planForCadence(selected, plans, value)); }}
-            >
+            <label key={value} className={`flex min-h-11 flex-[1_0_9rem] cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold focus-within:outline focus-within:outline-2 focus-within:outline-[#FFD184] ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}>
+              <input type="radio" name={`cadence-${uid}`} checked={cadence === value}
+                onChange={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(planForCadence(selected, plans, value)); }} />
               {value === CADENCES[1] ? t('public.subscription.cadence.year') : t('public.subscription.cadence.month')}
-            </button>
+            </label>
           ))}
         </div>
       )}
@@ -200,7 +195,7 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
               // layer covers the whole card, so a click anywhere on it selects it.
               <label className="mt-4 flex cursor-pointer items-center gap-3 font-bold after:absolute after:inset-0 after:rounded-[16px] after:content-['']">
                 <input type="radio" name="credit-subscription-plan" checked={on}
-                  aria-labelledby={['state', 'name', 'cadence', 'price', 'grant'].map(part).join(' ')}
+                  aria-labelledby={['name', 'cadence', 'price', 'grant'].map(part).join(' ')}
                   className={`relative z-10 h-5 w-5 accent-[#FFD184] ${FOCUS_RING}`} onChange={() => onSelect(p.id)} />
                 <span id={part('state')}>{on ? t('public.subscription.selected') : t('public.subscription.choose', { plan: planName })}</span>
               </label>

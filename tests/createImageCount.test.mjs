@@ -203,6 +203,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     context.hasJobs = true; context.editedAfterResult = false;
     context.t = (key, values) => `${key}: ${values?.credits ?? ''}`;
     context.creditLabel = value => `${value} credits`; context.number = value => value;
+    context.guard = (_options, send) => send;
     context.React = await import('react');
     const renderCode = ts.transpileModule(`const control = (${confirmControl});`, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ESNext } }).outputText;
     const renderConfirm = () => new Function('context', `with (context) { ${renderCode}; return control; }`)(context);
@@ -216,7 +217,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     assert.equal(button.props.disabled, false);
     assert.equal(button.props.children, 'app.create.confirmPrice: 9');
     context.balance = 8;
-    assert.equal(renderConfirm().props.disabled, true, 'confirmation cannot exceed the available balance');
+    assert.equal(renderConfirm().props.disabled, false, 'a shortfall is handled by the press guard');
     context.balance = 100;
     await button.props.onClick(); // explicit confirmation through the actual rendered control
     assert.deepEqual(requests.map(r => [r.idempotency_key, r.max_charge_credits, r.inputs.seed]), [

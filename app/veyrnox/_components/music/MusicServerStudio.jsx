@@ -13,7 +13,7 @@ import { useMusicCustomDraft } from './useMusicCustomDraft';
 import { resolveInitialDescription } from '../../../../lib/licensedTrackTemplates.js';
 
 import { buildMusicSamplePrompt } from '../../../../lib/musicDiscover.js';
-import { MUSIC_PUBLIC_DRAFT_KEY } from './MusicPublicPrompt';
+import { takeSong } from '../../../lib/songHandoff.mjs';
 
 import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
@@ -95,24 +95,21 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const idea = JSON.parse(sessionStorage.getItem('vx:offer-song'));
-        sessionStorage.removeItem('vx:offer-song');
-        if (!sampleSeed && !licensedTemplate && !challengeSeed && idea?.userId && idea.userId === getStoredUserId()
-            && Date.now() - idea.at < 3600000 && typeof idea.description === 'string' && typeof idea.title === 'string') {
+        const { idea, savedPrompt } = takeSong(getStoredUserId());
+        if (!sampleSeed && !licensedTemplate && !challengeSeed && idea
+            && typeof idea.description === 'string' && typeof idea.title === 'string') {
           setDescription(idea.description);
           setTitle(idea.title.slice(0, 80));
           if (typeof idea.modelId === 'string') setModelId(idea.modelId);
           setDescribeRestored(true);
           return;
         }
-        const saved = JSON.parse(sessionStorage.getItem(MUSIC_PUBLIC_DRAFT_KEY) || 'null');
         // An explicit sample or template handoff wins; the stored draft is still consumed.
-        const restored = resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt, savedPrompt: saved?.prompt });
+        const restored = resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt, savedPrompt });
         if (!sampleSeed && !licensedTemplate && !challengeSeed && restored) {
           setDescription(restored);
           setDescribeRestored(true);
         }
-        sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
       } catch {
         // The form works without tab storage.
       }

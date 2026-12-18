@@ -68,12 +68,12 @@ const billing = (selected = '', extra = [], { catalog = CATALOG, loaded = true, 
 const starterKey = (catalog = CATALOG) => paidOffer.offerSnapshot('owner', catalog.plans.find((p) => p.id === 'starter-monthly'), catalog);
 const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure checkout<\/button>/;
 // The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
-const checkedRadio = (html) => html.split(/<li /).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
+const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
 
 test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {
   const html = billing();
   assert.match(html, /role="radiogroup"/);
-  assert.equal((html.match(/type="radio"/g) || []).length, 3, 'monthly is shown first: Starter, Lite, Plus');
+  assert.equal((html.match(/type="radio"/g) || []).length, 5, 'two billing periods and three monthly plans');
   assert.equal(checkedRadio(html), 'Starter');
   assert.equal((html.match(/>Recommended</g) || []).length, 1);
   const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
@@ -147,7 +147,7 @@ test('the offer supports dismissal with the shared modal and keeps legal links',
   const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
   assert.match(gate, /bg-\[#101113\]/);
   assert.doesNotMatch(gate, /'Escape'|onKeyDown|app\.hardPaywall\.later|restorePurchases/);
-  for (const needle of ['/legal/terms', '/legal/privacy', 'app.credits.paywall.later', '<Modal onCancel={onClose}', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
+  for (const needle of ['/legal/terms', '/legal/privacy', 'app.credits.paywall.later', '<Modal initialFocusRef={heading} onCancel={onClose}', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
 });
 
 test('each card is one radio in a radiogroup with no list items in between, named by its plan, price, period and grant', () => {
@@ -159,8 +159,8 @@ test('each card is one radio in a radiogroup with no list items in between, name
   const ids = selected.match(/<input type="radio"[^>]*aria-labelledby="([^"]+)"/)[1].split(' ');
   const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</(?:h3|p|span)>`))?.[1].trim(); // plain text only: a nested element fails rather than being stripped
   const name = ids.map(text).join(' ');
-  assert.equal(ids.length, 5);
-  for (const part of ['Selected', 'Starter', 'Monthly', '$19 / month', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
+  assert.equal(ids.length, 4);
+  for (const part of ['Starter', 'Monthly', '$19 / month', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
   assert.doesNotMatch(selected.match(/aria-labelledby="[^"]+"/)[0], /-monthly|-yearly/, 'ids never carry the raw plan id');
   assert.match(selected, /<label class="[^"]*after:absolute after:inset-0/, 'the label covers the whole card, so a click anywhere selects it');
   assert.match(selected, /<input type="radio"[^>]*class="[^"]*focus-visible:outline-\[#FFD184\]/);

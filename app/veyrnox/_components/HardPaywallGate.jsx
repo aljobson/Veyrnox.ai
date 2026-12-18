@@ -87,7 +87,9 @@ function Plans({ account: id, enabled, firstRun, children }) {
       return;
     }
     const balance = options.balance ?? reads.balance;
-    const state = hardPaywallState({ enabled, signedIn: true, ...reads, balance });
+    // An older quote must never override a failed or pending access check.
+    const state = enabled && (reads.failed || reads.balance == null || reads.generation === undefined)
+      ? 'unknown' : hardPaywallState({ enabled, signedIn: true, ...reads, balance });
     return runPaidPress({ ...options, enabled, state, balance }, reason => {
       let saved = false;
       if (reason !== 'unknown') {
@@ -112,13 +114,15 @@ function Plans({ account: id, enabled, firstRun, children }) {
 function PlanDialog({ saved, attached, planRequired, unknown, kind, account: id, firstRun, onClose, onRetry }) {
   const { t } = useI18n();
   useLockWhileMounted();
-  return <Modal onCancel={onClose} aria-labelledby="plan-title" className="items-center justify-center sm:p-4">
-    <div className="vx-dark-surface max-h-full w-full max-w-[1200px] overflow-y-auto rounded-2xl bg-[#101113] text-[#FAFAFA]">
-      <div className="sticky top-0 z-30 flex justify-end bg-[#101113] px-4">
+  const heading = useRef(null);
+  return <Modal initialFocusRef={heading} onCancel={onClose} aria-labelledby="plan-title" className="items-center justify-center sm:p-4">
+    <div className="vx-dark-surface flex max-h-full w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl bg-[#101113] text-[#FAFAFA]">
+      <div className="flex shrink-0 justify-end bg-[#101113] px-4">
         <button type="button" onClick={onClose} className="min-h-12 focus-visible:outline-[#FFD184] px-3 font-bold text-[#FFD184]">{t('app.credits.paywall.later')}</button>
       </div>
+      <div className="min-h-0 overflow-y-auto scroll-py-3">
       <div className="px-5">
-        <h1 id="plan-title" className="vx-display text-2xl">{t(saved ? 'app.b90.saved' : 'app.hardPaywall.title')}</h1>
+        <h1 ref={heading} tabIndex={-1} id="plan-title" className="vx-display text-2xl">{t(saved ? 'app.b90.saved' : 'app.hardPaywall.title')}</h1>
         {attached && <p>{t('app.b90.reattach')}</p>}
         {unknown ? <p role="alert">{t('app.b90.unknown')} <button className="min-h-12 underline" onClick={onRetry}>{t('app.hardPaywall.retry')}</button></p>
           : <p className="text-[#C9CBD1]">{t(planRequired ? 'app.b90.pro' : 'app.paywall.generation.body')}</p>}
@@ -129,6 +133,8 @@ function PlanDialog({ saved, attached, planRequired, unknown, kind, account: id,
         <LegalLink element="a" href="/legal/terms" className="min-h-11 underline">{t('label.Terms of Service')}</LegalLink>
         <LegalLink element="a" href="/legal/privacy" className="min-h-11 underline">{t('label.Privacy Policy')}</LegalLink>
       </nav>
+      </div>
+      <div data-review-slot="" className="shrink-0" />
     </div>
   </Modal>;
 }

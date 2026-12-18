@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../app/veyrnox/_components/music/beat/BeatMagicBar.jsx', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
 const compiled = { exports: {} };
-const stubs = { ...englishBeatImports,
+const stubs = { ...englishBeatImports, '../../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
   '../../../_lib/gateway': { gatewayFetch: () => assert.fail('render must not make a request') },
   '../../../_lib/useMusicCelebrations': { useMusicCelebrations: () => () => {} },
   '../../../_lib/useMusicAudioSrc': { MusicPrivateAudio: () => null },
