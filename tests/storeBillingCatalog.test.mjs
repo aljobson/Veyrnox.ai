@@ -29,8 +29,24 @@ test('migration prices, 0407 price points and latest credit amendments survive c
     ].sort());
     assert.match(catalogMarkdown(), /\$24\.99/);
 });
-test('every saleable identifier is understood by the adapter', () => {
-    for (const row of catalog) assert.notEqual(parseStoreEvent(event(row.productId, row.store, row.kind !== 'consumable')).kind, 'ignore', row.productId);
+test('every saleable identifier is understood by the adapter for both normal and 3-day trial events', () => {
+    const subs = catalog.filter(row => row.kind !== 'consumable');
+    assert.equal(subs.filter(row => row.offering === 'generation').length, 12, '6 iOS + 6 Android generation products');
+    assert.equal(subs.filter(row => row.offering === 'publish').length, 6, '3 iOS + 3 Android publish products');
+    for (const row of catalog) {
+        const normal = parseStoreEvent(event(row.productId, row.store, row.kind !== 'consumable'));
+        assert.notEqual(normal.kind, 'ignore', row.productId);
+        if (row.kind !== 'consumable') {
+            assert.equal(normal.type, 'initial_purchase', `${row.productId} normal`);
+            const trialBody = event(row.productId, row.store, true);
+            trialBody.event.period_type = 'TRIAL';
+            trialBody.event.expiration_at_ms = trialBody.event.purchased_at_ms + 3 * 86400 * 1000;
+            const trial = parseStoreEvent(trialBody);
+            assert.equal(trial.kind, 'subscription', `${row.productId} trial`);
+            assert.equal(trial.action, 'activate', `${row.productId} trial action`);
+            assert.equal(trial.type, row.offering === 'generation' ? 'initial_purchase_trial' : 'initial_purchase', `${row.productId} trial type`);
+        }
+    }
 });
 test('neither store offers Ultra, while settlement still recognizes its identifiers', () => {
     assert.ok(!catalog.some(p => p.plan?.startsWith('ultra-')));

@@ -1,4 +1,5 @@
 import { internalModelId } from '../../../lib/publicModelIds.js';
+import { isAllowedTrialDays } from '../../../lib/subscriptions/trial.js';
 // Which paid offers a paywall surface may show (PAYWALL-6PILLAR-WEB-01). Pure, so every state is testable.
 // Generation plans, one-time credit packs and Publish plans are three separate surfaces: none borrows another's rows.
 import { RETIRED_PLAN_IDS, RECOMMENDED_PLAN_FAMILY } from './subscriptionPlans.js';
@@ -13,11 +14,17 @@ const CADENCE_SUFFIX = { week: 'weekly', month: 'monthly', year: 'yearly' };
 const isPlanRow = (p) => typeof p?.id === 'string' && p.id.length > 0 && INTERVALS.has(p.billing_interval) && isCents(p.price_usd_cents);
 
 /**
- * Paid-only terms (0659): the catalog must say, as a number, that new sales carry zero trial days.
- * A positive, negative, fractional, string, null or missing value is never coerced: the offer is unavailable.
+ * Strictly paid-only terms: the catalog must say, as a number, that new sales carry zero trial days.
  */
 export const isPaidOnlyCatalog = (catalog) =>
   Boolean(catalog) && typeof catalog === 'object' && Number.isSafeInteger(catalog.trial_days) && catalog.trial_days === 0;
+
+/**
+ * Supported catalog trial terms: either no trial (0) or the approved 3-day intro trial.
+ * Any other number, string, null or missing value is never coerced: the offer is unavailable.
+ */
+export const isAllowedTrialCatalog = (catalog) =>
+  Boolean(catalog) && typeof catalog === 'object' && isAllowedTrialDays(catalog.trial_days);
 
 const isGenerationRow = (p) => isPlanRow(p) && !RETIRED_PLAN_IDS.has(p.id) && Number.isSafeInteger(p.credits) && p.credits > 0
   && GENERATION_FAMILIES.has(p.id.split('-')[0]) && p.id === `${p.id.split('-')[0]}-${CADENCE_SUFFIX[p.billing_interval]}`;
@@ -43,7 +50,7 @@ export function resolveOffers(surface, catalog) {
     if ('trial_days' in catalog) return unavailable('no_catalog');
     return open(catalog.plans.filter(isPlanRow));
   }
-  if (!isPaidOnlyCatalog(catalog)) return unavailable('trial_terms');
+  if (!isAllowedTrialCatalog(catalog)) return unavailable('trial_terms');
   const rows = catalog.plans.filter(isGenerationRow);
   // Two rows for one tier and cadence cannot both be the offer: neither is shown.
   const seen = rows.reduce((count, p) => ({ ...count, [p.id]: (count[p.id] || 0) + 1 }), {});
@@ -69,16 +76,17 @@ export function planForCadence(selectedId, plans, cadence) {
 }
 
 export const OFFER_CURRENCY = 'usd';
-const consentVersionOf = (plan, catalog) => (plan.billing_interval === 'year' ? catalog.consent_version_yearly : catalog.consent_version);
+const consentVersionOf = (plan, catalog) => (catalog?.trial_days > 0 ? catalog.consent_version_trial
+  : plan.billing_interval === 'year' ? catalog.consent_version_yearly : catalog.consent_version);
 
 /**
  * The exact terms a consent tick covers (PR-3275, CWE-841): account, tier, plan, cadence, currency, price, grant,
- * paid-only trial days and the consent text version. Any change makes a new key, so an older tick never counts.
+ * trial days (0 or 3) and the consent text version. Any change makes a new key, so an older tick never counts.
  * The short-lived server quote is not part of it: a fresh quote for the same terms keeps the same key.
  * @returns {string | null} null when there is nothing a person could agree to
  */
 export function offerSnapshot(account, plan, catalog) {
-  if (!account || !plan || !isPaidOnlyCatalog(catalog) || !isGenerationRow(plan)) return null;
+  if (!account || !plan || !isAllowedTrialCatalog(catalog) || !isGenerationRow(plan)) return null;
   const consentVersion = consentVersionOf(plan, catalog);
   if (typeof consentVersion !== 'string' || !consentVersion) return null;
   return JSON.stringify({ account, family: planFamily(plan.id), plan_id: plan.id, billing_interval: plan.billing_interval,
