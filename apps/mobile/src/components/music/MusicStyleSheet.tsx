@@ -19,7 +19,7 @@ export function MusicStyleSheet({ visible, onClose, api, input, model, entitleme
     onDirection: (next: MusicSmartDirection) => void; onChange: (patch: Partial<MusicInputSnapshot>) => void;
 }) {
     const suno = isSunoModel(model), describe = sunoDescribeControls(input, model), simple = input.mode === 'simple';
-    const langOverhead = songLanguageOverhead(entitlements, input.songLanguage, input.instrumental);
+    const langOverhead = songLanguageOverhead(entitlements, input.songLanguage, input.instrumental, true);
     const stylesMax = Math.min(500, entitlements.custom_drafts.styles_max);
     const title = (value: string) => suno ? capMusicTitle(value, (model && modelCounterLimit(model, 'title')) ?? 80, true)
         : capMusicTitle(value, Math.min(80, entitlements.custom_drafts.title_max), false);

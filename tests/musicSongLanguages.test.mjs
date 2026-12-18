@@ -21,7 +21,7 @@ import {
     sunoEditLimit,
     sunoLanguageOverhead,
 } from '../app/veyrnox/_components/music/musicSunoForm.js';
-import { EMPTY_MUSIC_DIRECTION } from '../app/veyrnox/_components/music/musicStyleDirection.js';
+import { EMPTY_MUSIC_DIRECTION, replaceMusicStyleText } from '../app/veyrnox/_components/music/musicStyleDirection.js';
 import { readFileSync } from 'node:fs';
 
 const DRAFT_ID = '11111111-1111-4111-8111-111111111111';
@@ -37,7 +37,9 @@ test('single server list exposes all 12 owner-approved languages with exact over
         assert.equal(item.label, entry.nativeName);
         assert.equal(item.english_name, entry.name);
         assert.equal(item.overhead_chars, entry.directive.length + 2);
+        assert.equal(item.style_overhead_chars, entry.directive.length + 18);
         assert.equal(songLanguageOverhead(entry.code), item.overhead_chars);
+        assert.equal(songLanguageOverhead(entry.code, { managed: true }), item.style_overhead_chars);
     }
 });
 
@@ -105,12 +107,12 @@ test('Custom draft appends, swaps, strips language directive and respects 1,000-
     };
     const pl = parseCrunMusicDraft({ ...base, song_language: 'pl' });
     assert.equal(pl.ok, true);
-    assert.equal(pl.styles, 'warm indie folk, Polish vocals');
+    assert.equal(pl.styles, 'warm indie folk\n[Song language: Polish vocals]');
 
     // Swapping replaces the previous managed directive instead of stacking.
     const ja = parseCrunMusicDraft({ ...base, styles: pl.styles, song_language: 'ja' });
     assert.equal(ja.ok, true);
-    assert.equal(ja.styles, 'warm indie folk, Japanese vocals');
+    assert.equal(ja.styles, 'warm indie folk\n[Song language: Japanese vocals]');
 
     // Setting back to auto strips the managed directive cleanly.
     const cleared = parseCrunMusicDraft({ ...base, styles: ja.styles, song_language: 'auto' });
@@ -129,8 +131,8 @@ test('Custom draft appends, swaps, strips language directive and respects 1,000-
         { ok: false, error: 'song_language_invalid' },
     );
 
-    // 1,000-char budget accounts for directive overhead.
-    const overhead = songLanguageOverhead('pt');
+    // 1,000-char budget accounts for managed draft directive overhead.
+    const overhead = songLanguageOverhead('pt', { managed: true });
     const fits = parseCrunMusicDraft({ ...base, styles: 's'.repeat(1000 - overhead), song_language: 'pt' });
     assert.equal(fits.ok, true);
     assert.equal(Array.from(fits.styles).length, 1000);
@@ -188,11 +190,65 @@ test('Automatic mode preserves ordinary user words and rejects empty prompts', (
     assert.deepEqual(parseCrunMusicQuote({ ...base, prompt: '   ' }), { ok: false, error: 'prompt_invalid' });
     assert.deepEqual(parseCrunMusicQuote({ ...base, prompt: ',', song_language: 'es' }), { ok: false, error: 'prompt_invalid' });
 
-    // Custom draft stripSongLanguageDirective only removes a generated comma-delimited directive suffix.
-    assert.deepEqual(stripSongLanguageDirective('Soft jazz with English vocals'), { text: 'Soft jazz with English vocals', code: 'auto' });
-    assert.deepEqual(stripSongLanguageDirective('No French vocals'), { text: 'No French vocals', code: 'auto' });
-    assert.deepEqual(stripSongLanguageDirective('English vocals'), { text: 'English vocals', code: 'auto' });
-    assert.deepEqual(stripSongLanguageDirective('warm indie folk, Polish vocals'), { text: 'warm indie folk', code: 'pl' });
+    // Custom draft stripSongLanguageDirective only removes a server-managed "[Song language: ...]" suffix.
+    for (const userText of [
+        'Soft jazz, English vocals',
+        'Soft jazz,English vocals',
+        'Soft jazz with English vocals',
+        'No French vocals',
+        'English vocals',
+    ]) {
+        assert.deepEqual(stripSongLanguageDirective(userText), { text: userText, code: 'auto' });
+    }
+    assert.deepEqual(
+        stripSongLanguageDirective('warm indie folk\n[Song language: Polish vocals]'),
+        { text: 'warm indie folk', code: 'pl' },
+    );
+});
+
+test('Lyrics draft on Automatic preserves user-entered style text through replaceMusicStyleText, parseCrunMusicDraft, reload, and language round-trip', () => {
+    const draftBase = {
+        provider_contract: MUSIC_CRUN_CONTRACT,
+        draft_id: null,
+        revision: 0,
+        model_id: 'ace-step-1.5',
+        lyrics: 'Verse 1\nMidnight rain',
+        title: 'Blue Note',
+    };
+    for (const userStyle of [
+        'Soft jazz, English vocals',
+        'Soft jazz,English vocals',
+        'Soft jazz with English vocals',
+    ]) {
+        const edited = replaceMusicStyleText('', userStyle, 1000);
+        assert.equal(edited, userStyle);
+
+        // Save on Automatic must preserve every user word verbatim.
+        const savedAuto = parseCrunMusicDraft({ ...draftBase, styles: edited, song_language: 'auto' });
+        assert.equal(savedAuto.ok, true);
+        assert.equal(savedAuto.styles, userStyle);
+        assert.deepEqual(stripSongLanguageDirective(savedAuto.styles), { text: userStyle, code: 'auto' });
+
+        // Choosing an explicit language appends only the managed marker, leaving user words intact on reload and return to Automatic.
+        const savedEs = parseCrunMusicDraft({ ...draftBase, styles: savedAuto.styles, song_language: 'es' });
+        assert.equal(savedEs.ok, true);
+        assert.equal(savedEs.styles, `${userStyle}\n[Song language: Spanish vocals]`);
+        assert.deepEqual(stripSongLanguageDirective(savedEs.styles), { text: userStyle, code: 'es' });
+
+        const backToAuto = parseCrunMusicDraft({ ...draftBase, styles: savedEs.styles, song_language: 'auto' });
+        assert.equal(backToAuto.ok, true);
+        assert.equal(backToAuto.styles, userStyle);
+    }
+
+    // Smart direction + managed song language compose and unpack cleanly.
+    const withDirection = replaceMusicStyleText('[Smart direction: Mood: Calm]', 'Soft jazz, English vocals', 1000);
+    const savedWithDir = parseCrunMusicDraft({ ...draftBase, styles: withDirection, song_language: 'fr' });
+    assert.equal(savedWithDir.ok, true);
+    assert.equal(savedWithDir.styles, 'Soft jazz, English vocals\n[Smart direction: Mood: Calm]\n[Song language: French vocals]');
+    assert.deepEqual(stripSongLanguageDirective(savedWithDir.styles), {
+        text: 'Soft jazz, English vocals\n[Smart direction: Mood: Calm]',
+        code: 'fr',
+    });
 });
 
 test('Web Describe preserves 500-char prompt, raises visible limit warning for Arabic/Portuguese, and keeps tail on first edit', () => {

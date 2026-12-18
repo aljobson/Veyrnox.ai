@@ -53,7 +53,8 @@ const isSongLanguage = (v: unknown): boolean => isRecord(v)
     && str(v.code) && v.code.length > 0 && v.code.length <= 16
     && str(v.label) && v.label.trim().length > 0 && Array.from(v.label).length <= 40
     && str(v.english_name) && v.english_name.trim().length > 0 && Array.from(v.english_name).length <= 40
-    && isPositiveInteger(v.overhead_chars);
+    && isPositiveInteger(v.overhead_chars)
+    && (v.style_overhead_chars === undefined || isPositiveInteger(v.style_overhead_chars));
 export const isMusicModel = (v: unknown): v is MusicModel => isRecord(v)
     && str(v.id) && str(v.name)
     && (v.provider_contract === undefined || isContract(v.provider_contract))

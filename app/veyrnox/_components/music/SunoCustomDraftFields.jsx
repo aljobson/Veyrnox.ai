@@ -32,7 +32,7 @@ export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, 
   const style = splitMusicStyleDirection(custom.draft.styles);
   const direction = style.direction;
   const songLanguage = controls.instrumental ? 'auto' : (custom.draft.song_language || 'auto');
-  const languageOverhead = controls.instrumental ? 0 : sunoLanguageOverhead(entitlements?.song_languages, songLanguage);
+  const languageOverhead = controls.instrumental ? 0 : sunoLanguageOverhead(entitlements?.song_languages, songLanguage, { style: true });
   const stylesMax = sunoLimit(model, 'styles');
   const effectiveStylesMax = Number.isSafeInteger(stylesMax) ? Math.max(0, stylesMax - languageOverhead) : stylesMax;
   const styleTooLongForLanguage = Boolean(

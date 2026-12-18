@@ -136,10 +136,13 @@ export function sunoVoiceControls(voice) {
   };
 }
 
-export function sunoLanguageOverhead(languages, code) {
+export function sunoLanguageOverhead(languages, code, { style = false } = {}) {
   if (!code || code === 'auto' || !Array.isArray(languages)) return 0;
   const entry = languages.find((item) => item?.code === code);
-  return Number.isSafeInteger(entry?.overhead_chars) && entry.overhead_chars > 0 ? entry.overhead_chars : 0;
+  const chars = style && Number.isSafeInteger(entry?.style_overhead_chars) && entry.style_overhead_chars > 0
+    ? entry.style_overhead_chars
+    : entry?.overhead_chars;
+  return Number.isSafeInteger(chars) && chars > 0 ? chars : 0;
 }
 
 /** Preserves existing text beyond the language-adjusted cap so editing down never drops the tail. */

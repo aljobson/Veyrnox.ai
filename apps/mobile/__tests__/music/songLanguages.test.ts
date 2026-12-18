@@ -4,9 +4,9 @@ import { trackAddMessage } from '../../src/lib/music/trackAddMessages';
 import { isMusicEntitlements } from '../../src/lib/music/validate';
 
 const songLanguages = [
-    { code: 'en', label: 'English', english_name: 'English', overhead_chars: 16 },
-    { code: 'es', label: 'Español', english_name: 'Spanish', overhead_chars: 16 },
-    { code: 'pt', label: 'Português', english_name: 'Portuguese', overhead_chars: 19 },
+    { code: 'en', label: 'English', english_name: 'English', overhead_chars: 16, style_overhead_chars: 32 },
+    { code: 'es', label: 'Español', english_name: 'Spanish', overhead_chars: 16, style_overhead_chars: 32 },
+    { code: 'pt', label: 'Português', english_name: 'Portuguese', overhead_chars: 19, style_overhead_chars: 35 },
 ] as const;
 
 const withLanguages = { ...crunEntitlements, song_languages: songLanguages };
@@ -33,9 +33,10 @@ test('mobile quote builders include vocal song_language and omit auto or instrum
 
 test('mobile quoteBlockers accounts for song language overhead on prompt and style limits', () => {
     expect(songLanguageOverhead(withLanguages, 'pt', false)).toBe(19);
+    expect(songLanguageOverhead(withLanguages, 'pt', false, true)).toBe(35);
     expect(songLanguageOverhead(withLanguages, 'pt', true)).toBe(0);
 
-    const exactStyle = 's'.repeat(1000 - 19);
+    const exactStyle = 's'.repeat(1000 - 35);
     expect(quoteBlockers({ input: { ...crunCustom, styles: exactStyle, songLanguage: 'pt' }, entitlements: withLanguages, rights: true }))
         .not.toContain('over_length');
     expect(quoteBlockers({ input: { ...crunCustom, styles: `${exactStyle}x`, songLanguage: 'pt' }, entitlements: withLanguages, rights: true }))

@@ -21,10 +21,13 @@ export function modelCounterLimit(model: MusicModel, field: 'prompt' | 'title' |
     const value = model.counters?.[field]?.max ?? model.limits?.[field];
     return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : null;
 }
-export function songLanguageOverhead(entitlements: MusicEntitlements | null | undefined, code: string | undefined, instrumental = false): number {
+export function songLanguageOverhead(entitlements: MusicEntitlements | null | undefined, code: string | undefined, instrumental = false, style = false): number {
     if (instrumental || !code || code === 'auto') return 0;
     const entry = entitlements?.song_languages?.find(item => item.code === code);
-    return entry && Number.isSafeInteger(entry.overhead_chars) && entry.overhead_chars > 0 ? entry.overhead_chars : 0;
+    const chars = style && entry && Number.isSafeInteger(entry.style_overhead_chars) && Number(entry.style_overhead_chars) > 0
+        ? Number(entry.style_overhead_chars)
+        : entry?.overhead_chars;
+    return chars !== undefined && Number.isSafeInteger(chars) && chars > 0 ? chars : 0;
 }
 export function effectiveLyricsLimit(model: MusicModel, entitlements: MusicEntitlements): number | null {
     return isSunoModel(model) ? modelCounterLimit(model, 'lyrics') : Math.min(3000, entitlements.custom_drafts.lyrics_max);
@@ -97,7 +100,7 @@ export function quoteBlockers(o: {
     const stylesMax = model && suno ? modelCounterLimit(model, 'styles') : Math.min(500, e.custom_drafts.styles_max);
     const excludeMax = model && suno ? modelCounterLimit(model, 'exclude_styles') : MUSIC_EXCLUDE_STYLES_MAX;
     const instrumental = model ? normalizeInput(input, model).instrumental : input.instrumental;
-    const langOverhead = songLanguageOverhead(e, input.songLanguage, instrumental);
+    const langOverhead = songLanguageOverhead(e, input.songLanguage, instrumental, input.mode === 'custom');
     if (((input.mode === 'custom' || !suno || sunoDescribeControls(input, model).title) && titleMax !== null && musicTitleLength(input.title, suno) > titleMax)
         || (input.mode === 'simple' && promptMax !== null && Array.from(input.prompt.trim()).length + (input.prompt.trim() ? langOverhead : 0) > promptMax)
         || (input.mode === 'simple' && !!model?.controls.exclude_styles && excludeMax !== null && Array.from(input.excludeStyles).length > excludeMax)

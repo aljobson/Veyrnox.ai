@@ -63,6 +63,7 @@ export type MusicSongLanguage = {
     readonly label: string;
     readonly english_name: string;
     readonly overhead_chars: number;
+    readonly style_overhead_chars?: number;
 };
 
 // GET /api/v1/music/entitlements (musicEntitlementProjection).
