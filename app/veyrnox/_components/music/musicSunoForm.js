@@ -64,7 +64,7 @@ export function sunoModelFor(model, preferred = 'v6') {
   return list.includes(preferred) ? preferred : list[0];
 }
 
-export function sunoSimpleQuoteRequest({ model, prompt, instrumental }) {
+export function sunoSimpleQuoteRequest({ model, prompt, instrumental, songLanguage = 'auto' }) {
   return {
     mode: 'simple',
     provider_contract: model.provider_contract,
@@ -72,10 +72,11 @@ export function sunoSimpleQuoteRequest({ model, prompt, instrumental }) {
     prompt: String(prompt || '').trim(),
     instrumental: instrumental === true,
     suno_model: sunoModelFor(model),
+    ...(!instrumental && songLanguage && songLanguage !== 'auto' ? { song_language: songLanguage } : {}),
   };
 }
 
-export function sunoCustomQuoteRequest({ model, draft, controls }) {
+export function sunoCustomQuoteRequest({ model, draft, controls, songLanguage = 'auto' }) {
   return {
     mode: 'custom',
     provider_contract: model.provider_contract,
@@ -90,6 +91,7 @@ export function sunoCustomQuoteRequest({ model, draft, controls }) {
     weirdness: Number(controls.weirdness),
     variety: sunoVarietyValue(controls.variety),
     exclude_styles: String(controls.excludeStyles || '').trim(),
+    ...(!controls.instrumental && songLanguage && songLanguage !== 'auto' ? { song_language: songLanguage } : {}),
   };
 }
 
@@ -132,9 +134,15 @@ export function sunoVoiceControls(voice) {
   };
 }
 
+export function sunoLanguageOverhead(languages, code) {
+  if (!code || code === 'auto' || !Array.isArray(languages)) return 0;
+  const entry = languages.find((item) => item?.code === code);
+  return Number.isSafeInteger(entry?.overhead_chars) && entry.overhead_chars > 0 ? entry.overhead_chars : 0;
+}
+
 /** Describe vocals stay on the provider's brief path; title/duration require custom instrumental mode. */
-export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds }) {
-  const request = sunoSimpleQuoteRequest({ model, prompt, instrumental });
+export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds, songLanguage = 'auto' }) {
+  const request = sunoSimpleQuoteRequest({ model, prompt, instrumental, songLanguage });
   if (!instrumental) return request;
   if (model.controls?.title && title.trim()) request.title = title.trim();
   if (model.controls?.duration_seconds) {

@@ -58,6 +58,13 @@ export type MusicModel = {
     readonly available: boolean;
 };
 
+export type MusicSongLanguage = {
+    readonly code: string;
+    readonly label: string;
+    readonly english_name: string;
+    readonly overhead_chars: number;
+};
+
 // GET /api/v1/music/entitlements (musicEntitlementProjection).
 export type MusicEntitlements = {
     readonly available: boolean;
@@ -87,6 +94,7 @@ export type MusicEntitlements = {
         readonly sources: boolean;
     };
     readonly inspiration_sources: readonly (MusicInspirationSource | 'video_frames')[];
+    readonly song_languages?: readonly MusicSongLanguage[];
     readonly daily_allowance?: {
         readonly enabled: boolean;
         readonly unavailable?: boolean;
@@ -233,6 +241,7 @@ export type MusicSimpleQuoteInput = {
     readonly vocal_gender?: MusicVocalGender;
     readonly weirdness?: number;
     readonly daily_allowance_capable?: boolean;
+    readonly song_language?: string;
 };
 export type MusicCustomQuoteInput = {
     readonly mode: 'custom';
@@ -249,6 +258,7 @@ export type MusicCustomQuoteInput = {
     readonly variety?: number;
     readonly exclude_styles?: string;
     readonly daily_allowance_capable?: boolean;
+    readonly song_language?: string;
 };
 export type MusicDraft = {
     readonly id: string | null;
@@ -261,7 +271,7 @@ export type MusicDraft = {
     readonly title: string;
 };
 export type MusicDraftInput = Pick<MusicDraft, 'revision' | 'model_id' | 'lyrics' | 'styles' | 'title'>
-    & Pick<MusicDraft, 'provider_contract'> & { readonly draft_id?: string | null };
+    & Pick<MusicDraft, 'provider_contract'> & { readonly draft_id?: string | null; readonly song_language?: string };
 export type MusicReuseContext = {
     readonly source: Readonly<Record<string, unknown>>;
     readonly draft_id: string | null;
@@ -303,7 +313,7 @@ export type MusicInputSnapshot = Readonly<{
     instrumental: boolean; duration: number; model_id: string;
     variety: number; styleInfluence: number; excludeStyles: string;
     sunoModel: MusicSunoModel; vocalGender: MusicVocalGender; weirdness: number;
-    bpm: string; keyScale: string; timeSignature: string;
+    bpm: string; keyScale: string; timeSignature: string; songLanguage?: string;
 }>;
 
 // POST /api/v1/music/generation-quotes answers 201 with this.

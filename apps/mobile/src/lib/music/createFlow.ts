@@ -29,9 +29,9 @@ type State = Readonly<{
 }>;
 /** Same pause as web (useMusicCustomDraft.js): the custom draft is saved this long after the last edit. */
 export const MUSIC_AUTOSAVE_DELAY_MS = 650;
-const AUTOSAVE_FIELDS = ['title', 'lyrics', 'styles', 'model_id'] as const;
+const AUTOSAVE_FIELDS = ['title', 'lyrics', 'styles', 'model_id', 'songLanguage'] as const;
 type DraftWords = Pick<MusicInputSnapshot, typeof AUTOSAVE_FIELDS[number]>;
-const draftWords = ({ title, lyrics, styles, model_id }: DraftWords): DraftWords => ({ title, lyrics, styles, model_id });
+const draftWords = ({ title, lyrics, styles, model_id, songLanguage }: DraftWords): DraftWords => ({ title, lyrics, styles, model_id, ...(songLanguage !== undefined ? { songLanguage } : {}) });
 const TEXT_FIELDS = ['title', 'lyrics', 'styles'] as const;
 type TextField = typeof TEXT_FIELDS[number];
 /** Saved words that differ from the given ones: only the person may decide which of the two to keep. */
@@ -111,7 +111,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
     /** The form's words for a save; a field the app emptied keeps its saved words until the person types there. */
     function formWords(input = state.input): DraftWords {
         const word = (key: TextField) => (emptied.has(key) && state.draft?.[key]) || input[key];
-        return { title: word('title'), lyrics: word('lyrics'), styles: word('styles'), model_id: input.model_id };
+        const songLanguage = input.instrumental ? (input.songLanguage && input.songLanguage !== 'auto' ? 'auto' : undefined) : input.songLanguage;
+        return { title: word('title'), lyrics: word('lyrics'), styles: word('styles'), model_id: input.model_id, ...(songLanguage !== undefined ? { songLanguage } : {}) };
     }
     function leaveCustom(before: MusicInputSnapshot, conflict: MusicDraft | null) {
         leftForm = { title: before.title, simpleTitle, lyrics: before.lyrics, styles: before.styles };
@@ -165,7 +166,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
         autosaveRun = (async () => {
             try {
                 const saved = await saveCustomDraft(api, { provider_contract: draft.provider_contract, draft_id: draft.id,
-                    revision: draft.revision, model_id: input.model_id, lyrics: input.lyrics, styles: input.styles, title: input.title });
+                    revision: draft.revision, model_id: input.model_id, lyrics: input.lyrics, styles: input.styles, title: input.title,
+                    ...(input.songLanguage !== undefined ? { song_language: input.songLanguage } : {}) });
                 if (disposed) return;
                 contractRefreshed = false; titleSaved(input.title);
                 // Never let an older save's result overwrite newer local text; keep the highest revision seen.
@@ -341,9 +343,11 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                         else if (!autosaveDirty) { autosaveDirty = true; autosaveFailed = true; }
                     };
                     try {
+                        const saveLang = input.instrumental ? (input.songLanguage && input.songLanguage !== 'auto' ? 'auto' : undefined) : input.songLanguage;
                         draft = await saveCustomDraft(api, { provider_contract: state.draft.provider_contract, draft_id: state.draft.id,
                             revision: state.draft.revision, model_id: input.model_id, lyrics: input.lyrics,
-                            styles: input.styles, title: input.title });
+                            styles: input.styles, title: input.title,
+                            ...(saveLang !== undefined ? { song_language: saveLang } : {}) });
                         titleSaved(input.title);
                     } catch (error) {
                         const conflict = conflictDraft(error), left = state.input.mode !== 'custom';

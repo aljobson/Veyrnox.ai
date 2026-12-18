@@ -49,6 +49,11 @@ const isSunoControls = (v: unknown): boolean => isRecord(v)
     && Array.isArray(v.vocal_gender) && v.vocal_gender.every(x => genders.includes(x as string))
     && (v.duration_seconds === null || isDuration(v.duration_seconds));
 
+const isSongLanguage = (v: unknown): boolean => isRecord(v)
+    && str(v.code) && v.code.length > 0 && v.code.length <= 16
+    && str(v.label) && v.label.trim().length > 0 && Array.from(v.label).length <= 40
+    && str(v.english_name) && v.english_name.trim().length > 0 && Array.from(v.english_name).length <= 40
+    && isPositiveInteger(v.overhead_chars);
 export const isMusicModel = (v: unknown): v is MusicModel => isRecord(v)
     && str(v.id) && str(v.name)
     && (v.provider_contract === undefined || isContract(v.provider_contract))
@@ -72,6 +77,7 @@ export const isMusicEntitlements = (v: unknown): v is MusicEntitlements => isRec
     && Array.isArray(v.inspiration_sources)
     && v.inspiration_sources.every(x => str(x) && inspirationSources.includes(x))
     && new Set(v.inspiration_sources).size === v.inspiration_sources.length
+    && (v.song_languages === undefined || (Array.isArray(v.song_languages) && v.song_languages.every(isSongLanguage)))
     && (v.daily_allowance === undefined || (isRecord(v.daily_allowance) && bool(v.daily_allowance.enabled)
         && optional(v.daily_allowance, ['unavailable', 'eligible'], bool)
         && optional(v.daily_allowance, ['candidates_remaining', 'pairs_remaining'], isNonNegativeInteger)

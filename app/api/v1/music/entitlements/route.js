@@ -2,6 +2,7 @@ import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
 import { MUSIC_MOBILE_ROLLOUT_FLAGS, musicRuntimeFlag } from '../../../../../lib/musicRuntime.js';
 import { musicDailyChallengeAt } from '../../../../../lib/musicDailyChallenge.js';
 import { musicInspirationSources } from '../../../../../lib/musicInspiration.js';
+import { songLanguageProjection } from '../../../../../lib/musicSongLanguages.js';
 import { musicVoicesSchemaReady } from '../../../../../lib/musicVoices.js';
 import { readFreshMusicCatalog } from '../../../../../lib/publicCatalog.js';
 import {
@@ -53,6 +54,7 @@ export async function GET(request) {
             }),
             features,
             inspiration_sources: inspirationSources,
+            song_languages: songLanguageProjection(),
             ...(features.dailyChallenge ? { daily_challenge: musicDailyChallengeAt() } : {}),
         });
     } catch (error) {
