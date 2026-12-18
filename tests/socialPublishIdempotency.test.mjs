@@ -34,8 +34,8 @@ test('dispatchCarousel fails closed immediately on submission_started without po
     assert.equal(handled, 0);
 });
 
-test('0706_youtube_submission_fence.sql widens mark_social_provider_submission to youtube with service_role-only ACLs', () => {
-    const sql = read('packages/db/schema/supabase/0706_youtube_submission_fence.sql');
+test('0709_youtube_submission_fence.sql widens mark_social_provider_submission to youtube with service_role-only ACLs', () => {
+    const sql = read('packages/db/schema/supabase/0709_youtube_submission_fence.sql');
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.mark_social_provider_submission/);
     assert.match(sql, /'tiktok','youtube'/);
     assert.match(sql, /AND NOT \(provider_state \? 'submission_started'\)/);
