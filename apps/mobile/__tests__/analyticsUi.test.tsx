@@ -67,7 +67,7 @@ test('eligible modals cannot open or navigate during consent or policy; Decline 
     expect(mockRouter.replace).toHaveBeenLastCalledWith('/welcome');
     await act(async () => setFirstRunPending(false));
     expect(mockRequest).toHaveBeenCalled();
-    expect(root.container.queryAll(n => n.props.onRequestClose && n.props.visible)).toHaveLength(2);
+    expect(root.container.queryAll(n => n.props.onRequestClose && n.props.visible)).toHaveLength(1);
 });
 test('Allow persists and continues; privacy controls show the current choice', async () => {
     const done = jest.fn();

@@ -1,104 +1,113 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import type { OneQuestionChoice } from '../lib/firstProfile';
 import { config } from '../lib/config';
-import { t } from '../lib/i18n';
-import { touchTarget } from '../lib/a11y';
-import { ds } from '../theme';
-import { Icon, Text, themedStyles, useThemedStyles } from './ui';
-import { useReducedMotion } from './ui/useReducedMotion';
+import { useExampleCatalog } from '../lib/useExampleCatalog';
+import { type CatalogModel } from '../lib/media';
+import { plural, t } from '../lib/i18n';
+import { useReducedMotionResolved } from './ui/useReducedMotion';
+import { OfferButton } from './paywall/OfferButton';
+import { Text } from './ui';
 
-type PreviewGoal = OneQuestionChoice;
-
-// Owner-accepted first-run showcase. Do not remap these clips or change ORDER without explicit owner approval.
-// They match the web question (app/veyrnox/_components/FirstRunQuestion.js) and stream from the site, so the app
-// download does not grow.
-const CLIPS: Record<PreviewGoal, string> = {
-    image: 'viral-flash-comic',
-    video: 'viral-modern-montage',
-    audio: 'creator-community-nightlife-dj-set',
-    'edit-video': 'creator-edit-the-sky',
-    'edit-music': 'creator-community-music-video-duo',
-};
-const CAPTION: Record<PreviewGoal, () => string> = {
-    video: () => t('create.firstGoal.video'), image: () => t('create.firstGoal.image'), audio: () => t('create.firstGoal.audio'),
-    'edit-video': () => t('create.firstGoal.editVideo'), 'edit-music': () => t('create.firstGoal.editMusic'),
-};
-const ORDER: readonly PreviewGoal[] = ['video', 'image', 'audio', 'edit-video', 'edit-music'];
-export const GOAL_PREVIEW_CYCLE_MS = 5000;
-
-export function goalPreviewMedia(goal: PreviewGoal, base: string = config.apiBase): { video: string; poster: string } {
-    return { video: `${base}/showcase/${CLIPS[goal]}.mp4`, poster: `${base}/showcase/${CLIPS[goal]}.jpg` };
-}
-
-export function nextPreviewGoal(goal: PreviewGoal): PreviewGoal {
-    return ORDER[(ORDER.indexOf(goal) + 1) % ORDER.length];
-}
-
-function GoalClip({ goal, paused, onShown, onFailed }: {
-    goal: PreviewGoal; paused: boolean; onShown: (goal: PreviewGoal) => void; onFailed: (goal: PreviewGoal) => void;
-}) {
-    const player = useVideoPlayer(goalPreviewMedia(goal).video, p => { p.muted = true; p.loop = true; });
-    const [failed, setFailed] = useState(false);
-
+// Owner approved Ellis on 17 December 2026. The other showcase clips remain available outside first run.
+export function GoalPreviewStage({ firstRun = false, models, presented = true }: { presented?: boolean; firstRun?: boolean; models?: CatalogModel[] }) {
+    const catalog = useExampleCatalog(firstRun);
+    const parts = ['nano-banana-pro-edit', 'kling-3.0-i2v'].map(id => (models ?? catalog).find(m => !m.gated && m.id === id)?.credits ?? 0);
+    const total = parts.every(n => Number.isSafeInteger(n) && n > 0) ? parts[0] + parts[1] : null;
+    const reduced = useReducedMotionResolved();
+    const [reader, setReader] = useState<boolean | null>(null);
+    const [active, setActive] = useState(AppState.currentState === 'active');
     useEffect(() => {
-        const fail = () => { setFailed(true); onFailed(goal); };
-        const subscription = player.addListener('statusChange', ({ status }) => {
-            if (status === 'error') fail();
+        let live = true;
+        const sub = AccessibilityInfo.addEventListener('screenReaderChanged', value => {
+            live = false;
+            setReader(value);
         });
-        if (player.status === 'error') fail();
-        return () => subscription.remove();
-    }, [goal, onFailed, player]);
-
-    useEffect(() => {
-        if (paused) player.pause();
-        else player.play();
-    }, [paused, player]);
-
-    return failed ? null : <VideoView player={player} nativeControls={false} contentFit="cover"
-        style={StyleSheet.absoluteFill} onFirstFrameRender={() => onShown(goal)} />;
-}
-
-// Decorative: a muted, looping clip of what each goal makes, rotating through the goals. Reduced motion keeps the
-// still poster of the video goal and does not rotate. Screen readers skip the media, but can reach the pause control.
-export function GoalPreviewStage() {
-    const styles = useThemedStyles(sheets);
-    const reduceMotion = useReducedMotion();
-    const [{ shown, next }, setPreview] = useState<{ shown: PreviewGoal; next: PreviewGoal | null }>({ shown: 'video', next: null });
-    const [paused, setPaused] = useState(false);
-    const goal = reduceMotion ? 'video' : shown;
-    const media = goalPreviewMedia(goal);
-    const commit = useCallback((goal: PreviewGoal) => {
-        setPreview(current => current.next === goal ? { shown: goal, next: null } : current);
+        AccessibilityInfo.isScreenReaderEnabled().then(value => { if (live) setReader(value); })
+            .catch(() => { if (live) setReader(true); });
+        const state = AppState.addEventListener('change', next => setActive(next === 'active'));
+        return () => { live = false; sub.remove(); state.remove(); };
     }, []);
-
-    useEffect(() => {
-        if (reduceMotion || paused || next !== null) return;
-        const timer = setTimeout(() => setPreview({ shown, next: nextPreviewGoal(shown) }), GOAL_PREVIEW_CYCLE_MS);
-        return () => clearTimeout(timer);
-    }, [reduceMotion, paused, shown, next]);
-
-    return <View testID="goal-preview-stage" style={styles.stage}>
-        <View testID="goal-preview-media" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Image source={{ uri: media.poster }} contentFit="cover" style={StyleSheet.absoluteFill} />
-            {reduceMotion ? null : (next === null ? [shown] : [shown, next]).map(clip =>
-                <GoalClip key={clip} goal={clip} paused={paused} onShown={commit} onFailed={commit} />)}
-            <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{CAPTION[goal]()}</Text></View>
+    const autoplay = reduced === false && reader === false;
+    const [manual, setManual] = useState<boolean | null>(null);
+    const [failures, setFailures] = useState(0);
+    const [failed, setFailed] = useState(false);
+    const [shown, setShown] = useState(false);
+    const playing = presented && active && !failed && (manual ?? autoplay);
+    const fail = useCallback(() => {
+        setFailed(true);
+        setFailures(n => n + 1);
+        setShown(false);
+    }, []);
+    useEffect(() => { setManual(null); }, [reduced, reader]);
+    useEffect(() => { if (!active) { setManual(null); setShown(false); } }, [active]);
+    const { height, width, fontScale } = useWindowDimensions();
+    const beside = !firstRun && fontScale < 1.6;
+    const frame = beside ? { width: Math.min(width * .46, Math.min(128, Math.max(88, height - 692)) * 1928 / 1072) } : { width: '100%' as const };
+    return <View testID="goal-preview-stage" style={{ gap: 10, flexDirection: beside ? 'row' : 'column', alignItems: 'center' }}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ aspectRatio: 1928 / 1072, ...frame, borderRadius: 16, overflow: 'hidden' }}>
+            {playing ? <Clip onFrame={() => setShown(true)} onFailure={fail} /> : null}
+            {!playing || !shown ? <Image source={require('../../assets/first-run/ellis-dance.jpg')} contentFit="contain" style={StyleSheet.absoluteFill} /> : null}
         </View>
-        {reduceMotion ? null : <Pressable testID="goal-preview-pause" accessibilityRole="button"
-            accessibilityLabel={t(paused ? 'oddlings.puppet.play' : 'oddlings.puppet.pause')}
-            onPress={() => setPaused(value => !value)}
-            style={[touchTarget, styles.pause]}>
-            <Icon name={paused ? 'play' : 'pauseCircle'} tint={styles.captionText.color} />
-        </Pressable>}
+        <View style={{ gap: 6, flexShrink: 1 }}>
+        <Text maxFontSizeMultiplier={0} accessible accessibilityRole="image" accessibilityLabel={[t('paywallOffer.example'), total ? plural('library.cost', total) : '', t('paywallOffer.scene')].filter(Boolean).join('. ')} variant="caption"  style={firstRun ? undefined : { color: 'white' }}>{t('paywallOffer.example')}{total ? ' · ' + plural('library.cost', total) : ''}</Text>
+        {firstRun ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Image accessible accessibilityLabel={t('paywallOffer.photo')} source={require('../../assets/first-run/ellis.jpg')} style={{ width: 52, height: 52, borderRadius: 10 }} />
+            <Text maxFontSizeMultiplier={0} style={{ flex: 1 }}>{t('paywallOffer.ellis')}</Text>
+        </View> : null}
+        {failed ? <Text maxFontSizeMultiplier={0} accessibilityRole="alert" style={firstRun ? undefined : { color: 'white' }}>{t('preview.posterUnavailable')}</Text> : null}
+        {failures < 3 ? <OfferButton label={t(failed ? 'recovery.retry' : playing ? 'oddlings.puppet.pause' : 'oddlings.puppet.play')} onPress={() => {
+            setShown(false);
+            setFailed(false);
+            setManual(!playing);
+        }} /> : null}
+        </View>
     </View>;
 }
 
-const sheets = themedStyles(p => ({
-    stage: { height: 220, borderRadius: ds.radius.lg, overflow: 'hidden', backgroundColor: p.bgElevated1 },
-    pause: { position: 'absolute', top: ds.space.md, end: ds.space.md, alignItems: 'center', borderRadius: ds.radius.md, backgroundColor: p.scrim },
-    caption: { position: 'absolute', left: ds.space.md, bottom: ds.space.md, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.xs, borderRadius: ds.radius.pill, backgroundColor: p.scrim },
-    captionText: { color: p.onMedia, fontWeight: '700' },
-}));
+// Mounting owns the native source. Expo releases the player on unmount, including timeout and background.
+function Clip({ onFrame, onFailure }: { onFrame: () => void; onFailure: () => void }) {
+    const player = useVideoPlayer(config.apiBase + '/examples/ellis-dance-trio.mp4', p => {
+        p.muted = true;
+        p.loop = true;
+    });
+    const cancelWait = useRef<() => void>(() => {});
+    const waiting = useRef(true);
+    const alive = useRef(true);
+    useLayoutEffect(() => {
+        alive.current = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const stop = () => {
+            if (!alive.current) return;
+            alive.current = false;
+            onFailure();
+        };
+        const watch = () => {
+            timer ??= setTimeout(stop, 10_000);
+        };
+        const clear = () => { clearTimeout(timer); timer = undefined; };
+        const sub = player.addListener('statusChange', ({ status }) => {
+            if (status === 'error') stop();
+            else if (status === 'loading') watch();
+            else if (!waiting.current && status === 'readyToPlay') clear();
+        });
+        watch();
+        if (player.status === 'error') stop();
+        else player.play();
+        cancelWait.current = clear;
+        return () => {
+            alive.current = false;
+            clearTimeout(timer);
+            sub.remove();
+            player.pause();
+        };
+    }, [player, onFailure]);
+    return <VideoView player={player} nativeControls={false} contentFit="contain" style={StyleSheet.absoluteFill}
+        onFirstFrameRender={() => {
+            if (!alive.current || !waiting.current) return;
+            waiting.current = false;
+            cancelWait.current();
+            onFrame();
+        }} />;
+}

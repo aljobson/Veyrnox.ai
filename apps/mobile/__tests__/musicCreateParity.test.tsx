@@ -45,6 +45,10 @@ const type = (label: string, value: string) => act(async () => { root.container.
 const prompt = () => String(root.container.queryAll(n => n.props.accessibilityLabel === t('music.create.prompt') && typeof n.props.onChangeText === 'function')[0].props.value);
 const shows = (value: string) => root.container.queryAll(n => n.children.includes(value)).length > 0;
 // Confirm counts only when the price has been on screen for a moment.
+const waitForPrice = () => act(async () => {
+    if ('clock' in setTimeout) jest.advanceTimersByTime(1201);
+    else await new Promise(resolve => setTimeout(resolve, 1250));
+});
 const pause = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 800)); });
 const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.song')];
 const sent = (end: string) => mockApi.request.mock.calls.filter(([path]) => String(path).endsWith(end));
@@ -98,33 +102,33 @@ test('the Lyrics chips are the website chips, in its order', async () => {
 test('Get price asks only for the price, and says so; only the next tap makes the song', async () => {
     await mount(); await type(t('music.create.prompt'), 'Quiet piano');
     expect(names('button')).not.toContain(t('app.music.suno.createSong'));
-    await press('button', t('create.oneScreen.getPrice'));
+    await waitForPrice();
     expect(sent('/generation-quotes')).toHaveLength(1); expect(sent('/generations')).toHaveLength(0);
     expect(names('button')).not.toContain(t('create.oneScreen.getPrice'));
-    await pause(); await press('button', t('music.create.confirm', { credits: quote.total_credits }));
+    await pause(); await press('button', t('paywallOffer.createPrice', { credits: quote.total_credits }));
     expect(sent('/generations')).toHaveLength(1);
 });
 test('a quick double tap on Get price gives one price and no order; a later tap orders once', async () => {
     await mount(); await type(t('music.create.prompt'), 'Quiet piano');
-    const confirm = t('music.create.confirm', { credits: quote.total_credits });
-    await press('button', t('create.oneScreen.getPrice')); await press('button', confirm); await press('button', confirm);
+    const confirm = t('paywallOffer.createPrice', { credits: quote.total_credits });
+    await waitForPrice(); await press('button', confirm); await press('button', confirm);
     expect(sent('/generation-quotes')).toHaveLength(1); expect(sent('/generations')).toHaveLength(0);
     expect(names('button')).toContain(confirm);
     await pause(); await press('button', confirm);
     expect(sent('/generation-quotes')).toHaveLength(1); expect(sent('/generations')).toHaveLength(1);
 });
 test('every new price waits again: the pause of an older one does not count', async () => {
-    await mount(); await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('create.oneScreen.getPrice')); await pause();
+    await mount(); await type(t('music.create.prompt'), 'Quiet piano'); await waitForPrice(); await pause();
     mockApi.request.mockImplementation(async (path: string, init?: RequestInit) => { const value = await answer(path, init); return path.endsWith('/generation-quotes') ? { ...(value as object), quote_id: 'second-quote' } : value; });
-    await type(t('music.create.prompt'), 'Loud piano'); await press('button', t('create.oneScreen.getPrice'));
-    await press('button', t('music.create.confirm', { credits: quote.total_credits }));
+    await type(t('music.create.prompt'), 'Loud piano'); await waitForPrice();
+    await press('button', t('paywallOffer.createPrice', { credits: quote.total_credits }));
     expect(sent('/generation-quotes')).toHaveLength(2); expect(sent('/generations')).toHaveLength(0);
 });
 test('a change after the price asks for a new price before anything is made', async () => {
-    await mount(); await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('create.oneScreen.getPrice'));
+    await mount(); await type(t('music.create.prompt'), 'Quiet piano'); await waitForPrice();
     await type(t('music.create.prompt'), 'Loud piano');
-    expect(names('button')).not.toContain(t('music.create.confirm', { credits: quote.total_credits }));
-    await press('button', t('create.oneScreen.getPrice'));
+    expect(names('button')).not.toContain(t('paywallOffer.createPrice', { credits: quote.total_credits }));
+    await waitForPrice();
     expect(sent('/generation-quotes')).toHaveLength(2); expect(sent('/generations')).toHaveLength(0);
 });
 test('Attach your audio is on the Describe side, under the website name', async () => {
@@ -135,8 +139,8 @@ test('Your songs has the website’s plain name, starts closed when there are no
     await mount();
     const row = () => all('button').find(n => n.props.accessibilityLabel === 'Your songs')!;
     expect(row().props.accessibilityState.expanded).toBe(false);
-    await type(t('music.create.prompt'), 'Quiet piano'); await press('button', t('create.oneScreen.getPrice'));
-    await pause(); await press('button', t('music.create.confirm', { credits: quote.total_credits }));
+    await type(t('music.create.prompt'), 'Quiet piano'); await waitForPrice();
+    await pause(); await press('button', t('paywallOffer.createPrice', { credits: quote.total_credits }));
     expect(row().props.accessibilityState.expanded).toBe(true);
     expect(getMusicCreateSession(mockApi as unknown as ApiClient).tracker.activeCount()).toBe(1);
 });

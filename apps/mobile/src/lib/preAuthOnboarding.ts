@@ -19,6 +19,7 @@ export interface PreAuthAnswers {
 }
 
 export interface PreAuthOnboarding extends PreAuthAnswers {
+    readonly reopened?: boolean;
     readonly completed: boolean;
     readonly pending: boolean;
     readonly resume: 'sign-in' | 'preview';
@@ -44,6 +45,7 @@ export function parsePreAuthOnboarding(raw: string | null | undefined): PreAuthO
             role,
             goal,
             destination,
+            ...(value.reopened === true && !value.completed ? { reopened: true } : {}),
             completed: value.completed === true,
             pending: value.pending === true,
             resume: value.resume === 'preview' ? 'preview' : 'sign-in',
@@ -72,6 +74,7 @@ export async function reopenPreAuthOnboarding(): Promise<boolean> {
         if (current.owner) return await write({ ...EMPTY, resume: current.resume });
         return await write({
             ...current,
+            reopened: true,
             completed: false,
             pending: false,
             owner: null,
@@ -104,7 +107,7 @@ export async function skipPreAuthOnboarding(): Promise<void> {
 // chosen, but claim them for a future account only when the full result exists.
 export async function browsePreAuthOnboarding(): Promise<void> {
     const current = await readPreAuthOnboarding();
-    const hasResult = !!current.role && !!current.goal && !!current.destination;
+    const hasResult = !!current.goal;
     await write({ ...current, completed: true, pending: hasResult, resume: 'preview' });
 }
 
@@ -125,7 +128,7 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
     if (!current.owner && !await write(claimed)) return false;
     if (!task.current()) return false;
     const retire = async () => (await write({ ...claimed, pending: false, resume: 'sign-in' })) && task.current();
-    if (current.goal && !current.role && !current.destination) {
+    if (current.goal && (!current.role || !current.destination)) {
         const known = await loadFirstOnboarding(api, task);
         if (!task.current()) return false;
         // An account that already answered keeps its answer; this phone's choice only decides where it opens. An unsent
@@ -133,7 +136,7 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
         // keychain holds it.
         const ownAttempt = known?.pending === true && known.version === 0 && known.goal === current.goal;
         if (!known || needsOneQuestion(known) || ownAttempt) {
-            const account = ownAttempt && known ? known : goalOnlyOnboarding(current.goal, known ?? {});
+            const account = ownAttempt && known ? known : goalOnlyOnboarding(current.goal, { role: known?.role ?? current.role, destination: known?.destination ?? current.destination });
             await writeFirstGoal(current.goal);
             if (!task.current()) return false;
             if (!await writeFirstOnboardingOver(task.user, account, task, known) || !task.current()) return false;

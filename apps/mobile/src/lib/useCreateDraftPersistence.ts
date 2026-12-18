@@ -6,7 +6,7 @@ import { captureHandoffOwner } from './accountHandoffStore';
 import { startDraftRecovery } from './createDraftRecoveryFence';
 import { captureSignupDecision } from './signupDraft';
 import { draftIsOnPhone, saveDraft } from './createDraftStore';
-import { claimDraftTurn, draftTurn, trackDraftSave } from './createDraftTurn';
+import { claimDraftTurn, draftTurn, draftSavesSettled, trackDraftSave } from './createDraftTurn';
 import type { DraftForm } from './draftWords';
 import { SAVED_DRAFT_VERSION, draftIsEmpty, type CreateDraft } from './createOptions';
 import type { Cinema } from './cinemaCamera';
@@ -69,8 +69,15 @@ export function useCreateDraftPersistence({ model, prompt, duration, opts, camer
     useEffect(() => () => void flushDraft(), [flushDraft]);
     // Leaving the screen saves at once, so the next form reads these words.
     useEffect(() => { if (!front) void flushDraft(); }, [front, flushDraft]);
+    async function keepBeforeOffer() {
+        if (!now) return false;
+        const owner = getCacheUser();
+        await flushDraft();
+        await draftSavesSettled();
+        return draftIsEmpty(now) || (owner === getCacheUser() && await draftIsOnPhone(now, owner));
+    }
     const resaveDraft = useCallback(() => setReadyVersion(value => value + 1), []);
     const forgetSaved = useCallback(() => setSavedKey(null), []);
     const saved = savedKey !== null && now !== null && savedKey === JSON.stringify(now);
-    return { saved, forgetSaved, turn, resaveDraft, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft };
+    return { saved, forgetSaved, turn, resaveDraft, unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, keepBeforeOffer, flushDraft };
 }

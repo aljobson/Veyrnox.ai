@@ -254,7 +254,9 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             if (disposed || tracker.snapshot().state === 'off') return;
             if (result.state === 'off' || (result.state === 'on' && !result.data.available)) { off(); return; }
             if (result.state === 'error') { update({ status: 'error', error: result.code }); return; }
-            const model = result.data.models.find(m => m.available && m.generation_modes.includes('simple'));
+            // A plan-only catalog still needs an editable form. quoteBlockers keeps it out of review.
+            const model = result.data.models.find(m => m.available && m.generation_modes.includes('simple'))
+                ?? result.data.models.find(m => m.requires_paid_plan && m.generation_modes.includes('simple'));
             update({ status: 'on', entitlements: result.data, input: model
                 // Suno sings by default, as on the web; models without a voice stay instrumental through normalizeInput.
                 ? normalizeInput({ ...empty, ...(model.provider_contract === 'crun-suno-v1' ? { variety: 25, styleInfluence: 50, instrumental: false } : {}),

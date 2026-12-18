@@ -1,3 +1,6 @@
+import { offerDismissed, offerNavigated } from '../src/lib/offerDismissal';
+import * as hardPaywall from '../src/lib/hardPaywall';
+import { listenForOffer } from '../src/lib/paywallPrompt';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -10,6 +13,11 @@ import { uploadSource } from '../src/lib/uploads';
 import { publishBalance } from '../src/lib/balanceEvents';
 import { fetchFreeAllowance } from '../src/lib/freeAllowance';
 import { getCacheUser } from '../src/lib/appCache';
+let mockModal: any;
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+    const { View } = jest.requireActual('react-native');
+    return { __esModule: true, default: (props: any) => { mockModal = props; return props.visible ? <View>{props.children}</View> : null; } };
+});
 const mockRouter = { push: jest.fn() }, mockApi = { getBalance: jest.fn() }, mockCreate = jest.fn(), mockClose = jest.fn();
 const mockGetJob = jest.fn(), mockGetAsset = jest.fn();
 let mockBalance = 100, mockOwner = 'owner', mockUUID = 0;
@@ -72,7 +80,8 @@ test.each(['insufficient_balance', 'insufficient_credits'])('Make refusal %s off
     expect(control(t('lowBalance.buy'))).toBeUndefined();
     mockCreate.mockRejectedValueOnce(new ApiError(402, code)); await press(paid());
     expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.credits')))).toHaveLength(1);
-    await press(t('lowBalance.buy')); expect(mockClose).toHaveBeenCalledTimes(1); expect(mockRouter.push).toHaveBeenCalledWith('/credits');
+    const offer = jest.fn(), stop = listenForOffer('credits', offer);
+    await press(t('lowBalance.buy')); await handOff(offer); expect(offer).toHaveBeenCalledWith('image'); expect(mockClose).not.toHaveBeenCalled(); stop();
     mockCreate.mockRejectedValueOnce(new ApiError(429, 'rate_limited')); await press(paid());
     expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.rate')))).toHaveLength(1);
     expect(control(t('lowBalance.buy'))).toBeUndefined();
@@ -85,10 +94,11 @@ test('Create controls submit three distinct keys and the catalog unit price', as
     for (const [r] of mockCreate.mock.calls) expect(r).toMatchObject({ confirmedCredits: 2, maxCharge: 2, extraInputs: { aspect_ratio: '16:9' } });
     expect(mockRouter.push).not.toHaveBeenCalled();
 });
-test('low balance disables a new purchase and offers credits', async () => {
-    mockBalance = 1; await render(); expect(disabled(paid())).toBe(true);
+test('low balance keeps Create pressable and offers credits without sending', async () => {
+    mockBalance = 1; await render(); expect(disabled(paid())).toBe(false);
     expect(hasText(plural('create.short', 1, { have: '1', need: '2' }))).toBe(true);
-    await press(t('lowBalance.buy')); expect(mockRouter.push).toHaveBeenCalledWith('/credits');
+    const offer = jest.fn(), stop = listenForOffer('credits', offer);
+    await press(paid()); await handOff(offer); expect(offer).toHaveBeenCalledWith('image'); expect(mockCreate).not.toHaveBeenCalled(); stop();
 });
 test('free allowance is invalidated at submit until the owned refresh returns', async () => {
     jest.mocked(fetchFreeAllowance).mockResolvedValueOnce({ image: 1 }); await reopen();
@@ -213,7 +223,7 @@ test('closing a pending partial run retains retry pricing and keys on reopening'
     await press('3'); await press(paid(6)); await press(t('chat.make.close')); await reopen();
     mockBalance = 0;
     await act(async () => second.reject(new ApiError(0, 'network')));
-    await press('3'); expect(disabled(paid(6))).toBe(true);
+    await press('3'); expect(disabled(paid(6))).toBe(false);
     // Changing count explicitly starts a new form; the original batch is not a retry.
     mockBalance = 10; await render(); await press(paid(6));
     expect(mockUUID).toBe(6);
@@ -340,4 +350,41 @@ test('a refused price that names no figure re-reads the catalog and shows its pr
     expect(control(t('app.create.confirmPrice', { credits: '5' }))).toBeDefined();
     await press(t('app.create.confirmPrice', { credits: '5' }));
     expect(mockCreate.mock.calls.at(-1)![0].confirmedCredits).toBe(5);
+});
+
+async function handOff(offer: jest.Mock) {
+    if (RN.Platform.OS !== 'ios') return;
+    expect(mockModal.visible).toBe(false);
+    expect(offer).not.toHaveBeenCalled();
+    await act(async () => mockModal.onDismiss());
+    expect(offer).toHaveBeenCalledTimes(1);
+    await act(async () => offerDismissed());
+    expect(mockModal.visible).toBe(true);
+}
+
+test('zero balance presents the plan after the chat modal leaves and restores the edited idea', async () => {
+    const flag = jest.spyOn(hardPaywall, 'hardPaywallEnabled').mockReturnValue(true);
+    const offer = jest.fn(), stop = listenForOffer('plan', offer);
+    try {
+        mockBalance = 0;
+        await render();
+        await act(async () => promptField().props.onChangeText('A cabin in a pine forest'));
+        await press(paid());
+        await handOff(offer);
+        expect(offer).toHaveBeenCalledWith('image');
+        expect(promptField().props.value).toBe('A cabin in a pine forest');
+        expect(mockCreate).not.toHaveBeenCalled();
+    } finally { stop(); flag.mockRestore(); }
+});
+
+test('leaving the offer for another route closes the suspended form without sending or resuming later', async () => {
+    mockBalance = 0;
+    await render();
+    await press(paid());
+    await act(async () => mockModal.onDismiss());
+    await act(async () => offerNavigated());
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    await act(async () => offerDismissed());
+    expect(mockModal.visible).toBe(false);
+    expect(mockCreate).not.toHaveBeenCalled();
 });

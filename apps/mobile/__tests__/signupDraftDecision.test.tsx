@@ -1,3 +1,4 @@
+import { keepSongIdea, readSongIdea } from '../src/lib/music/songIdea';
 import { act } from 'react';
 import { Alert, AppState } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -447,4 +448,42 @@ test.each(['settings', 'preset'])('typing during initialization still applies %s
     expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBeGreaterThan(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(601); });
     expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.aspect).toBe(handoff === 'settings' ? '9:16' : '16:9');
+});
+
+test('the song reaches only its owning account without a create request', async () => {
+    await writeSignupDraft({ kind: 'song', modelId: 'ace-step-1.5', prompt: 'Quiet piano' });
+    await mountGate();
+    expect(mockPush).toHaveBeenCalledWith('/music/create');
+    expect(await readSongIdea('A')).toEqual({ prompt: 'Quiet piano', modelId: 'ace-step-1.5' });
+    expect(mockRun).not.toHaveBeenCalled();
+    expect(mockRequest.mock.calls.some(([path]) => path.endsWith('/generations'))).toBe(false);
+    await bindCacheUser('B');
+    expect(await readSongIdea('B')).toBeNull();
+    expect(await readSongIdea('A')).toBeNull();
+});
+
+test.each([0, 1])('a previous song is never overwritten before the decision %i', async choice => {
+    await keepSongIdea('A', 'Saved song', 'ace-step-1.5');
+    await writeSignupDraft({ kind: 'song', modelId: 'ace-step-1.5', prompt: 'New song' });
+    await mountGate();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect((await readSongIdea('A'))?.prompt).toBe('Saved song');
+    await choose(choice);
+    expect((await readSongIdea('A'))?.prompt).toBe(choice ? 'New song' : 'Saved song');
+    expect(mockRun).not.toHaveBeenCalled();
+});
+
+test.each(['rejection', 'malformed'])('song read %s keeps existing idea and reports the failure', async failure => {
+    await keepSongIdea('A', 'Saved song', 'ace-step-1.5');
+    await writeSignupDraft({ kind: 'song', modelId: 'ace-step-1.5', prompt: 'New song' });
+    const docs = cacheModule.userDocStorage;
+    const get = docs.get.bind(docs);
+    const spy = jest.spyOn(docs, 'get').mockImplementation(key => key === 'song-idea-A'
+        ? failure === 'rejection' ? Promise.reject(new Error('disk')) : Promise.resolve('{')
+        : get(key));
+    await mountGate();
+    spy.mockRestore();
+    expect((await readSongIdea('A'))?.prompt).toBe('Saved song');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalledWith('/music/create');
 });

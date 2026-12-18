@@ -128,6 +128,16 @@ function write(account: string, next: VideoDraft): Promise<unknown> {
         await persist(slot(account), JSON.stringify({ owner: account, draft: next }), current);
     });
 }
+export async function videoDraftOnPhone(account: string, draft: VideoDraft): Promise<boolean> {
+    const current = session(account);
+    if (!current()) return false;
+    saveVideoDraft(account, draft);
+    await tail;
+    if (!current()) return false;
+    const saved = parse(await userDocStorage.get(slot(account)).catch(() => null), account);
+    return current() && !!saved && currentForm(saved) === currentForm(draft);
+}
+
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const old = readVideoDraft(account);
     // A press from an earlier build keeps its own key until the form is pressed again. Its style is read from the form before this save replaces it.

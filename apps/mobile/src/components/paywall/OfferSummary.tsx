@@ -8,19 +8,23 @@ import { OfferButton } from './OfferButton';
 import { OFFER } from './offerPalette';
 
 interface OfferSummaryProps {
+    children?: React.ReactNode;
     chosen: PaidPlan | null;
     terms: string | null;
     notice: string | null;
     status: string | null;
     canBuy: boolean;
     showCta: boolean;
-    canRestore: boolean;
     bottomInset: number;
     onBuy: () => void;
+    /** Rendered in the page's scroll view for short screens or large text. */
+    inline?: boolean;
+}
+
+interface OfferLinksProps {
+    canRestore: boolean;
     onRestore: () => void;
     onLink: (route: (typeof LEGAL_LINKS)[number]['route']) => void;
-    /** Rendered in the page's own scroll (short landscape screens, very large text) instead of pinned to the bottom. */
-    inline?: boolean;
 }
 
 /** The English renewal terms, isolated in Arabic so their price and words keep their order inside the right-to-left line. */
@@ -36,34 +40,44 @@ export function offerSummaryInline({ height, fontScale }: { height: number; font
 // The sticky footer: what renews and when, the one charging action, and Restore with the legal links. Pinned, its
 // details scroll inside a capped height while the CTA and links stay visible; inline, everything scrolls with the page
 // so nothing is ever out of reach.
-export function OfferSummary({ chosen, terms, notice, status, canBuy, showCta, canRestore, bottomInset, onBuy, onRestore, onLink, inline = false }: OfferSummaryProps) {
+export function OfferSummary({ children, chosen, terms, notice, status, canBuy, showCta, bottomInset, onBuy, inline = false }: OfferSummaryProps) {
     const label = chosen
         ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
     const Details = inline ? View : ScrollView;
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
-    return <View testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
+    return <View nativeID="offer-footer" testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
             {chosen ? <>
-                <Text variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
-                {terms ? <Text variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
+                <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
+                {terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
             </> : null}
-            {notice ? <Text variant="footnote" style={styles.fg}>{notice}</Text> : null}
-            {status ? <Text variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
+            {notice ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{notice}</Text> : null}
+            {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
         </Details>
-        {showCta ? <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} /> : null}
-        <View style={styles.links}>
-            <OfferButton variant="link" label={t('credits.restore')} disabled={!canRestore} onPress={onRestore} />
-            {LEGAL_LINKS.slice(0, 2).map(item => <OfferButton key={item.route} variant="link" accessibilityRole="link" label={t(item.labelKey)} onPress={() => onLink(item.route)} />)}
-        </View>
+        {showCta ? <>
+            <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={t('paywallOffer.secure')}>{'🔒 '}{t('paywallOffer.secure')}</Text>
+            <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} />
+            <Text maxFontSizeMultiplier={0} variant="caption" style={styles.trust}>{t('paywallOffer.renewal')}</Text>
+        </> : null}
+        {children}
+
     </View>;
 }
 
+export function OfferLinks({ canRestore, onRestore, onLink }: OfferLinksProps) {
+    return (<View style={styles.links}>
+            <OfferButton variant="link" label={t('credits.restore')} disabled={!canRestore} onPress={onRestore} />
+            {LEGAL_LINKS.slice(0, 2).map(item => <OfferButton key={item.route} variant="link" accessibilityRole="link" label={t(item.route === '/legal/terms' ? 'paywallOffer.terms' : 'chrome.privacyPolicy')} onPress={() => onLink(item.route)} />)}
+        </View>);
+}
+
 const styles = StyleSheet.create({
-    footer: { gap: 8, paddingHorizontal: OFFER.inset, paddingTop: OFFER.gap, backgroundColor: OFFER.canvas, borderTopWidth: 1, borderTopColor: OFFER.outline, maxHeight: '55%' },
+    footer: { gap: 6, paddingHorizontal: OFFER.inset, paddingTop: 8, backgroundColor: OFFER.canvas, borderTopWidth: 1, borderTopColor: OFFER.outline, maxHeight: '55%' },
     inline: { gap: 8, paddingTop: OFFER.gap, borderTopWidth: 1, borderTopColor: OFFER.outline },
     scroll: { flexGrow: 0, flexShrink: 1 },
     body: { gap: 4 },
+    trust: { textAlign: 'center', color: OFFER.secondary },
     links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
     fg: { color: OFFER.fg },
     secondary: { color: OFFER.secondary },

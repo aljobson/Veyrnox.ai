@@ -1,3 +1,5 @@
+import { setHardPaywallLocked } from '../src/lib/hardPaywall';
+import * as chatPhotos from '../src/lib/chatPhotos';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -26,7 +28,7 @@ jest.mock('../src/lib/chat', () => ({ ...jest.requireActual('../src/lib/chat'), 
 jest.mock('../src/lib/chatLibrary', () => ({ ...jest.requireActual('../src/lib/chatLibrary'), fetchPersonas: async () => ({ personas: [] }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [] }));
 jest.mock('../src/components/chat/MakePanel', () => ({ MakePanel: () => null }));
-jest.mock('../src/components/chat/LibraryImagePicker', () => ({ LibraryImagePicker: (props: any) => { if (props.visible) mockLibrary(); return null; } }));
+jest.mock('../src/components/chat/LibraryImagePicker', () => ({ LibraryImagePicker: (props: any) => { if (props.visible) mockLibrary(props.onPick); return null; } }));
 jest.mock('../src/components/chat/ChatSettings', () => ({ ChatSettings: () => null }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable, RN.ScrollView, RN.FlatList, RN.ActivityIndicator];
 
@@ -121,4 +123,30 @@ test('a cancelled Photos or Files picker shows no failure', async () => {
 test('Library still opens on the press: it is part of the app, not a phone picker', async () => {
     await open(); await press(t('chat.attach.libraryLabel'));
     expect(mockLibrary).toHaveBeenCalled();
+});
+
+test('tools reserve the measured composer and never slide over the typed prompt', async () => {
+    await open();
+    expect(mockModal.animationType).toBe('fade');
+    const panel = root.container.queryAll(n => n.props.testID === 'chat-tools')[0];
+    expect(RN.StyleSheet.flatten(panel.props.style).maxHeight).toBeLessThan(RN.Dimensions.get('window').height);
+});
+
+test('a locked attachment stays in the composer without uploading or clearing the draft', async () => {
+    const upload = jest.spyOn(chatPhotos, 'uploadChatImages').mockResolvedValue([]);
+    try {
+        await open(); await press(t('chat.attach.libraryLabel'));
+        await act(async () => mockLibrary.mock.calls[0][0]({ id: 'local', uri: 'file://sample.jpg' }));
+        const field = () => root.container.queryAll(n => n.props.accessibilityLabel === t('chat.composer.message'))[0].props;
+        await act(async () => field().onChangeText('My draft'));
+        const send = root.container.queryAll(n => /^Send, /.test(n.props.accessibilityLabel) && n.props.onClick)[0];
+        expect(send.props.accessibilityState.disabled).toBe(false);
+        setHardPaywallLocked(true);
+        await act(async () => send.props.onClick(event));
+        expect(upload).not.toHaveBeenCalled();
+        expect(field().value).toBe('My draft');
+    } finally {
+        setHardPaywallLocked(false);
+        upload.mockRestore();
+    }
 });

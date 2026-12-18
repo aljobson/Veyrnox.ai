@@ -69,6 +69,7 @@ export function ChatComposerDeck(props: Props) {
     const insets = useOptionalSafeAreaInsets();
     const typing = useKeyboardOpen();
     const { height } = useWindowDimensions();
+    const [deckHeight, setDeckHeight] = useState(0);
     const [sheet, setSheet] = useState(false);
     const thinking = thinkingExtra(props.model);
     const web = webExtra(props.model);
@@ -90,7 +91,7 @@ export function ChatComposerDeck(props: Props) {
         if (picker) props[picker]?.();
     };
     return (
-        <View>
+        <View onLayout={e => setDeckHeight(e.nativeEvent.layout.height)}>
             <View style={styles.deck} accessibilityLabel={t('chat.composer.label')}>
                 {typing ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.setupRow} accessibilityLabel={t('chat.composer.setup')}>
                     <Chip icon="cpu" trailingIcon="caretDown" label={props.model.name}
@@ -143,9 +144,8 @@ export function ChatComposerDeck(props: Props) {
                 <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text>{' '}
                 {t(props.agentMode === 'confirm' ? 'agentStudios.confirmPolicy' : 'agentStudios.autoPolicy')}
             </Text>}
-            <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)} onDismiss={openWaiting}>
-                <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel={t('chat.make.close')} onPress={() => setSheet(false)} />
-                <View style={[styles.sheet, { paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 }]} onAccessibilityEscape={() => setSheet(false)}>
+            <Modal visible={sheet && !typing} transparent animationType="fade" onRequestClose={() => setSheet(false)} onDismiss={openWaiting}>
+                <ScrollView testID="chat-tools" keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: Math.max(0, height - deckHeight - insets.bottom - 24) }} contentContainerStyle={[styles.sheet, { paddingTop: insets.top + 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: 16 }]} onAccessibilityEscape={() => setSheet(false)}>
                     <Text variant="title3" accessibilityRole="header">{t('chat.make.title')}</Text>
                     <View style={styles.types} accessibilityRole="tablist">
                         {TYPES.map((item) => (
@@ -158,7 +158,8 @@ export function ChatComposerDeck(props: Props) {
                             onLibrary={pick(props.onLibrary)} onPhotos={pickFromPhone('onPhotos')} onFiles={props.onFiles ? pickFromPhone('onFiles') : undefined} onVideo={props.onVideo ? pickFromPhone('onVideo') : undefined} onRemove={props.onRemoveImage} />
                     ) : null}
                     <Button variant="tertiary" size="md" label={t('chat.make.close')} onPress={() => setSheet(false)} />
-                </View>
+                </ScrollView>
+                <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={t('chat.make.close')} onPress={() => setSheet(false)} />
             </Modal>
         </View>
     );
@@ -180,8 +181,7 @@ const sheets = themedStyles((p) => ({
     disabled: { opacity: 0.4 },
     sendGroup: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs },
     sendPrice: { color: p.warning, fontVariant: ['tabular-nums'] },
-    backdrop: { flex: 1, backgroundColor: p.scrim },
-    sheet: { backgroundColor: p.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: 16, gap: 12 },
+    sheet: { backgroundColor: p.bg, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg, padding: 16, gap: 12 },
     types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     action: { minHeight: 44, maxWidth: 150 },
     sendAction: { width: 44, minWidth: 44, minHeight: 44 },

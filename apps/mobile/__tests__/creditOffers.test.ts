@@ -1,4 +1,4 @@
-import { bestPackId, packRates, packSavingPercent, subscriptionSavingPercent, typicalCosts, yearlySaving } from '../src/lib/creditOffers';
+import { annualDifference, creationExamples, bestPackId, packRates, packSavingPercent, subscriptionSavingPercent, typicalCosts, yearlySaving } from '../src/lib/creditOffers';
 import { toDisplayPackages } from '../src/lib/billing';
 import type { CatalogModel } from '../src/lib/media';
 const packs = toDisplayPackages([100, 300, 1000].map((credits, i) => ({ identifier: String(credits), product: { identifier: `ai.veyrnox.credits.${credits}`, title: 'Pack', priceString: 'store price', price: [10, 25, 70][i], currencyCode: 'GBP' } })),
@@ -21,6 +21,10 @@ test('annual allowance uses twelve monthly grants, and annual saving compares tw
     expect(yearlySaving(year, [month, year])).toBe(16);
     expect(yearlySaving(year, [{ ...month, currencyCode: 'EUR' }])).toBeNull();
     expect(yearlySaving(year, [])).toBeNull();
+    expect(annualDifference(year, [month], 'en-GB')).toBe('£20.00');
+    expect(annualDifference(year, [{ ...month, currencyCode: 'EUR' }])).toBeNull();
+    expect(annualDifference({ ...year, price: 120 }, [month])).toBeNull();
+    expect(annualDifference(year, [])).toBeNull();
 });
 test('typical costs use the web upper median of positive open non-plan video and image models', () => {
     const model = (modality: string, credits: number, extra = {}): CatalogModel => ({ id: '', name: '', modality, credits, gated: false, durations: [5], capabilities: null, ...extra });
@@ -28,4 +32,13 @@ test('typical costs use the web upper median of positive open non-plan video and
         model('video', 999, { gated: true }), model('image', 800, { capabilities: { inputs: { plan_id: {} } } }), model('audio', 40), model('image', 0), model('video', -3)]))
         .toEqual({ video: 30, image: 7 });
     expect(typicalCosts([])).toEqual({ video: null, image: null });
+});
+
+test('examples use only open text models and require all three prices', () => {
+    const model = (modality: string, credits: number, inputs = {}): CatalogModel =>
+        ({ id: modality, name: modality, modality, credits, gated: false, durations: [], capabilities: { inputs } });
+    const models = [model('text-to-image', 10), model('text-to-image', 4), model('text-to-video', 12),
+        model('text-to-video', 1, { clips: {} }), model('text-to-audio', 1), model('image-to-image', 1)];
+    expect(creationExamples(models)).toBeNull();
+    expect(creationExamples([...models, model('text-to-audio', 3, { lyrics: {} })])).toEqual({ image: 4, video: 12, song: 3 });
 });

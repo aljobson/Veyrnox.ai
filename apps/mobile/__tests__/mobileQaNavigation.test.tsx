@@ -73,7 +73,7 @@ const renderOnboardingAfterBack = async () => {
     mockRouter.replace.mockClear();
     await act(async () => root.render(<Onboarding />));
     expect(mockRouter.replace).not.toHaveBeenCalled();
-    expect(root.container.queryAll(n => n.props.testID === 'follow-up' && n.props.question === 'destination')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.testID === 'first-question' && !n.props.loading)).toHaveLength(1);
 };
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); });
 
-test('Preview reopens the record before navigation and the real onboarding route stays on Q3', async () => {
+test('Preview reopens the record before navigation and the real onboarding route stays on the goal picker', async () => {
     mockRouter.replace.mockImplementationOnce(() => expect(JSON.parse(mockDisk.get(PRE_AUTH_ONBOARDING_SLOT)!)).toMatchObject({ completed: false }));
     await act(async () => root.render(<Preview />));
     await pressBack();

@@ -1,3 +1,4 @@
+import { guardPaidAction } from '../../../lib/hardPaywall';
 import { rawText } from '../../../lib/i18n/translate';
 import { nextOddlingInstructions, parseOddlingInstructions, watchOddlingAction } from '../../../lib/oddlingsChat';
 import { useChatLocal } from '../../../lib/useChatLocal';
@@ -10,7 +11,8 @@ import { useChatAutoScroll } from '../../../lib/useChatAutoScroll';
 import * as Crypto from 'expo-crypto';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, AppState, FlatList, Platform, View } from 'react-native';
+import { showThreadMenu } from '../../../lib/chatThreadMenu';
+import { ActivityIndicator, AppState, FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useChatThreadLoad } from '../../../lib/useChatThreadLoad';
@@ -170,6 +172,7 @@ export default function Conversation() {
             const text = (again ?? draft).trim();
             if (!text || busy.current || !messages || !model) return;
             if (imagesBlocked(images.length, imagesExtra(model))) return; // ATT-04: never drop chosen images and send the text alone
+            const messagePath = '/api/v1/chat/threads/' + encodeURIComponent(id) + '/messages';
             const sendCapture = captureChat(id);
             busy.current = true; setRound(r => r + 1);
             const chosen = cleanOptions(model, { ...options, agent_mode: agentMode });
@@ -178,10 +181,11 @@ export default function Conversation() {
             setNotice(null);
             try {
                 await ensureOnline();
+                guardPaidAction(messagePath, 'POST');
             } catch (err) {
                 busy.current = false; setRound(r => r + 1);
                 if (err instanceof OfflineError) return setError(OFFLINE_PAID_MESSAGE);
-                throw err;
+                return;
             }
             const attached = model && imagesExtra(model) !== null ? images : [];
             const pending = sendKeyFor(pendingKey.current, text, chosen, () => makeSendKey(Crypto.randomUUID()), attached.map((i) => i.id).join(','));
@@ -195,6 +199,13 @@ export default function Conversation() {
             } catch {
                 setError(t('chat.attach.uploadFailed'));
                 pendingKey.current = null;
+                setSending(false);
+                busy.current = false; setRound(r => r + 1);
+                return;
+            }
+            try {
+                guardPaidAction(messagePath, 'POST');
+            } catch {
                 setSending(false);
                 busy.current = false; setRound(r => r + 1);
                 return;
@@ -352,23 +363,7 @@ export default function Conversation() {
     function showManage() {
         const rename = () => setRenaming(title === t('chat.chatFallback') ? '' : title);
         const move = () => router.push({ pathname: '/chat/move', params: { threadId: String(id) } });
-        if (Platform.OS === 'ios') {
-            ActionSheetIOS.showActionSheetWithOptions(
-                { options: [pinned ? t('chat.unpin') : t('chat.pin'), t('chat.rename'), t('chat.workspace.folder'), t('chat.renameCancel')], cancelButtonIndex: 3 },
-                (index) => {
-                    if (index === 0) void togglePin();
-                    else if (index === 1) rename();
-                    else if (index === 2) move();
-                },
-            );
-            return;
-        }
-        Alert.alert(t('chat.workspace.manage'), undefined, [
-            { text: pinned ? t('chat.unpin') : t('chat.pin'), onPress: () => void togglePin() },
-            { text: t('chat.rename'), onPress: rename },
-            { text: t('chat.workspace.folder'), onPress: move },
-            { text: t('chat.renameCancel'), style: 'cancel' },
-        ]);
+        showThreadMenu({ pinned, togglePin, rename, move });
     }
 
     const imageExtra = model ? imagesExtra(model) : null;

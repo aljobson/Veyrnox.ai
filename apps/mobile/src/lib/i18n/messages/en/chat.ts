@@ -28,7 +28,7 @@ export default {
     'chat.workspace.title': 'What do you want to work on?',
     'chat.workspace.priceHelp': 'Every reply shows its price before you send. If a reply fails, the Credits come back.',
     'chat.workspace.skillsEyebrow': 'Studio skills',
-    'chat.workspace.skillsHelp': 'Pick a specialist to prepare the job. You press Generate in the Studio.',
+    'chat.workspace.skillsHelp': "Pick a specialist to prepare the job. Press Create in the Studio.",
     'chat.workspace.manage': 'More chat actions',
     'chat.workspace.folder': 'Move to folder',
 

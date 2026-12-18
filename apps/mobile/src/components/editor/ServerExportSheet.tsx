@@ -3,7 +3,7 @@ import { rawText } from '../../lib/i18n/translate';
 import { Text as StatusText } from '../ui/Text';
 import { Alert, Platform, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { touchTarget } from '../../lib/a11y';
-import { formatNumber, t } from '../../lib/i18n';
+import { formatNumber, plural, t } from '../../lib/i18n';
 import { studioColors as colors } from '../../theme';
 import { SERVER_EXPORT_RESOLUTIONS, useServerExport, type ServerExportProps } from './useServerExport';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
@@ -49,9 +49,8 @@ export function ServerExportSheet(props: ServerExportProps) {
                 <Text style={styles.text}>{t('editorServerExport.confirm', { credits: state.quote.credits, resolution: state.resolution })}</Text>
                 {state.files.length ? <Text style={styles.text}>{t('editorServerExport.retention', { count: state.files.length, mb: formatNumber(state.files.reduce((sum, file) => sum + file.size, 0) / 1048576, 1) })}</Text> : null}
                 <Text style={styles.text}>{t('editorServerExport.fidelity')}</Text>
-                <Button label={t('editorServerExport.start')} onPress={() => void state.confirm()} />
+                <Button label={t('editorServerExport.start') + ' · ' + plural('library.cost', state.quote.credits)} onPress={() => void state.confirm()} />
             </View> : null}
-            {state.needsCredits ? <Button label={t('editorServerExport.credits')} onPress={state.buyCredits} /> : null}
             {state.phase === 'error' || state.unavailable ? <Button label={t('editorServerExport.checkAgain')} onPress={() => void state.retry()} /> : null}
             {state.phase === 'uploading' || state.job?.phase === 'rendering' ? <Button label={t('editorServerExport.cancel')} onPress={cancel} /> : null}
             {state.phase === 'failed' ? <Text style={styles.text}>{t(state.job?.refunded ? 'editorServerExport.refunded' : 'editorServerExport.failedNoRefund')}</Text> : null}

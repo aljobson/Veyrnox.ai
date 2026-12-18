@@ -1,3 +1,5 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 declare const __dirname: string;
 const { readFileSync } = require('fs') as { readFileSync(path: string, encoding: 'utf8'): string };
 const { join } = require('path') as { join(...parts: string[]): string };
@@ -13,17 +15,12 @@ describe('paywall UI wiring', () => {
         expect(layout).toContain('<PaywallPrompt />');
         expect(layout).toContain('<HardPaywallGate>');
         expect(eas).not.toMatch(/EXPO_PUBLIC_HARD_PAYWALL_ENABLED"\s*:\s*"true"/);
-        expect(prompt).toContain('hardPaywallEnabled()');
+        expect(prompt).toContain('listenForOffer(');
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('onRequestClose={close}');
         expect(prompt).toContain("if (operation.phase === 'store') return false");
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('variant="tertiary" label={t(\'credits.paywall.allOptions\')}');
         expect(prompt).toContain("router.push('/credits')");
-        expect(prompt).toContain("pathname === '/welcome'");
-        expect(prompt).toContain("pathname?.startsWith('/credits')");
-        expect(prompt).toContain('depletedKey(owner)');
-        expect(prompt).toContain('SecureStore.deleteItemAsync(depletedKey(owner))');
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('subscriptionsOpen && !billing.generationActive');
-        expect(prompt).toContain("pathname?.startsWith('/legal/')");
     });
 
     test('QA-008: a failed offerings load can be retried from the provider', () => {

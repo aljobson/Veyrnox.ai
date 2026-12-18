@@ -143,17 +143,18 @@ export async function fetchCatalog(): Promise<CatalogModel[]> {
 
 // Screens that mount together (a tab and the sheet over it) each ask for the catalog. Calls that overlap share one
 // request; nothing is kept once it settles, so the next call reads fresh data.
-let catalogInFlight: Promise<CatalogModel[]> | null = null;
+type CatalogResult = { models: CatalogModel[]; stale: boolean };
+let catalogInFlight: Promise<CatalogResult> | null = null;
 
-export function fetchAllCatalog(): Promise<CatalogModel[]> {
+export function fetchAllCatalog(options?: { freshOnly?: boolean }): Promise<CatalogModel[]> {
     if (!catalogInFlight) {
         const request = requestCatalog().finally(() => { if (catalogInFlight === request) catalogInFlight = null; });
         catalogInFlight = request;
     }
-    return catalogInFlight;
+    return catalogInFlight.then(({ models, stale }) => options?.freshOnly && stale ? [] : models);
 }
 
-async function requestCatalog(): Promise<CatalogModel[]> {
+async function requestCatalog(): Promise<CatalogResult> {
     let res: Response;
     try {
         res = await fetch(`${API_BASE}/api/catalog`);
@@ -163,8 +164,9 @@ async function requestCatalog(): Promise<CatalogModel[]> {
         throw new ApiError(0, 'network');
     }
     if (!res.ok) throw new ApiError(res.status, 'catalog_unavailable');
-    const body = (await res.json()) as { models?: CatalogModel[] };
-    return (body.models ?? []).filter(model => kindOf(model.modality) !== null).map(model => ({ ...model, id: internalModelId(model.id) }));
+    const body = (await res.json()) as { models?: CatalogModel[]; stale?: boolean };
+    const models = (body.models ?? []).filter(model => kindOf(model.modality) !== null).map(model => ({ ...model, id: internalModelId(model.id) }));
+    return { models, stale: body.stale === true };
 }
 
 export interface GenerationRequest {
@@ -229,7 +231,7 @@ export const mediaApi = (api: ApiClient) => ({
             noteLibraryChanged();
             noteJobStarted(result.job_id, Date.now(), r.modelId);
             void noteGenerationSubmitted(result.job_id, r.modelId, r.analyticsKind);
-            void markNotificationPrimerPending(r.analyticsKind);
+
             void generationEta().start(result.job_id, r.modelId);
             return result;
         });
@@ -283,6 +285,7 @@ export async function waitForJob(
         last = job.state;
         onState(last);
         if (last === 'succeeded' || last === 'failed') {
+            if (last === 'succeeded') void markNotificationPrimerPending(job.output_kind);
             void noteGenerationFinished(id, job.error_code === 'user_cancelled' ? 'cancelled' : last);
             void generationEta().end(id, last);
             return last;

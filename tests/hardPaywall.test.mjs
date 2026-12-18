@@ -115,9 +115,9 @@ test('the gate reads the balance on mount (page load or page change), and keeps 
   assert.match(gate, /key=\{id\}/);
 });
 
-test('the web gate keeps pages open and the phone guard blocks only locked or unknown', () => {
+test('the web gate carries a spend across the remount and the phone guard blocks pending access until open', () => {
   const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
   assert.match(gate, /<PaidAction.Provider value=\{guard\}>\s*\{children\}/);
   const phone = readFileSync(new URL('../apps/mobile/src/components/HardPaywallGate.tsx', import.meta.url), 'utf8');
-  assert.match(phone, /setHardPaywallLocked\(state === 'locked' \|\| state === 'unknown'\)/);
+  assert.match(phone, /setHardPaywallLocked\(state !== 'open'\)/);
 });

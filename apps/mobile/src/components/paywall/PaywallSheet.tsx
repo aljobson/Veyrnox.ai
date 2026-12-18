@@ -26,8 +26,8 @@ import { usePaywallFeedback } from './PaywallFeedback';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
-export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
-    reason: PaywallReason; onClose: () => void; onOptions: () => void; onLegal: (index: number) => void;
+export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOptions, onLegal }: {
+    visible?: boolean; onDismiss?: () => void; reason: PaywallReason; onClose: () => void; onOptions: () => void; onLegal: (index: number) => void;
 }) {
     const s = useThemedStyles(sheets);
     const { height, fontScale } = useWindowDimensions();
@@ -64,8 +64,9 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
     const subscriptionsOpen = billing.status === 'ready' && plans.length > 0;
     const showToggle = subscriptionsOpen && !billing.generationActive;
-    const showingPlans = showToggle && (mode === 'plans' || packs.length === 0);
-    const hasProducts = billing.status === 'ready' && (packs.length > 0 || showToggle);
+    const planOnly = reason === 'plan';
+    const showingPlans = planOnly || showToggle && (mode === 'plans' || packs.length === 0);
+    const hasProducts = billing.status === 'ready' && ((!planOnly && packs.length > 0) || showToggle);
     const subscriberOnly = billing.status === 'ready' && billing.generationActive && packs.length === 0 && packCatalogStatus === 'ready';
     const storeEmpty = billing.status === 'ready' && packPackages.length === 0 && planPackages.length === 0;
     const canRetryStore = !subscriberOnly && (billing.status === 'unavailable' || packCatalogStatus === 'error' || storeEmpty);
@@ -82,6 +83,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     const selected = showingPlans ? chosenPlan : chosenPack;
     const canBuy = actions.buy && billing.canPurchase && (!showingPlans || billing.generationPurchaseReady) && !!selected && !busy;
     const copy = {
+        plan: { title: t('music.create.locked_plan'), body: t('paywallOffer.body') },
         first: { title: t('credits.paywall.firstTitle'), body: t('credits.paywall.firstBody') },
         low: { title: t('credits.paywall.lowTitle'), body: t('credits.paywall.lowBody') },
         depleted: { title: t('credits.paywall.emptyTitle'), body: t('credits.paywall.emptyBody') },
@@ -121,7 +123,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     }
     const close = () => { if (actions.close) onClose(); };
     const short = height < 500;
-    return <Modal transparent visible animationType={feedback.still ? 'none' : 'fade'} onRequestClose={close}>
+    return <Modal transparent visible={visible} onDismiss={onDismiss} animationType={feedback.still ? 'none' : 'fade'} onRequestClose={close}>
         <View style={[s.backdrop, modalSafePadding(insets)]} onAccessibilityEscape={close}>
             <View testID="purchase-paywall" style={[s.card, { maxHeight: Math.max(240, height - insets.top - insets.bottom - 32) }]} accessibilityViewIsModal>
                 <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
@@ -135,7 +137,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
                         {subscriptionPeriod ? <Text variant="footnote" tone="secondary">{subscriptionPeriod}</Text> : null}
                     </View> : null}
                     {hasProducts ? <>
-                        {showToggle ? <View style={s.toggle} accessibilityRole="tablist">
+                        {showToggle && !planOnly ? <View style={s.toggle} accessibilityRole="tablist">
                             {(['packs', 'plans'] as const).map(value => <Button key={value} variant={showingPlans === (value === 'plans') ? 'primary' : 'secondary'}
                                 accessibilityRole="tab" accessibilityState={{ selected: showingPlans === (value === 'plans'), disabled: busy }}
                                 disabled={busy} containerStyle={s.tab} label={t(value === 'packs' ? 'credits.paywall.packTab' : 'credits.paywall.planTab')}
@@ -170,7 +172,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
                         <Button label={primaryLabel} disabled={!canBuy} onPress={buy} />
                     </> : null}
                     <ScrollView style={{ maxHeight: height * 0.3 }} contentContainerStyle={s.actions}>
-                        <Button variant="tertiary" label={t('credits.paywall.allOptions')} disabled={!actions.manage} onPress={onOptions} />
+                        {!planOnly ? <Button variant="tertiary" label={t('credits.paywall.allOptions')} disabled={!actions.manage} onPress={onOptions} /> : null}
                         {storeSubscription && billing.managementURL ? <Button variant="tertiary" accessibilityRole="link" label={t('billing.paywall.manageStore')}
                             disabled={!actions.manage} onPress={() => void WebBrowser.openBrowserAsync(billing.managementURL as string)} /> : null}
                         {webSubscription ? <Button variant="tertiary" label={t('billing.paywall.manageWeb')} disabled={!actions.manage} onPress={onOptions} /> : null}
