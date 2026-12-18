@@ -1,4 +1,4 @@
-import { offerDismissed } from '../src/lib/offerDismissal';
+import { offerDismissed, offerNavigated } from '../src/lib/offerDismissal';
 import * as hardPaywall from '../src/lib/hardPaywall';
 import { listenForOffer } from '../src/lib/paywallPrompt';
 import { act } from 'react';
@@ -375,4 +375,16 @@ test('zero balance presents the plan after the chat modal leaves and restores th
         expect(promptField().props.value).toBe('A cabin in a pine forest');
         expect(mockCreate).not.toHaveBeenCalled();
     } finally { stop(); flag.mockRestore(); }
+});
+
+test('leaving the offer for another route closes the suspended form without sending or resuming later', async () => {
+    mockBalance = 0;
+    await render();
+    await press(paid());
+    await act(async () => mockModal.onDismiss());
+    await act(async () => offerNavigated());
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    await act(async () => offerDismissed());
+    expect(mockModal.visible).toBe(false);
+    expect(mockCreate).not.toHaveBeenCalled();
 });

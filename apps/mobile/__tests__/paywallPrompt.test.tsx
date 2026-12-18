@@ -1,4 +1,5 @@
 import { requestOffer } from '../src/lib/paywallPrompt';
+import * as handoff from '../src/lib/offerDismissal';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -243,4 +244,40 @@ test('new session at zero can open depleted and a previous Credits purchase outc
     const owner = getCacheUser()!;
     await act(async () => { await wipeCache(); mockBalance = 0; await bindCacheUser(owner); mockGeneration++; });
     await mount(); expect(mood('worried')).toBe(true);
+});
+
+test.each([...LEGAL_LINKS.slice(0, 2).map(link => link.route), '/credits'])('%s leaves no suspended chat on return', async path => {
+    await mount();
+    const dismiss = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    const resume = jest.fn();
+    const stop = handoff.afterOfferDismissal(resume);
+    const dismissal = jest.spyOn(handoff, 'offerDismissed');
+    try {
+        const link = LEGAL_LINKS.find(item => item.route === path);
+        if (link) await click(nodes('link').find(n => n.props.accessibilityLabel === t(link.labelKey))!);
+        else await press(t('credits.paywall.allOptions'));
+        expect(mockPush).toHaveBeenLastCalledWith(path);
+        await act(async () => dismiss.onDismiss());
+        expect(dismissal).not.toHaveBeenCalled();
+        mockPath = path;
+        await mount(false);
+        mockPath = '/';
+        await mount(false);
+        expect(nodes('radio')).toHaveLength(0);
+        handoff.offerDismissed();
+        expect(resume).not.toHaveBeenCalled();
+    } finally { dismissal.mockRestore(); stop(); }
+});
+
+test('Not now resumes the suspended chat exactly once after native dismissal', async () => {
+    await mount();
+    const dismiss = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    const resume = jest.fn();
+    const stop = handoff.afterOfferDismissal(resume);
+    try {
+        await press(t('credits.paywall.later'));
+        expect(resume).not.toHaveBeenCalled();
+        await act(async () => dismiss.onDismiss());
+        expect(resume).toHaveBeenCalledTimes(1);
+    } finally { stop(); }
 });

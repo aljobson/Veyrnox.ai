@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
-import { hasWaitingPanel, offerDismissed } from '../lib/offerDismissal';
+import { hasWaitingPanel, offerDismissed, offerNavigated } from '../lib/offerDismissal';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { abortPreparing, getPurchaseSnapshot } from '../billing/storePurchaseStore';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
@@ -23,20 +23,27 @@ export function PaywallPrompt() {
             listenForOffer('depleted', show('depleted')), listenForOffer('credits', show('low'))];
         return () => { unsubscribe(); stops.forEach(stop => stop()); };
     }, [generation]);
-    function close() {
+    const navigating = useRef(false);
+    function close(forNavigation = false) {
         const operation = getPurchaseSnapshot();
         if (operation.phase === 'store') return false;
         abortPreparing(operation.opId);
+        navigating.current = forNavigation;
         if (Platform.OS === 'ios' && hasWaitingPanel()) setClosing(true);
         else setReason(null);
         return true;
+    }
+    function navigate(push: () => void) {
+        if (!close(true)) return;
+        offerNavigated();
+        push();
     }
     if (!reason) return null;
     return <PaywallSheet reason={reason} visible={!closing} onDismiss={() => {
         setReason(null);
         setClosing(false);
-        offerDismissed();
-    }} onClose={close}
-        onOptions={() => { if (close()) router.push('/credits'); }}
-        onLegal={index => { if (close()) router.push(LEGAL_LINKS[index].route); }} />;
+        if (!navigating.current) offerDismissed();
+    }} onClose={() => close()}
+        onOptions={() => navigate(() => router.push('/credits'))}
+        onLegal={index => navigate(() => router.push(LEGAL_LINKS[index].route))} />;
 }

@@ -1,4 +1,5 @@
 import { requestOffer } from '../src/lib/paywallPrompt';
+import * as handoff from '../src/lib/offerDismissal';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
     { modality: 'text-to-image', credits: 2 },
@@ -41,8 +42,9 @@ jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
+let mockRoute = '/';
 const mockNavigate = jest.fn();
-jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ push: mockNavigate }) }));
+jest.mock('expo-router', () => ({ usePathname: () => mockRoute, useRouter: () => ({ push: mockNavigate }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
 
 let root: Root;
@@ -61,6 +63,7 @@ beforeEach(() => {
     mockStart.mockReset();
     mockOperation = { phase: 'idle', kind: null, outcome: null };
     mockBusy = false;
+    mockRoute = '/';
     mockBilling.status = 'ready';
     mockApi.request.mockReset().mockImplementation(async () => CATALOG);
     root = createRoot();
@@ -224,6 +227,8 @@ test('Restore starts the tracked, exclusive restore and the legal links stay rea
     expect(all()).toContain('Secure payment through Apple or Google');
     expect(all()).toContain('Renews automatically. Cancel anytime in your store account.');
     for (const [label, path] of [['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']]) {
+        // Following a link ends the presentation. Request a fresh offer for the next link.
+        if (path === '/legal/privacy') await render();
         await press(root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0]);
         expect(mockNavigate).toHaveBeenCalledWith(path);
     }
@@ -266,4 +271,28 @@ test('verified plan access leaves a focus target after dismissal, ordinary dismi
         expect(active()[0].props.accessibilityLabel).toBe(t('paywallOffer.active'));
         expect(active()[0].props.accessible).toBe(true);
     } finally { mockBilling.paidAccess = false; }
+});
+
+test.each([['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']])('%s leaves chat hidden even on Back', async (label, path) => {
+    await render();
+    const dismiss = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    const resume = jest.fn();
+    const stop = handoff.afterOfferDismissal(resume);
+    const dismissal = jest.spyOn(handoff, 'offerDismissed');
+    const visit = async (route: string) => {
+        mockRoute = route;
+        await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    };
+    try {
+        await press(root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0]);
+        expect(mockNavigate).toHaveBeenLastCalledWith(path);
+        await visit(path);
+        await act(async () => dismiss.onDismiss());
+        expect(dismissal).not.toHaveBeenCalled();
+        expect(resume).not.toHaveBeenCalled();
+        await visit('/');
+        expect(cta()).toBeUndefined();
+        handoff.offerDismissed(); // A later offer must not wake the old panel either.
+        expect(resume).not.toHaveBeenCalled();
+    } finally { dismissal.mockRestore(); stop(); }
 });

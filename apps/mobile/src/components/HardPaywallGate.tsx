@@ -1,4 +1,4 @@
-import { offerDismissed } from '../lib/offerDismissal';
+import { offerDismissed, offerNavigated } from '../lib/offerDismissal';
 import { takeOfferOrigin } from '../lib/offerFocus';
 import { GoalImageExample } from './GoalImageExample';
 import { creationExamples } from '../lib/creditOffers';
@@ -162,13 +162,24 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     useLayoutEffect(() => {
         if (show || !billing.paidAccess) setConfirmed(false);
     }, [show, billing.paidAccess]);
+    const navigating = useRef(false);
+    function leaveForLink() {
+        navigating.current = true;
+        origin.current = undefined;
+        setDismissed(true);
+        offerNavigated();
+    }
     const [presented, setPresented] = useState(false);
     useLayoutEffect(() => { if (!show) setPresented(false); }, [show]);
     return <>
         {confirmed && billing.paidAccess && !show ? <PlanConfirmation /> : null}
         {children}
-        <Modal visible={show} onDismiss={() => { restore(); offerDismissed(); }} onShow={() => setPresented(true)} animationType="slide" onRequestClose={() => setDismissed(true)}>
-            {show ? <LockedScreen presented={presented} requested={requested} checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /> : null}
+        <Modal visible={show} onDismiss={() => {
+            if (navigating.current) return;
+            restore();
+            offerDismissed();
+        }} onShow={() => { navigating.current = false; setPresented(true); }} animationType="slide" onRequestClose={() => setDismissed(true)}>
+            {show ? <LockedScreen onNavigate={leaveForLink} presented={presented} requested={requested} checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /> : null}
         </Modal>
     </>;
 }
@@ -188,7 +199,7 @@ function PlanConfirmation() {
     </View>;
 }
 
-function LockedScreen({ presented, requested, checking, unknown, onRetry, onClose }: { presented: boolean; requested: CopyKind | null | undefined; checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
+function LockedScreen({ onNavigate, presented, requested, checking, unknown, onRetry, onClose }: { onNavigate: () => void; presented: boolean; requested: CopyKind | null | undefined; checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
     const insets = useOptionalSafeAreaInsets();
     const { api, signOut } = useAuth();
     const router = useRouter();
@@ -249,7 +260,7 @@ function LockedScreen({ presented, requested, checking, unknown, onRetry, onClos
         terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
         notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy}
         bottomInset={safe.paddingBottom} onBuy={buy}>
-        {!unknown ? <OfferLinks canRestore={!purchase.busy && billing.canRestore} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => router.push(route)} /> : null}
+        {!unknown ? <OfferLinks canRestore={!purchase.busy && billing.canRestore} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => { onNavigate(); router.push(route); }} /> : null}
     </OfferSummary>;
     return <View style={styles.screen} testID="hard-paywall" experimental_accessibilityOrder={inline ? ['offer-body', 'offer-dismiss'] : ['offer-body', 'offer-footer', 'offer-dismiss']} accessibilityViewIsModal onAccessibilityEscape={onClose}>
         {/* Fixed above the scroll area: its opaque band covers the clock area, and "Not now" stays reachable while the page scrolls. */}

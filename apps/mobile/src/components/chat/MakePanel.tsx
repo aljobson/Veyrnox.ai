@@ -131,7 +131,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
         const open = queued.current;
         if (!visible || !open) return;
         queued.current = null;
-        stop.current = afterOfferDismissal(() => setYielding(false));
+        stop.current = afterOfferDismissal(() => setYielding(false), close);
         open();
     }
     const label = retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price);
