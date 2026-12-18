@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Isolated local Postgres acceptance test for 0704_your_wins_detail.sql (PR B1, Pass 3).
+// Isolated local Postgres acceptance test for 0704_your_wins_detail.sql + 0705_your_wins_detail_models.sql (PR B1 + B2a).
 // Run against a throwaway database rebuilt by scripts/replay-migrations.mjs. All fixtures roll back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { clientModelId, isPrivateModelId } from '../lib/privateModelIds.js';
 
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) {
@@ -137,12 +138,34 @@ async function assertDeniedRole(role, fnCall, auth) {
     }
 }
 
-const migrationSql = await readFile(new URL('../packages/db/schema/supabase/0704_your_wins_detail.sql', import.meta.url), 'utf8');
-const rollbackSql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0704.sql', import.meta.url), 'utf8');
+const migration0704Sql = await readFile(new URL('../packages/db/schema/supabase/0704_your_wins_detail.sql', import.meta.url), 'utf8');
+const rollback0704Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0704.sql', import.meta.url), 'utf8');
+const migration0705Sql = await readFile(new URL('../packages/db/schema/supabase/0705_your_wins_detail_models.sql', import.meta.url), 'utf8');
+const rollback0705Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0705.sql', import.meta.url), 'utf8');
 
-// 1. Idempotent reapply of 0704 outside fixture transaction (it has its own BEGIN/COMMIT).
-await c.query(migrationSql);
-await c.query(migrationSql);
+// 1. Verify 0705 is active after replay, idempotent reapply works, and out-of-order rollback-0704 is refused.
+const summaryDefBefore = await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins(text)')) AS r");
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0705_your_wins_detail_models',
+    '0705 marker must be installed after replay'
+);
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('public.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0704_your_wins_detail',
+    'public wrapper must remain 0704'
+);
+await c.query(migration0705Sql);
+await c.query(migration0705Sql);
+
+let wrongOrderBlocked = false;
+try {
+    await c.query(rollback0704Sql);
+} catch (e) {
+    wrongOrderBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
+    await c.query('ROLLBACK').catch(() => {});
+}
+assert.equal(wrongOrderBlocked, true, 'rollback-0704 must refuse out-of-order removal while 0705 is active');
 
 try {
     await q('BEGIN');
@@ -418,6 +441,9 @@ try {
     assert.equal(fDet.daily[29].editing.projects_edited, 0);
     assert.equal(fDet.all.editing.exports_rendered, 0);
     assert.equal(fDet.daily[29].credits_net, 99);
+    // Cross-owner job link (u2 ledger entry pointing to u1's job): preserves 99 credits in Other (combined with u2's synthetic creation) without leaking u1's model.
+    assert.deepEqual(fDet.week.by_model, [{ model_id: 'other', name: 'Other models', kind: 'other', creations: 1, credits_net: 99 }]);
+    assert.deepEqual(fDet.all.by_model, [{ model_id: 'other', name: 'Other models', kind: 'other', creations: 1, credits_net: 99 }]);
 
     // Lost membership: BILLING downgrade + member removal.
     await q(`UPDATE public.organisation_members SET role = 'BILLING' WHERE organisation_id = $1 AND user_id = $2`, [org2, u.auth]);
@@ -448,13 +474,197 @@ try {
     await detail(u);
     assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'), beforeBalances);
 
-    console.log('Your wins detail (0704 Pass 3): parity, ACL, isolation, lost membership, R1-R6 regressions, exports, and milestones passed');
+    // 7b. B2a per-model breakdown (0705): equations, aliases, hidden models, ties/top-10, refunds, chat, UTC week boundary, zero leaks.
+    const assertModelContract = (res, label) => {
+        for (const range of ['week', 'all']) {
+            const rows = res[range].by_model;
+            assert.ok(Array.isArray(rows), `${label}.${range}.by_model must be an array`);
+            assert.ok(rows.length <= 11, `${label}.${range}.by_model max 11 rows (10 named + Other)`);
+            const otherRows = rows.filter(r => r.model_id === 'other');
+            assert.ok(otherRows.length <= 1, `${label}.${range}: at most one Other bucket`);
+            if (otherRows.length === 1) {
+                assert.equal(rows[rows.length - 1].model_id, 'other', `${label}.${range}: Other bucket must be last`);
+                assert.equal(otherRows[0].name, 'Other models');
+                assert.equal(otherRows[0].kind, 'other');
+            }
+            for (const row of rows) {
+                assert.deepEqual(Object.keys(row).sort(), ['creations', 'credits_net', 'kind', 'model_id', 'name'], `${label}.${range}: exact 5 keys`);
+                assert.ok(['image', 'video', 'audio', 'other'].includes(row.kind), `${label}.${range}: valid kind ${row.kind}`);
+                assert.ok(row.creations !== 0 || row.credits_net !== 0, `${label}.${range}: omit zero/zero rows`);
+                assert.equal(isPrivateModelId(row.model_id), false, `${label}.${range}: never expose private model id ${row.model_id}`);
+                assert.doesNotMatch(row.name, /\b(kie|fal|grsai|crun|higgsfield|byteplus|openrouter)\b/i, `${label}.${range}: strip wholesale supplier from name ${row.name}`);
+            }
+            const sumCreations = rows.reduce((s, r) => s + r.creations, 0);
+            const sumNet = rows.reduce((s, r) => s + r.credits_net, 0);
+            assert.equal(sumCreations, res[range].creations.total, `${label}.${range}: sum(creations) === creations.total`);
+            assert.equal(Math.max(0, sumNet), res[range].credits_used, `${label}.${range}: greatest(0, sum(credits_net)) === credits_used`);
+        }
+        const serialized = JSON.stringify({ week: res.week.by_model, all: res.all.by_model });
+        assert.doesNotMatch(serialized, /provider_cost_per_unit|provider_endpoint|kling-o1-swap-crun|kling-v3-omni-swap-crun|kling-v4-swap-crun|crun-catalog-|ace-step-loop|seedance-2\.0-photo-kie|seedance-2\.5-edit|internal-unmapped/i);
+    };
+
+    const ledger = async (usr, jobId, delta, reason, createdAt) => {
+        await q(
+            `INSERT INTO public.ledger_entries(user_id,job_id,delta,reason,created_at)
+             VALUES($1,$2,$3,$4,$5::timestamptz)`,
+            [usr.id, jobId, delta, reason, createdAt]
+        );
+    };
+
+    // Zero-activity user -> empty arrays.
+    const uEmpty = await user();
+    const emptyDet = await detail(uEmpty);
+    assert.deepEqual(emptyDet.week.by_model, []);
+    assert.deepEqual(emptyDet.all.by_model, []);
+    assertModelContract(emptyDet, 'empty');
+
+    // Compute exact UTC week start (Monday 00:00:00.000Z) and 1 ms before it (Sunday 23:59:59.999Z).
+    const weekStartIso = await scalar("SELECT (date_trunc('week', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS r");
+    const weekStartMs = new Date(weekStartIso).getTime();
+    const atWeekStart = new Date(weekStartMs).toISOString();
+    const beforeWeekStart = new Date(weekStartMs - 1).toISOString();
+
+    // Refund-only week user: debit before week start (-10), refund inside week (+4) => week credits_net = -4, week credits_used = 0.
+    const uRef = await user();
+    const refJob = await job(uRef, 'flux-2-pro', { created: beforeWeekStart });
+    await ledger(uRef, refJob, -10, 'debit:flux-2-pro', beforeWeekStart);
+    await ledger(uRef, refJob, 4, 'refund:flux-2-pro', atWeekStart);
+    const refDet = await detail(uRef);
+    assertModelContract(refDet, 'refund-only-week');
+    assert.equal(refDet.week.credits_used, 0, 'refund-only week headline floored at 0');
+    assert.deepEqual(refDet.week.by_model, [{ model_id: 'flux-2-pro', name: 'Flux.2 [pro]', kind: 'image', creations: 0, credits_net: -4 }]);
+    assert.equal(refDet.all.credits_used, 6);
+    assert.deepEqual(refDet.all.by_model, [{ model_id: 'flux-2-pro', name: 'Flux.2 [pro]', kind: 'image', creations: 1, credits_net: 6 }]);
+
+    // Comprehensive B2a user: aliases, hidden/dark/unmapped, deleted spend-only, free count-only, zero/zero omitted,
+    // mixed positive+refund week, prior-week chat debit + current-week chat refund, UTC week boundary, and top-10 ties + Other tail.
+    const uB2 = await user();
+    const unmappedId = await model('internal-unmapped-x', 'text-to-image');
+
+    // Private swap aliases (all 4 -> 'kling-o1-reference') grouped BEFORE ranking => 4 creations, 40 credits_net.
+    const swapIds = ['kling-o1-swap-crun', 'kling-o1-swap-crun-1080', 'kling-v3-omni-swap-crun', 'kling-v4-swap-crun'];
+    for (const sid of swapIds) {
+        assert.equal(clientModelId(sid), 'kling-o1-reference', `JS alias parity for ${sid}`);
+        const jid = await job(uB2, sid, { created: atWeekStart });
+        await ledger(uB2, jid, -10, `debit:${sid}`, atWeekStart);
+    }
+    // Private catalog-template aliases (all 3 -> 'catalog-template' / 'Template Effect') => 3 creations, 15 credits_net.
+    const tplIds = ['crun-catalog-kling-template', 'crun-catalog-seedance-template', 'crun-catalog-vidu-template'];
+    for (const tid of tplIds) {
+        assert.equal(clientModelId(tid), 'catalog-template', `JS alias parity for ${tid}`);
+        const jid = await job(uB2, tid, { created: atWeekStart });
+        await ledger(uB2, jid, -5, `debit:${tid}`, atWeekStart);
+    }
+    // Wholesale supplier name stripping + mixed positive/refund week (+10 and -4 = 6).
+    const kieImgJob = await job(uB2, 'flux-2-pro-1k-kie', { created: atWeekStart });
+    await ledger(uB2, kieImgJob, -10, 'debit:flux-2-pro-1k-kie', atWeekStart);
+    await ledger(uB2, kieImgJob, 4, 'refund:flux-2-pro-1k-kie', atWeekStart);
+    // Prior-week chat debit + current-week chat refund => excluded from both week and all.
+    const b2ChatJob = await job(uB2, 'chat-claude-sonnet-5.5', { inputs: { kind: 'chat' }, created: beforeWeekStart });
+    await ledger(uB2, b2ChatJob, -20, 'debit:chat:claude', beforeWeekStart);
+    await ledger(uB2, b2ChatJob, 5, 'refund:chat:claude', atWeekStart);
+    // Deleted job spend-only (creations=0, credits_net=15) on veo-3.1-kie.
+    const delJob = await job(uB2, 'veo-3.1-kie', { created: atWeekStart, deletedAt: atWeekStart });
+    await ledger(uB2, delJob, -15, 'debit:veo-3.1-kie', atWeekStart);
+    // Zero/zero omitted: deleted job with -10 debit and +10 refund on seedream-4.
+    const zzJob = await job(uB2, 'seedream-4', { created: atWeekStart, deletedAt: atWeekStart });
+    await ledger(uB2, zzJob, -10, 'debit:seedream-4', atWeekStart);
+    await ledger(uB2, zzJob, 10, 'refund:seedream-4', atWeekStart);
+    // Free count-only job (creations=1, credits_net=0) on qwen3-tts.
+    await job(uB2, 'qwen3-tts', { created: atWeekStart });
+    // Hidden/dark/unmapped models -> direct Other (3 creations, 21 credits_net).
+    for (const hiddenId of ['ace-step-loop', 'seedance-2.0-photo-kie', unmappedId]) {
+        const jid = await job(uB2, hiddenId, { created: atWeekStart });
+        await ledger(uB2, jid, -7, `debit:${hiddenId}`, atWeekStart);
+    }
+    // Add 8 more named public models (total 12 non-zero named models) with explicit ties to verify top-10 + single Other tail.
+    // Tie-breakers: creations DESC, abs(credits_net) DESC, model_id COLLATE "C" ASC.
+    const extraNamed = [
+        ['kling-2.6-pro-kie', 2, 12],
+        ['magi-2', 2, 12],        // ties kling-2.6-pro-kie on creations & abs(net) -> 'kling-2.6-pro-kie' < 'magi-2'
+        ['wan-2.5-kie', 2, 8],    // same creations, lower abs(net)
+        ['hailuo-02-kie', 1, 25], // creations=1, net=25
+        ['nano-banana-kie', 1, 20],
+        ['suno-sounds', 1, 10],
+        ['topaz-upscale', 1, 5],  // rank 10 (after flux-2-pro-1k-kie=6, ahead of qwen3-tts=0 and veo-3.1-kie=0/15)
+        ['bria-expand', 1, 4],    // rank 11 -> spills into Other tail!
+    ];
+    for (const [mid, cnt, net] of extraNamed) {
+        for (let k = 0; k < cnt; k++) {
+            const jid = await job(uB2, mid, { created: atWeekStart });
+            if (k === 0 && net > 0) await ledger(uB2, jid, -net, `debit:${mid}`, atWeekStart);
+        }
+    }
+    // Prior-week creation on bria-bg-remove (appears in all only, NOT in week).
+    const prevWeekJob = await job(uB2, 'bria-bg-remove', { created: beforeWeekStart });
+    await ledger(uB2, prevWeekJob, -3, 'debit:bria-bg-remove', beforeWeekStart);
+
+    const b2Det = await detail(uB2);
+    assertModelContract(b2Det, 'b2-full');
+    assert.equal(b2Det.week.by_model.length, 11, '10 named + 1 combined Other bucket');
+    assert.equal(b2Det.week.by_model[0].model_id, 'kling-o1-reference', 'aliased swap group ranked #1');
+    assert.equal(b2Det.week.by_model[0].creations, 4);
+    assert.equal(b2Det.week.by_model[0].credits_net, 40);
+    assert.equal(b2Det.week.by_model[1].model_id, 'catalog-template', 'aliased template group ranked #2');
+    assert.equal(b2Det.week.by_model[1].name, 'Template Effect');
+    assert.equal(b2Det.week.by_model[1].creations, 3);
+    assert.equal(b2Det.week.by_model[1].credits_net, 15);
+    assert.equal(b2Det.week.by_model[2].model_id, 'kling-2.6-pro-kie', 'tie-break by model_id C ASC');
+    assert.equal(b2Det.week.by_model[3].model_id, 'magi-2');
+    assert.equal(b2Det.week.by_model[4].model_id, 'wan-2.5-kie');
+    const kieRow = b2Det.week.by_model.find(r => r.model_id === 'flux-2-pro-1k-kie');
+    assert.ok(kieRow, 'flux-2-pro-1k-kie in top 10');
+    assert.equal(kieRow.name, 'Flux.2 Pro 1K', 'wholesale suffix stripped');
+    assert.equal(kieRow.credits_net, 6, 'mixed +10 and -4 => 6');
+    assert.equal(b2Det.week.by_model.find(r => r.model_id === 'seedream-4'), undefined, 'zero/zero row omitted');
+    assert.equal(b2Det.week.by_model.find(r => r.model_id === 'bria-bg-remove'), undefined, 'prior-week job excluded from week');
+    // Other bucket in week combines direct Other (3 creations, 21 net) + tail (bria-expand 1/4, qwen3-tts 1/0, veo-3.1-kie 0/15) = 5 creations, 40 net.
+    const weekOther = b2Det.week.by_model[10];
+    assert.deepEqual(weekOther, { model_id: 'other', name: 'Other models', kind: 'other', creations: 5, credits_net: 40 });
+    // All-time includes prior-week bria-bg-remove (1/3) in the Other tail -> Other all = 6 creations, 43 net.
+    const allOther = b2Det.all.by_model[10];
+    assert.deepEqual(allOther, { model_id: 'other', name: 'Other models', kind: 'other', creations: 6, credits_net: 43 });
+
+    console.log('Your wins detail (0704 + 0705 B2a): parity, ACL, isolation, lost membership, R1-R6, by_model, exports, and milestones passed');
 } finally {
     await q('ROLLBACK');
 }
 
-// 8. Clean rollback -> pre-existing object collision proof (before/after) -> clean reapply!
-await c.query(rollbackSql);
+// 8. Guarded downgrade 0705 -> 0704 (equivalence + idempotent refusal), then legacy 0704 rollback/collision proof, then upgrade back to 0705!
+await c.query(rollback0705Sql);
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0704_your_wins_detail',
+    'rollback-0705 must restore 0704 ownership marker'
+);
+assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), 'rollback-0705 must keep public wrapper');
+assert.equal(await scalar("SELECT has_function_privilege('service_role','private.read_your_wins_detail(text)','EXECUTE') AS r"), true);
+assert.equal(await scalar("SELECT has_function_privilege('authenticated','private.read_your_wins_detail(text)','EXECUTE') AS r"), false);
+
+// Verify downgrade equivalence: 0704 returns no week.by_model / all.by_model.
+try {
+    await q('BEGIN');
+    const uDown = await user();
+    const downDet = await detail(uDown);
+    assert.equal(downDet.ok, true);
+    assert.equal('by_model' in downDet.week, false, '0704 downgrade omits week.by_model');
+    assert.equal('by_model' in downDet.all, false, '0704 downgrade omits all.by_model');
+} finally {
+    await q('ROLLBACK');
+}
+
+// Second rollback-0705 MUST refuse because 0704 is now installed.
+let secondRb0705Blocked = false;
+try {
+    await c.query(rollback0705Sql);
+} catch (e) {
+    secondRb0705Blocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
+    await c.query('ROLLBACK').catch(() => {});
+}
+assert.equal(secondRb0705Blocked, true, 'second rollback-0705 must abort on 0704 marker');
+
+// Now unwind 0704 for legacy collision tests.
+await c.query(rollback0704Sql);
 assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null, 'public detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.read_your_wins_detail(text)') AS r"), null, 'private detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.wins_canonical_timeline(jsonb)') AS r"), null, 'canonical helper dropped');
@@ -462,6 +672,16 @@ assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_
 assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins(text)') AS r"), 'read_your_wins preserved');
 assert.equal(await scalar("SELECT has_function_privilege('service_role','public.read_your_wins(text)','EXECUTE') AS r"), true);
 assert.equal(await scalar("SELECT has_function_privilege('authenticated','public.read_your_wins(text)','EXECUTE') AS r"), false);
+
+// 0705 MUST refuse when predecessor 0704 is missing.
+let missingPredBlocked = false;
+try {
+    await c.query(migration0705Sql);
+} catch (e) {
+    missingPredBlocked = /MIGRATION_PREDECESSOR_MISMATCH/.test(e.message);
+    await c.query('ROLLBACK').catch(() => {});
+}
+assert.equal(missingPredBlocked, true, '0705 must abort when predecessor 0704 is missing');
 
 // 8b. Pre-existing object survival proof: create same-named index & function WITHOUT 0704 ownership marker.
 await c.query(`CREATE INDEX project_document_versions_actor_created_wins_idx ON public.project_document_versions (actor_id)`);
@@ -472,7 +692,7 @@ const preFnDef = await scalar("SELECT pg_get_functiondef(to_regprocedure('public
 // Forward 0704 MUST refuse to overwrite/adopt pre-existing objects.
 let applyBlocked = false;
 try {
-    await c.query(migrationSql);
+    await c.query(migration0704Sql);
 } catch (e) {
     applyBlocked = /PREEXISTING_OBJECT_COLLISION/.test(e.message);
     await c.query('ROLLBACK').catch(() => {});
@@ -484,7 +704,7 @@ assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.rea
 // Rollback 0704 MUST refuse to drop pre-existing objects not owned by 0704.
 let rollbackBlocked = false;
 try {
-    await c.query(rollbackSql);
+    await c.query(rollback0704Sql);
 } catch (e) {
     rollbackBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
     await c.query('ROLLBACK').catch(() => {});
@@ -493,17 +713,22 @@ assert.equal(rollbackBlocked, true, 'rollback-0704 must abort on pre-existing no
 assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index survived rollback attempt');
 assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function survived rollback attempt');
 
-// Clean up pre-existing dummies, then prove clean apply -> idempotent reapply -> rollback -> clean reapply.
+// Clean up pre-existing dummies, then prove clean 0704 -> 0705 upgrade -> reapply -> rollback-0705 -> 0705 active at end.
 await c.query(`DROP INDEX public.project_document_versions_actor_created_wins_idx`);
 await c.query(`DROP FUNCTION public.read_your_wins_detail(TEXT)`);
-await c.query(migrationSql);
-await c.query(migrationSql);
-await c.query(rollbackSql);
-assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null);
-assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), null);
-await c.query(migrationSql);
-assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), 'reapply restored public detail');
-assert.ok(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), 'reapply restored index');
-console.log('Your wins detail (0704 Pass 3): pre-existing collision survival, clean rollback, and reapply verification passed');
+await c.query(migration0704Sql);
+await c.query(migration0705Sql);
+await c.query(migration0705Sql);
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0705_your_wins_detail_models',
+    'reapply restored 0705 active'
+);
+assert.equal(
+    await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins(text)')) AS r"),
+    summaryDefBefore,
+    'public.read_your_wins definition unchanged'
+);
+console.log('Your wins detail (0704 + 0705 B2a): wrong-order refusal, downgrade equivalence, collision survival, and upgrade verification passed');
 
 await c.end();
