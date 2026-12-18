@@ -131,8 +131,8 @@ test('a handoff write never replaces unsent answers the account saved after it l
 describe('the signed-out screen', () => {
     let root: Root;
     const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
-    const press = async (label: string) => {
-        const node = root.container.queryAll(n => (n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'radio') && n.props.accessibilityLabel === label)[0];
+    const press = async (label: string, link = false) => {
+        const node = root.container.queryAll(n => (link ? n.props.accessibilityRole === 'link' : n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'radio') && n.props.accessibilityLabel === label)[0];
         await act(async () => { node.props.onClick(event); await Promise.resolve(); });
     };
     const mount = async () => { await act(async () => { root.render(<PreAuthOneQuestion />); await Promise.resolve(); }); };
@@ -156,6 +156,17 @@ describe('the signed-out screen', () => {
         expect(mockReplace).toHaveBeenCalledWith(edit ? { pathname: '/sign-in', params: { from: 'onboarding' } }
             : { pathname: '/try-create', params: { kind: choice === 'audio' ? 'song' : choice } });
         expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, role: null, destination: null, completed: true, pending: true });
+    });
+
+    test.each(['paywallOffer.terms', 'chrome.privacyPolicy'] as const)('%s opens in place and returns to the offer', async key => {
+        await mount();
+        await press(t('create.firstGoal.image'));
+        await press(t('create.firstGoal.image'));
+        await press(t(key), true);
+        expect(hasText(t('paywallOffer.title'))).toBe(false);
+        await press(t('common.close'));
+        expect(hasText(t('paywallOffer.title'))).toBe(true);
+        expect(mockReplace).not.toHaveBeenCalled();
     });
 
     test.each(['oauth.signIn', 'credits.restore'] as const)('%s requests sign-in and a store review only', async key => {

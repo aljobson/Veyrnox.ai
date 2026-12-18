@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Linking, Modal, ScrollView, View } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WEB_ORIGIN } from '../lib/cinemaBrowse';
+import { LegalSheetContent } from './legal/LegalSheet';
 import { t } from '../lib/i18n';
 import { rememberPendingLink } from '../lib/pendingLink';
 import { GoalPreviewStage } from './GoalPreviewStage';
@@ -14,15 +14,14 @@ import { Text } from './ui';
 export function OnboardingOffer({ close, signIn }: { close(): void; signIn(): void }) {
     const safe = useSafeAreaInsets();
     const [shown, setShown] = useState(false);
-    const [failed, setFailed] = useState(false);
+    const [doc, setDoc] = useState<'terms' | 'privacy' | null>(null);
     function review() {
         rememberPendingLink('/credits');
         signIn();
     }
-    function legal(path: '/legal/terms' | '/legal/privacy') {
-        void Linking.openURL(WEB_ORIGIN + path).catch(() => setFailed(true));
-    }
-    return <Modal visible onRequestClose={close} onShow={() => setShown(true)}>
+    const back = doc ? () => setDoc(null) : close;
+    return <Modal visible onRequestClose={back} onShow={() => setShown(true)}>
+        {doc ? <LegalSheetContent doc={doc} onClose={back} /> :
         <View style={{ flex: 1, backgroundColor: OFFER.canvas, paddingTop: safe.top + 8, paddingHorizontal: 20 }}
             accessibilityViewIsModal onAccessibilityEscape={close}>
             <OfferButton variant="link" label={t('credits.paywall.later')} onPress={close} />
@@ -33,10 +32,9 @@ export function OnboardingOffer({ close, signIn }: { close(): void; signIn(): vo
                 <Text style={{ color: OFFER.fg }}>{t('credits.hardPaywall.paidBody')}</Text>
                 <OfferButton variant="primary" label={t('oauth.signIn')} onPress={review} />
                 <OfferButton variant="link" label={t('credits.restore')} onPress={review} />
-                <OfferButton variant="link" accessibilityRole="link" label={t('paywallOffer.terms')} onPress={() => legal('/legal/terms')} />
-                <OfferButton variant="link" accessibilityRole="link" label={t('chrome.privacyPolicy')} onPress={() => legal('/legal/privacy')} />
-                {failed && <Text accessibilityRole="alert" style={{ color: OFFER.fg }}>{t('paywallOffer.loadFailed')}</Text>}
+                <OfferButton variant="link" accessibilityRole="link" label={t('paywallOffer.terms')} onPress={() => setDoc('terms')} />
+                <OfferButton variant="link" accessibilityRole="link" label={t('chrome.privacyPolicy')} onPress={() => setDoc('privacy')} />
             </ScrollView>
-        </View>
+        </View>}
     </Modal>;
 }

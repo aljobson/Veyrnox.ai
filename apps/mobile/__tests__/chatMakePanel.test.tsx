@@ -1,6 +1,7 @@
 import { offerDismissed, offerNavigated } from '../src/lib/offerDismissal';
 import * as hardPaywall from '../src/lib/hardPaywall';
 import { listenForOffer, setOfferAccess } from '../src/lib/paywallPrompt';
+import { GenerationAccessContext } from '../src/billing/GenerationAccessContext';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -14,7 +15,7 @@ import { publishBalance } from '../src/lib/balanceEvents';
 import { fetchFreeAllowance } from '../src/lib/freeAllowance';
 import { getCacheUser } from '../src/lib/appCache';
 const mockBilling = { generationActive: false, generationAccessResolved: true };
-jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
+
 let mockModal: any;
 jest.mock('react-native/Libraries/Modal/Modal', () => {
     const { View } = jest.requireActual('react-native');
@@ -52,7 +53,11 @@ const hasText = (text: string) => root.container.queryAll(n => n.children.includ
 const disabled = (label: string) => control(label).props.accessibilityState.disabled;
 const paid = (n = 2) => plural('chat.make.buttonLabel', n);
 const deferred = <T,>() => { let resolve!: (value: T) => void, reject!: (reason: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
-const render = async (visible = true) => { await act(async () => root.render(<MakePanel visible={visible} initialPrompt="A quiet lake" onClose={mockClose} />)); };
+const render = async (visible = true) => { await act(async () => root.render(
+    <GenerationAccessContext.Provider value={{ ...mockBilling }}>
+        <MakePanel visible={visible} initialPrompt="A quiet lake" onClose={mockClose} />
+    </GenerationAccessContext.Provider>
+)); };
 const reopen = async () => { await render(false); await render(); };
 beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks();
