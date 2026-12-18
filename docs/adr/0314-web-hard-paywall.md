@@ -51,3 +51,18 @@ The Decision above gates every signed-in account without a live plan, including 
 - A live plan still opens the gate whatever the balance says. Flag off (`HARD_PAYWALL_ENABLED` / `EXPO_PUBLIC_HARD_PAYWALL_ENABLED`): unchanged, no balance read.
 - The phone gate follows the same rule (`apps/mobile/src/components/HardPaywallGate.tsx`; its paid-action guard locks only while the state is not open). Pure decision: `hardPaywallState` in `app/veyrnox/_lib/hardPaywall.mjs` and `apps/mobile/src/lib/hardPaywall.ts`.
 - No ledger, billing, pricing, migration or Worker change. The gate is still UI-level only.
+
+## BUILD-90 W. Offer on Create
+
+Keep the studio mounted and let people browse and edit. Only a deliberate paid
+press can open the offer, before the send. Never resume that press on dismissal,
+checkout or a balance refresh. With the switch off, show the credit sheet for
+a shortfall. With it on, an account with no plan and no credits sees plans.
+Music Pro requires a plan or pass even with credits. It never offers a pack
+as a substitute. Eligibility, checkout consent, retry keys and debits stay
+with the existing services.
+
+Signed-in cards use the monthly grant for illustration. Hide examples of
+purchasing power on failed, incomplete, stale or locally expired catalogue
+reads. A successful catalogue response can currently mask upstream staleness.
+The server freshness signal is separate work. No change to the switch default.

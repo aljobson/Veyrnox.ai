@@ -28,11 +28,9 @@ test('the total drives the price, the balance guard and the button', () => {
     assert.match(page, /const cost = quote.total;/);
     assert.match(submit, /payable > balance\) return;/);
     assert.match(page, /const payable = quote.payable \?\? cost;/);
-    // A continuation (jobs already started) still pre-checks the balance for the remaining items.
-    assert.match(page, /\(!!activeBatch && \(balance == null \|\| payable > balance\)\)/);
-    assert.match(page, /balance == null \|\| payable > balance \|\| missingSource/);
-    assert.match(page, /price=\{[^\n]*generationCostLabel\(cost\)/);
-    assert.match(page, /cost===0\?'app.create.generateFree':'app.create.generatePaid',\{credits:creditLabel\(cost\)\}/);
+    assert.match(page, /guard\(\{ kind: model\?\.kind, balance, price: payable \}, onSubmit\)/);
+    assert.match(page, /payable > balance && <p role="status"/);
+    assert.match(page, /price=\{[^\n]*creditLabel\(payable\)/);
 });
 
 test('each source is uploaded once, before any request, and reused by all', async () => {
@@ -124,7 +122,7 @@ test('a new click replaces the last click\'s jobs instead of piling onto them', 
     assert.match(hook, /return \{ jobs: results, generating, startJobs, addJob, clearJobs \};/);
     // onSubmit only runs once every earlier job has settled, and its first
     // accepted job resets the list, so one image keeps the single canvas.
-    assert.match(page, /onClick=\{offerNew \? cancel : onSubmit\}/);
+    assert.match(page, /onClick=\{offerNew \? cancel : guard\(.*onSubmit\)\}/);
     assert.match(page, /const offerNew = hasJobs && !activeBatch && !editedAfterResult;/);
     assert.equal((page.match(/\baddJob\(/g) || []).length, 0, 'addJob is never called unconditionally');
     assert.equal((submit.match(/startJobs/g) || []).length, 1, 'used once in the submit path');
@@ -167,7 +165,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     let sequence = 0, uploads = 0, error;
     const identity = {};
     const context = {
-        draftRecovery: {}, attachConverting: false, sourcesConverting: false, inFlight: { current: false },
+        offerNew: false, draftRecovery: {}, attachConverting: false, sourcesConverting: false, inFlight: { current: false },
         sending: false, generating: false, model: { id: modelId, name: 'Image', kind: 'image' }, modelId,
         balance: 100, cost: 0, payable: 0, catalogStatus: 'live', videoBlocked: false, sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
         missingSource: false, missingConsent: false, missingPrompt: false, promptTooLong: false, missingVoice: false,

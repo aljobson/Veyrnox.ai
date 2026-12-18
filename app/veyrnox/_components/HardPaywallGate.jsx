@@ -4,58 +4,39 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { usePathname } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
 import LegalLink from '../../../components/LegalLink';
-import { getStoredUserId, onSessionChange, signOut } from '../../lib/authClient';
+import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { useLockWhileMounted } from '../_lib/hardPaywallLock';
-import { hardPaywallState, isHardPaywallExempt, hasSpendableBalance } from '../_lib/hardPaywall.mjs';
-import { Main } from './Main';
+import { hardPaywallState, isHardPaywallExempt } from '../_lib/hardPaywall.mjs';
+import { Modal } from './Modal';
+import { PaywallOffer } from './PaywallPrompt';
+import { runPaidPress } from '../_lib/paywallPrompt.mjs';
 import { CreditSubscriptions } from './CreditSubscriptions';
-import { DeleteAccountPanel } from './DeleteAccountPanel';
-import { HardPaywallFlagProvider } from './HardPaywallFlag';
+
+import { HardPaywallFlagProvider, PaidAction } from './HardPaywallFlag';
 import { HardPaywallFirstRunNote } from './HardPaywallFirstRunNote';
 
 // The stored identity outlives an expired access token and a cookie restore; gatewayFetch refreshes behind the check.
 const account = () => getStoredUserId() || '';
 const noAccount = () => '';
-const subscribeReady = () => () => {};
-const ready = () => true;
-const notReady = () => false;
-const link = ['underline', 'rounded', 'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-[#FFD184]'].join(' ');
 
-// ADR-0314: with the flag on, a signed-in account with no paid plan sees the paywall and nothing else in the app.
-// UI-level only; the server enforces nothing on this flag.
 export function HardPaywallGate({ enabled, firstRun = false, children }) {
-  return <HardPaywallFlagProvider enabled={enabled}>
-    {enabled ? <Gate firstRun={firstRun}>{children}</Gate> : children}
-  </HardPaywallFlagProvider>;
-}
-
-function Gate({ firstRun, children }) {
-  const hydrated = useSyncExternalStore(subscribeReady, ready, notReady);
   const id = useSyncExternalStore(onSessionChange, account, noAccount);
   const pathname = usePathname();
-  if (!hydrated) return <Checking />;
-  if (!id || isHardPaywallExempt(pathname)) return children;
-  // Keyed by account so a different sign-in never inherits the last account's plan.
-  return <Plans key={id} account={id} firstRun={firstRun}>{children}</Plans>;
+  return <HardPaywallFlagProvider enabled={enabled}>
+    <Plans key={id} enabled={enabled && Boolean(id) && !isHardPaywallExempt(pathname)} account={id} firstRun={firstRun}>{children}</Plans>
+  </HardPaywallFlagProvider>;
 }
 
 const FRESH = { generation: undefined, publish: undefined, failed: false, balance: undefined };
 
-// The app template remounts this gate on every page change, so a page change is a mount. What a mount needs to know
-// (did a spend just happen, and what was the balance before it) outlives the mount here, for one account.
-const carry = { id: '', balance: undefined, spent: false };
-// Read during render, without changing anything: the first mount after a spend is the result flow and is not judged.
-const startingReads = (id) => (carry.id === id && carry.spent && hasSpendableBalance(carry.balance) ? { ...FRESH, balance: carry.balance } : FRESH);
-
-function Plans({ account: id, firstRun, children }) {
-  const [reads, setReads] = useState(() => startingReads(id));
-  const stateRef = useRef(hardPaywallState({ enabled: true, signedIn: true, ...reads }));
+function Plans({ account: id, enabled, firstRun, children }) {
+  const [reads, setReads] = useState(FRESH);
+  const [offer, setOffer] = useState(null);
   const live = useRef(true);
   const latest = useRef(0);
   const checking = useRef(0);
-  // ADR-0314 amendment 1: the balance comes from the account's own read and is judged on arrival (a page load or a page
-  // change, both a mount) and on Retry. A spend never re-judges it, so the paywall cannot open over a result.
+  // Refreshes only update access data. Only the paid press can display an offer.
   const checkBalance = useCallback(async () => {
     const seq = ++checking.current;
     let balance;
@@ -64,9 +45,9 @@ function Plans({ account: id, firstRun, children }) {
       balance = typeof body?.balance === 'number' && Number.isFinite(body.balance) ? body.balance : null;
     } catch { balance = null; }
     if (!live.current || seq !== checking.current) return;
-    Object.assign(carry, { id, balance, spent: false });
+
     setReads((current) => ({ ...current, balance }));
-  }, [id]);
+  }, []);
   const checkPlans = useCallback(async () => {
     const seq = ++latest.current;
     const [generation, publish] = await Promise.allSettled([gatewayFetch('/subscriptions'), gatewayFetch('/social/plan')]);
@@ -80,75 +61,71 @@ function Plans({ account: id, firstRun, children }) {
       failed: generation.status === 'rejected',
     }));
   }, []);
-  // Coming back to a tab or finishing a checkout re-reads the balance only while the paywall is up (it may have been topped up elsewhere).
   const check = useCallback(() => {
-    if (stateRef.current !== 'open') checkBalance();
-    return checkPlans();
-  }, [checkBalance, checkPlans]);
+    if (!enabled) return;
+    checkBalance();
+    checkPlans();
+  }, [enabled, checkBalance, checkPlans]);
   useEffect(() => {
     live.current = true;
-    // A mount right after a spend is the result flow: keep the balance from before it and skip the read once.
-    const skipped = carry.id === id && carry.spent;
-    carry.spent = false;
-    if (skipped) checkPlans(); else check();
-    // A finished checkout, a cancellation and a return to the tab all re-read the plan.
-    const onBalance = () => { if (stateRef.current === 'open' && carry.id === id) carry.spent = true; check(); };
-    window.addEventListener('veyrnox:balance-changed', onBalance);
+    check();
+    window.addEventListener('veyrnox:balance-changed', check);
     window.addEventListener('focus', check);
     return () => {
       live.current = false;
-      window.removeEventListener('veyrnox:balance-changed', onBalance);
+      window.removeEventListener('veyrnox:balance-changed', check);
       window.removeEventListener('focus', check);
     };
-  }, [check, checkPlans, id]);
-  const state = hardPaywallState({ enabled: true, signedIn: Boolean(id), ...reads });
-  stateRef.current = state;
-  if (state === 'open') return children;
-  if (state === 'checking') return <Checking />;
-  return <Locked unknown={state === 'unknown'} account={id} firstRun={firstRun} onRetry={() => { setReads(FRESH); check(); }} />;
-}
+  }, [check]);
 
-function Checking() {
-  useLockWhileMounted();
-  return <CheckingText />;
-}
-
-// The loading content alone: Locked already owns the lock, and a second owner would release it on unmount.
-function CheckingText() {
-  const { t } = useI18n();
-  return <Main className="grid min-h-dvh place-items-center px-4">
-    <p role="status" aria-live="polite" className="text-vx-fg-muted">{t('app.hardPaywall.checking')}</p>
-  </Main>;
-}
-
-function Locked({ unknown, account: id, firstRun, onRetry }) {
-  const { t } = useI18n();
-  useLockWhileMounted();
-  const [leaving, setLeaving] = useState(false);
-  async function leave() {
-    setLeaving(true);
-    try { await signOut(); } finally { window.location.assign('/'); }
+  function guard(options, send) {
+    if (!id || account() !== id) {
+      window.dispatchEvent(new CustomEvent('veyrnox:auth-required'));
+      return;
+    }
+    const balance = options.balance ?? reads.balance;
+    const state = hardPaywallState({ enabled, signedIn: true, ...reads, balance });
+    return runPaidPress({ ...options, enabled, state, balance }, reason => {
+      let saved = false;
+      if (reason !== 'unknown') {
+        try { saved = options.keepIdea?.() === true; } catch { /* Never claim a failed save. */ }
+        try {
+          sessionStorage.setItem('vx:offer-return', JSON.stringify({ id, path: window.location.pathname, at: Date.now() }));
+        } catch { /* The form stays mounted even if session storage is unavailable. */ }
+      }
+      setOffer({ reason, saved, attached: Boolean(options.attached), kind: options.kind, planRequired: options.planRequired });
+    }, send);
   }
-  // Dark charcoal canvas (#101113). Still blocking: no Later, no Escape and no store Restore on the web.
-  // vx-dark-surface keeps every theme token inside dark, so light and high-contrast modes keep 4.5:1 text here.
-  return <Main className="vx-dark-surface min-h-dvh bg-[#101113] py-10 text-[#FAFAFA]">
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-      <h1 className="vx-display text-[32px] sm:text-[44px]">{t('app.hardPaywall.title')}</h1>
-      <p className="mt-3 max-w-2xl text-[#C9CBD1]">{t('app.hardPaywall.paidBody')}</p>
-      {firstRun && !unknown && <HardPaywallFirstRunNote account={id} />}
-      {unknown && <p role="alert" className="mt-4">
-        {t('app.hardPaywall.unavailable')}{' '}
-        <button type="button" className={link} onClick={onRetry}>{t('app.hardPaywall.retry')}</button>
-      </p>}
-    </div>
-    {!unknown && <CreditSubscriptions />}
-    <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-      <nav aria-label={t('app.hardPaywall.links')} className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <LegalLink element="a" href="/legal/terms" className={link}>{t('label.Terms of Service')}</LegalLink>
-        <LegalLink element="a" href="/legal/privacy" className={link}>{t('label.Privacy Policy')}</LegalLink>
-        <button type="button" className={link} disabled={leaving} onClick={leave}>{t('public.account.signOut')}</button>
+  const close = () => setOffer(null);
+  return <PaidAction.Provider value={guard}>
+    {children}
+    {offer && (['credits','planRequired'].includes(offer.reason)
+      ? <PaywallOffer reason={offer.reason} onClose={close} />
+      : <PlanDialog saved={offer.saved} attached={offer.attached} planRequired={offer.planRequired} kind={offer.kind} unknown={offer.reason === 'unknown'} account={id} firstRun={firstRun}
+          onClose={close} onRetry={() => { close(); setReads(FRESH); check(); }} />)}
+  </PaidAction.Provider>;
+}
+
+function PlanDialog({ saved, attached, planRequired, unknown, kind, account: id, firstRun, onClose, onRetry }) {
+  const { t } = useI18n();
+  useLockWhileMounted();
+  return <Modal onCancel={onClose} aria-labelledby="plan-title" className="items-center justify-center sm:p-4">
+    <div className="vx-dark-surface max-h-full w-full max-w-[1200px] overflow-y-auto rounded-2xl bg-[#101113] text-[#FAFAFA]">
+      <div className="sticky top-0 z-30 flex justify-end bg-[#101113] px-4">
+        <button type="button" onClick={onClose} className="min-h-12 focus-visible:outline-[#FFD184] px-3 font-bold text-[#FFD184]">{t('app.credits.paywall.later')}</button>
+      </div>
+      <div className="px-5">
+        <h1 id="plan-title" className="vx-display text-2xl">{t(saved ? 'app.b90.saved' : 'app.hardPaywall.title')}</h1>
+        {attached && <p>{t('app.b90.reattach')}</p>}
+        {unknown ? <p role="alert">{t('app.b90.unknown')} <button className="min-h-12 underline" onClick={onRetry}>{t('app.hardPaywall.retry')}</button></p>
+          : <p className="text-[#C9CBD1]">{t(planRequired ? 'app.b90.pro' : 'app.paywall.generation.body')}</p>}
+        {firstRun && !unknown && <HardPaywallFirstRunNote account={id} />}
+      </div>
+      {!unknown && <CreditSubscriptions exampleKind={kind} />}
+      <nav className="flex flex-wrap gap-6 p-5">
+        <LegalLink element="a" href="/legal/terms" className="min-h-11 underline">{t('label.Terms of Service')}</LegalLink>
+        <LegalLink element="a" href="/legal/privacy" className="min-h-11 underline">{t('label.Privacy Policy')}</LegalLink>
       </nav>
-      <div className="mt-10 max-w-2xl"><DeleteAccountPanel /></div>
     </div>
-  </Main>;
+  </Modal>;
 }

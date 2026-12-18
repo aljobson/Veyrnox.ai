@@ -1,3 +1,4 @@
+import { internalModelId } from '../../../lib/publicModelIds.js';
 // Which paid offers a paywall surface may show (PAYWALL-6PILLAR-WEB-01). Pure, so every state is testable.
 // Generation plans, one-time credit packs and Publish plans are three separate surfaces: none borrows another's rows.
 import { RETIRED_PLAN_IDS, RECOMMENDED_PLAN_FAMILY } from './subscriptionPlans.js';
@@ -99,4 +100,37 @@ export function checkoutRequest({ account, plan, catalog, agreed, attempt, newKe
     offer: { quote, billing_interval: plan.billing_interval, currency: OFFER_CURRENCY, price_usd_cents: plan.price_usd_cents,
       credits: plan.credits, trial_days: catalog.trial_days } };
   return { base, attempt: attempt?.signature === snapshot ? attempt : { signature: snapshot, key: newKey() } };
+}
+
+// Use the monthly grant even on annual plans. Never substitute the offline picker.
+export function offerValues(catalog, grant) {
+  if (catalog?.stale || !Array.isArray(catalog?.models) || !isCents(grant)) return null;
+  const prices = new Map();
+  for (const model of catalog.models) {
+    if (!model?.capabilities || model.gated || model.premium) continue;
+    const inputs = model.capabilities.inputs ?? {};
+    const media = model.capabilities.media ?? {};
+    const kind = model.modality;
+    if (Object.values(media).some(slot => slot?.required)) continue;
+    if (kind === 'text-to-video' && (inputs.plan_id || inputs.topic || inputs.clips)) continue;
+    if (kind === 'text-to-audio' && !inputs.lyrics) continue;
+    if (!isCents(model.credits)) return null;
+    prices.set(kind, Math.min(prices.get(kind) ?? Infinity, model.credits));
+  }
+  const counts = ['text-to-image','text-to-video','text-to-audio'].map(kind => Math.floor(grant / prices.get(kind)));
+  return counts.every(Number.isFinite) ? counts : null;
+}
+
+export function exampleCredits(catalog, kind) {
+  if (catalog?.stale || !Array.isArray(catalog?.models)) return null;
+  const ids = kind === 'image'
+    ? ['nano-banana-pro-grsai']
+    : ['nano-banana-pro-edit-grsai', 'kling-3.0-i2v'];
+  let total = 0;
+  for (const id of ids) {
+    const row = catalog.models.find(model => !model?.gated && internalModelId(model?.id) === id);
+    if (!isCents(row?.credits)) return null;
+    total += row.credits;
+  }
+  return total;
 }

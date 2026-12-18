@@ -95,6 +95,16 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
+        const idea = JSON.parse(sessionStorage.getItem('vx:offer-song'));
+        sessionStorage.removeItem('vx:offer-song');
+        if (!sampleSeed && !licensedTemplate && !challengeSeed && idea?.userId && idea.userId === getStoredUserId()
+            && Date.now() - idea.at < 3600000 && typeof idea.description === 'string' && typeof idea.title === 'string') {
+          setDescription(idea.description);
+          setTitle(idea.title.slice(0, 80));
+          if (typeof idea.modelId === 'string') setModelId(idea.modelId);
+          setDescribeRestored(true);
+          return;
+        }
         const saved = JSON.parse(sessionStorage.getItem(MUSIC_PUBLIC_DRAFT_KEY) || 'null');
         // An explicit sample or template handoff wins; the stored draft is still consumed.
         const restored = resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt, savedPrompt: saved?.prompt });
@@ -104,7 +114,7 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
         }
         sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
       } catch {
-        sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
+        // The form works without tab storage.
       }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -149,7 +159,16 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
     clearQuote();
   }
 
-  const session = { quote, busy, pendingConfirmation, abandonConfirmation, reconciled, reviewQuote, confirmQuote, quoteRevisionNow, entitlements,
+  // Only a short-lived, account-bound description travels across checkout. Never restore a price or a send.
+  function keepIdea() {
+    if (mode !== 'simple' || !userId || getStoredUserId() !== userId) return;
+    try {
+      const idea = JSON.stringify({ userId, description, title, modelId: model?.id, at: Date.now() });
+      sessionStorage.setItem('vx:offer-song', idea);
+      return sessionStorage.getItem('vx:offer-song') === idea;
+    } catch { /* Dismissal still preserves the live form. */ }
+  }
+  const session = { model: mode === 'simple' ? model : customSelectedModel, keepIdea, quote, busy, pendingConfirmation, abandonConfirmation, reconciled, reviewQuote, confirmQuote, quoteRevisionNow, entitlements,
     signedIn: Boolean(userId) && !signedOut, accountMatches: Boolean(userId) && userId === pendingConfirmation?.userId };
   return <MusicCreateSession.Provider value={session}>
     <div data-testid="song-workbench" data-balance={entitlements?.balance ?? undefined} className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4">

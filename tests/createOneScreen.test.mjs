@@ -10,7 +10,7 @@ test('Create uses the shared one-screen shell and a single catalog-priced action
   assert.match(source, /<CreateShell/);
   assert.equal((source.match(/<PricedGenerateButton\b/g) || []).length, 1);
   assert.doesNotMatch(source, /<CreateReceipt|<CreateWorkflow|studio-model|app\.create\.totalCost/);
-  assert.match(source, /price=\{[^\n]*catalogStatus === 'live'[^\n]*generationCostLabel\(cost\)/);
+  assert.match(source, /price=\{[^\n]*catalogStatus === 'live'[^\n]*creditLabel\(payable\)/);
   assert.match(source, /const cost = quote\.total/);
   assert.match(source, /allocationSnapshot\(/);
   const arithmetic = source.split('\n').filter(line => /Math\.ceil|credits \*/.test(line));
@@ -18,7 +18,7 @@ test('Create uses the shared one-screen shell and a single catalog-priced action
   for (const line of arithmetic) assert.match(line, /Math.max\(model.credits, Math.ceil\(model.credits \*/);
   for (const file of createSourceFiles().filter(file => file.includes('_components/create/'))) assert.doesNotMatch(read(file), /Math\.(ceil|round)|credits \*|app\/create/, file);
   assert.match(read('app/veyrnox/_components/ChipSelect.js'), /<CreateControlMenu/);
-  assert.match(source, /ariaLabel=\{catalogStatus !== 'live' && !offerNew \? undefined/);
+  assert.match(source, /ariaLabel=\{!sending && offerNew \? t\("app.create.newGeneration"\) : undefined/);
 
   for (const target of ['models', 'aspect', 'duration', 'count', 'more']) assert.match(source, new RegExp(`assistantTarget="create\\.${target}"`));
   assert.doesNotMatch(source, /border-dashed|bg-gradient|\p{Extended_Pictographic}/u);

@@ -12,3 +12,13 @@ export function HardPaywallFlagProvider({ enabled, children }) {
 export function useHardPaywallEnabled() {
   return useContext(HardPaywallFlag);
 }
+
+export const PaidAction = createContext(null);
+
+export function usePaidPress() {
+  const guard = useContext(PaidAction);
+  return (options, send) => event => {
+    event?.preventDefault();
+    if (guard) return guard(options, () => send(event));
+  };
+}

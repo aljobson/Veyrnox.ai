@@ -23,6 +23,8 @@ import {
 } from '../_lib/creditSubscriptionUi';
 import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
 import { VeyCardPeek } from './VeyCardPeek';
+import { OfferExample, useOfferCatalog } from './OfferExample';
+import { offerValues } from '../_lib/paidOffer.mjs';
 import { OfferHeader, SixToolGuide, FOCUS_RING } from './OfferHeader';
 import { OfferSummary } from './OfferSummary';
 import { Bones } from './Skeleton';
@@ -95,10 +97,11 @@ async function publicOfferState() {
   }
 }
 const CADENCES = ['month', 'year'];
-export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOnly = false, initialCadence = 'month', onCadence, intro }) {
+export function Plans({ plans: catalogPlans, values, publish, packs, selected, onSelect, publicOnly = false, initialCadence = 'month', onCadence, intro }) {
   const { t, locale } = useI18n();
   const uid = useId();
   const plans = saleablePlans(catalogPlans);
+  if (!publicOnly) plans.sort((a,b) => Number(isRecommendedPlan(b)) - Number(isRecommendedPlan(a)));
   const hasYearly = plans.some((p) => p.billing_interval === 'year') && plans.some((p) => p.billing_interval === 'month');
   const [cadence, setCadence] = useState(initialCadence);
   const shown = hasYearly ? plans.filter((p) => p.billing_interval === cadence) : plans;
@@ -115,7 +118,7 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
               key={value}
               type="button"
               aria-pressed={cadence === value}
-              className={`rounded-full px-4 py-1.5 text-sm font-bold ${FOCUS_RING} ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}
+              className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-bold ${FOCUS_RING} ${cadence === value ? 'bg-[#FFD184] text-[#101113]' : ''}`}
               // The tier stays across Monthly/Yearly; when that tier has no plan there, the choice is cleared.
               onClick={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(planForCadence(selected, plans, value)); }}
             >
@@ -125,19 +128,20 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
         </div>
       )}
       <ul {...(publicOnly ? {} : { role: 'radiogroup', 'aria-label': t('app.paywall.plans.label') })}
-        className={publicOnly ? 'mt-[4.5rem] grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'mt-6 grid gap-3'}>
+        className={publicOnly ? 'mt-[4.5rem] grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'mt-16 grid gap-3'}>
         {shown.map((p, index) => {
           // A yearly plan holds a month of credits: its rate per credit is the yearly price over twelve months.
           const saving = subscriptionSavingPercent(p.billing_interval === 'year' ? { ...p, credits: p.credits * 12 } : p, packs);
           const yearly = p.billing_interval === 'year' ? yearlySaving(p, plans) : null;
           const planName = tOr(t, `app.credits.subscription.plan.${p.id}`, names[p.id] || t('app.paywall.planGeneric'));
+          const counts = !publicOnly && offerValues(values, p.credits);
           const on = !publicOnly && selected === p.id;
           // The radio's name is the card itself: plan, cadence, price and grant, so "Selected" is never all it says.
           const part = (name) => [uid, 'plan', index, name].join('-');
           return <li key={p.id} data-plan-card="" {...(publicOnly ? {} : { role: 'none' })}
             className={`relative rounded-[18px] border-2 p-4 text-[#FAFAFA] ${on ? 'border-[#FFD184] bg-[#29241B]' : 'border-[#85898F] bg-[#1B1D20]'}`}>
             {!publicOnly && selected === p.id && <VeyCardPeek />}
-            {saving && (
+            {publicOnly && saving && (
               <p className="mb-2 font-vx-mono text-[12px] font-bold text-[#FFD184]">
                 {t('pricing.subs.saving', { pct: saving })}
               </p>
@@ -161,7 +165,7 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
                 </p>
                 {yearly && (
                   <p className="mt-1 text-sm font-bold text-[#FFD184]">
-                    {t('public.subscription.yearly.save', { amount: money(yearly.amountCents), pct: yearly.pct })}
+                    {publicOnly ? t('public.subscription.yearly.save', { amount: money(yearly.amountCents), pct: yearly.pct }) : t('app.b90.save', { amount: money(yearly.amountCents) })}
                   </p>
                 )}
                 <p id={part('grant')} className="mt-2">
@@ -176,6 +180,14 @@ export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOn
             <p className="mt-2 text-sm text-[#C9CBD1]">
               {t('public.subscription.expiry')}
             </p>
+            {counts && <p className="mt-3 font-semibold">{t('app.b90.counts', {
+              i: counts[0].toLocaleString(locale), v: counts[1].toLocaleString(locale), s: counts[2].toLocaleString(locale)
+            })}</p>}
+            {!publicOnly && <div className="relative z-10 mt-3 border-t border-[#85898F] pt-3 text-sm text-[#C9CBD1]">
+              <strong>{t('app.b90.separate')}</strong>
+              <p>{t('app.paywall.publish.eyebrow')}{publish && ' · ' + money(publish.price_usd_cents) + ' / ' + t('cinema.pass.month')}</p>
+              <p>{t('app.paywall.publish.noCredits')} {t('app.publish.plan.fairFeature')}</p>
+            </div>}
             {publicOnly ? (
               <Link
                 href="/app/credits#credit-subscriptions"
@@ -283,7 +295,7 @@ export function CreditSubscriptionOffer() {
     </section>
   );
 }
-export function CreditSubscriptions() {
+export function CreditSubscriptions({ exampleKind = 'video' } = {}) {
   const account = useSyncExternalStore(onSessionChange, identity, noIdentity);
   const [recovery, setRecovery] = useState(null);
   // Keep only this checkout handoff across sign-in; private billing state remounts per account.
@@ -301,7 +313,7 @@ export function CreditSubscriptions() {
     setRecovery(info || { invalid: true });
   }, []);
   return (
-    <Billing
+    <Billing exampleKind={exampleKind}
       key={account}
       account={account}
       recovery={recovery}
@@ -309,7 +321,7 @@ export function CreditSubscriptions() {
     />
   );
 }
-function Billing({ account, recovery, setRecovery }) {
+function Billing({ account, recovery, setRecovery, exampleKind }) {
   const { t, locale } = useI18n();
   const translation = useRef(t);
   translation.current = t;
@@ -329,6 +341,17 @@ function Billing({ account, recovery, setRecovery }) {
     [plansAt, setPlansAt] = useState(null),
     [unread, setUnread] = useState(false),
     [offerChanged, setOfferChanged] = useState(false);
+  const [publish, setPublish] = useState(null);
+  useEffect(() => {
+    if (!account) return;
+    let active = true;
+    gatewayFetch('/social/plan').then(data => {
+      const monthly = data?.plans?.find(p => p.billing_interval === 'month');
+      if (active && Number.isSafeInteger(monthly?.price_usd_cents) && monthly.price_usd_cents > 0) setPublish(monthly);
+    }).catch(() => { if (active) setPublish(null); });
+    return () => { active = false; };
+  }, [account]);
+
   const generation = useRef(0),
     attempt = useRef(null),
     shownTerms = useRef(null),
@@ -568,6 +591,16 @@ function Billing({ account, recovery, setRecovery }) {
     },
     activePlan = catalog?.plans?.find((candidate) => candidate.id === sub?.plan_id),
     activeInterval = ownedSubscriptionInterval(sub, activePlan);
+  const [returnPath, setReturnPath] = useState(null);
+  useEffect(() => {
+    if (!account || !window.location.pathname.endsWith('/app/credits')) return;
+    try {
+      const idea = JSON.parse(sessionStorage.getItem('vx:offer-return'));
+      if (idea?.id === account && Date.now() - idea.at < 3600000 &&
+          ['/app/create', '/app/music/create', '/app/music/videos/new'].includes(idea.path)) setReturnPath(idea.path);
+    } catch { /* A blocked tab store has no return link. */ }
+  }, [account]);
+  const values = useOfferCatalog(Boolean(loaded && offering && account));
   return (
     <section
       id="credit-subscriptions"
@@ -575,8 +608,9 @@ function Billing({ account, recovery, setRecovery }) {
       className="mx-auto max-w-[1120px] px-4 py-8 sm:px-8"
       aria-labelledby="credit-subscriptions-heading"
     >
+      {returnPath && <Link className="inline-flex min-h-12 items-center underline" href={returnPath}>{t('app.b90.back')}</Link>}
       {loaded && offering ? (
-        <OfferHeader surface="generation" id="credit-subscriptions-heading">
+        <OfferHeader example={<OfferExample kind={exampleKind} catalog={values} />} surface="generation" id="credit-subscriptions-heading">
           <SixToolGuide />
         </OfferHeader>
       ) : (
@@ -745,7 +779,7 @@ function Billing({ account, recovery, setRecovery }) {
       {offering && (
         <div className="mt-6 grid gap-10 min-[840px]:grid-cols-[minmax(0,1fr)_36%]">
           <div>
-            <Plans
+            <Plans values={values} publish={publish}
               intro={(yearly) => (yearly
                 ? <p className="mt-4">{t('app.credits.subscription.introYearly')}</p>
                 : <p className="mt-4">{t('app.credits.subscription.intro')}</p>)}

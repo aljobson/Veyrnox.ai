@@ -203,23 +203,9 @@ test('check-in: released, today\'s invitation appears as it does now', async () 
   assert.equal(await checkin(false).shown(), true);
 });
 
-test('pack prompt: held, it neither shows nor spends its one showing; released, it shows', (t) => {
-  const writes = [], storage = { getItem: () => null, setItem: (key) => writes.push(key), removeItem() {} };
-  const h = hookHarness({ browser: { localStorage: storage, sessionStorage: storage } });
-  let held = true;
-  const { PaywallPrompt } = h.load('app/veyrnox/_components/PaywallPrompt.js', {
-    'next/navigation': { usePathname: () => '/app' }, '../../lib/authClient': { getStoredUserId: () => 'alice', onSessionChange: () => () => {} },
-    '../_lib/paywallPrompt.mjs': { paywallReason: ({ seenFirst }) => (seenFirst ? null : 'first') }, './HardPaywallFlag': { useHardPaywallEnabled: () => false },
-    '../_lib/optionalPrompts': { useOptionalPromptsHeld: () => held }, './Modal': {}, './Button': {}, './TopUpPacks': {},
-  });
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: false }));
-  const props = { credits: 100, createdAt: NEW };
-  assert.equal(h.render(PaywallPrompt, props), null);
-  assert.equal(fetch.mock.callCount(), 0);
-  assert.deepEqual(writes, []);
-  held = false;
-  assert.equal(h.render(PaywallPrompt, props)?.props.reason, 'first');
-  assert.ok(writes.includes('veyrnox_paywall_seen_alice'));
+test('no prompt is mounted before or after the first result', () => {
+  assert.doesNotMatch(read('app/veyrnox/_components/NavBar.js'), /PaywallPrompt/);
+  assert.doesNotMatch(read('app/veyrnox/_components/PaywallPrompt.js'), /veyrnox_paywall_|localStorage|sessionStorage/);
 });
 
 test('page tours never open by themselves, only when the person asks', async () => {

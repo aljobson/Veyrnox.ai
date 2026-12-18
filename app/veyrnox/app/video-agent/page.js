@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from '../../_components/HardPaywallFlag';
 import { PromptBox } from '../../_components/PromptBox';
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
@@ -35,6 +36,7 @@ const UNREACHABLE = { code: 'poll_unreachable' };
 const errorFor = (e) => (e instanceof GatewayError ? { code: e.code, retryAfter: e.retryAfter } : { code: 'internal' });
 
 export default function VideoAgent() {
+  const guard = usePaidPress();
   const { t, locale } = useI18n();
   const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
   const [balance, setBalance] = useState(null);
@@ -214,7 +216,7 @@ export default function VideoAgent() {
                 <button type="button" disabled={balanceLoading || busy} data-testid="agent-retry-balance" onClick={refreshBalance} className="min-h-11 text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-40">{t("app.videoAgent.retryBalance")}</button>
               </div>}
               {balanceState === 'insufficient' && <div className="text-xs">
-                <p data-testid="agent-shortfall" className="text-vx-fg">{t(pluralKey(t, locale, 'app.videoAgent.moreCredits', plan.credits - balance), { count: number(plan.credits - balance) })}</p>
+                <p data-testid="agent-shortfall" className="text-vx-fg">{t('app.b90.need', { have: number(balance), cost: number(plan.credits), short: number(plan.credits - balance) })}</p>
                 <Link href="/app/credits" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-vx-accent">{t("app.videoAgent.compare")}</Link>
               </div>}
               <p className="text-xs text-vx-fg-muted">{t("app.videoAgent.refund")}</p>
@@ -224,8 +226,8 @@ export default function VideoAgent() {
 
 
           {plan && !stalePlan && !expired
-            ? <PricedCreateButton testId="agent-approve" label={t('app.videoAgent.approveShort')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onPress={onApprove} />
-            : <PricedCreateButton testId="agent-plan" label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyText={busy ? t('app.videoAgent.planning') : undefined} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onPress={onPlan} />}
+            ? <PricedCreateButton testId="agent-approve" label={t('app.b90.create')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || balanceLoading || balance == null || stalePlan || !narration.ok} onPress={guard({ kind: 'agent', price: plan.credits, balance }, onApprove)} />
+            : <PricedCreateButton testId="agent-plan" nonPayment label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyText={busy ? t('app.videoAgent.planning') : undefined} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onPress={onPlan} />}
         </CreatePageLayout>
       </Main>
     </div>

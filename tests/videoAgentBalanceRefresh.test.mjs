@@ -34,6 +34,7 @@ function harness(initialPlan = plan) {
   };
   const stubs = {
     ...englishAppImports,
+    '../../_components/HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     react: fakeReact,
     '../../_lib/gateway': { GatewayError: class extends Error {}, gatewayFetch: (path, options = {}) => {
       assert.equal(path, '/balance', 'revalidation must not submit or plan a generation');
@@ -93,7 +94,7 @@ test('Video Agent refreshes on focus and visible return, blocking approval until
     assert.equal(page.reads.length, 3);
     page.reads[2].resolve({ balance: 100 }); await tick();
     assert.equal(page.balance(), 100);
-    assert.equal(approve(page.render()).props.disabled, true, 'a newly insufficient balance cannot approve');
+    assert.equal(approve(page.render()).props.disabled, false, 'a newly insufficient balance opens the sheet');
   } finally { page.restore(); }
 });
 
@@ -106,7 +107,7 @@ test('an older overlapping balance response cannot overwrite a newer insufficien
     page.reads[0].resolve({ balance: 800 }); await tick();
     assert.equal(page.balance(), 100);
     assert.equal(page.loading(), false);
-    assert.equal(approve(page.render()).props.disabled, true);
+    assert.equal(approve(page.render()).props.disabled, false);
   } finally { page.restore(); }
 });
 
@@ -158,7 +159,7 @@ test('a ready plan shows its price once, on the approve button, and keeps the sh
     assert.equal(find(tree, node => node.props['data-testid'] === 'agent-balance'), null);
     assert.match(approve(tree).props.creditsText, /165/);
     const status = find(tree, node => node.props.role === 'status');
-    assert.doesNotMatch(text(status), /165|\bcr\b|balance/i, 'the status line repeats neither price nor balance');
+    assert.match(text(status), /100 credits.*165.*65 more/);
     assert.match(text(status), /About|Synthetic shot/);
     assert.ok(find(status, node => node.props['data-testid'] === 'agent-shortfall'));
     assert.match(text(status), /come back automatically/);

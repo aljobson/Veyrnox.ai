@@ -20,7 +20,7 @@ function seeded(pairs) {
   }, source);
 }
 
-async function openPage({ locale = 'en', error } = {}) {
+async function openPage({ locale = 'en', error, live = true } = {}) {
   const sent = [];
   let press;
   const models = ['qwen3-tts', 'minimax-speech-2.6-hd'].map((id) => ({ id, name: id, isSpeech: true, gated: false, credits: 3 }));
@@ -40,13 +40,14 @@ async function openPage({ locale = 'en', error } = {}) {
       ]),
     },
     moduleMocks: {
-      '../../_lib/useCatalog': { useCatalog: () => ({ models, loading: false }) },
+      '../../_lib/useCatalog': { useCatalog: () => ({ models, loading: false, live }) },
       '../../_lib/gateway': gateway,
       '../../_lib/jobHistory': { pushJobHistory() {} },
       '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {}, addJob() {}, clearJobs() {} }) },
       '../../_lib/useVeyErrorMood': { __esModule: true, default() {} },
       '../../_components/create/CreatePageLayout': { CreatePageLayout: ({ children }) => children },
       '../../_components/create/ControlPopover': { ControlPopover: ({ icon, value, children }) => React.createElement('div', { 'data-chip': icon, 'data-value': value }, icon === 'microphone' ? children : null) },
+      '../../_components/HardPaywallFlag': { usePaidPress: () => (_, send) => send },
       '../../_components/create/PricedCreateButton': { PricedCreateButton: ({ onPress, disabled }) => { press = onPress; return React.createElement('button', { disabled }); } },
     },
   });
@@ -78,4 +79,11 @@ test('a refused voice gives its own reason in every language', async () => {
     const { html } = await openPage({ locale: code, error: CODE });
     assert.ok(html.includes(reason), `${code}: the page shows the reason`);
   }
+});
+
+test('a fallback voice list does not authorise paid speech', async () => {
+  const { html, sent } = await openPage({ live: false });
+  assert.match(html, /<button disabled=""><\/button>/);
+  assert.match(html, /The price did not load/);
+  assert.equal(sent.length, 0);
 });

@@ -386,5 +386,11 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming, 
     status: status.startsWith('app.create.') ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
     sourceEdited: release,
+    attached: Object.values(draft?.sources ?? {}).some(value => Array.isArray(value) ? value.length > 0 : Boolean(value)),
+    keepIdea() {
+      if (!saved || !actor || actorSnapshot() !== actor) return false;
+      const current = cleanCreateDraft(draft);
+      return Boolean(current && JSON.stringify(readCreateDraft(sessionStorage, actor)) === JSON.stringify(current));
+    },
   };
 }

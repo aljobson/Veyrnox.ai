@@ -34,8 +34,8 @@ test('editing the brief or aspect drops the plan, so a stale plan can never be a
     assert.match(page, /setValue\(value\); setPlan\(null\);/);
 });
 
-test('Approve is disabled when the plan has expired or the balance cannot cover it', () => {
-    assert.match(page, /disabled=\{busy \|\| expired \|\| cannotAfford \|\| stalePlan \|\| !narration\.ok\}/);
+test('Approve is disabled when the plan has expired or the balance is unknown', () => {
+    assert.match(page, /disabled=\{busy \|\| expired \|\| balanceLoading \|\| balance == null \|\| stalePlan \|\| !narration\.ok\}/);
     assert.match(page, /if \(inFlight\.current \|\| !plan \|\| expired \|\| cannotAfford \|\| stalePlan \|\| !narration\.ok \|\| plan\.draftVersion !== draftVersion\.current\) return;/);
 });
 

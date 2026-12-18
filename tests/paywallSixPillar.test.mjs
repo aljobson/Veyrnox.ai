@@ -49,6 +49,7 @@ function load(states) {
     '../_lib/creditSubscriptionUi': { ...ui, canCheckCoolingOffRefund: () => false },
     './VeyCardPeek': { VeyCardPeek: () => null },
     './Skeleton': { Bones: () => null },
+    './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null },
     './OfferHeader': header,
     './OfferSummary': transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header }),
     '../../lib/authClient': {}, '../_lib/gateway': {},
@@ -72,11 +73,11 @@ const checkedRadio = (html) => html.split(/<li /).find((card) => /<input type="r
 test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {
   const html = billing();
   assert.match(html, /role="radiogroup"/);
-  assert.equal((html.match(/type="radio"/g) || []).length, 3, 'monthly is shown first: Lite, Starter, Plus');
+  assert.equal((html.match(/type="radio"/g) || []).length, 3, 'monthly is shown first: Starter, Lite, Plus');
   assert.equal(checkedRadio(html), 'Starter');
   assert.equal((html.match(/>Recommended</g) || []).length, 1);
   const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
-  assert.deepEqual(cards.map((card) => /^data-plan-card="" role="none" class="[^"]*border-\[#FFD184\][^"]*bg-\[#29241B\]/.test(card)), [false, true, false], 'only the selected card is amber on warm charcoal');
+  assert.deepEqual(cards.map((card) => /^data-plan-card="" role="none" class="[^"]*border-\[#FFD184\][^"]*bg-\[#29241B\]/.test(card)), [true, false, false], 'only the selected card is amber on warm charcoal');
   assert.doesNotMatch(html, /-monthly|-yearly/, 'a raw plan id never reaches the page');
   assert.match(html, />Selected</);
 });
@@ -142,11 +143,11 @@ test('packs and Publish keep their own headers and wording, and never promise th
   assert.equal(appEnglish['app.paywall.publish.note'], 'Publishing doesn’t add AI generation credits.');
 });
 
-test('the web gate stays blocking: no Later, no Escape, legal and account links remain', () => {
+test('the offer supports dismissal with the shared modal and keeps legal links', () => {
   const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
   assert.match(gate, /bg-\[#101113\]/);
   assert.doesNotMatch(gate, /'Escape'|onKeyDown|app\.hardPaywall\.later|restorePurchases/);
-  for (const needle of ['/legal/terms', '/legal/privacy', 'signOut', 'DeleteAccountPanel', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
+  for (const needle of ['/legal/terms', '/legal/privacy', 'app.credits.paywall.later', '<Modal onCancel={onClose}', 'useLockWhileMounted']) assert.ok(gate.includes(needle), needle);
 });
 
 test('each card is one radio in a radiogroup with no list items in between, named by its plan, price, period and grant', () => {
@@ -154,7 +155,7 @@ test('each card is one radio in a radiogroup with no list items in between, name
   const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
   assert.equal(cards.length, 3);
   for (const card of cards) assert.match(card, /^data-plan-card="" role="none"/, 'the list item is presentational inside the radiogroup');
-  const selected = cards[1];
+  const selected = cards[0];
   const ids = selected.match(/<input type="radio"[^>]*aria-labelledby="([^"]+)"/)[1].split(' ');
   const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</(?:h3|p|span)>`))?.[1].trim(); // plain text only: a nested element fails rather than being stripped
   const name = ids.map(text).join(' ');
@@ -201,11 +202,11 @@ test('the sales header stands only above plans that can be bought', () => {
 
 test('text and focus on the dark gate keep their contrast in light, dark and high-contrast themes', () => {
   const gate = read(path.join(COMPONENTS, 'HardPaywallGate.jsx'));
-  const locked = gate.slice(gate.indexOf('function Locked'));
-  assert.match(locked, /<Main className="vx-dark-surface [^"]*bg-\[#101113\]/);
+  const locked = gate.slice(gate.indexOf('function PlanDialog'));
+  assert.match(locked, /<div className="vx-dark-surface [^"]*bg-\[#101113\]/);
   assert.doesNotMatch(locked, /text-vx-fg-body/, 'no theme-following body text on the fixed dark canvas');
-  assert.match(locked, /text-\[#C9CBD1\]">\{t\('app\.hardPaywall\.paidBody'\)\}/);
-  assert.match(gate, /const link = \[[^\]]*'focus-visible:outline-\[#FFD184\]'\]\.join\(' '\);/);
+  assert.match(locked, /text-\[#C9CBD1\]">\{t\(planRequired \? 'app.b90.pro' : 'app.paywall.generation.body'\)\}/);
+  assert.match(gate, /focus-visible:outline-\[#FFD184\]/);
   const css = read('app/veyrnox/veyrnox.css');
   const scope = css.slice(css.indexOf('.vx-dark-surface {'), css.indexOf('}', css.indexOf('.vx-dark-surface {')));
   assert.match(scope, /--vx-fg-body: 201 201 207;/);
