@@ -227,3 +227,75 @@ test('standalone Credits reserves a review slot after the cards and cadence focu
   assert.match(summary, /data-credits-review/);
   assert.match(source, /onFocus=.*currentTarget\.scrollIntoView/);
 });
+
+test('standalone sticky review bar reserves its measured height and keeps focused controls above a single-line or wrapped bar', () => {
+  const shared = { '../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) } };
+  const header = transpile(path.join(COMPONENTS, 'OfferHeader.jsx'), shared);
+  const { scrollAboveBar } = transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header });
+  assert.equal(typeof scrollAboveBar, 'function');
+  // Single-line bar (72 px, top 595): guide at y543–587 is shifted clear of the bar + focus ring clearance.
+  const single = { top: 595, bottom: 667, height: 72 };
+  const shiftSingle = scrollAboveBar({ top: 543, bottom: 587, height: 44 }, single);
+  assert.ok(shiftSingle > 0 && 587 - shiftSingle <= single.top - 12);
+  // Wrapped two-line bar (104 px, top 563): partial obstruction (y543–587) and full obstruction at 90 px offset (y609–653).
+  const wrapped = { top: 563, bottom: 667, height: 104 };
+  const shiftPartial = scrollAboveBar({ top: 543, bottom: 587, height: 44 }, wrapped);
+  assert.equal(shiftPartial, 36);
+  assert.ok(587 - shiftPartial <= wrapped.top - 12);
+  const shiftCovered = scrollAboveBar({ top: 609, bottom: 653, height: 44 }, wrapped);
+  assert.equal(shiftCovered, 102);
+  assert.ok(653 - shiftCovered <= wrapped.top - 12);
+  // Already clear above the bar, or desktop hidden bar (height 0): no scroll.
+  assert.equal(scrollAboveBar({ top: 320, bottom: 364, height: 44 }, wrapped), 0);
+  assert.equal(scrollAboveBar({ top: 609, bottom: 653, height: 44 }, { top: 667, bottom: 667, height: 0 }), 0);
+  // Tall element never scrolls its top past the top clearance.
+  assert.equal(scrollAboveBar({ top: 20, bottom: 640, height: 620 }, wrapped), 8);
+  // Standalone effect reserves scrollPaddingBottom for single-line and wrapped bar heights, scrolls obscured focusin targets, ignores bar-internal focus, and restores on cleanup.
+  let barRect = { top: 595, bottom: 667, height: 72 };
+  const insideBar = { getBoundingClientRect: () => ({ top: 607, bottom: 655, height: 48 }) };
+  const slot = { closest: () => null, contains: (el) => el === insideBar, getBoundingClientRect: () => barRect };
+  const effects = [];
+  const states = [slot, true];
+  const { OfferSummary } = transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), {
+    ...shared,
+    './OfferHeader': header,
+    'react-dom': { createPortal: () => null },
+    react: { ...React, useState: () => [states.shift(), () => {}], useRef: (v) => ({ current: v }), useEffect: (fn) => effects.push(fn) },
+  });
+  renderToStaticMarkup(React.createElement(OfferSummary, { plan: PLANS[0], planName: 'Starter', price: '$19', interval: 'month', ctaDisabled: true, onCheckout: () => {} }));
+  const listeners = new Map();
+  const scrolls = [];
+  let resizeCb = null;
+  let disconnected = false;
+  const saved = { document: globalThis.document, window: globalThis.window, ResizeObserver: globalThis.ResizeObserver };
+  try {
+    globalThis.document = {
+      documentElement: { style: { scrollPaddingBottom: '8px' } },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type, fn) => { if (listeners.get(type) === fn) listeners.delete(type); },
+    };
+    globalThis.window = { innerHeight: 667, scrollBy: (opts) => scrolls.push(opts) };
+    globalThis.ResizeObserver = class { constructor(cb) { resizeCb = cb; } observe() {} disconnect() { disconnected = true; } };
+    const cleanup = effects[1]();
+    assert.equal(globalThis.document.documentElement.style.scrollPaddingBottom, '84px', 'single-line bar reserves 72 + 12 px');
+    // Bar wraps to two lines (104 px, top 563): ResizeObserver updates scrollPaddingBottom.
+    barRect = { top: 563, bottom: 667, height: 104 };
+    resizeCb();
+    assert.equal(globalThis.document.documentElement.style.scrollPaddingBottom, '116px', 'wrapped bar reserves 104 + 12 px');
+    const onFocusIn = listeners.get('focusin');
+    assert.equal(typeof onFocusIn, 'function');
+    // Focus inside the sticky bar itself never triggers a scroll.
+    onFocusIn({ target: insideBar });
+    assert.equal(scrolls.length, 0);
+    // Focus on Explore all six tools (partially covered y543–587 and fully covered y609–653) scrolls clear of the wrapped bar.
+    onFocusIn({ target: { getBoundingClientRect: () => ({ top: 543, bottom: 587, height: 44 }) } });
+    onFocusIn({ target: { getBoundingClientRect: () => ({ top: 609, bottom: 653, height: 44 }) } });
+    assert.deepEqual(scrolls, [{ top: 36, behavior: 'instant' }, { top: 102, behavior: 'instant' }]);
+    cleanup();
+    assert.equal(disconnected, true);
+    assert.equal(listeners.size, 0);
+    assert.equal(globalThis.document.documentElement.style.scrollPaddingBottom, '8px', 'restores prior scrollPaddingBottom');
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});

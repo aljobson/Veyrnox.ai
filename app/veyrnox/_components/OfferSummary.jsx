@@ -6,6 +6,20 @@ import { FOCUS_RING } from './OfferHeader';
 
 // The consent box is pinned legal markup, so its amber keyboard focus comes from here.
 const CONSENT_FOCUS = ['[&_input:focus-visible]:outline', '[&_input:focus-visible]:outline-2', '[&_input:focus-visible]:outline-offset-2', '[&_input:focus-visible]:outline-[#FFD184]'].join(' ');
+const FOCUS_CLEARANCE = 12;
+
+/**
+ * Scroll delta needed to lift a focused element clear of the standalone sticky review bar.
+ * @param {{ top: number, bottom: number }} targetRect
+ * @param {{ top: number, height: number }} barRect
+ * @param {number} [clearance]
+ */
+export function scrollAboveBar(targetRect, barRect, clearance = FOCUS_CLEARANCE) {
+  if (!targetRect || !barRect || barRect.height <= 0) return 0;
+  const limit = barRect.top - clearance;
+  if (targetRect.bottom <= limit) return 0;
+  return Math.min(targetRect.bottom - limit, Math.max(0, targetRect.top - clearance));
+}
 
 // The renewal summary beside the plan cards (PAYWALL-6PILLAR-WEB-01). It only repeats the chosen row: name, live
 // price and period, the server's monthly grant and how unused credits end. Selecting a card never charges; the
@@ -40,6 +54,33 @@ export function OfferSummary({ plan, planName, price, interval, grant, ctaDisabl
     observer.observe(summary.current);
     return () => { resize.disconnect(); observer.disconnect(); };
   }, []);
+  const hasPlan = Boolean(plan);
+  useEffect(() => {
+    if (!slot || !below || !hasPlan || slot.closest?.('dialog')) return;
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingBottom;
+    const syncPadding = () => {
+      const height = Math.ceil(slot.getBoundingClientRect().height);
+      root.style.scrollPaddingBottom = height > 0 ? `${height + FOCUS_CLEARANCE}px` : previous;
+    };
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(syncPadding) : null;
+    resize?.observe(slot);
+    syncPadding();
+    const reveal = (event) => {
+      const el = event.target;
+      if (typeof el?.getBoundingClientRect !== 'function' || slot.contains(el)) return;
+      const barRect = slot.getBoundingClientRect();
+      if (barRect.height <= 0 || barRect.top >= window.innerHeight) return;
+      const shift = scrollAboveBar(el.getBoundingClientRect(), barRect);
+      if (shift > 0) window.scrollBy({ top: shift, behavior: 'instant' });
+    };
+    document.addEventListener('focusin', reveal);
+    return () => {
+      resize?.disconnect();
+      document.removeEventListener('focusin', reveal);
+      root.style.scrollPaddingBottom = previous;
+    };
+  }, [slot, below, hasPlan]);
   function review() {
     summary.current.scrollIntoView({ block: 'center' });
     summary.current.querySelector('input[type="checkbox"]')?.focus({ preventScroll: true });
