@@ -60,20 +60,27 @@ jobs:
       # Node builtins and global fetch only, so no npm install.
       - name: Plan
         id: plan
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
         run: |
+          set -euo pipefail
+          set +e
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            node scripts/apply-migrations.mjs plan --only="$INPUT_ONLY" | tee plan.txt
+            node scripts/apply-migrations.mjs plan --only="$INPUT_ONLY" > plan.txt
           else
-            node scripts/apply-migrations.mjs plan | tee plan.txt
+            node scripts/apply-migrations.mjs plan > plan.txt
           fi
+          plan_status=$?
+          set -e
+          cat plan.txt
           { echo '### Migrations pending on production'; echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$plan_status"
 
   apply:
     needs: plan
-    if: needs.plan.outputs.count != '0' && github.ref == 'refs/heads/main'
+    if: needs.plan.result == 'success' && needs.plan.outputs.count != '' && needs.plan.outputs.count != '0' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production-database
@@ -129,11 +136,14 @@ jobs:
 
       - name: Apply
         if: env.HAS_TOKEN == 'true' && steps.tip.outputs.stale != 'true'
+        shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.only || '' }}
+          PLAN_COUNT: ${{ needs.plan.outputs.count }}
         run: |
+          set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             node scripts/apply-migrations.mjs apply --only="$INPUT_ONLY"
           else

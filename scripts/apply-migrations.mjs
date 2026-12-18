@@ -58,6 +58,7 @@ const FILE_RE = /^(\d{4})_[a-z0-9_]+\.sql$/;
 const APPLIED_HEADER_RE = /^--\s*Applied name:\s*([0-9]{4}_[a-z0-9_]+)/gim;
 const TIMEOUT_MS = 60000;
 export const ONLY_ENV_VAR = 'APPLY_MIGRATIONS_ONLY';
+export const PLAN_COUNT_ENV_VAR = 'PLAN_COUNT';
 
 /** 'https://<20 lowercase letters or digits>.supabase.co' -> ref. Anything else throws. */
 export function projectRef(url) {
@@ -130,6 +131,21 @@ export function parseOnlyList(raw) {
 }
 
 /**
+ * Require a strictly positive integer plan count (from needs.plan.outputs.count).
+ * Fails closed on zero, negative, empty, non-integer, or unreadable values.
+ *
+ * @param {unknown} raw
+ * @returns {number}
+ */
+export function requirePositivePlanCount(raw) {
+    const text = typeof raw === 'string' ? raw.trim() : String(raw ?? '');
+    if (!/^[1-9]\d*$/.test(text)) {
+        throw new Error(`refusing apply: plan count must be a positive integer, got ${JSON.stringify(raw ?? '')}; nothing was applied.`);
+    }
+    return Number(text);
+}
+
+/**
  * Parse CLI arguments and environment for plan/apply.
  * Rejects unknown flags, duplicate --only, empty --only / APPLY_MIGRATIONS_ONLY,
  * and supplying both --only and APPLY_MIGRATIONS_ONLY at once.
@@ -173,6 +189,10 @@ export function parseCliArgs(argv, env = {}) {
     const isAutomatedPushApply = env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'push';
     if (mode === 'apply' && rawOnly === null && !isAutomatedPushApply) {
         throw new Error(`manual apply requires an explicit --only list or ${ONLY_ENV_VAR}; nothing was applied.`);
+    }
+    const hasPlanCount = Object.prototype.hasOwnProperty.call(env, PLAN_COUNT_ENV_VAR);
+    if (mode === 'apply' && (hasPlanCount || env.GITHUB_ACTIONS === 'true')) {
+        requirePositivePlanCount(env[PLAN_COUNT_ENV_VAR]);
     }
     return { mode, only: parseOnlyList(rawOnly) };
 }

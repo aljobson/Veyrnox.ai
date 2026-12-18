@@ -7,8 +7,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     ONLY_ENV_VAR,
+    PLAN_COUNT_ENV_VAR,
     projectRef,
     parseOnlyList,
+    requirePositivePlanCount,
     parseCliArgs,
     pendingMigrations,
     applyPending,
@@ -240,7 +242,7 @@ test('parseOnlyList fails closed on empty, whitespace, mistyped, or duplicate en
 test('parseCliArgs accepts --only and APPLY_MIGRATIONS_ONLY and rejects mistyped or ambiguous invocations', () => {
     assert.deepEqual(parseCliArgs(['plan'], {}), { mode: 'plan', only: null });
     assert.deepEqual(
-        parseCliArgs(['apply'], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push' }),
+        parseCliArgs(['apply'], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', [PLAN_COUNT_ENV_VAR]: '3' }),
         { mode: 'apply', only: null },
     );
     assert.throws(() => parseCliArgs(['apply'], {}), /manual apply requires an explicit --only/);
@@ -534,4 +536,70 @@ test('blank or missing manual scope fails closed with zero applies across CLI an
     assert.match(workflow, /workflow_dispatch:[\s\S]*?only:[\s\S]*?required:\s*true/);
     assert.match(workflow, /if \[ "\$EVENT_NAME" = "workflow_dispatch" \]; then\s+node scripts\/apply-migrations\.mjs plan --only="\$INPUT_ONLY"/);
     assert.match(workflow, /if \[ "\$EVENT_NAME" = "workflow_dispatch" \]; then\s+node scripts\/apply-migrations\.mjs apply --only="\$INPUT_ONLY"/);
+});
+
+test('requirePositivePlanCount refuses zero, empty, negative, and unreadable plan counts', () => {
+    assert.equal(requirePositivePlanCount('1'), 1);
+    assert.equal(requirePositivePlanCount('3'), 3);
+    assert.equal(requirePositivePlanCount(' 12 '), 12);
+
+    for (const bad of ['0', '', '   ', undefined, null, '-1', '01', '1.5', 'NaN', 'unreadable', '1 pending']) {
+        assert.throws(() => requirePositivePlanCount(bad), /plan count must be a positive integer.*nothing was applied/, String(bad));
+    }
+});
+
+test('apply refuses zero, empty, or unreadable PLAN_COUNT before touching production', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const script = join(root, 'scripts/apply-migrations.mjs');
+
+    // parseCliArgs checks
+    assert.throws(
+        () => parseCliArgs(['apply'], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push' }),
+        /plan count must be a positive integer/,
+    );
+    assert.throws(
+        () => parseCliArgs(['apply', '--only=0704_a'], { [PLAN_COUNT_ENV_VAR]: '0' }),
+        /plan count must be a positive integer/,
+    );
+    assert.throws(
+        () => parseCliArgs(['apply', '--only=0704_a'], { [PLAN_COUNT_ENV_VAR]: 'unreadable' }),
+        /plan count must be a positive integer/,
+    );
+
+    // CLI subprocess checks: zero, empty, unreadable, and missing in Actions
+    const cases = [
+        { args: ['apply', '--only=0704_your_wins_detail'], env: { [PLAN_COUNT_ENV_VAR]: '0' } },
+        { args: ['apply', '--only=0704_your_wins_detail'], env: { [PLAN_COUNT_ENV_VAR]: '' } },
+        { args: ['apply', '--only=0704_your_wins_detail'], env: { [PLAN_COUNT_ENV_VAR]: 'not-a-number' } },
+        { args: ['apply', '--only=0704_your_wins_detail'], env: { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch' } },
+    ];
+    for (const { args, env } of cases) {
+        let code = 0;
+        let stderr = '';
+        try {
+            execFileSync(process.execPath, [script, ...args], {
+                env: { PATH: process.env.PATH, ...env },
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+            });
+        } catch (err) {
+            code = err.status;
+            stderr = String(err.stderr ?? '');
+        }
+        assert.equal(code, 2, `expected exit 2 for ${JSON.stringify(env)}`);
+        assert.match(stderr, /plan count must be a positive integer.*nothing was applied/);
+    }
+});
+
+test('workflow propagates plan failure exit status and gates apply on positive plan count', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const workflow = readFileSync(join(root, '.github/workflows/apply-migrations.yml'), 'utf8');
+
+    // Must not hide plan exit code behind a tee pipeline
+    assert.doesNotMatch(workflow, /apply-migrations\.mjs plan.*\|\s*tee/);
+    assert.match(workflow, /- name: Plan[\s\S]*?shell: bash[\s\S]*?set -euo pipefail[\s\S]*?plan_status=\$\?[\s\S]*?exit "\$plan_status"/);
+
+    // Apply job must require plan success and non-empty, non-zero count, and pass PLAN_COUNT to the runner
+    assert.match(workflow, /if: needs\.plan\.result == 'success' && needs\.plan\.outputs\.count != '' && needs\.plan\.outputs\.count != '0' && github\.ref == 'refs\/heads\/main'/);
+    assert.match(workflow, /- name: Apply[\s\S]*?PLAN_COUNT: \$\{\{ needs\.plan\.outputs\.count \}\}/);
 });
