@@ -43,7 +43,7 @@ export function AllToolsGrid({ tasks }: { tasks: ToolAction[] }) {
             const items = keys.map(key => actions.get(key)).filter((item): item is ToolAction => !!item);
             if (!items.length) return null;
             return <View key={section} style={styles.section}>
-                <Text accessibilityRole="header" variant="title2" style={[styles.heading, { color: palette.ink }]}>{t(`toolsDir.section.${section}`)}</Text>
+                <Text accessibilityRole="header" variant="title2" style={[styles.heading, { color: palette.ink, fontSize: 20 * palette.textScale, lineHeight: 26 * palette.textScale }]}>{t(`toolsDir.section.${section}`)}</Text>
                 <ToolGrid items={items} />
             </View>;
         })}
@@ -53,5 +53,5 @@ export function AllToolsGrid({ tasks }: { tasks: ToolAction[] }) {
 const styles = StyleSheet.create({
     sections: { gap: 28, paddingVertical: 12 },
     section: { gap: 16 },
-    heading: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
+    heading: { fontWeight: '600' },
 });

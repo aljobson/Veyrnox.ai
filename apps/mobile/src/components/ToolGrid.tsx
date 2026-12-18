@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { rawText } from '../lib/i18n/translate';
 import { toolDrawings } from '../lib/toolDrawings';
+import { TEXT_SCALE } from '../theme';
 import { Text } from './ui';
 import { useAppearance } from './ui/AppearanceContext';
 
@@ -14,7 +15,8 @@ const colors = {
 };
 
 export function useToolColors() {
-    return colors[useAppearance().scheme];
+    const { scheme, settings } = useAppearance();
+    return { ...colors[scheme], textScale: TEXT_SCALE[settings.textSize] };
 }
 
 export function ToolDrawing({ name }: { name: string }) {
@@ -29,7 +31,7 @@ export function ToolGrid({ items, compact = false }: { items: ToolAction[]; comp
     const [width, setWidth] = useState(0);
     const [focus, setFocus] = useState<string>();
     const palette = useToolColors();
-    const minimum = (compact ? 104 : 78) * Math.max(1, fontScale);
+    const minimum = (compact ? 104 : 78) * Math.max(1, fontScale * palette.textScale);
     const columns = Math.max(1, Math.min(6, Math.floor((width + 8) / (minimum + 8))));
     const cellWidth = (width + 8) / columns - 8;
 
@@ -42,13 +44,13 @@ export function ToolGrid({ items, compact = false }: { items: ToolAction[]; comp
                     accessibilityState={{ selected: item.selected }}
                     onFocus={() => setFocus(item.key)} onBlur={() => setFocus(undefined)} onPress={item.onPress}
                     style={({ pressed }) => [styles.cell, { width: width ? cellWidth : '100%' },
-                        focus === item.key && { outlineColor: palette.focus, outlineWidth: 2, outlineOffset: compact ? 4 : 3 },
+                        focus === item.key && { outlineColor: palette.focus, outlineWidth: 2, outlineOffset: 3 },
                         compact && pressed && styles.pressed]}>
                     {({ pressed }) => <>
                         <View style={!compact && [styles.circle, { backgroundColor: pressed ? palette.pressed : palette.circle }]}>
                             <ToolDrawing name={item.key} />
                         </View>
-                        <Text variant="callout" style={[styles.label, { color: palette.ink }]}>{item.label}</Text>
+                        <Text variant="callout" style={[styles.label, { color: palette.ink, fontSize: 14 * palette.textScale, lineHeight: 19 * palette.textScale }]}>{item.label}</Text>
                         {item.selected && <View style={[styles.mark, { backgroundColor: palette.ink }]} />}
                     </>}
                 </Pressable>
@@ -62,7 +64,7 @@ const styles = StyleSheet.create({
     cell: { alignItems: 'center', minHeight: 88, minWidth: 48, gap: 8, borderRadius: 8 },
     circle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
     icon: { width: 28, height: 28 },
-    label: { width: '100%', textAlign: 'center', fontSize: 14, lineHeight: 19, fontWeight: '500' },
+    label: { width: '100%', textAlign: 'center', fontWeight: '500' },
     mark: { width: 24, height: 2 },
     pressed: { opacity: 0.65 },
 });
