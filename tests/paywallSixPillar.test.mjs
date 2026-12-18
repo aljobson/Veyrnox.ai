@@ -70,6 +70,22 @@ const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure c
 // The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
 const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
 
+test('annual output uses twelve whole monthly allowances and requires current prices', () => {
+  const { Plans } = load([]);
+  const models = ['text-to-image', 'text-to-video', 'text-to-audio'].map((modality, i) => ({
+    modality, credits: [7, 20, 5][i], capabilities: { inputs: { lyrics: true } },
+  }));
+  const cards = (initialCadence, stale = false) => renderToStaticMarkup(React.createElement(Plans, {
+    plans: PLANS, packs: [], initialCadence, values: { models, stale },
+  }));
+  const annual = cards('year');
+  assert.match(annual, /Up to 285 images, 100 videos or 400 songs/);
+  assert.match(annual, /Over 12 months, up to 3,420 images, 1,200 videos or 4,800 songs/);
+  assert.equal((annual.match(/Over 12 months/g) || []).length, 3);
+  assert.doesNotMatch(cards('month'), /Over 12 months/);
+  assert.doesNotMatch(cards('year', true), /Over 12 months/);
+});
+
 test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {
   const html = billing();
   assert.match(html, /role="radiogroup"/);

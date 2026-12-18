@@ -178,6 +178,13 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
             {counts && <p className="mt-3 font-semibold">{t('app.b90.counts', {
               i: counts[0].toLocaleString(locale), v: counts[1].toLocaleString(locale), s: counts[2].toLocaleString(locale)
             })}</p>}
+            {counts && p.billing_interval === 'year' && (
+              <p className="mt-2 font-semibold">{t('app.b90.annualCounts', {
+                i: (counts[0] * 12).toLocaleString(locale),
+                v: (counts[1] * 12).toLocaleString(locale),
+                s: (counts[2] * 12).toLocaleString(locale),
+              })}</p>
+            )}
             {!publicOnly && <div className="relative z-10 mt-3 border-t border-[#85898F] pt-3 text-sm text-[#C9CBD1]">
               <strong>{t('app.b90.separate')}</strong>
               <p>{t('app.paywall.publish.eyebrow')}{publish && ' · ' + money(publish.price_usd_cents) + ' / ' + t('cinema.pass.month')}</p>
@@ -847,7 +854,12 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
                   </span>
                 </label></BindingText>))}
                 <p className="mt-3 text-sm">
-                  {t("app.credits.subscription.renewalHelp")}
+                  {t("app.credits.subscription.renewalHelp")}{' '}
+                  <LegalLink element="Link" href="/legal/terms" className="underline">
+                    {t("home.publish.terms")}</LegalLink>{' '}
+                  ·{' '}
+                  <LegalLink element="Link" href="/legal/privacy" className="underline">
+                    {t("cinema.report.privacy")}</LegalLink>
                 </p>
               </OfferSummary>
             </div>
