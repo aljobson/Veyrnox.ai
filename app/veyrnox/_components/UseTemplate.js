@@ -39,7 +39,7 @@ export function UseTemplate(props) {
   if (props.templateSwap || shared?.offer) return <SwapComposer offer={props.templateSwap || shared.offer} />;
   if (shared?.loading) return <div aria-busy="true" className="min-h-48" />;
   if (shared) return <LegacyUseTemplate {...props} />;
-  return <TemplateSwapBoundary id={props.preset.id}><StandaloneUseTemplate {...props} /></TemplateSwapBoundary>;
+  return <TemplateSwapBoundary key={props.preset.id} id={props.preset.id}><StandaloneUseTemplate {...props} /></TemplateSwapBoundary>;
 }
 function StandaloneUseTemplate(props) {
   const shared = useResolvedSwap();

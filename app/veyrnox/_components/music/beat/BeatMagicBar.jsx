@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from '../../HardPaywallFlag';
 import { assertBeatWritable, beatReadOnly, BEAT_READ_ONLY_MESSAGE, capabilityGeneration, assertBeatGeneration } from '../../../_lib/music/beat/beatCompatibility.mjs';
 import { tOr } from '../../../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../../../components/I18nProvider';
@@ -28,6 +29,7 @@ function friendly(reason, t) {
  * private songs in the Music Library, like every Create pair.
  */
 export default function BeatMagicBar({ doc, loops, announce, hidePrompt = false }) {
+  const guard = usePaidPress();
   const { t } = useI18n();
   const [prompt, setPrompt] = useState('');
   const bars = barChoices(doc.tempo.bpm);
@@ -115,7 +117,7 @@ export default function BeatMagicBar({ doc, loops, announce, hidePrompt = false 
       {!hidePrompt && quote && !generation ? (<div className="rounded-xl border border-vx-accent/40 bg-vx-accent/10 p-3">
           <p className="font-bold">{t('app.music.beat.ui.two.loops')}<span className="text-vx-money">{quote.total_credits}{t('app.music.beat.ui.credits.2')}</span></p>
           <p className="text-sm text-vx-fg-muted">{t('app.music.beat.ui.balance')}{quote.balance} → {quote.balance_after}{t('app.music.beat.ui.a.failed.loop.is.refunded')}</p>
-          <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={action} title={readOnly ? t(BEAT_READ_ONLY_MESSAGE) : undefined} disabled={readOnly || busy || !quote.affordable} onClick={confirm}>{busy ? t('app.music.beat.ui.confirming.once') : t('app.music.beat.status.s35', { p0: quote.total_credits })}</button><button type="button" className={button} onClick={reset}>{t('app.music.beat.ui.change')}</button></div>
+          <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={action} title={readOnly ? t(BEAT_READ_ONLY_MESSAGE) : undefined} disabled={readOnly || busy} onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)}>{busy ? t('app.music.beat.ui.confirming.once') : t('app.music.beat.status.s35', { p0: quote.total_credits })}</button><button type="button" className={button} onClick={reset}>{t('app.music.beat.ui.change')}</button></div>
         </div>) : null}
       {generation ? (<div aria-live={terminal ? 'off' : 'polite'} className="space-y-3">
           <p className="font-bold">{terminal ? t('app.music.beat.ui.loops.finished') : t('app.music.beat.ui.making.two.loops')}</p>

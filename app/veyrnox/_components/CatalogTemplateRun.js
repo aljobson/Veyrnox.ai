@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress, useOfferBalance } from './HardPaywallFlag';
 import { useCallback, useRef, useState } from 'react';
 import { getSession } from '../../lib/authClient.js';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../_lib/gateway.js';
@@ -10,7 +11,9 @@ import { Modal } from './Modal.js';
 import { TemplateRunResult } from './TemplateRunResult.js';
 
 export function CatalogTemplateRun({ item, provider, runs, t }) {
+  const guard = usePaidPress();
   const [open, setOpen] = useState(false);
+  const balance = useOfferBalance(open);
   const [files, setFiles] = useState([]);
   const [resolution, setResolution] = useState(item.prices?.[0]?.resolution || '');
   const [consent, setConsent] = useState(false);
@@ -108,7 +111,7 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
           {unconfirmed ? <div role="alert" className="mt-4 text-sm"><p className="text-vx-danger">{t('public.jobs.resultUnconfirmed')}</p><a href="/app/library" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline">{t('app.templates.viewLibrary')}</a></div>
             : error && <p role="alert" className="mt-4 text-sm text-vx-danger">{error}</p>}
           {provider === 'kling' && <p data-testid="template-kling-wait" className="mt-5 text-xs leading-5 text-vx-fg-muted">{t('app.templates.klingWait')}</p>}
-          <button type="button" disabled={!ready} onClick={submit} className="vx-press mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink disabled:opacity-50">{sending ? t('app.templates.submitting') : t('app.templates.generateFor', { count: credits })}</button>
+          <button type="button" disabled={!ready} onClick={guard({ kind: 'video', balance, price: credits }, submit)} className="vx-press mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink disabled:opacity-50">{sending ? t('app.templates.submitting') : t('app.templates.generateFor', { count: credits })}</button>
         </>}
       </section>
     </Modal>}

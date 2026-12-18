@@ -1,3 +1,6 @@
+import { guardPaidAction } from '../../lib/hardPaywall';
+import { requestOffer, requestShortfall } from '../../lib/paywallPrompt';
+import { hardPaywallEnabled } from '../../lib/hardPaywall';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -43,7 +46,7 @@ export function useServerExport(props: ServerExportProps) {
     const [files, setFiles] = useState<ExportFile[]>([]);
     const [job, setJob] = useState<ReturnType<typeof renderStatus> | null>(null);
     const [unavailable, setUnavailable] = useState(false);
-    const [needsCredits, setNeedsCredits] = useState(false);
+    const lastBalance = useRef(0);
     const [progress, setProgress] = useState(0);
     const [appActive, setAppActive] = useState(AppState.currentState === 'active');
     const [pollTrigger, setPollTrigger] = useState(0);
@@ -65,7 +68,11 @@ export function useServerExport(props: ServerExportProps) {
     useAnnouncement(visible ? announcement : null);
     const fail = (error: unknown) => {
         if (!current()) return;
-        setNeedsCredits((error as ApiError).status === 402);
+        if ((error as ApiError).status === 402) {
+            close();
+            if ((error as ApiError).code !== 'subscription_required') requestShortfall('edit', lastBalance.current, hardPaywallEnabled());
+            return;
+        }
         setMessage(exportError(error, uploads.current.size > 0)); setPhase('error');
     };
     async function balance() {
@@ -134,7 +141,7 @@ export function useServerExport(props: ServerExportProps) {
         if (busy.current || attempt.current || !current()) return;
         const token = ++generation.current;
         const live = () => current() && token === generation.current;
-        setPhase('preparing'); setMessage(null); setQuote(null); setBlocked([]); setNeedsCredits(false);
+        setPhase('preparing'); setMessage(null); setQuote(null); setBlocked([]);
         try {
             requireOnline();
             if (exportUnavailable()) { latest.current.onClose(); latest.current.onFallback(); return; }
@@ -183,6 +190,17 @@ export function useServerExport(props: ServerExportProps) {
         const token = generation.current, frozen = snapshot.current, credits = quote.credits;
         const controller = new AbortController(); activeFile.current = controller;
         try {
+            requireOnline();
+            const available = (await api.getBalance()).balance;
+            if (!current() || token !== generation.current || controller.signal.aborted) return;
+            if (!Number.isSafeInteger(available)) throw new Error('balance_unavailable');
+            lastBalance.current = available;
+            if (available < credits) {
+                close();
+                requestOffer('edit', { balance: available, price: credits, hard: hardPaywallEnabled() });
+                return;
+            }
+            guardPaidAction(RENDER_PATH, 'POST');
             requireOnline(); setPhase('uploading'); setMessage(null);
             const mapping = await uploadExportFiles(api, files, uploads.current, controller.signal, now, undefined, (_id, fraction) => { if (current()) setProgress(fraction); });
             if (!current() || token !== generation.current || controller.signal.aborted) return;
@@ -267,7 +285,7 @@ export function useServerExport(props: ServerExportProps) {
     }
     function close() { generation.current++; activeFile.current?.abort(); if (!attempt.current && (!job || job.phase !== 'rendering')) { setPhase('idle'); setQuote(null); setJob(null); snapshot.current = null; } latest.current.onClose(); }
     function choose(value: ExportBody['resolution']) { if (busy.current || attempt.current) return; preferenceGeneration.current++; setPreferencesReady(true); setResolution(value); void writeEditorExportResolution(value); void prepare(value); }
-    return { phase, message, resolution, preferencesReady, limits, quote, blocked, files, job, unavailable, needsCredits, progress, credits: attempt.current?.credits ?? quote?.credits ?? 0,
-        confirm, cancel, retry, share, save, close, choose, publish: () => router.push({ pathname: '/publish/compose', params: { jobId: job?.jobId } } as never), library: () => router.push('/library/files' as never), buyCredits: () => router.push('/credits' as never),
+    return { phase, message, resolution, preferencesReady, limits, quote, blocked, files, job, unavailable, progress, credits: attempt.current?.credits ?? quote?.credits ?? 0,
+        confirm, cancel, retry, share, save, close, choose, publish: () => router.push({ pathname: '/publish/compose', params: { jobId: job?.jobId } } as never), library: () => router.push('/library/files' as never),
         fallback: () => { close(); latest.current.onFallback(); } };
 }

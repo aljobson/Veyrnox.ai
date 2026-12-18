@@ -1,5 +1,11 @@
 [
   {
+    "id": "paywallOffer.less",
+    "english": "See less",
+    "translation": "Weniger anzeigen",
+    "ratio": 2
+  },
+  {
     "id": "crunTemplates.run.library",
     "english": "View in Library",
     "translation": "In der Bibliothek ansehen",
@@ -5548,6 +5554,12 @@
     "english": "Try Create",
     "translation": "Erstellen ausprobieren",
     "ratio": 2.2
+  },
+  {
+    "id": "tryCreate.next",
+    "english": "Sign up next. Press Create again to send your idea and spend credits.",
+    "translation": "Registriere dich. Erst beim erneuten Tippen auf „Erstellen“ wird deine Idee gesendet und werden Credits abgezogen.",
+    "ratio": 1.65
   },
   {
     "id": "tryCreate.retry",

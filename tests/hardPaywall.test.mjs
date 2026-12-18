@@ -51,10 +51,10 @@ test('only admin tools are exempt inside the app', () => {
   for (const path of ['/app', '/app/create', '/app/credits', '/app/account', '/app/administrator', null, undefined]) assert.equal(isHardPaywallExempt(path), false);
 });
 
-test('the dismissible paywall prompt steps aside while the gate is on', () => {
-  const prompt = readFileSync(new URL('../app/veyrnox/_components/PaywallPrompt.js', import.meta.url), 'utf8');
-  assert.match(prompt, /useHardPaywallEnabled\(\)/);
-  assert.match(prompt, /if \(hardPaywall \|\| !ready/);
+test('only a paid press can open the offer', () => {
+  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
+  assert.match(gate, /return runPaidPress\([\s\S]*?setOffer\(\{ reason,/);
+  assert.equal(gate.match(/setOffer\(\{/g).length, 1);
 });
 
 test('the app template wraps the page in the gate without a free-reward host', () => {
@@ -65,10 +65,10 @@ test('the app template wraps the page in the gate without a free-reward host', (
 
 test('the gate reads the Publish plan from entitlement, uses the stored identity and keeps only the newest check', () => {
   const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
-  assert.match(gate, /publish\.value\.entitlement\?\.subscription/);
+  assert.match(gate, /next\.publish = body\.entitlement\?\.subscription/);
   assert.match(gate, /getStoredUserId\(\)/);
-  assert.match(gate, /seq !== latest\.current/);
-  assert.match(gate, /t\('app\.hardPaywall\.paidBody'\)/);
+  assert.match(gate, /const next = \{ \.\.\.FRESH, publish: null \};\s*access\.current = next;/);
+  assert.match(gate, /t\(planRequired \? 'app.b90.pro' : 'app.paywall.generation.body'\)/);
   assert.doesNotMatch(gate, /HARD_PAYWALL_STARTER_CREDITS|bodyFree/);
 });
 
@@ -115,10 +115,9 @@ test('the gate reads the balance on mount (page load or page change), and keeps 
   assert.match(gate, /key=\{id\}/);
 });
 
-test('the web gate carries a spend across the remount and the phone guard blocks only locked or unknown', () => {
+test('the web gate carries a spend across the remount and the phone guard blocks pending access until open', () => {
   const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
-  assert.match(gate, /carry\.spent/);
-  assert.match(gate, /startingReads/);
+  assert.match(gate, /<PaidAction.Provider value=\{guard\}>\s*\{children\}/);
   const phone = readFileSync(new URL('../apps/mobile/src/components/HardPaywallGate.tsx', import.meta.url), 'utf8');
-  assert.match(phone, /setHardPaywallLocked\(state === 'locked' \|\| state === 'unknown'\)/);
+  assert.match(phone, /setHardPaywallLocked\(state !== 'open'\)/);
 });

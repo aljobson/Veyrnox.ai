@@ -108,7 +108,7 @@ export function useTemplateGenerate({ preset, model, prompt, aspect, aspectOptio
   const confirming = Boolean(activeBatch?.confirm);
   return {
     jobs, generating, sending, error, quote, confirming, balance, promptBlocked, photoBlocked,
-    canGenerate: !!model && !promptBlocked && !photoBlocked && !sending && !generating && (signedOut || (balance != null && payable <= balance)),
+    canGenerate: !!model && !promptBlocked && !photoBlocked && !sending && !generating && (signedOut || balance != null),
     generate, clear: () => { clearJobs(); setError(null); },
   };
 }

@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { createRoot, type Root } from 'test-renderer';
 import TryCreate from '../src/app/try-create';
-import { fetchCatalog, type CatalogModel } from '../src/lib/media';
+import { fetchAllCatalog, type CatalogModel } from '../src/lib/media';
 import { readSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
 import { t, plural } from '../src/lib/i18n';
 
@@ -24,7 +24,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: mockStatus, api: { request: mockApiRequest } }) }));
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchAllCatalog: jest.fn() }));
 jest.mock('../src/lib/signupDraft', () => ({
     firstRunEnabled: () => mockEnabled,
     readSignupDraft: jest.fn(async () => null),
@@ -52,7 +52,7 @@ beforeEach(() => {
     mockParams = {};
     mockEnabled = true;
     for (const fn of [mockPush, mockReplace, mockRedirect, mockApiRequest]) fn.mockClear();
-    jest.mocked(fetchCatalog).mockReset().mockResolvedValue([video, image]);
+    jest.mocked(fetchAllCatalog).mockReset().mockResolvedValue([video, image]);
     jest.mocked(readSignupDraft).mockReset().mockResolvedValue(null);
     jest.mocked(writeSignupDraft).mockReset().mockResolvedValue(true);
 });
@@ -140,7 +140,7 @@ test('stays on the screen and says so when the words cannot be kept', async () =
 test('Generate is disabled with no words', async () => {
     await mount();
     await act(async () => { field().props.onChangeText('   '); });
-    const button = all().find(n => String(n.props.accessibilityLabel).startsWith(t('tryCreate.generate')))!;
+    const button = labelled(t('tryCreate.generate'))!;
     expect(button.props.accessibilityState.disabled).toBe(true);
 });
 
@@ -152,7 +152,7 @@ test('brings back words kept before going to sign-up', async () => {
 });
 
 test('a failed price read can be retried', async () => {
-    jest.mocked(fetchCatalog).mockRejectedValueOnce(new Error('offline'));
+    jest.mocked(fetchAllCatalog).mockRejectedValueOnce(new Error('offline'));
     await mount();
     expect(hasText(t('tryCreate.error'))).toBe(true);
     await press(t('tryCreate.retry'));
@@ -164,7 +164,7 @@ test.each([['with the switch off', false, 'signedOut'], ['when signed in', true,
     mockStatus = status as string;
     await mount();
     expect(mockRedirect).toHaveBeenCalledWith('/');
-    expect(fetchCatalog).not.toHaveBeenCalled();
+    expect(fetchAllCatalog).not.toHaveBeenCalled();
 });
 
 test('a kept model that is no longer available gives way to the current starter, named and priced', async () => {
@@ -188,7 +188,7 @@ test('errors are announced on iOS and the error text is a live alert', async () 
 });
 
 test('no sample when the chosen model did not make it', async () => {
-    jest.mocked(fetchCatalog).mockResolvedValue([video, { ...image, name: 'Sana v1.5' }]);
+    jest.mocked(fetchAllCatalog).mockResolvedValue([video, { ...image, name: 'Sana v1.5' }]);
     await mount();
     expect(all().some(n => String(n.props.testID).startsWith('create-artwork'))).toBe(false);
     expect(all().some(n => n.children.includes('Nano Banana Pro'))).toBe(false);
@@ -208,4 +208,17 @@ test('shows the artwork of the chosen kind, then the words, then one price with 
     await press(t('tryCreate.kind.video'));
     expect(all().some(n => n.props.testID === 'create-artwork-video')).toBe(true);
     expect(all().some(n => n.props.testID === 'create-artwork-image')).toBe(false);
+});
+
+test('song uses the current Music Pro price and never puts typed words in the sign-in route', async () => {
+    mockParams = { kind: 'song' };
+    jest.mocked(fetchAllCatalog).mockResolvedValue([{ ...image, id: 'ace-step-1.5', name: 'Music Pro', modality: 'text-to-audio', credits: 17 }]);
+    await mount();
+    expect(field().props.value).toBe('');
+    await act(async () => field().props.onChangeText('Quiet piano'));
+    expect(hasText(price(17))).toBe(true);
+    await press(t('tryCreate.generate'));
+    expect(writeSignupDraft).toHaveBeenCalledWith({ kind: 'song', modelId: 'ace-step-1.5', prompt: 'Quiet piano' });
+    expect(JSON.stringify(mockPush.mock.calls)).not.toContain('Quiet piano');
+    expect(mockApiRequest).not.toHaveBeenCalled();
 });

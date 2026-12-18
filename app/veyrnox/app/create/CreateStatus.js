@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from '../../_components/HardPaywallFlag';
 import Link from 'next/link';
 import VeyMoment from '../../_components/VeyMoment';
 import { veyErrorSituation } from '../../../../lib/veyMood';
@@ -13,6 +14,7 @@ export function CreateStatus({ t, locale, online, draftRecovery, promptTooLong, 
   error, unsupportedSource, pickSource, sourceBlocked, templateBlocked, swapPromptKept, activeTemplate, keptTemplate,
   imagePhotoUnavailable, photosUnavailable, imagePhotoRequired, templateImageCount, balance, payable, cost, model,
   activeBatch, sending, generating, onSubmit, hintText, number }) {
+  const guard = usePaidPress();
   let message = hintText, action, tone = 'neutral', attributes = {};
   if (error) {
     tone = 'danger';
@@ -49,5 +51,5 @@ export function CreateStatus({ t, locale, online, draftRecovery, promptTooLong, 
   else if (balance != null && payable > balance && !model?.gated) action = <Link href="/app/credits" className="text-vx-accent underline">{t('app.create.addCredits')}</Link>;
   // Price changes still need an explicit re-confirm; the regular primary stays disabled.
 
-  return <div id="vx-generate-why"><StatusLine {...attributes} message={message} action={<>{action}{activeBatch?.confirm && <button type="button" disabled={unsupportedSource || sending || generating || balance == null || payable > balance} onClick={onSubmit} className="min-h-11 rounded-xl border border-vx-border px-3 disabled:opacity-50">{t('app.create.confirmPrice', { credits: number(cost) })}</button>}</>} tone={tone} icon={tone === 'danger' ? 'warning' : 'question'} /></div>;
+  return <div id="vx-generate-why"><StatusLine {...attributes} message={message} action={<>{action}{activeBatch?.confirm && <button type="button" disabled={unsupportedSource || sending || generating || balance == null} onClick={guard({ kind: model?.kind, balance, price: payable }, onSubmit)} className="min-h-11 rounded-xl border border-vx-border px-3 disabled:opacity-50">{t('app.create.confirmPrice', { credits: number(cost) })}</button>}</>} tone={tone} icon={tone === 'danger' ? 'warning' : 'question'} /></div>;
 }

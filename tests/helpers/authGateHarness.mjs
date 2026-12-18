@@ -9,9 +9,9 @@ const require = createRequire(import.meta.url);
 function load(path, mocks) {
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
     const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-    const module = { exports: {} };
-    new Function('require', 'module', 'exports', js)(id => id in mocks ? mocks[id] : require(id), module, module.exports);
-    return module.exports;
+    const loaded = { exports: {} };
+    new Function('require', 'module', 'exports', js)(id => id in mocks ? mocks[id] : require(id), loaded, loaded.exports);
+    return loaded.exports;
 }
 export function gateHarness(ctx, overrides = {}) {
     const slots = [], effects = new Map(), events = new Map(), calls = [];
@@ -44,6 +44,7 @@ export function gateHarness(ctx, overrides = {}) {
     const mocks = {
         react: hooks,
         '../app/veyrnox/_components/Icon': { Icon: 'span' },
+        '../app/lib/songHandoff.mjs': { cancelSongHandoff() {} },
         '../app/lib/authClient.js': { ...api, getSession: () => null, onSessionChange: () => () => {} },
         '../app/lib/turnstileFailure.js': captcha,
     };

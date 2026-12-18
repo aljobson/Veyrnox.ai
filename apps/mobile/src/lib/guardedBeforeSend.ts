@@ -5,4 +5,5 @@ import { guardPaidAction } from './hardPaywall';
 export const guardedBeforeSend = async (path: string, method: string): Promise<void> => {
     guardPaidAction(path, method);
     await aiConsent.ensure(path, method);
+    guardPaidAction(path, method);
 };

@@ -140,6 +140,7 @@ function page(world) {
     '../../../lib/i18n/rich': { rich: (_t, key) => key },
     '../_lib/creditSubscriptionUi': { ...ui, canCheckCoolingOffRefund: () => false },
     './VeyCardPeek': { VeyCardPeek: () => null }, './Skeleton': { Bones: () => null },
+    './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null },
     './OfferHeader': header,
     './OfferSummary': transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header }),
     '../../lib/authClient': { getSession: () => world.session, onSessionChange: () => () => {} },

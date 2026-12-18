@@ -68,17 +68,17 @@ test('planning keeps field constraints and hands the primary emphasis to approva
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/job/[id]', params: { id: 'job' } });
 });
 
-test.each(['expired', 'shortfall'] as const)('%s keeps approval disabled', async gate => {
+test.each(['expired', 'shortfall'] as const)('%s blocks paid approval', async gate => {
     if (gate === 'expired') plan = { ...plan, expiresAt: 1 };
     else mockBalance = 0;
     await render();
     await fill();
     await makePlan();
-    // Expired: approval is replaced by a free re-plan; shortfall: approval stays disabled.
+    // Expired: approval is replaced by a free re-plan; shortfall: the CTA opens an offer.
     const approve = control(approvalLabel());
     if (gate === 'expired') expect(approve).toBeUndefined();
     else {
-        expect(approve.props.accessibilityState.disabled).toBe(true);
+        expect(approve.props.accessibilityState.disabled).toBe(false);
         await act(async () => approve.props.onClick?.(event));
     }
     expect(approvePlan).not.toHaveBeenCalled();

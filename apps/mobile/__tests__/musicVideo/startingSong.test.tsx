@@ -19,7 +19,7 @@ jest.mock('../../src/lib/music/video/pressStorage', () => ({ videoPressStore: ()
 const old = { id: ID(1), version_id: ID(2), title: 'Paper Lanterns', audio_url: `/api/v1/jobs/${ID(3)}/asset`, created_at: '2026-12-07T09:00:00.000Z' } as MusicSongRow;
 const newest = { ...old, id: ID(4), version_id: ID(5), title: 'Neon Rain', created_at: '2026-12-07T10:00:00.000Z' };
 const songOf = (song: MusicSongRow): DraftSong => ({ songId: song.id, versionId: song.version_id!, jobId: ID(3), title: song.title });
-const draft: VideoDraft = { song: songOf(old), part: { startMs: 0, lengthSeconds: 15, aspect: '9:16' }, lookId: null, look: 'Edited look', mvMode: 'story', character: 'My character', lyricGuide: true, board: { shots: ['My shot', 'My next shot'], edited: [true, true] } };
+const draft: VideoDraft = { song: songOf(old), part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' }, lookId: null, look: 'Edited look', mvMode: 'story', character: 'My character', lyricGuide: true, board: { shots: ['My shot', 'My next shot'], edited: [true, true] } };
 const who = { account: 'owner', gateway: jest.fn(), api: {} } as unknown as VideoAccount;
 let root: Root, form: ReturnType<typeof useVideoForm>;
 function Harness({ initialSong = null }: { initialSong?: string | null }) { form = useVideoForm(who, initialSong, songOf); return null; }
@@ -82,4 +82,13 @@ test('explicit initialSong wins without a list call or draft write', async () =>
 test.each([404, 422])('automatic song refusal %s leaves the picker without an error', async status => {
     mockRead.mockRejectedValue(new ApiError(status, 'song_not_eligible'));
     await mount(); expect(form.song).toBeNull(); expect(form.songError).toBeNull();
+});
+
+test('a prompt entered before choosing a song survives selection and autosave', async () => {
+    mockList.mockResolvedValue([]);
+    await mount(null);
+    await act(async () => form.setLook('Rain at dawn'));
+    await act(async () => form.choose(songOf(old)));
+    expect(form.look).toBe('Rain at dawn');
+    expect(readVideoDraft('owner')?.look).toBe('Rain at dawn');
 });

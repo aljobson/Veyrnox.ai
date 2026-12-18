@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { buildProductionLook, CHARACTER_MAX, LOOK_INPUT_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { loadMusic } from './helpers/musicCreateHookHarness.mjs';
+import { buildProductionLook, CHARACTER_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
@@ -68,27 +69,27 @@ test('Sondo-style direction controls compile to the accepted production look', (
   assert.deepEqual(MUSIC_VIDEO_IDEAS.map(({ id, mode, lookId }) => [id, mode, lookId]), [
     ['after-hours', 'story', 'neon'], ['studio-memory', 'sing-story', 'film'], ['one-take', 'sing', 'cinematic'], ['elemental', 'scenery', 'nature'],
   ]);
-  const look = buildProductionLook({ mode: 'sing-story', character: 'x'.repeat(CHARACTER_MAX), look: 'y'.repeat(LOOK_INPUT_MAX) });
+  const look = buildProductionLook({ mode: 'sing-story', character: 'x'.repeat(CHARACTER_MAX), style: 'y'.repeat(79) });
   assert.equal(textProblem(look, 200), null);
-  assert.match(look, /^Performance woven through narrative\. Main character:/);
-  assert.equal(buildProductionLook({ mode: 'unknown', character: '', look: 'Noir' }), 'Narrative music video. Noir');
+  assert.match(look, /^Performance woven through narrative\./);
+  assert.doesNotMatch(look, /Main character/, 'the character goes into each shot, not the look');
+  assert.equal(buildProductionLook({ mode: 'unknown', character: '', style: 'Noir' }), 'Narrative music video. Noir');
 });
 
 test('a singing video without a typed character still pins one performer in every shot', () => {
   for (const mode of ['sing', 'sing-story']) {
-    const look = buildProductionLook({ mode, character: '', look: 'y'.repeat(LOOK_INPUT_MAX) });
+    const look = buildProductionLook({ mode, character: '', style: 'y'.repeat(79) });
     assert.match(look, /Same performer in every shot/);
     assert.equal(textProblem(look, 200), null, `${mode} default must fit the server look limit`);
   }
   // A typed character wins over the default; scenery and story have no performer to pin.
-  const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', look: 'Noir' });
-  assert.match(typed, /Main character: Red-haired drummer/);
+  const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', style: 'Noir' });
+  assert.doesNotMatch(typed, /Same performer/);
   assert.match(typed, /Singing to camera, face visible/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Singing to camera/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Singing to camera/);
-  assert.doesNotMatch(typed, /Same performer in every shot: dark hair, jacket/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Same performer/);
-  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Same performer/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', style: 'Noir' }), /Singing to camera/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', style: 'Noir' }), /Singing to camera/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', style: 'Noir' }), /Same performer/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', style: 'Noir' }), /Same performer/);
 });
 
 const memory = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
@@ -283,18 +284,28 @@ test('production gates protect new work while the Music workflow stays visible',
 test('the clean composer keeps history reachable and reveals hidden scene errors', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
-  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\)\)/);
+  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\) \|\| overflow\.length\)/);
   assert.match(source, /if \(hiddenProblem\) setMoreOpen\(true\)/);
-  assert.match(source, /if \(fresh\.at !== 'look'\) setMoreOpen\(true\)/);
+  // A refused look opens the More panel to show the style choices.
+  assert.match(source, /if \(fresh.at !== 'unknown'\) setMoreOpen\(true\)/);
+});
+
+test('a refusal is said in the words of its box: never "marked above" where no box is marked', async () => {
+  assert.equal(errorKey({ code: 'text_refused' }), 'app.music.video.problem.refused');
+  const en = (await import('../lib/i18n/messages/app/en/music-video.mjs')).default;
+  assert.match(en['app.music.video.problem.refusedLook'], /Choose another style/);
+  assert.doesNotMatch(en['app.music.video.problem.refused'], /marked above/);
 });
 
 test('aspect ratio and render quality remain available through their control chips', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(source, /ControlPopover[^>]* icon="frameCorners" label=\{t\('app\.music\.video\.part\.shape'\)\}/);
   assert.match(source, /form\.changePart\(\{ aspect \}\)/);
+  // Quality is a chip on the form before a song is picked (MUSIC-VIDEO-FORM-01, S1 and S5), not a select in More.
+  assert.match(source, /ControlPopover[^>]* icon="sparkle" label=\{t\('app\.music\.video\.output\.quality'\)\}/);
+  assert.match(source, /MUSIC_VIDEO_RESOLUTIONS\.map\(res => <button[^>]*onClick=\{\(\) => form\.changePart\(\{ resolution: res \}\)\}/);
   const more = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoMoreControls.jsx', import.meta.url), 'utf8');
-  assert.match(more, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);
-  assert.match(more, /option value="720p"[\s\S]*option value="1080p"/);
+  assert.doesNotMatch(more, /option value="1080p"/);
 });
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),
@@ -371,6 +382,32 @@ test('a bought form is known by its exact content, and an edit makes it a new on
   } finally { delete globalThis.window; }
 });
 
+test('a press sent before format 2 matches only its own style and template, and a new press is saved as format 2', async () => {
+  const disk = memory(); globalThis.window = { localStorage: disk, sessionStorage: memory() };
+  try {
+    const d = await import('../app/veyrnox/_components/music/video/VideoDraft.js');
+    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16', resolution: '720p' }, lookId: 'cinematic', templateId: null, look: 'l', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a'], edited: [false] } };
+    const styled = { ...form, lookId: 'neon' }, templated = { ...form, templateId: 'night-drive' };
+    // A draft saved before format 2: no format, and its press key left out the style and template.
+    const saveOld = () => disk.setItem('veyrnox_music_video_draft_v1:a', JSON.stringify({ ...form, pressed: ID(2) }));
+    const reload = () => d.readVideoDraft('a');
+    saveOld();
+    assert.equal(d.pressedWith('a', form), ID(2), 'unchanged, it still matches its quote');
+    d.saveVideoDraft('a', form); assert.equal(reload().pressed, ID(2), 'saved again unchanged, it is still bought');
+    assert.equal(d.pressedWith('a', form), ID(2), 'after the save and a reload');
+    assert.equal(d.pressedWith('a', styled), null, 'a style change alone is a new form');
+    d.saveVideoDraft('a', styled); assert.equal(reload().pressed, undefined, 'the saved style change drops the mark');
+    assert.equal(d.pressedWith('a', styled), null, 'after the save and a reload');
+    d.saveVideoDraft('a', form); assert.equal(d.pressedWith('a', form), null, 'changed back it is not matched again (as before)');
+    saveOld(); assert.equal(d.pressedWith('a', templated), null, 'a template change alone is a new form');
+    d.saveVideoDraft('a', { ...styled, pressed: ID(4) }, { markPressed: true });
+    assert.equal(reload().format, d.DRAFT_FORMAT, 'a new press is saved as format 2');
+    assert.equal(d.pressedWith('a', styled), ID(4), 'the new press matches its own style');
+    assert.equal(d.pressedWith('a', { ...styled, lookId: 'film' }), null, 'and no other style, after the reload');
+    assert.equal(d.pressedWith('a', { ...styled, templateId: 'night-drive' }), null, 'nor another template');
+  } finally { delete globalThis.window; }
+});
+
 test('a bought press keeps its key until its outcome is saved, so a reload still finds the video', async () => {
   const box = memory(); let full = false;
   const storage = { get length() { return box.length; }, key: box.key, getItem: box.getItem, removeItem: box.removeItem, setItem: (k, v) => { if (full && k.includes('outcome')) throw new Error('quota'); box.setItem(k, v); } };
@@ -401,7 +438,7 @@ test('a refresh reads every older video that is still live, and keeps the rows i
 test('nothing asks for a price or speaks of charges while a press is unresolved; the end and a lone shot are told rightly', () => {
   const read = (name) => readFileSync(new URL(`../app/veyrnox/_components/music/video/${name}`, import.meta.url), 'utf8');
   const receipt = read('VideoReceipt.jsx');
-  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 4); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 4);
+  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 5); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 5);
   assert.match(receipt, /const noQuote = quoting \|\| held \|\| press\.busy/);
   assert.match(receipt, /held && quoteError && !saysNothingOfPress\(quoteError\) \? null/);
   for (const file of ['VideoNew.jsx', 'VideoRedo.jsx']) { assert.match(read(file), /if \(press\.held(?: \|\| [^)]*)?\) return;/); assert.match(read(file), /=== body && !press\.held \?/); }
@@ -476,4 +513,31 @@ test('redo this shot picks only that shot, and only when the video can be redone
   assert.equal(redoOneShot({ can_redo: true, shots }, 4), null);
   assert.equal(redoOneShot({ can_redo: false, shots }, 2), null);
   assert.equal(redoOneShot({ shots }, 2), null);
+});
+
+test('all mobile sheets pin the prompt, refused styles are marked and the receipt explains enlargement', () => {
+  const source = name => readFileSync(new URL('../app/veyrnox/_components/' + name + '.jsx', import.meta.url), 'utf8');
+  const page = source('music/video/VideoNew');
+  assert.equal(page.match(/<ControlPopover pinnedPrompt=\{look\}/g)?.length, 6);
+  assert.match(source('create/ControlPopover'), /small && pinnedPrompt[\s\S]*role="group" aria-label=\{promptLabel\}[\s\S]*max-h-\[3lh\] shrink-0 overflow-y-auto[\s\S]*min-h-\[0px\] overflow-y-auto[\s\S]*\{children\}/);
+  assert.match(page, /music-video-settings.*1080p.*quality.enlarged/);
+  assert.match(source('music/video/VideoMoreControls'), /id="video-style".*\n.*problem.refusedLook/);
+});
+
+test('each focused video mode requests full reveal with or without a Look, in either writing direction', () => {
+  const { VideoMoreControls } = loadMusic('app/veyrnox/_components/music/video/VideoMoreControls.jsx', {
+    '../../../_lib/music/video/storyboard.mjs': { MUSIC_VIDEO_MODES, LOOKS, MUSIC_VIDEO_IDEAS },
+    '../../../_lib/music/video/templates.mjs': { MUSIC_VIDEO_TEMPLATES: [] },
+    './VideoParts': { useVideoText: () => ({ t }) },
+  });
+  for (const look of ['', 'Rain']) {
+    const panel = VideoMoreControls({ form: { look, mvMode: 'story' }, touched: {} });
+    const rail = panel.props.children.find(child => child?.props?.['data-testid'] === 'music-video-mode-rail');
+    assert.equal(rail.props.children.length, MUSIC_VIDEO_MODES.length);
+    for (const button of rail.props.children) {
+      const calls = [];
+      button.props.onFocus({ currentTarget: { scrollIntoView: options => calls.push(options) } });
+      assert.deepEqual(calls, [{ block: 'nearest', inline: 'nearest' }]);
+    }
+  }
 });

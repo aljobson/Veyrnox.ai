@@ -58,7 +58,7 @@ export function FirstRunGate() {
             const kept = signupArrival(user);
             if (kept) {
                 discardFirstRunMusic();
-                await decideSignupDraft(user, api, task.current, modelId => router.push({ pathname: '/create/[modelId]', params: { modelId } }));
+                await decideSignupDraft(user, api, task.current, modelId => modelId === 'ace-step-1.5' ? router.push('/music/create') : router.push({ pathname: '/create/[modelId]', params: { modelId } }));
                 return;
             }
             // They came to make this one thing: the account questions wait until a later launch.

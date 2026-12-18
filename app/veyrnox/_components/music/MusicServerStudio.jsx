@@ -13,7 +13,7 @@ import { useMusicCustomDraft } from './useMusicCustomDraft';
 import { resolveInitialDescription } from '../../../../lib/licensedTrackTemplates.js';
 
 import { buildMusicSamplePrompt } from '../../../../lib/musicDiscover.js';
-import { MUSIC_PUBLIC_DRAFT_KEY } from './MusicPublicPrompt';
+import { takeSong } from '../../../lib/songHandoff.mjs';
 
 import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
@@ -95,16 +95,23 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const saved = JSON.parse(sessionStorage.getItem(MUSIC_PUBLIC_DRAFT_KEY) || 'null');
+        const { idea, savedPrompt } = takeSong(getStoredUserId());
+        if (!sampleSeed && !licensedTemplate && !challengeSeed && idea
+            && typeof idea.description === 'string' && typeof idea.title === 'string') {
+          setDescription(idea.description);
+          setTitle(idea.title.slice(0, 80));
+          if (typeof idea.modelId === 'string') setModelId(idea.modelId);
+          setDescribeRestored(true);
+          return;
+        }
         // An explicit sample or template handoff wins; the stored draft is still consumed.
-        const restored = resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt, savedPrompt: saved?.prompt });
+        const restored = resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt, savedPrompt });
         if (!sampleSeed && !licensedTemplate && !challengeSeed && restored) {
           setDescription(restored);
           setDescribeRestored(true);
         }
-        sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
       } catch {
-        sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
+        // The form works without tab storage.
       }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -149,7 +156,16 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
     clearQuote();
   }
 
-  const session = { quote, busy, pendingConfirmation, abandonConfirmation, reconciled, reviewQuote, confirmQuote, quoteRevisionNow, entitlements,
+  // Only a short-lived, account-bound description travels across checkout. Never restore a price or a send.
+  function keepIdea() {
+    if (mode !== 'simple' || !userId || getStoredUserId() !== userId) return;
+    try {
+      const idea = JSON.stringify({ userId, description, title, modelId: model?.id, at: Date.now() });
+      sessionStorage.setItem('vx:offer-song', idea);
+      return sessionStorage.getItem('vx:offer-song') === idea;
+    } catch { /* Dismissal still preserves the live form. */ }
+  }
+  const session = { model: mode === 'simple' ? model : customSelectedModel, keepIdea, quote, busy, pendingConfirmation, abandonConfirmation, reconciled, reviewQuote, confirmQuote, quoteRevisionNow, entitlements,
     signedIn: Boolean(userId) && !signedOut, accountMatches: Boolean(userId) && userId === pendingConfirmation?.userId };
   return <MusicCreateSession.Provider value={session}>
     <div data-testid="song-workbench" data-balance={entitlements?.balance ?? undefined} className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4">

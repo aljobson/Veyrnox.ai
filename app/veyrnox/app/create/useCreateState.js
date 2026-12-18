@@ -469,7 +469,7 @@ export function useCreateState() {
     videoBlocked, videoReason: catalogLoading || arrivalLoading ? null : strictVideo?.expired ? 'expired' : !strictVideo?.videoFit ? 'unavailable'
       : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'
       : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
-    setAspect: edit(setAspect), count, setCount, catalogStatus, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(chooseModel),
+    setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(chooseModel),
     modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,

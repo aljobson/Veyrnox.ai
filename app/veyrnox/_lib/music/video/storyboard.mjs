@@ -1,13 +1,13 @@
 import { templateById } from './templates.mjs';
 
-// The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. The look is not in them:
-// the server adds it to every shot. No model is called here. The bounds equal lib/musicVideoInput.js.
+// The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. No model is called here.
+// The server bounds are LOOK_MAX and SHOT_MAX (equal to lib/musicVideoInput.js). The prompt and the character are
+// written into every shot that is sent (promptRules.mjs), so they are limited here, once, for the app and the site.
 export const LOOK_MAX = 200;
-// The mode and optional character are compiled into the server's single look field.
-// Keep the editable pieces below the server limit even at their maximum lengths.
-export const LOOK_INPUT_MAX = 80;
-export const CHARACTER_MAX = 28;
 export const SHOT_MAX = 800;
+// The prompt box. Raising it needs a database step on the server first (MUSIC-VIDEO-FORM-01): keep it at 240.
+export const PROMPT_MAX = 240;
+export const CHARACTER_MAX = 200;
 export const MIN_SECONDS = 5;
 export const MAX_SECONDS = 30;
 export const LOOKS = Object.freeze(['cinematic', 'neon', 'film', 'nature', 'anime', 'abstract', 'retro', 'noir']);
@@ -65,14 +65,17 @@ export function songSinger(about) {
   return female === male ? null : female ? 'female' : 'male';
 }
 
-/** The exact look sent to the provider. The editable controls remain separate in the draft. */
-export function buildProductionLook({ mode, character, look, singer = null }) {
-  const typed = typeof character === 'string' ? character.trim() : '';
+/**
+ * The look the server gets: the mode, a default performer when no character is typed, the singing line, and the style's
+ * English direction. The prompt and the character are not here: they go into each shot (composeShot).
+ */
+export function buildProductionLook({ mode, style = '', character = '', singer = null }) {
   const kind = validMusicVideoMode(mode);
-  const who = typed ? `Main character: ${typed}`
-    : PERFORMER_MODES.includes(kind) ? SINGER_PERFORMER[singer] ?? DEFAULT_PERFORMER : '';
-  const visual = typeof look === 'string' ? look.trim() : '';
-  return [MODE_LOOK[kind], who, PERFORMER_MODES.includes(kind) ? SING_TO_CAMERA : '', visual].filter(Boolean).join('. ');
+  const typed = typeof character === 'string' ? character.trim() : '';
+  const performs = PERFORMER_MODES.includes(kind);
+  const who = !typed && performs ? SINGER_PERFORMER[singer] ?? DEFAULT_PERFORMER : '';
+  const direction = typeof style === 'string' ? style.trim() : '';
+  return [MODE_LOOK[kind], who, performs ? SING_TO_CAMERA : '', direction].filter(Boolean).join('. ');
 }
 
 /** Sung lines only: no [Verse] tags, no (stage directions) alone on a line. */

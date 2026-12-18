@@ -22,7 +22,7 @@ export async function POST(request, { params }) {
     if (!decoded.ok) return reply({ error: decoded.error }, decoded.error === 'body_too_large' ? 413 : 400);
     const input = parseMusicAddSectionQuote(decoded.value);
     if (!input.ok) return reply({ error: input.error }, 400);
-    const policy = musicPromptPolicy(`${input.styles}\n${input.lyrics || ''}`);
+    const policy = musicPromptPolicy([input.styles, input.lyrics]);
     if (!policy.ok) return reply({ error: policy.error }, 422);
 
     const cfg = envConfig();

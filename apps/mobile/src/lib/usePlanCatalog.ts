@@ -11,11 +11,12 @@ export interface PlanCatalog {
 
 // How many credits each plan includes, from the server's public plan list. Prices come from the store, never from
 // here. A failure is reported (status 'error') rather than swallowed, and retry() asks again; nothing is invented.
-export function usePlanCatalog(api: Pick<ApiClient, 'request'>): PlanCatalog {
+export function usePlanCatalog(api: Pick<ApiClient, 'request'>, enabled = true): PlanCatalog {
     const [catalog, setCatalog] = useState<readonly GenerationCatalogPlan[]>([]);
     const [status, setStatus] = useState<PlanCatalogStatus>('loading');
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
+        if (!enabled) return;
         let live = true;
         setStatus('loading');
         api.request<unknown>('/api/credit-subscription-plans').then(
@@ -23,7 +24,7 @@ export function usePlanCatalog(api: Pick<ApiClient, 'request'>): PlanCatalog {
             () => { if (live) setStatus('error'); },
         );
         return () => { live = false; };
-    }, [api, attempt]);
+    }, [api, attempt, enabled]);
     const retry = useCallback(() => setAttempt(n => n + 1), []);
     return { catalog, status, retry };
 }

@@ -639,6 +639,7 @@
   "app.music.video.problem.characters",
   "app.music.video.problem.refused",
   "app.music.video.problem.refusedKept",
+  "app.music.video.problem.refusedLook",
   "app.music.video.receipt.before",
   "app.music.video.receipt.incomplete",
   "app.music.video.receipt.review",
@@ -743,7 +744,6 @@
   "app.music.video.err.render_limit",
   "app.music.video.err.look_required",
   "app.music.video.err.prompt_required",
-  "app.music.video.err.text_refused",
   "app.music.video.err.screening_unavailable",
   "app.music.video.err.rate_limited",
   "app.music.video.err.music_video_paused",
@@ -870,5 +870,14 @@
   "app.create.modelPicker.none",
   "app.create.modelPicker.noneHelp",
   "app.create.modelPicker.showAll",
-  "app.create.error.inputs_invalid:prompt_missing"
+  "app.create.error.inputs_invalid:prompt_missing",
+  "app.music.video.model.label",
+  "app.music.video.model.panel",
+  "app.music.video.quality.enlarged",
+  "app.music.video.part.needsSong",
+  "app.music.video.limit.shortened",
+  "app.music.video.limit.reached",
+  "app.music.video.problem.shotOver",
+  "app.music.video.problem.refusedShot",
+  "app.music.video.receipt.settings"
 ]

@@ -5088,6 +5088,12 @@
     "ratio": 2
   },
   {
+    "id": "app.music.video.output.quality",
+    "english": "Render quality",
+    "translation": "Qualidade de renderização",
+    "ratio": 1.79
+  },
+  {
     "id": "cinemaBrowse.stream.songs",
     "english": "AI Songs",
     "translation": "Músicas com IA",

@@ -101,3 +101,26 @@ export function typicalCosts(models: readonly CatalogModel[]) {
     return { video: median('video'), image: median('image') };
 }
 export const planName = (value: string) => t(['lite', 'starter', 'plus', 'ultra'].includes(value) ? `credits.plan.${value}` : 'credits.plan.unknown');
+
+// Informational examples only. Never substitute the median pack examples or a cached quote.
+export function creationExamples(models: readonly CatalogModel[]) {
+    const eligible = models.filter(m => !m.gated && Number.isSafeInteger(m.credits) && m.credits > 0 &&
+        !Object.values(m.capabilities?.media ?? {}).some(slot => slot.required));
+    const lowest = (items: CatalogModel[]) => Math.min(...items.map(m => m.credits));
+    const image = lowest(eligible.filter(m => m.modality === 'text-to-image'));
+    const video = lowest(eligible.filter(m => m.modality === 'text-to-video' &&
+        !['plan', 'plan_id', 'topic', 'clips'].some(key => key in (m.capabilities?.inputs ?? {}))));
+    const song = lowest(eligible.filter(m => m.modality === 'text-to-audio' && !!m.capabilities?.inputs?.lyrics));
+    return [image, video, song].every(Number.isFinite) ? { image, video, song } : null;
+}
+
+export function annualDifference(plan: DisplayPackage, plans: readonly DisplayPackage[], locale?: string) {
+    const monthly = plans.find(p => p.generationPlan === plan.generationPlan && p.interval === 'month');
+    if (plan.interval !== 'year' || !monthly || !comparable([plan, monthly])) return null;
+    try {
+        const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: plan.currencyCode! });
+        const units = 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2);
+        const difference = 12 * Math.round(monthly.price! * units) - Math.round(plan.price! * units);
+        return difference > 0 ? formatter.format(difference / units) : null;
+    } catch { return null; }
+}

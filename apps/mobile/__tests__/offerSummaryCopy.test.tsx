@@ -18,8 +18,8 @@ const strings = (): string[] => root.container.queryAll(n => typeof n.props.chil
 
 function render(chosen: PaidPlan, terms: string | null) {
     act(() => {
-        root.render(<OfferSummary chosen={chosen} terms={terms} notice={null} status={null} canBuy showCta canRestore
-            bottomInset={0} onBuy={jest.fn()} onRestore={jest.fn()} onLink={jest.fn()} />);
+        root.render(<OfferSummary chosen={chosen} terms={terms} notice={null} status={null} canBuy showCta
+            bottomInset={0} onBuy={jest.fn()} />);
     });
 }
 

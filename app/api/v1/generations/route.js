@@ -8,10 +8,11 @@ import { seedance25Offer, seedance25RawRefusal, seedance25Open, seedance25Bill }
 import { seedance25Fingerprint, replaySeedance25 } from '../../../../lib/seedance25Replay.js';
 import { appRuntimeFlag, templateSwapSwitchOn } from '../../../../lib/appRuntime.js';
 import { seedanceLongModelOpen } from '../../../../lib/seedanceLongTemplates.js';
-import { loadTemplateSwapClip, loadTemplateSwapDispatch } from '../../../../lib/templateSwapClipGate.js';
+import { loadTemplateSwapClip, loadTemplateSwapDispatch, v4AcceptsClip } from '../../../../lib/templateSwapClipGate.js';
 import { isPrivateModelId } from '../../../../lib/privateModelIds.js';
 import { checkTemplateSwapRequest, resolveTemplateSwapVideo, templateSwapCapability, checkTemplateSwapImages } from '../../../../lib/templateSwapClipGeneration.js';
 import { replayTemplateSwapClip } from '../../../../lib/templateSwapClipReplay.js';
+import { parseSwapOption, templateSwapOptionsOn } from '../../../../lib/templateSwapOptions.js';
 import { templateSwapImageCounts } from '../../../../lib/templateSwapFullBody.mjs';
 import { templateSwapPrompt, templateSwapPeoplePrompt } from '../../../../lib/templateSwapClipPrompt.mjs';
 import { templateRequestFingerprint } from '../../../../lib/templateRequestFingerprint.js';
@@ -319,8 +320,18 @@ export async function POST(req) {
 
     if (hasTemplateSwap && (!templateSwapSwitchOn(process.env) || typeof body.template_swap !== 'string'
         || !/^[a-z0-9][a-z0-9-]{0,127}$/.test(body.template_swap))) return NextResponse.json({ error: 'template_swap_not_found' }, { status: 404 });
+    // S1: the model key is checked before any read or debit; absent means o1.
+    const keyedSwitch = hasTemplateSwap && templateSwapOptionsOn(process.env);
+    const swapOption = hasTemplateSwap ? parseSwapOption(body.swap_option) : { ok: true, key: 'o1' };
+    if (keyedSwitch && !swapOption.ok) return NextResponse.json({ error: 'model_key_invalid' }, { status: 400 });
     const swapClipReplay = hasTemplateSwap ? await replayTemplateSwapClip(authId, body, cfg, { r2cfg: r2EnvConfig() }) : null;
     if (swapClipReplay) return NextResponse.json(swapClipReplay.body, { status: swapClipReplay.status });
+    // D3, SEC-KV4-1: with the switch off, accept only an absent key or o1; v4 is unavailable and anything else is invalid, all 400 before
+    // any debit. D8: the replay above runs first, so a v4 job already charged still answers its retry after the switch goes off.
+    if (hasTemplateSwap && !keyedSwitch) {
+        if (!swapOption.ok) return NextResponse.json({ error: 'model_key_invalid' }, { status: 400 });
+        if (swapOption.key === 'v4') return NextResponse.json({ error: 'model_key_unavailable' }, { status: 400 });
+    }
     const templateSwap = hasTemplateSwap ? await loadTemplateSwapClip(body.template_swap, cfg, { r2cfg: r2EnvConfig() }) : null;
     if (hasTemplateSwap && !templateSwap) return NextResponse.json({ error: 'template_swap_not_found' }, { status: 404 });
     const swapPeople = templateSwap?.template.people === 2 ? 2 : 1;
@@ -374,8 +385,17 @@ export async function POST(req) {
         if (!consent) return NextResponse.json({ error: 'consent_required' }, { status: 400 });
     }
     // The client still names the public offer; the server picks the row that is charged and dispatched (ADR-0351 amendment 21).
-    const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg, { authId }) : null;
-    if (swapDispatch && !swapDispatch.ok) return NextResponse.json({ error: 'catalog_lookup_failed' }, { status: 502 });
+    const swapDispatch = templateSwap ? await loadTemplateSwapDispatch(templateSwap.modelRow, cfg, { option: swapOption.key }) : null;
+    if (swapDispatch && !swapDispatch.ok) return swapDispatch.error
+        ? NextResponse.json({ error: swapDispatch.error }, { status: 400 })
+        : NextResponse.json({ error: 'catalog_lookup_failed' }, { status: 502 });
+    // S3, D9: a v4 choice on a clip v4 refuses (over 5.00 s, two people) is refused before any debit; the list shows O1 only.
+    if (swapDispatch && swapOption.key === 'v4' && !v4AcceptsClip(templateSwap.template, templateSwap.source)) {
+        return NextResponse.json({ error: 'model_key_unavailable' }, { status: 400 });
+    }
+    // S4: a keyed request always carries the price the caller saw; a ceiling alone does not stand in for it.
+    const keyedSwap = !!swapDispatch && keyedSwitch && body.swap_option !== undefined;
+    if (keyedSwap && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     if (swapDispatch && isPrivateModelId(swapDispatch.row.id) && swapPeople === 2) return NextResponse.json({ error: 'template_swap_people_unsupported' }, { status: 400 });
     // A swap charged at another price than the public offer (amendment 24) needs the price its caller saw; a lower one is refused at the debit.
     if (swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s && requestedMaxCharge === undefined && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
@@ -545,11 +565,13 @@ export async function POST(req) {
         storedInputs = { ...storedInputs, seedance25_billing: { ...billing, request_hash: seedance25Hash } };
     }
     if (catalogTemplate) storedInputs = { ...storedInputs, catalog_template_billing: catalogTemplate.billing };
+    // S5: the admitted key and confirmed price are stored so a replay can be compared with them.
+    if (templateSwap && swapDispatch && keyedSwitch) storedInputs = { ...storedInputs, template_swap_choice: { key: swapOption.key, confirmed_credits: confirmedCredits ?? null } };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // A swap on a row with its own price always has its confirmed price compared: a ceiling may not stand in for the price shown.
     const ownPriceSwap = !!swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s;
-    if ((maxCharge === undefined || seedance25Billing || catalogTemplate || ownPriceSwap) && confirmedCredits !== undefined && confirmedCredits !== quotedCredits) {
+    if ((maxCharge === undefined || seedance25Billing || catalogTemplate || ownPriceSwap || keyedSwap) && confirmedCredits !== undefined && confirmedCredits !== quotedCredits) {
         return NextResponse.json({
             error: 'credit_confirmation_mismatch',
             confirmed_credits: confirmedCredits,

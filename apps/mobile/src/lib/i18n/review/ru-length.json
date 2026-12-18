@@ -5244,18 +5244,6 @@
     "ratio": 2.2
   },
   {
-    "id": "tryCreate.generate",
-    "english": "Generate",
-    "translation": "Сгенерировать",
-    "ratio": 1.63
-  },
-  {
-    "id": "tryCreate.signUpTitle",
-    "english": "Sign up to generate",
-    "translation": "Зарегистрируйтесь, чтобы сгенерировать",
-    "ratio": 2
-  },
-  {
     "id": "tryCreate.keepSaved",
     "english": "Keep saved",
     "translation": "Оставить сохранённый",
@@ -5307,6 +5295,12 @@
     "id": "paywallOffer.guide.image",
     "english": "AI Image",
     "translation": "ИИ-изображения",
+    "ratio": 1.75
+  },
+  {
+    "id": "paywallOffer.terms",
+    "english": "Terms of Use",
+    "translation": "Условия использования",
     "ratio": 1.75
   },
   {

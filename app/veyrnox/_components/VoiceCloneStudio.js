@@ -1,5 +1,6 @@
 'use client';
 
+import { usePaidPress, useOfferBalance } from './HardPaywallFlag';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
@@ -41,6 +42,8 @@ async function uploadPrivateAudio(file) {
 }
 
 export default function VoiceCloneStudio() {
+  const guard = usePaidPress();
+  const balance = useOfferBalance(true);
   const { t } = useI18n();
   const [signedIn, setSignedIn] = useState(null);
   const [available, setAvailable] = useState(null);
@@ -249,7 +252,7 @@ export default function VoiceCloneStudio() {
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{t('app.voiceClone.speakHelp')}</p>
           <textarea value={speechText} maxLength={1000} rows={6} onChange={(event) => { setSpeechText(event.target.value); }} placeholder={t('app.voiceClone.speakPlaceholder')} className="mt-4 w-full resize-y rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-sm focus:border-vx-accent focus:outline-hidden" />
           {!speechAvailable && <p role="status" className="mt-3 rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-xs leading-5 text-vx-fg-muted">{t('app.voiceClone.speakUnavailable')}</p>}
-          <button type="button" disabled={!speechAvailable || speechCredits === null || !speechText.trim() || busy} onClick={generateSpeech} className="mt-5 min-h-12 rounded-full bg-vx-accent px-6 text-sm font-black text-vx-accent-ink disabled:opacity-45">{busy === 'speech' ? t('app.voiceClone.working') : t('app.voiceClone.speakAction')}</button>
+          <button type="button" disabled={!speechAvailable || speechCredits === null || !speechText.trim() || busy} onClick={guard({ kind: 'voice', balance, price: speechCredits }, generateSpeech)} className="mt-5 min-h-12 rounded-full bg-vx-accent px-6 text-sm font-black text-vx-accent-ink disabled:opacity-45">{busy === 'speech' ? t('app.voiceClone.working') : t('app.voiceClone.speakAction')}</button>
           <p className="mt-3 text-xs text-vx-fg-muted">{t('app.voiceClone.speakPrice', { credits: speechCredits ?? '—' })}</p>
           {speechJob && <VoiceCloneResult key={speechJob} jobId={speechJob} />}
         </section>}

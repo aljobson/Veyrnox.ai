@@ -29,7 +29,7 @@ test('production APP_RUNTIME_FLAGS turns the swap on beside checkin and push, wi
   const text = fs.readFileSync('wrangler.jsonc', 'utf8');
   const config = parseJsonc(text);
   const flags = JSON.parse(config.vars.APP_RUNTIME_FLAGS);
-  delete flags.templateSwapRoute; // ADR-0351 amendment 24: pinned by tests/templateSwapKlingV3.test.mjs
+  delete flags.templateSwapRoute; // ADR-0351 amendment 24: the named-account setting was removed with the pilot
   assert.deepEqual(flags, { checkin: true, push: true, templateSwap: true, seedanceLongTemplates: true, templateSwapCrun1080: false, chatCrun: true, musicVideo: true, montageLiveness: true });
   assert.equal(Object.hasOwn(config.vars, 'TEMPLATE_SWAP_CLIP_ENABLED'), false);
   assert.equal(templateSwapSwitchOn({ APP_RUNTIME_FLAGS: config.vars.APP_RUNTIME_FLAGS }), true);

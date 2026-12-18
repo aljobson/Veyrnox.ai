@@ -20,6 +20,7 @@ function load(file, mocks) {
   const mod={exports:{}};
   const output=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'), {fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
   new Function('require','module','exports',output)(id=>{
+    if (id === './HardPaywallFlag') return { usePaidPress: () => (_, send) => send, useOfferBalance: () => 1000 };
     if(id==='react') return mocks.react || React;if(id==='react/jsx-runtime') return jsx;
     if(Object.hasOwn(mocks,id)) return mocks[id];
     throw Error(`missing mock ${id} in ${file}`);
@@ -37,6 +38,7 @@ const composer=load('app/veyrnox/_components/SwapComposer.js',{
   ...shared,'../_lib/useSwapDraft.js':{useSwapDraft:()=>({accountId:'A',attempts:swapAttempts})},
   '../_lib/templateSwapRuntime.js':{swapActions:{}},'../_lib/templateSwapClient.mjs':{swapErrorKey:()=>'',unsettled:()=>false,swapImageCounts,swapFullBody},
   '../_lib/useOnlineStatus.js':{useOnlineStatus:()=>true},'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},
+  './TemplateSwapBoundary.js':{useResolvedSwap:()=>null},
 });
 const recipe=load('app/veyrnox/_components/TemplateRecipe.js',{
   ...shared,'./TemplateSwapBoundary.js':boundary,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},
@@ -221,5 +223,42 @@ test('swap renders the inline player at landscape aspect and offers retry when a
       assert.match(full, /Check again/);
       if (failed === 'result') assert.doesNotMatch(full, /ready/i);
     }
+  }
+});
+
+test('model choice locks through queued and running and unlocks once settled or refund_pending', () => {
+  const locked = ['processing', 'uploading', 'submitting', 'unknown', 'unresolved', 'queued', 'running'];
+  const unlocked = ['ready', 'not_charged', 'upload_error', 'refund_pending', 'refunded', 'succeeded'];
+  const choice = {
+    options: [
+      { key: 'v4', name: 'Kling 4.0', credits: 255, default: true },
+      { key: 'o1', name: 'Kling O1 · Reference', credits: 203, default: false },
+    ],
+    value: 'v4',
+    choose() {},
+  };
+  let currentAttempts = [];
+  const withChoice = load('app/veyrnox/_components/SwapComposer.js', {
+    ...shared,
+    '../_lib/useSwapDraft.js': { useSwapDraft: () => ({ accountId: 'A', attempts: currentAttempts }) },
+    '../_lib/templateSwapRuntime.js': { swapActions: {} },
+    '../_lib/templateSwapClient.mjs': { swapErrorKey: () => '', unsettled: () => false, swapImageCounts, swapFullBody },
+    '../_lib/useOnlineStatus.js': { useOnlineStatus: () => true },
+    './SwapAttemptStatus.js': attempts,
+    './TemplatePhotoExample.js': { TemplatePhotoExample: () => null },
+    './TemplateSwapBoundary.js': { useResolvedSwap: () => ({ choice }) },
+  });
+  const choiceOffer = { ...offer, name: 'Kling 4.0', credits: 255 };
+  const note = t('presets.swap.modelLocked');
+  for (const state of [...locked, ...unlocked]) {
+    currentAttempts = [{ key: `k-${state}`, state, files: [{}, {}], urls: ['blob:front', 'blob:crop'] }];
+    const html = renderToStaticMarkup(React.createElement(withChoice.SwapComposer, { offer: choiceOffer }));
+    const buttons = html.match(/<button[^>]*aria-pressed="(?:true|false)"[^>]*>/g) || [];
+    assert.equal(buttons.length, 2, `${state}: expected 2 option buttons`);
+    const shouldLock = locked.includes(state);
+    for (const button of buttons) {
+      assert.equal(/\bdisabled(?:="")?\b/.test(button), shouldLock, `${state}: option disabled mismatch (${button})`);
+    }
+    assert.equal(html.replace(/&#x27;/g, "'").includes(note), shouldLock, `${state}: locked note presence mismatch`);
   }
 });

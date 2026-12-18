@@ -1,3 +1,11 @@
+import { requestOffer } from '../src/lib/paywallPrompt';
+import * as handoff from '../src/lib/offerDismissal';
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
+jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
+    { modality: 'text-to-image', credits: 2 },
+    { modality: 'text-to-video', credits: 20 },
+    { modality: 'text-to-audio', credits: 5, capabilities: { inputs: { lyrics: {} } } },
+] }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -34,7 +42,9 @@ jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
-jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ push: jest.fn() }) }));
+let mockRoute = '/';
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({ usePathname: () => mockRoute, useRouter: () => ({ push: mockNavigate }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
 
 let root: Root;
@@ -44,7 +54,7 @@ const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 
 const radio = (id: string) => radios().find(n => n.props.testID === `plan-${id}`)!;
 const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
 const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-const render = () => act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 })); };
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,6 +63,7 @@ beforeEach(() => {
     mockStart.mockReset();
     mockOperation = { phase: 'idle', kind: null, outcome: null };
     mockBusy = false;
+    mockRoute = '/';
     mockBilling.status = 'ready';
     mockApi.request.mockReset().mockImplementation(async () => CATALOG);
     root = createRoot();
@@ -61,6 +72,8 @@ afterEach(async () => act(async () => root.unmount()));
 
 test('shows the header and all six tools in their three groups, with no icons', async () => {
     await render();
+    expect(root.container.queryAll(n => n.props.testID === 'six-pillar-guide')).toHaveLength(0);
+    await press(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')[0]);
     for (const key of ['paywallOffer.title', 'paywallOffer.body', 'paywallOffer.publishSeparate', 'paywallOffer.guide.title',
         'paywallOffer.guide.credits', 'paywallOffer.guide.tools', 'paywallOffer.guide.toolsNote', 'paywallOffer.guide.discover',
         'paywallOffer.guide.video', 'paywallOffer.guide.videoBody', 'paywallOffer.guide.audio', 'paywallOffer.guide.audioBody',
@@ -74,7 +87,7 @@ test('shows the header and all six tools in their three groups, with no icons', 
 
 test('three monthly cards show the store price verbatim and the server grant, with Starter recommended and selected', async () => {
     await render();
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-monthly', 'plan-starter-monthly', 'plan-plus-monthly']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-starter-monthly', 'plan-lite-monthly', 'plan-plus-monthly']);
     expect(all()).toContain('£10.00 / month');
     expect(all()).toContain('200 creation credits each month');
     expect(all()).toContain('500 creation credits each month');
@@ -98,11 +111,31 @@ test('selecting a card never charges; only the CTA starts the chosen package', a
     expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: MONTHLY[2], accepted: expect.objectContaining({ kind: 'generation', productId: MONTHLY[2].product.identifier, grant: 500 }) });
 });
 
+test('both periods show monthly output and the yearly card announces its saving', async () => {
+    await render();
+    const checkCounts = () => {
+        expect(all()).toContain('Up to 100 images each month at 2 credits each');
+        expect(all()).toContain('Or 10 videos each month at 20 credits each');
+        expect(all()).toContain('Or 40 songs each month (60 seconds max) at 5 credits each');
+    };
+    checkCounts();
+    expect(all()).not.toContain('Over 12 months');
+    expect(all()).not.toContain('Save £20.00 a year');
+    await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
+    checkCounts();
+    expect(all()).toContain('Over 12 months, up to 1,200 images, 120 videos or 480 songs');
+    const annual = radio('starter-annual');
+    for (const line of ['Credits arrive monthly', 'Save £20.00 a year', 'About £8.33 per month']) {
+        expect(textOf(annual)).toContain(line);
+        expect(annual.props.accessibilityLabel).toContain(line);
+    }
+});
+
 test('switching to yearly keeps the tier and shows yearly terms with the store monthly equivalent', async () => {
     await render();
     const yearly = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
     await press(yearly);
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-annual', 'plan-starter-annual']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-starter-annual', 'plan-lite-annual']);
     expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
     expect(all()).toContain(t('paywallOffer.billedYearly'));
     expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
@@ -191,7 +224,14 @@ test('Restore starts the tracked, exclusive restore and the legal links stay rea
     const restore = root.container.queryAll(n => n.props.accessibilityLabel === t('credits.restore') && n.props.onClick)[0];
     await press(restore);
     expect(mockStart).toHaveBeenCalledWith({ kind: 'restore' });
-    expect(all()).toContain(t('account.legal.terms'));
+    expect(all()).toContain('Secure payment through Apple or Google');
+    expect(all()).toContain('Renews automatically. Cancel anytime in your store account.');
+    for (const [label, path] of [['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']]) {
+        // Following a link ends the presentation. Request a fresh offer for the next link.
+        if (path === '/legal/privacy') await render();
+        await press(root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0]);
+        expect(mockNavigate).toHaveBeenCalledWith(path);
+    }
 });
 
 test.each([
@@ -201,4 +241,58 @@ test.each([
     await render();
     expect(radios()).toHaveLength(0);
     expect(all()).not.toMatch(/trial|free for|free week|free month/i);
+});
+
+test('largest text stacks periods and places the inline renewal after account controls', async () => {
+    const dims = jest.spyOn(RN as { useWindowDimensions: unknown }, 'useWindowDimensions', 'get').mockReturnValue(() => ({ width: 375, height: 667, fontScale: 3, scale: 2 }));
+    try {
+        await render();
+        const nodes = root.container.queryAll(n => !!n.props.nativeID || !!n.props.testID || n.props.accessibilityRole === 'radiogroup');
+        const periods = nodes.find(n => n.props.accessibilityRole === 'radiogroup')!;
+        expect(RN.StyleSheet.flatten(periods.props.style).flexDirection).toBe('column');
+        expect(nodes.find(n => n.props.testID === 'hard-paywall')?.props.experimental_accessibilityOrder).toEqual(['offer-body', 'offer-dismiss']);
+        expect(nodes.find(n => n.props.testID === 'toggle-tool-guide')?.props.accessibilityState.expanded).toBe(false);
+    } finally { dims.mockRestore(); }
+});
+
+test('verified plan access leaves a focus target after dismissal, ordinary dismissal does not', async () => {
+    const active = () => root.container.queryAll(n => n.props.testID === 'plan-active-confirmation');
+    await render();
+    const dismiss = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    await act(async () => dismiss.onRequestClose());
+    await act(async () => dismiss.onDismiss());
+    expect(active()).toHaveLength(0);
+    await render();
+    try {
+        const presented = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+        mockBilling.paidAccess = true;
+        await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+        await act(async () => presented.onDismiss());
+        expect(active()[0].props.accessibilityLabel).toBe(t('paywallOffer.active'));
+        expect(active()[0].props.accessible).toBe(true);
+    } finally { mockBilling.paidAccess = false; }
+});
+
+test.each([['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']])('%s leaves chat hidden even on Back', async (label, path) => {
+    await render();
+    const dismiss = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    const resume = jest.fn();
+    const stop = handoff.afterOfferDismissal(resume);
+    const dismissal = jest.spyOn(handoff, 'offerDismissed');
+    const visit = async (route: string) => {
+        mockRoute = route;
+        await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    };
+    try {
+        await press(root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0]);
+        expect(mockNavigate).toHaveBeenLastCalledWith(path);
+        await visit(path);
+        await act(async () => dismiss.onDismiss());
+        expect(dismissal).not.toHaveBeenCalled();
+        expect(resume).not.toHaveBeenCalled();
+        await visit('/');
+        expect(cta()).toBeUndefined();
+        handoff.offerDismissed(); // A later offer must not wake the old panel either.
+        expect(resume).not.toHaveBeenCalled();
+    } finally { dismissal.mockRestore(); stop(); }
 });

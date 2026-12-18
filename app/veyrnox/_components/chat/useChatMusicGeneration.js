@@ -107,7 +107,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   else if (customMode && !String(custom.draft.styles || '').trim()) blockReason = 'style_required';
   else if (customMode && !effectiveControls.instrumental && !String(custom.draft.lyrics || '').trim()) blockReason = 'lyrics_required';
   else if (customMode && !effectiveControls.instrumental && !effectiveControls.rightsConfirmed) blockReason = 'rights_required';
-  const canAct = Boolean(model && entitlements?.available && !busy && hasSharedSlot && (quote?.affordable !== false)
+  const canAct = Boolean(model && entitlements?.available && !busy && hasSharedSlot
     && (customMode ? String(custom.draft.styles || '').trim() && sunoCustomReady({ model, draft: custom.draft, controls }) : String(prompt || '').trim()));
 
   return {

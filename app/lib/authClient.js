@@ -27,6 +27,7 @@
  */
 
 import { claimFirstRunHandover, clearFirstRunHandover } from '../../lib/firstRunHandover.js';
+import { changeSongAccount } from "./songHandoff.mjs";
 import { clearJobHistory } from "../veyrnox/_lib/jobHistory.js";
 import { clearChatLocal } from "../veyrnox/_lib/chatLocal.js";
 import { clearFilmLocal } from "../veyrnox/_lib/filmStudioStorage.js";
@@ -240,6 +241,7 @@ function setSession(s, { broadcast = true, reason } = {}) {
     // Session ended or a different user: nothing the last one left in this
     // browser (job history, unsent chat text, starred replies) is kept.
     if (!s || readStored()?.user?.id !== s.user?.id) {
+        changeSongAccount(s?.user?.id, broadcast && !previous);
         clearJobHistory();
         if (typeof localStorage !== 'undefined') {
             clearChatLocal(localStorage);
@@ -303,6 +305,7 @@ function onStorage(event) {
     storageFallback = false;
     sessionEpoch += 1;
     refreshInFlight = null;
+    changeSongAccount(getStoredUserId());
     for (const listener of listeners) listener(getStoredSession());
     if (event.key === STORAGE_KEY && event.newValue) getFreshAccessToken().catch(() => null);
 }

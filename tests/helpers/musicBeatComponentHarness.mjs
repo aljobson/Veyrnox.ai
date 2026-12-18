@@ -36,9 +36,9 @@ export function harness() {
   function load(name, stubs = {}, extension = 'jsx') {
     const source = readFileSync(`app/veyrnox/_components/music/beat/${name}.${extension}`, 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-    const module = { exports: {} }, imports = { ...englishBeatImports, react, './beatStyles': {}, '../../Icon': { Icon: 'span' }, ...stubs };
-    new Function('require', 'module', 'exports', code)(id => imports[id] || require(id), module, module.exports);
-    return module.exports;
+    const beatModule = { exports: {} }, imports = { ...englishBeatImports, '../../HardPaywallFlag': { usePaidPress: () => (_, send) => send }, react, './beatStyles': {}, '../../Icon': { Icon: 'span' }, ...stubs };
+    new Function('require', 'module', 'exports', code)(id => imports[id] || require(id), beatModule, beatModule.exports);
+    return beatModule.exports;
   }
   return { load, get tree() { return tree; },
     render(fn = render) { render = fn; cursor = 0; dirty = false; tree = render(); return tree; },

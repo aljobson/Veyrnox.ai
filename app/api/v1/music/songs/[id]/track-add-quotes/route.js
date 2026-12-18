@@ -1,7 +1,7 @@
 import { rpc, envConfig } from '../../../../../../../packages/db/supabase-client.js';
 import { envConfig as r2EnvConfig, isConfigured as r2IsConfigured } from '../../../../../../../packages/adapters/r2.js';
 import { inspectStoredSource } from '../../../../../../../lib/resolveSource.js';
-import { MUSIC_TRACK_ADD_SOURCE_MAX, musicRpcStatus, musicTrackAddEnabled, parseMusicTrackAddQuote, publicMusicError, readMusicJson, validMusicAuthId } from '../../../../../../../lib/musicBackend.js';
+import { MUSIC_TRACK_ADD_SOURCE_MAX, musicPromptPolicy, musicRpcStatus, musicTrackAddEnabled, parseMusicTrackAddQuote, publicMusicError, readMusicJson, validMusicAuthId } from '../../../../../../../lib/musicBackend.js';
 
 import { isUuid } from '../../../../../../../lib/validate.js';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -16,6 +16,8 @@ export async function POST(request, { params }) {
   if (!decoded.ok) return reply({ error: decoded.error }, decoded.error === 'body_too_large' ? 413 : 400);
   const input = parseMusicTrackAddQuote(decoded.value);
   if (!input.ok) return reply({ error: input.error }, 400);
+  const policy = musicPromptPolicy([input.prompt, input.lyrics]);
+  if (!policy.ok) return reply({ error: policy.error }, 422);
   const cfg = envConfig(); const r2cfg = r2EnvConfig();
   if (!cfg.supabaseUrl || !cfg.serviceRoleKey || !r2IsConfigured(r2cfg)) return reply({ error: 'gateway_not_configured' }, 503);
   try {

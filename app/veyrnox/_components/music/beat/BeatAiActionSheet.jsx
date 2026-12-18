@@ -1,4 +1,5 @@
 'use client';
+import { usePaidPress } from '../../HardPaywallFlag';
 import { useI18n } from '../../../../../components/I18nProvider';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -11,6 +12,7 @@ import { action, button, input } from './beatStyles';
 import { Icon } from '../../Icon';
 const idle = Object.freeze({ status: 'ready' });
 export default function BeatAiActionSheet({ request, doc, afterTrackId }) {
+  const guard = usePaidPress();
   const { t } = useI18n();
   const { selection, record, quote, busy, online } = request, op = selection.op;
   const dialog = useRef(null), [song, setSong] = useState(null), [sourceError, setSourceError] = useState('');
@@ -70,7 +72,7 @@ export default function BeatAiActionSheet({ request, doc, afterTrackId }) {
       {!quote.affordable && <p>{t('app.music.beat.ui.not.enough.credits')}<Link className="inline-flex min-h-11 items-center underline focus-visible:outline-vx-accent" href="/pricing">{t('app.music.beat.ui.buy.credits')}</Link></p>}</div>}
     <div className="my-4 flex flex-wrap gap-3">
       {!record && !quote && <button className={action} disabled={request.readOnly || !!busy || !online || !!reason} onClick={price}>{busy || t('app.music.beat.ui.price')}</button>}
-      {(quote || record) && <button className={action} disabled={(request.readOnly && !record?.requestId) || !!busy || !online || (!record && (!quote.affordable || !!reason))} onClick={request.send}>{busy || (record ? record.requestId ? t('app.music.beat.labels.l0') : t('app.music.beat.labels.l1') : t('app.music.beat.labels.l2'))}</button>}
+      {(quote || record) && <button className={action} disabled={(request.readOnly && !record?.requestId) || !!busy || !online || (!record && !!reason)} onClick={record ? request.send : guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, request.send)}>{busy || (record ? record.requestId ? t('app.music.beat.labels.l0') : t('app.music.beat.labels.l1') : t('app.music.beat.labels.l2'))}</button>}
       {quote && !record && <button className={button} disabled={!!busy} onClick={request.reset}>{t('app.music.beat.ui.change')}</button>}
       {record && !record.requestId && discardKey !== record.key && <button className={button} disabled={!!busy} onClick={() => setDiscardKey(record.key)}>{t('app.music.beat.ui.discard.request')}</button>}
     </div>

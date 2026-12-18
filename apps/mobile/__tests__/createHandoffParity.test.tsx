@@ -117,7 +117,8 @@ test.each([{ blocker: 'balance' }, { blocker: 'prompt' }])('the sound-pass note 
     if (c.blocker === 'balance') mockBalance = 0; else mockParams.prompt = 'x'.repeat(801);
     await render();
     const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
-    expect(generate.props.accessibilityState.disabled).toBe(true);
+    // A short balance allows an explicit offer request. Invalid prompts still block Create.
+    expect(generate.props.accessibilityState.disabled).toBe(c.blocker === 'prompt');
     expect(root.container.queryAll(n => n.props.children === t('facelessReel.soundPassDuration'))).toHaveLength(0);
     if (c.blocker === 'balance') {
         expect(root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('lowBalance.buy')).length).toBeGreaterThan(0);

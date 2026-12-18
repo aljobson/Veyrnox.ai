@@ -14,8 +14,8 @@ import { useAnnouncement } from '../../lib/useAnnouncement';
  * (attach, improve, dictate, templates, saved, counter), so callers cannot pass a footer of their own.
  * Short text grows the box and longer text scrolls inside it. An editor passed as children grows with the form instead.
  */
-export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, enhanceIcon = 'sparkle', dictate, onTemplates, saved, title, helper, children, style, onFocus, onBlur, ...props }: Omit<TextFieldProps, 'footer' | 'label' | 'shellStyle' | 'trailing'> & {
-    counter?: string; onAttach?: () => void; onEnhance?: () => void;
+export function PromptBox({ notice, counter, onAttach, onEnhance, enhanceLabel, enhanceIcon = 'sparkle', dictate, onTemplates, saved, title, helper, children, style, onFocus, onBlur, ...props }: Omit<TextFieldProps, 'footer' | 'label' | 'shellStyle' | 'trailing'> & {
+    notice?: ReactNode; counter?: string; onAttach?: () => void; onEnhance?: () => void;
     /** Names another action than improving the typed text, such as a list of ideas. That action also works on an empty box. */
     enhanceLabel?: string; enhanceIcon?: MenuIcon;
     dictate?: ReactNode; onTemplates?: () => void;
@@ -41,7 +41,7 @@ export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, enhanceI
     </View> : undefined;
     const box = children
         ? <View style={s.card}><View style={s.editor}>{children}</View>{tools ? <View style={s.divider}>{tools}</View> : null}</View>
-        : <TextField {...props} multiline footer={tools} shellStyle={[s.card, focused && s.focused, !!props.error && s.error]}
+        : <TextField {...props} multiline footer={notice ? <>{notice}{tools}</> : tools} shellStyle={[s.card, focused && s.focused, !!props.error && s.error]}
             style={[style, s.input, { height: Math.min(max, height) }]} scrollEnabled={height >= max}
             onFocus={event => { setFocused(true); onFocus?.(event); }} onBlur={event => { setFocused(false); onBlur?.(event); }}
             onContentSizeChange={event => {

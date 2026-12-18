@@ -41,9 +41,9 @@ test('orphaned private source blocks submission but never the New generation res
     const source=readCreateSource();const ast=ts.createSourceFile('page.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);let expression;
     function visit(node){if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&node.attributes.properties.some(attr=>attr.name?.text==='assistantTarget'&&attr.initializer?.text==='create.generate')) expression=node.attributes.properties.find(attr=>attr.name?.text==='disabled').initializer.expression.getText(ast);ts.forEachChild(node,visit);}visit(ast);
     assert.ok(expression, 'find the actual Generate disabled expression');
-    const context={videoBlocked:false,draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,editedAfterResult:false,activeBatch:null,unsupportedSource:true};
+    const context={offerNew:true,videoBlocked:false,draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,editedAfterResult:false,activeBatch:null,unsupportedSource:true};
     assert.equal(new Function(...Object.keys(context),`return !!(${expression})`)(...Object.values(context)),false);
-    const activeContext={...context,activeBatch:{},balance:100,payable:0};
+    const activeContext={...context,offerNew:false,activeBatch:{},balance:100,payable:0};
     assert.equal(new Function(...Object.keys(activeContext),`return !!(${expression})`)(...Object.values(activeContext)),true);
     assert.match(source,/onClick=\{\(\) => pickSource\('image', null\)\}[^\n]*sources.image.remove/);
 });

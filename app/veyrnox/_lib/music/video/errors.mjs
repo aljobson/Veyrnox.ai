@@ -11,6 +11,8 @@ const SAME = {
   account_changed: 'unauthenticated', idempotency_conflict: 'quote_used', request_id_invalid: 'not_found',
 };
 export function errorKey(error) {
+  // "Marked above" is not true where no box is marked, so a refusal is said in the words of its box (the box or the status line names it).
+  if (error?.code === 'text_refused') return 'app.music.video.problem.refused';
   const code = SAME[error?.code] || error?.code;
   return `app.music.video.err.${OWN.has(code) ? code : 'unknown'}`;
 }

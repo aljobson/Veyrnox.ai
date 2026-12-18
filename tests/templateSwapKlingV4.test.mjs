@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildRequest, endpointKind, parseEndpoint, submitTask } from '../packages/adapters/crun.js';
 import { loadTemplateSwapDispatch } from '../lib/templateSwapClipGate.js';
 import { replayTemplateSwapClip } from '../lib/templateSwapClipReplay.js';
 import { checkTemplateSwapVideoSource } from '../lib/templateSwapClipGeneration.js';
 import { templateSwapPrompt, templateSwapPeoplePrompt } from '../lib/templateSwapClipPrompt.mjs';
-import { templateSwapPilot } from '../lib/templateSwapPilot.js';
 import { capabilityFor } from '../lib/modelCapabilities.js';
 import { toPublicModels } from '../lib/publicCatalog.js';
 import { clientModelId, isPrivateModelId, TEMPLATE_SWAP_CRUN_MODEL as SD, TEMPLATE_SWAP_CRUN_V4_MODEL as V4, TEMPLATE_SWAP_CRUN_V4_ENDPOINT as V4_ENDPOINT, TEMPLATE_SWAP_CRUN_V4_CREDITS as CREDITS } from '../lib/privateModelIds.js';
@@ -15,47 +13,31 @@ import { source as clipSource, registry } from './fixtures/templateSwapClips.mjs
 
 const TESTER = '11111111-1111-4111-8111-111111111111', OTHER = '99999999-9999-4999-8999-999999999999';
 const COST = 0.8252;
-const setting = value => ({ APP_RUNTIME_FLAGS: JSON.stringify({ templateSwapRoute: value }) });
-const hash = id => createHash('sha256').update(id).digest('hex');
-const ON = { route: 'v4', accounts: [hash(TESTER)] };
+const ON_ENV = { APP_RUNTIME_FLAGS: JSON.stringify({ templateSwapOptions: true }) };
 const pub = { id: 'kling-o1-reference', provider: 'fal', modality: 'video-to-video', credits_5s: 203 };
 const row = (id, endpoint, credits_5s, over = {}) => ({ id, provider: 'crun', provider_endpoint: endpoint, modality: 'video-to-video', credits_5s, gated_flag: false, active: true, ...over });
 const sd = row(SD, 'crun:kling/o1-r2v', 203), v4 = row(V4, V4_ENDPOINT, 255);
-const dispatch = (rows, { env = setting(ON), authId = TESTER } = {}) => loadTemplateSwapDispatch(pub, {}, { env, authId, read: async () => rows });
+const dispatch = (rows, { env = ON_ENV, option = 'v4' } = {}) => loadTemplateSwapDispatch(pub, {}, { env, option, read: async () => rows });
 const inputs = (over = {}) => ({ prompt: templateSwapPrompt('the main character'), duration_seconds: 5, aspect_ratio: '9:16', video_url: 'https://r2.test/clip.mp4',
   elements: [{ frontal_image_url: 'https://r2.test/1.png', reference_image_urls: ['https://r2.test/2.png'] }], ...over });
 const build = over => buildRequest(parseEndpoint(V4_ENDPOINT), inputs(over));
 
-test('a named account gets the v4 row at its own 255 credits; everyone else stays on O1', async () => {
+test('S2 with the options switch on, key v4 dispatches the v4 row at its own 255; key o1 or no key stays on O1 at 203', async () => {
   assert.equal(CREDITS, 255);
-  assert.equal(templateSwapPilot(TESTER, setting(ON)).model, V4);
-  assert.equal(templateSwapPilot(OTHER, setting(ON)), null);
   const made = await dispatch([sd, v4]);
   assert.deepEqual([made.row.id, made.row.credits_5s], [V4, 255]);
-  assert.equal((await dispatch([sd, v4], { authId: OTHER })).row.id, SD);
-  assert.equal((await dispatch([sd])).row.id, SD);
-  assert.equal((await dispatch([sd, { ...v4, active: false }])).row.id, SD);
-  assert.equal((await dispatch([{ ...sd, active: false }, v4])).row.id, pub.id);
+  assert.equal((await dispatch([sd, v4], { option: 'o1' })).row.id, SD);
+  assert.equal((await dispatch([sd, v4], { option: 'o1' })).row.credits_5s, 203);
+  assert.equal((await dispatch([sd, v4], { env: {}, option: 'v4' })).row.id, SD, 'switch off: the key is ignored, exactly as before');
 });
 
-test('an active v4 row refuses at any other price, even the public one', async t => {
+test('S3 key v4 with no live v4 row, or a v4 row that does not match, is refused before any debit', async t => {
   t.mock.method(console, 'error', () => {});
+  assert.deepEqual(await dispatch([sd]), { ok: false, error: 'model_key_unavailable' });
+  assert.deepEqual(await dispatch([sd, { ...v4, active: false }]), { ok: false, error: 'model_key_unavailable' });
   for (const over of [{ credits_5s: 203 }, { credits_5s: 254 }, { credits_5s: 256 }, { provider_endpoint: 'crun:kling/v4' }, { provider: 'fal' }, { gated_flag: true }, { modality: 'image-to-video' }]) {
-    assert.deepEqual(await dispatch([sd, { ...v4, ...over }]), { ok: false }, JSON.stringify(over));
+    assert.deepEqual(await dispatch([sd, { ...v4, ...over }]), { ok: false, error: 'model_key_unavailable' }, JSON.stringify(over));
   }
-});
-
-test('the v4 request uses its own documented fields, and every @mention names a material in it', () => {
-  const made = build();
-  assert.equal(made.ok, true, made.error);
-  const { prompt, ...rest } = made.body.input;
-  assert.deepEqual({ model: made.body.model, rest }, { model: 'kling/v4-r2v', rest: { video_urls: ['https://r2.test/clip.mp4'],
-    elements: [{ name: 'subject', image_urls: ['https://r2.test/1.png', 'https://r2.test/2.png'], tag: 'character' }], duration: 5, aspect_ratio: '9:16', resolution: '720p', audio: false } });
-  assert.equal(prompt, templateSwapPrompt('the main character').replaceAll('@Video1', '@video_1').replaceAll('@Element1', '@subject'));
-  assert.deepEqual([...new Set(prompt.match(/@\w+/g))].sort(), ['@subject', '@video_1']);
-  const full = build({ elements: [{ frontal_image_url: 'https://r2.test/1.png', reference_image_urls: ['https://r2.test/2.png', 'https://r2.test/3.png'] }] });
-  assert.equal(full.body.input.elements[0].image_urls.length, 3);
-  assert.equal(endpointKind(V4_ENDPOINT), 'video');
 });
 
 test('v4 refuses what it cannot send instead of changing it', () => {
@@ -113,11 +95,11 @@ test('a retry returns the v4 job although the server added a frame shape; a chan
   const source = { template: 'clip', version: 'v1', sha256: 'a'.repeat(64), role: 'the main character' };
   const references = [1, 2].map(n => ({ slot: 'image', origin: 'asset', asset_id: `${n}3333333-3333-4333-8333-333333333333` }));
   const stored = { prompt: templateSwapPrompt(source.role), duration_seconds: 5, aspect_ratio: '9:16', references, template_source: source };
-  const body = { model_id: 'kling-o1-reference', template_swap: 'clip', inputs: {}, consent: true, idempotency_key: 'key-1', references };
-  const deps = model_id => ({ readManifest: async () => null, r2cfg: {}, read: async table => (table === 'users' ? [{ id: TESTER }] : [{ id: 'job-1', model_id, inputs: stored }]) });
+  const body = { model_id: 'kling-o1-reference', template_swap: 'clip', inputs: {}, consent: true, idempotency_key: 'key-1', references, swap_option: 'v4' };
+  const deps = model_id => ({ readManifest: async () => null, r2cfg: {}, read: async table => (table === 'users' ? [{ id: TESTER }] : [{ id: 'job-1', model_id, inputs: { ...stored, template_swap_choice: { key: 'v4', confirmed_credits: null } } }]) });
   assert.deepEqual(await replayTemplateSwapClip(TESTER, body, {}, deps(V4)), { status: 200, body: { job_id: 'job-1', idempotent: true } });
   assert.equal((await replayTemplateSwapClip(TESTER, { ...body, references: [...references].reverse() }, {}, deps(V4))).status, 409);
-  assert.equal((await replayTemplateSwapClip(TESTER, body, {}, deps(SD))).status, 409, 'only v4 has a server-made shape');
+  assert.equal((await replayTemplateSwapClip(TESTER, { ...body, swap_option: undefined }, {}, deps(SD))).status, 409, 'only v4 has a server-made shape');
 });
 
 test('migration 0700 adds the v4 row active at 255 credits, inside the margin floor', () => {

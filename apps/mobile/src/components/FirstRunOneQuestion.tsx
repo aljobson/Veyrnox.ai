@@ -78,6 +78,7 @@ export function FirstRunOneQuestion() {
         if (!task.current()) return;
         leave();
         if (goal === 'audio') { services.current.router.push('/music/create'); return; }
+        if (goal === 'publish') { services.current.router.push('/publish'); return; }
         if (goal === 'edit') { services.current.router.push(choice === 'edit-music' ? '/beats' : '/editor'); return; }
         if (goal === 'skipped') return;
         const models = await fetchCatalogCached(() => undefined).then(r => r.value).catch(() => null);
@@ -89,7 +90,8 @@ export function FirstRunOneQuestion() {
             else services.current.router.push('/create');
             return;
         }
-        const model = models ? starterModel(models, goal) : null;
+        const preferred = goal === 'image' ? 'flux-2-pro' : 'veo-3.1-lite-kie';
+        const model = models ? models.find(m => m.id === preferred && starterModel([m], goal)) ?? starterModel(models, goal) : null;
         if (model) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(pending.role, goal) } });
         else services.current.router.push('/create');
     }

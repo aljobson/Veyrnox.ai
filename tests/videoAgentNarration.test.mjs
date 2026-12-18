@@ -21,6 +21,7 @@ function harness() {
   class GatewayError extends Error {}
   const imports = {
     ...englishAppImports,
+    '../../_components/HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     react: { useState(initial) { const at = stateIndex++; if (!(at in values)) values[at] = typeof initial === 'function' ? initial() : initial; return [values[at], value => { values[at] = typeof value === 'function' ? value(values[at]) : value; }]; }, useRef(initial) { const at = refIndex++; return refs[at] ||= { current: initial }; }, useEffect() {}, useCallback: value => value },
     '../../_lib/gateway': { GatewayError, gatewayFetch(path, options) { let resolve, reject; const promise = new Promise((done, fail) => { resolve = done; reject = fail; }); calls.push({ path, body: JSON.parse(options.body), resolve, reject }); return promise; }, notifyBalanceChanged() {} },
     '../../../../lib/montageNarration.js': { normaliseNarration, MAX_NARRATION_LENGTH },

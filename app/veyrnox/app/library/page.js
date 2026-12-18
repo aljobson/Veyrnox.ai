@@ -415,7 +415,7 @@ export default function Library() {
         </div>
       )}
 
-      {editing && <EditSheet clips={pickedClips} audios={audios} credits5s={editCredits} smartCut={smartCutIntent} onClose={() => setEditing(false)} onSubmitted={onEditSubmitted} />}
+      {editing && <EditSheet balance={balance} clips={pickedClips} audios={audios} credits5s={editCredits} smartCut={smartCutIntent} onClose={() => setEditing(false)} onSubmitted={onEditSubmitted} />}
       </Main>
     </div>
   );

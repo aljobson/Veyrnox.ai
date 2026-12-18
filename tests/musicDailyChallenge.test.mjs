@@ -69,7 +69,7 @@ test('web handoff is flag-gated, simple-only and cannot be replaced by the saved
   assert.match(createPage, /musicRuntimeFlag\('dailyChallenge'\)[\s\S]*musicDailyChallengeForId\(rawChallenge\)/);
   assert.match(createPage, /!sampleSeed && !licensedTemplate/);
   assert.match(serverStudio, /!sampleSeed && !licensedTemplate && !challengeSeed && restored/);
-  assert.match(serverStudio, /resolveInitialDescription\(\{ sampleSeed, licensedTemplate, challengePrompt, savedPrompt:/);
+  assert.match(serverStudio, /resolveInitialDescription\(\{ sampleSeed, licensedTemplate, challengePrompt, savedPrompt \}/);
   for (const studio of [serverStudio, previewStudio]) {
     assert.match(studio, /const \[mode, setMode\] = useState\(initialMode === 'custom' \? 'custom' : 'simple'\)/);
     assert.doesNotMatch(studio, /URLSearchParams\(window\.location\.search\)\.get\('mode'\)/, 'a mount effect must not override the resolved handoff');

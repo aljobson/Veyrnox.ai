@@ -1,4 +1,5 @@
 "use client";
+import { cancelSongHandoff } from "../app/lib/songHandoff.mjs";
 import { watchAccountLanguage } from '../app/lib/accountLanguageClient.js';
 import LegalLink from './LegalLink';
 import { rich } from '../lib/i18n/rich';
@@ -28,12 +29,10 @@ import { AppleMark, PasskeyMark, GoogleMark } from "./AuthMarks.jsx";
 import PhoneOtpForm from "./PhoneOtpForm.jsx";
 import { captchaNotice, noticeAfterCaptchaFailure, noticeAfterCaptchaToken, noticeWhileCaptchaWaits, CAPTCHA_BLOCKED_CODE, CAPTCHA_UNSUPPORTED, CAPTCHA_WAITING } from "../app/lib/turnstileFailure.js";
 import { authCallbackUrl, safeAuthReturnPath } from "../app/lib/authReturn.js";
-
 import { useEmailResend } from './useEmailResend.js';
 import { humanAuthError } from './humanAuthError.js';
 import EmailResendControls from './EmailResendControls.jsx';
 import { Icon } from '../app/veyrnox/_components/Icon';
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthGate() {
@@ -174,6 +173,7 @@ export default function AuthGate() {
         setShowPassword(false);
     }, [resetResend]);
     const close = useCallback(() => {
+        cancelSongHandoff();
         setOpen(false);
         forgetCredentials();
         setCaptchaFailure(null);

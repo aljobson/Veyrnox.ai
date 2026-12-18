@@ -6,19 +6,17 @@ import { SECONDARY, VideoTextField, useVideoText } from './VideoParts';
 import { VideoBeatPanel } from './VideoBeatPanel';
 
 const problemText = (t, problem) => problem ? t(`app.music.video.problem.${problem}`) : null;
-export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoice, applyTemplate, touched, setTouched, fresh, characterProblem, shotProblems, quote }) {
+export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoice, applyTemplate, touched, setTouched, fresh, characterProblem, shotNotes, quote }) {
   const { t, number, credits } = useVideoText();
   const { song, part, lookId, look, mvMode, character, lyricGuide, board } = form;
   const modeIcons = { story: 'filmSlate', 'sing-story': 'sparkle', sing: 'user', scenery: 'compass' };
   return <div className="space-y-4">
-    <label className="flex min-h-11 items-center justify-between gap-3 text-sm">{t('app.music.video.output.quality')}
-      <select aria-label={t('app.music.video.output.quality')} value={part.resolution} onChange={event => form.changePart({ resolution: event.target.value })} className="min-h-11 rounded-xl border border-vx-border bg-vx-base px-3 focus-visible:outline-2 focus-visible:outline-vx-accent"><option value="720p">720p</option><option value="1080p">1080p</option></select>
-    </label>
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={lyricGuide} onChange={event => form.changeLyricGuide(event.target.checked)} className="accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" />{t('app.music.video.lyrics.title')}</label>
-      <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1">
+      <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1 [scroll-padding-inline:2px]">
         {MUSIC_VIDEO_MODES.map((id) => (
           <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.changeMode(id)}
-            className="vx-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+            onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+            className="vx-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vx-accent">
             <Icon name={modeIcons[id]} size={20} />{t(`app.music.video.mode.${id}`)}
           </button>
         ))}
@@ -46,21 +44,22 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
       </div>
     </div>
     <p className="mt-5 text-sm font-bold text-vx-fg">{t('app.music.video.style.title')}</p>
-    <div role="group" aria-label={t('app.music.video.style.title')} className="mt-2 flex flex-wrap gap-2">
+    <div id="video-style" tabIndex={-1} role="group" aria-label={t('app.music.video.style.title')} aria-describedby={fresh?.at === 'look' ? 'video-style-error' : undefined} className="mt-2 flex scroll-mt-28 flex-wrap gap-2">
+      {fresh?.at === 'look' && <p id="video-style-error" role="alert" className="w-full text-sm text-vx-danger">{t('app.music.video.problem.refusedLook')}</p>}
       {LOOKS.map((id) => (
-        <button key={id} type="button" aria-pressed={lookId === id && look === t(`app.music.video.look.${id}.text`)} onClick={() => form.chooseLook(id)}
+        <button key={id} type="button" aria-pressed={lookId === id} onClick={() => form.chooseLook(id)}
           className="vx-press min-h-11 rounded-xl border border-vx-border-boost px-3 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/12 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
       ))}
     </div>
     <div className="mt-5">
       <VideoTextField id="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter} onBlur={() => setTouched((x) => ({ ...x, character: true }))}
-        problem={fresh?.at === 'character' ? t('app.music.video.problem.refused') : problemText(t, touched.character || character ? characterProblem : null)} />
+        problem={problemText(t, touched.character || character ? characterProblem : null)} />
     </div>
 
               <div role="group" aria-label={t('app.music.video.step.storyboard')} className="mt-4 grid gap-5 @lg:grid-cols-2">
     {(board?.shots || []).map((text, i) => (
       <VideoTextField key={i} id={`video-shot-${i + 1}`} rows={5} label={t('app.music.video.shot', { n: number(i + 1) })} value={text} max={SHOT_MAX} onChange={(value) => form.editShot(i, value)}
-        problem={fresh?.at === i ? t('app.music.video.problem.refused') : problemText(t, shotProblems[i])} />
+        problem={fresh?.at === i ? t('app.music.video.problem.refusedShot', { n: number(i + 1) }) : shotNotes[i]} />
     ))}
               </div>
               <button type="button" onClick={form.resetBoard} disabled={!board?.edited.some(Boolean)} className={`${SECONDARY} mt-5`}>{t('app.music.video.storyboard.reset')}</button>

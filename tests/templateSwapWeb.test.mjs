@@ -9,7 +9,7 @@ const attempt = () => ({ accountId: 'A', templateId: 'test', key: 'original', bo
 const failure = (code, status = 400, job_id) => ({ name: 'GatewayError', code, status, body: { job_id } });
 test('availability accepts only a valid 200; failures stay dark', async () => {
   for (const status of [200, 201, 404, 500]) assert.deepEqual(await fetchSwapAvailability('test', async url => {
-    assert.equal(url, '/api/catalog?template_swap=test'); return { status, json: async () => offer };
+    assert.equal(url, '/api/catalog?template_swap=test&options=1'); return { status, json: async () => offer };
   }), status === 200 ? offer : null);
   assert.equal(await fetchSwapAvailability('test', async () => { throw Error(); }), null);
 });

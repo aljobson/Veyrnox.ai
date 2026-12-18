@@ -29,7 +29,8 @@ test('the shared button shows the supplied price once, including zero, and block
   assert.doesNotMatch(html(PricedCreateButton, { label: 'Make plan' }), /credits/);
   const busy = html(PricedCreateButton, { label: 'Make', busy: true, busyText: 'Pricing…' });
   assert.match(busy, /disabled=""/); assert.match(busy, /aria-busy="true"/); assert.match(busy, /Pricing…/);
-  assert.doesNotMatch(html(PricedCreateButton, { label: 'Make' }), /aria-busy|disabled=/);
+  assert.match(html(PricedCreateButton, { label: 'Create' }), /disabled=""/);
+  assert.doesNotMatch(html(PricedCreateButton, { label: 'Plan', nonPayment: true }), /disabled=/);
   let presses = 0;
   const button = PricedCreateButton({ label: 'Make', creditsText: '١٦٥ رصيد', testId: 'video-press', onPress: () => presses++, describedBy: 'price', 'aria-label': 'Approve video', 'aria-live': 'polite' }).props.children[0];
   assert.equal(button.type, 'button');
@@ -164,8 +165,11 @@ test('advanced music effects stay mounted and refusal focus opens More', () => {
   assert.match(page, /keepMounted open=\{moreOpen\}/);
   assert.match(more, /<VideoBeatPanel key=\{`\$\{song.versionId\}:\$\{part.startMs\}:\$\{part.lengthSeconds\}`\}/);
   assert.doesNotMatch(more, /moreOpen/);
-  assert.match(page, /if \(fresh.at !== 'look'\) setMoreOpen\(true\)/);
-  assert.match(page, /fresh.at === 'character' \? 'video-character'/);
+  // A refused look opens More to show the style choices.
+  assert.match(page, /if \(fresh.at !== 'unknown'\) setMoreOpen\(true\)/);
+  // A refused look focuses the style group; a refused shot focuses its own box by number; nothing sets 'character' any more.
+  assert.match(page, /fresh.at === 'look' \? 'video-style' : typeof fresh.at === 'number' \? `video-shot-\$\{fresh.at \+ 1\}`/);
+  assert.doesNotMatch(page, /at: 'character'|at = 'character'/);
   assert.match(page, /quoted.body === body/);
   assert.match(page, /autoQuoted.current.has\(body\)/); assert.match(page, /}, 1200\)/);
   assert.match(page, /if \(!quote \|\| !complete \|\| press.held \|\| press.busy\) return/);

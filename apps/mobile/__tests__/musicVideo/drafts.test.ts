@@ -10,7 +10,7 @@ jest.mock('expo-file-system', () => {
         create() {} async text() { return mockFiles.get(this.uri); } async write(v: string) { mockFiles.set(this.uri, v); } writeSync(v: string) { mockFiles.set(this.uri, v); } delete() { mockFiles.delete(this.uri); } }
     return { Directory, File, Paths: { cache: 'cache', document: 'docs' } };
 });
-const draft = (over: Partial<VideoDraft> = {}): VideoDraft => ({ song: { versionId: ID(5), songId: ID(4), jobId: ID(6), title: 'Salt' }, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16' }, lookId: 'neon', look: 'mine', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a', 'b'], edited: [true, false] }, ...over });
+const draft = (over: Partial<VideoDraft> = {}): VideoDraft => ({ song: { versionId: ID(5), songId: ID(4), jobId: ID(6), title: 'Salt' }, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' }, lookId: 'neon', look: 'mine', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a', 'b'], edited: [true, false] }, ...over });
 let n = 0, owner = '';
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); await new Promise(r => setTimeout(r, 5)); };
 beforeEach(async () => { mockFiles.clear(); resetCacheUser(); owner = `draft-${++n}`; await bindCacheUser(owner); });
@@ -115,4 +115,24 @@ test('an older form loads with no template, and what it was sent with still matc
 test('an unknown template in the file is not trusted', async () => {
     await userDocStorage.set(`music-video-draft.${owner}`, JSON.stringify({ owner, draft: { ...draft(), templateId: 'made-up' } }));
     expect(await loadVideoDraft(owner)).toMatchObject({ templateId: null });
+});
+
+test('a purchase awaiting a cached draft cannot restore it across overlapping A to B to A switches', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    const purchase = markDraftBought(owner, ID(2), ID(3));
+    // Both binds adopt their account synchronously before their first cache clear finishes.
+    const away = bindCacheUser('other');
+    const back = bindCacheUser(owner);
+    await Promise.all([away, back, purchase]);
+    expect(readVideoDraft(owner)).toBeNull();
+    expect((await loadVideoDraft(owner))?.bought).toBeUndefined();
+});
+
+test('a purchase cannot replace a newer press made while its draft was loading', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    const purchase = markDraftBought(owner, ID(2), ID(3));
+    const next = draft({ look: 'new' });
+    await Promise.all([purchase, markDraftPressed(owner, next, ID(4))]);
+    expect(pressedWith(owner, next)).toBe(ID(4));
+    expect(readVideoDraft(owner)?.bought).toBeUndefined();
 });

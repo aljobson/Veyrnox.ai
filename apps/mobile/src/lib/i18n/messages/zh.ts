@@ -642,6 +642,7 @@ const zh = {
     'app.music.video.problem.characters': '这段文字包含无法使用的字符，例如制表符。',
     'app.music.video.problem.refused': '安全检查拒绝了这段文字。请修改后重新查看价格。未扣费。',
     'app.music.video.problem.refusedKept': '安全检查拒绝了之前保留的文字。请在此填写新的文字。未扣费。',
+    'app.music.video.problem.refusedLook': '此风格未通过安全检查。请选择其他风格并重新查看价格。未收取任何费用。',
     'app.music.video.receipt.before': '在扣费之前先查看确切价格。你的文字会先由外部服务进行安全检查。',
     'app.music.video.receipt.incomplete': '填写风格和每个镜头后即可查看价格。',
     'app.music.video.receipt.review': '查看价格',
@@ -746,7 +747,6 @@ const zh = {
     'app.music.video.err.render_limit': '已保存的导出已满。请在作品库中移除一些，或删除较早的音乐视频，然后重试。未扣费。',
     'app.music.video.err.look_required': '之前的风格已不存在。请填写新的风格。',
     'app.music.video.err.prompt_required': '之前的文字已不存在。请为此镜头填写新的文字。',
-    'app.music.video.err.text_refused': '安全检查拒绝了部分文字，已在上方标出。未扣费。',
     'app.music.video.err.screening_unavailable': '安全检查没有响应，因此无法给出价格。未扣费。请稍后重试。',
     'app.music.video.err.rate_limited': '请求过多。',
     'app.music.video.err.music_video_paused': '音乐视频目前已暂停。未扣费。',
@@ -874,6 +874,15 @@ const zh = {
     'app.create.modelPicker.noneHelp': '清除搜索，显示此创作类型的所有模型。',
     'app.create.modelPicker.showAll': '显示所有模型',
     'app.create.error.inputs_invalid:prompt_missing': '请先输入提示词。未扣费。',
+    'app.music.video.model.label': '模型',
+    'app.music.video.model.panel': '每个镜头都用此模型制作。每个镜头最长 8 秒，720p。这是目前 AI 音乐视频唯一的模型。',
+    'app.music.video.quality.enlarged': '1080p 是由 720p 镜头放大得到的成片，镜头本身并非以 1080p 制作。',
+    'app.music.video.part.needsSong': '请先选择一首歌来设置时长。',
+    'app.music.video.limit.shortened': '已缩短至 {max} 个字符，这是此框的上限。',
+    'app.music.video.limit.reached': '已达上限：{max} 个字符。',
+    'app.music.video.problem.shotOver': '加入提示词和角色后，镜头 {n} 超出 {max} 个字符的上限 {over} 个字符。请缩短提示词、角色或此镜头。',
+    'app.music.video.problem.refusedShot': '镜头 {n} 被拒绝。提示词和角色也会随它一起发送，请检查这三项。',
+    'app.music.video.receipt.settings': '模型：{model} · 形状：{shape} · 时长：{length} · 画质：{quality}',
 } as const;
 
 export default zh;

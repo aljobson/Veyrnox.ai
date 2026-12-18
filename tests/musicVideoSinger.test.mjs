@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildProductionLook, buildStoryboard, CHARACTER_MAX, LOOK_INPUT_MAX, LOOK_MAX, songSinger, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { buildProductionLook, buildStoryboard, CHARACTER_MAX, LOOK_MAX, songSinger, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { parseMusicVideoQuote } from '../lib/musicVideoInput.js';
 import { translator } from '../lib/i18n/translate.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
@@ -24,15 +24,17 @@ test('the singer comes from the song itself: its style words and its Instrumenta
 
 test('a female-vocal song pins the same female singer in every shot of a singing video', () => {
   for (const mode of ['sing', 'sing-story']) {
-    const look = buildProductionLook({ mode, character: '', look: 'y'.repeat(LOOK_INPUT_MAX), singer: 'female' });
+    const look = buildProductionLook({ mode, character: '', style: 'y'.repeat(79), singer: 'female' });
     assert.match(look, /Same female singer each shot: dark hair, jacket/);
     assert.equal(textProblem(look, LOOK_MAX), null, `${mode} must fit the server look limit`);
-    assert.match(buildProductionLook({ mode, character: '', look: 'Noir', singer: 'male' }), /Same male singer each shot/);
+    assert.match(buildProductionLook({ mode, character: '', style: 'Noir', singer: 'male' }), /Same male singer each shot/);
   }
-  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir', singer: 'female' }), /singer/);
-  assert.match(buildProductionLook({ mode: 'sing', character: 'x'.repeat(CHARACTER_MAX), look: 'y'.repeat(LOOK_INPUT_MAX), singer: 'female' }), /Main character: x+\./,
-    'a typed character still wins');
-  assert.match(buildProductionLook({ mode: 'sing', character: '', look: 'Noir' }), /Same performer in every shot/, 'unknown singer keeps the neutral default');
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', style: 'Noir', singer: 'female' }), /singer/);
+  // A typed character replaces the default performer in the look; the character itself goes into every shot (promptRules).
+  const typed = buildProductionLook({ mode: 'sing', character: 'x'.repeat(CHARACTER_MAX), style: 'y'.repeat(79), singer: 'female' });
+  assert.doesNotMatch(typed, /Same female singer/, 'a typed character still wins over the default performer');
+  assert.doesNotMatch(typed, /Main character/, 'the character is not put in the look');
+  assert.match(buildProductionLook({ mode: 'sing', character: '', style: 'Noir' }), /Same performer in every shot/, 'unknown singer keeps the neutral default');
 });
 
 test('Sing + Story mixes performance and story shots, so its storyboard differs from Story', () => {
@@ -65,7 +67,9 @@ test('every mode builds a storyboard the quote route accepts, in every language'
 
 test('the web form sends the song singer and rebuilds untouched boxes when the mode changes', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
-  assert.match(source, /buildProductionLook\(\{ mode: mvMode, character, look, singer: song\?\.singer \}\)/);
+  const rules = readFileSync(new URL('../app/veyrnox/_lib/music/video/promptRules.mjs', import.meta.url), 'utf8');
+  assert.match(source, /singer: song\.singer \?\? null/);
+  assert.match(rules, /buildProductionLook\(\{ mode: mvMode, style, character, singer \}\)/);
   assert.match(source, /buildStoryboard\(t, \{ lyrics: useLyrics \? nextSong\.lyrics : null, part: \{ \.\.\.nextPart, durationMs: nextSong\.durationMs \}, mode: nextMode, templateId: template \}\)/);
   assert.match(source, /singer: songSinger\(picked\.about\) \?\? picked\.singer \?\? null/);
   assert.match(source, /const changeMode = \(value\) => \{ setMvMode\(value\); setBoard\(\(current\) => \(song && current \? refit\(song, part, current, lyricGuide, value, templateId\) : current\)\); \};/);

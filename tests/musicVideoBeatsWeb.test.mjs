@@ -54,7 +54,8 @@ test('with musicVideoBeats off the quote body is exactly today’s; on, it carri
   const form = read('app/veyrnox/_components/music/video/VideoNew.jsx') + read('app/veyrnox/_components/music/video/VideoMoreControls.jsx');
   assert.match(form, /const beat = beats \? \(speech \? form\.beat : \{ \.\.\.form\.beat, captions: null, captionStyle: null \}\) : NO_BEATS;/,
     'with musicVideoCaptions off a restored draft sends no captions or caption_style (m3b-0 F7, AC8)');
-  assert.match(form, /shots: board\.shots, \.\.\.beatBody\(beat\) \}\)/);
+  assert.match(form, /beat: beatBody\(beat\) \}\)/);
+  assert.match(form, /shots: board\.shots,/);
   assert.match(form, /\.\.\.\(cutsMs \? \{ cuts_ms: cutsMs \} : \{\}\), \.\.\.\(captions \? \{ captions, caption_style: captionStyle \} : \{\}\)/);
   assert.match(form, /setPart\(next\); setBeat\(NO_BEATS\);/, 'a new part drops cuts and captions made for the old one');
   assert.match(form, /\{beats \? <VideoBeatPanel /);

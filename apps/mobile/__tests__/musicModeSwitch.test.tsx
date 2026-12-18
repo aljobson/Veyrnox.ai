@@ -28,7 +28,6 @@ const tap = async (key: typeof DESCRIBE | typeof LYRICS) => { await act(async ()
 const selected = () => tabs().filter(n => n.props.accessibilityState.selected).map(n => n.props.accessibilityLabel);
 const field = (label: string) => all(p => p.accessibilityLabel === label && typeof p.onChangeText === 'function')[0];
 const type = async (key: 'music.create.prompt' | typeof LYRICS, value: string) => { await act(async () => field(t(key)).props.onChangeText(value)); };
-const press = async (label: string) => { await act(async () => all(p => p.accessibilityRole === 'button' && p.accessibilityLabel === label)[0].props.onClick({ nativeEvent: {} })); };
 const flow = () => getMusicCreateSession(mockApi as unknown as ApiClient);
 const puts = () => mockApi.request.mock.calls.filter(([path, init]) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT');
 const respond = async (path: string, init?: RequestInit): Promise<unknown> => {
@@ -92,8 +91,10 @@ test('words typed while the saved lyrics still load survive a switch away and ba
 });
 
 test('a tap on the side that is already on changes nothing: same form, same price, no request', async () => {
-    await type('music.create.prompt', 'Quiet piano'); await press(t('create.oneScreen.getPrice'));
-    const confirm = () => all(p => p.accessibilityRole === 'button' && p.accessibilityLabel === t('music.create.confirm', { credits: 10 }));
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
+    await type('music.create.prompt', 'Quiet piano');
+    await act(async () => { await jest.advanceTimersByTimeAsync(1201); });
+    const confirm = () => all(p => p.accessibilityRole === 'button' && p.accessibilityLabel === t('paywallOffer.createPrice', { credits: 10 }));
     expect(confirm().length).toBeGreaterThan(0);
     const input = flow().snapshot().input, requests = mockApi.request.mock.calls.length;
     await tap(DESCRIBE);

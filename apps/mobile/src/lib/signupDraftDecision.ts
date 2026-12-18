@@ -1,3 +1,4 @@
+import { keepSongIdea, readSongIdea } from './music/songIdea';
 import { Alert } from 'react-native';
 import type { ApiClient } from './api';
 import { appCache } from './appCache';
@@ -38,6 +39,29 @@ async function runDecision(userId: string, api: Pick<ApiClient, 'request'>, curr
         if (!valid()) return;
         if (draft === undefined) { unreadable(true); return; }
         if (draft === null) { settleSignupDecision(userId); activeDecision = null; return; }
+        if (draft.kind === 'song') {
+            const old = await boundedSignupRead(readSongIdea(userId), undefined, READ_TIMEOUT_MS);
+            if (old === undefined) { unreadable(true); return; }
+            let chosen = false;
+            const chooseSong = async (useNew: boolean) => {
+                if (chosen || !valid()) return;
+                chosen = true;
+                if (useNew && !await keepSongIdea(userId, draft.prompt, draft.modelId)) { unreadable(true); return; }
+                if (!valid() || !await resolveSignupRecord(userId, false, valid) || !valid()) { unreadable(true); return; }
+                if (!useNew) discardKeptWords(userId);
+                settleSignupDecision(userId);
+                activeDecision = null;
+                open(draft.modelId);
+            };
+            if (!valid()) return;
+            if (!old || (old.prompt === draft.prompt && old.modelId === draft.modelId)) { await chooseSong(true); return; }
+            const keep = () => { void chooseSong(false); };
+            Alert.alert(t('tryCreate.draftChoiceTitle'), t('tryCreate.draftChoiceBody', { saved: excerpt(old.prompt), fresh: excerpt(draft.prompt) }), [
+                { text: t('tryCreate.keepSaved'), style: 'cancel', onPress: keep },
+                { text: t('tryCreate.useNew'), onPress: () => { void chooseSong(true); } },
+            ], { cancelable: true, onDismiss: keep });
+            return;
+        }
         const [phone, account] = await Promise.all([
             boundedSignupRead<CheckedRead>(Promise.resolve().then(() => appCache.readChecked?.(POLICIES.createDraft, userId) ?? { state: 'error' } as CheckedRead), { state: 'error' }, READ_TIMEOUT_MS),
             boundedSignupRead<LibrarySync>(fetchLibrarySync(api), { kind: 'unavailable' }, READ_TIMEOUT_MS),
