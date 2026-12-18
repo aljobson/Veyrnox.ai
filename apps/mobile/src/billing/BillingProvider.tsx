@@ -1,3 +1,4 @@
+import { TrialPreview } from './TrialPreview';
 import { isAccountChanged, type SessionTask } from '../auth/sessionTask';
 import { captureEvent } from '../lib/analytics/events';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -9,7 +10,7 @@ import { revenueCatKey, generationPlanFor, isRetiredGenerationProduct, stayDisco
 import { getCacheUser } from '../lib/appCache';
 import { confirmAccepted, matchesAccepted, type AcceptedOffer } from './acceptedOffer';
 import { storeChargedNothing } from './storeErrors';
-import { entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
+import { verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markPackCharged, recordPendingAttempt, reconcilePendingAttempts,
     transactionIdsFor, type AttemptEvidence, type ChargedPack,
@@ -312,10 +313,14 @@ export function BillingProvider({ children }: { children: ReactNode }) {
                     Purchases.addCustomerInfoUpdateListener(onInfo);
                 }
                 const all = await Purchases.getOfferings();
+                const ids = Platform.OS === 'ios' ? Object.values(all.all).flatMap(o => o.availablePackages
+                    .filter(pkg => pkg?.product?.introPrice).map(pkg => pkg.product.identifier)) : [];
+                const statuses = ids.length ? await Purchases.checkTrialOrIntroductoryPriceEligibility([...new Set(ids)]).catch(() => null) : null;
                 if (!cancelled) {
                     // Some stores return packages before their products are available.
                     const clean = (offering: NonNullable<PurchasesOfferings['current']>) => ({
-                        ...offering, availablePackages: offering.availablePackages.filter(pkg => pkg?.product),
+                        ...offering, availablePackages: offering.availablePackages.filter(pkg => pkg?.product).map(pkg =>
+                            statuses && pkg.product.introPrice ? { ...pkg, product: verifiedProduct(pkg.product, statuses[pkg.product.identifier]?.status ?? 0) } : pkg),
                     });
                     setOfferings({ ...all, current: all.current ? clean(all.current) : null,
                         all: Object.fromEntries(Object.entries(all.all).map(([id, offering]) => [id, clean(offering)])) });
@@ -435,7 +440,12 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         if (blocking === 'unresolved') throw new Error('pending_unresolved');
         if (blocking) return 'pending';
         await ensureSalesOpen(task);
-        // A fresh server catalog must still grant exactly what the card showed (and say there is no trial).
+        // Never open a paid sheet if eligibility changed since the person reviewed the card.
+        if (Platform.OS === 'ios' && pkg.product.introPrice) {
+            const result = await Purchases.checkTrialOrIntroductoryPriceEligibility([productId]);
+            const product = verifiedProduct(pkg.product, result[productId]?.status ?? 0);
+            if (!matchesAccepted({ ...pkg, product }, accepted)) throw new Error('offer_unavailable');
+        }
         if (!(await confirmAccepted(pkg, accepted, api))) throw new Error('offer_unavailable');
         let evidence: AttemptEvidence = {};
         if (kind === 'pack') {
@@ -609,5 +619,9 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             activeProductIds, managementURL, debug, purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedNow, followCharged],
     );
-    return <BillingContext.Provider value={value}>{children}</BillingContext.Provider>;
+    return <BillingContext.Provider value={value}>
+        <TrialPreview.Provider value={{ api, packages: offerings?.all.generation?.availablePackages ?? [] }}>
+            {children}
+        </TrialPreview.Provider>
+    </BillingContext.Provider>;
 }

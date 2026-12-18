@@ -14,7 +14,7 @@ import { useStorePurchase } from '../billing/useStorePurchase';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { renewalTerms } from '../lib/billing';
 import { acceptOffer } from '../billing/acceptedOffer';
-import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, subscriptionDays, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
@@ -216,11 +216,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     }, [requested, unknown]);
     useEffect(() => { if (!unknown) void billing.refreshSales(); }, [billing.refreshSales, unknown]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    // Paid-only: a plan with any introductory offer (free or paid, well-formed or not) or without a single server grant
-    // is withheld, so no calendar trial is ever misstated and no card shows credits the server did not confirm.
-    const { plans: rawPlans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
-    // Zero-trial posture (0659), kept literal so the web/mobile gate test can see it: no card with trial days survives.
-    const plans = useMemo(() => rawPlans.filter(plan => (plan.trialDays ?? 0) <= 0), [rawPlans]);
+    const { plans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
     const offer = useOfferSelection(plans);
     const { chosen, changed } = offer;
     const ready = billing.status === 'ready' && catalogStatus === 'ready';
@@ -231,8 +227,8 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     const statusKey = billing.status === 'unavailable' ? 'paywallOffer.storeUnavailable' : offerStatus(purchase.operation);
     function buy() {
         const pkg = packages.find(item => item.identifier === chosen?.id);
-        // Final handoff: the package must still be exactly the offer the person reviewed, and still a full-price charge.
-        if (!canBuy || !pkg || !chosen || paidOnlyTerms(pkg.product) !== 'ok') return;
+        // Final handoff: the package must still be exactly the offer the person reviewed, including eligibility and renewal price.
+        if (!canBuy || !pkg || !chosen || subscriptionDays(pkg.product) === null) return;
         if (offerFingerprint(pkg.product, chosen.grant) !== offer.fingerprint) return;
         // The reviewed offer travels with the purchase and is checked again against a fresh catalog at the handoff.
         const accepted = acceptOffer(pkg, 'generation', chosen.grant);
@@ -263,7 +259,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
         <ScrollView nativeID="offer-body" style={styles.scroll} contentContainerStyle={[styles.content, { paddingLeft: safe.paddingLeft, paddingRight: safe.paddingRight, paddingTop: 8, gap: dimensions.height < 740 ? 8 : 12 }]}>
             <View style={styles.header}>
                 <View accessible ref={title} accessibilityRole="header"><Text maxFontSizeMultiplier={0} variant="title2" accessibilityRole="header" style={styles.fg}>{t(kind ? PAYWALL_TITLE_KEYS[kind] : 'credits.hardPaywall.title')}</Text></View>
-                <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{t('credits.hardPaywall.paidBody')}</Text>
+                <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{chosen?.trialDays === 3 ? t('credits.trial.line') : t('credits.hardPaywall.paidBody')}</Text>
                 {!unknown && note.kind !== 'none' ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary} testID="hard-paywall-first-run-note">
                     {note.kind === 'savedPrice'
                         ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits })

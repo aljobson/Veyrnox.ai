@@ -1,3 +1,4 @@
+import { TrialPreviewBody } from '../billing/TrialPreview';
 import { useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,7 +30,9 @@ export function OnboardingOffer({ close, signIn }: { close(): void; signIn(): vo
                 <Text accessibilityRole="header" variant="title1" style={{ color: OFFER.fg }}>{t('paywallOffer.title')}</Text>
                 <Text style={{ color: OFFER.fg }}>{t('paywallOffer.body')}</Text>
                 <GoalPreviewStage firstRun presented={shown} />
-                <Text style={{ color: OFFER.fg }}>{t('credits.hardPaywall.paidBody')}</Text>
+                <Text style={{ color: OFFER.fg }}><TrialPreviewBody
+                    trial={[t('credits.trial.line'), t('credits.trial.grant')].join('. ')}
+                    fallback={t('credits.hardPaywall.paidBody')} /></Text>
                 <OfferButton variant="primary" label={t('oauth.signIn')} onPress={review} />
                 <OfferButton variant="link" label={t('credits.restore')} onPress={review} />
                 <OfferButton variant="link" accessibilityRole="link" label={t('paywallOffer.terms')} onPress={() => setDoc('terms')} />

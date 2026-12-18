@@ -11,7 +11,7 @@ import { captureEvent } from '../src/lib/analytics/events';
 import { publishBalance } from '../src/lib/balanceEvents';
 
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {
-    configure: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
+    configure: jest.fn(), checkTrialOrIntroductoryPriceEligibility: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
     getPromotionalOffer: jest.fn(), purchaseDiscountedPackage: jest.fn(), getCustomerInfo: jest.fn(), logIn: jest.fn(), logOut: jest.fn(), purchasePackage: jest.fn(), restorePurchases: jest.fn(),
 } }));
 // Server answers every purchase needs at the final handoff: open sales, the fresh pack and plan catalogs (no trial),
@@ -560,4 +560,23 @@ test('an existing Ultra entitlement is still paid access', async () => {
     expect(billing.generationActive).toBe(true);
     expect(billing.paidAccess).toBe(true);
     expect(billing.generationPurchaseReady).toBe(false);
+});
+
+test.each([1, 2])('Apple trial eligibility is checked again at handoff (status %i)', async status => {
+    const id = 'ai.veyrnox.generation.starter.monthly';
+    const plan = paid(id, { introPrice: { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 } });
+    jest.mocked(Purchases.getOfferings).mockResolvedValue({ current: null, all: { generation: { availablePackages: [plan] } } } as any);
+    const eligibility = jest.mocked(Purchases.checkTrialOrIntroductoryPriceEligibility);
+    eligibility.mockResolvedValueOnce({ [id]: { status: 2, description: 'eligible' } })
+        .mockResolvedValueOnce({ [id]: { status, description: 'rechecked' } });
+    await act(async () => billing.retryOfferings());
+    const shown = billing.offerings!.all.generation.availablePackages[0];
+    expect(accept(shown)).not.toBeNull();
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info({ generation: { isActive: true, productIdentifier: id } }, [id]) } as any);
+    await act(async () => {
+        if (status === 2) await expect(buy(shown)).resolves.toBe('purchased');
+        else await expect(buy(shown)).rejects.toThrow('offer_unavailable');
+    });
+    expect(eligibility).toHaveBeenCalledTimes(2);
+    expect(Purchases.purchasePackage).toHaveBeenCalledTimes(status === 2 ? 1 : 0);
 });

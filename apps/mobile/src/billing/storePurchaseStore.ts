@@ -5,13 +5,14 @@ import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
 import type { AcceptedOffer } from './acceptedOffer';
-import { planEntitled, type RestoreVerdict } from './paidOffer';
+import { subscriptionDays, planEntitled, type RestoreVerdict } from './paidOffer';
 import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged, pendingAttemptId, transactionIdsFor } from './pendingAttempts';
 
 // `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string. No path
 // produces 'credited' while the server has no per-transaction fulfilment proof: a charged pack ends 'pending'.
 export type PurchaseOutcome = { kind: 'credited'; balance: number; credits: number; price: string }
-    | { kind: 'subscribed' | 'restored' | 'nothingToRestore' | 'cancelled' | 'pending' | 'error' | 'sales_closed' };
+    | { kind: 'subscribed'; trial?: true }
+    | { kind: 'restored' | 'nothingToRestore' | 'cancelled' | 'pending' | 'error' | 'sales_closed' };
 export type PurchasePhase = 'idle' | 'preparing' | 'store' | 'confirming' | 'done';
 export interface PurchaseOperation {
     readonly opId: number;
@@ -37,6 +38,12 @@ type GuardDependencies = Pick<Dependencies, 'beginSessionTask'> & {
 // Every purchase carries the one offer the person accepted on screen, checked again at the store handoff.
 export type PurchaseRequest = { kind: 'pack'; pkg: PurchasesPackage; expectedCredits: number; accepted: AcceptedOffer }
     | { kind: 'plan'; pkg: PurchasesPackage; accepted: AcceptedOffer } | { kind: 'restore' };
+
+function subscriptionOutcome(request: Extract<PurchaseRequest, { kind: 'plan' }>): PurchaseOutcome {
+    return request.accepted.kind === 'generation' && subscriptionDays(request.pkg.product) === 3
+        ? { kind: 'subscribed', trial: true } : { kind: 'subscribed' };
+}
+
 /** Proof that one store callback was matched to the live operation; usable once, for that operation only. */
 export interface StoreClaim { readonly token: symbol; readonly opId: number; }
 /** What a RevenueCat Paywalls callback reports: the product and transaction it names, and the SDK's customer record. */
@@ -280,7 +287,7 @@ export function startPurchase(request: PurchaseRequest, deps: Dependencies): { o
             if (result === 'cancelled') { core.finish({ kind: 'cancelled' }); return; }
             purchased = true;
             if (result === 'pending') { core.finish({ kind: 'pending' }); return; }
-            if (request.kind === 'plan') { core.finish({ kind: 'subscribed' }); return; }
+            if (request.kind === 'plan') { core.finish(subscriptionOutcome(request)); return; }
             await core.confirmPack(request, before, deps);
         } catch (error) {
             core.finish({ kind: purchased ? 'pending'
@@ -428,7 +435,7 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
             if (request.kind === 'plan') {
                 // The exact plan entitlement settled this operation's own attempt.
                 dropAttempt();
-                return core.finish({ kind: 'subscribed' });
+                return core.finish(subscriptionOutcome(request));
             }
             // The pack's own transaction is tied to its attempt, which stays until its fulfilment is proven.
             attemptId = null;
