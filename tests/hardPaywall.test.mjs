@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hardPaywallEnabled } from '../lib/hardPaywall.js';
-import { hardPaywallState, isHardPaywallExempt, isLivePlan } from '../app/veyrnox/_lib/hardPaywall.mjs';
+import { hardPaywallState, isHardPaywallExempt, isOnboardingExempt, isLivePlan } from '../app/veyrnox/_lib/hardPaywall.mjs';
 
 const live = { status: 'active' };
 const base = { enabled: true, signedIn: true, generation: null, publish: null, failed: false, balance: 0 };
 
-test('the flag is on only for the exact string "true"', () => {
-  assert.equal(hardPaywallEnabled({ HARD_PAYWALL_ENABLED: 'true' }), true);
-  for (const value of [undefined, '', 'false', 'TRUE', '1', 'true ']) assert.equal(hardPaywallEnabled({ HARD_PAYWALL_ENABLED: value }), false);
+test('the hard paywall browsing toggle is retired and always returns false', () => {
+  for (const value of [undefined, '', 'false', 'TRUE', '1', 'true ', 'true']) {
+    assert.equal(hardPaywallEnabled({ HARD_PAYWALL_ENABLED: value }), false);
+  }
 });
 
 test('the flag is off in production (omitted, the binding cap is full) and "true" on staging (owner, 2026-12-06)', () => {
@@ -51,16 +52,27 @@ test('only admin tools are exempt inside the app', () => {
   for (const path of ['/app', '/app/create', '/app/credits', '/app/account', '/app/administrator', null, undefined]) assert.equal(isHardPaywallExempt(path), false);
 });
 
-test('only a paid press can open the offer', () => {
-  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
-  assert.match(gate, /return runPaidPress\([\s\S]*?setOffer\(\{ reason,/);
-  assert.equal(gate.match(/setOffer\(\{/g).length, 1);
+test('onboarding is exempt on admin, credits, and legal routes', () => {
+  for (const path of ['/app/admin', '/app/admin/metrics', '/app/credits', '/app/credits/packs', '/legal', '/legal/terms', '/legal/privacy']) {
+    assert.equal(isOnboardingExempt(path), true, path);
+  }
+  for (const path of ['/app', '/app/create', '/app/music', '/app/library', null, undefined]) {
+    assert.equal(isOnboardingExempt(path), false, String(path));
+  }
 });
 
-test('the app template wraps the page in the gate without a free-reward host', () => {
+test('the gate opens only for first-visit onboarding (closable) or a paid press without access', () => {
+  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
+  assert.match(gate, /return runPaidPress\([\s\S]*?setOffer\(\{ reason,/);
+  assert.match(gate, /vx:onboarding-paywall-seen/);
+  assert.match(gate, /if \(offer\?\.reason === 'onboarding'\) markOnboardingSeen\(\);/);
+  assert.doesNotMatch(gate, /HARD_PAYWALL_ENABLED/);
+});
+
+test('the app template wraps the page in the closable onboarding gate without a free-reward host or browsing flag', () => {
   const template = readFileSync(new URL('../app/veyrnox/app/template.js', import.meta.url), 'utf8');
-  assert.match(template, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\} firstRun=\{appRuntimeFlag\('firstRun'\)\}>\{children\}<FeatureTour \/><\/HardPaywallGate>/);
-  assert.doesNotMatch(template, /CheckInHost/);
+  assert.match(template, /<HardPaywallGate onboarding firstRun=\{appRuntimeFlag\('firstRun'\)\}>\{children\}<FeatureTour \/><\/HardPaywallGate>/);
+  assert.doesNotMatch(template, /hardPaywallEnabled|CheckInHost/);
 });
 
 test('the gate reads the Publish plan from entitlement, uses the stored identity and keeps only the newest check', () => {

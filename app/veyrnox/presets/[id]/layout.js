@@ -1,6 +1,5 @@
 import { connection } from 'next/server';
 import { HardPaywallGate } from '../../_components/HardPaywallGate';
-import { hardPaywallEnabled } from '../../../../lib/hardPaywall.js';
 import { I18nProvider } from '../../../../components/I18nProvider';
 import { getLocale } from '../../../../lib/i18n/server';
 import { localesEnabled } from '../../../../lib/i18n/locales.mjs';
@@ -16,7 +15,7 @@ export default async function PresetLayout({ children }) {
     /^app\.(b90\.|hardPaywall\.|paywall\.|credits\.|publish\.plan\.|create\.credits)/.test(key)));
   return (
     <I18nProvider locale={locale} enabled={localesEnabled()} messages={messages}>
-      <HardPaywallGate enabled={hardPaywallEnabled()}>{children}</HardPaywallGate>
+      <HardPaywallGate>{children}</HardPaywallGate>
     </I18nProvider>
   );
 }
