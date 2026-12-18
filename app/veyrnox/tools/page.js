@@ -10,6 +10,7 @@ import { pageAlternates, openGraphLocale } from '../../../lib/i18n/metadata.mjs'
 import { localizedHref } from '../../../lib/i18n/locales.mjs';
 import { rich } from '../../../lib/i18n/rich';
 import { Icon } from '../_components/Icon';
+import { ToolIcon } from '../_components/ToolIcon';
 
 // Per request, like /models: the catalog needs the Worker's service-role key
 // and is cached for 5 minutes in lib/publicCatalog.
@@ -59,7 +60,7 @@ export default async function Tools() {
               {guided.map((tool) => (
                 <li key={tool.id} className="flex min-h-52 flex-col rounded-2xl border border-vx-border bg-vx-panel-raised p-5 shadow-[0_1px_0_rgb(var(--vx-border)),0_14px_34px_rgb(0_0_0/0.08)]">
                   <div className="flex items-start justify-between gap-3">
-                    <span className="grid size-11 place-items-center rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.07] text-lg text-vx-accent"><Icon name="sparkle" size={20} /></span>
+                    <span className="vx-tool-surface grid size-12 place-items-center rounded-2xl border border-vx-border"><ToolIcon name={tool.id} size={28} /></span>
                     <span className="rounded-full bg-vx-panel px-2.5 py-1 font-vx-mono text-[9px] font-bold text-vx-fg-muted">{Number.isFinite(tool.credits) ? t('tools.guided.basePrice', { price: tool.credits }) : t(tool.priceKey)}</span>
                   </div>
                   <h3 className="mt-4 text-base font-extrabold text-vx-fg">{t(tool.titleKey)}</h3>
@@ -80,7 +81,10 @@ export default async function Tools() {
           {groups.map((g) => (
             <div key={g.key}>
               <div className="border-b-2 border-vx-fg pb-2">
-                <h2 className="text-xl font-black">{say(`tools.t.${g.key}.label`, g.label)}</h2>
+                <div className="flex items-center gap-3">
+                  <span className="vx-tool-surface grid size-11 shrink-0 place-items-center rounded-xl"><ToolIcon name={g.key} size={28} /></span>
+                  <h2 className="text-xl font-black">{say(`tools.t.${g.key}.label`, g.label)}</h2>
+                </div>
                 <p className="mt-1 text-[14px] text-vx-fg-muted">{say(`tools.t.${g.key}.blurb`, g.blurb)}</p>
               </div>
               <ul className="mt-2">
