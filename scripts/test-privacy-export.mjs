@@ -45,12 +45,8 @@ const otherIds = [];
 async function person(label, confirmed = true) {
     const auth = randomUUID(), email = `${label}-${randomUUID()}@example.invalid`;
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,$3)', [auth, email, confirmed ? new Date() : null]);
-    const { id, handle } = await one('SELECT id, handle FROM public.users WHERE auth_id=$1', [auth]);
-    const username = handle || ('p_' + randomUUID().replaceAll('-', '').slice(0, 20)), createKey = randomUUID();
-    if (handle) {
-        const consent = (await one("SELECT public.grant_handle_public_consent($1,'cinema',$2) AS r", [auth, username])).r;
-        assert.equal(consent.ok, true);
-    }
+    const { id } = await one('SELECT id FROM public.users WHERE auth_id=$1', [auth]);
+    const username = 'p_' + randomUUID().replaceAll('-', '').slice(0, 20), createKey = randomUUID();
     await q('INSERT INTO public.cinema_profiles(user_id,username,display_name,create_key) VALUES($1,$2,$3,$4)', [id, username, label, createKey]);
     await q("INSERT INTO public.cinema_memberships(user_id) VALUES($1) ON CONFLICT DO NOTHING", [id]);
     secrets.push(createKey);
