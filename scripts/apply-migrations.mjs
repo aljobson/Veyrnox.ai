@@ -59,6 +59,40 @@ const APPLIED_HEADER_RE = /^--\s*Applied name:\s*([0-9]{4}_[a-z0-9_]+)/gim;
 const TIMEOUT_MS = 60000;
 export const ONLY_ENV_VAR = 'APPLY_MIGRATIONS_ONLY';
 export const PLAN_COUNT_ENV_VAR = 'PLAN_COUNT';
+/**
+ * Deployment hold (PR #3311 / 0711_user_public_handles):
+ * Any plan or apply run that selects a pending migration numbered >= 0711 OR
+ * matching a held descriptive name (e.g. a renumbered copy of user_public_handles
+ * at 0707/0708) is refused before any write and on every per-file recheck across
+ * automatic (push), manual (workflow_dispatch --only), and CLI runs.
+ * Lifting this hold requires a separate owner-approved PR after the
+ * compatible API deployment ships.
+ */
+export const DEPLOYMENT_HOLD_MIN_NUMBER = 711;
+export const DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES = Object.freeze(['user_public_handles']);
+const HELD_DESCRIPTIVE_NAME_SET = new Set(DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES);
+
+function isHeldMigration(name) {
+    return fileNumber(name) >= DEPLOYMENT_HOLD_MIN_NUMBER || HELD_DESCRIPTIVE_NAME_SET.has(descriptiveName(name));
+}
+
+/**
+ * Fail closed if any selected migration sits at or above DEPLOYMENT_HOLD_MIN_NUMBER
+ * or matches a descriptive name in DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES.
+ *
+ * @param {{name: string}[]} candidates
+ */
+export function assertNoHeldMigrations(candidates) {
+    const held = candidates.filter((f) => isHeldMigration(f.name));
+    if (held.length) {
+        throw new Error(
+            `deployment hold active (>= ${String(DEPLOYMENT_HOLD_MIN_NUMBER).padStart(4, '0')}) ` +
+            `[held names: ${DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES.join(', ')}]: ` +
+            `refusing to plan or apply ${held.map((f) => f.name).join(', ')}. ` +
+            'Lift the hold in a separate owner-approved PR after the compatible API deploys; nothing was applied.',
+        );
+    }
+}
 
 /** 'https://<20 lowercase letters or digits>.supabase.co' -> ref. Anything else throws. */
 export function projectRef(url) {
@@ -277,6 +311,7 @@ export function pendingMigrations(appliedNames, files, repoFiles = files, option
             `migration ${String(highestApplied).padStart(4, '0')}. Check the accounting or renumber; nothing was applied.`,
         );
     }
+    assertNoHeldMigrations(candidates);
     return candidates;
 }
 
@@ -303,6 +338,7 @@ export async function applyPending(files, deps, repoFiles = files, options = {})
         if (allowedSet && !allowedSet.has(file.name)) {
             throw new Error(`refusing to apply unlisted migration ${file.name}`);
         }
+        assertNoHeldMigrations([file]);
         const name = stem(file.name);
         const stillPending = pendingMigrations(await deps.listApplied(), files, repoFiles, planOptions).some((f) => f.name === file.name);
         if (!stillPending) {
@@ -373,6 +409,14 @@ if (isMain) {
         process.exit(2);
     }
     const { mode, only } = parsed;
+    if (only) {
+        try {
+            assertNoHeldMigrations(only.map((name) => ({ name })));
+        } catch (err) {
+            console.error(err && err.message);
+            process.exit(2);
+        }
+    }
     const files = readSupabaseFiles(root);
     const scopeOptions = only ? { only } : undefined;
 

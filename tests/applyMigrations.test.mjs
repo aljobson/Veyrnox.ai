@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import {
     ONLY_ENV_VAR,
     PLAN_COUNT_ENV_VAR,
+    DEPLOYMENT_HOLD_MIN_NUMBER,
+    DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES,
+    assertNoHeldMigrations,
     projectRef,
     parseOnlyList,
     requirePositivePlanCount,
@@ -602,4 +605,251 @@ test('workflow propagates plan failure exit status and gates apply on positive p
     // Apply job must require plan success and non-empty, non-zero count, and pass PLAN_COUNT to the runner
     assert.match(workflow, /if: needs\.plan\.result == 'success' && needs\.plan\.outputs\.count != '' && needs\.plan\.outputs\.count != '0' && github\.ref == 'refs\/heads\/main'/);
     assert.match(workflow, /- name: Apply[\s\S]*?PLAN_COUNT: \$\{\{ needs\.plan\.outputs\.count \}\}/);
+});
+
+test('deployment hold (>= 0711) rejects automatic, manual, and mixed plans before any write while still allowing < 0711 scoped runs', async () => {
+    assert.equal(DEPLOYMENT_HOLD_MIN_NUMBER, 711);
+    const files = [
+        sql('0709_youtube_submission_fence.sql'),
+        sql('0710_store_purchase_pack_telemetry_path.sql'),
+        sql('0711_user_public_handles.sql'),
+        sql('0712_future_follow_up.sql'),
+    ];
+    const applied = ['0709_youtube_submission_fence'];
+
+    // Automatic (unscoped) plan containing 0710 + 0711 + 0712 must fail closed before any write.
+    assert.throws(
+        () => pendingMigrations(applied, files, files),
+        /deployment hold active \(>= 0711\).*0711_user_public_handles\.sql.*0712_future_follow_up\.sql.*nothing was applied/s,
+    );
+    {
+        const deps = fakeDeps({ appliedSeq: [applied] });
+        await assert.rejects(
+            applyPending(files, deps, files),
+            /deployment hold active \(>= 0711\).*0711_user_public_handles\.sql/s,
+        );
+        assert.equal(deps.calls.apply.length, 0, 'automatic run must refuse before writing 0710 or 0711');
+    }
+
+    // Manual (--only) plan selecting 0711 alone, 0710 + 0711, or 0712 must fail closed before any write.
+    for (const only of [
+        '0711_user_public_handles',
+        '0710_store_purchase_pack_telemetry_path,0711_user_public_handles',
+        '0712_future_follow_up',
+    ]) {
+        assert.throws(
+            () => pendingMigrations(applied, files, files, { only }),
+            /deployment hold active \(>= 0711\).*nothing was applied/s,
+            `manual plan must reject ${only}`,
+        );
+        const deps = fakeDeps({ appliedSeq: [applied] });
+        await assert.rejects(
+            applyPending(files, deps, files, { only }),
+            /deployment hold active \(>= 0711\).*nothing was applied/s,
+            `manual apply must reject ${only}`,
+        );
+        assert.equal(deps.calls.apply.length, 0, `zero writes for manual ${only}`);
+    }
+
+    // Scoped run strictly below 0711 (e.g. 0710 only) remains permitted even while 0711 is in the repo.
+    assert.deepEqual(
+        pendingMigrations(applied, files, files, { only: '0710_store_purchase_pack_telemetry_path' }).map((f) => f.name),
+        ['0710_store_purchase_pack_telemetry_path.sql'],
+    );
+    {
+        const deps = fakeDeps({ appliedSeq: [applied] });
+        const out = await applyPending(files, deps, files, { only: '0710_store_purchase_pack_telemetry_path' });
+        assert.deepEqual(out, { applied: ['0710_store_purchase_pack_telemetry_path'], skipped: [], failed: null });
+        assert.deepEqual(deps.calls.apply.map((r) => r.name), ['0710_store_purchase_pack_telemetry_path']);
+    }
+
+    // Direct helper check for 0711 boundary.
+    assert.doesNotThrow(() => assertNoHeldMigrations([sql('0710_store_purchase_pack_telemetry_path.sql')]));
+    assert.throws(() => assertNoHeldMigrations([sql('0711_user_public_handles.sql')]), /deployment hold active \(>= 0711\)/);
+});
+
+test('deployment hold (>= 0711) rejects on per-file recheck before any subsequent write', async () => {
+    const files = [
+        sql('0709_youtube_submission_fence.sql'),
+        sql('0710_store_purchase_pack_telemetry_path.sql'),
+        sql('0711_user_public_handles.sql'),
+    ];
+    // Simulate a state where 0711 initially appeared applied during the initial plan
+    // (so only 0710 was planned? No: if 0711 were applied, 0710 would be out of order).
+    // Instead, start with files containing 0709+0710, and on the recheck before 0710
+    // a held 0711 file is present in the candidate set (e.g. re-evaluated unscoped plan).
+    const dynamicFiles = [
+        sql('0708_prev.sql'),
+        sql('0709_youtube_submission_fence.sql'),
+        sql('0710_store_purchase_pack_telemetry_path.sql'),
+    ];
+    const calls = { list: 0, apply: [] };
+    const deps = {
+        listApplied: async () => {
+            calls.list++;
+            // Initial plan (call 1): 0708 applied -> plans [0709, 0710].
+            // Recheck before 0709 (call 2): 0708 applied -> allows 0709.
+            // Recheck before 0710 (call 3): 0711 now present as pending in unscoped plan -> must reject before 0710 writes!
+            if (calls.list === 3) {
+                dynamicFiles.push(files[2]);
+                return ['0708_prev', '0709_youtube_submission_fence'];
+            }
+            return ['0708_prev'];
+        },
+        apply: async (req) => {
+            calls.apply.push(req);
+            return { ok: true };
+        },
+        log: () => {},
+    };
+
+    await assert.rejects(
+        applyPending(dynamicFiles, deps, dynamicFiles),
+        /deployment hold active \(>= 0711\).*0711_user_public_handles\.sql.*nothing was applied/s,
+    );
+    assert.deepEqual(
+        calls.apply.map((r) => r.name),
+        ['0709_youtube_submission_fence'],
+        'recheck hold must refuse before applying 0710 or 0711',
+    );
+});
+
+test('deployment hold (>= 0711) fails closed in CLI subprocess for plan, manual apply, APPLY_MIGRATIONS_ONLY, and workflow_dispatch', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const script = join(root, 'scripts/apply-migrations.mjs');
+    const cases = [
+        { args: ['plan', '--only=0711_user_public_handles'], env: {} },
+        { args: ['plan', '--only=0712_future_migration'], env: {} },
+        { args: ['apply', '--only=0711_user_public_handles'], env: {} },
+        { args: ['apply', '--only=0710_store_purchase_pack_telemetry_path,0711_user_public_handles'], env: {} },
+        { args: ['apply', '--only=0712_future_migration'], env: {} },
+        { args: ['apply'], env: { [ONLY_ENV_VAR]: '0711_user_public_handles' } },
+        {
+            args: ['apply', '--only=0711_user_public_handles'],
+            env: { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', [PLAN_COUNT_ENV_VAR]: '1' },
+        },
+    ];
+    for (const { args, env } of cases) {
+        let code = 0;
+        let stderr = '';
+        try {
+            execFileSync(process.execPath, [script, ...args], {
+                env: { PATH: process.env.PATH, ...env },
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+            });
+        } catch (err) {
+            code = err.status;
+            stderr = String(err.stderr ?? '');
+        }
+        assert.equal(code, 2, `expected exit 2 for ${args.join(' ')} ${JSON.stringify(env)}`);
+        assert.match(stderr, /deployment hold active \(>= 0711\).*nothing was applied/s);
+    }
+});
+
+test('deployment hold also refuses renumbered user_public_handles below 0711 across automatic, scoped, recheck, and CLI paths while keeping non-handle < 0711 scoped runs working', async () => {
+    assert.deepEqual(DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES, ['user_public_handles']);
+    const files = [
+        sql('0706_your_wins_trim_provenance.sql'),
+        sql('0707_user_public_handles.sql'),
+        sql('0708_user_public_handles.sql'),
+        sql('0709_youtube_submission_fence.sql'),
+        sql('0710_store_purchase_pack_telemetry_path.sql'),
+    ];
+    const applied = ['0706_your_wins_trim_provenance'];
+
+    // Automatic (unscoped) plan containing renumbered 0707/0708 user_public_handles must fail closed with zero writes.
+    assert.throws(
+        () => pendingMigrations(applied, files, files),
+        /deployment hold active \(>= 0711\) \[held names: user_public_handles\].*0707_user_public_handles\.sql.*0708_user_public_handles\.sql.*nothing was applied/s,
+    );
+    {
+        const deps = fakeDeps({ appliedSeq: [applied] });
+        await assert.rejects(
+            applyPending(files, deps, files),
+            /deployment hold active \(>= 0711\) \[held names: user_public_handles\].*0707_user_public_handles\.sql/s,
+        );
+        assert.equal(deps.calls.apply.length, 0, 'automatic run must refuse renumbered handles file with zero writes');
+    }
+
+    // Scoped (--only) plans selecting renumbered 0707 or 0708 handles file (alone or mixed with 0709/0710) must fail closed with zero writes.
+    for (const only of [
+        '0707_user_public_handles',
+        '0708_user_public_handles',
+        '0707_user_public_handles,0709_youtube_submission_fence',
+        '0708_user_public_handles,0710_store_purchase_pack_telemetry_path',
+    ]) {
+        assert.throws(
+            () => pendingMigrations(applied, files, files, { only }),
+            /deployment hold active \(>= 0711\) \[held names: user_public_handles\].*nothing was applied/s,
+            `scoped plan must reject ${only}`,
+        );
+        const deps = fakeDeps({ appliedSeq: [applied] });
+        await assert.rejects(
+            applyPending(files, deps, files, { only }),
+            /deployment hold active \(>= 0711\) \[held names: user_public_handles\].*nothing was applied/s,
+            `scoped apply must reject ${only}`,
+        );
+        assert.equal(deps.calls.apply.length, 0, `zero writes for scoped ${only}`);
+    }
+
+    // Scoped run below 0711 that does NOT touch user_public_handles (e.g. 0709, 0710) still works cleanly.
+    {
+        const only = '0709_youtube_submission_fence,0710_store_purchase_pack_telemetry_path';
+        assert.deepEqual(
+            pendingMigrations(applied, files, files, { only }).map((f) => f.name),
+            ['0709_youtube_submission_fence.sql', '0710_store_purchase_pack_telemetry_path.sql'],
+        );
+        const deps = fakeDeps({
+            appliedSeq: [
+                applied,
+                applied,
+                ['0706_your_wins_trim_provenance', '0709_youtube_submission_fence'],
+            ],
+        });
+        const out = await applyPending(files, deps, files, { only });
+        assert.deepEqual(out, {
+            applied: ['0709_youtube_submission_fence', '0710_store_purchase_pack_telemetry_path'],
+            skipped: [],
+            failed: null,
+        });
+        assert.deepEqual(
+            deps.calls.apply.map((r) => r.name),
+            ['0709_youtube_submission_fence', '0710_store_purchase_pack_telemetry_path'],
+        );
+    }
+
+    // CLI subprocess refuses renumbered user_public_handles below 0711 with exit 2 before any write.
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const script = join(root, 'scripts/apply-migrations.mjs');
+    for (const { args, env } of [
+        { args: ['plan', '--only=0707_user_public_handles'], env: {} },
+        { args: ['apply', '--only=0708_user_public_handles'], env: {} },
+        { args: ['apply'], env: { [ONLY_ENV_VAR]: '0707_user_public_handles' } },
+        {
+            args: ['apply', '--only=0707_user_public_handles'],
+            env: { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', [PLAN_COUNT_ENV_VAR]: '1' },
+        },
+    ]) {
+        let code = 0;
+        let stderr = '';
+        try {
+            execFileSync(process.execPath, [script, ...args], {
+                env: { PATH: process.env.PATH, ...env },
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+            });
+        } catch (err) {
+            code = err.status;
+            stderr = String(err.stderr ?? '');
+        }
+        assert.equal(code, 2, `expected exit 2 for ${args.join(' ')} ${JSON.stringify(env)}`);
+        assert.match(stderr, /deployment hold active \(>= 0711\) \[held names: user_public_handles\].*nothing was applied/s);
+    }
+
+    // Direct helper check on renumbered handles file below 0711.
+    assert.throws(
+        () => assertNoHeldMigrations([sql('0707_user_public_handles.sql')]),
+        /deployment hold active \(>= 0711\) \[held names: user_public_handles\]/,
+    );
 });
