@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Isolated local Postgres acceptance test for 0702_your_wins_detail.sql (PR B1).
+// Isolated local Postgres acceptance test for 0702_your_wins_detail.sql (PR B1, Pass 2).
 // Run against a throwaway database rebuilt by scripts/replay-migrations.mjs. All fixtures roll back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -100,7 +100,7 @@ const makeV2Doc = (projectId, { clips = [], mediaName = 'clip.mp4', brief = '', 
     },
 });
 
-const makeV3Doc = (projectId, { clips = [], mediaName = 'clip.mp4', markers = [], muted = false } = {}) => ({
+const makeV3Doc = (projectId, { clips = [], audio = [], media = null, mediaName = 'clip.mp4', tracks = null, markers = [] } = {}) => ({
     schema_version: 3,
     project_id: projectId,
     brief: '',
@@ -111,14 +111,14 @@ const makeV3Doc = (projectId, { clips = [], mediaName = 'clip.mp4', markers = []
         seq: 2,
         aspect: 'source',
         background: '#000000',
-        media: clips.length ? { m1: { id: 'm1', kind: 'video', frames: 300, name: mediaName, hasAudio: true, width: 1280, height: 720 } } : {},
+        media: media ?? (clips.length ? { m1: { id: 'm1', kind: 'video', frames: 300, name: mediaName, hasAudio: true, width: 1280, height: 720 } } : {}),
         video: clips,
-        audio: [],
+        audio,
         text: [],
-        tracks: [
-            { id: 'video-1', kind: 'video', locked: false, muted, hidden: false },
-            { id: 'audio-1', kind: 'audio', locked: false, muted: false, hidden: false },
-            { id: 'text-1', kind: 'text', locked: false, muted: false, hidden: false },
+        tracks: tracks ?? [
+            { id: 'video-0', kind: 'video', name: 'Video 1', locked: false, muted: false, hidden: false },
+            { id: 'audio-0', kind: 'audio', name: 'Audio 1', locked: false, muted: false, hidden: false },
+            { id: 'text-0', kind: 'text', name: 'Text 1', locked: false, muted: false, hidden: false },
         ],
         markers,
     },
@@ -197,7 +197,7 @@ try {
     assert.equal((await scalar('SELECT public.erase_account($1,$2) AS r', [tomb.auth, prep.confirmation_token])).ok, true);
     assert.deepEqual(await detail(tomb), { ok: false, code: 'ACCOUNT_UNAVAILABLE' });
 
-    // 3. Daily creations, Monday/midnight boundaries, prior chat debit + late refund, summary parity.
+    // 3. Safe non-future UTC timestamps (safe even right after 00:00:00 UTC).
     const imgModel = await model(`wins-img-${randomUUID().slice(0, 8)}`, 'text-to-image');
     await model('editor-server-render', 'video-to-video', 'concat-render:v1', 'concat-render');
     await model('clip-edit', 'video-to-video', 'clip-edit:v1', 'veyrnox');
@@ -205,20 +205,28 @@ try {
     const nowUtc = await scalar("SELECT now() AS r");
     const todayStr = await scalar("SELECT to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS r");
     const todayMid = new Date(`${todayStr}T00:00:00.000Z`);
+    const nowIso = nowUtc.toISOString();
     const yestEnd = new Date(todayMid.getTime() - 1); // 23:59:59.999Z yesterday
+    const yestNoon = new Date(todayMid.getTime() - 12 * 3600_000);
     const dayAgo2 = new Date(todayMid.getTime() - 2 * 86400_000 + 3600_000);
+    const daysAgo3 = new Date(todayMid.getTime() - 3 * 86400_000 + 3600_000);
     const daysAgo45 = new Date(todayMid.getTime() - 45 * 86400_000);
 
-    // Creations on yesterday (last ms before midnight) and today (exact midnight).
+    // Creations on UTC midnight boundary: 23:59:59.999Z yesterday vs 00:00:00.000Z today.
     const jYest = await job(u, imgModel, { created: yestEnd.toISOString() });
     const jToday = await job(u, imgModel, { created: todayMid.toISOString() });
     // Excluded creations: deleted, chat, editor_ai_edit, speech_analysis, FAILED, foreign user.
-    await job(u, imgModel, { created: todayMid.toISOString(), deletedAt: nowUtc.toISOString() });
+    await job(u, imgModel, { created: todayMid.toISOString(), deletedAt: nowIso });
     await job(u, imgModel, { created: todayMid.toISOString(), inputs: { kind: 'chat' } });
     await job(u, imgModel, { created: todayMid.toISOString(), inputs: { kind: 'editor_ai_edit' } });
     await job(u, imgModel, { created: todayMid.toISOString(), inputs: { kind: 'speech_analysis' } });
     await job(u, imgModel, { created: todayMid.toISOString(), state: 'FAILED' });
     await job(foreign, imgModel, { created: todayMid.toISOString() });
+
+    // Verify exact UTC midnight creation split BEFORE adding exports.
+    const detMid = await detail(u);
+    assert.equal(detMid.daily[28].creations, 1, 'yesterday 23:59:59.999Z falls in yesterday bucket');
+    assert.equal(detMid.daily[29].creations, 1, 'today 00:00:00.000Z falls in today bucket');
 
     // Ledger: normal debit today (-10), refund-only day 2 days ago (+6 -> credits_net = -6),
     // and prior chat debit 45 days ago (-5) with late refund today (+5) -> both excluded!
@@ -227,14 +235,9 @@ try {
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,6,'refund:generation',$2,$3)`, [u.id, jYest, dayAgo2.toISOString()]);
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,-5,'debit:chat:llm',$2,$3)`, [u.id, chatJob, daysAgo45.toISOString()]);
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,5,'refund:late',$2,$3)`, [u.id, chatJob, todayMid.toISOString()]);
-    // Foreign user ledger must not leak.
     await q(`INSERT INTO public.ledger_entries(user_id,delta,reason,job_id,created_at) VALUES($1,-99,'debit:generation',$2,$3)`, [foreign.id, jToday, todayMid.toISOString()]);
 
     // 4. Editing exports:
-    // (a) editor-server-render created 3 days ago, settled/inspected yesterday -> dated yesterday (delayed completion!),
-    //     linked to editor_library_renders (must count ONCE, not twice; prefers asset duration_ms = 8400 over elr.seconds = 8.1).
-    const daysAgo3 = new Date(todayMid.getTime() - 3 * 86400_000 + 3600_000);
-    const yestNoon = new Date(todayMid.getTime() - 12 * 3600_000);
     const esrJob = await job(u, 'editor-server-render', { provider: 'concat-render', created: daysAgo3.toISOString(), inputs: { seconds: 9.0 } });
     const esrKey = `editor-renders/${u.auth}/${randomUUID()}.mp4`;
     const esrAsset = await addAsset(esrJob, { r2Key: esrKey, durationMs: 8400, createdAt: yestNoon.toISOString() });
@@ -243,37 +246,127 @@ try {
          VALUES($1,'Server export',$2,$3,1024,$4,'stored',1280,720,8.1,30,$5,$6,$7,$8)`,
         [u.auth, esrKey, 'a'.repeat(64), `server-${esrJob}`, yestNoon.toISOString(), new Date(nowUtc.getTime() + 86400_000).toISOString(), esrJob, esrAsset.id]
     );
-    // (b) Local-only editor_library_renders (source_job_id IS NULL) -> MUST be excluded!
+    // Local-only editor_library_renders (source_job_id IS NULL) -> MUST be excluded!
     await q(
         `INSERT INTO public.editor_library_renders(owner_id,label,r2_key,sha256,size_bytes,request_key,state,width,height,seconds,frame_rate,inspected_at,expires_at)
          VALUES($1,'Local export',$2,$3,1024,$4,'stored',1280,720,12.0,30,$5,$6)`,
         [u.auth, `editor-renders/${u.auth}/${randomUUID()}.mp4`, 'b'.repeat(64), `local-${randomUUID().slice(0, 12)}`, yestNoon.toISOString(), new Date(nowUtc.getTime() + 86400_000).toISOString()]
     );
-    // (c) clip-edit today with uniquely linked primary mp4 asset (duration_ms = 4200).
+    // clip-edit today with uniquely linked primary mp4 asset (duration_ms = 4200).
     const clipJob = await job(u, 'clip-edit', { provider: 'veyrnox', created: todayMid.toISOString(), inputs: { seconds: 99 } });
     await addAsset(clipJob, { durationMs: 4200, createdAt: todayMid.toISOString() });
-    // (d) Held clip-edit today -> MUST be excluded!
+    // Held clip-edit today -> MUST be excluded!
     const heldJob = await job(u, 'clip-edit', { provider: 'veyrnox', created: todayMid.toISOString() });
     await addAsset(heldJob, { durationMs: 5000, heldAt: todayMid.toISOString(), createdAt: todayMid.toISOString() });
 
-    // 5. Pro Editor projects:
-    // (a) Shared project P1: rev 1 (40 days ago, cross-window predecessor!) by foreign,
-    //     rev 2 (yesterday) by u: rename/media label/v2->v3 schema-only rewrite -> NO-OP!
-    //     rev 3 (yesterday) by u: material trim -> COUNTS (1) on yesterday!
-    //     rev 4 (today) by u: material edit on SAME project P1 -> COUNTS (1) on today; week distinct still counts P1 once!
+    // 5. Pro Editor projects — ISOLATED assertions (no same-day masking!):
     const { orgId: org1, projectId: p1 } = await setupProject(u, [{ user: foreign, role: 'EDITOR' }]);
     const clipBase = [{ id: 'v1', mediaId: 'm1', in: 0, len: 120, volume: 1, transition: 0 }];
-    const clipV3Same = [{ id: 'v9', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-1' }];
-    const clipV3Trim = [{ id: 'v9', mediaId: 'm1', start: 0, in: 10, len: 90, volume: 1, transition: 0, trackId: 'video-1' }];
-    const clipV3Move = [{ id: 'v9', mediaId: 'm1', start: 15, in: 10, len: 90, volume: 1, transition: 0, trackId: 'video-1' }];
+    const clipV3Same = [{ id: 'v9', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-0' }];
+    const clipV3Trim = [{ id: 'v9', mediaId: 'm1', start: 0, in: 10, len: 90, volume: 1, transition: 0, trackId: 'video-0' }];
+    const clipV3Move = [{ id: 'v9', mediaId: 'm1', start: 15, in: 10, len: 90, volume: 1, transition: 0, trackId: 'video-0' }];
+
+    // Rev 1 (45d ago, cross-window predecessor) by foreign;
+    // Rev 2 (yesterday) by u: v2->v3 schema-only rewrite + media label rename + markers -> MUST be 0 BEFORE trim!
     await addDocRev(p1, 1, foreign.auth, makeV2Doc(p1, { clips: clipBase, mediaName: 'orig.mp4' }), daysAgo45.toISOString());
     await addDocRev(p1, 2, u.auth, makeV3Doc(p1, { clips: clipV3Same, mediaName: 'renamed.mp4', markers: [{ id: 'm1', frame: 5, label: 'note', color: '#ffffff' }] }), yestNoon.toISOString());
-    await addDocRev(p1, 3, u.auth, makeV3Doc(p1, { clips: clipV3Trim, mediaName: 'renamed.mp4' }), new Date(yestNoon.getTime() + 60_000).toISOString());
-    await addDocRev(p1, 4, u.auth, makeV3Doc(p1, { clips: clipV3Move, mediaName: 'renamed.mp4' }), new Date(todayMid.getTime() + 60_000).toISOString());
+    assert.equal((await detail(u)).daily[28].editing.projects_edited, 0, 'v2->v3 upgrade + rename + markers must be 0 BEFORE any trim');
 
-    // (b) v1 brief + v4 Oddlings excluded; second project P2 edited by u then u loses membership!
+    // Now add material trim on yesterday (rev 3) and second material edit on today (rev 4) on SAME project P1.
+    await addDocRev(p1, 3, u.auth, makeV3Doc(p1, { clips: clipV3Trim, mediaName: 'renamed.mp4' }), new Date(yestNoon.getTime() + 60_000).toISOString());
+    await addDocRev(p1, 4, u.auth, makeV3Doc(p1, { clips: clipV3Move, mediaName: 'renamed.mp4' }), todayMid.toISOString());
+    const detP1Only = await detail(u);
+    assert.equal(detP1Only.daily[28].editing.projects_edited, 1, 'P1 rev 3 material trim counted yesterday');
+    assert.equal(detP1Only.daily[29].editing.projects_edited, 1, 'P1 rev 4 material move counted today');
+    assert.equal(detP1Only.week.editing.projects_edited, 1, 'weekly distinct counts P1 once even when edited on multiple days');
+
+    // 5b. Dedicated Pass 2 regression cases on a fresh isolated user (no cross-contamination):
+    const reg = await user();
+    const { projectId: pReg } = await setupProject(reg);
+    const twoVideoTracks = [
+        { id: 'video-0', kind: 'video', name: 'Video 1', locked: false, muted: false, hidden: false },
+        { id: 'video-1', kind: 'video', name: 'Video 2', locked: false, muted: false, hidden: true },
+        { id: 'audio-0', kind: 'audio', name: 'Audio 1', locked: false, muted: false, hidden: false },
+        { id: 'text-0', kind: 'text', name: 'Text 1', locked: false, muted: false, hidden: false },
+    ];
+    const mediaOne = { m1: { id: 'm1', kind: 'video', frames: 300, name: 'a.mp4', hasAudio: true, width: 1280, height: 720 } };
+    const mediaWithUnused = {
+        ...mediaOne,
+        m_unused: { id: 'm_unused', kind: 'video', frames: 600, name: 'broll.mp4', hasAudio: false, width: 1920, height: 1080 },
+    };
+
+    // Baseline rev 1 (45 days ago, outside 30d window).
+    await addDocRev(pReg, 1, reg.auth, makeV3Doc(pReg, {
+        media: mediaOne,
+        clips: [{ id: 'v1', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-0' }],
+        tracks: twoVideoTracks,
+    }), daysAgo45.toISOString());
+
+    // (R1) Unused media import into nonempty sequence -> MUST NOT count (0)!
+    await addDocRev(pReg, 2, reg.auth, makeV3Doc(pReg, {
+        media: mediaWithUnused,
+        clips: [{ id: 'v1', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-0' }],
+        tracks: twoVideoTracks,
+    }), dayAgo2.toISOString());
+    assert.equal((await detail(reg)).daily[27].editing.projects_edited, 0, 'R1: importing unused media must not count as a material edit');
+
+    // (R2) Equivalent lane rename (id video-0 -> video-9, name Video 1 -> Main) -> MUST NOT count (0)!
+    const renamedTracks = [
+        { id: 'video-9', kind: 'video', name: 'Main', locked: false, muted: false, hidden: false },
+        { id: 'video-1', kind: 'video', name: 'Video 2', locked: false, muted: false, hidden: true },
+        { id: 'audio-0', kind: 'audio', name: 'Audio 1', locked: false, muted: false, hidden: false },
+        { id: 'text-0', kind: 'text', name: 'Text 1', locked: false, muted: false, hidden: false },
+    ];
+    await addDocRev(pReg, 3, reg.auth, makeV3Doc(pReg, {
+        media: mediaWithUnused,
+        clips: [{ id: 'v1', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-9' }],
+        tracks: renamedTracks,
+    }), new Date(dayAgo2.getTime() + 60_000).toISOString());
+    assert.equal((await detail(reg)).daily[27].editing.projects_edited, 0, 'R2: equivalent lane rename must not count');
+
+    // (R3) Move clip from visible track (video-9) to hidden track (video-1), both tracks unchanged -> MUST count (1)!
+    await addDocRev(pReg, 4, reg.auth, makeV3Doc(pReg, {
+        media: mediaWithUnused,
+        clips: [{ id: 'v1', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-1' }],
+        tracks: renamedTracks,
+    }), yestNoon.toISOString());
+    assert.equal((await detail(reg)).daily[28].editing.projects_edited, 1, 'R3: moving clip from visible track to hidden track MUST count');
+
+    // (R4) Toggle solo on audio-0 (silences video clip) -> MUST count (1) on today!
+    const soloTracks = [
+        { id: 'video-9', kind: 'video', name: 'Main', locked: false, muted: false, hidden: false },
+        { id: 'video-1', kind: 'video', name: 'Video 2', locked: false, muted: false, hidden: true },
+        { id: 'audio-0', kind: 'audio', name: 'Audio 1', locked: false, muted: false, hidden: false, solo: true },
+        { id: 'text-0', kind: 'text', name: 'Text 1', locked: false, muted: false, hidden: false },
+    ];
+    await addDocRev(pReg, 5, reg.auth, makeV3Doc(pReg, {
+        media: mediaWithUnused,
+        clips: [{ id: 'v1', mediaId: 'm1', start: 0, in: 0, len: 120, volume: 1, transition: 0, trackId: 'video-1' }],
+        tracks: soloTracks,
+    }), todayMid.toISOString());
+    assert.equal((await detail(reg)).daily[29].editing.projects_edited, 1, 'R4: toggling solo on audio track MUST count');
+
+    // (R5) Visual stacking reorder on a second isolated project (swapping two visible video tracks) -> MUST count (1)!
+    const regStack = await user();
+    const { projectId: pStack } = await setupProject(regStack);
+    const stackTracksA = [
+        { id: 'video-0', kind: 'video', name: 'V1', locked: false, muted: false, hidden: false },
+        { id: 'video-1', kind: 'video', name: 'V2', locked: false, muted: false, hidden: false },
+        { id: 'audio-0', kind: 'audio', name: 'A1', locked: false, muted: false, hidden: false },
+        { id: 'text-0', kind: 'text', name: 'T1', locked: false, muted: false, hidden: false },
+    ];
+    const stackTracksB = [stackTracksA[1], stackTracksA[0], stackTracksA[2], stackTracksA[3]];
+    const twoClips = [
+        { id: 'v1', mediaId: 'm1', start: 0, in: 0, len: 60, volume: 1, transition: 0, trackId: 'video-0' },
+        { id: 'v2', mediaId: 'm1', start: 0, in: 60, len: 60, volume: 1, transition: 0, trackId: 'video-1' },
+    ];
+    await addDocRev(pStack, 1, regStack.auth, makeV3Doc(pStack, { media: mediaOne, clips: twoClips, tracks: stackTracksA }), daysAgo45.toISOString());
+    await addDocRev(pStack, 2, regStack.auth, makeV3Doc(pStack, { media: mediaOne, clips: twoClips, tracks: stackTracksB }), todayMid.toISOString());
+    assert.equal((await detail(regStack)).daily[29].editing.projects_edited, 1, 'R5: reordering visual tracks MUST count');
+
+    // Second project P2 for u, then u loses membership!
     const { orgId: org2, projectId: p2 } = await setupProject(foreign, [{ user: u, role: 'EDITOR' }]);
-    await addDocRev(p2, 1, u.auth, makeV2Doc(p2, { clips: clipBase }), new Date(todayMid.getTime() + 120_000).toISOString());
+    await addDocRev(p2, 1, u.auth, makeV2Doc(p2, { clips: clipBase }), nowIso);
 
     // Compare detail vs summary BEFORE membership loss.
     const sum1 = await wins(u);
@@ -290,105 +383,127 @@ try {
     assert.equal(det1.daily[29].date, todayStr);
     assert.equal(det1.all.editing.projects_edited, null);
     assert.equal(det1.all.editing.pauses_trimmed_ms, null);
-    assert.equal(det1.all.editing.coverage.exports_since, null);
+    // (R6) Both week.editing.coverage and all.editing.coverage present with exports_since: null.
+    assert.deepEqual(det1.week.editing.coverage, { exports_since: null }, 'week.editing.coverage required');
+    assert.deepEqual(det1.all.editing.coverage, { exports_since: null }, 'all.editing.coverage required');
     assert.equal('projects_by_tool' in det1.all.editing, false);
 
-    // Check daily values for today (index 29), yesterday (28), 2 days ago (27).
     const dToday = det1.daily[29];
     const dYest = det1.daily[28];
     const dAgo2 = det1.daily[27];
-    // Today: jToday (img) + clipJob + heldJob = 3 creations (read_your_wins counts STORED non-deleted jobs);
-    // credits_net = 10 (chat refund excluded!); projects_edited = 2 (P1 + P2); exports_rendered = 1 (clipJob; heldJob excluded), exported_ms = 4200.
     assert.equal(dToday.credits_net, 10, 'today credits_net excludes late chat refund');
     assert.equal(dAgo2.credits_net, -6, 'refund-only day has negative credits_net');
     assert.equal(dYest.editing.exports_rendered, 1, 'delayed server render dated by inspected_at');
     assert.equal(dYest.editing.exported_ms, 8400, 'prefers asset duration_ms over inspected seconds');
     assert.equal(dToday.editing.exports_rendered, 1, 'clip-edit counted once, held excluded');
     assert.equal(dToday.editing.exported_ms, 4200);
-    assert.equal(dYest.editing.projects_edited, 1, 'P1 rev 2 no-op ignored, rev 3 counted once');
+    assert.equal(dYest.editing.projects_edited, 1);
     assert.equal(dToday.editing.projects_edited, 2, 'P1 + P2 counted today');
-    assert.equal(det1.all.editing.exports_rendered, 2, 'only esrJob + clipJob (local & held excluded)');
+    assert.equal(det1.all.editing.exports_rendered, 2);
     assert.equal(det1.all.editing.exported_ms, 12600);
 
-    // first_edited_export milestone present with exact earliest verified timestamp (yestNoon).
     const expMs = det1.milestones.find(m => m.key === 'first_edited_export');
-    assert.ok(expMs, 'first_edited_export present when no undated job precedes it');
+    assert.ok(expMs);
     assert.equal(expMs.progress, 1);
     assert.equal(expMs.target, 1);
     assert.equal(Date.parse(expMs.reached_at), yestNoon.getTime());
 
-    // Activity streak complete: active on yesterday and today -> current >= 2, window_days = 30, no lifetime best.
-    assert.ok(det1.activity_streak, 'activity_streak present when complete');
+    assert.ok(det1.activity_streak);
     assert.equal(det1.activity_streak.window_days, 30);
     assert.equal('best' in det1.activity_streak, false, 'no misleading lifetime best');
     assert.ok(det1.activity_streak.current >= 2);
 
-    // Two-tenant isolation: foreign user sees 0 projects_edited, 0 exports, 0 credits_net.
+    // Two-tenant isolation: foreign sees own credits (99), 0 projects_edited, 0 exports.
     const fDet = await detail(foreign);
-    assert.equal(fDet.daily[29].editing.projects_edited, 0, 'foreign does not see u edits');
-    assert.equal(fDet.all.editing.exports_rendered, 0, 'foreign does not see u exports');
-    assert.equal(fDet.daily[29].credits_net, 99, 'foreign sees only own credits (99), not u credits');
+    assert.equal(fDet.daily[29].editing.projects_edited, 0);
+    assert.equal(fDet.all.editing.exports_rendered, 0);
+    assert.equal(fDet.daily[29].credits_net, 99);
 
-    // Lost membership: downgrade u to BILLING on org2 -> P2 disappears immediately!
+    // Lost membership: BILLING downgrade + member removal.
     await q(`UPDATE public.organisation_members SET role = 'BILLING' WHERE organisation_id = $1 AND user_id = $2`, [org2, u.auth]);
-    const detAfterBilling = await detail(u);
-    assert.equal(detAfterBilling.daily[29].editing.projects_edited, 1, 'BILLING role loses document read access');
-
-    // Remove u from org1 -> P1 also disappears!
+    assert.equal((await detail(u)).daily[29].editing.projects_edited, 1, 'BILLING role loses document read access');
     await q(`DELETE FROM public.organisation_members WHERE organisation_id = $1 AND user_id = $2`, [org1, u.auth]);
     const detAfterRemove = await detail(u);
     assert.equal(detAfterRemove.daily[29].editing.projects_edited, 0, 'removed member loses document read access');
     assert.equal(detAfterRemove.daily[28].editing.projects_edited, 0);
 
-    // 6. Expired server asset (undated export):
-    // Add an expired editor-server-render created TODAY (after yestNoon) with 0 assets ->
-    // days BEFORE today remain exact (dYest.exports_rendered === 1), today becomes NULL,
-    // week.exports_rendered becomes NULL, all.exports_rendered === 3, all.exported_ms === NULL,
-    // AND first_edited_export is STILL present because created_at (today) > yestNoon!
-    await job(u, 'editor-server-render', { provider: 'concat-render', created: new Date(todayMid.getTime() + 1000).toISOString() });
+    // 6. Expired server asset (undated export) using non-future timestamp (nowIso):
+    await job(u, 'editor-server-render', { provider: 'concat-render', created: nowIso });
     const detExpToday = await detail(u);
     assert.equal(detExpToday.daily[28].editing.exports_rendered, 1, 'earlier day excluded by request time');
     assert.equal(detExpToday.daily[29].editing.exports_rendered, null, 'affected day is null, not zero');
     assert.equal(detExpToday.daily[29].editing.exported_ms, null);
-    assert.equal(detExpToday.week.editing.exports_rendered, null, 'week is null when undated job exists');
+    assert.equal(detExpToday.week.editing.exports_rendered, null);
     assert.equal(detExpToday.all.editing.exports_rendered, 3);
     assert.equal(detExpToday.all.editing.exported_ms, null);
     assert.ok(detExpToday.milestones.find(m => m.key === 'first_edited_export'), 'later undated job cannot precede earliest export');
 
-    // Now add an expired editor-server-render created 5 days ago (BEFORE yestNoon) ->
-    // first_edited_export MUST be omitted!
     await job(u, 'editor-server-render', { provider: 'concat-render', created: new Date(todayMid.getTime() - 5 * 86400_000).toISOString() });
     const detExpOld = await detail(u);
     assert.equal(detExpOld.milestones.find(m => m.key === 'first_edited_export'), undefined, 'earlier undated job omits first_edited_export');
     assert.equal(detExpOld.activity_streak, undefined, 'unknown + zero days omit activity_streak');
 
-    // 7. No writes side-effect check.
+    // 7. No write side-effects.
     const beforeBalances = await q('SELECT * FROM public.credit_balances ORDER BY user_id');
     await detail(u);
     assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'), beforeBalances);
 
-    console.log('Your wins detail (0702): parity, ACL, isolation, lost membership, exports, expired coverage, and milestones passed');
+    console.log('Your wins detail (0702 Pass 2): parity, ACL, isolation, lost membership, R1-R6 regressions, exports, and milestones passed');
 } finally {
     await q('ROLLBACK');
 }
 
-// 8. Verify rollback-0702.sql cleanly removes 0702 objects while preserving read_your_wins, then reapply 0702!
+// 8. Clean rollback -> pre-existing object collision proof (before/after) -> clean reapply!
 await c.query(rollbackSql);
 assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null, 'public detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.read_your_wins_detail(text)') AS r"), null, 'private detail dropped');
 assert.equal(await scalar("SELECT to_regprocedure('private.wins_canonical_timeline(jsonb)') AS r"), null, 'canonical helper dropped');
-assert.equal(
-    await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"),
-    null,
-    '0702 index dropped'
-);
+assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), null, '0702 index dropped');
 assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins(text)') AS r"), 'read_your_wins preserved');
 assert.equal(await scalar("SELECT has_function_privilege('service_role','public.read_your_wins(text)','EXECUTE') AS r"), true);
 assert.equal(await scalar("SELECT has_function_privilege('authenticated','public.read_your_wins(text)','EXECUTE') AS r"), false);
 
+// 8b. Pre-existing object survival proof: create same-named index & function WITHOUT 0702 ownership marker.
+await c.query(`CREATE INDEX project_document_versions_actor_created_wins_idx ON public.project_document_versions (actor_id)`);
+await c.query(`CREATE FUNCTION public.read_your_wins_detail(p_auth_id TEXT) RETURNS JSONB LANGUAGE sql STABLE AS $$ SELECT '{"preexisting":true}'::jsonb $$`);
+const preIdxOid = await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r");
+const preFnDef = await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r");
+
+// Forward 0702 MUST refuse to overwrite/adopt pre-existing objects.
+let applyBlocked = false;
+try {
+    await c.query(migrationSql);
+} catch (e) {
+    applyBlocked = /PREEXISTING_OBJECT_COLLISION/.test(e.message);
+    await c.query('ROLLBACK').catch(() => {});
+}
+assert.equal(applyBlocked, true, '0702 must abort on pre-existing same-name object collision');
+assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index untouched after failed 0702');
+assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function untouched after failed 0702');
+
+// Rollback 0702 MUST refuse to drop pre-existing objects not owned by 0702.
+let rollbackBlocked = false;
+try {
+    await c.query(rollbackSql);
+} catch (e) {
+    rollbackBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
+    await c.query('ROLLBACK').catch(() => {});
+}
+assert.equal(rollbackBlocked, true, 'rollback-0702 must abort on pre-existing non-0702 objects');
+assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx')::oid AS r"), preIdxOid, 'pre-existing index survived rollback attempt');
+assert.equal(await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins_detail(text)')) AS r"), preFnDef, 'pre-existing function survived rollback attempt');
+
+// Clean up pre-existing dummies, then prove clean apply -> idempotent reapply -> rollback -> clean reapply.
+await c.query(`DROP INDEX public.project_document_versions_actor_created_wins_idx`);
+await c.query(`DROP FUNCTION public.read_your_wins_detail(TEXT)`);
+await c.query(migrationSql);
+await c.query(migrationSql);
+await c.query(rollbackSql);
+assert.equal(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), null);
+assert.equal(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), null);
 await c.query(migrationSql);
 assert.ok(await scalar("SELECT to_regprocedure('public.read_your_wins_detail(text)') AS r"), 'reapply restored public detail');
 assert.ok(await scalar("SELECT to_regclass('public.project_document_versions_actor_created_wins_idx') AS r"), 'reapply restored index');
-console.log('Your wins detail (0702): rollback and reapply verification passed');
+console.log('Your wins detail (0702 Pass 2): pre-existing collision survival, clean rollback, and reapply verification passed');
 
 await c.end();

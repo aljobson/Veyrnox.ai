@@ -1,17 +1,59 @@
--- PR B1 (ACCOUNT-WINS-CHARTS-DB-01 PASS 1 + PASS 2): read-only detail RPC for
--- /app/account/wins interactive charts. Leaves public.read_your_wins byte-identical.
+-- PR B1 (ACCOUNT-WINS-CHARTS-DB-01 PASS 1 + PASS 2 + Pass 2 remediation):
+-- Read-only detail RPC for /app/account/wins interactive charts.
+-- Leaves public.read_your_wins byte-identical.
 -- No new tables, no new writes, no client/table grant or RLS changes.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';
 
+-- Clean-name & provenance precondition: refuse to overwrite or adopt any
+-- pre-existing index or function not created by this migration.
+DO $$
+DECLARE
+ v_marker CONSTANT TEXT := 'veyrnox:migration:0702_your_wins_detail';
+ v_oid OID;
+ v_desc TEXT;
+BEGIN
+ SELECT c.oid INTO v_oid
+ FROM pg_class c
+ JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public'
+   AND c.relname = 'project_document_versions_actor_created_wins_idx';
+ IF v_oid IS NOT NULL THEN
+  v_desc := obj_description(v_oid, 'pg_class');
+  IF v_desc IS DISTINCT FROM v_marker THEN
+   RAISE EXCEPTION 'PREEXISTING_OBJECT_COLLISION: index public.project_document_versions_actor_created_wins_idx is not owned by 0702';
+  END IF;
+ END IF;
+
+ FOR v_oid IN
+  SELECT p_oid FROM unnest(ARRAY[
+   to_regprocedure('private.wins_canonical_timeline(jsonb)'),
+   to_regprocedure('private.read_your_wins_detail(text)'),
+   to_regprocedure('public.read_your_wins_detail(text)')
+  ]) AS p_oid
+  WHERE p_oid IS NOT NULL
+ LOOP
+  v_desc := obj_description(v_oid, 'pg_proc');
+  IF v_desc IS DISTINCT FROM v_marker THEN
+   RAISE EXCEPTION 'PREEXISTING_OBJECT_COLLISION: function % is not owned by 0702', v_oid::regprocedure;
+  END IF;
+ END LOOP;
+END $$;
+
 CREATE INDEX IF NOT EXISTS project_document_versions_actor_created_wins_idx
  ON public.project_document_versions (actor_id, created_at)
  INCLUDE (project_id, revision);
 
--- Canonicalize material playback fields of a v2/v3 project timeline so that
--- schema-only rewrites, display names, media labels, markers, folders, fonts,
--- cover, brief, editing_summary and unrelated metadata do not count as edits.
+COMMENT ON INDEX public.project_document_versions_actor_created_wins_idx
+ IS 'veyrnox:migration:0702_your_wins_detail';
+
+-- Canonicalize material playback fields of a v2/v3 project timeline so that:
+-- - Unused media imports, display names, media labels, markers, folders, fonts,
+--   cover, brief, editing_summary, equivalent lane renames, and v2->v3 schema-only
+--   rewrites do not count as edits.
+-- - Effective per-clip visibility (track hidden), audibility (track muted & solo),
+--   visual/layer stacking order, and same-track transition pairing DO count.
 -- Returns {"status": "excluded"|"empty"|"substantive"|"unsupported", "canonical": ...}.
 CREATE OR REPLACE FUNCTION private.wins_canonical_timeline(p_doc JSONB)
 RETURNS JSONB LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
@@ -23,8 +65,9 @@ DECLARE
  v_audio JSONB;
  v_text JSONB;
  v_media JSONB;
- v_tracks JSONB;
  v_has_clips BOOLEAN;
+ v_any_solo BOOLEAN := false;
+ v_invalid_track BOOLEAN := false;
 BEGIN
  IF p_doc IS NULL OR jsonb_typeof(p_doc) <> 'object' THEN
   RETURN jsonb_build_object('status', 'unsupported');
@@ -55,82 +98,179 @@ BEGIN
   RETURN jsonb_build_object('status', 'unsupported');
  END IF;
 
+ IF v_tlv = '3' AND jsonb_typeof(v_tl->'tracks') IS DISTINCT FROM 'array' THEN
+  RETURN jsonb_build_object('status', 'unsupported');
+ END IF;
+
  v_has_clips := (jsonb_array_length(v_tl->'video') + jsonb_array_length(v_tl->'audio') + jsonb_array_length(v_tl->'text')) > 0;
  IF NOT v_has_clips THEN
   RETURN jsonb_build_object('status', 'empty');
  END IF;
 
- -- Normalize media entries: keep only playback-relevant fields, drop names/labels/folders.
+ -- Validate v3 track links & compute whether any non-text track is soloed (editorSelection.mjs:88-91).
+ IF v_tlv = '3' THEN
+  SELECT coalesce(bool_or(coalesce((lane->>'solo')::boolean, false) AND coalesce(lane->>'kind', '') <> 'text'), false)
+  INTO v_any_solo
+  FROM jsonb_array_elements(v_tl->'tracks') lane
+  WHERE jsonb_typeof(lane) = 'object';
+
+  WITH track_ids AS (
+   SELECT lane->>'id' AS id, lane->>'kind' AS kind
+   FROM jsonb_array_elements(v_tl->'tracks') lane
+   WHERE jsonb_typeof(lane) = 'object' AND jsonb_typeof(lane->'id') = 'string'
+  )
+  SELECT EXISTS (
+   SELECT 1 FROM jsonb_array_elements(v_tl->'video') c
+   WHERE NOT EXISTS (SELECT 1 FROM track_ids t WHERE t.id = c->>'trackId' AND t.kind = 'video')
+  ) OR EXISTS (
+   SELECT 1 FROM jsonb_array_elements(v_tl->'audio') c
+   WHERE NOT EXISTS (SELECT 1 FROM track_ids t WHERE t.id = c->>'trackId' AND t.kind = 'audio')
+  ) OR EXISTS (
+   SELECT 1 FROM jsonb_array_elements(v_tl->'text') c
+   WHERE NOT EXISTS (SELECT 1 FROM track_ids t WHERE t.id = c->>'trackId' AND t.kind = 'text')
+  ) INTO v_invalid_track;
+
+  IF v_invalid_track THEN
+   RETURN jsonb_build_object('status', 'unsupported');
+  END IF;
+ END IF;
+
+ -- Keep ONLY media entries actually referenced by video or audio clips (editorSequence.mjs:36).
+ -- Strip display/organization fields (name, sourceName, folder, folderId, folder_id, attribution).
+ WITH used_media_ids AS (
+  SELECT DISTINCT c->>'mediaId' AS mid FROM jsonb_array_elements(v_tl->'video') c WHERE c ? 'mediaId'
+  UNION
+  SELECT DISTINCT c->>'mediaId' AS mid FROM jsonb_array_elements(v_tl->'audio') c WHERE c ? 'mediaId'
+ )
  SELECT coalesce(jsonb_object_agg(
   m.key,
-  jsonb_build_object(
+  jsonb_strip_nulls(jsonb_build_object(
    'kind', m.value->'kind',
    'frames', m.value->'frames',
    'hasAudio', coalesce(m.value->'hasAudio', 'false'::jsonb),
    'width', coalesce(m.value->'width', '0'::jsonb),
-   'height', coalesce(m.value->'height', '0'::jsonb)
-  )
+   'height', coalesce(m.value->'height', '0'::jsonb),
+   'graphic', m.value->'graphic'
+  ))
  ), '{}'::jsonb)
  INTO v_media
  FROM jsonb_each(v_tl->'media') m
+ JOIN used_media_ids u ON u.mid = m.key
  WHERE jsonb_typeof(m.value) = 'object';
 
- -- Normalize video clips: compute contiguous start for v2 so v2->v3 schema-only rewrites match.
- WITH raw_v AS (
+ -- Normalize video clips with effective visibility, audibility, visual layer order,
+ -- and same-track transition predecessor relationship (editorSequenceRender.mjs:13-21).
+ WITH tracks AS (
+  SELECT
+   lane->>'id' AS id,
+   lane->>'kind' AS kind,
+   (row_number() OVER (PARTITION BY lane->>'kind' ORDER BY ord) - 1)::integer AS kind_rank,
+   NOT coalesce((lane->>'hidden')::boolean, false) AS visible,
+   (NOT coalesce((lane->>'muted')::boolean, false) AND (NOT v_any_solo OR coalesce((lane->>'solo')::boolean, false))) AS audible
+  FROM jsonb_array_elements(coalesce(v_tl->'tracks', '[]'::jsonb)) WITH ORDINALITY AS t(lane, ord)
+  WHERE v_tlv = '3' AND jsonb_typeof(lane) = 'object'
+ ),
+ raw_v AS (
   SELECT
    ord,
    val,
    CASE
     WHEN v_tlv = '3' THEN coalesce((val->>'start')::numeric, 0)
     ELSE coalesce(sum((val->>'len')::numeric) OVER (ORDER BY ord ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)
-   END AS norm_start
-  FROM jsonb_array_elements(v_tl->'video') WITH ORDINALITY AS t(val, ord)
+   END AS norm_start,
+   coalesce((val->>'len')::numeric, 0) AS norm_len,
+   CASE WHEN v_tlv = '3' THEN val->>'trackId' ELSE 'video-0' END AS eff_track_id,
+   CASE WHEN v_tlv = '3' THEN tr.kind_rank ELSE 0 END AS lane_rank,
+   CASE WHEN v_tlv = '3' THEN tr.visible ELSE true END AS eff_visible,
+   CASE WHEN v_tlv = '3' THEN tr.audible ELSE true END AS eff_audible
+  FROM jsonb_array_elements(v_tl->'video') WITH ORDINALITY AS c(val, ord)
+  LEFT JOIN tracks tr ON v_tlv = '3' AND tr.id = val->>'trackId' AND tr.kind = 'video'
+ ),
+ ranked_v_lanes AS (
+  SELECT eff_track_id, (dense_rank() OVER (ORDER BY lane_rank) - 1)::integer AS norm_layer
+  FROM (SELECT DISTINCT eff_track_id, lane_rank FROM raw_v) d
  )
  SELECT coalesce(jsonb_agg(
-  (val - ARRAY['id', 'name', 'label', 'trackId', 'folderId', 'folder_id'])
+  (rv.val - ARRAY['id', 'name', 'label', 'trackId', 'folderId', 'folder_id'])
   || jsonb_build_object(
-   'start', norm_start,
-   'volume', coalesce(val->'volume', '1'::jsonb),
-   'transition', coalesce(val->'transition', '0'::jsonb)
+   'start', rv.norm_start,
+   'volume', coalesce(rv.val->'volume', '1'::jsonb),
+   'transition', coalesce(rv.val->'transition', '0'::jsonb),
+   'layer', rl.norm_layer,
+   'visible', rv.eff_visible,
+   'audible', rv.eff_audible,
+   'has_transition_pred', (
+    coalesce((rv.val->>'transition')::numeric, 0) > 0
+    AND EXISTS (
+     SELECT 1 FROM raw_v p
+     WHERE p.eff_track_id = rv.eff_track_id
+       AND p.norm_start + p.norm_len = rv.norm_start
+    )
+   )
   )
-  ORDER BY norm_start, coalesce(val->>'mediaId', ''), coalesce((val->>'in')::numeric, 0), coalesce((val->>'len')::numeric, 0), ord
+  ORDER BY rl.norm_layer, rv.norm_start, coalesce(rv.val->>'mediaId', ''), coalesce((rv.val->>'in')::numeric, 0), rv.norm_len, rv.ord
  ), '[]'::jsonb)
  INTO v_video
- FROM raw_v;
+ FROM raw_v rv
+ JOIN ranked_v_lanes rl ON rl.eff_track_id = rv.eff_track_id;
 
- -- Normalize audio clips.
+ -- Normalize audio clips with effective audibility (muted + solo).
+ WITH tracks AS (
+  SELECT
+   lane->>'id' AS id,
+   lane->>'kind' AS kind,
+   (NOT coalesce((lane->>'muted')::boolean, false) AND (NOT v_any_solo OR coalesce((lane->>'solo')::boolean, false))) AS audible
+  FROM jsonb_array_elements(coalesce(v_tl->'tracks', '[]'::jsonb)) lane
+  WHERE v_tlv = '3' AND jsonb_typeof(lane) = 'object'
+ )
  SELECT coalesce(jsonb_agg(
-  (val - ARRAY['id', 'name', 'label', 'trackId', 'folderId', 'folder_id'])
+  (c.val - ARRAY['id', 'name', 'label', 'trackId', 'folderId', 'folder_id'])
   || jsonb_build_object(
-   'start', coalesce(val->'start', '0'::jsonb),
-   'volume', coalesce(val->'volume', '1'::jsonb)
+   'start', coalesce(c.val->'start', '0'::jsonb),
+   'volume', coalesce(c.val->'volume', '1'::jsonb),
+   'audible', CASE WHEN v_tlv = '3' THEN tr.audible ELSE true END
   )
-  ORDER BY coalesce((val->>'start')::numeric, 0), coalesce(val->>'mediaId', ''), coalesce((val->>'in')::numeric, 0), coalesce((val->>'len')::numeric, 0), ord
+  ORDER BY coalesce((c.val->>'start')::numeric, 0), coalesce(c.val->>'mediaId', ''), coalesce((c.val->>'in')::numeric, 0), coalesce((c.val->>'len')::numeric, 0), c.ord
  ), '[]'::jsonb)
  INTO v_audio
- FROM jsonb_array_elements(v_tl->'audio') WITH ORDINALITY AS t(val, ord);
+ FROM jsonb_array_elements(v_tl->'audio') WITH ORDINALITY AS c(val, ord)
+ LEFT JOIN tracks tr ON v_tlv = '3' AND tr.id = c.val->>'trackId' AND tr.kind = 'audio';
 
- -- Normalize text overlays.
+ -- Normalize text overlays with effective visibility and visual layer order.
+ WITH tracks AS (
+  SELECT
+   lane->>'id' AS id,
+   lane->>'kind' AS kind,
+   (row_number() OVER (PARTITION BY lane->>'kind' ORDER BY ord) - 1)::integer AS kind_rank,
+   NOT coalesce((lane->>'hidden')::boolean, false) AS visible
+  FROM jsonb_array_elements(coalesce(v_tl->'tracks', '[]'::jsonb)) WITH ORDINALITY AS t(lane, ord)
+  WHERE v_tlv = '3' AND jsonb_typeof(lane) = 'object'
+ ),
+ raw_t AS (
+  SELECT
+   c.ord,
+   c.val,
+   CASE WHEN v_tlv = '3' THEN c.val->>'trackId' ELSE 'text-0' END AS eff_track_id,
+   CASE WHEN v_tlv = '3' THEN tr.kind_rank ELSE 0 END AS lane_rank,
+   CASE WHEN v_tlv = '3' THEN tr.visible ELSE true END AS eff_visible
+  FROM jsonb_array_elements(v_tl->'text') WITH ORDINALITY AS c(val, ord)
+  LEFT JOIN tracks tr ON v_tlv = '3' AND tr.id = c.val->>'trackId' AND tr.kind = 'text'
+ ),
+ ranked_t_lanes AS (
+  SELECT eff_track_id, (dense_rank() OVER (ORDER BY lane_rank) - 1)::integer AS norm_layer
+  FROM (SELECT DISTINCT eff_track_id, lane_rank FROM raw_t) d
+ )
  SELECT coalesce(jsonb_agg(
-  (val - ARRAY['id', 'name', 'label', 'trackId', 'folderId', 'folder_id'])
-  ORDER BY coalesce((val->>'start')::numeric, 0), coalesce((val->>'len')::numeric, 0), coalesce(val->>'text', ''), ord
+  (rt.val - ARRAY['id', 'name', 'label', 'trackId', 'folderId', 'folder_id'])
+  || jsonb_build_object(
+   'layer', rl.norm_layer,
+   'visible', rt.eff_visible
+  )
+  ORDER BY rl.norm_layer, coalesce((rt.val->>'start')::numeric, 0), coalesce((rt.val->>'len')::numeric, 0), coalesce(rt.val->>'text', ''), rt.ord
  ), '[]'::jsonb)
  INTO v_text
- FROM jsonb_array_elements(v_tl->'text') WITH ORDINALITY AS t(val, ord);
-
- -- Normalize playback-affecting track state (muted/hidden only; ignore lock/name and default active tracks).
- IF v_tlv = '3' AND jsonb_typeof(v_tl->'tracks') = 'array' THEN
-  SELECT coalesce(jsonb_agg(
-   jsonb_build_object('kind', lane->'kind', 'muted', lane->'muted', 'hidden', lane->'hidden')
-   ORDER BY lane->>'kind', lane->>'id'
-  ), '[]'::jsonb)
-  INTO v_tracks
-  FROM jsonb_array_elements(v_tl->'tracks') lane
-  WHERE jsonb_typeof(lane) = 'object'
-    AND (coalesce((lane->>'muted')::boolean, false) OR coalesce((lane->>'hidden')::boolean, false));
- ELSE
-  v_tracks := '[]'::jsonb;
- END IF;
+ FROM raw_t rt
+ JOIN ranked_t_lanes rl ON rl.eff_track_id = rt.eff_track_id;
 
  RETURN jsonb_build_object(
   'status', 'substantive',
@@ -141,14 +281,15 @@ BEGIN
    'media', v_media,
    'video', v_video,
    'audio', v_audio,
-   'text', v_text,
-   'muted_or_hidden_tracks', v_tracks
+   'text', v_text
   )
  );
 EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_parameter_value THEN
  RETURN jsonb_build_object('status', 'unsupported');
 END $$;
 REVOKE ALL ON FUNCTION private.wins_canonical_timeline(JSONB) FROM PUBLIC, anon, authenticated, service_role;
+COMMENT ON FUNCTION private.wins_canonical_timeline(JSONB)
+ IS 'veyrnox:migration:0702_your_wins_detail';
 
 CREATE OR REPLACE FUNCTION private.read_your_wins_detail(p_auth_id TEXT)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -161,7 +302,6 @@ DECLARE
  v_window_start_date DATE := v_today - 29;
  v_window_start TIMESTAMPTZ := v_window_start_date::timestamp AT TIME ZONE 'UTC';
  v_week_start TIMESTAMPTZ := date_trunc('week', v_as_of AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
- v_week_start_date DATE := (v_week_start AT TIME ZONE 'UTC')::date;
  v_rev_limit CONSTANT INTEGER := 2000;
  v_daily JSONB;
  v_week_editing JSONB;
@@ -528,7 +668,8 @@ BEGIN
    'projects_edited', CASE WHEN (SELECT is_unknown FROM week_projects) THEN NULL ELSE (SELECT cnt FROM week_projects) END,
    'exports_rendered', CASE WHEN (SELECT any_undated FROM export_summary) THEN NULL ELSE (SELECT week_dated_cnt FROM export_summary) END,
    'exported_ms', CASE WHEN (SELECT any_undated FROM export_summary) THEN NULL ELSE (SELECT week_dated_ms FROM export_summary) END,
-   'pauses_trimmed_ms', NULL
+   'pauses_trimmed_ms', NULL,
+   'coverage', jsonb_build_object('exports_since', NULL)
   ),
   jsonb_build_object(
    'projects_edited', NULL,
@@ -576,6 +717,8 @@ END $$;
 
 REVOKE ALL ON FUNCTION private.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) TO service_role;
+COMMENT ON FUNCTION private.read_your_wins_detail(TEXT)
+ IS 'veyrnox:migration:0702_your_wins_detail';
 
 CREATE OR REPLACE FUNCTION public.read_your_wins_detail(p_auth_id TEXT)
 RETURNS JSONB LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
@@ -584,5 +727,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.read_your_wins_detail(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.read_your_wins_detail(TEXT) TO service_role;
+COMMENT ON FUNCTION public.read_your_wins_detail(TEXT)
+ IS 'veyrnox:migration:0702_your_wins_detail';
 
 COMMIT;
