@@ -15,7 +15,7 @@ DECLARE
  v_self      CONSTANT TEXT := 'veyrnox:migration:0706_your_wins_trim_provenance';
  v_priv_0706_sha256 CONSTANT TEXT := 'ae605be1bbd50643f01e72acf9b0690fd753a5db0a23f20d66f7e73993a20ce1';
  v_pub_0704_sha256  CONSTANT TEXT := 'f154068ff333df25bdd56beb7e733f0b4e72a207c3b7220fc6f61c2004df88bd';
- v_save_0706_sha256 CONSTANT TEXT := 'be955feb50bd02cf066134920303cd1e0e49c38e0ea9d8264b182b5a67de273d';
+ v_save_0706_sha256 CONSTANT TEXT := '408737829dcd65564e1fc085032e86c02478a82da4778855b92b79d42193d82b';
  v_expected_owner OID := (SELECT oid FROM pg_roles WHERE rolname = current_user);
  v_service_role OID := to_regrole('service_role');
  v_auth_role OID := to_regrole('authenticated');

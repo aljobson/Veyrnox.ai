@@ -1,4 +1,4 @@
--- PR B2b (WINS-B2B PASS 2):
+-- PR B2b (WINS-B2B PASS 3):
 -- Server-verified Smart Cut speech-pause trim provenance, split-survivor tracking,
 -- hold-aware lifecycle cleanup, universal save-path reconciliation, and disabled-by-default
 -- projection of editing.pauses_trimmed_ms + editing.coverage.pauses_since inside
@@ -25,7 +25,7 @@ DECLARE
  v_priv_0706_sha256 CONSTANT TEXT := 'ae605be1bbd50643f01e72acf9b0690fd753a5db0a23f20d66f7e73993a20ce1';
  v_pub_0704_sha256  CONSTANT TEXT := 'f154068ff333df25bdd56beb7e733f0b4e72a207c3b7220fc6f61c2004df88bd';
  v_save_0615_sha256 CONSTANT TEXT := 'a8aaa2e6c9b127489eccef6078051ce825f7750cff61f2f635ae70f4d9cec928';
- v_save_0706_sha256 CONSTANT TEXT := 'be955feb50bd02cf066134920303cd1e0e49c38e0ea9d8264b182b5a67de273d';
+ v_save_0706_sha256 CONSTANT TEXT := '408737829dcd65564e1fc085032e86c02478a82da4778855b92b79d42193d82b';
  v_expected_owner OID := (SELECT oid FROM pg_roles WHERE rolname = current_user);
  v_service_role OID := to_regrole('service_role');
  v_auth_role OID := to_regrole('authenticated');
@@ -171,7 +171,9 @@ BEGIN
    ('private.smart_cut_scope_state',
     'edit_scope_id:uuid:true,reconciled_revision:integer:true,coverage_valid:boolean:true,invalidated_at:timestamp with time zone:false,updated_at:timestamp with time zone:true'),
    ('private.smart_cut_reconciliations',
-    'edit_scope_id:uuid:true,actor_id:uuid:true,request_key:text:true,operation_kind:text:true,base_revision:integer:true,result_revision:integer:true,source_occurrence_id:text:true,timebase:integer:true,request_digest:text:true,canonical_digest:text:true,created_at:timestamp with time zone:true')
+    'edit_scope_id:uuid:true,actor_id:uuid:true,user_id:uuid:true,request_key:text:true,operation_kind:text:true,base_revision:integer:true,result_revision:integer:true,source_occurrence_id:text:true,source_asset_id:uuid:false,source_job_id:uuid:false,timebase:integer:true,request_digest:text:true,canonical_digest:text:true,created_at:timestamp with time zone:true,deferred_purge_at:timestamp with time zone:false'),
+   ('private.smart_cut_revision_kinds',
+    'edit_scope_id:uuid:true,result_revision:integer:true,operation_kind:text:true')
   ) AS t(tbl_name, expected_cols)
  LOOP
   v_tbl_oid := to_regclass(v_tbl_spec.tbl_name);
@@ -224,7 +226,15 @@ BEGIN
    ('private.smart_cut_surv_scope_occ_range_idx', 'private.smart_cut_surviving_segments',
     'CREATE INDEX smart_cut_surv_scope_occ_range_idx ON private.smart_cut_surviving_segments USING btree (edit_scope_id, source_occurrence_id, start_tick, end_tick)'),
    ('private.smart_cut_surv_app_idx', 'private.smart_cut_surviving_segments',
-    'CREATE INDEX smart_cut_surv_app_idx ON private.smart_cut_surviving_segments USING btree (edit_scope_id, application_id)')
+    'CREATE INDEX smart_cut_surv_app_idx ON private.smart_cut_surviving_segments USING btree (edit_scope_id, application_id)'),
+   ('private.smart_cut_recs_user_idx', 'private.smart_cut_reconciliations',
+    'CREATE INDEX smart_cut_recs_user_idx ON private.smart_cut_reconciliations USING btree (user_id)'),
+   ('private.smart_cut_recs_source_job_idx', 'private.smart_cut_reconciliations',
+    'CREATE INDEX smart_cut_recs_source_job_idx ON private.smart_cut_reconciliations USING btree (source_job_id)'),
+   ('private.smart_cut_recs_source_asset_idx', 'private.smart_cut_reconciliations',
+    'CREATE INDEX smart_cut_recs_source_asset_idx ON private.smart_cut_reconciliations USING btree (source_asset_id) WHERE (source_asset_id IS NOT NULL)'),
+   ('private.smart_cut_recs_deferred_purge_idx', 'private.smart_cut_reconciliations',
+    'CREATE INDEX smart_cut_recs_deferred_purge_idx ON private.smart_cut_reconciliations USING btree (source_job_id) WHERE (deferred_purge_at IS NOT NULL)')
   ) AS i(idx_name, target_tbl, expected_def)
  LOOP
   v_idx_oid := to_regclass(v_idx_spec.idx_name);
@@ -249,12 +259,12 @@ BEGIN
  FOR v_fn_spec IN
   SELECT * FROM (VALUES
    ('private.set_wins_trim_config(boolean,boolean,boolean)', 'jsonb', true, 'c775f4516114557b03e82070efa5f91510d06d5428962891786354da7418d8f9'),
-   ('private.commit_smart_cut_document(uuid,uuid,integer,jsonb,text,uuid,uuid,text,text,text,text,integer,jsonb,bigint)', 'jsonb', true, '4a1eedb5dc55e9f7e5ea0bc661882d8bf517fde8617fd2565c0606aaab282219'),
-   ('private.reconcile_smart_cut_survivors(uuid,uuid,integer,jsonb,text,text,text,integer,jsonb,jsonb)', 'jsonb', true, 'b954d30ff2962d12109d3f7d230328f10fdedac81b8da4cfa60ffaa609fbb8a0'),
-   ('private.smart_cut_user_erased()', 'trigger', false, 'eaff7cc7e8ad3c963514b36069612cacbf19b4e8b97306bf543356ec34ab997f'),
-   ('private.smart_cut_project_deleted()', 'trigger', false, '0ca86420996daa349630310a1188e082d7564f717f698b587bb6e2ce49893c3d'),
-   ('private.smart_cut_source_deleted()', 'trigger', false, 'e0aed80c398b67b83cd14f43bb7b2305e321e1f8426b72fff86311264f284b5c'),
-   ('private.smart_cut_hold_released()', 'trigger', false, '2047847f6517b903b6f6db39e8ec070ef53630b2d34906b4af152b22c843613b'),
+   ('private.commit_smart_cut_document(uuid,uuid,integer,jsonb,text,uuid,uuid,text,text,text,text,integer,jsonb,bigint)', 'jsonb', true, 'fb2451434189257d0c4357a20355a6c0f7415c57540f9671f2dca5a0d5fa20f3'),
+   ('private.reconcile_smart_cut_survivors(uuid,uuid,integer,jsonb,text,text,text,integer,jsonb,jsonb)', 'jsonb', true, 'a28598761c608be4573bc6272e879bf58f3bc381f58cde277fdf308731f2338d'),
+   ('private.smart_cut_user_erased()', 'trigger', false, '7edf6139fe58abd44369c8cfdc20b1560f1070a83a6b20eadc1ca967231364de'),
+   ('private.smart_cut_project_deleted()', 'trigger', false, '9c4c32dd060f94cc2428ff0b4e1a16b733f44179fa799f573e6c7a3e4f3cc077'),
+   ('private.smart_cut_source_deleted()', 'trigger', false, '20f87126d9835a097265884dea864e1a34b7f20e610d942b375f001d19c1d171'),
+   ('private.smart_cut_hold_released()', 'trigger', false, 'a6b46328dbcb4d66b1de05008284a8159638f51d5e28af6cbd101d54fec99cbe'),
    ('private.smart_cut_enforce_no_overlap()', 'trigger', false, 'd32275bd4c21cac09b2bebae3280194ce59b3886be5632028e7e1fcdeacf6c13')
   ) AS f(fn_sig, ret_type, allow_service_exec, expected_sha)
  LOOP
@@ -496,19 +506,23 @@ ALTER TABLE private.smart_cut_scope_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.smart_cut_scope_state FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.smart_cut_scope_state FROM PUBLIC, anon, authenticated, service_role;
 
--- 5b. Atomic reconciliation idempotency receipts (persists operation_kind, request_digest, canonical_digest).
+-- 5b. Atomic reconciliation idempotency receipts (hold-aware purgeable on user/project/source deletion).
 CREATE TABLE IF NOT EXISTS private.smart_cut_reconciliations (
- edit_scope_id UUID NOT NULL,
+ edit_scope_id UUID NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
  actor_id UUID NOT NULL,
+ user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
  request_key TEXT NOT NULL CHECK (request_key ~ '^[A-Za-z0-9._-]{8,128}$'),
  operation_kind TEXT NOT NULL CHECK (operation_kind IN ('reconcile_survivors')),
  base_revision INTEGER NOT NULL CHECK (base_revision >= 0),
  result_revision INTEGER NOT NULL CHECK (result_revision = base_revision + 1),
  source_occurrence_id TEXT NOT NULL CHECK (length(btrim(source_occurrence_id)) BETWEEN 1 AND 128),
+ source_asset_id UUID NULL,
+ source_job_id UUID NULL REFERENCES public.jobs(id) ON DELETE RESTRICT,
  timebase INTEGER NOT NULL CHECK (timebase BETWEEN 1 AND 1000000),
  request_digest TEXT NOT NULL CHECK (request_digest ~ '^[0-9a-f]{64}$'),
  canonical_digest TEXT NOT NULL CHECK (canonical_digest ~ '^[0-9a-f]{64}$'),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ deferred_purge_at TIMESTAMPTZ NULL,
  PRIMARY KEY (edit_scope_id, actor_id, request_key),
  UNIQUE (edit_scope_id, result_revision),
  FOREIGN KEY (edit_scope_id, result_revision) REFERENCES public.project_document_versions(project_id, revision) ON DELETE CASCADE
@@ -517,6 +531,33 @@ COMMENT ON TABLE private.smart_cut_reconciliations IS 'veyrnox:migration:0706_yo
 ALTER TABLE private.smart_cut_reconciliations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.smart_cut_reconciliations FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.smart_cut_reconciliations FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE INDEX IF NOT EXISTS smart_cut_recs_user_idx
+ ON private.smart_cut_reconciliations (user_id);
+COMMENT ON INDEX private.smart_cut_recs_user_idx IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+CREATE INDEX IF NOT EXISTS smart_cut_recs_source_job_idx
+ ON private.smart_cut_reconciliations (source_job_id);
+COMMENT ON INDEX private.smart_cut_recs_source_job_idx IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+CREATE INDEX IF NOT EXISTS smart_cut_recs_source_asset_idx
+ ON private.smart_cut_reconciliations (source_asset_id) WHERE source_asset_id IS NOT NULL;
+COMMENT ON INDEX private.smart_cut_recs_source_asset_idx IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+CREATE INDEX IF NOT EXISTS smart_cut_recs_deferred_purge_idx
+ ON private.smart_cut_reconciliations (source_job_id) WHERE deferred_purge_at IS NOT NULL;
+COMMENT ON INDEX private.smart_cut_recs_deferred_purge_idx IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+
+-- 5c. Non-identifying operation discriminator tied to immutable project_document_versions so
+--     ordinary-save IDEMPOTENCY_CONFLICT rejection persists after identifying receipts are purged.
+CREATE TABLE IF NOT EXISTS private.smart_cut_revision_kinds (
+ edit_scope_id UUID NOT NULL,
+ result_revision INTEGER NOT NULL CHECK (result_revision > 0),
+ operation_kind TEXT NOT NULL CHECK (operation_kind IN ('commit_smart_cut', 'reconcile_survivors')),
+ PRIMARY KEY (edit_scope_id, result_revision),
+ FOREIGN KEY (edit_scope_id, result_revision) REFERENCES public.project_document_versions(project_id, revision) ON DELETE CASCADE
+);
+COMMENT ON TABLE private.smart_cut_revision_kinds IS 'veyrnox:migration:0706_your_wins_trim_provenance';
+ALTER TABLE private.smart_cut_revision_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.smart_cut_revision_kinds FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.smart_cut_revision_kinds FROM PUBLIC, anon, authenticated, service_role;
 
 -- 6. Server-only config control helper (service_role only).
 -- Automatically records capture gaps when capture stops, refuses display-only epoch creation,
@@ -687,7 +728,7 @@ BEGIN
  -- Exact authorized retry MUST return prior result BEFORE stale-head rejection.
  SELECT * INTO v_existing_app
    FROM private.smart_cut_applications a
-  WHERE a.edit_scope_id = p_project_id AND a.operation_id = p_operation_id;
+  WHERE a.edit_scope_id = p_project_id AND a.operation_id = p_operation_id AND a.deferred_purge_at IS NULL;
  IF FOUND THEN
   SELECT * INTO v_existing_ver
     FROM public.project_document_versions v
@@ -825,6 +866,9 @@ BEGIN
   p_net_reduction_ticks, p_timebase
  ) RETURNING id INTO v_app_id;
 
+ INSERT INTO private.smart_cut_revision_kinds(edit_scope_id, result_revision, operation_kind)
+  VALUES (p_project_id, v_saved.revision, 'commit_smart_cut');
+
  -- Union requested intervals, subtract already-surviving segments on this (scope, occurrence),
  -- and insert disjoint net-new cuts & surviving segments.
  FOR v_iv IN
@@ -945,6 +989,11 @@ DECLARE
  v_matched_restore BOOLEAN;
  v_uncovered_count INTEGER;
  v_redo RECORD;
+ v_touched_app_ids UUID[] := ARRAY[]::uuid[];
+ v_src_asset_cnt INTEGER;
+ v_src_job_cnt INTEGER;
+ v_src_asset_id UUID;
+ v_src_job_id UUID;
 BEGIN
  SELECT * INTO v_cfg FROM private.wins_trim_config WHERE singleton;
  IF NOT FOUND OR v_cfg.capture_enabled IS NOT TRUE THEN
@@ -1010,7 +1059,7 @@ BEGIN
  -- Authorized idempotent retry verified against persisted operation_kind, request_digest, and canonical_digest.
  SELECT * INTO v_existing_rec
    FROM private.smart_cut_reconciliations r
-  WHERE r.edit_scope_id = p_project_id AND r.actor_id = p_actor_id AND r.request_key = p_request_key;
+  WHERE r.edit_scope_id = p_project_id AND r.actor_id = p_actor_id AND r.request_key = p_request_key AND r.deferred_purge_at IS NULL;
  IF FOUND THEN
   SELECT * INTO v_existing_ver
     FROM public.project_document_versions v
@@ -1099,7 +1148,7 @@ BEGIN
   RAISE EXCEPTION 'INVALID_INTERVALS' USING ERRCODE = 'PT400';
  END IF;
 
- -- Persist new document version + audit event + reconciliation receipt atomically with survivor updates.
+ -- Persist new document version + audit event + non-identifying revision discriminator atomically with survivor updates.
  INSERT INTO public.project_document_versions(project_id, revision, document, actor_id, restored_from, expected_revision, request_key)
   VALUES (p_project_id, v_head + 1, p_document, p_actor_id, NULL, p_expected_revision, p_request_key)
   RETURNING * INTO v_saved;
@@ -1107,25 +1156,22 @@ BEGIN
  INSERT INTO public.audit_events(request_id, actor_id, organisation_id, action, resource_id)
   VALUES (gen_random_uuid(), p_actor_id, v_proj.organisation_id, 'PROJECT_DOCUMENT_SAVED', p_project_id);
 
- INSERT INTO private.smart_cut_reconciliations(
-  edit_scope_id, actor_id, request_key, operation_kind,
-  base_revision, result_revision, source_occurrence_id, timebase,
-  request_digest, canonical_digest
- ) VALUES (
-  p_project_id, p_actor_id, p_request_key, 'reconcile_survivors',
-  p_expected_revision, v_saved.revision, p_source_occurrence_id, p_timebase,
-  p_request_digest, v_canonical_digest
- );
+ INSERT INTO private.smart_cut_revision_kinds(edit_scope_id, result_revision, operation_kind)
+  VALUES (p_project_id, v_saved.revision, 'reconcile_survivors');
 
- -- 1. Apply undo / partial restore splits: every restored interval must match at least one surviving segment.
+ -- 1. Apply undo / partial restore splits: every restored interval must match at least one active surviving segment.
  FOR v_iv IN
   SELECT (elem->>'start_tick')::bigint AS s, (elem->>'end_tick')::bigint AS e
   FROM jsonb_array_elements(p_restored_intervals) elem
  LOOP
   v_matched_restore := false;
   FOR v_seg IN
-   SELECT *
+   SELECT seg.*
    FROM private.smart_cut_surviving_segments seg
+   JOIN private.smart_cut_applications a
+     ON a.edit_scope_id = seg.edit_scope_id
+    AND a.id = seg.application_id
+    AND a.deferred_purge_at IS NULL
    WHERE seg.edit_scope_id = p_project_id
      AND seg.source_occurrence_id = p_source_occurrence_id
      AND seg.timebase = p_timebase
@@ -1134,6 +1180,7 @@ BEGIN
    ORDER BY seg.start_tick
   LOOP
    v_matched_restore := true;
+   v_touched_app_ids := array_append(v_touched_app_ids, v_seg.application_id);
    DELETE FROM private.smart_cut_surviving_segments
     WHERE edit_scope_id = v_seg.edit_scope_id
       AND cut_id = v_seg.cut_id
@@ -1272,12 +1319,36 @@ BEGIN
    END IF;
    INSERT INTO private.smart_cut_surviving_segments(edit_scope_id, cut_id, start_tick, end_tick, application_id, source_occurrence_id, timebase)
     VALUES (p_project_id, v_redo.cut_id, v_redo.s, v_redo.e, v_redo.application_id, p_source_occurrence_id, p_timebase);
+   v_touched_app_ids := array_append(v_touched_app_ids, v_redo.application_id);
   END LOOP;
 
   IF v_uncovered_count = 0 THEN
    RAISE EXCEPTION 'REDO_UNMATCHED' USING ERRCODE = 'PT400';
   END IF;
  END LOOP;
+
+ -- Bind reconciliation receipt to the touched source asset & job for hold-aware lifecycle purge.
+ SELECT count(DISTINCT a.source_asset_id),
+        min(a.source_asset_id::text)::uuid,
+        count(DISTINCT a.source_job_id),
+        min(a.source_job_id::text)::uuid
+   INTO v_src_asset_cnt, v_src_asset_id, v_src_job_cnt, v_src_job_id
+   FROM private.smart_cut_applications a
+  WHERE a.edit_scope_id = p_project_id
+    AND a.id = ANY(v_touched_app_ids);
+ IF v_src_asset_cnt > 1 OR v_src_job_cnt > 1 THEN
+  RAISE EXCEPTION 'SOURCE_MISMATCH' USING ERRCODE = 'PT400';
+ END IF;
+
+ INSERT INTO private.smart_cut_reconciliations(
+  edit_scope_id, actor_id, user_id, request_key, operation_kind,
+  base_revision, result_revision, source_occurrence_id, source_asset_id, source_job_id,
+  timebase, request_digest, canonical_digest
+ ) VALUES (
+  p_project_id, p_actor_id, v_user.id, p_request_key, 'reconcile_survivors',
+  p_expected_revision, v_saved.revision, p_source_occurrence_id, v_src_asset_id, v_src_job_id,
+  p_timebase, p_request_digest, v_canonical_digest
+ );
 
  INSERT INTO private.smart_cut_scope_state(edit_scope_id, reconciled_revision, coverage_valid, invalidated_at, updated_at)
   VALUES (p_project_id, v_saved.revision, true, NULL, now())
@@ -1315,6 +1386,16 @@ BEGIN
    WHERE a.user_id = NEW.id
      AND (a.source_job_id IS NULL
           OR NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = a.source_job_id AND h.released_at IS NULL));
+
+  UPDATE private.smart_cut_reconciliations r
+     SET deferred_purge_at = coalesce(r.deferred_purge_at, now())
+   WHERE r.user_id = NEW.id
+     AND r.source_job_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL);
+  DELETE FROM private.smart_cut_reconciliations r
+   WHERE r.user_id = NEW.id
+     AND (r.source_job_id IS NULL
+          OR NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL));
  END IF;
  RETURN NEW;
 END $$;
@@ -1340,6 +1421,16 @@ BEGIN
    WHERE a.edit_scope_id = NEW.id
      AND (a.source_job_id IS NULL
           OR NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = a.source_job_id AND h.released_at IS NULL));
+
+  UPDATE private.smart_cut_reconciliations r
+     SET deferred_purge_at = coalesce(r.deferred_purge_at, now())
+   WHERE r.edit_scope_id = NEW.id
+     AND r.source_job_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL);
+  DELETE FROM private.smart_cut_reconciliations r
+   WHERE r.edit_scope_id = NEW.id
+     AND (r.source_job_id IS NULL
+          OR NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL));
  END IF;
  RETURN NEW;
 END $$;
@@ -1365,6 +1456,17 @@ BEGIN
   WHERE a.source_asset_id = OLD.id
     AND (a.source_job_id IS NULL
          OR NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = a.source_job_id AND h.released_at IS NULL));
+
+ UPDATE private.smart_cut_reconciliations r
+    SET deferred_purge_at = coalesce(r.deferred_purge_at, now()),
+        source_asset_id = NULL
+  WHERE r.source_asset_id = OLD.id
+    AND r.source_job_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL);
+ DELETE FROM private.smart_cut_reconciliations r
+  WHERE r.source_asset_id = OLD.id
+    AND (r.source_job_id IS NULL
+         OR NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL));
  RETURN OLD;
 END $$;
 REVOKE ALL ON FUNCTION private.smart_cut_source_deleted() FROM PUBLIC, anon, authenticated, service_role;
@@ -1384,6 +1486,10 @@ BEGIN
    WHERE a.source_job_id = NEW.job_id
      AND a.deferred_purge_at IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = a.source_job_id AND h.released_at IS NULL);
+  DELETE FROM private.smart_cut_reconciliations r
+   WHERE r.source_job_id = NEW.job_id
+     AND r.deferred_purge_at IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.evidence_holds h WHERE h.job_id = r.source_job_id AND h.released_at IS NULL);
  END IF;
  RETURN NEW;
 END $$;
@@ -1415,7 +1521,8 @@ BEGIN
     SELECT * INTO existing FROM public.project_document_versions v
      WHERE v.project_id=project AND v.actor_id=actor AND v.request_key=save_project_document.request_key;
     IF FOUND THEN
-        IF EXISTS (SELECT 1 FROM private.smart_cut_applications a WHERE a.edit_scope_id=project AND a.actor_id=actor AND a.request_key=save_project_document.request_key)
+        IF EXISTS (SELECT 1 FROM private.smart_cut_revision_kinds k WHERE k.edit_scope_id=existing.project_id AND k.result_revision=existing.revision)
+           OR EXISTS (SELECT 1 FROM private.smart_cut_applications a WHERE a.edit_scope_id=project AND a.actor_id=actor AND a.request_key=save_project_document.request_key)
            OR EXISTS (SELECT 1 FROM private.smart_cut_reconciliations r WHERE r.edit_scope_id=project AND r.actor_id=actor AND r.request_key=save_project_document.request_key) THEN
             RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE='PT409';
         END IF;
