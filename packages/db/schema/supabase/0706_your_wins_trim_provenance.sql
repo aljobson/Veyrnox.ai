@@ -1,4 +1,4 @@
--- PR B2b (WINS-B2B PASS 4):
+-- PR B2b (WINS-B2B PASS 5):
 -- Server-verified Smart Cut speech-pause trim provenance, split-survivor tracking,
 -- hold-aware lifecycle cleanup, universal save-path reconciliation, and disabled-by-default
 -- projection of editing.pauses_trimmed_ms + editing.coverage.pauses_since inside
@@ -259,7 +259,7 @@ BEGIN
  FOR v_fn_spec IN
   SELECT * FROM (VALUES
    ('private.set_wins_trim_config(boolean,boolean,boolean)', 'jsonb', true, 'c775f4516114557b03e82070efa5f91510d06d5428962891786354da7418d8f9'),
-   ('private.commit_smart_cut_document(uuid,uuid,integer,jsonb,text,uuid,uuid,text,text,text,text,integer,jsonb,bigint)', 'jsonb', true, 'ff1b060c47331276008c3368e8de0cdad9ba6d98e3c45544f9f110481bac7e62'),
+   ('private.commit_smart_cut_document(uuid,uuid,integer,jsonb,text,uuid,uuid,text,text,text,text,integer,jsonb,bigint)', 'jsonb', true, '7702b33ab58ee7ac078896776459156059fa33cbc8287e40748791b48fc9650c'),
    ('private.reconcile_smart_cut_survivors(uuid,uuid,integer,jsonb,text,text,text,integer,jsonb,jsonb)', 'jsonb', true, 'f5c80b336fdf17c1d9c27fd65e05c11e231d1e4766950063e38e37759273eef9'),
    ('private.smart_cut_user_erased()', 'trigger', false, '88588e4a76ab4c089689cf7700d6dcabdcb5915e54962bce88cdc3d371c634d3'),
    ('private.smart_cut_project_deleted()', 'trigger', false, '0392244896feca00a86c7c8f077e2efde49ca6804364cf5fdcc734f88c5fabd7'),
@@ -642,6 +642,7 @@ DECLARE
  v_cfg private.wins_trim_config%ROWTYPE;
  v_user public.users%ROWTYPE;
  v_proj RECORD;
+ v_analysis_hint public.speech_analyses%ROWTYPE;
  v_analysis public.speech_analyses%ROWTYPE;
  v_job public.jobs%ROWTYPE;
  v_asset public.assets%ROWTYPE;
@@ -677,7 +678,7 @@ BEGIN
   RAISE EXCEPTION 'INVALID_REQUEST' USING ERRCODE = 'PT400';
  END IF;
 
- -- Stable lock order: actor (seed 34) -> user (FOR SHARE) -> project -> analysis -> asset -> job.
+ -- Stable lock order: actor (seed 34) -> user (FOR SHARE) -> project (FOR UPDATE) -> asset (FOR SHARE) -> analysis (FOR UPDATE) -> job (FOR SHARE).
  PERFORM pg_advisory_xact_lock(hashtextextended(p_actor_id::text, 34));
 
  SELECT * INTO v_user FROM public.users WHERE auth_id = p_actor_id::text AND deleted_at IS NULL FOR SHARE;
@@ -757,7 +758,25 @@ BEGIN
   RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE = 'PT409';
  END IF;
 
- -- Lock & verify completed speech analysis + active source job + live asset + no active hold.
+ -- Lock & verify asset BEFORE speech_analyses to match ON DELETE CASCADE lock order
+ -- (assets -> speech_analyses) and prevent deadlocks with concurrent cascading asset deletion.
+ SELECT * INTO v_analysis_hint FROM public.speech_analyses WHERE id = p_analysis_id;
+ IF NOT FOUND OR v_analysis_hint.status IS DISTINCT FROM 'completed'
+  OR v_analysis_hint.schema_version IS DISTINCT FROM 1
+  OR v_analysis_hint.user_id IS DISTINCT FROM v_user.id THEN
+  RAISE EXCEPTION 'ANALYSIS_UNAVAILABLE' USING ERRCODE = 'PT400';
+ END IF;
+
+ SELECT * INTO v_asset
+   FROM public.assets
+  WHERE id = v_analysis_hint.asset_id AND job_id = v_analysis_hint.asset_job_id
+  FOR SHARE;
+ IF NOT FOUND
+  OR v_asset.held_at IS NOT NULL
+  OR (v_asset.expires_at IS NOT NULL AND v_asset.expires_at <= now()) THEN
+  RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
+ END IF;
+
  SELECT * INTO v_analysis FROM public.speech_analyses WHERE id = p_analysis_id FOR UPDATE;
  IF NOT FOUND OR v_analysis.status IS DISTINCT FROM 'completed'
   OR v_analysis.schema_version IS DISTINCT FROM 1
@@ -765,14 +784,9 @@ BEGIN
   RAISE EXCEPTION 'ANALYSIS_UNAVAILABLE' USING ERRCODE = 'PT400';
  END IF;
 
- SELECT * INTO v_asset
-   FROM public.assets
-  WHERE id = v_analysis.asset_id AND job_id = v_analysis.asset_job_id
-  FOR SHARE;
- IF NOT FOUND
-  OR v_asset.sha256 IS DISTINCT FROM v_analysis.source_fingerprint
-  OR v_asset.held_at IS NOT NULL
-  OR (v_asset.expires_at IS NOT NULL AND v_asset.expires_at <= now()) THEN
+ IF v_analysis.asset_id IS DISTINCT FROM v_asset.id
+  OR v_analysis.asset_job_id IS DISTINCT FROM v_asset.job_id
+  OR v_asset.sha256 IS DISTINCT FROM v_analysis.source_fingerprint THEN
   RAISE EXCEPTION 'SOURCE_UNAVAILABLE' USING ERRCODE = 'PT400';
  END IF;
 

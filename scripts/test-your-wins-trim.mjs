@@ -1404,7 +1404,78 @@ console.log('Your wins trim (0706 B2b): hard-guard drift refusals, rollback-0706
             assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 3, 'hold-release race: immutable project history unchanged');
         }
 
-        console.log('Your wins trim (0706 B2b): two-session concurrency serialization (erasure-first, undo-first, actor tombstoning, hold-release race) passed');
+        // 12e. Pass 5 two-session initial commit vs cascading asset deletion — Ordering 1:
+        //      Cascading asset deletion starts FIRST (Session B, locking public.assets then cascading to
+        //      public.speech_analyses), then initial commit_smart_cut_document (Session A) runs concurrently.
+        //      Because commit locks public.assets BEFORE public.speech_analyses, Session A blocks cleanly
+        //      (no deadlock 40P01), wakes up after Session B commits, and aborts with SOURCE_UNAVAILABLE.
+        {
+            const owner = await createUser();
+            const { projId } = await createProjectWithBase(owner);
+            const analysis = await createCompletedAnalysis(owner, 10);
+            const docCommit = makeDoc(projId, 10, 9.5);
+
+            await sB.query('BEGIN');
+            await sB.query(`DELETE FROM public.assets WHERE id = $1`, [analysis.assetId]);
+
+            await sA.query('BEGIN');
+            const commitPromise = sA.query(
+                `SELECT private.commit_smart_cut_document($1,$2,1,$3::jsonb,'req-p5-del-first',$4,$5,'occ-p5','smart_cut_v1','natural',$6,1000,'[{"start_tick":100,"end_tick":600}]'::jsonb,500)`,
+                [owner.auth, projId, JSON.stringify(docCommit), randomUUID(), analysis.analysisId, sha256('p5-del-first')]
+            );
+            await waitForLock(pidA, 'p5-ord1-commit-waits-on-asset-delete');
+
+            await sB.query('COMMIT');
+
+            let commitErr = null;
+            try {
+                await commitPromise;
+            } catch (e) {
+                commitErr = e;
+            }
+            await sA.query('ROLLBACK');
+            assert.ok(commitErr, 'p5 ordering 1: concurrent initial commit must abort after asset deletion commits');
+            assert.notEqual(commitErr.code, '40P01', 'p5 ordering 1: must not deadlock');
+            assert.match(commitErr.message, /SOURCE_UNAVAILABLE|ANALYSIS_UNAVAILABLE/, 'p5 ordering 1: must fail cleanly with SOURCE_UNAVAILABLE/ANALYSIS_UNAVAILABLE');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1`, [projId]), 0, 'p5 ordering 1: zero applications written');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_surviving_segments WHERE edit_scope_id = $1`, [projId]), 0, 'p5 ordering 1: zero surviving segments written');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.speech_analyses WHERE id = $1`, [analysis.analysisId]), 0, 'p5 ordering 1: speech_analyses cascaded deleted');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 1, 'p5 ordering 1: project history unchanged');
+        }
+
+        // 12f. Pass 5 two-session initial commit vs cascading asset deletion — Ordering 2:
+        //      Initial commit_smart_cut_document starts FIRST (Session A, locking public.assets FOR SHARE
+        //      then public.speech_analyses FOR UPDATE), then cascading asset deletion (Session B) runs concurrently.
+        //      Session B blocks cleanly on public.assets (no deadlock 40P01) until Session A commits,
+        //      then deletes the asset, cascades to public.speech_analyses, and purges the newly committed application.
+        {
+            const owner = await createUser();
+            const { projId } = await createProjectWithBase(owner);
+            const analysis = await createCompletedAnalysis(owner, 10);
+            const docCommit = makeDoc(projId, 10, 9.5);
+
+            await sA.query('BEGIN');
+            await sA.query(
+                `SELECT private.commit_smart_cut_document($1,$2,1,$3::jsonb,'req-p5-commit-first',$4,$5,'occ-p5','smart_cut_v1','natural',$6,1000,'[{"start_tick":100,"end_tick":600}]'::jsonb,500)`,
+                [owner.auth, projId, JSON.stringify(docCommit), randomUUID(), analysis.analysisId, sha256('p5-commit-first')]
+            );
+
+            await sB.query('BEGIN');
+            const deletePromise = sB.query(`DELETE FROM public.assets WHERE id = $1`, [analysis.assetId]);
+            await waitForLock(pidB, 'p5-ord2-asset-delete-waits-on-commit-asset-share');
+
+            await sA.query('COMMIT');
+            await deletePromise;
+            await sB.query('COMMIT');
+
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.assets WHERE id = $1`, [analysis.assetId]), 0, 'p5 ordering 2: source asset deleted');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.speech_analyses WHERE id = $1`, [analysis.analysisId]), 0, 'p5 ordering 2: speech_analyses cascaded deleted');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_applications WHERE edit_scope_id = $1`, [projId]), 0, 'p5 ordering 2: serialized source deletion must purge newly committed application');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM private.smart_cut_surviving_segments WHERE edit_scope_id = $1`, [projId]), 0, 'p5 ordering 2: zero surviving segments remain');
+            assert.equal(await scalar(`SELECT count(*)::int AS r FROM public.project_document_versions WHERE project_id = $1`, [projId]), 2, 'p5 ordering 2: immutable project history unchanged');
+        }
+
+        console.log('Your wins trim (0706 B2b): two-session concurrency serialization (erasure-first, undo-first, actor tombstoning, hold-release race, and initial commit vs cascading asset deletion in both orders) passed');
     } finally {
         await q(`UPDATE private.wins_trim_config SET capture_enabled = false, display_enabled = false, coverage_since = NULL, coverage_interrupted_at = NULL WHERE singleton`).catch(() => {});
         await sA.end().catch(() => {});
