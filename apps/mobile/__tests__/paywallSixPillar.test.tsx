@@ -54,7 +54,7 @@ const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 
 const radio = (id: string) => radios().find(n => n.props.testID === `plan-${id}`)!;
 const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
 const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 })); };
+const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer('image', { balance: 0, price: 1 })); };
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

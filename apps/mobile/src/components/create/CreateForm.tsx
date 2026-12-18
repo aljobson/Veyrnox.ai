@@ -1,4 +1,5 @@
-import { offerAfterSave } from './offerAfterSave';
+import { needsPlanForQuote } from '../../lib/paywallPrompt';
+import { offerAfterSave, refusedAfterSave } from './offerAfterSave';
 import { CreateComposer } from './CreateComposer';
 import { PromptBox } from './PromptBox';
 import { OptionChip, OptionChipRow } from './OptionChip';
@@ -335,7 +336,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
-        if (model && missing > 0 && balance != null) return offerAfterSave(
+        if (model && (missing > 0 || (!complete && needsPlanForQuote(balance, payable))) && balance != null) return offerAfterSave(
             kindOf(model.modality) === 'video' ? 'video' : 'image', balance, payable,
             sceneServices.current.beginSessionTask(), keepBeforeOffer, () => setError(t('tryCreate.saveFailed')));
         if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
@@ -381,6 +382,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 if (!current()) return;
                 retry.current = { ...run, unit: unitNow, quote: pending.current.snapshot(run.request, run.count, unitNow, freeLeftFor(fresh, model.id)) };
             } else retry.current = { ...run, quote: undefined };
+            if (err instanceof ApiError && err.status === 402 && err.code !== 'subscription_required') return await refusedAfterSave(
+                kindOf(model.modality) === 'video' ? 'video' : 'image', balance ?? 0, current, keepBeforeOffer, () => setError(t('tryCreate.saveFailed')));
             setError(generationMessage(err));
             if (run.count > 1) setNote(t(unknownGenerationOutcome(err) ? 'opt.startedUnknown' : 'opt.started', { started: String(started), count: String(run.count), next: String(started + 1) }));
         } finally {

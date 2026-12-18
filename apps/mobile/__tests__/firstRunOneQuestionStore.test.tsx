@@ -1,4 +1,5 @@
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
+import * as pendingLink from '../src/lib/pendingLink';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as SecureStore from 'expo-secure-store';
@@ -148,10 +149,27 @@ describe('the signed-out screen', () => {
         expect(mockReplace).not.toHaveBeenCalled();
         expect(hasText(t('onboarding.role.title'))).toBe(false);
         await press(label);
+        expect(mockReplace).not.toHaveBeenCalled();
+        expect(hasText(t('paywallOffer.title'))).toBe(true);
+        await press(t('credits.paywall.later'));
         const edit = choice.startsWith('edit');
         expect(mockReplace).toHaveBeenCalledWith(edit ? { pathname: '/sign-in', params: { from: 'onboarding' } }
             : { pathname: '/try-create', params: { kind: choice === 'audio' ? 'song' : choice } });
         expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, role: null, destination: null, completed: true, pending: true });
+    });
+
+    test.each(['oauth.signIn', 'credits.restore'] as const)('%s requests sign-in and a store review only', async key => {
+        const remember = jest.spyOn(pendingLink, 'rememberPendingLink').mockReturnValue(true);
+        try {
+            await mount();
+            await press(t('create.firstGoal.image'));
+            await press(t('create.firstGoal.image'));
+            expect(remember).not.toHaveBeenCalled();
+            await press(t(key));
+            expect(remember).toHaveBeenCalledWith('/credits');
+            expect(mockReplace).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'onboarding' } });
+            expect(stored()).toMatchObject({ goal: 'image', completed: true });
+        } finally { remember.mockRestore(); }
     });
 
     test('Skip opens the signed-out home', async () => {
@@ -164,6 +182,7 @@ describe('the signed-out screen', () => {
     test('an older goal and role survive resume without another question', async () => {
         mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, goal: 'video', role: 'business', destination: null, completed: false }));
         await mount();
+        await press(t('credits.paywall.later'));
         expect(mockReplace).toHaveBeenCalledWith({ pathname: '/try-create', params: { kind: 'video' } });
         expect(stored()).toMatchObject({ goal: 'video', role: 'business', destination: null, completed: true });
     });

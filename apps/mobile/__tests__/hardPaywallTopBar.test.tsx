@@ -32,7 +32,7 @@ afterEach(async () => act(async () => root.unmount()));
 
 test('"Not now" sits in a fixed band above the scroll area, not inside it', async () => {
     await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     const bands = root.container.queryAll(n => n.props.testID === 'hard-paywall-top');
     expect(bands).toHaveLength(1);
     expect(textOf(bands[0])).toContain(notNow());
@@ -43,7 +43,7 @@ test('"Not now" sits in a fixed band above the scroll area, not inside it', asyn
 
 test('the top band is opaque so scrolled text cannot show behind the clock', async () => {
     await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     const band = root.container.queryAll(n => n.props.testID === 'hard-paywall-top')[0];
     const style = RN.StyleSheet.flatten(band.props.style);
     expect(style.backgroundColor).toBeDefined();
@@ -52,7 +52,7 @@ test('the top band is opaque so scrolled text cannot show behind the clock', asy
 
 test('"Not now" closes the gate', async () => {
     await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
-    await act(async () => requestOffer('image', { hard: true, balance: 0, price: 1 }));
+    await act(async () => requestOffer('image', { balance: 0, price: 1 }));
     expect(root.container.queryAll(n => n.props.testID === 'hard-paywall')).not.toHaveLength(0);
     const later = root.container.queryAll(n => n.props.accessibilityRole === 'button' && textOf(n) === notNow() && typeof n.props.onClick === 'function');
     expect(later.length).toBeGreaterThan(0);

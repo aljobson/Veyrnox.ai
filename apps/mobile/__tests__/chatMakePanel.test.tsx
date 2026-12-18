@@ -78,10 +78,17 @@ test('an over-limit prompt remains visible, explains the model limit, and cannot
 
 test.each(['insufficient_balance', 'insufficient_credits'])('Make refusal %s offers native top-up and preserves the prompt', async code => {
     expect(control(t('lowBalance.buy'))).toBeUndefined();
-    mockCreate.mockRejectedValueOnce(new ApiError(402, code)); await press(paid());
-    expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.credits')))).toHaveLength(1);
     const offer = jest.fn(), stop = listenForOffer('credits', offer);
-    await press(t('lowBalance.buy')); await handOff(offer); expect(offer).toHaveBeenCalledWith('image'); expect(mockClose).not.toHaveBeenCalled(); stop();
+    try {
+        mockCreate.mockRejectedValueOnce(new ApiError(402, code));
+        await press(paid());
+        await handOff(offer);
+        expect(offer).toHaveBeenCalledWith('image');
+        expect(mockClose).not.toHaveBeenCalled();
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+        expect(promptField().props.value).toBe('A quiet lake');
+        expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.credits')))).toHaveLength(1);
+    } finally { stop(); }
     mockCreate.mockRejectedValueOnce(new ApiError(429, 'rate_limited')); await press(paid());
     expect(root.container.queryAll(n => n.children.includes(t('chat.make.err.rate')))).toHaveLength(1);
     expect(control(t('lowBalance.buy'))).toBeUndefined();
@@ -132,9 +139,11 @@ test('balance and allowance answers cannot cross accounts', async () => {
     expect(publishBalance).not.toHaveBeenCalled(); expect(control(paid())).toBeDefined();
 });
 test('partial batches retry below the original total with the original keys', async () => {
+    const offer = jest.fn(), stop = listenForOffer('credits', offer);
     mockBalance = 6; mockApi.getBalance.mockResolvedValue({ balance: 4 });
     mockCreate.mockResolvedValueOnce({ job_id: 'first' }).mockRejectedValueOnce(new ApiError(402, 'insufficient_balance'));
     await press('3'); await press(paid(6));
+    await handOff(offer); stop();
     const firstKeys = mockCreate.mock.calls.map(([r]) => r.idempotencyKey);
     expect(disabled(paid(4))).toBe(false); expect(hasText(plural('chat.make.buttonPrice', 4))).toBe(true);
     expect(disabled(t('job.next.makeAnother'))).toBe(false);
@@ -362,8 +371,8 @@ async function handOff(offer: jest.Mock) {
     expect(mockModal.visible).toBe(true);
 }
 
-test('zero balance presents the plan after the chat modal leaves and restores the edited idea', async () => {
-    const flag = jest.spyOn(hardPaywall, 'hardPaywallEnabled').mockReturnValue(true);
+test.each([true, false])('zero balance presents the plan and restores the edited idea (hard flag %s)', async enabled => {
+    const flag = jest.spyOn(hardPaywall, 'hardPaywallEnabled').mockReturnValue(enabled);
     const offer = jest.fn(), stop = listenForOffer('plan', offer);
     try {
         mockBalance = 0;

@@ -1,6 +1,6 @@
+import { isHardPaywallLocked } from '../../lib/hardPaywall';
 import { afterOfferDismissal } from '../../lib/offerDismissal';
-import { requestShortfall } from '../../lib/paywallPrompt';
-import { hardPaywallEnabled } from '../../lib/hardPaywall';
+import { needsPlanForQuote, requestShortfall } from '../../lib/paywallPrompt';
 import { generationSignature } from '../../lib/generationSubmit';
 import { rawText } from '../../lib/i18n/translate';
 import { useReducedMotion } from '../ui/useReducedMotion';
@@ -120,8 +120,8 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
         const unsubscribe = subscribeCacheUser(() => { cancel(); setYielding(false); });
         return () => { cancel(); unsubscribe(); };
     }, [visible]);
-    function buy() {
-        const open = () => requestShortfall(kind === 'audio' ? 'song' : kind, balance ?? 0, hardPaywallEnabled());
+    function buy(blocked = false) {
+        const open = () => requestShortfall(kind === 'audio' ? 'song' : kind, blocked ? 0 : balance ?? 0);
         if (Platform.OS !== 'ios') return open();
         if (queued.current || yielding) return;
         queued.current = open;
@@ -178,9 +178,20 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                 {missing > 0 ? <Text accessibilityLiveRegion="polite">{plural('create.short', missing, { have: String(balance ?? 0), need: String(price) })}</Text> : null}
                 {state.error || loadError ? <Text tone="danger" accessibilityRole="alert">{state.error ?? loadError}</Text> : null}
                 {state.note ? <Text variant="caption" accessibilityLiveRegion="polite">{state.note}</Text> : null}
-                {!missing && state.lowBalance ? <Button label={t('lowBalance.buy')} variant="secondary" onPress={buy} /> : null}
+                {!missing && state.lowBalance ? <Button label={t('lowBalance.buy')} variant="secondary" onPress={() => buy()} /> : null}
                 <Button accessibilityRole="button" accessibilityLabel={rawText(label)} disabled={!ready} containerStyle={styles.go}
-                    onPress={() => { if (ready && missing > 0) return buy(); if (ready && request && model) void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote, async () => { const all = await fetchCatalog(); const again = all.find(m => m.id === model.id); if (!again) return null; setCatalog(all); return estimateCredits(again, length); }); }} variant="secondary" label={label}>
+                    onPress={() => {
+                        if (!ready || !request || !model || price === null) return;
+                        if (isHardPaywallLocked()) return buy(true);
+                        if (missing > 0 || needsPlanForQuote(balance, price)) return buy();
+                        void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote, async () => {
+                            const all = await fetchCatalog();
+                            const again = all.find(m => m.id === model.id);
+                            if (!again) return null;
+                            setCatalog(all);
+                            return estimateCredits(again, length);
+                        }, () => buy(isHardPaywallLocked()));
+                    }} variant="secondary" label={label}>
                     {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
                 </Button>
                 <Button variant="tertiary" onPress={close} label={t('chat.make.close')} />

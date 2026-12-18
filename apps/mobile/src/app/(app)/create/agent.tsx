@@ -1,5 +1,4 @@
-import { requestOffer } from '../../../lib/paywallPrompt';
-import { hardPaywallEnabled } from '../../../lib/hardPaywall';
+import { needsPlanForQuote, requestOffer, requestShortfall } from '../../../lib/paywallPrompt';
 import { rawText } from '../../../lib/i18n/translate';
 import { getCacheUser } from '../../../lib/appCache';
 import { markSpend, publishBalance } from '../../../lib/balanceEvents';
@@ -114,7 +113,7 @@ export default function Agent() {
 
     async function approve() {
         if (!plan || busy || expired || balanceState === 'unavailable' || balance === null) return;
-        if (balanceState === 'insufficient') return requestOffer('video', { balance, price: plan.credits, hard: hardPaywallEnabled() });
+        if (balanceState === 'insufficient' || needsPlanForQuote(balance, plan.credits)) return requestOffer('video', { balance, price: plan.credits });
         setBusy('approving');
         setError(null);
         try {
@@ -124,6 +123,7 @@ export default function Agent() {
             router.replace({ pathname: '/job/[id]', params: { id: jobId } });
         } catch (err) {
             setError(planMessage(err));
+            if (err instanceof ApiError && err.status === 402 && err.code !== 'subscription_required') requestShortfall('video', balance);
             if (err instanceof ApiError && REPLAN.has(err.code)) setPlan(null);
             if (err instanceof ApiError && err.code === 'video_agent_in_progress') { setShowLibrary(true); resume.check(); }
         } finally {

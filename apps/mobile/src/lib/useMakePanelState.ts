@@ -84,7 +84,7 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
         }).catch(() => {});
     }
     /** `rereadUnit` re-reads the catalog price when a refused price names none; it never computes a price of its own. */
-    async function run(request: SubmitRequest, n: number, onStarted?: (jobId: string) => void, quote?: ChargeSnapshot, rereadUnit?: () => Promise<number | null>) {
+    async function run(request: SubmitRequest, n: number, onStarted?: (jobId: string) => void, quote?: ChargeSnapshot, rereadUnit?: () => Promise<number | null>, onRefused?: () => void) {
         if (active.current) return;
         const owner = getCacheUser();
         const signature = generationSignature(request, n);
@@ -126,6 +126,7 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
             if (current(id, owner)) {
                 const credits = err instanceof ApiError && ['insufficient_balance', 'insufficient_credits'].includes(err.code);
                 setLowBalance(credits);
+                if (err instanceof ApiError && err.status === 402) onRefused?.();
                 setError(credits ? t('chat.make.err.credits') : err instanceof ApiError && err.code === 'rate_limited' ? t('chat.make.err.rate') : generationMessage(err));
                 if (n > 1) setNote(t(unknownGenerationOutcome(err) ? 'opt.startedUnknown' : 'opt.started', { started: String(record.started), count: String(n), next: String(record.started + 1) }));
             }
