@@ -41,7 +41,7 @@ beforeEach(() => { jest.mocked(readFirstGoal).mockClear(); clearExampleCatalog()
 afterEach(async () => act(async () => root.unmount()));
 
 const note = () => root.container.queryAll(n => n.props.testID === 'hard-paywall-first-run-note').map(textOf);
-const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer(mockGoal === 'audio' ? 'song' : mockGoal === 'image' || mockGoal === 'video' ? mockGoal : 'studio', { hard: true, balance: 0, price: 1 })); };
+const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer(mockGoal === 'audio' ? 'song' : mockGoal === 'image' || mockGoal === 'video' ? mockGoal : 'studio', { balance: 0, price: 1 })); };
 
 test('kept words: the paywall says they are saved and quotes the catalog price', async () => {
     await render();

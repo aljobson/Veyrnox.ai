@@ -1,4 +1,4 @@
-import { requestOffer } from '../src/lib/paywallPrompt';
+import { requestOffer, setOfferAccess } from '../src/lib/paywallPrompt';
 import * as handoff from '../src/lib/offerDismissal';
 import { act } from 'react';
 import * as RN from 'react-native';
@@ -55,7 +55,8 @@ const mood = (value: string) => root.container.queryAll(n => n.props.testID === 
 async function click(node: TestInstance) { expect(node).toBeDefined(); await act(async () => node.props.onClick?.({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function press(label: string) { await click(button(label)); }
 async function mount(pressCreate = true) { await act(async () => root.render(<PaywallPrompt />));
-    if (pressCreate) await act(async () => requestOffer('image', { hard: false, balance: mockBalance, price: mockBalance + 1 }));
+    setOfferAccess(true); // Exercise the credit sheet for existing subscribers.
+    if (pressCreate) await act(async () => requestOffer('image', { balance: mockBalance, price: mockBalance + 1 }));
 }
 async function balance(value: number) { mockBalance = value; await act(async () => publishBalance(getCacheUser()!, value)); }
 const buy = () => nodes('button').find(n => n.props.accessibilityLabel?.startsWith('Buy ') || n.props.accessibilityLabel?.startsWith('Start '))!;

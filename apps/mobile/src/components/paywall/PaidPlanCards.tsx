@@ -66,11 +66,12 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
     const enlarged = useWindowDimensions().fontScale >= 1.6;
     const recommended = isRecommendedPlan(plan);
     const price = t(plan.interval === 'year' ? 'paywallOffer.perYear' : 'paywallOffer.perMonth', { price: plan.priceString });
+    const trial = plan.trialDays === 3 ? [t('credits.trial.line'), t('credits.trial.grant')].join('. ') : '';
     const grant = t('credits.plan.allowance', { count: formatNumber(plan.grant) });
     const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
     const yearly = plan.interval === 'year' ? [t('paywallOffer.billedYearly'), perMonth ? t('paywallOffer.aboutMonthly', { amount: perMonth }) : null] : [];
     const savingLine = saving ? t('paywallOffer.saving', { amount: saving }) : null;
-    const label = rawText([name, recommended && t('paywallOffer.recommended'), price, grant, ...yearly, savingLine].filter(Boolean).join(', '));
+    const label = rawText([name, recommended && t('paywallOffer.recommended'), price, trial, grant, ...yearly, savingLine].filter(Boolean).join(', '));
     return <Pressable testID={`plan-${plan.id}`} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled }}
         disabled={disabled} onPress={() => onChoose(plan.id)} style={[styles.card, selected && styles.cardOn]}>
         <View style={styles.top}>
@@ -80,6 +81,7 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
         </View>
         {recommended && enlarged ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.amber}>{t('paywallOffer.recommended')}</Text> : null}
         <Text maxFontSizeMultiplier={0} variant="title2"  style={styles.fg}>{price}</Text>
+        {trial ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.fg}>{trial}</Text> : null}
         <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{grant}</Text>
         {yearly.filter(Boolean).map(line => <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
         {savingLine ? <Text maxFontSizeMultiplier={0} style={styles.amber}>{savingLine}</Text> : null}

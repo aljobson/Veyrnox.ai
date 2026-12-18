@@ -8,6 +8,7 @@ import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 
 export function purchaseOutcomeText(outcome: PurchaseOutcome | null): string | null {
     if (!outcome) return null;
+    if (outcome.kind === 'subscribed' && outcome.trial) return [t('paywallOffer.active'), t('credits.trial.grant')].join(' ');
     if (outcome.kind === 'credited') return t('credits.added', { balance: outcome.balance });
     const keys = {
         subscribed: 'credits.subscriptions.started', restored: 'credits.restored', nothingToRestore: 'credits.nothingToRestore',

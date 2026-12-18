@@ -1,18 +1,23 @@
 export type PaywallReason = 'first' | 'low' | 'depleted' | 'plan';
 export type CreateKind = 'song' | 'video' | 'image' | 'edit' | 'studio';
-type Price = { balance: number; price: number; hard: boolean; plan: boolean; musicLocked?: boolean };
+type Price = { balance: number; price: number; plan: boolean; musicLocked?: boolean };
 
-export function createDecision({ balance, price, hard, plan, musicLocked }: Price) {
-    if (musicLocked) return hard ? 'plan' : 'planSheet';
+export function createDecision({ balance, price, plan, musicLocked }: Price) {
+    if (musicLocked) return 'plan';
     if (!Number.isSafeInteger(price) || price < 0) return 'wait';
-    if (!price) return 'send';
     if (!Number.isSafeInteger(balance)) return 'wait';
+    if (!price && !plan && balance <= 0) return 'plan';
     if (balance >= price) return 'send';
-    return hard && !plan && balance <= 0 ? 'plan' : 'credits';
+    return !plan && balance <= 0 ? 'plan' : 'credits';
 }
 
 let paid = false;
 export function setOfferAccess(value: boolean) { paid = value; }
+
+// A daily allowance can reduce the quoted cost, never grant account access.
+export function needsPlanForQuote(balance: number | null, price: number | null) {
+    return price === 0 && balance === 0 && !paid;
+}
 
 type Route = 'plan' | 'planSheet' | 'credits' | 'depleted';
 type Listener = (kind: CreateKind) => void;
@@ -22,13 +27,15 @@ export function listenForOffer(route: Route, listener: Listener) {
     return () => { routes[route].delete(listener); };
 }
 // A server shortfall is authoritative even if our last balance covered the quote.
-export function requestShortfall(kind: CreateKind, balance: number, hard: boolean) {
-    const route = balance > 0 ? 'credits' : hard && !paid ? 'plan' : 'depleted';
+export function requestShortfall(kind: CreateKind, balance: number) {
+    const route = balance > 0 ? 'credits' : !paid ? 'plan' : 'depleted';
     routes[route].forEach(listener => listener(kind));
 }
 export function requestOffer(kind: CreateKind, price: Omit<Price, 'plan'>) {
     const decision = createDecision({ ...price, plan: paid });
     if (decision === 'send' || decision === 'wait') return;
-    const route = decision === 'credits' && price.balance <= 0 ? 'depleted' : decision;
+    // A model-specific refusal still wins over a cached general entitlement.
+    const route = price.musicLocked && paid ? 'planSheet'
+        : decision === 'credits' && price.balance <= 0 ? 'depleted' : decision;
     routes[route].forEach(listener => listener(kind));
 }

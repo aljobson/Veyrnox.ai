@@ -1,6 +1,5 @@
 import { shortfall } from '../../../lib/lowBalance';
-import { hardPaywallEnabled } from '../../../lib/hardPaywall';
-import { requestOffer } from '../../../lib/paywallPrompt';
+import { needsPlanForQuote, requestOffer } from '../../../lib/paywallPrompt';
 import { keepSongIdea, readSongIdea } from '../../../lib/music/songIdea';
 import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
@@ -239,7 +238,7 @@ export default function MusicCreate() {
         try {
             if (simple && !await keepSongIdea(owner, input.prompt, model.id)) { setDirectionError(t('tryCreate.saveFailed')); return; }
             if (flow.isDisposed() || owner !== getCacheUser() || flow.snapshot().input !== input) return;
-            requestOffer('song', { hard: hardPaywallEnabled(),
+            requestOffer('song', {
                 musicLocked: locked, price: pending?.quote.total_credits ?? model.total_credits, balance: pending?.quote.balance ?? e.balance });
         } finally { lock.current = false; }
     }
@@ -276,7 +275,7 @@ export default function MusicCreate() {
             disabled: !canReview || !error, onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
         {pending && !showReview && !locked ? <CreateAction refund={false} action={{ label: ambiguous ? t('music.create.check') : pending.quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: pending.quote.total_credits }),
             disabled: state.busy || blockers.some(reason => reason !== 'not_affordable'), onPress: () => {
-                if (short && !ambiguous) { void openOffer(); return; }
+                if ((short || needsPlanForQuote(pending.quote.balance, pending.quote.total_credits)) && !ambiguous) { void openOffer(); return; }
                 if (lock.current || (!ambiguous && seenQuote.current !== pending.quote.quote_id)) return;
                 lock.current = true;
                 void flow.confirm().finally(() => { lock.current = false; });

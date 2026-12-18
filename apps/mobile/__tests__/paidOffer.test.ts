@@ -1,4 +1,5 @@
-import { chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
+import { acceptOffer, confirmAccepted, matchesAccepted } from '../src/billing/acceptedOffer';
+import { verifiedProduct, subscriptionDays, chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
 
 const product = (identifier: string, extra: Record<string, unknown> = {}) => ({ identifier, title: identifier, price: 9.99, priceString: '£9.99', currencyCode: 'GBP', ...extra });
 const pkg = (id: string, productId: string, extra: Record<string, unknown> = {}) => ({ identifier: id, product: product(productId, extra) });
@@ -221,5 +222,36 @@ describe('Pass 3: Android store option and stay terms', () => {
     });
     test('a stay discount on a product with an introductory trial is refused', () => {
         expect(stayTermsOk(stay({}, { introPrice: { price: 0, periodUnit: 'MONTH', periodNumberOfUnits: 1 } }), 'stay15', 'ios')).toBe(false);
+    });
+});
+
+
+describe('three-day store terms', () => {
+    const id = 'ai.veyrnox.generation.starter.monthly';
+    const introPrice = { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 };
+    const original = product(id, { introPrice });
+    const eligible = { identifier: 'starter', product: verifiedProduct(original, 2) };
+    test.each([0, 3])('verified Apple trial survives catalog %i and rechecks the grant', async trial_days => {
+        const plans = resolvePaidPlans([eligible], [row('starter-monthly', 200, { trialDays: trial_days })]).plans;
+        expect(plans[0]?.trialDays).toBe(3);
+        const accepted = acceptOffer(eligible, 'generation', 200)!;
+        const api = (credits: number) => ({ request: jest.fn().mockResolvedValue({ trial_days, plans: [{ id: 'starter-monthly', credits, billing_interval: 'month' }] }) });
+        expect(await confirmAccepted(eligible, accepted, api(200))).toBe(true);
+        expect(await confirmAccepted(eligible, accepted, api(300))).toBe(false);
+        expect(matchesAccepted({ ...eligible, product: verifiedProduct(original, 1) }, accepted)).toBe(false);
+    });
+    test('unknown eligibility cannot promise a trial, ineligible Apple accounts see paid terms', () => {
+        expect(subscriptionDays(original, 'ios')).toBeNull();
+        expect(subscriptionDays(verifiedProduct(original, 1), 'ios')).toBe(0);
+        expect(subscriptionDays(verifiedProduct(product(id, { introPrice: { ...introPrice, cycles: 2 } }), 2), 'ios')).toBeNull();
+        expect(paidPublishPackages([{ identifier: 'p', product: verifiedProduct(product('ai.veyrnox.publish.weekly', { introPrice }), 2) }])).toHaveLength(1);
+    });
+    test('Play requires one three-day free phase followed by the exact recurring price', () => {
+        const free = phase(0, { billingPeriod: { iso8601: 'P3D' }, recurrenceMode: 2, billingCycleCount: 1, offerPaymentMode: 'FREE_TRIAL' });
+        const play = (amount: number) => product(id + ':monthly', { subscriptionPeriod: 'P1M', defaultOption: option({
+            isBasePlan: false, freePhase: free, pricingPhases: [free, phase(amount)],
+        }) });
+        expect(subscriptionDays(play(9990000), 'android')).toBe(3);
+        expect(subscriptionDays(play(1000000), 'android')).toBeNull();
     });
 });
