@@ -142,30 +142,34 @@ const migration0704Sql = await readFile(new URL('../packages/db/schema/supabase/
 const rollback0704Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0704.sql', import.meta.url), 'utf8');
 const migration0705Sql = await readFile(new URL('../packages/db/schema/supabase/0705_your_wins_detail_models.sql', import.meta.url), 'utf8');
 const rollback0705Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0705.sql', import.meta.url), 'utf8');
+const migration0706Sql = await readFile(new URL('../packages/db/schema/supabase/0706_your_wins_trim_provenance.sql', import.meta.url), 'utf8');
+const rollback0706Sql = await readFile(new URL('../packages/db/schema/rollbacks/rollback-0706.sql', import.meta.url), 'utf8');
 
-// 1. Verify 0705 is active after replay, idempotent reapply works, and out-of-order rollback-0704 is refused.
+// 1. Verify 0706 is active after replay, idempotent reapply works, and out-of-order rollback-0705/0704 are refused.
 const summaryDefBefore = await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins(text)')) AS r");
 assert.equal(
     await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
-    'veyrnox:migration:0705_your_wins_detail_models',
-    '0705 marker must be installed after replay'
+    'veyrnox:migration:0706_your_wins_trim_provenance',
+    '0706 marker must be installed after replay'
 );
 assert.equal(
     await scalar("SELECT obj_description(to_regprocedure('public.read_your_wins_detail(text)'), 'pg_proc') AS r"),
     'veyrnox:migration:0704_your_wins_detail',
     'public wrapper must remain 0704'
 );
-await c.query(migration0705Sql);
-await c.query(migration0705Sql);
+await c.query(migration0706Sql);
+await c.query(migration0706Sql);
 
-let wrongOrderBlocked = false;
-try {
-    await c.query(rollback0704Sql);
-} catch (e) {
-    wrongOrderBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
-    await c.query('ROLLBACK').catch(() => {});
+for (const [rbSql, label] of [[rollback0705Sql, 'rollback-0705'], [rollback0704Sql, 'rollback-0704']]) {
+    let wrongOrderBlocked = false;
+    try {
+        await c.query(rbSql);
+    } catch (e) {
+        wrongOrderBlocked = /ROLLBACK_OWNERSHIP_MISMATCH/.test(e.message);
+        await c.query('ROLLBACK').catch(() => {});
+    }
+    assert.equal(wrongOrderBlocked, true, `${label} must refuse out-of-order removal while 0706 is active`);
 }
-assert.equal(wrongOrderBlocked, true, 'rollback-0704 must refuse out-of-order removal while 0705 is active');
 
 try {
     await q('BEGIN');
@@ -409,9 +413,9 @@ try {
     assert.equal(det1.daily[29].date, todayStr);
     assert.equal(det1.all.editing.projects_edited, null);
     assert.equal(det1.all.editing.pauses_trimmed_ms, null);
-    // (R6) Both week.editing.coverage and all.editing.coverage present with exports_since: null.
-    assert.deepEqual(det1.week.editing.coverage, { exports_since: null }, 'week.editing.coverage required');
-    assert.deepEqual(det1.all.editing.coverage, { exports_since: null }, 'all.editing.coverage required');
+    // (R6 + B2b) Both week.editing.coverage and all.editing.coverage present with exports_since: null and pauses_since: null (disabled by default).
+    assert.deepEqual(det1.week.editing.coverage, { exports_since: null, pauses_since: null }, 'week.editing.coverage required');
+    assert.deepEqual(det1.all.editing.coverage, { exports_since: null, pauses_since: null }, 'all.editing.coverage required');
     assert.equal('projects_by_tool' in det1.all.editing, false);
 
     const dToday = det1.daily[29];
@@ -689,6 +693,8 @@ const assertSqlBlocked = async (sql, pattern, label) => {
     assert.equal(matched, true, `${label} (got: ${errMsg || 'no error'})`);
 };
 
+// Downgrade 0706 -> 0705 cleanly before running the 0705/0704 drift, rollback, and collision suite.
+await c.query(rollback0706Sql);
 const clean0705Priv = await snapshotFn('private.read_your_wins_detail(text)');
 const clean0704Pub = await snapshotFn('public.read_your_wins_detail(text)');
 
@@ -864,6 +870,12 @@ await c.query(`REVOKE EXECUTE ON FUNCTION private.read_your_wins_detail(TEXT) FR
 await c.query(migration0705Sql);
 await c.query(migration0705Sql);
 assert.deepEqual(await snapshotFn('private.read_your_wins_detail(text)'), clean0705Priv, 'reapply restored exact 0705 definition, owner, acl, and marker');
+await c.query(migration0706Sql);
+assert.equal(
+    await scalar("SELECT obj_description(to_regprocedure('private.read_your_wins_detail(text)'), 'pg_proc') AS r"),
+    'veyrnox:migration:0706_your_wins_trim_provenance',
+    'reapply restored 0706 active at end of detail suite'
+);
 assert.equal(
     await scalar("SELECT pg_get_functiondef(to_regprocedure('public.read_your_wins(text)')) AS r"),
     summaryDefBefore,

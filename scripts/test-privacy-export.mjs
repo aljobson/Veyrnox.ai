@@ -330,6 +330,9 @@ try {
         'speech_gate_daily',
         // Content-free first-edit entitlement tombstone; no media, prompt or transcript.
         'smart_cut_first_edits',
+        // Wins B2b (0706): private server-verified speech-pause trim provenance and reconciliation receipts;
+        // no media, prompt or transcript; erased via hold-aware triggers on account, project and source deletion.
+        'smart_cut_applications', 'smart_cut_reconciliations',
         // Content-free manual-editor debit/coverage tombstone; imported source identities are retained only as SHA-256 hashes.
         'editor_manual_commit_receipts', 'editor_manual_commit_operations',
         // Public handles (0707): private server-internal handle registry, legacy bindings, conflict audit,
