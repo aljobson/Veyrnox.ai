@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readPublicCatalog, CATALOG_TTL_SECONDS, _resetPublicCatalogRefresh } from '../lib/publicCatalog.js';
+import { register } from 'node:module';
+import { readPublicCatalog, readPublicCatalogWithStatus, CATALOG_TTL_SECONDS, _resetPublicCatalogRefresh } from '../lib/publicCatalog.js';
+
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s === 'next/server' ? 'next/server.js' : s, c); }`));
+const { GET: getCatalog } = await import('../app/api/catalog/route.js');
 
 const row = { id: 'demucs-stems', name: 'Demucs', modality: 'audio-to-audio', credits_5s: 6, provider_endpoint: 'fal-ai/demucs', gated_flag: false };
 const cfg = { supabaseUrl: 'https://test.invalid', serviceRoleKey: 'test-only' };
@@ -90,4 +94,72 @@ test('a failed background refresh keeps the saved list and is not an unhandled r
     const models = await readPublicCatalog({ cfg, selectRows: async () => { throw new Error('supabase down'); }, waitUntil: (w) => background.push(w) });
     assert.equal(models.length, 1);
     await Promise.all(background);
+}));
+
+test('readPublicCatalogWithStatus marks fresh copies stale: false and past-expiry or outage copies stale: true', withCache(async (store) => {
+    _resetPublicCatalogRefresh();
+    const freshLive = await readPublicCatalogWithStatus({ cfg, selectRows: async () => [row] });
+    assert.equal(freshLive.stale, false);
+    assert.equal(freshLive.models.length, 1);
+
+    const freshCached = await readPublicCatalogWithStatus({ cfg, selectRows: async () => { throw new Error('must not query'); } });
+    assert.equal(freshCached.stale, false);
+
+    const [key, saved] = [...store.entries()][0];
+    store.set(key, new Response(await saved.clone().text(), {
+        headers: { 'Content-Type': 'application/json', 'X-Fetched-At': String(Date.now() - (CATALOG_TTL_SECONDS + 60) * 1000) },
+    }));
+
+    const outageFallback = await readPublicCatalogWithStatus({ cfg, selectRows: async () => { throw new Error('supabase down'); } });
+    assert.equal(outageFallback.stale, true);
+    assert.equal(outageFallback.models.length, 1);
+
+    const background = [];
+    const swrStale = await readPublicCatalogWithStatus({
+        cfg,
+        selectRows: async () => [row],
+        waitUntil: (work) => background.push(work),
+    });
+    assert.equal(swrStale.stale, true);
+    await Promise.all(background);
+
+    const refreshed = await readPublicCatalogWithStatus({ cfg, selectRows: async () => { throw new Error('must not query'); } });
+    assert.equal(refreshed.stale, false);
+}));
+
+test('GET /api/catalog omits stale when fresh and emits stale: true with no-store when past expiry', withCache(async (store) => {
+    _resetPublicCatalogRefresh();
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const realFetch = globalThis.fetch;
+    process.env.SUPABASE_URL = 'https://test.invalid';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-only';
+    try {
+        globalThis.fetch = async () => new Response(JSON.stringify([row]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+        });
+        const freshRes = await getCatalog(new Request('https://x.test/api/catalog'));
+        assert.equal(freshRes.status, 200);
+        const freshBody = await freshRes.json();
+        assert.equal('stale' in freshBody, false);
+        assert.equal(freshBody.models.length, 1);
+
+        const [key, saved] = [...store.entries()][0];
+        store.set(key, new Response(await saved.clone().text(), {
+            headers: { 'Content-Type': 'application/json', 'X-Fetched-At': String(Date.now() - (CATALOG_TTL_SECONDS + 60) * 1000) },
+        }));
+
+        globalThis.fetch = async () => new Response('down', { status: 500 });
+        const staleRes = await getCatalog(new Request('https://x.test/api/catalog'));
+        assert.equal(staleRes.status, 200);
+        assert.equal(staleRes.headers.get('cache-control'), 'no-store');
+        const staleBody = await staleRes.json();
+        assert.equal(staleBody.stale, true);
+        assert.equal(staleBody.models.length, 1);
+    } finally {
+        globalThis.fetch = realFetch;
+        if (prevUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = prevUrl;
+        if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+    }
 }));
