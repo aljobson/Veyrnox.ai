@@ -1,4 +1,4 @@
--- PR B2a (WINS-B2A PASS 1):
+-- PR B2a (WINS-B2A PASS 2):
 -- Extend private.read_your_wins_detail(text) with week.by_model and all.by_model
 -- (per-model creation counts and signed credits_net).
 -- Leaves public.read_your_wins, public.read_your_wins_detail wrapper, daily, editing,
@@ -8,24 +8,79 @@ BEGIN;
 
 SET LOCAL lock_timeout = '5s';
 
--- Predecessor & self-replay provenance guard: require exact 0704 predecessor
--- (or 0705 self-replay) on private.read_your_wins_detail(text), and exact 0704
--- public wrapper. Reject missing predecessor or drifted objects.
+-- Hard predecessor & self-replay guard: verify existence, provenance marker,
+-- exact body SHA-256, execution attributes, owner, and effective grants on both
+-- private.read_your_wins_detail(text) (matching 0704 or self 0705) and the
+-- unchanged public.read_your_wins_detail(text) wrapper (matching 0704).
 DO $$
 DECLARE
  v_pred CONSTANT TEXT := 'veyrnox:migration:0704_your_wins_detail';
  v_self CONSTANT TEXT := 'veyrnox:migration:0705_your_wins_detail_models';
+ v_priv_0704_sha256 CONSTANT TEXT := '94259c907a0613b53a6f2246d2da949b04c3c1f4927f87a84e2bc95b3f7205b4';
+ v_priv_0705_sha256 CONSTANT TEXT := '78a7652c5fe22d8feb1d05f8e95be4b3abebce839677de93d4d597ed167dd66b';
+ v_pub_0704_sha256  CONSTANT TEXT := 'f154068ff333df25bdd56beb7e733f0b4e72a207c3b7220fc6f61c2004df88bd';
+ v_expected_owner OID := (SELECT oid FROM pg_roles WHERE rolname = current_user);
+ v_service_role OID := to_regrole('service_role');
  v_priv OID := to_regprocedure('private.read_your_wins_detail(text)');
  v_pub OID := to_regprocedure('public.read_your_wins_detail(text)');
  v_priv_desc TEXT;
  v_pub_desc TEXT;
+ v_expected_priv_sha256 TEXT;
+ v_priv_rec RECORD;
+ v_pub_rec RECORD;
 BEGIN
+ IF v_service_role IS NULL THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: service_role does not exist';
+ END IF;
+
  IF v_priv IS NULL THEN
   RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) is missing (expected 0704)';
  END IF;
  v_priv_desc := obj_description(v_priv, 'pg_proc');
- IF v_priv_desc IS DISTINCT FROM v_pred AND v_priv_desc IS DISTINCT FROM v_self THEN
-  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) has unexpected owner %', coalesce(v_priv_desc, '<none>');
+ IF v_priv_desc = v_pred THEN
+  v_expected_priv_sha256 := v_priv_0704_sha256;
+ ELSIF v_priv_desc = v_self THEN
+  v_expected_priv_sha256 := v_priv_0705_sha256;
+ ELSE
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) has unexpected marker %', coalesce(v_priv_desc, '<none>');
+ END IF;
+
+ SELECT l.lanname, p.prokind, p.prorettype, p.proretset, p.provolatile, p.prosecdef, p.proisstrict,
+        p.proconfig, p.proowner, p.proacl,
+        encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') AS prosrc_sha256
+   INTO v_priv_rec
+   FROM pg_proc p
+   JOIN pg_language l ON l.oid = p.prolang
+  WHERE p.oid = v_priv;
+
+ IF v_priv_rec.prosrc_sha256 IS DISTINCT FROM v_expected_priv_sha256 THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) body drifted (got %, expected %)', v_priv_rec.prosrc_sha256, v_expected_priv_sha256;
+ END IF;
+ IF v_priv_rec.lanname IS DISTINCT FROM 'plpgsql'
+  OR v_priv_rec.prokind IS DISTINCT FROM 'f'
+  OR v_priv_rec.prorettype IS DISTINCT FROM 'jsonb'::regtype
+  OR v_priv_rec.proretset IS DISTINCT FROM false
+  OR v_priv_rec.provolatile IS DISTINCT FROM 's'
+  OR v_priv_rec.prosecdef IS DISTINCT FROM true
+  OR v_priv_rec.proisstrict IS DISTINCT FROM false
+  OR v_priv_rec.proconfig IS DISTINCT FROM ARRAY['search_path=""'] THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) execution attributes drifted';
+ END IF;
+ IF v_priv_rec.proowner IS DISTINCT FROM v_expected_owner THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) owner drifted (got %, expected %)', v_priv_rec.proowner::regrole, current_user;
+ END IF;
+ IF v_priv_rec.proacl IS NULL
+  OR NOT EXISTS (
+   SELECT 1 FROM aclexplode(v_priv_rec.proacl)
+    WHERE grantee = v_service_role AND privilege_type = 'EXECUTE' AND NOT is_grantable
+  )
+  OR EXISTS (
+   SELECT 1 FROM aclexplode(v_priv_rec.proacl)
+    WHERE grantee NOT IN (v_priv_rec.proowner, v_service_role)
+       OR privilege_type <> 'EXECUTE'
+       OR is_grantable
+  ) THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: private.read_your_wins_detail(text) grants drifted (%)', coalesce(v_priv_rec.proacl::text, '<default>');
  END IF;
 
  IF v_pub IS NULL THEN
@@ -33,7 +88,45 @@ BEGIN
  END IF;
  v_pub_desc := obj_description(v_pub, 'pg_proc');
  IF v_pub_desc IS DISTINCT FROM v_pred THEN
-  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: public.read_your_wins_detail(text) has unexpected owner %', coalesce(v_pub_desc, '<none>');
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: public.read_your_wins_detail(text) has unexpected marker %', coalesce(v_pub_desc, '<none>');
+ END IF;
+
+ SELECT l.lanname, p.prokind, p.prorettype, p.proretset, p.provolatile, p.prosecdef, p.proisstrict,
+        p.proconfig, p.proowner, p.proacl,
+        encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') AS prosrc_sha256
+   INTO v_pub_rec
+   FROM pg_proc p
+   JOIN pg_language l ON l.oid = p.prolang
+  WHERE p.oid = v_pub;
+
+ IF v_pub_rec.prosrc_sha256 IS DISTINCT FROM v_pub_0704_sha256 THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: public.read_your_wins_detail(text) body drifted (got %, expected %)', v_pub_rec.prosrc_sha256, v_pub_0704_sha256;
+ END IF;
+ IF v_pub_rec.lanname IS DISTINCT FROM 'sql'
+  OR v_pub_rec.prokind IS DISTINCT FROM 'f'
+  OR v_pub_rec.prorettype IS DISTINCT FROM 'jsonb'::regtype
+  OR v_pub_rec.proretset IS DISTINCT FROM false
+  OR v_pub_rec.provolatile IS DISTINCT FROM 's'
+  OR v_pub_rec.prosecdef IS DISTINCT FROM false
+  OR v_pub_rec.proisstrict IS DISTINCT FROM false
+  OR v_pub_rec.proconfig IS DISTINCT FROM ARRAY['search_path=""'] THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: public.read_your_wins_detail(text) execution attributes drifted';
+ END IF;
+ IF v_pub_rec.proowner IS DISTINCT FROM v_expected_owner THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: public.read_your_wins_detail(text) owner drifted (got %, expected %)', v_pub_rec.proowner::regrole, current_user;
+ END IF;
+ IF v_pub_rec.proacl IS NULL
+  OR NOT EXISTS (
+   SELECT 1 FROM aclexplode(v_pub_rec.proacl)
+    WHERE grantee = v_service_role AND privilege_type = 'EXECUTE' AND NOT is_grantable
+  )
+  OR EXISTS (
+   SELECT 1 FROM aclexplode(v_pub_rec.proacl)
+    WHERE grantee NOT IN (v_pub_rec.proowner, v_service_role)
+       OR privilege_type <> 'EXECUTE'
+       OR is_grantable
+  ) THEN
+  RAISE EXCEPTION 'MIGRATION_PREDECESSOR_MISMATCH: public.read_your_wins_detail(text) grants drifted (%)', coalesce(v_pub_rec.proacl::text, '<default>');
  END IF;
 END $$;
 
