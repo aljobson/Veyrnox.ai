@@ -74,7 +74,7 @@ export function ToolsDirectory({ source }) {
 
       {allToolsSections.length > 0 && (
         <section aria-labelledby="all-tools-directory-heading" className="vx-tool-surface mt-12 rounded-2xl border border-vx-border pt-6">
-          <h2 id="all-tools-directory-heading" className="px-4 text-2xl font-bold">All tools</h2>
+          <h2 id="all-tools-directory-heading" className="px-4 text-2xl font-bold">{t('tools.allTools')}</h2>
           <AllToolsView sections={allToolsSections} headingLevel={3} />
         </section>
       )}
