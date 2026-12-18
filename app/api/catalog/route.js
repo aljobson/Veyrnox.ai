@@ -22,7 +22,7 @@ import { loadTemplateClip } from '../../../lib/templateClipGate.js';
 import { loadSwapScene } from '../../../lib/swapSceneGate.js';
 import { NextResponse } from 'next/server';
 import { envConfig } from '../../../packages/db/supabase-client.js';
-import { readPublicCatalog, CATALOG_TTL_SECONDS } from '../../../lib/publicCatalog.js';
+import { readPublicCatalogWithStatus, CATALOG_TTL_SECONDS } from '../../../lib/publicCatalog.js';
 import { withPublicModelIds } from '../../../lib/publicModelIds.js';
 
 export async function GET(req) {
@@ -79,16 +79,27 @@ export async function GET(req) {
     }
 
     let models;
+    let stale = false;
     try {
         // Ids leave here supplier-neutral (lib/publicModelIds.js); the gateway accepts both forms.
-        models = withPublicModelIds(await readPublicCatalog({ cfg })).map(catalogOutput);
+        const catalog = await readPublicCatalogWithStatus({ cfg });
+        models = withPublicModelIds(catalog.models).map(catalogOutput);
+        stale = catalog.stale === true;
     } catch (err) {
         console.error('[api/catalog] select failed:', err);
         return NextResponse.json({ error: 'internal' }, { status: 502 });
     }
 
     return NextResponse.json(
-        { models },
-        { headers: { 'Cache-Control': anyVeoI2vEnabled() ? `public, max-age=${VEO_I2V_CATALOG_TTL_SECONDS}, s-maxage=${VEO_I2V_CATALOG_TTL_SECONDS}` : `public, max-age=60, s-maxage=${CATALOG_TTL_SECONDS}, stale-while-revalidate=60` } },
+        stale ? { models, stale: true } : { models },
+        {
+            headers: {
+                'Cache-Control': stale
+                    ? 'no-store'
+                    : anyVeoI2vEnabled()
+                        ? `public, max-age=${VEO_I2V_CATALOG_TTL_SECONDS}, s-maxage=${VEO_I2V_CATALOG_TTL_SECONDS}`
+                        : `public, max-age=60, s-maxage=${CATALOG_TTL_SECONDS}, stale-while-revalidate=60`,
+            },
+        },
     );
 }
