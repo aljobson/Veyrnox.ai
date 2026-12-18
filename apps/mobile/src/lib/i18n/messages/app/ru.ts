@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "До {n} изображений по {c} кредитов",
-    "paywallOffer.video": "Или {n} видео по {c} кредитов",
-    "paywallOffer.song": "Или {n} песен (до 60 секунд) по {c} кредитов",
+    "paywallOffer.image": "До {n} изображений в месяц по {c} кредитов",
+    "paywallOffer.video": "Или {n} видео в месяц по {c} кредитов",
+    "paywallOffer.song": "Или {n} песен (до 60 секунд) в месяц по {c} кредитов",
     "paywallOffer.saving": "Экономия {amount} в год",
     "paywallOffer.more": "Показать всё",
     "paywallOffer.less": "Свернуть",
@@ -9639,7 +9639,7 @@ export default {
     "paywallOffer.selected": "Выбрано",
     "paywallOffer.perMonth": "{price} / месяц",
     "paywallOffer.perYear": "{price} / год",
-    "paywallOffer.billedYearly": "Оплата раз в год",
+    "paywallOffer.billedYearly": "Оплата раз в год. Кредиты начисляются каждый месяц.",
     "paywallOffer.aboutMonthly": "Около {amount} в месяц",
     "paywallOffer.summaryMonthly": "Неиспользованные кредиты сгорают в конце каждого месяца начисления.",
     "paywallOffer.summaryYearly": "Оплата раз в год. Кредиты начисляются ежемесячно и сгорают через месяц после каждого начисления.",

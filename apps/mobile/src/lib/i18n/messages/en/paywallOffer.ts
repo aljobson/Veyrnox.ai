@@ -1,8 +1,8 @@
 // Generation paywall: plan cards, the six-tool guide, the renewal summary and purchase states.
 export default {
-    "paywallOffer.image": "Up to {n} images at {c} credits each",
-    "paywallOffer.video": "Or {n} videos at {c} credits each",
-    "paywallOffer.song": "Or {n} songs (60 seconds max) at {c} credits each",
+    "paywallOffer.image": "Up to {n} images each month at {c} credits each",
+    "paywallOffer.video": "Or {n} videos each month at {c} credits each",
+    "paywallOffer.song": "Or {n} songs each month (60 seconds max) at {c} credits each",
     "paywallOffer.saving": "Save {amount} a year",
     "paywallOffer.more": "See everything",
     "paywallOffer.less": "See less",
@@ -44,7 +44,7 @@ export default {
     'paywallOffer.selected': 'Selected',
     'paywallOffer.perMonth': '{price} / month',
     'paywallOffer.perYear': '{price} / year',
-    'paywallOffer.billedYearly': 'Billed once a year',
+    'paywallOffer.billedYearly': 'Billed once a year. Credits arrive monthly.',
     'paywallOffer.aboutMonthly': 'About {amount} per month',
     'paywallOffer.summaryMonthly': 'Unused credits expire at the end of each grant month.',
     'paywallOffer.summaryYearly': 'Billed once a year. Credits arrive monthly and expire one month after each grant.',

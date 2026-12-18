@@ -1,5 +1,10 @@
 import { requestOffer } from '../src/lib/paywallPrompt';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
+jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
+    { modality: 'text-to-image', credits: 2 },
+    { modality: 'text-to-video', credits: 20 },
+    { modality: 'text-to-audio', credits: 5, capabilities: { inputs: { lyrics: {} } } },
+] }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -100,6 +105,24 @@ test('selecting a card never charges; only the CTA starts the chosen package', a
     await press(cta());
     expect(mockStart).toHaveBeenCalledTimes(1);
     expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: MONTHLY[2], accepted: expect.objectContaining({ kind: 'generation', productId: MONTHLY[2].product.identifier, grant: 500 }) });
+});
+
+test('both periods show monthly output and the yearly card announces its saving', async () => {
+    await render();
+    const checkCounts = () => {
+        expect(all()).toContain('Up to 100 images each month at 2 credits each');
+        expect(all()).toContain('Or 10 videos each month at 20 credits each');
+        expect(all()).toContain('Or 40 songs each month (60 seconds max) at 5 credits each');
+    };
+    checkCounts();
+    expect(all()).not.toContain('Save £20.00 a year');
+    await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
+    checkCounts();
+    const annual = radio('starter-annual');
+    for (const line of ['Credits arrive monthly', 'Save £20.00 a year', 'About £8.33 per month']) {
+        expect(textOf(annual)).toContain(line);
+        expect(annual.props.accessibilityLabel).toContain(line);
+    }
 });
 
 test('switching to yearly keeps the tier and shows yearly terms with the store monthly equivalent', async () => {

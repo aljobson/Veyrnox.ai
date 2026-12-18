@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "画像は1枚{c}クレジットで最大{n}枚",
-    "paywallOffer.video": "または動画は1本{c}クレジットで{n}本",
-    "paywallOffer.song": "または楽曲（最大60秒）は1曲{c}クレジットで{n}曲",
+    "paywallOffer.image": "画像は1枚{c}クレジットで月に最大{n}枚",
+    "paywallOffer.video": "または動画は1本{c}クレジットで月に{n}本",
+    "paywallOffer.song": "または楽曲（最大60秒）は1曲{c}クレジットで月に{n}曲",
     "paywallOffer.saving": "年間{amount}お得",
     "paywallOffer.more": "すべて表示",
     "paywallOffer.less": "表示を減らす",
@@ -9282,7 +9282,7 @@ export default {
     "paywallOffer.selected": "選択中",
     "paywallOffer.perMonth": "{price} / 月",
     "paywallOffer.perYear": "{price} / 年",
-    "paywallOffer.billedYearly": "年1回の請求",
+    "paywallOffer.billedYearly": "年に一度の請求です。クレジットは毎月付与されます。",
     "paywallOffer.aboutMonthly": "月あたり約{amount}",
     "paywallOffer.summaryMonthly": "未使用のクレジットは各付与月の終わりに失効します。",
     "paywallOffer.summaryYearly": "年1回の請求です。クレジットは毎月付与され、各付与から1か月後に失効します。",

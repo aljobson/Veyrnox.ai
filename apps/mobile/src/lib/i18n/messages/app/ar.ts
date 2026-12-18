@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "حتى {n} صورة بسعر {c} رصيد لكل صورة",
-    "paywallOffer.video": "أو {n} فيديو بسعر {c} رصيد لكل فيديو",
-    "paywallOffer.song": "أو {n} أغنية (حتى 60 ثانية) بسعر {c} رصيد لكل أغنية",
+    "paywallOffer.image": "حتى {n} صورة شهريًا بسعر {c} رصيد لكل صورة",
+    "paywallOffer.video": "أو {n} فيديو شهريًا بسعر {c} رصيد لكل فيديو",
+    "paywallOffer.song": "أو {n} أغنية (حتى 60 ثانية) شهريًا بسعر {c} رصيد لكل أغنية",
     "paywallOffer.saving": "وفّر {amount} سنويًا",
     "paywallOffer.more": "عرض الكل",
     "paywallOffer.less": "عرض أقل",
@@ -9877,7 +9877,7 @@ export default {
     "paywallOffer.selected": "محدد",
     "paywallOffer.perMonth": "{price} / شهر",
     "paywallOffer.perYear": "{price} / سنة",
-    "paywallOffer.billedYearly": "يُحاسب مرة واحدة في السنة",
+    "paywallOffer.billedYearly": "تُدفع مرة في السنة. تصل الأرصدة شهريًا.",
     "paywallOffer.aboutMonthly": "حوالي {amount} شهريًا",
     "paywallOffer.summaryMonthly": "تنتهي صلاحية الأرصدة غير المستخدمة في نهاية كل شهر منح.",
     "paywallOffer.summaryYearly": "يُحاسب مرة واحدة في السنة. تصل الأرصدة شهريًا وتنتهي بعد شهر من كل منح.",

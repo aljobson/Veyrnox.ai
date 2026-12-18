@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "Até {n} imagens por {c} créditos cada",
-    "paywallOffer.video": "Ou {n} vídeos por {c} créditos cada",
-    "paywallOffer.song": "Ou {n} músicas (máx. 60 segundos) por {c} créditos cada",
+    "paywallOffer.image": "Até {n} imagens por mês a {c} créditos cada",
+    "paywallOffer.video": "Ou {n} vídeos por mês a {c} créditos cada",
+    "paywallOffer.song": "Ou {n} músicas (máx. 60 segundos) por mês a {c} créditos cada",
     "paywallOffer.saving": "Poupe {amount} por ano",
     "paywallOffer.more": "Ver tudo",
     "paywallOffer.less": "Ver menos",
@@ -9521,7 +9521,7 @@ export default {
     "paywallOffer.selected": "Selecionado",
     "paywallOffer.perMonth": "{price} / mês",
     "paywallOffer.perYear": "{price} / ano",
-    "paywallOffer.billedYearly": "Cobrado uma vez por ano",
+    "paywallOffer.billedYearly": "Cobrado uma vez por ano. Os créditos chegam todo mês.",
     "paywallOffer.aboutMonthly": "Cerca de {amount} por mês",
     "paywallOffer.summaryMonthly": "Créditos não usados expiram no fim de cada mês de concessão.",
     "paywallOffer.summaryYearly": "Cobrado uma vez por ano. Os créditos chegam todo mês e expiram um mês após cada concessão.",

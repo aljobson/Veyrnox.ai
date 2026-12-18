@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "이미지당 {c}크레딧으로 최대 {n}장",
-    "paywallOffer.video": "또는 영상당 {c}크레딧으로 {n}개",
-    "paywallOffer.song": "또는 곡당 {c}크레딧으로 {n}곡(최대 60초)",
+    "paywallOffer.image": "이미지당 {c}크레딧으로 매달 최대 {n}장",
+    "paywallOffer.video": "또는 영상당 {c}크레딧으로 매달 {n}개",
+    "paywallOffer.song": "또는 곡당 {c}크레딧으로 매달 {n}곡(최대 60초)",
     "paywallOffer.saving": "연간 {amount} 절약",
     "paywallOffer.more": "모두 보기",
     "paywallOffer.less": "간략히 보기",
@@ -9282,7 +9282,7 @@ export default {
     "paywallOffer.selected": "선택됨",
     "paywallOffer.perMonth": "{price} / 월",
     "paywallOffer.perYear": "{price} / 년",
-    "paywallOffer.billedYearly": "연 1회 청구",
+    "paywallOffer.billedYearly": "연 1회 청구됩니다. 크레딧은 매달 지급됩니다.",
     "paywallOffer.aboutMonthly": "월 약 {amount}",
     "paywallOffer.summaryMonthly": "사용하지 않은 크레딧은 각 지급 월이 끝나면 만료됩니다.",
     "paywallOffer.summaryYearly": "연 1회 청구됩니다. 크레딧은 매달 지급되며 각 지급 후 한 달 뒤에 만료됩니다.",

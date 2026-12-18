@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "每张 {c} 积分，最多 {n} 张图片",
-    "paywallOffer.video": "或每个 {c} 积分，共 {n} 个视频",
-    "paywallOffer.song": "或每首 {c} 积分，共 {n} 首歌曲（最长 60 秒）",
+    "paywallOffer.image": "每张 {c} 积分，每月最多 {n} 张图片",
+    "paywallOffer.video": "或每个 {c} 积分，每月共 {n} 个视频",
+    "paywallOffer.song": "或每首 {c} 积分，每月共 {n} 首歌曲（最长 60 秒）",
     "paywallOffer.saving": "每年节省 {amount}",
     "paywallOffer.more": "查看全部",
     "paywallOffer.less": "收起",
@@ -9282,7 +9282,7 @@ export default {
     "paywallOffer.selected": "已选择",
     "paywallOffer.perMonth": "{price} / 月",
     "paywallOffer.perYear": "{price} / 年",
-    "paywallOffer.billedYearly": "每年扣费一次",
+    "paywallOffer.billedYearly": "每年扣费一次，积分每月发放。",
     "paywallOffer.aboutMonthly": "约每月 {amount}",
     "paywallOffer.summaryMonthly": "未使用的积分会在每个发放月结束时过期。",
     "paywallOffer.summaryYearly": "每年扣费一次。积分每月发放，并在每次发放一个月后过期。",

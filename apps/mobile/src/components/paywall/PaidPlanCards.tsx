@@ -41,8 +41,7 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
             {shown.map(plan => {
                 const amount = annualDifference(plan, plans, formatLocale());
                 return <View key={plan.id} style={styles.group}>
-                    <PlanCard plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
-                    {amount ? <Text maxFontSizeMultiplier={0} style={styles.amber}>{t('paywallOffer.saving', { amount })}</Text> : null}
+                    <PlanCard saving={amount} plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
                     {examples ? (['image', 'video', 'song'] as const).map(key =>
                         <Text maxFontSizeMultiplier={0} key={key} variant="footnote" style={styles.fg}>{t(key === 'image' ? 'paywallOffer.image' : key === 'video' ? 'paywallOffer.video' : 'paywallOffer.song', { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
@@ -53,14 +52,15 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
     </View>;
 }
 
-function PlanCard({ plan, selected, disabled, onChoose }: { plan: PaidPlan; selected: boolean; disabled: boolean; onChoose: (id: string) => void }) {
+function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: string | null; plan: PaidPlan; selected: boolean; disabled: boolean; onChoose: (id: string) => void }) {
     const name = planName(plan.generationPlan);
     const recommended = isRecommendedPlan(plan);
     const price = t(plan.interval === 'year' ? 'paywallOffer.perYear' : 'paywallOffer.perMonth', { price: plan.priceString });
     const grant = t('credits.plan.allowance', { count: formatNumber(plan.grant) });
     const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
     const yearly = plan.interval === 'year' ? [t('paywallOffer.billedYearly'), perMonth ? t('paywallOffer.aboutMonthly', { amount: perMonth }) : null] : [];
-    const label = rawText([name, recommended && t('paywallOffer.recommended'), price, grant, ...yearly].filter(Boolean).join(', '));
+    const savingLine = saving ? t('paywallOffer.saving', { amount: saving }) : null;
+    const label = rawText([name, recommended && t('paywallOffer.recommended'), price, grant, ...yearly, savingLine].filter(Boolean).join(', '));
     return <Pressable testID={`plan-${plan.id}`} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled }}
         disabled={disabled} onPress={() => onChoose(plan.id)} style={[styles.card, selected && styles.cardOn]}>
         <View style={styles.top}>
@@ -71,6 +71,7 @@ function PlanCard({ plan, selected, disabled, onChoose }: { plan: PaidPlan; sele
         <Text maxFontSizeMultiplier={0} variant="title2" style={styles.fg}>{price}</Text>
         <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{grant}</Text>
         {yearly.filter(Boolean).map(line => <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
+        {savingLine ? <Text maxFontSizeMultiplier={0} style={styles.amber}>{savingLine}</Text> : null}
         {selected ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.amber}>{t('paywallOffer.selected')}</Text> : null}
     </Pressable>;
 }

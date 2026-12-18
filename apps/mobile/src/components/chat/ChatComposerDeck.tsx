@@ -145,7 +145,7 @@ export function ChatComposerDeck(props: Props) {
                 {t(props.agentMode === 'confirm' ? 'agentStudios.confirmPolicy' : 'agentStudios.autoPolicy')}
             </Text>}
             <Modal visible={sheet && !typing} transparent animationType="fade" onRequestClose={() => setSheet(false)} onDismiss={openWaiting}>
-                <ScrollView testID="chat-tools" style={{ flexGrow: 0, maxHeight: Math.max(0, height - deckHeight - insets.bottom - 24) }} contentContainerStyle={[styles.sheet, { paddingTop: insets.top + 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: 16 }]} onAccessibilityEscape={() => setSheet(false)}>
+                <ScrollView testID="chat-tools" keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: Math.max(0, height - deckHeight - insets.bottom - 24) }} contentContainerStyle={[styles.sheet, { paddingTop: insets.top + 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: 16 }]} onAccessibilityEscape={() => setSheet(false)}>
                     <Text variant="title3" accessibilityRole="header">{t('chat.make.title')}</Text>
                     <View style={styles.types} accessibilityRole="tablist">
                         {TYPES.map((item) => (

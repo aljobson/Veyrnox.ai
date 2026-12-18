@@ -2934,12 +2934,6 @@
     "ratio": 1.67
   },
   {
-    "id": "paywallOffer.billedYearly",
-    "english": "Billed once a year",
-    "translation": "साल में एक बार बिल किया जाता है",
-    "ratio": 1.72
-  },
-  {
     "id": "paywallOffer.subscribe",
     "english": "Subscribe",
     "translation": "सब्सक्राइब करें",

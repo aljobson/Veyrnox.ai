@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "{c} क्रेडिट प्रति चित्र पर {n} चित्र तक",
-    "paywallOffer.video": "या {c} क्रेडिट प्रति वीडियो पर {n} वीडियो",
-    "paywallOffer.song": "या {c} क्रेडिट प्रति गाने पर {n} गाने (अधिकतम 60 सेकंड)",
+    "paywallOffer.image": "{c} क्रेडिट प्रति चित्र पर हर महीने {n} चित्र तक",
+    "paywallOffer.video": "या {c} क्रेडिट प्रति वीडियो पर हर महीने {n} वीडियो",
+    "paywallOffer.song": "या {c} क्रेडिट प्रति गाने पर हर महीने {n} गाने (अधिकतम 60 सेकंड)",
     "paywallOffer.saving": "सालाना {amount} बचाएँ",
     "paywallOffer.more": "सब देखें",
     "paywallOffer.less": "कम देखें",
@@ -9401,7 +9401,7 @@ export default {
     "paywallOffer.selected": "चुना गया",
     "paywallOffer.perMonth": "{price} / महीना",
     "paywallOffer.perYear": "{price} / साल",
-    "paywallOffer.billedYearly": "साल में एक बार बिल किया जाता है",
+    "paywallOffer.billedYearly": "साल में एक बार बिल किया जाता है। क्रेडिट हर महीने मिलते हैं।",
     "paywallOffer.aboutMonthly": "लगभग {amount} प्रति माह",
     "paywallOffer.summaryMonthly": "बिना इस्तेमाल किए क्रेडिट हर ग्रांट महीने के अंत में समाप्त हो जाते हैं।",
     "paywallOffer.summaryYearly": "साल में एक बार बिल किया जाता है। क्रेडिट हर महीने आते हैं और हर ग्रांट के एक महीने बाद समाप्त होते हैं।",

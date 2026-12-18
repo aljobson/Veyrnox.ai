@@ -1,9 +1,9 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
-    "paywallOffer.image": "Jusqu’à {n} images à {c} crédits chacune",
-    "paywallOffer.video": "Ou {n} vidéos à {c} crédits chacune",
-    "paywallOffer.song": "Ou {n} chansons (60 secondes max.) à {c} crédits chacune",
+    "paywallOffer.image": "Jusqu’à {n} images par mois à {c} crédits chacune",
+    "paywallOffer.video": "Ou {n} vidéos par mois à {c} crédits chacune",
+    "paywallOffer.song": "Ou {n} chansons (60 secondes max.) par mois à {c} crédits chacune",
     "paywallOffer.saving": "Économisez {amount} par an",
     "paywallOffer.more": "Tout voir",
     "paywallOffer.less": "Voir moins",
@@ -9523,7 +9523,7 @@ export default {
     "paywallOffer.selected": "Sélectionné",
     "paywallOffer.perMonth": "{price} / mois",
     "paywallOffer.perYear": "{price} / an",
-    "paywallOffer.billedYearly": "Facturé une fois par an",
+    "paywallOffer.billedYearly": "Facturé une fois par an. Les crédits arrivent chaque mois.",
     "paywallOffer.aboutMonthly": "Environ {amount} par mois",
     "paywallOffer.summaryMonthly": "Les crédits non utilisés expirent à la fin de chaque mois d’attribution.",
     "paywallOffer.summaryYearly": "Facturé une fois par an. Les crédits arrivent chaque mois et expirent un mois après chaque attribution.",
