@@ -66,7 +66,7 @@ const byTestId = (id: string) => root.container.queryAll(n => n.props.testID ===
 const textOf = (node: { children: unknown[] }): string =>
     node.children.map(child => (typeof child === 'string' || typeof child === 'number' ? String(child) : textOf(child as { children: unknown[] }))).join('');
 
-test('first run lists all five showcase clips (DJ, Studio Rap Duo, Cartoon Sketch, Chanel Dance, Ellis) and plays each with its own title and credit cost', async () => {
+test('first run lists all six locked showcase clips (five Build 88 goal clips + Chanel Dance) and plays each with its own title and credit cost', async () => {
     jest.useFakeTimers();
     mockCatalogModels = [
         { id: 'kling-3.0-i2v', name: 'Kling 3.0', modality: 'image-to-video', credits: 135, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } },
@@ -74,50 +74,45 @@ test('first run lists all five showcase clips (DJ, Studio Rap Duo, Cartoon Sketc
     ];
     mockShowcaseCredits = { 'kling:3:36:chanel_dance': 170 };
     expect(FIRST_RUN_SHOWCASE_CLIPS.map(c => c.id)).toEqual([
-        'community-nightlife-dj-set',
-        'creator-studio-rap-duo',
-        'creator-community-costume-basketball-swap',
+        'viral-modern-montage',
+        'viral-flash-comic',
+        'creator-community-nightlife-dj-set',
+        'creator-edit-the-sky',
+        'creator-community-music-video-duo',
         'kling:3:36:chanel_dance',
-        'ellis-dance-trio',
     ]);
 
     await act(async () => root.render(<GoalPreviewStage firstRun />));
     const firstPlayer = mockPlayers[0];
-    expect(firstPlayer.source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
+    expect(firstPlayer.source).toMatch(/showcase\/viral-modern-montage\.mp4$/);
     expect(firstPlayer.muted && firstPlayer.loop).toBe(true);
     expect(firstPlayer.play).toHaveBeenCalled();
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Nightlife DJ Set');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Modern Montage');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('135');
     // Poster stays visible until first frame renders, then disappears, and returns on error.
     expect(nodes('Image')).toHaveLength(1);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
     expect(nodes('Image')).toHaveLength(0);
 
-    // Auto-rotates to the second showcase clip (Studio Rap Duo), then Cartoon Sketch.
+    // Auto-rotates to the second showcase clip (Flash Comic / viral-flash-comic).
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
-    expect(mockPlayers[1].source).toMatch(/showcase\/creator-studio-rap-duo\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Studio Rap Duo');
+    expect(mockPlayers[1].source).toMatch(/showcase\/viral-flash-comic\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Flash Comic');
 
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
-    expect(mockPlayers[2].source).toMatch(/showcase\/creator-community-costume-basketball-swap\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Cartoon Sketch');
+    // Selecting Edit the Sky switches directly to creator-edit-the-sky.
+    act(() => { byTestId('goal-preview-clip-creator-edit-the-sky')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    expect(mockPlayers[2].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Edit the Sky');
 
     // Selecting Chanel Dance switches directly to its live catalog video and credit cost.
     act(() => { byTestId('goal-preview-clip-kling:3:36:chanel_dance')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
     expect(mockPlayers[3].source).toContain('chanel_dance.mp4');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Chanel Dance');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('170');
-
-    // Selecting Ellis switches to Ellis and shows its source photo alongside the clip.
-    act(() => { byTestId('goal-preview-clip-ellis-dance-trio')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
-    expect(mockPlayers[4].source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Ellis');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('182');
-    expect(nodes('Image')).toHaveLength(2);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    expect(nodes('Image')).toHaveLength(0);
+    act(() => mockPlayers[3].emitStatus('error'));
     expect(nodes('Image')).toHaveLength(1);
-    act(() => mockPlayers[4].emitStatus('error'));
-    expect(nodes('Image')).toHaveLength(2);
 });
 
 test('reduced motion never starts playback automatically', async () => {

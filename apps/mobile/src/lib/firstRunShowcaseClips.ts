@@ -12,29 +12,43 @@ export interface FirstRunShowcaseClip {
     readonly isEllis?: boolean;
 }
 
-// Owner replaced the 17 December 2026 Ellis-only first-run choice on 19 December 2026:
-// first run now shows all showcase example clips from the live catalog (Nightlife DJ Set,
-// Studio Rap Duo, Cartoon Sketch, Chanel Dance) alongside Ellis.
+// Owner locked the six first-run showcase clips on 19 December 2026:
+// the five Build 88 goal clips (Create a video, Create an image, Create a Song, Edit a video,
+// Edit music) plus Chanel Dance from the live catalog.
 export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     {
-        id: 'community-nightlife-dj-set',
+        id: 'viral-modern-montage',
+        title: 'Modern Montage',
+        video: '/showcase/viral-modern-montage.mp4',
+        poster: '/showcase/viral-modern-montage.jpg',
+        modelIds: ['kling-3.0-i2v'],
+    },
+    {
+        id: 'viral-flash-comic',
+        title: 'Flash Comic',
+        video: '/showcase/viral-flash-comic.mp4',
+        poster: '/showcase/viral-flash-comic.jpg',
+        modelIds: ['kling-3.0-i2v'],
+    },
+    {
+        id: 'creator-community-nightlife-dj-set',
         title: 'Nightlife DJ Set',
         video: '/showcase/creator-community-nightlife-dj-set.mp4',
         poster: '/showcase/creator-community-nightlife-dj-set.jpg',
         modelIds: ['kling-3.0-i2v'],
     },
     {
-        id: 'creator-studio-rap-duo',
-        title: 'Studio Rap Duo',
-        video: '/showcase/creator-studio-rap-duo.mp4',
-        poster: '/showcase/creator-studio-rap-duo.webp',
+        id: 'creator-edit-the-sky',
+        title: 'Edit the Sky',
+        video: '/showcase/creator-edit-the-sky.mp4',
+        poster: '/showcase/creator-edit-the-sky.jpg',
         modelIds: ['kling-3.0-i2v'],
     },
     {
-        id: 'creator-community-costume-basketball-swap',
-        title: 'Cartoon Sketch',
-        video: '/showcase/creator-community-costume-basketball-swap.mp4',
-        poster: '/showcase/creator-community-costume-basketball-swap.jpg',
+        id: 'creator-community-music-video-duo',
+        title: 'Music Video Duo',
+        video: '/showcase/creator-community-music-video-duo.mp4',
+        poster: '/showcase/creator-community-music-video-duo.jpg',
         modelIds: ['kling-3.0-i2v'],
     },
     {
@@ -44,17 +58,17 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         poster: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_cover/chanel_dance.jpeg',
         modelIds: [],
     },
-    {
-        id: 'ellis-dance-trio',
-        title: 'Ellis',
-        video: '/examples/ellis-dance-trio.mp4',
-        poster: null,
-        modelIds: ['nano-banana-pro-edit', 'kling-3.0-i2v'],
-        isEllis: true,
-    },
 ];
 
-export const ELLIS_SHOWCASE_CLIP = FIRST_RUN_SHOWCASE_CLIPS[FIRST_RUN_SHOWCASE_CLIPS.length - 1];
+// Outside first run (hard paywall), Ellis remains the single paywall clip.
+export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
+    id: 'ellis-dance-trio',
+    title: 'Ellis',
+    video: '/examples/ellis-dance-trio.mp4',
+    poster: null,
+    modelIds: ['nano-banana-pro-edit', 'kling-3.0-i2v'],
+    isEllis: true,
+};
 export const GOAL_PREVIEW_CYCLE_MS = 5000;
 
 export function resolveShowcaseUrl(path: string, base: string = config.apiBase): string {
