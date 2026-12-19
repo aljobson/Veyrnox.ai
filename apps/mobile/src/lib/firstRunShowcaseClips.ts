@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { subscribeCacheUser } from './appCache';
 import { config } from './config';
+import type { OneQuestionChoice } from './firstProfile';
 import type { CatalogModel } from './media';
 
 export interface FirstRunShowcaseClip {
@@ -9,12 +10,13 @@ export interface FirstRunShowcaseClip {
     readonly video: string;
     readonly poster: string | null;
     readonly modelIds: readonly string[];
+    readonly goalChoice?: OneQuestionChoice;
     readonly isEllis?: boolean;
 }
 
 // Owner locked the six first-run showcase clips on 19 December 2026:
 // the five Build 88 goal clips (Create a video, Create an image, Create a Song, Edit a video,
-// Edit music) plus Chanel Dance from the live catalog.
+// Edit music) plus Chanel Dance from the live catalog (last, not tied to a goal).
 export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     {
         id: 'viral-modern-montage',
@@ -22,6 +24,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         video: '/showcase/viral-modern-montage.mp4',
         poster: '/showcase/viral-modern-montage.jpg',
         modelIds: ['kling-3.0-i2v'],
+        goalChoice: 'video',
     },
     {
         id: 'viral-flash-comic',
@@ -29,6 +32,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         video: '/showcase/viral-flash-comic.mp4',
         poster: '/showcase/viral-flash-comic.jpg',
         modelIds: ['kling-3.0-i2v'],
+        goalChoice: 'image',
     },
     {
         id: 'creator-community-nightlife-dj-set',
@@ -36,6 +40,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         video: '/showcase/creator-community-nightlife-dj-set.mp4',
         poster: '/showcase/creator-community-nightlife-dj-set.jpg',
         modelIds: ['kling-3.0-i2v'],
+        goalChoice: 'audio',
     },
     {
         id: 'creator-edit-the-sky',
@@ -43,6 +48,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         video: '/showcase/creator-edit-the-sky.mp4',
         poster: '/showcase/creator-edit-the-sky.jpg',
         modelIds: ['kling-3.0-i2v'],
+        goalChoice: 'edit-video',
     },
     {
         id: 'creator-community-music-video-duo',
@@ -50,6 +56,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         video: '/showcase/creator-community-music-video-duo.mp4',
         poster: '/showcase/creator-community-music-video-duo.jpg',
         modelIds: ['kling-3.0-i2v'],
+        goalChoice: 'edit-music',
     },
     {
         id: 'kling:3:36:chanel_dance',
@@ -69,13 +76,20 @@ export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
     modelIds: ['nano-banana-pro-edit', 'kling-3.0-i2v'],
     isEllis: true,
 };
+
+export const GOAL_SHOWCASE_CLIP_COUNT = FIRST_RUN_SHOWCASE_CLIPS.filter(c => c.goalChoice !== undefined).length;
 export const GOAL_PREVIEW_CYCLE_MS = 5000;
+
+export function clipIndexForGoalChoice(choice: OneQuestionChoice | null | undefined): number {
+    if (!choice) return -1;
+    return FIRST_RUN_SHOWCASE_CLIPS.findIndex(c => c.goalChoice === choice);
+}
 
 export function resolveShowcaseUrl(path: string, base: string = config.apiBase): string {
     return /^https?:\/\//i.test(path) ? path : `${base}${path}`;
 }
 
-export function nextShowcaseClipIndex(index: number, total: number = FIRST_RUN_SHOWCASE_CLIPS.length): number {
+export function nextShowcaseClipIndex(index: number, total: number = GOAL_SHOWCASE_CLIP_COUNT): number {
     return total > 0 ? (index + 1) % total : 0;
 }
 

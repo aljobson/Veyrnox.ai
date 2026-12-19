@@ -31,13 +31,14 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
     const insets = useOptionalSafeAreaInsets();
     useAnnouncement(loading ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
     const [selection, select] = useState<{goal: OneQuestionGoal; choice: OneQuestionChoice | 'publish'} | null>(null);
+    const [focusedChoice, setFocusedChoice] = useState<OneQuestionChoice | null>(null);
     if (!loading && selection) {
         const { goal, choice } = selection;
         return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <OnboardingQuestionProgress step={2} total={3} busy={busy} />
             <ScrollView contentContainerStyle={styles.body}>
                 <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
-                {goal === 'video' ? <GoalPreviewStage firstRun /> : null}
+                {choice !== 'publish' ? <GoalPreviewStage firstRun selectedChoice={choice} /> : null}
                 {goal === 'image' ? <GoalImageExample /> : null}
                 <Text maxFontSizeMultiplier={0}>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
                 <Button label={LABEL[choice]()} disabled={busy} onPress={() => onAnswer(goal, choice === 'publish' ? undefined : choice)} />
@@ -52,7 +53,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
             <ActivityIndicator /><Text maxFontSizeMultiplier={0} tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             {/* Restored from e321076f9: show real AI showcase examples on the first question screen. */}
-            <GoalPreviewStage firstRun />
+            <GoalPreviewStage firstRun selectedChoice={focusedChoice} />
             <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text maxFontSizeMultiplier={0} tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>
@@ -66,7 +67,8 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
             </View>
             <View style={styles.list}>
                 {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
-                    layout="row" role="button" disabled={busy} onPress={() => select({ goal: choice.goal, choice: choice.id })} />)}
+                    layout="row" role="button" disabled={busy} onFocus={() => setFocusedChoice(choice.id)} onBlur={() => setFocusedChoice(current => (current === choice.id ? null : current))}
+                    onPress={() => select({ goal: choice.goal, choice: choice.id })} />)}
                 <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} layout="row" role="button" disabled={busy}
                     onPress={() => select({ goal: 'publish', choice: 'publish' })} />
             </View>
