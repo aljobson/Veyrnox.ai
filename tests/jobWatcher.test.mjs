@@ -105,7 +105,7 @@ test('consuming a job first preserves an unrelated reached milestone', async () 
   const h = hookHarness();
   const wins = h.load('app/veyrnox/_lib/yourWins.js', {
     '../../lib/authClient.js': { getStoredUserId: () => 'A', onSessionChange: () => () => {} },
-    './gateway.js': { gatewayFetch: async () => null, gatewayFetchFresh: async () => null },
+    './gateway.js': { gatewayFetch: async () => null, gatewayFetchFresh: async () => null, invalidateGatewayRead() {} },
   });
   try {
     const key = await wins.seenStorageKey('A');

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { rpc, envConfig } from '../../../../packages/db/supabase-client.js';
+import { rpc, envConfig, SupabaseError } from '../../../../packages/db/supabase-client.js';
 import { yourWinsEnabled, winsProjection } from '../../../../lib/yourWins.js';
 import { accountReadLimit } from '../../../../lib/accountReadLimit.js';
 import { isUuidLoose } from '../../../../lib/validate.js';
@@ -7,6 +7,16 @@ import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../
 import { defaultDeps } from '../../../../lib/clipEditSources.js';
 import { measureNewVideos } from '../../../../lib/yourWinsVideoLengths.js';
 const json = (body, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+/** The detail reader builds on read_your_wins, so both return the same figures here. Only a database without it uses the plain one. */
+async function readWins(authId, detail, cfg) {
+    const args = { p_auth_id: authId };
+    if (!detail) return rpc('read_your_wins', args, cfg);
+    try { return await rpc('read_your_wins_detail', args, cfg); }
+    catch (error) {
+        if (error instanceof SupabaseError && error.status === 404) return rpc('read_your_wins', args, cfg);
+        throw error;
+    }
+}
 export async function GET(req) {
     const authId = req.headers.get('x-veyrnox-auth-id');
     if (!authId || !isUuidLoose(authId)) return json({ error: 'not_authenticated' }, 401);
@@ -20,7 +30,7 @@ export async function GET(req) {
         // Best effort: a failed measurement leaves the old rule for that video, never a failed page.
         if (r2IsConfigured(r2cfg)) await measureNewVideos(authId, { rpc: (name, body) => rpc(name, body, cfg), mp4: defaultDeps(cfg, r2cfg).mp4 })
             .catch(() => console.error('[wins] video lengths unavailable'));
-        const result = await rpc('read_your_wins', { p_auth_id: authId }, cfg);
+        const result = await readWins(authId, new URL(req.url).searchParams.get('view') === 'detail', cfg);
         if (result?.ok === true) return json(winsProjection(result, process.env));
         if (result?.code === 'ACCOUNT_UNAVAILABLE') return json({ error: 'account_unavailable' }, 403);
     } catch { /* Never log upstream payloads. */ }
