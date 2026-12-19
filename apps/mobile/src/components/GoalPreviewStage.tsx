@@ -9,7 +9,7 @@ import {
     clipCreditsFor,
     clipIndexForGoalChoice,
     ELLIS_SHOWCASE_CLIP,
-    FIRST_RUN_SHOWCASE_CLIPS,
+    FIRST_RUN_MENU_SHOWCASE_CLIPS,
     GOAL_PREVIEW_CYCLE_MS,
     GOAL_SHOWCASE_CLIP_COUNT,
     nextShowcaseClipIndex,
@@ -26,9 +26,9 @@ import { Text, themedStyles, useThemedStyles } from './ui';
 // frame used by all six first-run showcase clips with cover cropping and no letterboxing.
 export const FIRST_RUN_PREVIEW_ASPECT_RATIO = 1080 / 604;
 
-// Owner locked the six first-run showcase clips on 19 December 2026:
-// with nothing selected, cycle the five goal clips every 5s; when a goal is selected or focused,
-// show its matching clip; Chanel Dance sits last and is not tied to a goal.
+// Owner locked the six showcase clips and refined the first-run menu on 19 December 2026
+// to display the first three goal clips (Modern Montage, Flash Comic, Nightlife DJ Set),
+// cycling every 5s when nothing is selected and locking to the matching goal when selected or focused.
 // Outside first run (hard paywall), Ellis remains the single paywall clip.
 export function GoalPreviewStage({ firstRun = false, models, presented = true, initialClipId, selectedChoice = null }: {
     presented?: boolean; firstRun?: boolean; models?: CatalogModel[]; initialClipId?: string; selectedChoice?: OneQuestionChoice | null;
@@ -37,7 +37,7 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
     const catalog = useExampleCatalog(firstRun);
     const templateCredits = useFirstRunShowcaseCredits(firstRun);
     const initialIndex = firstRun && initialClipId
-        ? Math.max(0, FIRST_RUN_SHOWCASE_CLIPS.findIndex(c => c.id === initialClipId))
+        ? Math.max(0, FIRST_RUN_MENU_SHOWCASE_CLIPS.findIndex(c => c.id === initialClipId))
         : 0;
     const [clipIndex, setClipIndex] = useState(initialIndex);
     const [manualPick, setManualPick] = useState<{ forChoice: OneQuestionChoice | null; index: number } | null>(null);
@@ -45,7 +45,7 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
     const effectiveIndex = manualPick && manualPick.forChoice === selectedChoice
         ? manualPick.index
         : matchedGoalIndex >= 0 ? matchedGoalIndex : clipIndex;
-    const activeClip = firstRun ? FIRST_RUN_SHOWCASE_CLIPS[effectiveIndex] ?? FIRST_RUN_SHOWCASE_CLIPS[0] : ELLIS_SHOWCASE_CLIP;
+    const activeClip = firstRun ? FIRST_RUN_MENU_SHOWCASE_CLIPS[effectiveIndex] ?? FIRST_RUN_MENU_SHOWCASE_CLIPS[0] : ELLIS_SHOWCASE_CLIP;
     const total = clipCreditsFor(activeClip, models ?? catalog, templateCredits);
     const reduced = useReducedMotionResolved();
     const [reader, setReader] = useState<boolean | null>(null);
@@ -108,7 +108,7 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
         <View style={{ gap: 6, flexShrink: 1, width: beside ? undefined : '100%' }}>
             <Text testID="goal-preview-caption" maxFontSizeMultiplier={0} accessible accessibilityRole="image" accessibilityLabel={captionLabel} variant="caption" style={firstRun ? undefined : { color: 'white' }}>{captionText}</Text>
             {firstRun ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {FIRST_RUN_SHOWCASE_CLIPS.map((clip, index) => {
+                {FIRST_RUN_MENU_SHOWCASE_CLIPS.map((clip, index) => {
                     const selected = clip.id === activeClip.id;
                     return <Pressable key={clip.id} testID={`goal-preview-clip-${clip.id}`} accessibilityRole="button"
                         accessibilityLabel={clip.title} accessibilityState={{ selected }}
