@@ -1,4 +1,5 @@
 import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
+import { handleRefusal } from '../../../../../lib/accountHandle.js';
 import { musicRpcStatus, publicMusicError } from '../../../../../lib/musicBackend.js';
 import { musicCollaborationEnabled, parseMusicCollaboration, readMusicJson, validMusicAuthId } from '../../../../../lib/musicCollaboration.js';
 
@@ -30,5 +31,9 @@ export async function POST(request) {
   try {
     const [name, args] = calls[input.action]; const result = await rpc(name, args, current.cfg);
     return result?.ok ? reply(result) : reply({ error: publicMusicError(result?.code) }, musicRpcStatus(result?.code));
-  } catch (error) { console.error('[music/collaboration] mutation failed:', error?.message); return reply({ error: 'temporarily_unavailable' }, 502); }
+  } catch (error) {
+    const refusal = input.action === 'profile' && handleRefusal(error);
+    if (refusal) return reply({ error: refusal }, 409);
+    console.error('[music/collaboration] mutation failed:', error?.message); return reply({ error: 'temporarily_unavailable' }, 502);
+  }
 }

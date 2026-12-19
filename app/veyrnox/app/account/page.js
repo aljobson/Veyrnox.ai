@@ -8,6 +8,7 @@ import { Main } from '../../_components/Main';
 import { ThemePicker } from '../../_components/ThemeToggle';
 import { MfaPanel } from '../../_components/MfaPanel';
 import { PasskeyPanel } from '../../_components/PasskeyPanel';
+import { AccountHandlePanel } from '../../_components/AccountHandlePanel';
 import { ReferralPanel } from '../../_components/ReferralPanel';
 import { YourWinsCard } from '../../_components/YourWinsCard';
 import { VibeAccountPanel } from '../../_components/VibeAccountPanel';
@@ -61,6 +62,7 @@ function AccountControls() {
     <MfaPanel />
     <PasskeyPanel />
     <OAuthGrantsPanel />
+    <AccountHandlePanel />
     <ReferralPanel />
     <VibeAccountPanel />
     <YourWinsCard linkOnly />
