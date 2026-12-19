@@ -659,7 +659,7 @@ test('F03-H9 saved owned lyrics quote and generate through the Custom-ready paid
   await showMusicControl(page, 'Model');
   await expect(page.getByRole('group', { name: 'Model', exact: true }).getByRole('button', { name: 'ACE-Step 1.5' })).toHaveAttribute('aria-pressed', 'true');
   await showMusicControl(page, 'Duration');
-  await page.getByRole('slider', { name: 'Custom song duration' }).fill('40');
+  await page.getByRole('slider', { name: 'Song duration' }).fill('40');
   await closeMusicControl(page);
   await page.getByRole('checkbox', { name: /I wrote these lyrics/i }).check();
   await closeMusicControl(page);

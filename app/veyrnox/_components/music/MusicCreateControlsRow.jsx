@@ -1,5 +1,6 @@
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
+import { Icon } from '../Icon';
 import { ControlChip } from '../create/ControlChip';
 import { ControlPopover } from '../create/ControlPopover';
 export function MusicCreateControlsRow({ instrumental, locked, onInstrumental, duration, durationText, durationDisabled, models, modelText, style }) {
@@ -14,9 +15,15 @@ export function MusicCreateControlsRow({ instrumental, locked, onInstrumental, d
 
 export function MusicModelChoices({ models, selected, onSelect, custom = false }) {
   const { t, locale } = useI18n();
-  return <div role="group" aria-label={t('app.music.suno.model')} className="space-y-2">{models.map(item => <button key={item.id} type="button" aria-pressed={selected === item.id} disabled={item.available === false || (custom && !item.generation_modes?.includes('custom'))} onClick={() => onSelect(item.id)} className="block min-h-11 w-full rounded-xl border border-vx-border px-3 text-start aria-pressed:border-vx-accent disabled:opacity-40">
-    {item.name}
-    {Number.isFinite(item.total_credits) && <> · {t(pluralKey(t, locale, 'app.music.suno.credits', item.total_credits), { count: item.total_credits.toLocaleString(locale) })}</>}
-    {item.available === false ? <span className="block text-xs">{t('app.music.suno.hint.plan_required')}</span> : null}
-  </button>)}</div>;
+  return <div role="group" aria-label={t('app.music.suno.model')} className="space-y-2">{models.map(item => {
+    const reason = item.available === false ? 'plan_required' : custom && !item.generation_modes?.includes('custom') ? 'custom_unavailable' : null;
+    return <button key={item.id} type="button" aria-pressed={selected === item.id} disabled={Boolean(reason)} onClick={() => onSelect(item.id)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-vx-border px-3 py-2 text-start aria-pressed:border-vx-accent">
+      <span className={reason ? 'opacity-40' : undefined}>
+        {item.name}
+        {Number.isFinite(item.total_credits) && <> · {t(pluralKey(t, locale, 'app.music.suno.credits', item.total_credits), { count: item.total_credits.toLocaleString(locale) })}</>}
+      </span>
+      {reason ? <span className="max-w-[60%] text-xs text-vx-fg-muted">{t(`app.music.suno.hint.${reason}`)}</span> : null}
+      {selected === item.id ? <Icon name="check" size={14} className="shrink-0 text-vx-accent" /> : null}
+    </button>;
+  })}</div>;
 }

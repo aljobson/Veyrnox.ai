@@ -1,5 +1,6 @@
 import localFont from 'next/font/local';
 import './veyrnox.css';
+import './live-slider.css';
 import { JobWatcher } from './_components/JobWatcher';
 import { GenerationStatusBar } from './_components/GenerationStatusBar';
 import { ReadyCelebration } from './_components/ReadyCelebration';
