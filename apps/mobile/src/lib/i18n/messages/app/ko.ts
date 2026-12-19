@@ -1,6 +1,14 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "toolsDir.section.generativeAi": "생성형 AI",
+    "toolsDir.section.videoEditing": "동영상 편집",
+    "toolsDir.section.photoEditing": "사진 편집",
+    "toolsDir.section.musicAudio": "음악 및 오디오",
+    "toolsDir.section.avatarsPerformance": "아바타 및 퍼포먼스",
+    "toolsDir.section.productsAds": "제품 및 광고",
+    "toolsDir.section.publishingStreaming": "게시 및 스트리밍",
+    "toolsDir.section.fileTools": "파일 도구",
     "paywallOffer.annualCounts": "12개월간 최대 이미지 {i}장, 동영상 {v}개 또는 노래 {s}곡(최대 60초)",
     "paywallOffer.image": "이미지당 {c}크레딧으로 매달 최대 {n}장",
     "paywallOffer.video": "또는 영상당 {c}크레딧으로 매달 {n}개",

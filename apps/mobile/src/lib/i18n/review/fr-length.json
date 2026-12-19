@@ -1,5 +1,11 @@
 [
   {
+    "id": "toolsDir.section.fileTools",
+    "english": "File tools",
+    "translation": "Outils de fichiers",
+    "ratio": 1.8
+  },
+  {
     "id": "crunTemplates.run.library",
     "english": "View in Library",
     "translation": "Voir dans la bibliothèque",

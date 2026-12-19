@@ -16,6 +16,10 @@ const fs = require('fs'), path = require('path'), ts = require('typescript');
 // Fixed id domains for the dynamic t() families in production source. New families require a fixture;
 // these are input ids, deliberately independent of translated output and the current catalog contents.
 const domains: Record<string, readonly string[]> = {
+    'toolsDir.section.{}': [
+        'generativeAi', 'videoEditing', 'photoEditing', 'musicAudio',
+        'avatarsPerformance', 'productsAds', 'publishingStreaming', 'fileTools',
+    ],
     'app.create.journey.{}': JOURNEY_STEPS,
     'app.create.journey.{}Help': JOURNEY_STEPS,
     'app.create.readiness.{}': ['topic', 'script', 'brief'],

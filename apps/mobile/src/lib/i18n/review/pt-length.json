@@ -1,5 +1,11 @@
 [
   {
+    "id": "toolsDir.section.fileTools",
+    "english": "File tools",
+    "translation": "Ferramentas de arquivos",
+    "ratio": 2.3
+  },
+  {
     "id": "crunTemplates.inputNone",
     "english": "No input image required",
     "translation": "Não é necessária uma imagem de entrada",

@@ -1,7 +1,8 @@
+import { ToolGrid, ToolDrawing, useToolColors } from './ToolGrid';
 import { rawText } from '../lib/i18n/translate';
 import { I18nManager } from 'react-native';
 import { Button, ListRow, Text, Icon, themedStyles, useThemedStyles } from './ui';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { setMenuOpen } from '../lib/menuOpen';
 import { AccessibilityInfo, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
@@ -24,27 +25,31 @@ const DRAWER_MAX = 320;
 // image assets, so it needs no native module and no rebuild.
 export function MenuButton({ palette }: { palette?: Palette }) {
     const styles = useThemedStyles(sheets);
+    const launcher = useRef<ComponentRef<typeof Pressable>>(null);
     const [open, setOpen] = useState(false);
     const pathname = usePathname();
     useEffect(() => setOpen(false), [pathname]);
     useEffect(() => { setMenuOpen(open); return () => setMenuOpen(false); }, [open]);
     return (
         <>
-            <Button label={t('menu.open')} variant="tertiary" accessibilityRole="button" accessibilityLabel={t('menu.open')} style={styles.hit} onPress={() => setOpen(true)}>
+            <Button ref={launcher} label={t('menu.open')} variant="tertiary" accessibilityRole="button" accessibilityLabel={t('menu.open')} style={styles.hit} onPress={() => setOpen(true)}>
                 <View style={styles.bars}>
                     <View style={[styles.bar, { backgroundColor: palette?.text ?? styles.ink.color }]} />
                     <View style={[styles.bar, { backgroundColor: palette?.text ?? styles.ink.color }]} />
                     <View style={[styles.bar, { backgroundColor: palette?.text ?? styles.ink.color }]} />
                 </View>
             </Button>
-            <MenuDrawer open={open} onClose={() => setOpen(false)} />
+            <MenuDrawer open={open} onClose={() => setOpen(false)} onDismiss={() => {
+                if (launcher.current) AccessibilityInfo.sendAccessibilityEvent(launcher.current, 'focus');
+            }} />
         </>
     );
 }
 
-function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClose: () => void; onDismiss: () => void }) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
+    const palette = useToolColors();
     const pathname = usePathname();
     const insets = useSafeAreaInsets();
     const { getAccessToken } = useAuth();
@@ -92,7 +97,7 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     const who = profile?.email ?? t('menu.account');
 
     return (
-        <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+        <Modal onDismiss={onDismiss} visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
             <View style={styles.root} onAccessibilityEscape={onClose}>
                 <Animated.View style={[styles.scrim, { opacity: slide }]}>
                     <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('menu.close')} onPress={onClose} />
@@ -100,7 +105,7 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                 <Animated.View
                     accessibilityViewIsModal
                     style={[
-                        styles.drawer,
+                        styles.drawer, { backgroundColor: palette.bg },
                         { width: drawerWidth, paddingTop: insets.top + 8, paddingBottom: insets.bottom, paddingStart: I18nManager.isRTL ? insets.right : insets.left, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [I18nManager.isRTL ? drawerWidth : -drawerWidth, 0] }) }] },
                     ]}
                 >
@@ -132,10 +137,17 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                                         <Icon name={collapsed ? 'caretRight' : 'caretDown'} tint={styles.mutedInk.color} size={16} />
                                         <Text variant="caption" style={styles.headingText} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{name}</Text>
                                     </Button> : null}
-                                    {collapsed ? null : (
-                                        <View style={twoColumns(section.id, shown.length) ? styles.grid : undefined}>
+                                    {collapsed ? null : section.id === 'tools' ? (
+                                        <View style={styles.grid}>
+                                            <ToolGrid compact items={shown.map(item => ({
+                                                key: item.key, label: t(item.label), selected: active === item.key,
+                                                hint: item.hint ? t(item.hint) : undefined, onPress: () => go(item.href),
+                                            }))} />
+                                        </View>
+                                    ) : (
+                                        <View>
                                             {shown.map((item) => (
-                                                <Row key={item.key} label={t(item.label)} hint={item.hint ? t(item.hint) : undefined} icon={item.icon} active={active === item.key} half={twoColumns(section.id, shown.length)} onPress={() => go(item.href)} />
+                                                <Row key={item.key} label={t(item.label)} hint={item.hint ? t(item.hint) : undefined} icon={item.icon} active={active === item.key} drawing={MENU_SECTIONS[0].items.some(tool => tool.key === item.key) ? item.key : undefined} onPress={() => go(item.href)} />
                                             ))}
                                         </View>
                                     )}
@@ -154,22 +166,19 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     );
 }
 
-// Short lists read better one per line; the two-column grid is for a long tools list.
-const twoColumns = (sectionId: string, count: number): boolean => sectionId === 'tools' && count > 4;
-
-function Row({ label, hint, icon, active, half, onPress }: { label: string; hint?: string; icon: MenuIcon; active: boolean; half?: boolean; onPress: () => void }) {
+function Row({ label, hint, icon, active, drawing, onPress }: { label: string; hint?: string; icon: MenuIcon; active: boolean; drawing?: string; onPress: () => void }) {
     const styles = useThemedStyles(sheets);
     return (
         <Button label={label} variant="tertiary"
-            accessibilityRole="link"
+            accessibilityRole={drawing ? "button" : "link"}
             accessibilityLabel={rawText(label)}
             accessibilityState={{ selected: active }}
-            containerStyle={half ? styles.half : undefined} style={[styles.row, active && styles.rowActive]}
+            style={[styles.row, active && styles.rowActive]}
             onPress={onPress}
         >
-            <Icon name={icon} tint={active ? styles.accentInk.color : styles.mutedInk.color} />
+            {drawing ? <ToolDrawing name={drawing} /> : <Icon name={icon} tint={active ? styles.accentInk.color : styles.mutedInk.color} />}
             <View style={styles.rowBody}>
-                <Text variant="bodyStrong" style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={half ? 2 : 1}>{label}</Text>
+                <Text variant="bodyStrong" style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={drawing ? undefined : 1}>{label}</Text>
                 {hint ? <Text variant="caption" style={styles.rowHint} numberOfLines={2}>{hint}</Text> : null}
             </View>
         </Button>
@@ -192,10 +201,9 @@ const sheets = themedStyles((p) => ({
     bar: { width: 20, height: 2, borderRadius: 1 },
     heading: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TARGET, paddingHorizontal: 12, marginTop: 8 },
     headingText: { color: p.textSecondary },
-    grid: { flexDirection: 'row', flexWrap: 'wrap' },
+    grid: { marginHorizontal: 8, paddingVertical: 8 },
     footer: { marginTop: 16, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.borderSubtle },
     row: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TARGET, paddingHorizontal: 12, borderRadius: 14 },
-    half: { width: '50%' },
     rowActive: { backgroundColor: p.accentSubtle },
     rowBody: { flexShrink: 1 },
     rowText: { flexShrink: 1, color: p.textSecondary },
