@@ -156,3 +156,26 @@ test('several photos: every control is 48px both ways, says its file, and shows 
   await page.keyboard.press('Shift+Tab');
   expect(await ring()).toBe(true);
 });
+
+test('after a reload, Reattach fits at 320, shows keyboard focus, and the file is not called ready', async ({ page }) => {
+  await open(page, '/app/create?model=many-photos');
+  const upload = page.locator('[data-assistant-target="create.upload"]'), add = page.getByTestId('source-upload-image');
+  await page.locator('[data-assistant-target="create.prompt"]').fill('A harbour at dawn');
+  for (const name of ['one.jpg', 'two.jpg']) {
+    await add.setInputFiles({ ...photo(), name });
+    await expect(upload.getByText(name)).toBeVisible();
+  }
+  await expect.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes('needsUpload'))).toBe(true);
+  await page.reload();
+  const reattach = upload.locator('label').filter({ has: page.locator('input:not([data-testid])') });
+  await expect(reattach).toHaveCount(2);
+  await expect(upload.getByText(/^Ready/)).toHaveCount(0);
+  const ring = () => reattach.last().evaluate(node => {
+    const style = getComputedStyle(node);
+    return node.contains(document.activeElement) && style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;
+  });
+  await add.focus();
+  for (let i = 0; i < 6 && !(await ring()); i++) await page.keyboard.press('Shift+Tab');
+  expect(await ring()).toBe(true);
+  await fits(page, upload.locator('button:visible, label:visible'), 'reattach');
+});
