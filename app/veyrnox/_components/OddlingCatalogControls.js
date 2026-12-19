@@ -6,6 +6,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { characterOptionLabel } from '../_lib/characterOptions';
 import { CATEGORY_ICONS, SLIDER_SCALES, SWATCHES, sliderPosition, sliderValue, tileFocus, tileKind } from '../_lib/oddlingCatalog';
 import { pictureTileSrc } from '../_lib/oddlingPictureTiles';
+import { LiveSlider } from './LiveSlider';
 import { OddlingMannequin } from './OddlingMannequin';
 
 const legend = 'text-xs font-semibold text-vx-fg-muted';
@@ -38,17 +39,11 @@ export function SliderGroup({ group, picks, onChange }) {
   const groupLabel = tOr(t, `app.data.character.${group.id}`, group.label);
   const scale = SLIDER_SCALES[group.id];
   const position = sliderPosition(group.id, picks);
-  const value = picks?.[group.id];
-  const text = value ? characterOptionLabel(group.id, value) : t("app.create.character.any");
+  const shown = at => at > 0 ? characterOptionLabel(group.id, sliderValue(group.id, at)) : t("app.create.character.any");
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`catalog-${group.id}`} className={legend}>{groupLabel}</label>
-        <span className="font-vx-mono text-[11px] font-bold text-vx-fg">{text}</span>
-      </div>
-      <input id={`catalog-${group.id}`} type="range" min={0} max={scale.length} step={1} value={position} aria-valuetext={text}
-        onChange={(event) => onChange(group.id, sliderValue(group.id, event.target.value))} className="w-full accent-[rgb(var(--vx-accent))]" />
-      <div className="flex justify-between font-vx-mono text-[9px] text-vx-fg-faint" aria-hidden="true"><span>{t("app.create.character.any")}</span><span>{scale[0]}</span><span>{scale.at(-1)}</span></div>
+    <div>
+      <LiveSlider id={`catalog-${group.id}`} label={groupLabel} min={0} max={scale.length} value={position} formatValue={shown} resetValue={0} onChange={at => onChange(group.id, sliderValue(group.id, at))} />
+      <div className="flex justify-between gap-2 text-xs text-vx-fg-muted" aria-hidden="true"><span>{shown(0)}</span><span>{shown(1)}</span><span>{shown(scale.length)}</span></div>
     </div>
   );
 }

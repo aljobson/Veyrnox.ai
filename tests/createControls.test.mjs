@@ -16,6 +16,8 @@ function load(name) {
     if (id.includes('/Icon')) return { Icon: () => null };
     if (id.includes('ParticleButton')) return { ParticleButton: props => React.createElement('button', props) };
     if (id === 'next/link') return { __esModule: true, default: props => React.createElement('a', props) };
+    if (id.endsWith('/I18nProvider')) return { useI18n: () => ({ t: key => key, locale: 'en' }) };
+    if (id.endsWith('/usePriceChange')) return { usePriceChange: () => ({ mark: '', spoken: '' }) };
     throw Error(`Unexpected import: ${id}`);
   }, module.exports);
   return module.exports[name];

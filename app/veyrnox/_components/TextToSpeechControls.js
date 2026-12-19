@@ -26,6 +26,7 @@ import {
 import { VOICE_TEMPLATE_LANGUAGES, voiceTemplateSample } from '../_lib/voiceTemplateSamples';
 import { MAX_AUDITION_VOICES, toggleAuditionVoice } from '../_lib/voiceAuditions';
 import { Icon } from './Icon';
+import { LiveSlider } from './LiveSlider';
 
 const pressable = 'transition-[border-color,background-color,color,scale] duration-[120ms] ease-(--vx-ease-out) motion-safe:active:scale-[0.97]';
 const selectClass = 'min-h-11 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-semibold text-vx-fg outline-hidden transition-[border-color,box-shadow] focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]';
@@ -49,15 +50,11 @@ function Chevron({ open, oneScreen }) {
   );
 }
 
-function Range({ label, value, min, max, step, onChange, suffix = '' }) {
+function Range({ label, value, resetValue, min, max, step, onChange, suffix = '' }) {
   return (
-    <label className="block rounded-xl border border-vx-border bg-vx-base/70 p-4">
-      <span className="flex items-center justify-between gap-3 text-xs font-extrabold">
-        <span>{label}</span><span className="vx-num min-w-10 text-right font-vx-mono text-vx-accent">{value}{suffix}</span>
-      </span>
-      <input aria-label={label} type="range" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="mt-4 w-full accent-vx-accent" />
-      <span className="vx-num mt-1.5 flex justify-between font-vx-mono text-[9px] text-vx-fg-faint"><span>{min}</span><span>{max}</span></span>
-    </label>
+    <div className="rounded-xl border border-vx-border bg-vx-base/70 p-4">
+      <LiveSlider id={`speech-${label.toLowerCase()}`} label={label} value={value} min={min} max={max} step={step} formatValue={(current) => `${current}${suffix}`} resetValue={resetValue} onChange={onChange} />
+    </div>
   );
 }
 
@@ -152,7 +149,7 @@ export function TextToSpeechControls({
       <div className="border-b border-vx-border px-4 py-5 sm:px-5">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-vx-accent/[0.1] text-vx-accent"><SpeakerIcon oneScreen={oneScreen} /></span>
-          <div>
+          <div className="min-w-0 break-words">
             <p className="text-sm font-semibold text-vx-accent">Voice &amp; delivery</p>
             <h2 id="speech-controls-title" className="mt-1 text-lg font-black text-balance">Shape the performance</h2>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-vx-fg-muted text-pretty">Choose a stock voice, tune how it speaks, then add timing and natural vocal cues to your script.</p>
@@ -299,13 +296,14 @@ export function TextToSpeechControls({
           <p className="mt-2 text-[10px] leading-4 text-vx-fg-faint">Personal palettes stay in this browser and contain settings only—never your script, audio, or a cloned identity.</p>
         </details>
 
-        <div className={`mt-4 grid gap-3 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
-          <Range label="Speed" value={settings.speed} min={0.5} max={2} step={0.1} onChange={(value) => patchSetting('speed', value)} suffix="×" />
-          <Range label="Volume" value={settings.volume} min={0} max={10} step={1} onChange={(value) => patchSetting('volume', value)} />
-          <Range label="Pitch" value={settings.pitch} min={-12} max={12} step={1} onChange={(value) => patchSetting('pitch', value)} />
+        <div className={`mt-4 grid grid-cols-1 gap-3 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
+          <Range label="Speed" value={settings.speed} resetValue={DEFAULT_TTS_SETTINGS.speed} min={0.5} max={2} step={0.1} onChange={(value) => patchSetting('speed', value)} suffix="×" />
+          <Range label="Volume" value={settings.volume} resetValue={DEFAULT_TTS_SETTINGS.volume} min={0} max={10} step={1} onChange={(value) => patchSetting('volume', value)} />
+          <Range label="Pitch" value={settings.pitch} resetValue={DEFAULT_TTS_SETTINGS.pitch} min={-12} max={12} step={1} onChange={(value) => patchSetting('pitch', value)} />
         </div>
+        <p className="mt-2 text-xs text-vx-fg-muted">{t('app.slider.onCreate')}</p>
 
-        <div className={`mt-4 grid gap-3 ${oneScreen ? '@lg:grid-cols-2' : 'lg:grid-cols-2'}`}>
+        <div className={`mt-4 grid grid-cols-1 gap-3 ${oneScreen ? '@lg:grid-cols-2' : 'lg:grid-cols-2'}`}>
           <div className="rounded-xl border border-vx-border bg-vx-base/70 p-4">
             <div className="flex items-center justify-between gap-3"><p className="text-xs font-extrabold">Insert a pause</p><span className="text-xs font-semibold text-vx-fg-faint">At script end</span></div>
             <div className="mt-3 flex flex-wrap gap-2">

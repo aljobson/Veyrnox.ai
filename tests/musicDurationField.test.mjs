@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import en from '../lib/i18n/messages/app/en/music-suno.mjs';
+import sharedControls from '../lib/i18n/messages/app/en/shared-controls.mjs';
+import * as liveSlider from '../app/veyrnox/_lib/liveSlider.mjs';
 import { translator } from '../lib/i18n/translate.mjs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as pricing from '../app/veyrnox/_lib/music/durationPrice.js';
@@ -24,17 +26,23 @@ function load(name, imports = {}, suffix = '') {
 const i18n = { '../../../../components/I18nProvider': { useI18n: () => ({ t: translator('en', en), locale: 'en' }) } };
 const priceImport = { '../../_lib/music/durationPrice.js': pricing };
 const sunoForm = load('musicSunoForm.js');
-const { MusicDurationField } = load('MusicDurationField.jsx', { ...priceImport, ...i18n });
+const sliderT = translator('en', { ...en, ...sharedControls });
+const { LiveSlider } = load('../LiveSlider.jsx', {
+  react: require('react'), '../_lib/liveSlider.mjs': liveSlider,
+  '../../../components/I18nProvider': { useI18n: () => ({ t: sliderT, locale: 'en' }) },
+});
+const { MusicDurationField } = load('MusicDurationField.jsx', { ...priceImport, ...i18n, '../LiveSlider': { LiveSlider } });
 function* elements(node) {
   if (Array.isArray(node)) { for (const child of node) yield* elements(child); }
   else if (node?.props) {
     yield node;
-    if (node.type === MusicDurationField) yield* elements(MusicDurationField(node.props));
+    if (node.type === MusicDurationField || node.type === LiveSlider) yield* elements(node.type(node.props));
     else { yield* elements(node.props.children); if (node.type === 'test-controls-row') { yield* elements(node.props.duration); yield* elements(node.props.models); yield* elements(node.props.style); } }
   }
 }
 const all = node => [...elements(node)];
 const text = node => Array.isArray(node) ? node.map(text).join('')
+  : node?.type === LiveSlider ? text(LiveSlider(node.props))
   : node?.props ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
 
 test('the price helper module computes no prices (catalog and SQL quote own them)', () => {
@@ -48,12 +56,17 @@ test('duration reconciliation clamps both bounds and leaves an allowed duration 
 });
 
 for (const [id, ariaLabel] of [['music-duration', 'Song duration'], ['custom-music-duration', 'Custom song duration']]) {
-  test(`${ariaLabel}: switch-off markup preserves the original label, output, slider and hint`, () => {
-    const simple = id === 'music-duration';
-    const className = simple ? 'block rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm font-bold text-vx-fg-body' : 'block text-sm font-bold text-vx-fg-body';
-    const hint = simple ? '<span class="mt-2 block font-normal leading-5 text-vx-fg-muted">The quote covers the selected duration.</span>' : '';
-    assert.equal(renderToStaticMarkup(MusicDurationField({ id, ariaLabel, value: 60, onChange() {} })),
-      `<label class="${className}"><span class="flex items-center justify-between gap-3"><span>Song duration</span><output for="${id}" class="font-vx-mono text-xs text-vx-accent">60 seconds</output></span><input id="${id}" aria-label="${ariaLabel}" type="range" min="10" max="60" step="5" class="mt-3 w-full accent-vx-accent" value="60"/>${hint}</label>`);
+  test(`${ariaLabel}: one named 5-second slider, its value in seconds, a Reset to 60 and only its own hint`, () => {
+    const render = over => renderToStaticMarkup(MusicDurationField({ id, ariaLabel, value: 60, onChange() {}, ...over }));
+    const html = render();
+    assert.match(html, new RegExp(`<label for="${id}"[^>]*>Song duration</label>`));
+    assert.match(html, new RegExp(`<output for="${id}" aria-live="off">60 seconds</output>`));
+    const input = html.match(/<input[^>]*>/)[0];
+    for (const part of [`id="${id}"`, `aria-label="${ariaLabel}"`, 'type="range"', 'min="10"', 'max="60"', 'step="5"', 'value="60"', 'aria-valuetext="60 seconds"']) assert.ok(input.includes(part), part);
+    assert.match(html, new RegExp(`<button type="button" aria-disabled="true" aria-label="Reset ${ariaLabel}"`));
+    assert.doesNotMatch(render({ value: 45 }), /aria-disabled="/);
+    assert.equal(html.includes('The quote covers the selected duration.'), id === 'music-duration');
+    assert.doesNotMatch(html, /60-second steps|Longer songs/);
   });
 }
 
