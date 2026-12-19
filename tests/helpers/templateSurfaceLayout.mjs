@@ -14,6 +14,8 @@ export function previousTemplateSurfaceLayout(html) {
 export function previousLabelStyle(html) {
   const old = 'font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted';
   return html
+    // The photo button is 48px high now.
+    .replace('vx-press relative inline-flex min-h-12 shrink-0', 'vx-press relative inline-flex min-h-11 shrink-0')
     .replace('<h2 class="mt-8 text-sm font-semibold text-vx-fg-muted">', `<h2 class="mt-8 ${old}">`)
     .replace('<p class="text-sm font-semibold text-vx-fg-muted">', `<p class="${old}">`);
 }
