@@ -506,8 +506,8 @@ DECLARE
 BEGIN
     IF p_user_id IS NULL OR p_workspace_id IS NULL
        OR p_initiating_session_generation IS NULL OR char_length(btrim(p_initiating_session_generation)) = 0
-       OR p_client_channel NOT IN ('web', 'mobile')
-       OR p_purpose NOT IN ('connect', 'replace')
+       OR p_client_channel IS NULL OR p_client_channel NOT IN ('web', 'mobile')
+       OR p_purpose IS NULL OR p_purpose NOT IN ('connect', 'replace')
        OR p_redirect_uri IS NULL OR p_redirect_uri !~ '^https://[^/\s]+/music/soundcloud/callback$'
        OR p_state_digest IS NULL OR pg_catalog.octet_length(p_state_digest) <> 32
        OR p_pkce_verifier_enc IS NULL OR pg_catalog.octet_length(p_pkce_verifier_enc) < 16
@@ -1142,12 +1142,29 @@ BEGIN
     END IF;
 
     -- Lock order: 1) users -> 2) user_generations -> 3) subject (if known) -> 4) oauth_attempt.
-    PERFORM 1 FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
+    PERFORM 1 FROM public.users WHERE id = p_user_id AND deleted_at IS NULL FOR NO KEY UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', true, 'changed', 0, 'should_revoke_remote', false);
+    END IF;
+
     SELECT connection_generation INTO v_gen
       FROM private.music_soundcloud_user_generations
      WHERE user_id = p_user_id
      FOR UPDATE;
     IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', true, 'changed', 0, 'should_revoke_remote', false);
+    END IF;
+
+    -- User lock serializes callback and erasure writers. Probe without taking
+    -- the attempt lock ahead of the subject, then repeat the predicate below.
+    IF NOT EXISTS (
+        SELECT 1 FROM private.music_soundcloud_oauth_attempts
+         WHERE state_digest = p_state_digest
+           AND user_id = p_user_id
+           AND expected_connection_generation = v_gen
+           AND state = 'consumed'
+           AND invalidated_at IS NULL
+    ) THEN
         RETURN jsonb_build_object('ok', true, 'changed', 0, 'should_revoke_remote', false);
     END IF;
 
@@ -1166,7 +1183,9 @@ BEGIN
            pkce_verifier_enc = NULL
      WHERE state_digest = p_state_digest
        AND user_id = p_user_id
-       AND state = 'consumed';
+       AND expected_connection_generation = v_gen
+       AND state = 'consumed'
+       AND invalidated_at IS NULL;
     GET DIAGNOSTICS v_changed = ROW_COUNT;
 
     IF v_changed <> 1 THEN
@@ -1463,7 +1482,7 @@ DECLARE
     v_now TIMESTAMPTZ;
     v_seq BIGINT;
 BEGIN
-    IF p_revocation_id IS NULL OR p_outcome NOT IN ('completed', 'ambiguous') THEN
+    IF p_revocation_id IS NULL OR p_outcome IS NULL OR p_outcome NOT IN ('completed', 'ambiguous') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
@@ -2135,7 +2154,7 @@ BEGIN
        OR p_raw_destination_subject IS NULL
        OR p_idempotency_key IS NULL OR p_idempotency_key !~ '^[A-Za-z0-9._-]{8,128}$'
        OR p_request_digest IS NULL OR pg_catalog.octet_length(p_request_digest) <> 32
-       OR p_sharing NOT IN ('private', 'public')
+       OR p_sharing IS NULL OR p_sharing NOT IN ('private', 'public')
        OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 255
        OR p_rights_attested_at IS NULL
        OR p_disclosure_version IS NULL OR char_length(btrim(p_disclosure_version)) NOT BETWEEN 1 AND 64 THEN
@@ -2241,6 +2260,8 @@ BEGIN
       FROM public.assets a
      WHERE a.id = v_ver.audio_asset_id
        AND a.held_at IS NULL
+       AND a.sha256 IS NOT NULL
+       AND a.sha256 = p_audio_sha256
      FOR SHARE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ASSET_HELD_OR_MISSING');
@@ -2502,6 +2523,8 @@ BEGIN
      WHERE a.id = v_pub.audio_asset_id
        AND a.r2_key = v_pub.audio_r2_key
        AND a.held_at IS NULL
+       AND a.sha256 IS NOT NULL
+       AND a.sha256 = v_pub.audio_sha256
      FOR SHARE;
     IF NOT FOUND THEN
         UPDATE public.music_soundcloud_publishes
@@ -2656,7 +2679,7 @@ DECLARE
     v_now TIMESTAMPTZ;
 BEGIN
     IF p_publish_id IS NULL OR p_submission_attempt_id IS NULL
-       OR p_outcome NOT IN ('published', 'failed', 'unknown_outcome') THEN
+       OR p_outcome IS NULL OR p_outcome NOT IN ('published', 'failed', 'unknown_outcome') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
@@ -2793,7 +2816,7 @@ DECLARE
     v_now TIMESTAMPTZ;
 BEGIN
     IF p_user_id IS NULL OR p_publish_id IS NULL
-       OR p_reconciled_state NOT IN ('published', 'failed') THEN
+       OR p_reconciled_state IS NULL OR p_reconciled_state NOT IN ('published', 'failed') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
