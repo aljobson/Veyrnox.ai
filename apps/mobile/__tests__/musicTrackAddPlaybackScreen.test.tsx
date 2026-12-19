@@ -13,7 +13,11 @@ const mockFactory = jest.fn((..._args: unknown[]) => mockPort), mockMode = jest.
 jest.mock('expo-audio', () => ({ createAudioPlayer: (...args: unknown[]) => mockFactory(...args), setAudioModeAsync: (...args: unknown[]) => mockMode(...args) }), { virtual: true });
 jest.mock('../src/components/VeyLoader', () => ({ VeyLoader: () => null }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
-jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]) }));
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => {
+    const focused = mockFocused;
+    require('react').useEffect(() => focused ? effect() : undefined, [effect, focused]);
+} }));
 void [RN.View, RN.Text, RN.Pressable];
 const input = { songId: SONG_ID, jobId: trackStart.track_job_id, trackAddRequestId: trackStart.request_id, start: 0 };
 let root: Root;
@@ -49,4 +53,20 @@ test('invalid audio shows quiet retry copy and does not reach the native factory
     expect(mockFactory).not.toHaveBeenCalled();
     expect(root.container.queryAll(n => n.children.includes(t('music.player.error')))).toHaveLength(1);
     expect(root.container.queryAll(n => n.children.includes('bad_response'))).toHaveLength(0);
+});
+
+test('one autoplay request survives late route focus without replaying on return', async () => {
+    const own = { songId: SONG_ID, jobId: input.jobId, start: 0 };
+    const render = () => act(async () => root.render(<MusicPlayer key="preview" input={own} autoPlay />));
+    mockFocused = false;
+    await render();
+    expect(mockPort.play).not.toHaveBeenCalled();
+    mockFocused = true;
+    await render();
+    expect(mockPort.play).toHaveBeenCalledTimes(1);
+    mockFocused = false;
+    await render();
+    mockFocused = true;
+    await render();
+    expect(mockPort.play).toHaveBeenCalledTimes(1);
 });

@@ -31,9 +31,9 @@ function Browse({ signedIn }: { signedIn: boolean }) {
     const [query, setQuery] = useState('');
     const [mood, setMood] = useState('all');
     const [playing, setPlaying] = useState<string>();
-    const [error, setError] = useState(false);
-    const stop = useCallback(() => { setPlaying(undefined); setError(false); }, []);
-    const fail = useCallback(() => { setPlaying(undefined); setError(true); }, []);
+    const [error, setError] = useState<string>();
+    const stop = useCallback(() => { setPlaying(undefined); setError(undefined); }, []);
+    const fail = useCallback(() => { setPlaying(undefined); setError(playing); }, [playing]);
     useFocusEffect(useCallback(() => stop, [stop]));
     const { songs, history, albums, access, covers, art } = useDiscover(api, signedIn);
     const { labels, templates, groups } = browseMusic(query, mood);
@@ -43,15 +43,19 @@ function Browse({ signedIn }: { signedIn: boolean }) {
     const mine = songs.data?.filter(personal) ?? [];
     const publicRows = albums.data?.filter(row => mood === 'all' && matchesMusic(query, row.title, row.handle, row.display_name)) ?? [];
     const empty = !(recent.length || mine.length || publicRows.length || templates.length || groups.length);
-    const play = (id: string) => { setError(false); setPlaying(id === playing ? undefined : id); };
+    const play = (id: string) => { setError(undefined); setPlaying(id === playing ? undefined : id); };
     const playLabel = (id: string, title: string) => playing === id ? t('musicLicensed.stop', { title }) : t('musicLicensed.play', { title });
-    const songTile = (row: MusicSongRow) => <DiscoverTile key={row.id} title={row.title} uri={covers.get(row.id)}
-        label={t('music.openNamed', { title: row.title })} detail={trackAboutLine(row.about, t) ?? undefined}
-        onPress={() => router.push({ pathname: '/music/[id]', params: { id: row.id } } as never)}>
-        {row.audio_url !== null ? <Button variant="secondary" label={playLabel(row.id, row.title)} onPress={() => play(row.id)} /> : null}
-    </DiscoverTile>;
-    const current = [...recent, ...mine].find(row => row.id === playing);
-    const licensed = groups.flatMap(group => group.tracks).find(track => track.id === playing);
+    const songTile = (row: MusicSongRow, shelf: string) => {
+        const id = shelf + row.id;
+        return <DiscoverTile key={row.id} title={row.title} uri={covers.get(row.id)}
+            label={t('music.openNamed', { title: row.title })} detail={trackAboutLine(row.about, t) ?? undefined}
+            onPress={() => router.push({ pathname: '/music/[id]', params: { id: row.id } } as never)}>
+            {row.audio_url !== null ? <Button variant="secondary" label={playLabel(id, row.title)} onPress={() => play(id)} /> : null}
+            {playing === id ? <Suspense fallback={<Text>{t('music.loading')}</Text>}>
+                <PrivatePreview id={row.id} title={row.title} />
+            </Suspense> : null}
+        </DiscoverTile>;
+    };
     const sections = [
         { title: t('musicDiscover.home.recentlyPlayed'), items: recent, retry: history.retry },
         { title: t('musicDiscover.home.yourSongs'), items: mine, retry: songs.retry },
@@ -78,14 +82,9 @@ function Browse({ signedIn }: { signedIn: boolean }) {
                 <Chip key={value} label={label} accessibilityRole="tab" selected={mood === value} onPress={() => filter(query, value)} />)}
         </ScrollView>
         {query || mood !== 'all' ? <Button variant="tertiary" label={t('musicDiscover.home.clearFilters')} onPress={() => filter('', 'all')} /> : null}
-        <Suspense fallback={<Text>{t('music.loading')}</Text>}>
-            {current ? <PrivatePreview key={current.id} id={current.id} title={current.title} /> : null}
-            {licensed ? <LicensedPreview key={licensed.id} url={licensedAudioUrl(licensed)} stop={stop} fail={fail} /> : null}
-        </Suspense>
-        {error ? <Text accessibilityRole="alert">{t('musicDiscover.home.audioOffline')}</Text> : null}
         {empty ? <Text accessibilityLiveRegion="polite">{songs.pending || albums.pending || history.pending ? t('music.loading') : t('musicDiscover.home.noMatches')}</Text> : null}
         {sections.map(section => section.retry ? <Retry key={section.title} title={section.title} retry={section.retry} /> :
-            <DiscoverShelf key={section.title} title={section.title} items={section.items} render={songTile} />)}
+            <DiscoverShelf key={section.title} title={section.title} items={section.items} render={row => songTile(row, section.title)} onToggle={stop} />)}
         {albums.retry ? <Retry title={t('musicDiscover.home.publicAlbums')} retry={albums.retry} /> :
             <DiscoverShelf title={t('musicDiscover.home.publicAlbums')} items={publicRows} render={album =>
                 <DiscoverTile key={album.slug} title={album.title} uri={art.get(album.slug)} label={album.title}
@@ -96,11 +95,18 @@ function Browse({ signedIn }: { signedIn: boolean }) {
                 label={t('musicDiscover.use', { title: seed.title })}
                 detail={t('musicDiscover.details', { mood: t(`musicDiscover.mood.${seed.mood}`), bpm: seed.bpm, key: seed.musicalKey })}
                 onPress={() => router.push({ pathname: '/music/create', params: { sample: seed.id } } as never)} />} />
-        {(allGroups ? groups : groups.slice(0, 3)).map(group => <DiscoverShelf key={group.category} title={group.label} items={group.tracks} render={track => {
+        {(allGroups ? groups : groups.slice(0, 3)).map(group => <DiscoverShelf key={group.category} title={group.label} items={group.tracks} onToggle={stop} render={track => {
             const start = licensedStart(track);
             return <DiscoverTile key={track.id} title={track.title} uri={licensedArtworkUrl(track)}
                 label={playLabel(track.id, track.title)} onPress={() => play(track.id)} playback={playing === track.id}
                 detail={t('musicLicensed.meta', { creator: track.creator, duration: formatDuration(track.durationSec) })}>
+                {playing === track.id ? <Suspense fallback={<Text>{t('music.loading')}</Text>}>
+                    <LicensedPreview url={licensedAudioUrl(track)} stop={stop} fail={fail} />
+                </Suspense> : null}
+                {error === track.id ? <>
+                    <Text accessibilityRole="alert">{t('musicDiscover.home.audioOffline')}</Text>
+                    <Button label={t('music.retry')} onPress={() => play(track.id)} />
+                </> : null}
                 {start ? <Button label={t('musicLicensed.use', { title: track.title })}
                     onPress={() => router.push({ pathname: '/music/create', params: start } as never)} /> : null}
                 {playing === track.id ? <Text selectable variant="footnote">{track.attribution} {track.licenseUrl}</Text> : null}

@@ -5,8 +5,8 @@ import { ds } from '../../theme';
 import { SongCover } from '../library/MediaTape';
 import { Card, Icon, Text, themedStyles, useThemedStyles } from '../ui';
 
-export function DiscoverShelf<T>({ title, items, render }: {
-    title: string; items: readonly T[]; render: (item: T) => ReactNode;
+export function DiscoverShelf<T>({ title, items, render, onToggle }: {
+    onToggle?: () => void; title: string; items: readonly T[]; render: (item: T) => ReactNode;
 }) {
     const s = useThemedStyles(sheets);
     const [expanded, setExpanded] = useState(false);
@@ -28,7 +28,7 @@ export function DiscoverShelf<T>({ title, items, render }: {
             <Text variant="title3" accessibilityRole="header" style={s.title}>{title}</Text>
             {items.length > 1 ? <Pressable ref={control} style={s.toggle} accessibilityRole="button"
                 accessibilityState={{ expanded }} accessibilityLabel={rawText(action) + ', ' + rawText(title)}
-                onPress={() => { changed.current = true; setExpanded(!expanded); }}>
+                onPress={() => { onToggle?.(); changed.current = true; setExpanded(!expanded); }}>
                 <Text variant="bodyStrong" tone="accent">{action}</Text>
             </Pressable> : null}
         </View>

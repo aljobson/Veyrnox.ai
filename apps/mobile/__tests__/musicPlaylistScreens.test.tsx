@@ -12,14 +12,14 @@ import { plural, t } from '../src/lib/i18n';
 import { DISCOVER_SEEDS, buildSamplePrompt } from '../src/lib/music/discoverSeeds';
 import { playlist, created, playlistId, songId, secondId, deferred } from './fixtures/musicPlaylists';
 import { entitlements } from './fixtures/musicCreate';
-import { trashedRow } from './fixtures/music';
+import { song, trashedRow } from './fixtures/music';
 import { isAudioFocusOwner } from '../src/lib/audioFocus';
 import { licensedAudioUrl } from '../src/lib/music/licensedLibrary';
 import { LICENSED_TRACKS } from '../src/lib/music/licensedTracks';
 const mockApi = { request: jest.fn() }, mockPush = jest.fn();
 let mockFocused = true;
 let mockGeneration = 0;
-const mockPlayer = { play: jest.fn() };
+const mockPlayer = { play: jest.fn(), addListener: jest.fn((_name: string, _listener: (event: {error: string}) => void) => ({ remove: jest.fn() })) };
 jest.mock('expo-audio', () => ({
     useAudioPlayer: () => mockPlayer, useAudioPlayerStatus: () => ({ isLoaded: true }),
     setAudioModeAsync: async () => undefined,
@@ -281,4 +281,37 @@ test('Discover releases licensed audio on blur and on account switch', async () 
     mockGeneration++;
     await mount(<Discover />);
     expect(isAudioFocusOwner(owner)).toBe(false);
+});
+
+test('Discover exposes a retry as soon as native playback reports an error', async () => {
+    await mount(<Discover />);
+    await click(t('musicLicensed.play', { title: 'Rounding' }));
+    const listener = mockPlayer.addListener.mock.calls[0][1];
+    await act(async () => listener({ error: '503' }));
+    expect(text(t('musicDiscover.home.audioOffline')).length).toBeGreaterThan(0);
+    expect(button(t('musicLicensed.stop', { title: 'Rounding' }))).toBeUndefined();
+    await click(t('music.retry'));
+    expect(mockPlayer.play).toHaveBeenCalledTimes(2);
+});
+
+test('duplicate song in history and library opens one preview and can retry detail failure', async () => {
+    mockGeneration = 1;
+    let details = 0;
+    mockApi.request.mockImplementation(async (path: string) => {
+        if (path.endsWith('/songs/s1')) {
+            if (!details++) throw new Error('offline');
+            return song;
+        }
+        return path.endsWith('/entitlements') ? entitlements : { albums: [], songs: [song], covers: [] };
+    });
+    await mount(<Discover />);
+    const play = t('musicLicensed.play', { title: song.title });
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === play && n.props.onClick)).toHaveLength(2);
+    await click(play);
+    expect(details).toBe(1);
+    expect(text(t('musicDiscover.home.audioOffline'))).toHaveLength(1);
+    expect(button(play)).toBeDefined();
+    await click(t('music.retry'));
+    expect(details).toBe(2);
+    expect(text(t('musicDiscover.home.audioOffline'))).toHaveLength(0);
 });
