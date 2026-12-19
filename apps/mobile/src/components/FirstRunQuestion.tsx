@@ -3,6 +3,7 @@ import { GoalImageExample } from './GoalImageExample';
 import { ActivityIndicator, I18nManager, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
+import { FIRST_RUN_CLOSING_SHOWCASE_CLIP } from '../lib/firstRunShowcaseClips';
 import { t } from '../lib/i18n';
 import { rawText } from '../lib/i18n/translate';
 import { useAnnouncement } from '../lib/useAnnouncement';
@@ -38,7 +39,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
             <OnboardingQuestionProgress step={2} total={3} busy={busy} />
             <ScrollView contentContainerStyle={styles.body}>
                 <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
-                {choice !== 'publish' ? <GoalPreviewStage firstRun selectedChoice={choice} /> : null}
+                <GoalPreviewStage firstRun selectedChoice={choice === 'publish' ? null : choice} lockedClipId={choice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} />
                 {goal === 'image' ? <GoalImageExample /> : null}
                 <Text maxFontSizeMultiplier={0}>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
                 <Button label={LABEL[choice]()} disabled={busy} onPress={() => onAnswer(goal, choice === 'publish' ? undefined : choice)} />

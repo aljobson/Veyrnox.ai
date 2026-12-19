@@ -1,9 +1,12 @@
 import { act } from 'react';
-import { AppState, AccessibilityInfo } from 'react-native';
+import { AppState, AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
+import { AppearanceContext } from '../src/components/ui/AppearanceContext';
+import { GoalImageExample } from '../src/components/GoalImageExample';
 import { FIRST_RUN_PREVIEW_ASPECT_RATIO, GoalPreviewStage } from '../src/components/GoalPreviewStage';
-import { FIRST_RUN_MENU_SHOWCASE_CLIPS, FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
+import { FIRST_RUN_CLOSING_SHOWCASE_CLIP, FIRST_RUN_MENU_SHOWCASE_CLIPS, FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
 import type { CatalogModel } from '../src/lib/media';
+import { DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
 
 
 function mockCreatePlayer(source: string) {
@@ -147,6 +150,45 @@ test('selectedChoice locks first-run preview to the matching menu clip without a
     expect(mockPlayers).toHaveLength(1);
 });
 
+test('remaining three locked clips render on their selected screens in the 1080:604 cover frame without auto-cycling', async () => {
+    jest.useFakeTimers();
+    mockShowcaseCredits = { 'kling:3:36:chanel_dance': 170 };
+
+    // 4. Edit a video -> Edit the Sky
+    await act(async () => root.render(<GoalPreviewStage key="edit-video" firstRun selectedChoice="edit-video" />));
+    expect(mockPlayers[0].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Edit the Sky');
+    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
+    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(0);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
+    expect(mockPlayers).toHaveLength(1);
+
+    // 5. Edit music -> Music Video Duo
+    await act(async () => root.render(<GoalPreviewStage key="edit-music" firstRun selectedChoice="edit-music" />));
+    expect(mockPlayers[1].source).toMatch(/showcase\/creator-community-music-video-duo\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Music Video Duo');
+    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
+    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(0);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
+    expect(mockPlayers).toHaveLength(2);
+
+    // 6. Last screen in flow (Publish something) -> Chanel Dance
+    await act(async () => root.render(<GoalPreviewStage key="publish" firstRun lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />));
+    expect(mockPlayers[2].source).toBe('https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_video/chanel_dance.mp4');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Chanel Dance');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('170');
+    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
+    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(0);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
+    expect(mockPlayers).toHaveLength(3);
+});
+
 test('reduced motion never starts playback automatically', async () => {
     reduceMotion = true;
     await act(async () => root.render(<GoalPreviewStage />));
@@ -190,4 +232,30 @@ test('paywall shows its poster before the native modal is presented, without sta
     await act(async () => root.render(<GoalPreviewStage presented />));
     expect(mockPlayers).toHaveLength(1);
     expect(mockPlayers[0].source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
+});
+
+test('first-run GoalImageExample caption preserves themed primary text color instead of clobbering it with undefined', async () => {
+    mockCatalogModels = [
+        { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 12, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } },
+    ];
+    const darkSettings = { ...DEFAULT_APPEARANCE, theme: 'dark' as const };
+    const darkPalette = tokensForScheme('dark', darkSettings);
+    await act(async () => root.render(
+        <AppearanceContext.Provider value={darkSettings}>
+            <GoalImageExample />
+        </AppearanceContext.Provider>,
+    ));
+    const caption = byTestId('goal-image-example-caption')[0];
+    expect(textOf(caption)).toContain('Nano Banana Pro');
+    expect(textOf(caption)).toContain('12');
+    expect(StyleSheet.flatten(caption.props.style).color).toBe(darkPalette.textPrimary);
+
+    // Non-first-run (hard paywall) keeps explicit white text over the dark modal surface.
+    await act(async () => root.render(
+        <AppearanceContext.Provider value={darkSettings}>
+            <GoalImageExample models={mockCatalogModels} />
+        </AppearanceContext.Provider>,
+    ));
+    const paywallCaption = byTestId('goal-image-example-caption')[0];
+    expect(StyleSheet.flatten(paywallCaption.props.style).color).toBe('white');
 });

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { subscribeCacheUser } from './appCache';
 import { config } from './config';
 import type { OneQuestionChoice } from './firstProfile';
+import type { t } from './i18n';
 import type { CatalogModel } from './media';
 
 export interface FirstRunShowcaseClip {
     readonly id: string;
-    readonly title: string;
+    readonly titleKey: Parameters<typeof t>[0];
     readonly video: string;
     readonly poster: string | null;
     readonly modelIds: readonly string[];
@@ -20,7 +21,7 @@ export interface FirstRunShowcaseClip {
 export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     {
         id: 'viral-modern-montage',
-        title: 'Modern Montage',
+        titleKey: 'paywallOffer.clip.modernMontage',
         video: '/showcase/viral-modern-montage.mp4',
         poster: '/showcase/viral-modern-montage.jpg',
         modelIds: ['kling-3.0-i2v'],
@@ -28,7 +29,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     },
     {
         id: 'viral-flash-comic',
-        title: 'Flash Comic',
+        titleKey: 'paywallOffer.clip.flashComic',
         video: '/showcase/viral-flash-comic.mp4',
         poster: '/showcase/viral-flash-comic.jpg',
         modelIds: ['kling-3.0-i2v'],
@@ -36,7 +37,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     },
     {
         id: 'creator-community-nightlife-dj-set',
-        title: 'Nightlife DJ Set',
+        titleKey: 'paywallOffer.clip.nightlifeDjSet',
         video: '/showcase/creator-community-nightlife-dj-set.mp4',
         poster: '/showcase/creator-community-nightlife-dj-set.jpg',
         modelIds: ['kling-3.0-i2v'],
@@ -44,7 +45,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     },
     {
         id: 'creator-edit-the-sky',
-        title: 'Edit the Sky',
+        titleKey: 'paywallOffer.clip.editTheSky',
         video: '/showcase/creator-edit-the-sky.mp4',
         poster: '/showcase/creator-edit-the-sky.jpg',
         modelIds: ['kling-3.0-i2v'],
@@ -52,7 +53,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     },
     {
         id: 'creator-community-music-video-duo',
-        title: 'Music Video Duo',
+        titleKey: 'paywallOffer.clip.musicVideoDuo',
         video: '/showcase/creator-community-music-video-duo.mp4',
         poster: '/showcase/creator-community-music-video-duo.jpg',
         modelIds: ['kling-3.0-i2v'],
@@ -60,22 +61,24 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     },
     {
         id: 'kling:3:36:chanel_dance',
-        title: 'Chanel Dance',
+        titleKey: 'paywallOffer.clip.chanelDance',
         video: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_video/chanel_dance.mp4',
         poster: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_cover/chanel_dance.jpeg',
         modelIds: [],
     },
 ];
 
-// Owner refined the first-run menu on 19 December 2026 to show only the first three
-// locked goal clips (Create a video, Create an image, Create a Song). All six clips stay
-// defined in FIRST_RUN_SHOWCASE_CLIPS above so the remaining three can return later.
+// Owner refined the first-run flow on 19 December 2026: "start with 3 and the other 3 on selected screens".
+// Question 1 starts with the first three goal clips (Create a video, Create an image, Create a Song);
+// the remaining three appear on their selected screens (Edit a video -> Edit the Sky,
+// Edit music -> Music Video Duo, Publish something / last screen -> Chanel Dance).
 export const FIRST_RUN_MENU_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = FIRST_RUN_SHOWCASE_CLIPS.slice(0, 3);
+export const FIRST_RUN_CLOSING_SHOWCASE_CLIP: FirstRunShowcaseClip = FIRST_RUN_SHOWCASE_CLIPS[FIRST_RUN_SHOWCASE_CLIPS.length - 1];
 
 // Outside first run (hard paywall), Ellis remains the single paywall clip.
 export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
     id: 'ellis-dance-trio',
-    title: 'Ellis',
+    titleKey: 'paywallOffer.example',
     video: '/examples/ellis-dance-trio.mp4',
     poster: null,
     modelIds: ['nano-banana-pro-edit', 'kling-3.0-i2v'],
@@ -87,10 +90,20 @@ export const GOAL_PREVIEW_CYCLE_MS = 5000;
 
 export function clipIndexForGoalChoice(
     choice: OneQuestionChoice | null | undefined,
-    clips: readonly FirstRunShowcaseClip[] = FIRST_RUN_MENU_SHOWCASE_CLIPS,
+    clips: readonly FirstRunShowcaseClip[] = FIRST_RUN_SHOWCASE_CLIPS,
 ): number {
     if (!choice) return -1;
     return clips.findIndex(c => c.goalChoice === choice);
+}
+
+export function showcaseClipForGoalChoice(choice: OneQuestionChoice | null | undefined): FirstRunShowcaseClip | null {
+    const index = clipIndexForGoalChoice(choice, FIRST_RUN_SHOWCASE_CLIPS);
+    return index >= 0 ? FIRST_RUN_SHOWCASE_CLIPS[index] : null;
+}
+
+export function showcaseClipById(id: string | null | undefined): FirstRunShowcaseClip | null {
+    if (!id) return null;
+    return FIRST_RUN_SHOWCASE_CLIPS.find(c => c.id === id) ?? null;
 }
 
 export function resolveShowcaseUrl(path: string, base: string = config.apiBase): string {
