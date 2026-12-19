@@ -67,6 +67,11 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     },
 ];
 
+// Owner refined the first-run menu on 19 December 2026 to show only the first three
+// locked goal clips (Create a video, Create an image, Create a Song). All six clips stay
+// defined in FIRST_RUN_SHOWCASE_CLIPS above so the remaining three can return later.
+export const FIRST_RUN_MENU_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = FIRST_RUN_SHOWCASE_CLIPS.slice(0, 3);
+
 // Outside first run (hard paywall), Ellis remains the single paywall clip.
 export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
     id: 'ellis-dance-trio',
@@ -77,12 +82,15 @@ export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
     isEllis: true,
 };
 
-export const GOAL_SHOWCASE_CLIP_COUNT = FIRST_RUN_SHOWCASE_CLIPS.filter(c => c.goalChoice !== undefined).length;
+export const GOAL_SHOWCASE_CLIP_COUNT = FIRST_RUN_MENU_SHOWCASE_CLIPS.filter(c => c.goalChoice !== undefined).length;
 export const GOAL_PREVIEW_CYCLE_MS = 5000;
 
-export function clipIndexForGoalChoice(choice: OneQuestionChoice | null | undefined): number {
+export function clipIndexForGoalChoice(
+    choice: OneQuestionChoice | null | undefined,
+    clips: readonly FirstRunShowcaseClip[] = FIRST_RUN_MENU_SHOWCASE_CLIPS,
+): number {
     if (!choice) return -1;
-    return FIRST_RUN_SHOWCASE_CLIPS.findIndex(c => c.goalChoice === choice);
+    return clips.findIndex(c => c.goalChoice === choice);
 }
 
 export function resolveShowcaseUrl(path: string, base: string = config.apiBase): string {
