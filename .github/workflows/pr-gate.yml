@@ -107,7 +107,8 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          allowed_bots: 'claude'
+          # Bots that open or push PRs here. Without them both actions refuse the run before reviewing.
+          allowed_bots: 'claude,openbotgit'
           display_report: 'false'
           prompt: ${{ steps.prompt.outputs.text }}
           claude_args: >-
@@ -150,7 +151,7 @@ jobs:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           prompt-file: ${{ steps.prompt.outputs.file }}
           permission-profile: ':read-only'
-          allow-bot-users: 'claude[bot]'
+          allow-bot-users: 'claude[bot],openbotgit[bot]'
           output-schema: '{"type":"object","additionalProperties":false,"required":["verdict","summary","findings"],"properties":{"verdict":{"type":"string","enum":["PASS","BLOCK"]},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["severity","file","line","rule","failure"],"properties":{"severity":{"type":"string","enum":["CRITICAL","HIGH","MEDIUM"]},"file":{"type":"string"},"line":{"type":["integer","null"]},"rule":{"type":"string"},"failure":{"type":"string"}}}}}}'
 
       - name: Is a verdict still missing?
