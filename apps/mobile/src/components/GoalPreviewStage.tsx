@@ -7,22 +7,27 @@ import { type CatalogModel } from '../lib/media';
 import { plural, t } from '../lib/i18n';
 import {
     clipCreditsFor,
+    clipIndexForGoalChoice,
     ELLIS_SHOWCASE_CLIP,
     FIRST_RUN_SHOWCASE_CLIPS,
     GOAL_PREVIEW_CYCLE_MS,
+    GOAL_SHOWCASE_CLIP_COUNT,
     nextShowcaseClipIndex,
     resolveShowcaseUrl,
     useFirstRunShowcaseCredits,
 } from '../lib/firstRunShowcaseClips';
+import type { OneQuestionChoice } from '../lib/firstProfile';
 import { ds } from '../theme';
 import { useReducedMotionResolved } from './ui/useReducedMotion';
 import { OfferButton } from './paywall/OfferButton';
 import { Text, themedStyles, useThemedStyles } from './ui';
 
-// Owner replaced the 17 December 2026 Ellis-only first-run choice with all showcase clips on 19 December 2026.
+// Owner locked the six first-run showcase clips on 19 December 2026:
+// with nothing selected, cycle the five goal clips every 5s; when a goal is selected or focused,
+// show its matching clip; Chanel Dance sits last and is not tied to a goal.
 // Outside first run (hard paywall), Ellis remains the single paywall clip.
-export function GoalPreviewStage({ firstRun = false, models, presented = true, initialClipId }: {
-    presented?: boolean; firstRun?: boolean; models?: CatalogModel[]; initialClipId?: string;
+export function GoalPreviewStage({ firstRun = false, models, presented = true, initialClipId, selectedChoice = null }: {
+    presented?: boolean; firstRun?: boolean; models?: CatalogModel[]; initialClipId?: string; selectedChoice?: OneQuestionChoice | null;
 }) {
     const styles = useThemedStyles(sheets);
     const catalog = useExampleCatalog(firstRun);
@@ -31,7 +36,12 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
         ? Math.max(0, FIRST_RUN_SHOWCASE_CLIPS.findIndex(c => c.id === initialClipId))
         : 0;
     const [clipIndex, setClipIndex] = useState(initialIndex);
-    const activeClip = firstRun ? FIRST_RUN_SHOWCASE_CLIPS[clipIndex] ?? FIRST_RUN_SHOWCASE_CLIPS[0] : ELLIS_SHOWCASE_CLIP;
+    const [manualPick, setManualPick] = useState<{ forChoice: OneQuestionChoice | null; index: number } | null>(null);
+    const matchedGoalIndex = firstRun ? clipIndexForGoalChoice(selectedChoice) : -1;
+    const effectiveIndex = manualPick && manualPick.forChoice === selectedChoice
+        ? manualPick.index
+        : matchedGoalIndex >= 0 ? matchedGoalIndex : clipIndex;
+    const activeClip = firstRun ? FIRST_RUN_SHOWCASE_CLIPS[effectiveIndex] ?? FIRST_RUN_SHOWCASE_CLIPS[0] : ELLIS_SHOWCASE_CLIP;
     const total = clipCreditsFor(activeClip, models ?? catalog, templateCredits);
     const reduced = useReducedMotionResolved();
     const [reader, setReader] = useState<boolean | null>(null);
@@ -60,6 +70,7 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
     };
     const selectClip = (nextIndex: number) => {
         setClipIndex(nextIndex);
+        setManualPick({ forChoice: selectedChoice, index: nextIndex });
         setShown(false);
         setFailed(false);
         setFailures(0);
@@ -67,15 +78,15 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
     useEffect(() => { setManual(null); }, [reduced, reader]);
     useEffect(() => { if (!active) { setManual(null); setShown(false); } }, [active]);
     useEffect(() => {
-        if (!firstRun || !playing || !autoplay || FIRST_RUN_SHOWCASE_CLIPS.length < 2) return;
+        if (!firstRun || !playing || !autoplay || matchedGoalIndex >= 0 || GOAL_SHOWCASE_CLIP_COUNT < 2) return;
         const timer = setTimeout(() => {
-            setClipIndex(current => nextShowcaseClipIndex(current, FIRST_RUN_SHOWCASE_CLIPS.length));
+            setClipIndex(current => nextShowcaseClipIndex(current, GOAL_SHOWCASE_CLIP_COUNT));
             setShown(false);
             setFailed(false);
             setFailures(0);
         }, GOAL_PREVIEW_CYCLE_MS);
         return () => clearTimeout(timer);
-    }, [firstRun, playing, autoplay, clipIndex]);
+    }, [firstRun, playing, autoplay, clipIndex, matchedGoalIndex]);
     const { height, width, fontScale } = useWindowDimensions();
     const beside = !firstRun && fontScale < 1.6;
     const frame = beside ? { width: Math.min(width * .46, Math.min(128, Math.max(88, height - 692)) * 1928 / 1072) } : { width: '100%' as const };

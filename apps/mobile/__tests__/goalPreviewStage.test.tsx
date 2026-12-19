@@ -94,25 +94,37 @@ test('first run lists all six locked showcase clips (five Build 88 goal clips + 
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
     expect(nodes('Image')).toHaveLength(0);
 
-    // Auto-rotates to the second showcase clip (Flash Comic / viral-flash-comic).
+    // Auto-rotates through all five goal clips every 5s and wraps back to Modern Montage (Chanel Dance is last, not tied to a goal).
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
     expect(mockPlayers[1].source).toMatch(/showcase\/viral-flash-comic\.mp4$/);
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Flash Comic');
-
-    // Selecting Edit the Sky switches directly to creator-edit-the-sky.
-    act(() => { byTestId('goal-preview-clip-creator-edit-the-sky')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
-    expect(mockPlayers[2].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Edit the Sky');
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
+    expect(mockPlayers[2].source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
+    expect(mockPlayers[3].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
+    expect(mockPlayers[4].source).toMatch(/showcase\/creator-community-music-video-duo\.mp4$/);
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
+    expect(mockPlayers[5].source).toMatch(/showcase\/viral-modern-montage\.mp4$/);
 
     // Selecting Chanel Dance switches directly to its live catalog video and credit cost.
     act(() => { byTestId('goal-preview-clip-kling:3:36:chanel_dance')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
-    expect(mockPlayers[3].source).toContain('chanel_dance.mp4');
+    expect(mockPlayers[6].source).toContain('chanel_dance.mp4');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Chanel Dance');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('170');
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
     expect(nodes('Image')).toHaveLength(0);
-    act(() => mockPlayers[3].emitStatus('error'));
+    act(() => mockPlayers[6].emitStatus('error'));
     expect(nodes('Image')).toHaveLength(1);
+});
+
+test('selectedChoice locks first-run preview to the matching goal clip without auto-cycling', async () => {
+    jest.useFakeTimers();
+    await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice="edit-video" />));
+    expect(mockPlayers[0].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Edit the Sky');
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
+    expect(mockPlayers).toHaveLength(1);
 });
 
 test('reduced motion never starts playback automatically', async () => {
