@@ -38,3 +38,8 @@ test('a reviewer stopped by billing is named in the error, not just "no result"'
     assert.match(wf, /is out of credit; top it up/);
     assert.match(wf, /Quota exceeded/);
 });
+
+test('both reviewer actions admit the bots that open or push PRs', () => {
+    assert.match(wf, /allowed_bots: 'claude,openbotgit'\n/);
+    assert.match(wf, /allow-bot-users: 'claude\[bot\],openbotgit\[bot\]'\n/);
+});
