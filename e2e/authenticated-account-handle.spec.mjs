@@ -40,7 +40,7 @@ async function install(page, { handles = notOpenHandleState(), refuse = null } =
   } });
   return { fixture, held };
 }
-const writes = fixture => fixture.requests.filter(entry => entry.method !== 'GET' && /\/account\/handle|\/social-cinema\/profile$/.test(entry.path))
+const writes = fixture => fixture.requests.filter(entry => entry.method !== 'GET' && /\/(?:account\/handle(?:\/consent)?|social-cinema\/profile)$/.test(entry.path))
   .map(({ method, path, body }) => ({ method, path, body }));
 const card = page => page.locator('section[aria-labelledby="handle-heading"]');
 const question = page => page.getByTestId('handle-consent');
