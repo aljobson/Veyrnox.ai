@@ -95,12 +95,12 @@ export function headerCreditsOptions(options?: { lead?: ReactNode; palette?: Pal
         } : {}),
     };
 }
-export function HeaderRight({ palette }: { palette?: Palette }) {
+export function HeaderRight({ palette, showCredits = true }: { palette?: Palette; showCredits?: boolean }) {
     const styles = useThemedStyles(sheets);
     return (
         <View style={styles.row}>
             <SearchButton palette={palette} />
-            <CreditsChip palette={palette} />
+            {showCredits ? <CreditsChip palette={palette} /> : null}
             <AvatarButton palette={palette} />
         </View>
     );
