@@ -3552,6 +3552,18 @@
     "ratio": 1.64
   },
   {
+    "id": "wins.busiestDay",
+    "english": "Busiest day",
+    "translation": "Самый активный день",
+    "ratio": 1.73
+  },
+  {
+    "id": "wins.exportedLength",
+    "english": "Exported video length",
+    "translation": "Длительность экспортированного видео",
+    "ratio": 1.71
+  },
+  {
     "id": "job.holdToDelete",
     "english": "Hold to delete",
     "translation": "Удерживайте для удаления",

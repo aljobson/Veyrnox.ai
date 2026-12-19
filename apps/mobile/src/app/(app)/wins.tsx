@@ -3,11 +3,12 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Card, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
+import { WinsYearSections } from '../../components/wins/WinsYearSections';
 import { useYourWins } from '../../lib/useYourWins';
 import { t, plural, formatNumber, getLocale } from '../../lib/i18n';
 import { ds } from '../../theme';
 export default function YourWinsScreen() {
-    const { data, loading } = useYourWins(true);
+    const { data, loading } = useYourWins(true, true);
     const [range, setRange] = useState<'week' | 'all'>('week');
     const styles = useThemedStyles(sheets);
     const value = data?.[range];
@@ -28,6 +29,7 @@ export default function YourWinsScreen() {
             <Row label={t('wins.credits')} value={formatNumber(value.credits_used)} />
             <Row label={t('wins.posts')} value={formatNumber(value.posts)} />
             {value.views && <><Row label={t('wins.views')} value={formatNumber(value.views.total)} /><Text variant="caption">{t('wins.reported', { networks: value.views.networks.join(', ') })}</Text></>}
+            <WinsYearSections data={data} period={value} dateText={dateText} />
             {data.streak && <View style={styles.section}>
                 <Text variant="title2" accessibilityRole="header">{t('wins.streak')}</Text>
                 <Row label={t('wins.current')} value={plural('wins.days', data.streak.current, { count: formatNumber(data.streak.current) })} />

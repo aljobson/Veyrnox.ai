@@ -5412,6 +5412,30 @@
     "ratio": 1.8
   },
   {
+    "id": "wins.busiestDay",
+    "english": "Busiest day",
+    "translation": "Jour le plus actif",
+    "ratio": 1.64
+  },
+  {
+    "id": "wins.mostUsed",
+    "english": "Most used",
+    "translation": "Le plus utilisé",
+    "ratio": 1.67
+  },
+  {
+    "id": "wins.lastPost",
+    "english": "Last post {date}",
+    "translation": "Dernière publication {date}",
+    "ratio": 1.69
+  },
+  {
+    "id": "wins.socialEmpty",
+    "english": "No posts in this period yet.",
+    "translation": "Aucune publication sur cette période pour le moment.",
+    "ratio": 1.86
+  },
+  {
     "id": "job.holdToDelete",
     "english": "Hold to delete",
     "translation": "Maintenir pour supprimer",
