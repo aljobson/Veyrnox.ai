@@ -69,7 +69,8 @@ import { isAudioDriven, isSoundPass, isSpeechModel, missingNeedKey, missingRequi
 import { estimateCredits, fetchCatalog, kindOf, promptRequired, textInput, type CatalogModel } from '../../lib/media';
 import { expectedDurationMs } from '../../lib/generationProgress';
 import { portraitAsPickedFile, startOddlingId } from '../../lib/oddlingsAnimate';
-import { legacyReferences, replaceSlotReferences, slotsFor, type GenerationReference, type PickedFile, type SlotName } from '../../lib/sources';
+import { referencesFromHandoff, useCreateAttachments } from './useCreateAttachments';
+import { replaceSlotReferences, slotsFor, type PickedFile, type SlotName } from '../../lib/sources';
 import { plural, t } from '../../lib/i18n';
 import { creativeFeature } from '../../lib/creativeFeatures';
 import { consumeCreativeSourceHandoff, readCreativeSourceHandoff } from '../../lib/creativeSourceHandoff';
@@ -95,9 +96,10 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const [prompt, setPrompt] = useState(typeof presetPrompt === 'string' ? presetPrompt : ''); const [revealedPrompt, setRevealedPrompt] = useState<string | null>(null); const [revealing, setRevealing] = useState<'idle' | 'loading' | 'error'>('idle');
     const [duration, setDuration] = useState<number | null>(null);
     const [busy, setBusy] = useState(false); const asking = useRef(false); // set while the AI agreement is being asked
-    // Storage keys of the files already uploaded, by slot, and the slots still uploading.
-    const [references, setReferences] = useState<readonly GenerationReference[]>(() => handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
-    const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
+    const {
+        references, setReferences, setSending, attaching, setAttaching,
+        unresolvedFile, setUnresolvedFile, uploading, waiting, placeAttached,
+    } = useCreateAttachments(handedSources);
     const [error, setError] = useState<string | null>(null); const front = useScreenFront(!host); useConsentOnEntry(aiConsent, asking, setError, front && (!host || host.askConsent), host?.onConsentAsked); // AI consent on entry, before a prompt (QA 2026-12-07)
     const [opts, setOpts] = useState<OptionValues>({ aspect: null, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' });
     const [cameraOn, setCameraOn] = useState(false);
@@ -119,8 +121,6 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const [complete, setComplete] = useState(false);
     const [settled, setSettled] = useState(0); const [failedBatch, setFailedBatch] = useState<number | null>(null);
     const [sheet, setSheet] = useState<string | null>(null); const [sourceSlot, setSourceSlot] = useState<string | null>(null);
-    const [unresolvedFile, setUnresolvedFile] = useState(false);
-    const [attaching, setAttaching] = useState(false);
     const [confirmed, setConfirmed] = useState(0);
     const batch = useRef(0);
     const balanceSeq = useRef(0);
@@ -191,7 +191,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
                 // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
                 setOpts(value => ({ ...value, aspect: value.aspect ?? base.aspect, negative: value.negative || base.negative }));
-                setReferences(handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
+                setReferences(referencesFromHandoff(handedSources));
                 setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null);
                 if (handedSources?.settings) {
                     const saved = acceptedSettings(found, handedSources.settings);
@@ -253,8 +253,6 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     }, [startId, takesStartImage]);
     const openHere = host?.open;
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]));
-    const uploading = attaching || Object.values(sending).some(Boolean);
-    const waiting = uploading || unresolvedFile;
     useCreateTabReturn(openHere, front, {
         turn, resaveDraft, hasFiles: references.length > 0 || !!startFile || !!handedSources?.left?.references.length, hasWords: !!prompt.trim(),
         blocked: () => busy || waiting || asking.current || !!results || !!retry.current,
@@ -306,18 +304,6 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const photoContract =  !cameraOn && !characterOn && fidelityTemplateId(contract, templateBoundPrompt(contract, text, modelId, contract?.slotCount || 1), modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), duration_seconds: isVideo ? duration : null }) ? contract : null;
     const boundCount = contract?.class === 'bound' && modelId === contract.modelId ? contract.slotCount || 0 : 0; const photosUnavailable = contract?.class === 'bound' && modelId === contract.modelId && templatePhotosUnavailable(contract, model?.capabilities?.media);
     const slots = slotsFor(model, swapScene).filter(slot => !photoContract || slot.slot === 'image' || references.some(ref => ref.slot === slot.slot)).map(slot => photoContract ? { ...slot, maxFiles: Math.min(slot.maxFiles ?? 1, photoContract.slotCount || 1), minSide: Math.max(slot.minSide || 0, photoContract.minPhotoDimension) } : slot);
-    // Append to current slot capacity without remounting pickers or aborting uploads.
-    const placeAttached = (added: GenerationReference[]) => {
-        setReferences(all => {
-            const next = [...all];
-            for (const ref of added) {
-                const room = slots.find(x => x.slot === ref.slot)?.maxFiles ?? 1;
-                const same = (x: GenerationReference) => x.origin === ref.origin && (x.origin === 'upload' ? x.key === (ref as typeof x).key : x.asset_id === (ref as { asset_id?: string }).asset_id);
-                if (!next.some(same) && next.filter(x => x.slot === ref.slot).length < room) next.push(ref);
-            }
-            return next;
-        });
-    };
     const hasReference = references.length > 0 || !!startFile;
     const ready = !contractMissing && !photosUnavailable && (!boundCount || references.length === boundCount) && !fidelityBlocked(contract, template ? text : '') && (!photoContract || (references.length <= photoContract.requiredReferences.imageMax && references.every(ref => ref.slot === 'image'))) && (!swapScene || (references.length === swapScene.people && references.every(ref => ref.slot === 'image'))) && !waiting && !promptTooLong && slots.every(slot => (!slot.required || references.some(ref => ref.slot === slot.slot)) && references.filter(ref => ref.slot === slot.slot).length <= (slot.maxFiles ?? 1)) && (!promptRequired(model) || !!text.trim()) && !seedIsInvalid(opts.seed) && !voiceIsMissing(options, opts.voice) && !audioLengthInvalid(options, opts.audioSeconds);
     const requestPrompt = !cameraOn && !characterOn ? templateBoundPrompt(contract, text, modelId, references.length) : text;
@@ -447,7 +433,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                         /> : null}
             <AttachSheet scroll={scrollRef} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
                 <UploadLimitNote model={model} />
-                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={placeAttached} onOpen={openHere && (route => openHere(entryOf(route)))} />}
+                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={added => placeAttached(slots, added)} onOpen={openHere && (route => openHere(entryOf(route)))} />}
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
