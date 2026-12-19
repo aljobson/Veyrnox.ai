@@ -11,15 +11,24 @@ import * as slots from '../lib/generationSourceSlots.mjs';
 import * as inputTypes from '../lib/uploadInputTypes.mjs';
 import * as convert from '../app/veyrnox/_lib/uploadConvert.mjs';
 import * as pickedCheck from '../lib/pickedFileCheck.mjs';
+import * as audioRules from '../app/veyrnox/_lib/audioBarRules.mjs';
 import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
 
 const require = createRequire(import.meta.url);
 const read = path => (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const module = { exports: {} };
-const compiled = ts.transpileModule(read('app/veyrnox/_components/SourcePickers.js'), {
+const compile = path => ts.transpileModule(read(path), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
 }).outputText;
-const resolveImport = id => id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id);
+const compiled = compile('app/veyrnox/_components/SourcePickers.js');
+const load = (path, imports = {}) => {
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', compile(path))(id => imports[id] || require(id), loaded, loaded.exports);
+  return loaded.exports;
+};
+const audioBar = load('app/veyrnox/_components/AudioBar.jsx', { '../_lib/audioFocus': { claimAudioFocus() {}, releaseAudioFocus() {} }, '../_lib/audioBarRules.mjs': audioRules });
+const preview = { exports: load('app/veyrnox/_components/SourcePreview.js', { './AudioBar': audioBar }) };
+const resolveImport = id => id === './SourcePreview' ? preview.exports : id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id);
 new Function('require', 'module', 'exports', compiled)(resolveImport, module, module.exports);
 const render = (media, sources = {}) => renderToStaticMarkup(createElement(module.exports.SourcePickers, {
   media, sources, onPick() {}, onLibrary() {},
@@ -32,6 +41,17 @@ test('all declared source slots expose typed uploads and Library, including opti
   assert.equal((html.match(/type="file"/g) || []).length, 4, 'unknown slots remain unavailable');
   for (const kind of ['image', 'video', 'audio']) assert.ok(html.includes(`accept="${inputTypes.pickerAccept(kind)}"`), kind);
   assert.match(render({ endImage: {} }, { endImage: { assetId: 'fixture', previewUrl: 'https://fixture.test/end.png', label: 'End' } }), /alt="End image"/);
+});
+
+test('an attached video or sound is a player with its name, never a tick', () => {
+  const clip = { assetId: 'clip', previewUrl: 'https://fixture.test/clip.mp4', label: 'Clip' };
+  const song = { assetId: 'song', previewUrl: 'https://fixture.test/song.mp3', label: 'Song' };
+  for (const html of [render({ video: {}, audio: {} }, { video: clip, audio: song }), render({ video: { maxFiles: 2 }, audio: { maxFiles: 2 } }, { video: [clip], audio: [song] })]) {
+    assert.match(html, /<video src="https:\/\/fixture\.test\/clip\.mp4#t=0\.001" controls=""[^>]*aria-label="Clip"/);
+    assert.match(html, /role="group" aria-label="Song"[^>]*><div[^>]*data-vx-audio=""><audio src="https:\/\/fixture\.test\/song\.mp3"[^>]*><\/audio><div data-vx-audio-bar="inline"/);
+    assert.match(html, /aria-label="Play"/);
+    assert.doesNotMatch(html, /data-icon="check"/);
+  }
 });
 
 test('source hints are MIME facts, not assumptions about speech or faces', () => {

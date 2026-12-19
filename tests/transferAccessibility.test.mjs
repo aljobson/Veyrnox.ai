@@ -19,8 +19,8 @@ test('transfer ledgers use readable status text and wrap on narrow screens', () 
 });
 
 test('transfer controls retain visible focus, touch targets and busy semantics', () => {
-  assert.match(create, /min-h-11/);
-  assert.match(create, /h-11 w-11/);
+  assert.match(create, /min-h-12/);
+  assert.match(create, /h-12 w-12/);
   assert.match(prompts, /h-11 w-11/);
   assert.match(music, /aria-busy=\{busy === 'uploading'\}/);
   assert.match(publish, /aria-busy=\{busy\}/);

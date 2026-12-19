@@ -27,6 +27,9 @@ test('readiness supports the current Create state generic source blocker', () =>
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' }, missingSource: true }), [
     { id: 'source', key: 'app.create.readiness.source' },
   ]);
+  assert.deepEqual(createInputBlockers({ model: { kind: 'video' }, missingSource: true, filesLeftOut: true }), [
+    { id: 'source-left-out', key: 'app.create.attach.leftOut' },
+  ]);
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' } }), []);
 });
 
