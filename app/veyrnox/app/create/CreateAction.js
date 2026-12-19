@@ -11,7 +11,7 @@ export function CreateAction({
 }) {
   const guard = usePaidPress();
   return (<>
-  <div data-create-cost-card className="sticky bottom-3 z-30 rounded-2xl bg-vx-panel py-2 lg:static">
+  <div data-create-cost-card className="sticky bottom-3 z-30 rounded-2xl bg-vx-panel py-2 lg:static [[data-files-unused]~&]:static">
     <div data-assistant-target="create.cost" className="scroll-mt-24">
       <PricedGenerateButton assistantTarget="create.generate" describedBy="vx-generate-why"
         onClick={offerNew ? cancel : guard({ kind: model?.kind, keepIdea: draftRecovery.keepIdea, attached: draftRecovery.attached, balance, price: payable }, onSubmit)}

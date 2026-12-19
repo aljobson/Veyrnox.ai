@@ -84,12 +84,11 @@ test('a model with no picture slot gets no plan, and the fuller pool names the m
   assert.equal(planAttachments(attachPool([text, i2v], null).filter(m => !m.gated), text, [png(1)]).model, i2v);
 });
 
-test('Create offers the switch and only moves the page when Switch is tapped', async () => {
-  const { readFileSync } = await import('node:fs');
+test('Create offers the switch and only moves the page when Switch is tapped', () => {
   const page = readCreateSource();
-  assert.match(page, /setSwitchOffer\(other\)/);
-  assert.match(page, /onClick=\{switchForFiles\}/);
-  assert.match(page, /function switchForFiles\(\)[\s\S]*placePlan\(offer/);
-  // the refusal branch returns before anything is placed or the model changes
-  assert.match(page, /setAttachNotice\(t\('app\.create\.attach\.cantUse'[\s\S]{0,80}return;/);
+  assert.match(page, /onClick=\{then\(switchForFiles\)\}/);
+  assert.match(page, /function switchForFiles\(\)[\s\S]*openModel\(next\)/);
+  // with a model open, attaching never opens another one
+  assert.match(page, /if \(!currentModel\) openModel\(plan\.model\);/);
+  assert.equal(page.match(/openModel\(/g).length, 3, 'one definition, the no-model pick, and Switch');
 });
