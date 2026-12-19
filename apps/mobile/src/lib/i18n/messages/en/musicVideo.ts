@@ -15,4 +15,5 @@ export default {
     'musicVideo.visual.remove': 'Remove your visual',
     'musicVideo.visual.yours': 'Your visual',
     'musicVideo.visual.hint': 'Attach an image you own or may use, to look at while you write. It stays on this phone until you close this page and is not sent. The video follows your words and your song.',
+    'musicVideo.model.perShot': '{price} per shot',
 } as const;

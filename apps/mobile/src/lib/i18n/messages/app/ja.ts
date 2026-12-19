@@ -9165,6 +9165,7 @@ export default {
   "musicVideo.visual.remove": "画像を削除",
   "musicVideo.visual.yours": "あなたの画像",
   "musicVideo.visual.hint": "書くときに見ながら使える、自分の画像または使用が許可された画像を添付できます。このページを閉じるまでこの端末に残り、送信されません。動画はあなたの言葉と曲に沿って作られます。",
+  "musicVideo.model.perShot": "ショットごとに {price}",
   "explore.start.create.body": "画像、動画、音楽、音声、サウンド、楽器。",
   "explore.start.cinema.body": "コミュニティの映画を観て、投票し、共有できます。",
   "explore.start.cinema.hint": "AI Social Streaming を開きます。",

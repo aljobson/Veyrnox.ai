@@ -8,6 +8,7 @@ import * as templateRules from '../../../../../../app/veyrnox/_lib/music/video/t
 import * as promptRulesModule from '../../../../../../app/veyrnox/_lib/music/video/promptRules.mjs';
 import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/model.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
+import type { CatalogModel } from '../../media';
 import { noteLibraryChanged } from '../../libraryChanges';
 
 export interface SavedPress { readonly quoteId: string; readonly expires: string | null; readonly key: string; readonly at: number; readonly state: string }
@@ -85,6 +86,55 @@ export const { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, v
     DEFAULT_RESOLUTION: '720p';
     validResolution(value: unknown): '720p' | '1080p';
 };
+
+export interface MusicVideoModelOption {
+    readonly id: string;
+    readonly name: string;
+    readonly endpoint: string;
+    readonly shotSeconds: number;
+    readonly shotResolution: string;
+}
+
+// Off-by-default switch matching the web runtime key `musicVideoModels` (ADR-0381 amendment).
+// Must stay off until the production music_video_prices / dispatch migration is applied.
+export const MUSIC_VIDEO_MODELS_FLAG = 'musicVideoModels' as const;
+export function musicVideoModelsEnabled(flagValue: string | undefined = process.env.EXPO_PUBLIC_MUSIC_VIDEO_MODELS): boolean {
+    return flagValue === 'true';
+}
+
+export const MUSIC_VIDEO_MODELS: readonly MusicVideoModelOption[] = Object.freeze([
+    Object.freeze({ ...MUSIC_VIDEO_MODEL }),
+    Object.freeze({
+        id: 'veo-3.1-fast-kie',
+        name: 'Veo 3.1 Fast',
+        endpoint: 'crun:google/veo3-1-fast-t2v',
+        shotSeconds: MUSIC_VIDEO_MODEL.shotSeconds,
+        shotResolution: MUSIC_VIDEO_MODEL.shotResolution,
+    }),
+]);
+
+export function musicVideoModel(id: unknown): MusicVideoModelOption | null {
+    return typeof id === 'string' ? MUSIC_VIDEO_MODELS.find(model => model.id === id) ?? null : null;
+}
+
+/** Only a listed non-default model is kept and sent; null means the default (Veo 3.1 Lite). */
+export function chosenModelId(id: unknown): string | null {
+    const found = musicVideoModel(id);
+    return found && found.id !== MUSIC_VIDEO_MODEL.id ? found.id : null;
+}
+
+/** Live catalog price per shot when available; null when absent (prices never hardcoded on the client). */
+export function musicVideoModelCredits(model: MusicVideoModelOption, catalog: readonly CatalogModel[]): number | null {
+    const found = catalog.find(item => !item.gated && item.id === model.id);
+    return found && Number.isSafeInteger(found.credits) && found.credits > 0 ? found.credits : null;
+}
+
+/** Wraps shared videoRequest, adding `model` only when a non-default model is chosen. */
+export function videoRequestWithModel(input: Record<string, unknown>, modelId: string | null = null): Record<string, unknown> {
+    const base = videoRequest(input);
+    const chosen = chosenModelId(modelId);
+    return chosen ? { ...base, model: chosen } : base;
+}
 
 const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;

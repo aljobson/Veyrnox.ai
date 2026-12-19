@@ -9402,6 +9402,7 @@ export default {
   "musicVideo.visual.remove": "Remover sua imagem",
   "musicVideo.visual.yours": "Sua imagem",
   "musicVideo.visual.hint": "Anexe uma imagem sua ou que você possa usar, para olhar enquanto escreve. Ela fica neste telefone até você fechar esta página e não é enviada. O vídeo segue suas palavras e sua música.",
+  "musicVideo.model.perShot": "{price} por plano",
   "explore.start.create.body": "Imagens, vídeo, música, voz, som e instrumentos.",
   "explore.start.cinema.body": "Assista a filmes da comunidade, vote e compartilhe.",
   "explore.start.cinema.hint": "Abre o AI Social Streaming.",

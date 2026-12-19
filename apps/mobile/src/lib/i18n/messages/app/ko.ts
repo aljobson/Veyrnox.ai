@@ -9165,6 +9165,7 @@ export default {
   "musicVideo.visual.remove": "이미지 제거",
   "musicVideo.visual.yours": "내 이미지",
   "musicVideo.visual.hint": "글을 쓰면서 볼 수 있도록 직접 소유하거나 사용이 허용된 이미지를 첨부하세요. 이 페이지를 닫을 때까지 이 휴대폰에만 있으며 전송되지 않습니다. 동영상은 입력한 글과 노래를 따릅니다.",
+  "musicVideo.model.perShot": "장면당 {price}",
   "explore.start.create.body": "이미지, 영상, 음악, 음성, 사운드, 악기.",
   "explore.start.cinema.body": "커뮤니티 영화를 보고 투표하고 공유하세요.",
   "explore.start.cinema.hint": "AI Social Streaming을 엽니다.",

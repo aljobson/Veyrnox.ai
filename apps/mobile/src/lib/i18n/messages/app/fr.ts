@@ -9404,6 +9404,7 @@ export default {
   "musicVideo.visual.remove": "Retirer votre image",
   "musicVideo.visual.yours": "Votre image",
   "musicVideo.visual.hint": "Joignez une image qui vous appartient ou que vous pouvez utiliser, pour la voir pendant que vous écrivez. Elle reste sur ce téléphone jusqu’à la fermeture de cette page et n’est pas envoyée. La vidéo suit vos mots et votre chanson.",
+  "musicVideo.model.perShot": "{price} par plan",
   "explore.start.create.body": "Images, vidéo, musique, voix, son et instruments.",
   "explore.start.cinema.body": "Regardez les films de la communauté, votez et partagez-les.",
   "explore.start.cinema.hint": "Ouvre AI Social Streaming.",

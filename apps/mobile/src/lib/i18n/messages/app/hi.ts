@@ -9283,6 +9283,7 @@ export default {
   "musicVideo.visual.remove": "अपनी तस्वीर हटाएँ",
   "musicVideo.visual.yours": "आपकी तस्वीर",
   "musicVideo.visual.hint": "लिखते समय देखने के लिए ऐसी तस्वीर जोड़ें जो आपकी हो या जिसे इस्तेमाल करने की आपको अनुमति हो। यह पेज बंद होने तक वह इसी फ़ोन पर रहती है और भेजी नहीं जाती। वीडियो आपके शब्दों और आपके गाने के अनुसार बनता है।",
+  "musicVideo.model.perShot": "हर शॉट के {price}",
   "explore.start.create.body": "छवियाँ, वीडियो, संगीत, आवाज़, ध्वनि और वाद्य यंत्र।",
   "explore.start.cinema.body": "समुदाय की फ़िल्में देखें, वोट करें और साझा करें।",
   "explore.start.cinema.hint": "AI Social Streaming खोलता है।",

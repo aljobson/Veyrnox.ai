@@ -9284,6 +9284,7 @@ export default {
   "musicVideo.visual.remove": "Bild entfernen",
   "musicVideo.visual.yours": "Dein Bild",
   "musicVideo.visual.hint": "Hänge ein Bild an, das dir gehört oder das du verwenden darfst, um es beim Schreiben vor dir zu haben. Es bleibt auf diesem Telefon, bis du diese Seite schließt, und wird nicht gesendet. Das Video folgt deinen Worten und deinem Song.",
+  "musicVideo.model.perShot": "{price} pro Einstellung",
   "explore.start.create.body": "Bilder, Video, Musik, Sprache, Sound und Instrumente.",
   "explore.start.cinema.body": "Sieh dir Filme der Community an, stimme ab und teile sie.",
   "explore.start.cinema.hint": "Öffnet AI Social Streaming.",

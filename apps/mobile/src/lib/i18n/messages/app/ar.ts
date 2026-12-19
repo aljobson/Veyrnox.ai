@@ -9755,6 +9755,7 @@ export default {
   "musicVideo.visual.remove": "أزل صورتك",
   "musicVideo.visual.yours": "صورتك",
   "musicVideo.visual.hint": "أرفق صورة تملكها أو يحق لك استخدامها لتنظر إليها أثناء الكتابة. تبقى على هذا الهاتف إلى أن تغلق هذه الصفحة ولا يتم إرسالها. يتبع الفيديو كلماتك وأغنيتك.",
+  "musicVideo.model.perShot": "{price} لكل مشهد",
   "explore.start.create.body": "صور وفيديو وموسيقى وصوت وآلات موسيقية.",
   "explore.start.cinema.body": "شاهد أفلام المجتمع وصوّت عليها وشاركها.",
   "explore.start.cinema.hint": "يفتح AI Social Streaming.",

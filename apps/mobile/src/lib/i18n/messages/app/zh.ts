@@ -9165,6 +9165,7 @@ export default {
   "musicVideo.visual.remove": "移除图片",
   "musicVideo.visual.yours": "你的图片",
   "musicVideo.visual.hint": "附加一张你拥有或有权使用的图片，方便你写作时参考。它只保留在这部手机上，关闭此页面后即消失，不会被发送。视频会依据你的文字和歌曲生成。",
+  "musicVideo.model.perShot": "每个镜头 {price}",
   "explore.start.create.body": "图片、视频、音乐、语音、声音和乐器。",
   "explore.start.cinema.body": "观看社区电影、投票并分享。",
   "explore.start.cinema.hint": "打开 AI Social Streaming。",
