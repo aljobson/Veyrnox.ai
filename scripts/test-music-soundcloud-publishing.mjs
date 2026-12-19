@@ -366,6 +366,48 @@ try {
         assert.equal(handoffElig.token_revision, 1);
         assert.equal(handoffElig.refresh_token_enc_hex, undefined, 'never expose refresh token in access handoff');
 
+        // Security Architect Pass 2 blocker (CWE-863): NULL purpose MUST fail closed with INVALID_ARGUMENT
+        // and zero credential fields in BOTH enabled and disabled runtime states (with and without submission IDs).
+        const assertNoCredFields = (res, label) => {
+            assert.equal(res.ok, false, label);
+            for (const k of ['access_token_enc_hex', 'refresh_token_enc_hex', 'soundcloud_subject', 'connection_generation', 'token_revision', 'key_version', 'token_expires_at']) {
+                assert.equal(res[k], undefined, `${label}: must not leak ${k}`);
+            }
+        };
+        for (const [pubId, attId, tag] of [[null, null, 'no-ids'], [randomUUID(), randomUUID(), 'with-ids']]) {
+            const { rows: [{ res: nullEn }] } = await c.query(
+                `SELECT public.get_soundcloud_access_token_handoff($1, null, $2, $3) AS res`,
+                [alice.userId, pubId, attId],
+            );
+            assert.equal(nullEn.code, 'INVALID_ARGUMENT', `NULL purpose enabled (${tag})`);
+            assertNoCredFields(nullEn, `NULL purpose enabled (${tag})`);
+        }
+        await c.query(`SELECT public.set_music_soundcloud_runtime_enabled(false)`);
+        try {
+            for (const [pubId, attId, tag] of [[null, null, 'no-ids'], [randomUUID(), randomUUID(), 'with-ids']]) {
+                const { rows: [{ res: nullDis }] } = await c.query(
+                    `SELECT public.get_soundcloud_access_token_handoff($1, null, $2, $3) AS res`,
+                    [alice.userId, pubId, attId],
+                );
+                assert.equal(nullDis.code, 'INVALID_ARGUMENT', `NULL purpose disabled (${tag})`);
+                assertNoCredFields(nullDis, `NULL purpose disabled (${tag})`);
+            }
+            const { rows: [{ res: eligDis }] } = await c.query(
+                `SELECT public.get_soundcloud_access_token_handoff($1, 'eligibility_check', null, null) AS res`,
+                [alice.userId],
+            );
+            assert.equal(eligDis.code, 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+            assertNoCredFields(eligDis, 'eligibility_check disabled');
+            const { rows: [{ res: upDis }] } = await c.query(
+                `SELECT public.get_soundcloud_access_token_handoff($1, 'publish_upload', $2, $3) AS res`,
+                [alice.userId, randomUUID(), randomUUID()],
+            );
+            assert.equal(upDis.code, 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+            assertNoCredFields(upDis, 'publish_upload disabled');
+        } finally {
+            await c.query(`SELECT public.set_music_soundcloud_runtime_enabled(true)`);
+        }
+
         const { rows: [{ st: aliceStatus }] } = await c.query(`SELECT public.get_soundcloud_connection_status($1) AS st`, [alice.userId]);
         assert.equal(aliceStatus.access_token_enc, undefined);
         assert.equal(aliceStatus.access_token_enc_hex, undefined);
@@ -891,7 +933,7 @@ try {
         assert.equal(erasedRow1.description, null);
         assert.equal(erasedRow1.audio_r2_key, 'erased');
         assert.equal(erasedRow1.audio_sha256, '0'.repeat(64));
-        assert.equal(erasedRow1.idempotency_key, `erased-${q1.publish_id}`, 'caller idempotency key removed');
+        assert.equal(erasedRow1.idempotency_key, `erased:${q1.publish_id}`, 'caller idempotency key replaced with disjoint erased:<uuid> namespace');
         assert.equal(erasedRow1.disclosure_version, 'erased');
         assert.equal(erasedRow1.soundcloud_permalink_url, null);
         assert.ok(erasedRow1.erased_at !== null);
@@ -970,6 +1012,144 @@ try {
         await c.query(`UPDATE public.music_soundcloud_publishes SET erased_at = clock_timestamp() - interval '31 days' WHERE id = $1`, [q4.publish_id]);
         const { rows: [{ purged }] } = await c.query(`SELECT public.purge_expired_erased_soundcloud_publishes(30, 50) AS purged`);
         assert.equal(purged, 1);
+
+        // 6d2. Database Architect Pass 2 Finding 5b: disjoint erased:<uuid> namespace prevents caller idempotency-key collision
+        const doomedClash = await seedUser(c, { paid: true });
+        await connectUser(c, doomedClash, '9305');
+        const songClashA = await seedSong(c, { userId: doomedClash.userId, workspaceId: doomedClash.workspaceId });
+        const songClashB = await seedSong(c, { userId: doomedClash.userId, workspaceId: doomedClash.workspaceId });
+        // Caller cannot submit a reserved 'erased:<uuid>' key
+        const { rows: [{ res: reservedKeyRefused }] } = await c.query(
+            `SELECT public.accept_soundcloud_publish($1,$2,$3,$4,$5,null,null,null,'9305',$6,$7,'private','Reserved','d','t',now(),'v1') AS res`,
+            [doomedClash.userId, doomedClash.workspaceId, songClashA.songId, songClashA.versionId, sha256Hex('clash-r'), `erased:${randomUUID()}`, sha256Buf('clash-r')],
+        );
+        assert.equal(reservedKeyRefused.ok, false);
+        assert.equal(reservedKeyRefused.code, 'INVALID_ARGUMENT', 'caller cannot use reserved erased: namespace');
+        // Two unresolved songs where song B intentionally uses 'erased-' + song A publish id
+        const { rows: [{ res: qClashA }] } = await c.query(
+            `SELECT public.accept_soundcloud_publish($1,$2,$3,$4,$5,null,null,null,'9305','caller-clash-a1',$6,'private','Clash A','Secret A','tags',now(),'v1') AS res`,
+            [doomedClash.userId, doomedClash.workspaceId, songClashA.songId, songClashA.versionId, sha256Hex('clash-a'), sha256Buf('clash-a')],
+        );
+        assert.equal(qClashA.ok, true);
+        const { rows: [{ res: sClashA }] } = await c.query(
+            `SELECT public.begin_soundcloud_publish_submission($1,$2,null,null,null,300) AS res`,
+            [doomedClash.userId, qClashA.publish_id],
+        );
+        assert.equal(sClashA.ok, true);
+        const { rows: [{ res: qClashB }] } = await c.query(
+            `SELECT public.accept_soundcloud_publish($1,$2,$3,$4,$5,null,null,null,'9305',$6,$7,'private','Clash B','Secret B','tags',now(),'v1') AS res`,
+            [doomedClash.userId, doomedClash.workspaceId, songClashB.songId, songClashB.versionId, sha256Hex('clash-b'), `erased-${qClashA.publish_id}`, sha256Buf('clash-b')],
+        );
+        assert.equal(qClashB.ok, true);
+        const { rows: [{ res: sClashB }] } = await c.query(
+            `SELECT public.begin_soundcloud_publish_submission($1,$2,null,null,null,300) AS res`,
+            [doomedClash.userId, qClashB.publish_id],
+        );
+        assert.equal(sClashB.ok, true);
+        await c.query(`UPDATE public.users SET deleted_at = now() WHERE id = $1`, [doomedClash.userId]);
+        const { rows: clashRows } = await c.query(
+            `SELECT id, idempotency_key, title, audio_r2_key, erased_at FROM public.music_soundcloud_publishes WHERE user_id = $1 ORDER BY id`,
+            [doomedClash.userId],
+        );
+        assert.equal(clashRows.length, 2, 'both unresolved rows scrubbed without unique key violation');
+        for (const row of clashRows) {
+            assert.equal(row.idempotency_key, `erased:${row.id}`);
+            assert.equal(row.title, 'Deleted track');
+            assert.equal(row.audio_r2_key, 'erased');
+            assert.ok(row.erased_at !== null);
+        }
+
+        // 6d3. Database Architect Pass 2 Finding 5a: concurrent finish & reconcile vs erasure in BOTH orders
+        const runConcurrentCompletionVsErasure = async (mode, order, subjectNum) => {
+            const u = await seedUser(c, { paid: true });
+            await connectUser(c, u, subjectNum);
+            const sng = await seedSong(c, { userId: u.userId, workspaceId: u.workspaceId });
+            const { rows: [{ res: q }] } = await c.query(
+                `SELECT public.accept_soundcloud_publish($1,$2,$3,$4,$5,null,null,null,$6,$7,$8,'private','Race Title','Race Secret','tags',now(),'v1') AS res`,
+                [u.userId, u.workspaceId, sng.songId, sng.versionId, sha256Hex(`race-${subjectNum}`), subjectNum, `race-idem-${subjectNum}`, sha256Buf(`race-${subjectNum}`)],
+            );
+            const { rows: [{ res: sub }] } = await c.query(
+                `SELECT public.begin_soundcloud_publish_submission($1,$2,null,null,null,300) AS res`,
+                [u.userId, q.publish_id],
+            );
+            if (mode === 'reconcile') {
+                await c.query(
+                    `SELECT public.finish_soundcloud_publish_submission($1,$2,'unknown_outcome',null,null,'ambiguous')`,
+                    [q.publish_id, sub.submission_attempt_id],
+                );
+            }
+            const c1 = await newClient();
+            const c2 = await newClient();
+            try {
+                if (order === 'completion_first') {
+                    // Completion locks publish row first, erasure starts & blocks on publish row lock, completion commits -> erasure deletes terminal row!
+                    await c1.query('BEGIN');
+                    await c1.query(`SELECT 1 FROM public.music_soundcloud_publishes WHERE id = $1 FOR UPDATE`, [q.publish_id]);
+                    const erasePromise = c2.query(`UPDATE public.users SET deleted_at = now() WHERE id = $1`, [u.userId]);
+                    await sleep(150);
+                    if (mode === 'finish') {
+                        await c1.query(
+                            `SELECT public.finish_soundcloud_publish_submission($1,$2,'published',$3,$4,null)`,
+                            [q.publish_id, sub.submission_attempt_id, `sc-race-${subjectNum}`, `https://soundcloud.com/race/${subjectNum}`],
+                        );
+                    } else {
+                        await c1.query(
+                            `SELECT public.reconcile_soundcloud_publish_outcome($1,$2,'published',$3,$4,null)`,
+                            [u.userId, q.publish_id, `sc-race-${subjectNum}`, `https://soundcloud.com/race/${subjectNum}`],
+                        );
+                    }
+                    await c1.query('COMMIT');
+                    await erasePromise;
+                } else {
+                    // Erasure locks user + publish row first, completion starts & blocks on publish row lock, erasure commits -> completion sees erased_at IS NOT NULL and purges row!
+                    await c1.query('BEGIN');
+                    await c1.query(`UPDATE public.users SET deleted_at = now() WHERE id = $1`, [u.userId]);
+                    const compPromise = mode === 'finish'
+                        ? c2.query(
+                            `SELECT public.finish_soundcloud_publish_submission($1,$2,'published',$3,$4,null) AS res`,
+                            [q.publish_id, sub.submission_attempt_id, `sc-race-${subjectNum}`, `https://soundcloud.com/race/${subjectNum}`],
+                        )
+                        : c2.query(
+                            `SELECT public.reconcile_soundcloud_publish_outcome($1,$2,'published',$3,$4,null) AS res`,
+                            [u.userId, q.publish_id, `sc-race-${subjectNum}`, `https://soundcloud.com/race/${subjectNum}`],
+                        );
+                    await sleep(150);
+                    await c1.query('COMMIT');
+                    const { rows: [{ res: compRes }] } = await compPromise;
+                    assert.equal(compRes.ok, true, `${mode}/${order}: completion after erasure succeeds cleanly`);
+                    assert.equal(compRes.purged_erased_row, true, `${mode}/${order}: completion after erasure purges erased row`);
+                }
+                const { rows: survivors } = await c.query(
+                    `SELECT id, state, title, soundcloud_permalink_url, erased_at FROM public.music_soundcloud_publishes WHERE user_id = $1`,
+                    [u.userId],
+                );
+                assert.equal(survivors.length, 0, `${mode}/${order}: zero unsanitized or surviving publish rows`);
+            } finally {
+                await c1.end();
+                await c2.end();
+            }
+        };
+        await runConcurrentCompletionVsErasure('finish', 'completion_first', '9311');
+        await runConcurrentCompletionVsErasure('finish', 'erasure_first', '9312');
+        await runConcurrentCompletionVsErasure('reconcile', 'completion_first', '9313');
+        await runConcurrentCompletionVsErasure('reconcile', 'erasure_first', '9314');
+
+        // Prepare an unknown_outcome row before rollback to also test concurrent reconcile vs erasure AFTER rollback
+        const postRbRaceUser = await seedUser(c, { paid: true });
+        await connectUser(c, postRbRaceUser, '9315');
+        const postRbSong = await seedSong(c, { userId: postRbRaceUser.userId, workspaceId: postRbRaceUser.workspaceId });
+        const { rows: [{ res: qPostRbRace }] } = await c.query(
+            `SELECT public.accept_soundcloud_publish($1,$2,$3,$4,$5,null,null,null,'9315','race-idem-9315',$6,'private','Post-RB Race','Secret','tags',now(),'v1') AS res`,
+            [postRbRaceUser.userId, postRbRaceUser.workspaceId, postRbSong.songId, postRbSong.versionId, sha256Hex('race-9315'), sha256Buf('race-9315')],
+        );
+        const { rows: [{ res: sPostRbRace }] } = await c.query(
+            `SELECT public.begin_soundcloud_publish_submission($1,$2,null,null,null,300) AS res`,
+            [postRbRaceUser.userId, qPostRbRace.publish_id],
+        );
+        await c.query(
+            `SELECT public.finish_soundcloud_publish_submission($1,$2,'unknown_outcome',null,null,'ambiguous')`,
+            [qPostRbRace.publish_id, sPostRbRace.submission_attempt_id],
+        );
 
         // 6e. Unchanged-marker drift test: alter a function body keeping marker -> rollback MUST abort!
         await c.query('BEGIN');
@@ -1099,6 +1279,27 @@ try {
         assert.equal(recErasedAfterRb.purged_erased_row, true);
         const { rows: [afterRecErased] } = await c.query(`SELECT count(*)::int AS n FROM public.music_soundcloud_publishes WHERE id = $1`, [q3.publish_id]);
         assert.equal(afterRecErased.n, 0, 'erased row reconciled after rollback is purged with zero personal data');
+
+        // Post-rollback concurrent reconcile (locks first) vs erasure -> zero unsanitized survivors!
+        const cRbRec1 = await newClient();
+        const cRbRec2 = await newClient();
+        try {
+            await cRbRec1.query('BEGIN');
+            await cRbRec1.query(`SELECT 1 FROM public.music_soundcloud_publishes WHERE id = $1 FOR UPDATE`, [qPostRbRace.publish_id]);
+            const eraseAfterRbPromise = cRbRec2.query(`UPDATE public.users SET deleted_at = now() WHERE id = $1`, [postRbRaceUser.userId]);
+            await sleep(150);
+            await cRbRec1.query(
+                `SELECT public.reconcile_soundcloud_publish_outcome($1,$2,'published','sc-race-9315','https://soundcloud.com/race/9315',null)`,
+                [postRbRaceUser.userId, qPostRbRace.publish_id],
+            );
+            await cRbRec1.query('COMMIT');
+            await eraseAfterRbPromise;
+            const { rows: [afterRbRace] } = await c.query(`SELECT count(*)::int AS n FROM public.music_soundcloud_publishes WHERE user_id = $1`, [postRbRaceUser.userId]);
+            assert.equal(afterRbRace.n, 0, 'post-rollback concurrent reconcile vs erasure leaves zero survivors');
+        } finally {
+            await cRbRec1.end();
+            await cRbRec2.end();
+        }
     }
     console.log('suite 6 (erasure minimization & late-write purge, rollback/submission both lock orders, rollback terminal guard, post-rollback reconcile): ok');
     console.log('ALL SOUNDCLOUD PUBLISHING DB SUITES PASSED');
