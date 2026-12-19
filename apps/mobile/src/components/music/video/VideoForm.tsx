@@ -12,7 +12,7 @@ import { fetchAllCatalog, type CatalogModel } from '../../../lib/media';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
-import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, musicVideoModel, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -40,10 +40,12 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const [catalogModels, setCatalogModels] = useState<readonly CatalogModel[]>([]);
     const router = useRouter();
     const { account, gateway } = who;
-    const form = useVideoForm(who, initialSong, asDraftSong);
+    const form = useVideoForm(who, initialSong, asDraftSong, modelsEnabled);
     const { song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } = form;
-    const selectedModelId = modelsEnabled ? modelId : null;
-    const activeModel = musicVideoModel(selectedModelId) ?? MUSIC_VIDEO_MODELS[0];
+    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect) : MUSIC_VIDEO_MODELS[0];
+    const selectedModelId = activeModel.id === MUSIC_VIDEO_MODEL.id ? null : activeModel.id;
+    const offeredForShape = MUSIC_VIDEO_MODELS.filter(model => model.aspects.includes(part.aspect));
+    const hiddenForShape = modelsEnabled ? MUSIC_VIDEO_MODELS.filter(model => !model.aspects.includes(part.aspect)) : [];
     useEffect(() => {
         let alive = true;
         void fetchAllCatalog().then(rows => { if (alive) setCatalogModels(rows); }).catch(() => undefined);
@@ -204,28 +206,38 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.model.label')} visible={sheet === 'model'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
-            <Text tone="secondary">{t('app.music.video.model.panel')}</Text>
+            <Text tone="secondary">{t('musicVideo.model.panel')}</Text>
             {modelsEnabled ? <View style={ms.list} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.model.label')}>
-                {MUSIC_VIDEO_MODELS.map(model => {
+                {offeredForShape.map(model => {
                     const checked = activeModel.id === model.id;
                     const shotCredits = musicVideoModelCredits(model, catalogModels);
                     const priceText = shotCredits !== null ? t('musicVideo.model.perShot', { price: credits(shotCredits) }) : null;
+                    const shotText = t('app.music.video.model.shot', { seconds: number(model.shotSeconds), size: model.shotResolution });
                     return <Pressable key={model.id} testID={`video-model-${model.id}`} accessibilityRole="radio"
-                        accessibilityLabel={priceText ? `${model.name}, ${priceText}` : model.name} accessibilityState={{ checked }}
+                        accessibilityLabel={[model.name, shotText, priceText].filter(Boolean).join(', ')} accessibilityState={{ checked }}
                         onPress={() => form.changeModel(model.id)}
                         style={[ms.option, checked && ms.optionSelected]}>
-                        <Text variant="bodyStrong">{model.name}</Text>
+                        <View style={ms.about}>
+                            <Text variant="bodyStrong">{model.name}</Text>
+                            <Text variant="footnote" tone="secondary">{shotText}</Text>
+                        </View>
                         {priceText ? <Text variant="caption" tone="secondary">{priceText}</Text> : null}
                     </Pressable>;
                 })}
             </View> : (() => {
-                const shotCredits = musicVideoModelCredits(MUSIC_VIDEO_MODELS[0], catalogModels);
+                const defaultModel = MUSIC_VIDEO_MODELS[0];
+                const shotCredits = musicVideoModelCredits(defaultModel, catalogModels);
                 const priceText = shotCredits !== null ? t('musicVideo.model.perShot', { price: credits(shotCredits) }) : null;
-                return <View testID={`video-model-${MUSIC_VIDEO_MODELS[0].id}`} style={ms.option}>
-                    <Text variant="bodyStrong">{MUSIC_VIDEO_MODELS[0].name}</Text>
+                const shotText = t('app.music.video.model.shot', { seconds: number(defaultModel.shotSeconds), size: defaultModel.shotResolution });
+                return <View testID={`video-model-${defaultModel.id}`} style={ms.option}>
+                    <View style={ms.about}>
+                        <Text variant="bodyStrong">{defaultModel.name}</Text>
+                        <Text variant="footnote" tone="secondary">{shotText}</Text>
+                    </View>
                     {priceText ? <Text variant="caption" tone="secondary">{priceText}</Text> : null}
                 </View>;
             })()}
+            {hiddenForShape.map(model => <Text key={model.id} variant="footnote" tone="secondary">{t('app.music.video.model.onlyShape', { model: model.name, shape: model.aspects.join(', ') })}</Text>)}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.output.title')} visible={sheet === 'format'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             <Text variant="bodyStrong">{t('app.music.video.part.shape')}</Text>
@@ -289,6 +301,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
 
 const modelSheets = themedStyles(p => ({
     list: { gap: ds.space.sm },
+    about: { flexShrink: 1, gap: ds.space.xxs },
     option: {
         minHeight: 48,
         flexDirection: 'row',

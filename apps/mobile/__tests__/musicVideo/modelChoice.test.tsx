@@ -10,9 +10,12 @@ import {
     MUSIC_VIDEO_MODEL,
     MUSIC_VIDEO_MODELS,
     MUSIC_VIDEO_MODELS_FLAG,
+    buildStoryboard,
     chosenModelId,
+    modelForShape,
     musicVideoModelCredits,
     musicVideoModelsEnabled,
+    shotCount,
     videoRequestWithModel,
 } from '../../src/lib/music/video/shared';
 import { ID, quote as fixedQuote } from '../fixtures/musicVideo';
@@ -82,6 +85,9 @@ beforeEach(async () => {
     mockCatalog = [
         { id: 'veo-3.1-lite-kie', name: 'Veo 3.1 Lite', modality: 'text-to-video', credits: 23, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'veo-3.1-fast-kie', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 45, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', modality: 'text-to-video', credits: 36, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', modality: 'text-to-video', credits: 28, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'magi-2', name: 'MAGI-2', modality: 'text-to-video', credits: 32, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
     ];
     resetCacheUser();
     await bindCacheUser(`mv-model-${++n}`);
@@ -108,6 +114,9 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(MUSIC_VIDEO_MODELS.map(m => [m.id, m.name])).toEqual([
             ['veo-3.1-lite-kie', 'Veo 3.1 Lite'],
             ['veo-3.1-fast-kie', 'Veo 3.1 Fast'],
+            ['kling-2.6-pro-kie', 'Kling 2.6 Pro'],
+            ['seedance-2.0-fast', 'Seedance 2.0 Fast'],
+            ['magi-2', 'MAGI-2'],
         ]);
         expect(chosenModelId(MUSIC_VIDEO_MODEL.id)).toBeNull();
         expect(chosenModelId('veo-3.1-fast-kie')).toBe('veo-3.1-fast-kie');
@@ -199,5 +208,61 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: true });
         expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Lite');
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
+    });
+
+    test('switching from an 8s model (Veo 3.1 Lite) to a 5s model (Kling 2.6 Pro) refits shot count and storyboard', async () => {
+        // Pure shot-length contract: 30s -> 4 shots at 8s, 6 shots at 5s.
+        expect(MUSIC_VIDEO_MODELS.map(m => [m.id, m.shotSeconds])).toEqual([
+            ['veo-3.1-lite-kie', 8],
+            ['veo-3.1-fast-kie', 8],
+            ['kling-2.6-pro-kie', 5],
+            ['seedance-2.0-fast', 5],
+            ['magi-2', 5],
+        ]);
+        expect(shotCount(30, 8)).toBe(4);
+        expect(shotCount(30, 5)).toBe(6);
+        expect(modelForShape('kling-2.6-pro-kie', '9:16').shotSeconds).toBe(5);
+        expect(modelForShape('unknown-model', '9:16').id).toBe(MUSIC_VIDEO_MODEL.id);
+
+        const part30 = { startMs: 0, lengthSeconds: 30, aspect: '9:16' as const, resolution: '720p' as const, durationMs: 45000 };
+        const shots8s = buildStoryboard((key, vars) => t(key as any, vars as any), { lyrics: null, part: part30, mode: 'story', shotSeconds: 8 });
+        const shots5s = buildStoryboard((key, vars) => t(key as any, vars as any), { lyrics: null, part: part30, mode: 'story', shotSeconds: 5 });
+        expect(shots8s).toHaveLength(4);
+        expect(shots5s).toHaveLength(6);
+        // 6-shot order uses frames 5 and 6 without missing translation keys.
+        expect(shots5s.every(s => !s.includes('app.music.video.frame'))).toBe(true);
+
+        // Live form: 15s default part starts at 2 shots (8s Veo 3.1 Lite), refits to 3 shots when switching to 5s Kling 2.6 Pro.
+        const account = `mv-model-${n}`;
+        const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+
+        const promptInput = nodes(p => typeof p.onChangeText === 'function')[0];
+        await act(async () => { promptInput.props.onChangeText('Neon skyline'); });
+        await waitForQuote();
+        expect(quoteBodies().at(-1).shots).toHaveLength(2);
+        expect(quoteBodies().at(-1)).not.toHaveProperty('model');
+
+        const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
+        await act(async () => { modelChip.props.onClick({ nativeEvent: {} }); });
+        await flush();
+
+        const klingOption = byTestId('video-model-kling-2.6-pro-kie')[0];
+        expect(textOf(klingOption)).toContain('Kling 2.6 Pro');
+        expect(textOf(klingOption)).toContain('5');
+        expect(textOf(klingOption)).toContain('1080p');
+
+        await act(async () => { klingOption.props.onClick({ nativeEvent: {} }); });
+        await waitForQuote();
+
+        expect(quoteBodies().at(-1)).toHaveProperty('model', 'kling-2.6-pro-kie');
+        expect(quoteBodies().at(-1).shots).toHaveLength(3);
+
+        // Switching back to 8s Veo 3.1 Lite refits back to 2 shots and omits model.
+        await act(async () => { byTestId('video-model-veo-3.1-lite-kie')[0].props.onClick({ nativeEvent: {} }); });
+        await waitForQuote();
+
+        expect(quoteBodies().at(-1)).not.toHaveProperty('model');
+        expect(quoteBodies().at(-1).shots).toHaveLength(2);
     });
 });
