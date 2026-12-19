@@ -8,9 +8,11 @@ Changes that touch the money spine, the ledger or the catalog are marked **[mone
 
 Summarised from the merge log (`git log --first-parent main`); one line per theme, numbers are pull requests.
 
+- Account handles: the API and screens for creating one Veyrnox handle, showing it on Social Cinema and music profiles only after a separate permission for each place, and withdrawing that permission at any time. Off by default behind `ACCOUNT_HANDLES_ENABLED`; it needs its own activation migration and owner approval before anyone sees it.
 - Editor: detailed local editing workflows, CapCut-style catalogs, conflict-safe collaboration, creator editing parity, lyric-to-caption alignment, exact-byte MP4 export in Safari, private Library renders and the Credit Pack upgrade flow (#906, #912, #915, #916, #934, #952, #956; ADR-0086 to ADR-0097).
 - Social Cinema: bounded free playback, curated free long-form series using official embeds, posters from ready videos, a fail-closed safety gate, exact-byte malware quarantine with a private Fly scanner, and Claude-based moderation (#918, #925, #929, #939 to #945, #948 to #950, #954, #959, #964; ADR-0098).
 - Veyrnox Publish: a $15 Publish Plan for advanced analytics, five connected accounts, X, LinkedIn and TikTok inbox uploads released in production, Instagram and Facebook OAuth fixes, and the full management suite (#917, #936, #941, #942, #946, #1002, #1058; ADR-0093).
+- **[money]** MCP connector: every model, estimate, quote and accepted request states its price in text, an edit quote is a normal answer, and a missing or invalid price answers `price_unavailable` with no charge (ADR-0100 amendment 7). No price changes.
 - Remote MCP connector with OAuth (#1008, #1062; ADR-0100) and consent-first PostHog observability (#1003; ADR-0099).
 - Oddlings influencer studio and the Vey product guide (#1009, #1013 and following).
 - Chat: media generation modes and video resolution and audio controls (#1016, #1022).

@@ -9,13 +9,26 @@ const models = [
 ];
 
 test('list_models text carries every model as JSON after the summary line', () => {
-  const [summary, json] = modelListText(models.slice(0, 1), 'image-to-video').split('\n');
+  const [summary, price, json] = modelListText(models.slice(0, 1), 'image-to-video').split('\n');
+  assert.equal(price, 'Kling 3.0 Pro I2V: 40 Veyrnox credits per 5 seconds');
   assert.match(summary, /1 Veyrnox models are available for image-to-video/);
   assert.deepEqual(JSON.parse(json), [{
     model_id: 'kling-3-pro-i2v', name: 'Kling 3.0 Pro I2V', modality: 'image-to-video', price_credits: 40,
     price_unit: 'per 5 seconds', aspect_ratios: ['16:9', '9:16'], durations: [5, 10], source_slots: ['image', 'endImage'],
     source_limits: { image: { maxFiles: 1, required: true }, endImage: { maxFiles: 1, required: false } },
   }]);
+});
+
+test('every model has a price line with its unit, and one without a valid price is marked, never blank', () => {
+  const offered = ['text-to-image', 'text-to-audio', 'text-to-speech', 'text-to-video'].map((modality, i) => ({ id: `m${i}`, name: `Model ${i}`, modality, credits: i + 1 }));
+  const lines = modelListText([...offered, { id: 'm9', name: 'Model 9', modality: 'audio', credits: null }]).split('\n');
+  assert.deepEqual(lines.slice(1, -1), [
+    'Model 0: 1 Veyrnox credit per output', 'Model 1: 2 Veyrnox credits per output', 'Model 2: 3 Veyrnox credits per output',
+    'Model 3: 4 Veyrnox credits per 5 seconds', 'Model 9: price unavailable, do not use it now',
+  ]);
+  const json = JSON.parse(lines.at(-1));
+  assert.equal(json.length, 5);
+  assert.deepEqual([json[4].price_credits, json[4].price_unavailable, 'price_unavailable' in json[0]], [null, true, false]);
 });
 
 test('list_generations text carries job rows without minting links', () => {

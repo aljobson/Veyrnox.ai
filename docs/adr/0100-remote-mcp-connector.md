@@ -103,3 +103,15 @@ The security audit (#1065) removed `generate_media`. From that change until Amen
 - The connector can now put a user's own file into their account, within the same limits as the web app's Add files dialog. Nothing is charged for the reservation; a generation that uses the file is priced and confirmed as before.
 - Existing authorizations widen, as with amendments 2 and 4 (revoke in Account & security). The English consent screen now says sources may be finished generations or a file the assistant uploads, and no longer claims the connection cannot start video or use uploads (a sentence that had been stale since amendment 4). The nine other locales keep their earlier wording until translated.
 - The tool surface test pins nine tools, three call sites to the generation route and one to the uploads route. `tests/mcpUpload.test.mjs` proves a signed-in client gets a 15-minute presigned PUT keyed to its own account through the real handler and route, and that every route refusal passes through; `tests/mcpVideo.test.mjs` and `tests/mcpGenerate.test.mjs` pin the reference mapping, the consent rule, the kind check and the counts.
+
+## Amendment 7 (2026-12-19): the price is always shown, at the owner's request
+
+**Why.** An assistant that asked to join clips was told only that the price did not match. The amount was in structured data, which some clients do not show to the model, so the assistant could not tell the user the cost. A missing catalog price could also pass the confirmation check in the connector.
+
+**Decision.**
+- Every tool that names, estimates, quotes or spends a price states the amount and the unit in its text. The structured fields stay.
+- An `edit_video` quote (`confirmed_credits: 0`) is now an answer, not an error. It returns `expected_credits` and charges nothing. This replaces the `credit_confirmation_mismatch` answer of amendment 4. A wrong amount that is not 0 still gets the mismatch error.
+- `edit_video` without `user_approved` asks the route for a quote, so its refusal can state the price.
+- A price that is not a whole number above 0 is never shown, estimated or charged. The answer is `price_unavailable` (503). The generation, montage plan and music routes enforce it before any debit; `lib/creditAmount.js` is the one definition. The catalog's own database check already refuses such a value, so this is a second line of defence.
+
+**Consequences.** No price, limit, flag or permission changes, and no tool is added. An assistant that treated the edit quote as an error must read `expected_credits` from a normal result. `tests/mcpPrices.test.mjs` pins the text and the refusals through the real handler.

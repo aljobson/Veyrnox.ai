@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { notOpenHandleState } from '../../lib/accountHandle.js';
 import { capabilityFor, publicCapabilities, lengthsFor } from '../../lib/modelCapabilities.js';
 import { searchTemplateIds, templateCards, templateCategories, templateDetail } from '../../lib/clientTemplates.js';
 import { readdirSync } from 'node:fs';
@@ -180,6 +181,8 @@ export async function installProductFixtures(page, options = {}) {
         if (url.pathname === '/api/status') return json({ status: 'ok', checkedAt: Date.now() });
         if (url.pathname === '/api/v1/account') return state.user ? json({ email: state.user.email, credits: state.balance, balance: state.balance, assets: 0 }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/account/language') return state.user ? json({ locale: null }) : json({ error: 'not_authenticated' }, 401);
+        // Account handles ship off (ACCOUNT_HANDLES_ENABLED unset): the route answers "not open" and the screens stay as they were.
+        if (url.pathname === '/api/v1/account/handle') return state.user ? json(notOpenHandleState()) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/balance') return state.user ? json({ balance: state.balance }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/subscriptions') return state.user ? json({ subscription: null }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/social/plan') return state.user ? json({ plans: [], entitlement: { tier: 'free', subscription: null } }) : json({ error: 'not_authenticated' }, 401);

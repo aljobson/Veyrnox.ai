@@ -1,4 +1,5 @@
 import { retryAfterSeconds } from '../../../../../lib/rateLimitHeaders.js';
+import { PRICE_UNAVAILABLE } from '../../../../../lib/creditAmount.js';
 import { rpc, select, envConfig } from '../../../../../packages/db/supabase-client.js';
 import { publishFalDispatchWakeup } from '../../../../../lib/falDispatchWakeup.js';
 import { publishCrunDispatchWakeup } from '../../../../../lib/crunDispatchWakeup.js';
@@ -46,6 +47,10 @@ export async function POST(request) {
                 return reply({ error: 'quote_stale' }, 409);
             }
             if (input.confirmedCredits !== undefined && quote?.charged_credits !== input.confirmedCredits) {
+                // A daily-free quote is a real 0; a quote that holds no whole number has no price to confirm.
+                if (quote && !(Number.isSafeInteger(quote.charged_credits) && quote.charged_credits >= 0)) {
+                    return reply({ error: PRICE_UNAVAILABLE }, 503);
+                }
                 return reply({
                     error: 'credit_confirmation_mismatch',
                     confirmed_credits: input.confirmedCredits,
