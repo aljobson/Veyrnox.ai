@@ -119,6 +119,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const [complete, setComplete] = useState(false);
     const [settled, setSettled] = useState(0); const [failedBatch, setFailedBatch] = useState<number | null>(null);
     const [sheet, setSheet] = useState<string | null>(null); const [sourceSlot, setSourceSlot] = useState<string | null>(null);
+    const [unresolvedFile, setUnresolvedFile] = useState(false);
     const [attaching, setAttaching] = useState(false);
     const [confirmed, setConfirmed] = useState(0);
     const batch = useRef(0);
@@ -252,7 +253,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     }, [startId, takesStartImage]);
     const openHere = host?.open;
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]));
-    const waiting = attaching || Object.values(sending).some(Boolean);
+    const uploading = attaching || Object.values(sending).some(Boolean);
+    const waiting = uploading || unresolvedFile;
     useCreateTabReturn(openHere, front, {
         turn, resaveDraft, hasFiles: references.length > 0 || !!startFile || !!handedSources?.left?.references.length, hasWords: !!prompt.trim(),
         blocked: () => busy || waiting || asking.current || !!results || !!retry.current,
@@ -330,7 +332,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const media = (slot: SlotName) => slots.some(s => s.slot === slot && s.required);
     const action = t(createActionKey(kindOf(model.modality), media('image'), media('video'), n), { count: String(n) });
     const missingPrompt = promptRequired(model) && !text.trim(), missingFiles = (!!boundCount && references.length !== boundCount) || (!!swapScene && references.length !== swapScene.people);
-    const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: missingFiles });
+    const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: unresolvedFile || missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
         if (unsupportedProofSource || !model) return;
@@ -445,7 +447,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                         /> : null}
             <AttachSheet scroll={scrollRef} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
                 <UploadLimitNote model={model} />
-                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={waiting} onBusy={setAttaching} onPlaced={placeAttached} onOpen={openHere && (route => openHere(entryOf(route)))} />}
+                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={placeAttached} onOpen={openHere && (route => openHere(entryOf(route)))} />}
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}

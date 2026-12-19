@@ -4,8 +4,8 @@ import { Text, Button, themedStyles, useThemedStyles } from './ui';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { View, type ScrollView } from 'react-native';
 import type { ApiClient } from '../lib/api';
 import { attachCapacity, planAttachments, planOpenForm } from '../lib/attachModel';
 import { LibraryMultiPicker, type LibraryPick } from './LibraryMultiPicker';
@@ -91,13 +91,15 @@ interface Props {
     readonly onPlaced?: (added: GenerationReference[]) => void;
     // True while a source upload on the form is in flight: attaching waits so nothing is replaced under it.
     readonly blocked?: boolean;
+    readonly scroll?: RefObject<ComponentRef<typeof ScrollView> | null>;
+    readonly onUnresolved?: (value: boolean) => void;
     readonly onBusy?: (busy: boolean) => void;
     // The Create tab shows the other model in place; standalone forms update their current route parameters.
     readonly onOpen?: (route: ReturnType<typeof createHandoff>) => void;
 }
 
 // Always shown: pick several pictures, videos and audio files, and files are placed on this form and the model never changes. Only with no open model does the app choose one.
-export function AttachFromDevice({ api, current, carry, settings, references = [], previous, onPlaced, blocked = false, onBusy, onOpen }: Props) {
+export function AttachFromDevice({ api, current, carry, settings, references = [], previous, onPlaced, blocked = false, onBusy, onOpen, scroll, onUnresolved }: Props) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const begin = useHandoffScope();
@@ -106,6 +108,17 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
     const [error, setError] = useState<string | null>(null);
     const [choosingLibrary, setChoosingLibrary] = useState(false);
     const [offer, setOffer] = useState<SwitchOffer | null>(null);
+    const notice = useRef<ComponentRef<typeof View>>(null);
+    const unresolved = !!offer || !!error;
+    useEffect(() => { onUnresolved?.(unresolved); }, [onUnresolved, unresolved]);
+    useEffect(() => () => onUnresolved?.(false), [onUnresolved]);
+    function revealNotice() {
+        const parent = scroll?.current;
+        const content = parent?.getInnerViewRef?.();
+        if (parent && content) notice.current?.measureLayout(content, (_, y) => {
+            parent.scrollTo({ y: Math.max(0, y - 12), animated: false });
+        });
+    }
     useEffect(() => { onBusy?.(busy !== null); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => () => onBusy?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -153,7 +166,6 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
     async function switchTo(chosen: SwitchOffer) {
         const valid = begin();
         setError(null);
-        setOffer(null);
         setBusy('files');
         try {
             await place(chosen.files, chosen.library, valid, chosen.model);
@@ -228,6 +240,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
         }
         const moved = plan.assignments.filter(a => 'ref' in a.item && a.slot !== a.item.ref.slot).length;
         const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length + moved, !!current && plan.model.id !== current.id);
+        setOffer(null);
         if (onOpen) onOpen(route); else router.setParams(route.params);
     }
 
@@ -244,15 +257,18 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             {choosingLibrary ? <LibraryMultiPicker api={api} capacity={attachCapacity(current)} onConfirm={(picks) => void attachLibrary(picks)} onClose={() => setChoosingLibrary(false)} /> : null}
             {progress ? <Text variant="footnote" tone="tertiary" accessibilityLiveRegion="polite" style={styles.hint}>{progress}</Text> : null}
             {offer && current ? (
-                <View style={styles.offer}>
-                    <PendingMedia offer={offer} api={api} />
+                <View style={styles.offer} ref={notice} onLayout={revealNotice}>
                     <Text variant="body" accessibilityLiveRegion="polite">{t('attachFromDevice.modelTakesNoFiles', { value1: current.name, value2: offer.model.name })}</Text>
                     {offer.model.id === 'seedance-2.0-reference' ? <Text variant="footnote" tone="tertiary">{t('app.create.referenceLikenessNotice')}</Text> : null}
                     <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
-                    <Button variant="tertiary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => setOffer(null)} label={t('cinema.creatorWorkspace.cancel')} />
+                    <PendingMedia offer={offer} api={api} />
+                    <Button variant="tertiary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => { setOffer(null); setError(null); }} label={t('cinema.creatorWorkspace.cancel')} />
                 </View>
             ) : null}
-            {error ? <Text variant="body" tone="danger" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+            {error ? <View ref={offer ? undefined : notice} onLayout={offer ? undefined : revealNotice}>
+                <Text variant="body" tone="danger" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>
+                {!offer && <Button variant="tertiary" label={t('common.close')} onPress={() => setError(null)} />}
+            </View> : null}
         </View>
     );
 }

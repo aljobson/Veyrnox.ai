@@ -1,6 +1,6 @@
 import { rawText } from '../lib/i18n/translate';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { ApiClient } from '../lib/api';
 import { formatLocale, t } from '../lib/i18n';
@@ -11,6 +11,7 @@ import { colors } from '../theme';
 import { JobThumb, useAssetLinks } from './JobThumb';
 
 interface Props {
+    readonly editorSheet?: boolean;
     readonly api: ApiClient;
     readonly kind: SlotKind;
     readonly onPick: (choice: LibraryChoice) => void;
@@ -18,7 +19,7 @@ interface Props {
 }
 
 // The person's own finished creations of one kind, newest first, to use as a file without downloading it again.
-export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
+export function LibraryChooser({ api, kind, onPick, onClose, editorSheet }: Props) {
     const [jobs, setJobs] = useState<Job[] | null>(null);
     const [next, setNext] = useState<JobPage['next']>(null);
     const [models, setModels] = useState<CatalogModel[]>([]);
@@ -48,8 +49,10 @@ export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
 
     const choices = useMemo(() => libraryChoices(jobs ?? [], models, kind), [jobs, models, kind]);
 
-    return (
-            <View style={styles.sheet} onAccessibilityEscape={onClose}>
+    // Only editors lack a scrolling Create parent.
+    const List = editorSheet ? ScrollView : View;
+    const content = (
+            <View style={[styles.sheet, editorSheet && { flex: 1 }]} onAccessibilityEscape={onClose}>
                 <View style={styles.bar}>
                     <Text style={styles.title} accessibilityRole="header">{t('libsrc.title')}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('oddlings.build.done')} style={styles.done} onPress={onClose}>
@@ -61,7 +64,7 @@ export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
                 ) : jobs === null ? (
                     <ActivityIndicator color={colors.accent} />
                 ) : (
-                    <View>
+                    <List>
                         {!choices.length ? (failed ? <Text style={styles.error}>{t('library.loadError')}</Text> : <Text style={styles.muted}>{t(next ? 'libsrc.emptyMore' : 'libsrc.empty', { kind: t(`libsrc.kind.${kind}`) })}</Text>) : null}
                         {choices.map(item => (
                             <Pressable key={item.jobId} accessibilityRole="button" accessibilityLabel={rawText(`${item.name}, ${new Date(item.createdAt).toLocaleDateString(formatLocale())}`)} style={styles.row} onPress={() => { onPick(item); onClose(); }}>
@@ -73,10 +76,11 @@ export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
                             </Pressable>
                         ))}
                         {next ? <Pressable accessibilityRole="button" style={styles.more} onPress={() => load(next)}><Text style={styles.moreText}>{t('libsrc.older')}</Text></Pressable> : undefined}
-                    </View>
+                    </List>
                 )}
             </View>
     );
+    return editorSheet ? <Modal visible presentationStyle="pageSheet" onRequestClose={onClose}>{content}</Modal> : content;
 }
 
 const styles = StyleSheet.create({
