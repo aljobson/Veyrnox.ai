@@ -100,8 +100,8 @@ If a build starts failing after a dependency change, bisect these three first.
 - **Subscription Credits** (ADR-0064, 0183/0184): a third bucket,
   `subscription_delta` / `subscription_balance`, with
   `free_balance + subscription_balance <= balance`. Only `subscription_grant`
-  mints them, keyed by the paid invoice; nothing calls it until the Stripe
-  subscription webhook is built. Debits spend Subscription, then Free, then
+  mints them, keyed by the paid invoice; the Stripe subscription webhook
+  reaches it through `grant_credit_subscription_invoice`. Debits spend Subscription, then Free, then
   Pack. Past `subscription_expires_at` they cannot be spent and the hourly
   sweep removes them; a renewal expires the previous cycle's remainder (no
   rollover). A refund returns to the bucket it came from; the part an ended
@@ -509,25 +509,10 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 ## gstack (recommended)
 
 This project uses [gstack](https://github.com/garrytan/gstack) for AI-assisted workflows.
-Install it for the best experience:
-
-```bash
-git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack
-cd ~/.claude/skills/gstack && ./setup --team
-```
 
 Use the /browse skill from gstack for all web browsing. Never use
 `mcp__claude-in-chrome__*` tools. Use `~/.claude/skills/gstack/...` for gstack
 file paths.
-
-Available skills: /office-hours, /plan-ceo-review, /plan-eng-review,
-/plan-design-review, /design-consultation, /design-shotgun, /design-html,
-/review, /ship, /land-and-deploy, /canary, /benchmark, /browse,
-/connect-chrome, /qa, /qa-only, /design-review, /scrape,
-/setup-browser-cookies, /setup-deploy, /setup-gbrain, /retro, /investigate,
-/document-release, /document-generate, /codex, /cso, /autoplan,
-/plan-devex-review, /devex-review, /careful, /freeze, /guard, /unfreeze,
-/gstack-upgrade, /learn.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
