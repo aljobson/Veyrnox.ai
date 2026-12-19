@@ -1,6 +1,7 @@
 import { LOOKS, SHOT_MAX, buildProductionLook } from './storyboard.mjs';
 import { templateById } from './templates.mjs';
-import { validResolution } from './model.mjs';
+import { plainPrompt } from '../../plainPrompt.mjs';
+import { chosenModelId, validResolution } from './model.mjs';
 
 // The prompt, the character and the style of a music video (MUSIC-VIDEO-FORM-01, ADR-0381 amendment). The prompt and the
 // character are typed once and written into every shot that is sent. The style is a separate choice: the server's look
@@ -18,10 +19,10 @@ export function limitText(value, max) {
   return chars.length > max ? { text: chars.slice(0, max).join(''), cut: true } : { text, cut: false };
 }
 
-/** The text one shot carries: the shot, then the character, then the prompt. Empty parts add nothing. */
+/** The text one shot carries: the shot, then the character, then the prompt as Create a Video sends it. Empty parts add nothing. */
 export function composeShot(shot, { prompt = '', character = '' } = {}) {
   const who = tidy(character);
-  return [tidy(shot), who ? `${CHARACTER_LABEL} ${sentence(who)}` : '', tidy(prompt)].filter(Boolean).join(' ');
+  return [tidy(shot), who ? `${CHARACTER_LABEL} ${sentence(who)}` : '', plainPrompt(prompt)].filter(Boolean).join(' ');
 }
 
 export const composeShots = (shots, words) => shots.map((shot) => composeShot(shot, words));
@@ -67,7 +68,8 @@ export function styleDirection(form, textOf) {
  * The request body the form sends and quotes. The same function builds the quote, the press and the draft match, so
  * the text that is priced is exactly the text that is sent (MUSIC-VIDEO-FORM-01, A5).
  */
-export function videoRequest({ versionId, part, mvMode, singer = null, style = '', character = '', prompt = '', shots, beat = {} }) {
+export function videoRequest({ versionId, part, mvMode, singer = null, style = '', character = '', prompt = '', shots, model = null, beat = {} }) {
+  const modelId = chosenModelId(model);
   return {
     version_id: versionId,
     start_ms: part.startMs,
@@ -76,6 +78,8 @@ export function videoRequest({ versionId, part, mvMode, singer = null, style = '
     resolution: validResolution(part.resolution),
     look: buildProductionLook({ mode: mvMode, style, character, singer }),
     shots: composeShots(shots, { prompt, character }),
+    // The default model is not named, so its request is the same as before there was a choice.
+    ...(modelId ? { model: modelId } : {}),
     ...beat,
   };
 }

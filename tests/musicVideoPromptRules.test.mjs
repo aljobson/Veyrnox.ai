@@ -21,8 +21,8 @@ const en = tOf(await appMessagesFor('en'));
 const styleOf = (id, templateId = null) => (templateId ? en(`app.music.video.template.${templateId}.look`) : en(`app.music.video.look.${id}.text`));
 const LINE = 'x'.repeat(120);
 
-test('A2: one shared limit each for the prompt (240) and the character (200), and no second copy', () => {
-  assert.equal(board.PROMPT_MAX, 240);
+test('A2: one shared limit each for the prompt (280) and the character (200), and no second copy', () => {
+  assert.equal(board.PROMPT_MAX, 280);
   assert.equal(board.CHARACTER_MAX, 200);
   assert.equal(board.LOOK_MAX, 200);
   assert.equal(board.SHOT_MAX, 800);
@@ -34,7 +34,7 @@ test('A8: text over a limit is cut only with a flag the screen can show, by code
   assert.deepEqual(rules.limitText('abcd', 3), { text: 'abc', cut: true });
   const emoji = '😀'.repeat(5);
   assert.deepEqual(rules.limitText(emoji, 3), { text: '😀'.repeat(3), cut: true });
-  assert.equal(rules.limitText('a'.repeat(241), board.PROMPT_MAX).text.length, 240);
+  assert.equal(rules.limitText('a'.repeat(281), board.PROMPT_MAX).text.length, 280);
 });
 
 test('A3: the look carries mode, style, a default performer when no character is typed, and the singing line; <= 200 in every combination', () => {

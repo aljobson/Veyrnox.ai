@@ -574,3 +574,25 @@ Scope: MUSIC-VIDEO-FORM-01. No server, API, database, price or model change.
   store (the newest 100 videos).
 - **Limitation.** A draft from before this change matches a press by its old key, so a legacy press keeps the quote it
   bought; a legacy draft whose text was edited after the press may not match and is quoted again.
+
+## Amendment: Create a Video's prompt, the song as its reference, and the model choice (2026-12-19)
+
+Scope: MUSIC-VIDEO-MODEL-PROMPT. Owner request. No database, price or flag change in this amendment.
+
+- **One prompt.** The music video prompt is the Create a Video prompt: the same box
+  (`app/veyrnox/_components/create/PromptBox.js`, count, enhance and dictation) and the same text rule
+  (`plainPrompt` in `app/veyrnox/_lib/plainPrompt.mjs`, used by `finalPrompt()` in Create and by `composeShot` here).
+  `composeShot` still adds the shot's own direction in front and the character behind it.
+- **The song is the reference.** The song and its part are chosen inside the prompt box. The song sets the length, the
+  cuts and the soundtrack. The video model does not hear it, and the form says so.
+- **Limit.** The prompt is 280 characters (was 240), still the one constant `PROMPT_MAX`, read by the website and the
+  app. The longest composed shot stays below the server's 800. Text over the limit is kept and named, not cut.
+- **Model choice, off by default.** `MUSIC_VIDEO_MODELS` lists Veo 3.1 Lite (the default: the cheapest, and the fastest
+  one measured) and Veo 3.1 Fast. Both make 8-second 720p shots. The form shows the price of one shot next to each
+  name. With `musicVideoModels` off, the form shows only the default and the API refuses another model with
+  `feature_unavailable` before any call.
+- **Only an id crosses the boundary.** The client sends a listed model id, never a price or an endpoint, and only when it
+  is not the default, so today's requests do not change. The dispatch accepts only the listed endpoints.
+- **Still needed before the switch.** The database prices and submits Lite only. A migration must let
+  `music_video_quote` take the model (`p_shot_model_id`), store it, price by it, and submit and redo with it. Until
+  then a chosen model fails at the quote, before any charge. To go back, turn `musicVideoModels` off.

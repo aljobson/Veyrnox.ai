@@ -8,6 +8,7 @@ Changes that touch the money spine, the ledger or the catalog are marked **[mone
 
 Summarised from the merge log (`git log --first-parent main`); one line per theme, numbers are pull requests.
 
+- AI Music Video: the prompt is now the same box as Create a Video, with the song in it as its reference, and holds 280 characters on the website and in the app. The Model chip shows the price of one shot. Choosing Veo 3.1 Fast instead of Veo 3.1 Lite is built but off by default behind `musicVideoModels`; it needs its own database migration first. **[money]**
 - Account handles: the API and screens for creating one Veyrnox handle, showing it on Social Cinema and music profiles only after a separate permission for each place, and withdrawing that permission at any time. Off by default behind `ACCOUNT_HANDLES_ENABLED`; it needs its own activation migration and owner approval before anyone sees it.
 - Create: sliders show their value above the thumb and can be reset, the Create button shows how a change moves the price, chosen options carry a check mark, unavailable models say why, and previews that fail offer Retry.
 - Your wins: an interactive ring of creations by type, with exact counts and shares on hover, focus and tap, on the Your wins, video editor and Publish screens. It shows only where Your wins is on (`YOUR_WINS_ENABLED`, off by default).

@@ -361,7 +361,7 @@ export default {
     'app.music.video.output.title': 'Output details',
     'app.music.video.output.quality': 'Render quality',
     'app.music.video.model.label': 'Model',
-    'app.music.video.model.panel': 'Every shot is created with this model. Each shot is up to 8 seconds at 720p. It is the only model for AI Music Videos today.',
+    'app.music.video.model.panel': 'Every shot is created with this model. Each shot is up to 8 seconds at 720p.',
     'app.music.video.quality.enlarged': '1080p is the finished video enlarged from the 720p shots. The shots themselves are not created at 1080p.',
     'app.music.video.part.needsSong': 'Pick a song to set the length.',
     'app.music.video.limit.shortened': 'Shortened to {max} characters, the most this box holds.',

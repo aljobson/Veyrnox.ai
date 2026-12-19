@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } from '../app/veyrnox/_lib/music/video/model.mjs';
-import { modelNameForId } from '../app/veyrnox/_lib/tokens.js';
+import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, musicVideoModel, chosenModelId, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } from '../app/veyrnox/_lib/music/video/model.mjs';
+import { MODELS, modelNameForId } from '../app/veyrnox/_lib/tokens.js';
 
 const dispatchSource = readFileSync(new URL('../lib/musicVideoDispatch.js', import.meta.url), 'utf8');
 
@@ -16,9 +16,24 @@ test('S3: the model endpoint is the one the dispatch accepts', () => {
   assert.ok(dispatchSource.includes(`'google/veo3-1-lite-t2v'`));
 });
 
-test('S2: the model is 8 s shots at 720p, the only model for AI Music Videos', () => {
-  assert.equal(MUSIC_VIDEO_MODEL.shotSeconds, 8);
-  assert.equal(MUSIC_VIDEO_MODEL.shotResolution, '720p');
+test('S2: every model makes 8 s shots at 720p, has its registry name, and its endpoint is one the dispatch accepts', () => {
+  assert.equal(MUSIC_VIDEO_MODELS[0], MUSIC_VIDEO_MODEL, 'the first is the default');
+  for (const model of MUSIC_VIDEO_MODELS) {
+    assert.deepEqual([model.shotSeconds, model.shotResolution], [8, '720p'], model.id);
+    assert.equal(model.name, modelNameForId(model.id));
+    assert.ok(dispatchSource.includes(`['${model.endpoint}', '${model.endpoint.replace('crun:', '')}']`), model.id);
+  }
+});
+
+test('the default is the cheapest model offered, so a dearer one is always the person’s own choice', () => {
+  const price = (id) => MODELS.find((model) => model.id === id).credits;
+  for (const { id } of MUSIC_VIDEO_MODELS) assert.ok(price(MUSIC_VIDEO_MODEL.id) <= price(id), id);
+});
+
+test('only a listed model that is not the default is kept and sent', () => {
+  assert.equal(musicVideoModel('kling-2.6'), null);
+  assert.equal(chosenModelId('veo-3.1-fast-kie'), 'veo-3.1-fast-kie');
+  for (const id of [MUSIC_VIDEO_MODEL.id, 'veo-3.1-kie', '', null, undefined]) assert.equal(chosenModelId(id), null, String(id));
 });
 
 test('S5: resolutions are 720p and 1080p, and anything else reads as 720p', () => {

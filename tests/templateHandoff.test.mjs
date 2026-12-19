@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ALL_TEMPLATES } from '../app/veyrnox/_lib/templates.js';
+import { plainPrompt } from '../app/veyrnox/_lib/plainPrompt.mjs';
 import { SHOWCASE_CLIPS } from '../app/veyrnox/_lib/showcase.js';
 import { templateHandoffVisual, templateNeedsSource } from '../app/veyrnox/_lib/templateHandoff.js';
 import { modelIdForName, presetHref } from '../app/veyrnox/_lib/tokens.js';
@@ -15,9 +16,9 @@ test('web Create submits React state to preserve a template CRLF prompt despite 
   assert.notEqual(textareaValue, prompt, 'reading the textarea value would lose captured CR bytes');
   const web = readCreateSource();
   const body = web.match(/function finalPrompt\(\) \{([\s\S]*?)\n  \}/)[1];
-  const prepare = new Function('prompt', 'templateData', 'model', 'characterOn', 'takesCamera', 'cinemaOn', 'recoveredPrompt', body);
-  assert.deepEqual(Buffer.from(prepare(prompt, { prompt }, {}, false, false, false)), Buffer.from(prompt));
-  assert.notEqual(prepare(textareaValue, { prompt }, {}, false, false, false), prompt,
+  const prepare = new Function('prompt', 'templateData', 'model', 'characterOn', 'takesCamera', 'cinemaOn', 'recoveredPrompt', 'plainPrompt', body);
+  assert.deepEqual(Buffer.from(prepare(prompt, { prompt }, {}, false, false, false, undefined, plainPrompt)), Buffer.from(prompt));
+  assert.notEqual(prepare(textareaValue, { prompt }, {}, false, false, false, undefined, plainPrompt), prompt,
     'byte-exactness depends on unchanged React state matching the captured template');
   assert.match(web, /prompt: finalPrompt\(\)/, 'submission uses state preparation');
   assert.doesNotMatch(web, /new FormData\(|\.current\.value|querySelector\([^)]*textarea/, 'submission must not reread normalized DOM text');
@@ -119,7 +120,7 @@ test('real whitespace-bearing templates survive web Create, Film Studio, chat dr
   const mobile = readFileSync(new URL('../apps/mobile/src/components/create/CreateForm.tsx', import.meta.url), 'utf8');
   // Execute the production preparation expressions, so a reintroduced trim fails.
   const body = web.match(/function finalPrompt\(\) \{([\s\S]*?)\n  \}/)[1];
-  const prepareWeb = new Function('prompt', 'templateData', 'model', 'characterOn', 'takesCamera', 'cinemaOn', 'recoveredPrompt', body);
+  const prepareWeb = new Function('prompt', 'templateData', 'model', 'characterOn', 'takesCamera', 'cinemaOn', 'recoveredPrompt', 'plainPrompt', body);
   const nativeBody = mobile.match(/const withCharacter = ([\s\S]*?);\n    const text = ([\s\S]*?);/);
   const prepareNative = new Function('prompt', 'presetPrompt', 'template', 'takesCharacter', 'characterOn', 'takesCamera', 'cameraOn', 'recoveredPrompt', `const withCharacter = ${nativeBody[1]}; return ${nativeBody[2]};`);
   let sent;
@@ -150,7 +151,7 @@ test('real whitespace-bearing templates survive web Create, Film Studio, chat dr
     await native.createGenerationSubmit().run({}, { modelId, prompt: prepareNative(prompt, prompt, { id }, false, false, false, false), confirmedCredits: 32, durationSeconds: 10, preset: id });
     assert.equal(sent.prompt, prompt);
   }
-  assert.equal(prepareWeb(' edited \n', { prompt: 'original' }, {}, false, false, false), 'edited');
+  assert.equal(prepareWeb(' edited \n', { prompt: 'original' }, {}, false, false, false, undefined, plainPrompt), 'edited');
   assert.equal(prepareNative(' edited \n', 'original', {}, false, false, false, false), 'edited');
   assert.match(web, /setRecoveredPrompt\(saved\.prompt\)/);
   assert.match(mobile, /setRecoveredPrompt\(d\.prompt\)/);

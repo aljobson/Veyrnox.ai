@@ -5,8 +5,9 @@ import { templateById } from './templates.mjs';
 // written into every shot that is sent (promptRules.mjs), so they are limited here, once, for the app and the site.
 export const LOOK_MAX = 200;
 export const SHOT_MAX = 800;
-// The prompt box. Raising it needs a database step on the server first (MUSIC-VIDEO-FORM-01): keep it at 240.
-export const PROMPT_MAX = 240;
+// The prompt box. The longest default shot with a full prompt and character still fits SHOT_MAX in every language, so this
+// needs no server change. A higher value would: a test fails when the composed shot no longer fits.
+export const PROMPT_MAX = 280;
 export const CHARACTER_MAX = 200;
 export const MIN_SECONDS = 5;
 export const MAX_SECONDS = 30;

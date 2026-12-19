@@ -2,6 +2,7 @@
 
 import { validSavedAt } from '../../../_lib/music/video/startingSong.mjs';
 import { LOOKS, validMusicVideoMode } from '../../../_lib/music/video/storyboard.mjs';
+import { chosenModelId } from '../../../_lib/music/video/model.mjs';
 import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
 import { templateById } from '../../../_lib/music/video/templates.mjs';
 
@@ -25,6 +26,7 @@ export function readVideoDraft(account) {
       lookId: LOOKS.includes(d.lookId) ? d.lookId : null,
       templateId: templateById(d.templateId)?.id ?? null,
       look: text(d.look) ? d.look : '',
+      modelId: chosenModelId(d.modelId),
       mvMode: validMusicVideoMode(d.mvMode),
       character: text(d.character) ? d.character : '',
       lyricGuide: d.lyricGuide !== false,
@@ -43,7 +45,9 @@ function beatFields(d) {
 // kept only while its form is unchanged (any change drops the mark), so the stored style is the one it was sent with.
 const form = (d) => {
   const b = beatFields(d);
-  return JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.part?.resolution || '720p', validMusicVideoMode(d.mvMode), text(d.character) ? d.character : '', d.lyricGuide !== false, d.look, d.board?.shots, b.cutsMs, b.captions, b.captionStyle, d.lookId ?? null, d.templateId ?? null]);
+  return JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.part?.resolution || '720p', validMusicVideoMode(d.mvMode), text(d.character) ? d.character : '', d.lyricGuide !== false, d.look, d.board?.shots, b.cutsMs, b.captions, b.captionStyle, d.lookId ?? null, d.templateId ?? null,
+    // Only a chosen model is in the key, so a form sent before there was a choice still matches its quote.
+    ...(chosenModelId(d.modelId) ? [d.modelId] : [])]);
 };
 /**
  * The quote exactly this form was sent with, if it was. Read while rendering, so it must not lag behind an edit.
