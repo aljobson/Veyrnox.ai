@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -75,7 +76,10 @@ export default function CatalogTemplateRun() {
             {max > 0 ? <><View style={s.card}><Text variant="title3" accessibilityRole="header">{t('crunTemplates.guide.title')}</Text>
                 {subject === 'pet' ? <StatusNotice tone="warning" title={t('crunTemplates.guide.petTitle')} message={t('crunTemplates.guide.pet')} /> : null}
                 {guideKey === 'crunTemplates.guide.pet' ? null : <StatusNotice tone="info" announce={false} message={t(guideKey)} />}</View>
-            <View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.imageOrder')}</Text>{guidance.map((line, index) => <Text key={`${index}:${line}`} tone="secondary">{line}</Text>)}</View><View style={s.card}><Button variant="secondary" label={t('crunTemplates.run.images')} onPress={() => void choose()} /><Text tone="secondary">{t('crunTemplates.run.selected', { count: files.length, max })}</Text>{files.map(file => <Text key={file.uri} variant="caption">{file.name}</Text>)}</View>
+            <View style={s.card}><Text variant="bodyStrong">{t('crunTemplates.run.imageOrder')}</Text>{guidance.map((line, index) => <Text key={`${index}:${line}`} tone="secondary">{line}</Text>)}</View><View style={s.card}><Button variant="secondary" label={t('crunTemplates.run.images')} onPress={() => void choose()} /><Text tone="secondary">{t('crunTemplates.run.selected', { count: files.length, max })}</Text><View style={s.row}>{files.map((file, index) => (
+                <Image key={file.uri} testID="template-reference" source={{ uri: file.uri }} accessible accessibilityLabel={`${index + 1}. ${file.name}`}
+                    style={{ width: 80, height: 80, borderRadius: 12 }} contentFit="cover" cachePolicy="memory" />
+            ))}</View></View>
             <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: rights }} label={t('crunTemplates.run.rights')} onPress={() => setRights(value => !value)} /></> : <Text tone="secondary">{t('crunTemplates.run.noImages')}</Text>}
             {klingWait}
             {message ? <Text tone="danger" accessibilityLiveRegion="assertive">{message}</Text> : null}
