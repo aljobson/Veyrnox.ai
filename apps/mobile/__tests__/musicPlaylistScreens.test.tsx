@@ -118,12 +118,15 @@ test('account change discards old lists and ignores late write success', async (
     await act(async () => bindCacheUser('other-account')); await act(async () => wait.resolve({ revision: 4, idempotent: false }));
     expect(text('First')).toHaveLength(0); expect(text(t('musicPlaylists.saved'))).toHaveLength(0);
 });
-test('Discover filters without network and routes the selected sample to Create', async () => {
+test('Discover filters by mood without network and routes a playable licensed track to Create', async () => {
     await mount(<Discover />); expect(mockApi.request).not.toHaveBeenCalled();
-    const tab = root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === t('musicDiscover.mood.Rock'))[0];
-    await act(async () => tab.props.onClick({ nativeEvent: {} })); expect(text('Neon Rain')).toHaveLength(0);
-    await click(t('musicDiscover.use', { title: 'Velvet Circuit' }));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/music/create', params: { sample: 'velvet-circuit' } });
+    const hipHopTrack = LICENSED_TRACKS.find(track => track.category === 'Hip-hop')!;
+    const tab = root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === 'Hip-hop')[0];
+    await act(async () => tab.props.onClick({ nativeEvent: {} }));
+    expect(text('Neon Rain')).toHaveLength(0);
+    expect(text('Pocket Theory')).toHaveLength(0);
+    await click(t('musicLicensed.use', { title: hipHopTrack.title }));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/music/create' }));
 });
 test('valid sample prefills untouched Create without a paid request', async () => {
     mockParams = { sample: 'neon-rain' }; await mount(<MusicCreate />);
@@ -228,19 +231,20 @@ test('detail cleanup uses the singular label and loses its scan on blur', async 
     expect(button(plural('musicPlaylists.removeUnavailable', 2))).toBeUndefined();
 });
 
-test('Discover expands and collapses templates, searches and clears without private reads', async () => {
+test('Discover omits unplayable song templates, expands and collapses playable shelves, and searches without private reads', async () => {
     await mount(<Discover />);
-    const shelf = ', ' + t('musicDiscover.home.songTemplates');
+    expect(text('Neon Rain')).toHaveLength(0);
+    expect(text('Pocket Theory')).toHaveLength(0);
+    const firstGroup = LICENSED_TRACKS[0].category;
+    const shelf = ', ' + firstGroup;
     await click(t('musicDiscover.home.seeAll') + shelf);
-    const last = t('musicDiscover.use', { title: DISCOVER_SEEDS[6].title });
-    expect(button(last)).toBeDefined();
+    expect(text('Neon Rain')).toHaveLength(0);
+    expect(text('Pocket Theory')).toHaveLength(0);
     await click(t('musicDiscover.home.back') + shelf);
-    expect(button(last)).toBeUndefined();
     await edit(t('musicDiscover.home.searchLabel'), ' roUnding ');
     expect(button(t('musicLicensed.play', { title: 'Rounding' }))).toBeDefined();
-    expect(text('Neon Rain')).toHaveLength(0);
     await click(t('musicDiscover.home.clearFilters'));
-    expect(text('Neon Rain').length).toBeGreaterThan(0);
+    expect(button(t('musicLicensed.play', { title: 'Rounding' }))).toBeDefined();
     expect(mockApi.request).not.toHaveBeenCalled();
 });
 

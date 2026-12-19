@@ -4,7 +4,6 @@ import { ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Button, Chip, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
 import { DiscoverShelf, DiscoverTile } from '../../../components/music/DiscoverShelf';
-import { API_BASE } from '../../../lib/api';
 import { browseMusic, matchesMusic } from '../../../lib/music/discoverBrowse';
 import { useDiscover } from '../../../lib/music/useDiscover';
 import { licensedArtworkUrl, licensedAudioUrl, licensedStart, formatDuration } from '../../../lib/music/licensedLibrary';
@@ -36,13 +35,13 @@ function Browse({ signedIn }: { signedIn: boolean }) {
     const fail = useCallback(() => { setPlaying(undefined); setError(playing); }, [playing]);
     useFocusEffect(useCallback(() => stop, [stop]));
     const { songs, history, albums, access, covers, art } = useDiscover(api, signedIn);
-    const { labels, templates, groups } = browseMusic(query, mood);
+    const { labels, groups } = browseMusic(query, mood);
     const filter = (value: string, category: string) => { stop(); setAllGroups(false); setQuery(value); setMood(category); };
     const personal = (row: MusicSongRow) => mood === 'all' && row.lifecycle_status !== 'trashed' && matchesMusic(query, row.title, trackAboutLine(row.about, t) ?? undefined);
     const recent = history.data?.filter(personal) ?? [];
     const mine = songs.data?.filter(personal) ?? [];
     const publicRows = albums.data?.filter(row => mood === 'all' && matchesMusic(query, row.title, row.handle, row.display_name)) ?? [];
-    const empty = !(recent.length || mine.length || publicRows.length || templates.length || groups.length);
+    const empty = !(recent.length || mine.length || publicRows.length || groups.length);
     const play = (id: string) => { setError(undefined); setPlaying(id === playing ? undefined : id); };
     const playLabel = (id: string, title: string) => playing === id ? t('musicLicensed.stop', { title }) : t('musicLicensed.play', { title });
     const songTile = (row: MusicSongRow, shelf: string) => {
@@ -90,11 +89,6 @@ function Browse({ signedIn }: { signedIn: boolean }) {
                 <DiscoverTile key={album.slug} title={album.title} uri={art.get(album.slug)} label={album.title}
                     detail={t('musicAlbums.by', { name: album.display_name || album.handle })}
                     onPress={() => router.push({ pathname: '/music/album/[slug]', params: { slug: album.slug } } as never)} />} />}
-        <DiscoverShelf title={t('musicDiscover.home.songTemplates')} items={templates} render={seed =>
-            <DiscoverTile key={seed.id} title={seed.title} uri={API_BASE + seed.artwork}
-                label={t('musicDiscover.use', { title: seed.title })}
-                detail={t('musicDiscover.details', { mood: t(`musicDiscover.mood.${seed.mood}`), bpm: seed.bpm, key: seed.musicalKey })}
-                onPress={() => router.push({ pathname: '/music/create', params: { sample: seed.id } } as never)} />} />
         {(allGroups ? groups : groups.slice(0, 3)).map(group => <DiscoverShelf key={group.category} title={group.label} items={group.tracks} onToggle={stop} render={track => {
             const start = licensedStart(track);
             return <DiscoverTile key={track.id} title={track.title} uri={licensedArtworkUrl(track)}

@@ -146,6 +146,37 @@ test('Your songs has the website’s plain name, starts closed when there are no
     expect(getMusicCreateSession(mockApi as unknown as ApiClient).tracker.activeCount()).toBe(1);
 });
 
+test('Describe instrumental at 180s accepts CRUN custom-promoted quote mode without error', async () => {
+    const pro360 = {
+        ...pro,
+        models: [{
+            ...pro.models[0],
+            controls: { ...pro.models[0].controls, duration_seconds: { min: 1, max: 360, default: 180, custom_only: true } },
+            limits: { ...pro.models[0].limits, duration_seconds: { min: 1, max: 360, default: 180, custom_only: true } },
+        }],
+    };
+    mockApi.request.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path.endsWith('/entitlements')) return pro360;
+        if (path.endsWith('/generation-quotes')) {
+            const body = JSON.parse(init!.body as string);
+            // Mirrors 0620 music_create_quote: non-60s Describe instrumental promotes mode to 'custom'.
+            const promoted = body.mode === 'simple' && body.instrumental && body.duration_seconds !== 60;
+            return { ...quote, mode: promoted ? 'custom' : body.mode, model_id: pro.models[0].id, provider_contract: 'crun-suno-v1' };
+        }
+        return answer(path, init);
+    });
+    await mount();
+    await type(t('music.create.prompt'), 'Head-nod hip-hop instrumental, dusty drums');
+    await press('switch', t('music.create.instrumental'));
+    await waitForPrice();
+    expect(sent('/generation-quotes')).toHaveLength(1);
+    const body = JSON.parse(sent('/generation-quotes')[0][1]!.body as string);
+    expect(body.instrumental).toBe(true);
+    expect(body.duration_seconds).toBe(180);
+    expect(names('button')).toContain(t('paywallOffer.createPrice', { credits: quote.total_credits }));
+    expect(shows(t('music.create.error'))).toBe(false);
+});
+
 test.each([true, false])('another Discover template replaces the previous start and clears its quote (remount %s)', async remount => {
     mockParams = { sample: 'neon-rain' };
     await mount();
