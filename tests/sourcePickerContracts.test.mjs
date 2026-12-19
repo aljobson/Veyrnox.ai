@@ -54,6 +54,14 @@ test('an attached video or sound is a player with its name, never a tick', () =>
   }
 });
 
+test('only a picked file, our own path or a secure address is ever shown', () => {
+  const show = (kind, url) => renderToStaticMarkup(createElement(preview.exports.SourcePreview, { kind, url, label: 'File' }));
+  for (const kind of ['image', 'video', 'audio']) {
+    for (const url of ['blob:https://fixture.test/1', 'https://fixture.test/a', '/oddlings/a.webp']) assert.ok(show(kind, url).includes(`src="${url}`), `${kind} ${url}`);
+    for (const url of ['javascript:alert(1)', 'data:text/html,<b>x</b>', '//other.test/a', 'http://fixture.test/a', '', undefined]) assert.equal(show(kind, url), '', `${kind} ${url}`);
+  }
+});
+
 test('source hints are MIME facts, not assumptions about speech or faces', () => {
   const html = render({ audio: { required: true, maxSeconds: 120, label: 'Mixed audio' }, video: { required: true, maxSeconds: 40 } });
   assert.match(html, /Mixed audio · required/);
