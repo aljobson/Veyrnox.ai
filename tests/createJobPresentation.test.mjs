@@ -3,6 +3,7 @@ import { readCreateSource } from './helpers/createSource.mjs';
 import * as ownerProofOverlay from '../lib/ownerProofOverlay.mjs';
 import * as imageBatch from '../app/veyrnox/_lib/imageBatch.js';
 import * as generationSlots from '../lib/generationSourceSlots.mjs';
+import * as createLeftOut from '../lib/createLeftOut.mjs';
 import * as helperDisplay from '../lib/i18n/helperCopy.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { translator, tOr, pluralKey } from '../lib/i18n/translate.mjs';
@@ -52,6 +53,7 @@ function harness(initialJobs, selected = audio, overrides = {}, balance = null) 
     '../../_lib/templateDraft': templateDraft,
     '../../../../lib/i18n/helperCopy.mjs': helperDisplay,
     '../../../../lib/ownerProofOverlay.mjs': ownerProofOverlay,
+    '../../../../lib/createLeftOut.mjs': createLeftOut,
     '../../../../lib/generationSourceSlots.mjs': { ...generationSlots, generationSourceState: () => ({ needsReattach: false, hasSource: false, missingSource: false }) },
     react,
     '../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) },

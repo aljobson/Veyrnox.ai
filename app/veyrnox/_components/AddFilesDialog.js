@@ -20,7 +20,7 @@ import { Modal } from './Modal';
 // Nothing is uploaded until the user generates.
 
 const KINDS = ['image', 'video', 'audio'];
-const CHIP_CLASS = 'inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold';
+const CHIP_CLASS = 'inline-flex items-center gap-2 min-h-12 rounded-xl px-3 py-2 text-sm font-bold';
 const CHIP_ON = 'bg-vx-fg text-vx-base', CHIP_OFF = 'text-vx-fg-body hover:bg-vx-fg/10';
 const LABEL = { image: 'app.create.addFiles.images', video: 'app.create.addFiles.videos', audio: 'app.create.addFiles.audios' };
 const SHOWN = 12; // each generated preview costs one asset-link request (120 a minute)
@@ -43,13 +43,14 @@ const Glyph = ({ name, className = 'h-5 w-5' }) => <svg viewBox="0 0 24 24" fill
  * @param {{image:number, video:number, audio:number}} props.capacity  most of each kind the current model takes
  * @param {(files: AddedFile[]) => void} props.onAdd  the picks, in the order chosen
  * @param {() => void} props.onClose
+ * @param {boolean} [props.anyKind]  also take a dropped file of a kind the model lacks; the caller then offers a model that takes it
  */
-export function AddFilesDialog({ capacity, onAdd, onClose }) {
+export function AddFilesDialog({ capacity, onAdd, onClose, anyKind = false }) {
   const actor = useSyncExternalStore(onSessionChange, actorNow, guest);
-  return <AddFiles key={actor} actor={actor} capacity={capacity} onAdd={onAdd} onClose={onClose} />;
+  return <AddFiles key={actor} actor={actor} capacity={capacity} onAdd={onAdd} onClose={onClose} anyKind={anyKind} />;
 }
 
-function AddFiles({ actor, capacity, onAdd, onClose }) {
+function AddFiles({ actor, capacity: modelCapacity, onAdd, onClose, anyKind }) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState('generated');
   const [filter, setFilter] = useState('all');
@@ -59,6 +60,8 @@ function AddFiles({ actor, capacity, onAdd, onClose }) {
   const [dragging, setDragging] = useState(false);
   const generated = useGenerated(actor !== 'guest');
   const device = useDeviceFiles(actor);
+  const [extraKinds, setExtraKinds] = useState([]);
+  const capacity = Object.fromEntries(KINDS.map(kind => [kind, modelCapacity[kind] || (extraKinds.includes(kind) ? 3 : 0)]));
   const kinds = KINDS.filter(kind => capacity[kind] > 0);
 
   const items = tab === 'generated' ? generated.items : device.items;
@@ -78,12 +81,15 @@ function AddFiles({ actor, capacity, onAdd, onClose }) {
     setBusy(true); setProblem(''); setTab('uploaded');
     const keys = await device.add(files, key => setProblem(t(key)));
     setBusy(false);
+    const extra = anyKind ? keys.map(row => row.kind).filter(kind => !capacity[kind]) : [];
+    if (extra.length) setExtraKinds(previous => [...new Set([...previous, ...extra])]);
+    const room = kind => extra.includes(kind) ? 3 : capacity[kind];
     // New files are picked for the user while the model still has room for them.
     setPicked(previous => {
       const next = [...previous];
       for (const { key, kind } of keys) {
         const used = next.map(k => byKey.get(k) || keys.find(row => row.key === k)).filter(row => row?.kind === kind).length;
-        if (!next.includes(key) && used < capacity[kind]) next.push(key);
+        if (!next.includes(key) && used < room(kind)) next.push(key);
       }
       return next;
     });
@@ -121,13 +127,13 @@ function AddFiles({ actor, capacity, onAdd, onClose }) {
         <div className="px-5 pt-5 sm:px-7">
           <div className="flex items-start justify-between gap-4">
             <h2 id="add-files-title" className="text-3xl font-extrabold text-vx-fg">{t('app.create.addFiles.title')}</h2>
-            <button type="button" onClick={onClose} aria-label={t('authGate.close')} className="p-1 text-vx-fg-muted hover:text-vx-fg">
+            <button type="button" onClick={onClose} aria-label={t('authGate.close')} className="grid size-12 shrink-0 place-items-center text-vx-fg-muted hover:text-vx-fg">
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-vx-fg-body">{t('app.create.addFiles.dropHint')}</p>
-            <label className={`flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-vx-fg-body px-4 text-base font-bold text-vx-fg hover:bg-vx-fg/10 has-disabled:opacity-50 has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-vx-accent sm:w-1/2`}>
+            <label className={`flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl border border-vx-fg-body px-4 text-base font-bold text-vx-fg hover:bg-vx-fg/10 has-disabled:opacity-50 has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-vx-accent sm:w-1/2`}>
               <Icon name="paperclip" size={20} className="me-2" />{t('app.create.addFiles.upload')}
               <input data-testid="create-attach" type="file" multiple accept={attachAcceptFor(capacity)} disabled={busy} className="sr-only"
                 onChange={event => { const files = event.target.files; addFromDevice(files); event.target.value = ''; }} />
@@ -135,9 +141,9 @@ function AddFiles({ actor, capacity, onAdd, onClose }) {
           </div>
           <div role="tablist" className="mt-6 flex">
             <button type="button" role="tab" aria-selected={tab === 'generated'} onClick={() => setTab('generated')}
-              className={`flex-1 border-b-2 pb-3 text-sm font-bold ${tab === 'generated' ? 'border-vx-accent text-vx-accent' : 'border-vx-border text-vx-fg-muted hover:text-vx-fg'}`}>{t('app.create.addFiles.generated')}</button>
+              className={`min-h-12 flex-1 border-b-2 text-sm font-bold ${tab === 'generated' ? 'border-vx-accent text-vx-accent' : 'border-vx-border text-vx-fg-muted hover:text-vx-fg'}`}>{t('app.create.addFiles.generated')}</button>
             <button type="button" role="tab" aria-selected={tab === 'uploaded'} onClick={() => setTab('uploaded')}
-              className={`flex-1 border-b-2 pb-3 text-sm font-bold ${tab === 'uploaded' ? 'border-vx-accent text-vx-accent' : 'border-vx-border text-vx-fg-muted hover:text-vx-fg'}`}>{t('app.create.addFiles.uploaded')}</button>
+              className={`min-h-12 flex-1 border-b-2 text-sm font-bold ${tab === 'uploaded' ? 'border-vx-accent text-vx-accent' : 'border-vx-border text-vx-fg-muted hover:text-vx-fg'}`}>{t('app.create.addFiles.uploaded')}</button>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')} className={chip(filter === 'all')}><Glyph name="all" />{t('app.create.addFiles.all')}</button>
@@ -173,14 +179,14 @@ function AddFiles({ actor, capacity, onAdd, onClose }) {
             })}
           </ul>}
           {tab === 'generated' && (generated.hasMore || failed) && <button type="button" disabled={loading} onClick={generated.more}
-            className="mt-4 rounded-full border border-vx-border px-4 py-2 text-sm font-bold text-vx-fg hover:border-vx-accent disabled:opacity-50">
+            className="mt-4 min-h-12 rounded-full border border-vx-border px-4 py-2 text-sm font-bold text-vx-fg hover:border-vx-accent disabled:opacity-50">
             {loading ? t('app.create.addFiles.loading') : t('app.create.addFiles.older')}
           </button>}
         </div>
         <div className="flex items-center justify-between gap-3 bg-vx-base/60 px-5 py-4 sm:px-7">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-xl bg-vx-fg/10 px-6 text-base font-bold text-vx-fg hover:bg-vx-fg/15">{t('app.create.addFiles.cancel')}</button>
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-vx-fg/10 px-6 text-base font-bold text-vx-fg hover:bg-vx-fg/15">{t('app.create.addFiles.cancel')}</button>
           <button type="button" data-testid="add-files-confirm" disabled={!chosen.length || busy} onClick={finish}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-vx-accent px-6 text-base font-bold text-vx-base disabled:bg-vx-fg/15 disabled:text-vx-fg-muted">
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-vx-accent px-6 text-base font-bold text-vx-base disabled:bg-vx-fg/15 disabled:text-vx-fg-muted">
             {t('app.create.addFiles.add')}
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
           </button>

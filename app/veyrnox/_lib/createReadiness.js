@@ -18,7 +18,7 @@ function promptInputName(model) {
   return 'brief';
 }
 
-export function createInputBlockers({ model, missingPrompt, promptTooLong = false, promptLimit, locale = 'en', missingVoice, missingSource = false, missingSourceSlots = [], sourceRefused = false, missingConsent }) {
+export function createInputBlockers({ model, missingPrompt, promptTooLong = false, promptLimit, locale = 'en', missingVoice, missingSource = false, missingSourceSlots = [], filesLeftOut = false, sourceRefused = false, missingConsent }) {
   const blockers = [];
 
   if (missingPrompt) blockers.push({ id: 'prompt', key: 'app.create.readiness.prompt', vars: { inputKey: `app.create.readiness.${promptInputName(model)}` } });
@@ -27,7 +27,8 @@ export function createInputBlockers({ model, missingPrompt, promptTooLong = fals
   for (const slot of missingSourceSlots) {
     blockers.push({ id: `source-${slot}`, key: 'app.create.readiness.sourceSlot', vars: { slot } });
   }
-  if (missingSource && missingSourceSlots.length === 0) blockers.push({ id: 'source', key: 'app.create.readiness.source' });
+  if (filesLeftOut) blockers.push({ id: 'source-left-out', key: 'app.create.attach.leftOut' });
+  else if (missingSource && missingSourceSlots.length === 0) blockers.push({ id: 'source', key: 'app.create.readiness.source' });
   if (sourceRefused && !missingSource && missingSourceSlots.length === 0) blockers.push({ id: 'source-refused', key: 'app.create.sources.refused' });
   if (missingConsent) blockers.push({ id: 'consent', key: 'app.create.readiness.consent' });
 

@@ -7,6 +7,7 @@ import { CreatePromptFooter } from './CreatePromptFooter';
 import { TemplatePromptReady } from '../../_components/TemplatePromptReady';
 import { SpeechSongNudge } from '../../_components/SpeechSongNudge';
 import { CreateSources } from './CreateSources';
+import { CreateFileNotice } from './CreateFileNotice';
 import { CreateChips } from './CreateChips';
 import { CreateStatus } from './CreateStatus';
 import { CreateAction } from './CreateAction';
@@ -28,6 +29,7 @@ export function CreateForm({
       <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
     </PromptBox>
     <CreateSources {...state} />
+    <CreateFileNotice {...state} />
     <CreateChips {...state} state={state} />
     <CreateStatus {...state} />
     <section aria-label={t('app.create.readiness.aria')} className="rounded-xl border border-vx-border bg-vx-panel px-3 py-3">
