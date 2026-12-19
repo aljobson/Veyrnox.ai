@@ -12,11 +12,21 @@ import { plural, t } from '../src/lib/i18n';
 import { DISCOVER_SEEDS, buildSamplePrompt } from '../src/lib/music/discoverSeeds';
 import { playlist, created, playlistId, songId, secondId, deferred } from './fixtures/musicPlaylists';
 import { entitlements } from './fixtures/musicCreate';
+import { trashedRow } from './fixtures/music';
+import { isAudioFocusOwner } from '../src/lib/audioFocus';
+import { licensedAudioUrl } from '../src/lib/music/licensedLibrary';
+import { LICENSED_TRACKS } from '../src/lib/music/licensedTracks';
 const mockApi = { request: jest.fn() }, mockPush = jest.fn();
 let mockFocused = true;
+let mockGeneration = 0;
+const mockPlayer = { play: jest.fn() };
+jest.mock('expo-audio', () => ({
+    useAudioPlayer: () => mockPlayer, useAudioPlayerStatus: () => ({ isLoaded: true }),
+    setAudioModeAsync: async () => undefined,
+}));
 const mockFocusListeners = new Set<(focused: boolean) => void>();
 let mockParams: { id?: string; sample?: string } = { id: playlistId };
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: mockGeneration, status: mockGeneration ? 'signedIn' : 'signedOut' }) }));
 jest.mock('expo-router', () => ({ Link: ({ children }: { children: unknown }) => children, Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush }),
     useLocalSearchParams: () => mockParams, useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(() => {
         let cleanup: void | (() => void);
@@ -37,7 +47,7 @@ const field = (s: string) => root.container.queryAll(n => n.props.accessibilityL
 const edit = async (label: string, value: string) => { await act(async () => field(label).props.onChangeText(value)); };
 const mount = async (component: React.ReactElement) => { await act(async () => root.render(component)); };
 beforeEach(async () => {
-    mockFocused = true; resetCacheUser(); await bindCacheUser('p4-screen-user'); jest.clearAllMocks(); mockParams = { id: playlistId };
+    mockGeneration = 0; mockFocused = true; resetCacheUser(); await bindCacheUser('p4-screen-user'); jest.clearAllMocks(); mockParams = { id: playlistId };
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();
     mockApi.request.mockImplementation(async (path: string) => path.endsWith('/entitlements') ? entitlements : { playlists: [playlist] });
 });
@@ -216,4 +226,59 @@ test('detail cleanup uses the singular label and loses its scan on blur', async 
     await click(t('musicPlaylists.checkUnavailable'));
     expect(button(plural('musicPlaylists.removeUnavailable', 1))).toBeDefined();
     expect(button(plural('musicPlaylists.removeUnavailable', 2))).toBeUndefined();
+});
+
+test('Discover expands and collapses templates, searches and clears without private reads', async () => {
+    await mount(<Discover />);
+    const shelf = ', ' + t('musicDiscover.home.songTemplates');
+    await click(t('musicDiscover.home.seeAll') + shelf);
+    const last = t('musicDiscover.use', { title: DISCOVER_SEEDS[6].title });
+    expect(button(last)).toBeDefined();
+    await click(t('musicDiscover.home.back') + shelf);
+    expect(button(last)).toBeUndefined();
+    await edit(t('musicDiscover.home.searchLabel'), ' roUnding ');
+    expect(button(t('musicLicensed.play', { title: 'Rounding' }))).toBeDefined();
+    expect(text('Neon Rain')).toHaveLength(0);
+    await click(t('musicDiscover.home.clearFilters'));
+    expect(text('Neon Rain').length).toBeGreaterThan(0);
+    expect(mockApi.request).not.toHaveBeenCalled();
+});
+
+test('Discover retries only history and ignores a late response from the previous account', async () => {
+    mockGeneration = 1;
+    const wait = deferred<unknown>();
+    let requests = 0;
+    mockApi.request.mockImplementation(async (path: string) => {
+        if (path.includes('library-tabs') && mockGeneration === 1) {
+            if (!requests++) throw new Error('offline');
+            return wait.promise;
+        }
+        return path.endsWith('/entitlements') ? entitlements : { albums: [], songs: [], covers: [] };
+    });
+    await mount(<Discover />);
+    mockApi.request.mockClear();
+    await click(t('musicDiscover.home.recentlyPlayed') + ', ' + t('music.retry'));
+    expect(mockApi.request).toHaveBeenCalledTimes(1);
+    expect(requests).toBe(2);
+    mockGeneration++;
+    await mount(<Discover />);
+    await act(async () => wait.resolve({ songs: [{ ...trashedRow, title: 'Previous account', lifecycle_status: 'active' }] }));
+    expect(text('Previous account')).toHaveLength(0);
+});
+
+test('Discover releases licensed audio on blur and on account switch', async () => {
+    const owner = 'discover:' + licensedAudioUrl(LICENSED_TRACKS[0]);
+    const play = t('musicLicensed.play', { title: 'Rounding' });
+    await mount(<Discover />);
+    await click(play);
+    expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+    expect(isAudioFocusOwner(owner)).toBe(true);
+    await focus(false);
+    expect(isAudioFocusOwner(owner)).toBe(false);
+    await focus(true);
+    await click(play);
+    expect(isAudioFocusOwner(owner)).toBe(true);
+    mockGeneration++;
+    await mount(<Discover />);
+    expect(isAudioFocusOwner(owner)).toBe(false);
 });

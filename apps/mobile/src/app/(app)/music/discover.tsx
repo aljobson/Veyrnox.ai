@@ -15,8 +15,9 @@ import { ds } from '../../../theme';
 import { SafeContentScrollView } from '../../../components/SafeContentScrollView';
 
 // Browsing recipes needs no native player.
-const PrivatePreview = lazy(async () => ({ default: (await import('../../../components/music/DiscoverPlayer')).PrivatePreview }));
-const LicensedPreview = lazy(async () => ({ default: (await import('../../../components/music/DiscoverPlayer')).LicensedPreview }));
+const loadPlayer = (): typeof import('../../../components/music/DiscoverPlayer') => require('../../../components/music/DiscoverPlayer');
+const PrivatePreview = lazy(async () => ({ default: loadPlayer().PrivatePreview }));
+const LicensedPreview = lazy(async () => ({ default: loadPlayer().LicensedPreview }));
 
 export default function Discover() {
     const { generation, status } = useAuth();
