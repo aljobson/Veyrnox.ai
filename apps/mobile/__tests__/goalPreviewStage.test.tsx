@@ -2,6 +2,8 @@ import { act } from 'react';
 import { AppState, AccessibilityInfo } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { GoalPreviewStage } from '../src/components/GoalPreviewStage';
+import { FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
+import type { CatalogModel } from '../src/lib/media';
 
 
 function mockCreatePlayer(source: string) {
@@ -36,7 +38,13 @@ jest.mock('expo-video', () => ({
 }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 
-jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [] }));
+let mockCatalogModels: CatalogModel[] = [];
+let mockShowcaseCredits: Record<string, number> = {};
+jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => mockCatalogModels }));
+jest.mock('../src/lib/firstRunShowcaseClips', () => ({
+    ...jest.requireActual('../src/lib/firstRunShowcaseClips'),
+    useFirstRunShowcaseCredits: () => mockShowcaseCredits,
+}));
 let root: Root;
 let reduceMotion = false;
 beforeEach(() => {
@@ -45,6 +53,8 @@ beforeEach(() => {
     AppState.currentState = 'active';
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     mockPlayers.length = 0;
+    mockCatalogModels = [];
+    mockShowcaseCredits = {};
     reduceMotion = false;
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => reduceMotion);
     root = createRoot();
@@ -52,19 +62,60 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); jest.useRealTimers(); });
 
 const nodes = (type: string) => root.container.queryAll(n => n.type === type);
+const byTestId = (id: string) => root.container.queryAll(n => n.props.testID === id);
+const textOf = (node: { children: unknown[] }): string =>
+    node.children.map(child => (typeof child === 'string' || typeof child === 'number' ? String(child) : textOf(child as { children: unknown[] }))).join('');
 
-test('approved Ellis clip loops silently, with poster through the first frame', async () => {
+test('first run lists all five showcase clips (DJ, rap, basketball, Chanel Dance, Ellis) and plays each with its own title and credit cost', async () => {
+    jest.useFakeTimers();
+    mockCatalogModels = [
+        { id: 'kling-3.0-i2v', name: 'Kling 3.0', modality: 'image-to-video', credits: 135, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'nano-banana-pro-edit', name: 'Nano Banana Pro Edit', modality: 'image-to-image', credits: 47, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } },
+    ];
+    mockShowcaseCredits = { 'kling:3:36:chanel_dance': 170 };
+    expect(FIRST_RUN_SHOWCASE_CLIPS.map(c => c.id)).toEqual([
+        'community-nightlife-dj-set',
+        'rap-takeover',
+        'community-costume-basketball-swap',
+        'kling:3:36:chanel_dance',
+        'ellis-dance-trio',
+    ]);
+
     await act(async () => root.render(<GoalPreviewStage firstRun />));
-    const player = mockPlayers[0];
-    expect(player.source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
-    expect(player.muted && player.loop).toBe(true);
-    expect(player.play).toHaveBeenCalled();
+    const firstPlayer = mockPlayers[0];
+    expect(firstPlayer.source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
+    expect(firstPlayer.muted && firstPlayer.loop).toBe(true);
+    expect(firstPlayer.play).toHaveBeenCalled();
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Nightlife DJ Set');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('135');
+    // Poster stays visible until first frame renders, then disappears, and returns on error.
+    expect(nodes('Image')).toHaveLength(1);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    expect(nodes('Image')).toHaveLength(0);
+
+    // Auto-rotates to the second showcase clip (Rap Takeover).
+    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
+    expect(mockPlayers[1].source).toMatch(/showcase\/viral-rap-takeover\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Rap Takeover');
+
+    // Selecting Chanel Dance switches directly to its live catalog video and credit cost.
+    act(() => { byTestId('goal-preview-clip-kling:3:36:chanel_dance')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    expect(mockPlayers[2].source).toContain('chanel_dance.mp4');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Chanel Dance');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('170');
+
+    // Selecting Ellis switches to Ellis and shows its source photo alongside the clip.
+    act(() => { byTestId('goal-preview-clip-ellis-dance-trio')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    expect(mockPlayers[3].source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Ellis');
+    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('182');
     expect(nodes('Image')).toHaveLength(2);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
     expect(nodes('Image')).toHaveLength(1);
-    act(() => player.emitStatus('error'));
+    act(() => mockPlayers[3].emitStatus('error'));
     expect(nodes('Image')).toHaveLength(2);
 });
+
 test('reduced motion never starts playback automatically', async () => {
     reduceMotion = true;
     await act(async () => root.render(<GoalPreviewStage />));
@@ -107,4 +158,5 @@ test('paywall shows its poster before the native modal is presented, without sta
     expect(mockPlayers).toHaveLength(0);
     await act(async () => root.render(<GoalPreviewStage presented />));
     expect(mockPlayers).toHaveLength(1);
+    expect(mockPlayers[0].source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
 });

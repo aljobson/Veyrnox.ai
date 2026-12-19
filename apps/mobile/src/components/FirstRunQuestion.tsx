@@ -30,7 +30,6 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
     useAnnouncement(loading ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
-    const [expanded, expand] = useState(false);
     const [selection, select] = useState<{goal: OneQuestionGoal; choice: OneQuestionChoice | 'publish'} | null>(null);
     if (!loading && selection) {
         const { goal, choice } = selection;
@@ -52,7 +51,8 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text maxFontSizeMultiplier={0} tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-
+            {/* Restored from e321076f9: show real AI showcase examples on the first question screen. */}
+            <GoalPreviewStage firstRun />
             <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text maxFontSizeMultiplier={0} tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>
@@ -65,12 +65,11 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
                 </View>
             </View>
             <View style={styles.list}>
-                {ONE_QUESTION_CHOICES.slice(0, expanded ? undefined : 3).map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
+                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
                     layout="row" role="button" disabled={busy} onPress={() => select({ goal: choice.goal, choice: choice.id })} />)}
-                {expanded ? <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} layout="row" role="button" disabled={busy}
-                    onPress={() => select({ goal: 'publish', choice: 'publish' })} /> : null}
+                <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} layout="row" role="button" disabled={busy}
+                    onPress={() => select({ goal: 'publish', choice: 'publish' })} />
             </View>
-            <Button variant="secondary" label={t(expanded ? 'paywallOffer.less' : 'paywallOffer.more')} disabled={busy} onPress={() => expand(!expanded)} />
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
             {onBrowse ? <Button variant="secondary" label={t('onboarding.preview')} accessibilityHint={rawText(t('preview.browseHint'))} disabled={busy} onPress={onBrowse} /> : null}
             {onExisting ? <Button variant="tertiary" label={t('onboarding.existing')} disabled={busy} onPress={onExisting} /> : null}
