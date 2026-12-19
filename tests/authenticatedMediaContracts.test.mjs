@@ -95,7 +95,7 @@ function agent(balance, loading = false) {
     '../../_components/create/CreatePageLayout': load('app/veyrnox/_components/create/CreatePageLayout.jsx'),
     '../../_components/create/ControlPopover': load('app/veyrnox/_components/create/ControlPopover.jsx', { './ControlChip': load('app/veyrnox/_components/create/ControlChip.jsx'), '../Modal': load('app/veyrnox/_components/Modal.js') }),
     '../../_components/create/ControlSelect': load('app/veyrnox/_components/create/ControlSelect.jsx'),
-    '../../_components/create/PricedCreateButton': load('app/veyrnox/_components/create/PricedCreateButton.jsx'),
+    '../../_components/create/PricedCreateButton': load('app/veyrnox/_components/create/PricedCreateButton.jsx', { '../../_lib/usePriceChange': {} }),
     '../../../components/LegalLink': 'a', '../../../lib/i18n/rich': load('lib/i18n/rich.js', { './translate.mjs': { richParts } }), 'next/link': 'a', '../../_components/NavBar': { AppNav: () => null }, '../../_components/Main': { Main: 'main' },
     '../../_components/JobAssetPreview': { JobAssetPreview: () => null }, '../../_lib/gateway': { GatewayError: Error },
     '../../_lib/createErrors': { ERROR_COPY: {}, failedJobCopy() {} }, '../../_lib/useVeyErrorMood': { __esModule: true, default() {} }, '../../_lib/jobHistory': {}, '../../_components/PromptBox': { PromptBox: ({ children, enhance, autoSize, ...rest }) => React.createElement(React.Fragment, null, React.createElement('textarea', rest), children) }, '../../_components/ChipSelect': { ChipSelect: () => null }, '../../_lib/videoAgentResume': {},

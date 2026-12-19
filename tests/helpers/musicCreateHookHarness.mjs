@@ -17,8 +17,7 @@ export function musicHookHarness() {
     if (!old || deps.some((value, index) => !Object.is(value, old.deps[index]))) slots[i] = { deps, value: make() };
     return slots[i].value;
   };
-  return {
-    hooks: {
+  const hooks = {
       useState(initial) {
         const i = cursor++;
         if (!(i in slots)) {
@@ -30,13 +29,16 @@ export function musicHookHarness() {
       },
       useRef: value => memo(() => ({ current: value }), []), useMemo: memo, useId: () => memo(() => ':r0:', []),
       useCallback: (value, deps) => memo(() => value, deps),
+      useLayoutEffect(effect, deps) { hooks.useEffect(effect, deps); },
       useEffect(effect, deps) {
         const i = cursor++, old = slots[i];
         if (!old || deps.some((value, index) => !Object.is(value, old.deps[index]))) {
           effects.push(() => { old?.cleanup?.(); slots[i] = { deps, cleanup: effect() }; });
         }
       },
-    },
+  };
+  return {
+    hooks,
     render(call) { cursor = 0; effects = []; const result = call(); for (const effect of effects) effect(); return result; },
   };
 }

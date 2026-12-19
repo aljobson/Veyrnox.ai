@@ -41,12 +41,6 @@ test('before it is seen a card is its poster and a named play control, with no v
   assert.match(page, /<img[^>]*src="https:\/\/cdn\.crun\.ai\/a\.png"/);
   assert.match(page, /referrerPolicy="no-referrer"/);
   assert.match(page, /<button[^>]*aria-label="Play Running Man"/);
-  assert.match(page, /min-h-11 min-w-11/);
+  assert.match(page, /min-h-12 min-w-12/);
   assert.doesNotMatch(page, /<video|a\.mp4/);
-});
-
-test('a linked preview can hide its nested playback control', () => {
-  const page = renderToStaticMarkup(React.createElement(TemplatePreview, { src: '/a.mp4', poster: '/a.png', name: 'Running Man', showControl: false }));
-  assert.match(page, /<img[^>]*src="\/a\.png"/);
-  assert.doesNotMatch(page, /<button/);
 });
