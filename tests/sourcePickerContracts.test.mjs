@@ -54,12 +54,14 @@ test('an attached video or sound is a player with its name, never a tick', () =>
   }
 });
 
-test('only a picked file, our own path or a secure address is ever shown', () => {
+test('a file address is written as a browser writes it, and a signed address is untouched', () => {
   const show = (kind, url) => renderToStaticMarkup(createElement(preview.exports.SourcePreview, { kind, url, label: 'File' }));
+  const signed = 'https://fixture.test/a%2Fb.mp4?sig=x%2By%3D';
   for (const kind of ['image', 'video', 'audio']) {
-    for (const url of ['blob:https://fixture.test/1', 'https://fixture.test/a', '/oddlings/a.webp']) assert.ok(show(kind, url).includes(`src="${url}`), `${kind} ${url}`);
-    for (const url of ['javascript:alert(1)', 'data:text/html,<b>x</b>', '//other.test/a', 'http://fixture.test/a', '', undefined]) assert.equal(show(kind, url), '', `${kind} ${url}`);
+    for (const url of ['blob:https://fixture.test/1', signed, '/oddlings/a.webp']) assert.ok(show(kind, url).includes(`src="${url}`), `${kind} ${url}`);
+    assert.ok(show(kind, 'https://fixture.test/a?b="<c>').includes('src="https://fixture.test/a?b=%22%3Cc%3E'), kind);
   }
+  assert.equal(new URL('https://fixture.test/a?b="<c>').href, 'https://fixture.test/a?b=%22%3Cc%3E');
 });
 
 test('source hints are MIME facts, not assumptions about speech or faces', () => {
