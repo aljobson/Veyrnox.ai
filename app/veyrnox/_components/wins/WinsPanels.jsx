@@ -9,12 +9,12 @@ const Quiet = ({ children }) => <span className="text-sm font-normal text-vx-fg-
 /** Editing figures of one period. Time spent in the editor is not recorded anywhere yet, and the panel says so. */
 export function WinsEditing({ editing, period, weekly }) {
     const { t, number, length } = useWinsFormat();
-    const figure = (value, show = number, missing = 'wins.notMeasured') => (Number.isSafeInteger(value) ? show(value) : <Quiet>{t(missing)}</Quiet>);
+    const figure = (value, show = number, missing = t('wins.notMeasured')) => (Number.isSafeInteger(value) ? show(value) : <Quiet>{missing}</Quiet>);
     const span = ms => length(Math.round(ms / 1000));
     return <section data-testid="wins-editing" className={CARD}>
         <h2 className="text-xl font-bold">{t('wins.editing')} <span className="text-sm font-normal text-vx-fg-body">{period}</span></h2>
         {!editing ? <p className="mt-2 text-sm text-vx-fg-body">{t('wins.unavailable')}</p> : <dl className="mt-2">
-            <Row label={t('wins.projectsEdited')}>{figure(editing.projects_edited, number, weekly ? 'wins.notMeasured' : 'wins.weekOnly')}</Row>
+            <Row label={t('wins.projectsEdited')}>{figure(editing.projects_edited, number, weekly ? t('wins.notMeasured') : t('wins.weekOnly'))}</Row>
             <Row label={t('wins.exports')}>{figure(editing.exports_rendered)}</Row>
             <Row label={t('wins.exportedLength')}>{figure(editing.exported_ms, span)}</Row>
             <Row label={t('wins.pausesRemoved')}>{figure(editing.pauses_trimmed_ms, span)}</Row>

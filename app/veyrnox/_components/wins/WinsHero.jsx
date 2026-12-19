@@ -33,7 +33,7 @@ export function WinsHero({ value, period }) {
         ['credits', t('wins.credits'), known(value.credits_used), Number.isSafeInteger(value.credits_used)],
     ];
     const small = [[t('wins.video'), Number.isSafeInteger(value.video_seconds) ? length(value.video_seconds) : t('wins.notMeasured')], [t('wins.posts'), known(value.posts)], ...(value.views ? [[t('wins.views'), known(value.views.total)]] : [])];
-    return <section data-testid="wins-hero" className="overflow-hidden rounded-3xl border border-vx-border bg-gradient-to-br from-vx-accent/20 via-vx-panel to-vx-hue-iris/20 p-5 sm:p-8">
+    return <section data-testid="wins-hero" className="overflow-hidden rounded-2xl border border-vx-border bg-gradient-to-br from-vx-accent/20 via-vx-panel to-vx-hue-iris/20 p-5 sm:p-8">
         <h2 className="text-sm font-bold text-vx-fg-body">{period}</h2>
         <dl className="mt-3 grid gap-6 sm:grid-cols-2">{big.map(([key, label, figure, measured]) => <div key={key} className="flex flex-col-reverse justify-end">
             <dt className="mt-1 text-sm text-vx-fg-body">{label}</dt>

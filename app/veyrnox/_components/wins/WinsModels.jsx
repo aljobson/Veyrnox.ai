@@ -6,6 +6,7 @@ import { CARD, useWinsFormat } from './format';
 const COLOUR = { 1: 'bg-vx-accent/12 text-vx-fg', 2: 'bg-vx-accent/45 text-vx-fg', 3: 'bg-vx-accent text-vx-accent-ink' };
 // Below this share of the width a bubble shows its number in the list instead of its name.
 const NAME_FITS = 0.28;
+const Badge = ({ children }) => <span className="rounded-full border border-vx-accent px-2 py-0.5 text-xs">{children}</span>;
 
 /** Bubbles sized by credits spent and coloured by how often a model was used. The list beside them says the same in text. */
 export function WinsModels({ models, period }) {
@@ -32,7 +33,7 @@ export function WinsModels({ models, period }) {
                     className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-2 py-2 text-start text-sm ${active === model.model_id ? 'border-vx-accent bg-vx-accent/10' : 'border-transparent hover:bg-vx-accent/5'}`}>
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${COLOUR[levelOf(model.creations, rows)]}`}>{number(index + 1)}</span>
                     <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="break-words font-bold">{name(model)}</span>
-                        {[[favourite, 'wins.mostUsed'], [spend, 'wins.biggestSpend']].map(([best, key]) => best === model && <span key={key} className="rounded-full border border-vx-accent px-2 py-0.5 text-xs">{t(key)}</span>)}</span>
+                        {model === favourite && <Badge>{t('wins.mostUsed')}</Badge>}{model === spend && <Badge>{t('wins.biggestSpend')}</Badge>}</span>
                         <span className="mt-0.5 block tabular-nums text-vx-fg-body">{t('wins.creations')}: {number(model.creations)} · {t('wins.creditsSpent')}: {number(model.credits_net)}</span></span>
                 </button></li>)}</ol>
             </div>
