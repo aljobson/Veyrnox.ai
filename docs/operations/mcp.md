@@ -59,4 +59,16 @@ Acceptance uses a disposable OAuth client and test account. Prove missing/false 
 ## Rollback
 
 Disable the OAuth 2.1 server or dynamic client registration in Supabase to stop new connections. Revoke existing grants to stop issued clients immediately. If the HTTP endpoint itself is faulty, roll back the application deployment; the ordinary Veyrnox studio remains on its existing routes and does not depend on MCP.
-- `generate_video` and `edit_video` (ADR-0100 amendment 4) widen existing authorizations the same way, with no per-call cap; each asks for the user's acceptance of the exact price (`user_approved`). Check one: `generate_video` with a video model at 5 s; `edit_video` with `confirmed_credits: 0` must answer `credit_confirmation_mismatch` with `expected_credits` and charge nothing.
+- `generate_video` and `edit_video` (ADR-0100 amendment 4) widen existing authorizations the same way, with no per-call cap; each asks for the user's acceptance of the exact price (`user_approved`). Check one: `generate_video` with a video model at 5 s; `edit_video` with `confirmed_credits: 0` must answer a normal quote with `expected_credits`, say the amount in its text and charge nothing.
+
+## Prices are always shown
+
+The price of a generation must be in the text the assistant reads, with its unit, not only in structured data ([ADR-0100](../adr/0100-remote-mcp-connector.md) amendment 7).
+
+- `list_models` has one price line per model, for example `Clip Editor: 2 Veyrnox credits per 5 seconds`.
+- Estimates and quotes state the total. An accepted request states the confirmed price, or that a retry adds no second charge.
+- `credit_confirmation_mismatch` and `approval_required` state the price to confirm. An unapproved `edit_video` call asks the route for the price first and charges nothing.
+- `insufficient_balance` states the price that the balance could not cover, for an image, a video, an edit and a Music track.
+- A price that is missing, zero, negative, not a whole number or too large to be exact (also as a total) answers `price_unavailable` (503) and charges nothing. The generation, montage plan and music routes make the same check, so web and API callers get it too. If it appears, fix the `credits_5s` value of that model in the catalog; do not retry.
+
+Acceptance: `node --test tests/mcpPrices.test.mjs`, then in a disposable client check the join, image, video, edit and music quotes. Each must name an amount before any charge.

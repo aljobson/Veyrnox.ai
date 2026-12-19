@@ -92,7 +92,7 @@ for (const status of ['blocked', 'published', 'unpublished']) {
         const mintedAttempts = [];
         const scope = {
             rights: true, busy: false, attemptRef, song: { id, version_id: id },
-            handle: 'creator', displayName: 'Creator', comments: false, remixes: false,
+            publicHandle: 'creator', displayName: 'Creator', comments: false, remixes: false,
             key: () => { const minted = `publish.fresh-${mintedAttempts.length + 1}`; mintedAttempts.push(minted); return minted; },
             t: name => {
                 assert.ok(['music.publication.blocked', 'music.publication.notPublic'].includes(name));
