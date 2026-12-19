@@ -76,7 +76,7 @@ test('simple quote route sends unchanged RPC bytes, including advanced and null 
     }]);
     assert.equal(url.pathname, '/rest/v1/rpc/music_create_quote');
     calls.push(init.body);
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, unit_credits: 4, total_credits: 4 });
   });
   for (const [label, fields] of SIMPLE_DURATION_CASES) {
     const response = await createMusicQuote(new Request('https://veyrnox.test/api/v1/music/generation-quotes', {

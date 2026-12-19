@@ -94,16 +94,27 @@ test('an edit goes to the generation route as the clip editor model, with no sou
   }]);
 });
 
-test('a quote (confirmed 0) returns the route\'s expected price and spends nothing', async () => {
-  const { result } = await edit({ ...EDIT, confirmed_credits: 0 }, { created: { status: 409, body: { error: 'credit_confirmation_mismatch', expected_credits: 6, confirmed_credits: 0 } } });
-  assert.deepEqual([result.ok, result.status, result.body.expected_credits], [false, 409, 6]);
+const QUOTED = { created: { status: 409, body: { error: 'credit_confirmation_mismatch', expected_credits: 6, confirmed_credits: 0 } } };
+
+test('a quote (confirmed 0) is an answer with the route\'s exact price, not an error, and needs no approval', async () => {
+  const { result, calls } = await edit({ ...EDIT, confirmed_credits: 0, user_approved: undefined }, QUOTED);
+  assert.deepEqual(result, { ok: true, quote: { quote: true, clip_count: 1, expected_credits: 6, charged_credits: 0 } });
+  assert.deepEqual(calls.create.map((body) => body.confirmed_credits), [0]);
 });
 
-test('a real charge for an edit needs the user\'s approval, but a quote does not', async () => {
-  const unapproved = await edit({ ...EDIT, user_approved: undefined });
-  assert.deepEqual([unapproved.result.body.error, unapproved.calls.create.length], ['approval_required', 0]);
-  const quote = await edit({ ...EDIT, confirmed_credits: 0, user_approved: undefined }, { created: { status: 409, body: { error: 'credit_confirmation_mismatch', expected_credits: 600 } } });
-  assert.deepEqual([quote.result.status, quote.result.body.expected_credits, quote.calls.create.length], [409, 600, 1]);
+test('an unapproved edit only ever asks the route for a quote, and the refusal carries that price', async () => {
+  const right = await edit({ ...EDIT, user_approved: undefined }, QUOTED);
+  assert.deepEqual([right.result.status, right.result.body.error, right.result.body.expected_credits], [400, 'approval_required', 6]);
+  const wrong = await edit({ ...EDIT, confirmed_credits: 900, user_approved: 'true' }, QUOTED);
+  assert.deepEqual([wrong.result.status, wrong.result.body.error, wrong.result.body.expected_credits], [409, 'credit_confirmation_mismatch', 6]);
+  for (const { calls } of [right, wrong]) assert.deepEqual(calls.create.map((body) => body.confirmed_credits), [0], 'never the amount that could charge');
+});
+
+test('a quote without a valid price is price_unavailable', async () => {
+  for (const expected_credits of [null, undefined, 0, NaN, '6']) {
+    const { result } = await edit({ ...EDIT, confirmed_credits: 0 }, { created: { status: 409, body: { error: 'credit_confirmation_mismatch', expected_credits } } });
+    assert.deepEqual([result.ok, result.status, result.body.error], [false, 503, 'price_unavailable'], String(expected_credits));
+  }
 });
 
 test('route refusals for an edit (not owned, not a video, too long) pass through', async () => {

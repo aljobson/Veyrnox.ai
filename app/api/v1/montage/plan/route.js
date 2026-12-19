@@ -13,6 +13,7 @@ import { NextResponse } from 'next/server';
 import { rpc, select, envConfig } from '../../../../../packages/db/supabase-client.js';
 import { callRunner, runtimeConfig } from '../../../../../lib/montageRuntime.js';
 import { BRIEF_RE, ASPECTS, mintPlanToken, planIdempotencyKey, publicPlan } from '../../../../../lib/montagePlan.js';
+import { isCreditAmount, PRICE_UNAVAILABLE } from '../../../../../lib/creditAmount.js';
 import { normaliseNarration } from '../../../../../lib/montageNarration.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
@@ -62,6 +63,11 @@ export async function POST(req) {
         const row = Array.isArray(rows) && rows[0];
         if (!row || !row.active) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
         credits = row.credits_5s;
+        // Before the runner and the Approve ticket: a ticket must never be signed for a price that is not one.
+        if (!isCreditAmount(credits)) {
+            console.error('[montage-plan] catalog price invalid');
+            return NextResponse.json({ error: PRICE_UNAVAILABLE }, { status: 503 });
+        }
     } catch (err) {
         console.error('[montage-plan] catalog lookup failed:', err && err.message);
         return NextResponse.json({ error: 'catalog_lookup_failed' }, { status: 502 });

@@ -56,6 +56,7 @@ import { loadTemplateClip } from '../../../../lib/templateClipGate.js';
 import { replayTemplateClip } from '../../../../lib/templateClipReplay.js';
 import { templateClipProviderPrompt } from '../../../../lib/templateClipPrompt.mjs';
 import { tieredCredits } from '../../../../lib/resolutionTiers.js';
+import { isCreditAmount, PRICE_UNAVAILABLE } from '../../../../lib/creditAmount.js';
 // Constrain idempotency keys to a safe printable range, shared with job lookup.
 import { IDEMPOTENCY_RE } from '../../../../lib/validate.js';
 import { pricedDuration } from '../../../../lib/veoLiteDuration.js';
@@ -94,6 +95,12 @@ function priceFor(modelRow, inputs, record = null) {
     // A higher resolution tier multiplies the unit price (lib/resolutionTiers.js); the base tier is the catalog price.
     const unit = record ? tieredCredits(modelRow.credits_5s, record, inputs.resolution) : modelRow.credits_5s;
     return unit * Math.ceil(seconds / UNIT_SECONDS);
+}
+
+/** Refuses before any debit; a free allowance or an owner proof still needs a valid listed price. */
+function priceUnavailable(modelId) {
+    console.error('[generations] catalog price invalid:', modelId);
+    return NextResponse.json({ error: PRICE_UNAVAILABLE }, { status: 503 });
 }
 
 // Like the other admission switches, absent or anything except exact 'true' is off.
@@ -506,6 +513,9 @@ export async function POST(req) {
     const providerCheck = provider.check(record, modelRow, modelInputs);
     if (!providerCheck.ok) return NextResponse.json({ error: providerCheck.error }, { status: 400 });
     if (promptOverLimit(record, modelInputs)) return NextResponse.json({ error: 'inputs_invalid:prompt' }, { status: 400 });
+    // A missing or malformed catalog price must stop here: arithmetic would read null as 0 and let the job through for free.
+    // Templates from the provider's catalog carry their own price, checked with every other one at quotedCredits below.
+    if (!catalogTemplate && !isCreditAmount(modelRow.credits_5s)) return priceUnavailable(modelId);
     // Video agent (ADR-0074): a job is accepted only with the Approve ticket the
     // plan route issued for this caller, this exact brief and this price, and
     // with the idempotency key that ticket names, so one plan buys one run.
@@ -568,6 +578,7 @@ export async function POST(req) {
     // S5: the admitted key and confirmed price are stored so a replay can be compared with them.
     if (templateSwap && swapDispatch && keyedSwitch) storedInputs = { ...storedInputs, template_swap_choice: { key: swapOption.key, confirmed_credits: confirmedCredits ?? null } };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
+    if (!isCreditAmount(quotedCredits)) return priceUnavailable(modelId);
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // A swap on a row with its own price always has its confirmed price compared: a ceiling may not stand in for the price shown.
     const ownPriceSwap = !!swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s;

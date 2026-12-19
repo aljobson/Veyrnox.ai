@@ -1,5 +1,6 @@
 import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
 import { musicRuntimeFlag } from '../../../../../lib/musicRuntime.js';
+import { isCreditAmount, PRICE_UNAVAILABLE } from '../../../../../lib/creditAmount.js';
 import { readFreshMusicCatalog } from '../../../../../lib/publicCatalog.js';
 import {
     MUSIC_BEAT_MODEL_ID, MUSIC_CRUN_CONTRACT, MUSIC_CRUN_JSON_MAX_BYTES, MUSIC_MODEL_IDS,
@@ -132,6 +133,10 @@ export async function POST(request) {
         return reply({ error: 'temporarily_unavailable' }, 502);
     }
     if (!result?.ok) return reply({ error: publicMusicError(result?.code) }, musicRpcStatus(result?.code));
+    if (!isCreditAmount(result.total_credits) || !isCreditAmount(result.unit_credits)) {
+        console.error('[music/quotes] quote price invalid');
+        return reply({ error: PRICE_UNAVAILABLE }, 503);
+    }
     return reply({
         quote_id: result.quote_id,
         mode: result.mode || input.mode,
