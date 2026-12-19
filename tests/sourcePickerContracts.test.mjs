@@ -201,3 +201,36 @@ test('compacting rows does not offer the first-position drawing action on a late
     assert.doesNotMatch(html, />Draw</);
   }
 });
+
+test('every attachment control shows keyboard focus and is at least 48px both ways', () => {
+  const html = renderToStaticMarkup(createElement(module.exports.SourcePickers, {
+    media: { image: { maxFiles: 4 } }, onPick() {}, onReorder() {}, onLibrary() {}, onDraw() {},
+    sources: { image: [{ file: { name: 'one.png' } }, { needsUpload: true, label: 'two.png' }, { assetId: 'a', label: 'three.png' }] },
+  }));
+  const labels = html.match(/<label [^>]*>/g) || [];
+  assert.equal(labels.length, 2, 'Reattach and Add');
+  for (const label of labels) {
+    assert.match(label, /has-focus-visible:outline-2/);
+    assert.match(label, /has-focus-visible:outline-vx-accent/);
+  }
+  const controls = [...labels, ...(html.match(/<button [^>]*>/g) || [])];
+  assert.ok(controls.length >= 10);
+  for (const control of controls) assert.ok(/min-h-12 min-w-12/.test(control) || /h-12 w-12/.test(control), control);
+});
+
+test('repeated file controls say which file they act on', () => {
+  const html = renderToStaticMarkup(createElement(module.exports.SourcePickers, {
+    media: { image: { maxFiles: 4 } }, onPick() {}, onReorder() {},
+    sources: { image: [{ file: { name: 'one.png' } }, { assetId: 'a', label: 'two.png' }, { assetId: 'b' }] },
+  }));
+  const buttons = html.match(/<button [^>]*>/g) || [];
+  assert.equal(buttons.length, 7);
+  const targets = buttons.map(button => {
+    const [own, row] = button.match(/aria-labelledby="([^"]*)"/)[1].split(' ');
+    assert.ok(button.includes(`id="${own}"`) && /aria-label="[^"]+"/.test(button), button);
+    return html.split(`id="${row}"`)[1].split('</span>')[0].replace(/^[^>]*>|<[^>]*>/g, '');
+  });
+  assert.equal(new Set(buttons.map(button => button.match(/aria-labelledby="([^"]*)"/)[1])).size, 7);
+  assert.deepEqual([...new Set(targets)].map(target => target.slice(-7)), ['one.png', 'two.png', targets.at(-1).slice(-7)]);
+  assert.match(targets.at(-1), / 3$/);
+});

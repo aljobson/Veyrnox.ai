@@ -10,6 +10,9 @@ const model = (id, endpoint, modality, credits) => {
 const models = [...SYNTHETIC_MODELS,
   model('kling-3.0-i2v', 'fal-ai/kling-video/v3/pro/image-to-video', 'image-to-video', 40),
   model('kling-avatar', 'fal-ai/kling-video/ai-avatar/v2/standard', 'image-to-video', 30)];
+const many = { ...models.at(-2), id: 'many-photos', name: 'Synthetic many-photos' };
+many.capabilities = { ...many.capabilities, media: { image: { ...many.capabilities.media.image, maxFiles: 4 } } };
+models.push(many);
 const photo = () => ({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: readFileSync(new URL('../public/showcase/viral-floral-pool-portrait.jpg', import.meta.url)) });
 const clip = () => ({ name: 'clip.mp4', mimeType: 'video/mp4', buffer: readFileSync(new URL('../tests/fixtures/editor-render-360p30.mp4', import.meta.url)) });
 // One second of 8 kHz mono tone: Create checks the first bytes, and the player must be able to read it.
@@ -123,4 +126,33 @@ test('a numbered template photo slot shows the picture', async ({ page }) => {
   const slot = page.locator('fieldset').filter({ has: page.locator('input[type="file"]') });
   await loadedPicture(slot.getByRole('img', { name: 'Photo 1' }));
   await fits(page, slot.locator('button, label'), 'template-photo');
+});
+
+test('several photos: every control is 48px both ways, says its file, and shows keyboard focus', async ({ page }) => {
+  await open(page, '/app/create?model=many-photos');
+  const upload = page.locator('[data-assistant-target="create.upload"]'), add = page.getByTestId('source-upload-image');
+  for (const name of ['one.jpg', 'two.jpg', 'three.jpg']) {
+    await add.setInputFiles({ ...photo(), name });
+    await expect(upload.getByText(name)).toBeVisible();
+  }
+  const controls = upload.locator('button:visible, label:visible');
+  for (const control of await controls.all()) {
+    const box = await control.boundingBox();
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+  }
+  await expect(upload.getByRole('button', { name: 'Move earlier two.jpg' })).toBeVisible();
+  await expect(upload.getByRole('button', { name: / three\.jpg$/ })).toHaveCount(2);
+  const ring = () => add.evaluate(node => {
+    const style = getComputedStyle(node.closest('label'));
+    return document.activeElement === node && style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;
+  });
+  // Forward from the last file's Remove button, then back from whatever follows Add.
+  await upload.getByRole('button', { name: /^Remove.*three\.jpg$/ }).focus();
+  for (let i = 0; i < 3 && !(await ring()); i++) await page.keyboard.press('Tab');
+  expect(await ring()).toBe(true);
+  await fits(page, controls, 'several-photos');
+  await page.keyboard.press('Tab');
+  expect(await ring()).toBe(false);
+  await page.keyboard.press('Shift+Tab');
+  expect(await ring()).toBe(true);
 });
