@@ -3780,6 +3780,12 @@
     "ratio": 1.89
   },
   {
+    "id": "musicDiscover.home.recentlyPlayed",
+    "english": "Recently played",
+    "translation": "Reproduzidas recentemente",
+    "ratio": 1.67
+  },
+  {
     "id": "musicDiscover.mood.all",
     "english": "All",
     "translation": "Todas",
