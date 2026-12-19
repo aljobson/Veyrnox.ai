@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { chooseCuts } from '../app/veyrnox/_lib/music/video/beats.mjs';
 import { validCuts } from '../app/veyrnox/_lib/music/video/cutsCaptions.mjs';
 import { MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS } from '../app/veyrnox/_lib/music/video/model.mjs';
+import { overflowingShots } from '../app/veyrnox/_lib/music/video/promptRules.mjs';
 import { buildStoryboard, shotCount } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { MUSIC_VIDEO_TEMPLATES } from '../app/veyrnox/_lib/music/video/templates.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
@@ -16,7 +17,7 @@ import { validProjectDocument } from '../lib/projectDocument.js';
 
 // MUSIC-VIDEO-SHOT-LENGTHS: the storyboard, the cuts, the server check and the join follow the chosen model's shot length.
 const A = '11111111-1111-4111-8111-111111111111';
-const body = (model, seconds, count, extra = {}) => ({ version_id: A, start_ms: 0, length_seconds: seconds, aspect: '9:16', look: 'Neon',
+const body = (model, seconds, count, extra = {}) => ({ version_id: A, start_ms: 0, length_seconds: seconds, aspect: model.aspects[0], look: 'Neon',
   shots: Array.from({ length: count }, (_, i) => `Shot ${i + 1}`), model: model.id, ...extra });
 const ok = (value) => parseMusicVideoQuote(value).ok;
 
@@ -46,10 +47,25 @@ test('cuts are checked against the model: a segment longer than its shot is refu
   assert.equal(validCuts([7000], 14, 5), false);
 });
 
-test('a model that is not offered, and so Hailuo in portrait, is refused', () => {
-  for (const model of MUSIC_VIDEO_SHOT_MODELS.filter((m) => !m.offered)) for (const aspect of ['9:16', '16:9']) {
-    assert.deepEqual(parseMusicVideoQuote(body(model, 15, shotCount(15, model.shotSeconds), { aspect })), { ok: false, error: 'invalid_request' }, model.id);
+test('a model that is not offered is refused in every shape, and Hailuo in portrait', () => {
+  const asked = (model, aspect) => parseMusicVideoQuote(body(model, 15, shotCount(15, model.shotSeconds), { aspect }));
+  const refused = { ok: false, error: 'invalid_request' };
+  assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.filter((m) => !m.offered).map((m) => m.id), ['veo-3.1-kie']);
+  for (const aspect of ['9:16', '16:9']) assert.deepEqual(asked(MUSIC_VIDEO_SHOT_MODELS.find((m) => !m.offered), aspect), refused);
+  const hailuo = MUSIC_VIDEO_MODELS.find((m) => m.id === 'hailuo-02-kie');
+  assert.deepEqual(asked(hailuo, '9:16'), refused);
+  assert.equal(asked(hailuo, '16:9').ok, true);
+});
+
+test('Wan takes 800 characters for the look and the shot together, counted as kie counts them; the form says it first', () => {
+  const wan = MUSIC_VIDEO_MODELS.find((m) => m.id === 'wan-2.5-kie'), look = 'L'.repeat(200);
+  const sent = (model, shot) => ok(body(model, 5, 1, { look, shots: [shot] }));
+  assert.deepEqual([sent(wan, 'a'.repeat(599)), sent(wan, 'a'.repeat(600)), sent(MUSIC_VIDEO_MODELS[0], 'a'.repeat(800))], [true, false, true]);
+  assert.deepEqual([sent(wan, '🎵'.repeat(299)), sent(wan, '🎵'.repeat(300))], [true, false], 'an emoji counts as two');
+  for (const [shot, over] of [['a'.repeat(599), []], ['a'.repeat(610), [{ ordinal: 1, length: 610, over: 11, max: 599 }]]]) {
+    assert.deepEqual(overflowingShots([shot], {}, { look, model: wan }), over);
   }
+  assert.deepEqual(overflowingShots(['a'.repeat(800)], {}, { look, model: MUSIC_VIDEO_MODELS[0] }), []);
 });
 
 test('a redo can name the fifth and sixth shot, and not a seventh', () => {

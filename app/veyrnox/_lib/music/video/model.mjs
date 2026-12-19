@@ -2,7 +2,7 @@
 // MUSIC-VIDEO-SHOT-LENGTHS). A shot is made from text only, so every text-to-video model of Create a Video is here and
 // the ones that need a photo or a source video are not. Each model has its own shot length, picture size and shapes: the
 // storyboard, the cuts, the server check and the join all read them from this table. Names are the registry's
-// (app/veyrnox/_lib/tokens.js) and endpoints are the ones lib/musicVideoDispatch.js accepts: tests fail if they differ.
+// (app/veyrnox/_lib/tokens.js) and endpoints are the ones lib/musicVideoDispatch.js and lib/musicVideoKie.js accept: tests fail if they differ.
 // `promptMax` is the supplier's limit for one shot, which holds the look and the shot together.
 export const DEFAULT_SHOT_SECONDS = 8;
 const BOTH_SHAPES = Object.freeze(['9:16', '16:9']);
@@ -12,8 +12,8 @@ const define = (id, name, endpoint, shotSeconds, shotResolution, promptMax, { as
 
 /**
  * Every text-to-video model, also the ones that cannot be bought for a music video yet (`offered: false`):
- * Hailuo and Wan go through kie, which the music video worker cannot submit to or recover from; Wan also takes
- * fewer characters than a look and a shot can hold; Veo 3.1 is gated in the catalog. Hailuo has no shape input.
+ * Veo 3.1 is gated in the catalog. Hailuo has no shape input and always makes 16:9. Wan takes fewer characters than a
+ * full look and a full shot hold, so the form and the server check the two together.
  */
 export const MUSIC_VIDEO_SHOT_MODELS = Object.freeze([
   define('veo-3.1-lite-kie', 'Veo 3.1 Lite', 'crun:google/veo3-1-lite-t2v', 8, '720p', 3500),
@@ -21,8 +21,8 @@ export const MUSIC_VIDEO_SHOT_MODELS = Object.freeze([
   define('kling-2.6-pro-kie', 'Kling 2.6 Pro', 'crun:kling/v2-6', 5, '1080p', 2500),
   define('seedance-2.0-fast', 'Seedance 2.0 Fast', 'crun:bytedance/seedance2-0-fast-t2v', 5, '720p', 30000),
   define('magi-2', 'MAGI-2', 'crun:sandai/magi-2-t2v', 5, '1080p', 15000),
-  define('hailuo-02-kie', 'MiniMax Hailuo 02', 'market:hailuo/02-text-to-video-standard', 6, '768p', 1500, { aspects: LANDSCAPE_ONLY, offered: false }),
-  define('wan-2.5-kie', 'Wan 2.5', 'market:wan/2-5-text-to-video', 5, '720p', 800, { offered: false }),
+  define('hailuo-02-kie', 'MiniMax Hailuo 02', 'market:hailuo/02-text-to-video-standard', 6, '768p', 1500, { aspects: LANDSCAPE_ONLY }),
+  define('wan-2.5-kie', 'Wan 2.5', 'market:wan/2-5-text-to-video', 5, '720p', 800),
   define('veo-3.1-kie', 'Veo 3.1', 'crun:google/veo3-1-t2v', 8, '720p', 3500, { offered: false }),
 ]);
 /** The models a person can choose. The first is the default: the fastest one measured, and the cheapest. Choosing needs the musicVideoModels switch. */
@@ -38,6 +38,9 @@ export const modelForShape = (id, aspect) => {
   const model = musicVideoModel(id);
   return model?.aspects.includes(aspect) ? model : MUSIC_VIDEO_MODEL;
 };
+
+/** How many characters a look and a shot are over what the model takes in one shot, counted as the supplier's check counts them. */
+export const promptOver = (model, look, shot) => Math.max(0, `${look}\n${shot}`.length - model.promptMax);
 
 export const MUSIC_VIDEO_RESOLUTIONS = Object.freeze(['720p', '1080p']);
 export const DEFAULT_RESOLUTION = '720p';

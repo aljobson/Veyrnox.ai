@@ -5,8 +5,10 @@ import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS, modelFo
 import { MODELS, modelNameForId } from '../app/veyrnox/_lib/tokens.js';
 import { LOOK_MAX, SHOT_MAX } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { buildRequest } from '../packages/adapters/crun.js';
+import { buildRequest as buildKie, parseEndpoint as parseKie } from '../packages/adapters/kie.js';
 
 const dispatchSource = readFileSync(new URL('../lib/musicVideoDispatch.js', import.meta.url), 'utf8');
+const kieSource = readFileSync(new URL('../lib/musicVideoKie.js', import.meta.url), 'utf8');
 
 test('S3: the model name is the one the registry gives this id', () => {
   assert.equal(MUSIC_VIDEO_MODEL.name, modelNameForId(MUSIC_VIDEO_MODEL.id));
@@ -28,15 +30,15 @@ test('S2: each model has its own shot length, size and shapes', () => {
     ['kling-2.6-pro-kie', 5, '1080p', '9:16 16:9', true],
     ['seedance-2.0-fast', 5, '720p', '9:16 16:9', true],
     ['magi-2', 5, '1080p', '9:16 16:9', true],
-    ['hailuo-02-kie', 6, '768p', '16:9', false],
-    ['wan-2.5-kie', 5, '720p', '9:16 16:9', false],
+    ['hailuo-02-kie', 6, '768p', '16:9', true],
+    ['wan-2.5-kie', 5, '720p', '9:16 16:9', true],
     ['veo-3.1-kie', 8, '720p', '9:16 16:9', false],
   ]);
   assert.deepEqual(MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS.filter((m) => m.offered));
 });
 
 test('the length and the size are the ones the supplier is asked for, in every shape the model is listed with', () => {
-  for (const model of MUSIC_VIDEO_MODELS) for (const aspect_ratio of model.aspects) {
+  for (const model of MUSIC_VIDEO_MODELS.filter((m) => m.endpoint.startsWith('crun:'))) for (const aspect_ratio of model.aspects) {
     const built = buildRequest({ model: model.endpoint.slice(5) }, { prompt: 'A street', aspect_ratio });
     assert.equal(built.ok, true, model.id);
     const { input } = built.body;
@@ -48,8 +50,17 @@ test('the length and the size are the ones the supplier is asked for, in every s
   }
 });
 
-test('a look and a shot at their full length fit every model that is offered, and not Wan', () => {
-  for (const model of MUSIC_VIDEO_MODELS) assert.ok(model.promptMax >= LOOK_MAX + SHOT_MAX + 1, model.id);
+test('kie is asked for the same length and size; Hailuo takes neither a shape nor a size', () => {
+  const input = (id, inputs) => buildKie(parseKie(musicVideoModel(id).endpoint), { prompt: 'A street', ...inputs }).body?.input;
+  for (const aspect_ratio of musicVideoModel('wan-2.5-kie').aspects) {
+    assert.deepEqual(input('wan-2.5-kie', { aspect_ratio }), { prompt: 'A street', duration: '5', aspect_ratio, resolution: '720p', nsfw_checker: true });
+  }
+  assert.deepEqual(input('hailuo-02-kie'), { prompt: 'A street', duration: '6', nsfw_checker: true });
+  assert.equal(input('hailuo-02-kie', { aspect_ratio: '16:9' }), undefined);
+});
+
+test('a look and a shot at their full length fit every model that is offered, except Wan', () => {
+  for (const model of MUSIC_VIDEO_MODELS.filter((m) => m.id !== 'wan-2.5-kie')) assert.ok(model.promptMax >= LOOK_MAX + SHOT_MAX + 1, model.id);
   assert.ok(MUSIC_VIDEO_SHOT_MODELS.find((m) => m.id === 'wan-2.5-kie').promptMax < LOOK_MAX + SHOT_MAX);
 });
 
@@ -63,7 +74,9 @@ test('S2: every model has its registry name, and its endpoint is one the dispatc
   assert.equal(MUSIC_VIDEO_MODELS[0], MUSIC_VIDEO_MODEL, 'the first is the default');
   for (const model of MUSIC_VIDEO_MODELS) {
     if (model.id !== MAGI) assert.equal(model.name, modelNameForId(model.id));
-    assert.ok(dispatchSource.includes(`['${model.endpoint}', '${model.endpoint.replace('crun:', '')}']`), model.id);
+    assert.ok(model.endpoint.startsWith('crun:')
+      ? dispatchSource.includes(`['${model.endpoint}', '${model.endpoint.slice(5)}']`)
+      : kieSource.includes(`['${model.id}', { endpoint: '${model.endpoint}'`), model.id);
   }
 });
 

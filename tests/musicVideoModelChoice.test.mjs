@@ -106,6 +106,8 @@ const PAYLOADS = {
   'bytedance/seedance2-0-fast-t2v': { ...PROMPT, duration: 5, resolution: '720p', audio: true },
   'sandai/magi-2-t2v': { ...PROMPT, duration: 5, resolution: '1080p', generate_audio: true },
 };
+// Kie models go through their own claim: tests/musicVideoKie.test.mjs.
+const CRUN_MODELS = model.MUSIC_VIDEO_MODELS.filter(({ endpoint }) => endpoint.startsWith('crun:'));
 async function dispatch(endpoint, payloadModel, input) {
   let claimed = false; const sent = [], recorded = [];
   await runMusicVideoDispatch({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', CRUN_ENABLED: 'true', CRUN_API_KEY: 'test' }, {
@@ -124,14 +126,14 @@ async function dispatch(endpoint, payloadModel, input) {
   return { sent, recorded };
 }
 test('each listed model is dispatched to its own endpoint; a mismatch or an unlisted one is never sent', async () => {
-  for (const { endpoint } of model.MUSIC_VIDEO_MODELS) assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [endpoint], recorded: ['ACCEPTED'] });
+  for (const { endpoint } of CRUN_MODELS) assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [endpoint], recorded: ['ACCEPTED'] });
   for (const [endpoint, name] of [['crun:google/veo3-1-fast-t2v', 'google/veo3-1-lite-t2v'], ['crun:google/veo3-1-lite-t2v', 'google/veo3-1-fast-t2v'], ['crun:google/veo3-1-t2v', 'google/veo3-1-t2v']]) {
     assert.deepEqual(await dispatch(endpoint, name), { sent: [], recorded: ['REJECTED'] }, endpoint);
   }
 });
 
 test('a payload that is not exactly the model’s own is never sent: another length, size, shape or sound, or a field too many or too few', async () => {
-  for (const { id, endpoint } of model.MUSIC_VIDEO_MODELS) {
+  for (const { id, endpoint } of CRUN_MODELS) {
     const name = endpoint.slice(5), good = PAYLOADS[name];
     const drift = [...Object.keys(good).map((key) => { const { [key]: _, ...rest } = good; return rest; }),
       { ...good, duration: good.duration === 8 ? 5 : 8 }, { ...good, duration: String(good.duration) }, { ...good, aspect_ratio: '1:1' },
@@ -161,11 +163,11 @@ test('the draft keeps the chosen model, a change of model is a new form, and an 
 });
 
 // The picker.
-function picker(props, onButton, models = model) {
+function picker(props, onButton) {
   const code = ts.transpileModule(read('app/veyrnox/_components/music/video/VideoModelChoice.jsx'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const mocks = {
     '../../../_lib/useCatalog': { useCatalog: () => ({ models: [{ id: LITE, credits: 23 }, { id: FAST, credits: 45 }, { id: 'kling-2.6-pro-kie', credits: 83 }] }) },
-    '../../../_lib/music/video/model.mjs': models,
+    '../../../_lib/music/video/model.mjs': model,
     './VideoParts': { Money: 'b', useVideoText: () => ({ number: String, t: (key, values) => (values?.price ? `${values.price} per shot` : values ? `${key}(${Object.values(values).join('|')})` : key), credits: (n) => `${n} Credits` }) },
   };
   const out = { exports: {} };
@@ -179,19 +181,19 @@ test('with the choice on every model shows its price and can be picked; off, the
   const on = picker({ choice: true, value: LITE, aspect: '9:16', onChoose: (id) => picked.push(id) }, (buttons) => buttons[1].props.onClick());
   assert.deepEqual(picked, [FAST]);
   const rows = on.split('<button').slice(1).map((row) => `${/aria-pressed="(\w+)"/.exec(row)[1]} ${row.slice(row.indexOf('>') + 1).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`);
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 6);
   assert.equal(rows[0], 'true Veo 3.1 Lite app.music.video.model.shot(8|720p) 23 Credits per shot');
   assert.equal(rows[1], 'false Veo 3.1 Fast app.music.video.model.shot(8|720p) 45 Credits per shot');
   assert.equal(rows[2], 'false Kling 2.6 Pro app.music.video.model.shot(5|1080p) 83 Credits per shot');
-  assert.doesNotMatch(on, /Hailuo|Wan|onlyShape/);
+  assert.match(rows[5], /^false Wan 2\.5 app\.music\.video\.model\.shot\(5\|720p\)/);
+  assert.doesNotMatch(on, /Veo 3\.1</, 'Veo 3.1 stays gated');
   const off = picker({ choice: false, value: LITE, aspect: '9:16' });
   assert.match(off, /Veo 3\.1 Lite<.*<b>23 Credits per shot/);
   assert.doesNotMatch(off, /Fast|<button/);
 });
 
 test('a model that cannot make the chosen shape is not a choice, and the list says which shape it makes', () => {
-  const withHailuo = { ...model, MUSIC_VIDEO_MODELS: model.MUSIC_VIDEO_SHOT_MODELS.filter((m) => m.offered || m.id === 'hailuo-02-kie') };
-  const show = (aspect) => picker({ choice: true, value: LITE, aspect, onChoose() {} }, null, withHailuo);
+  const show = (aspect) => picker({ choice: true, value: LITE, aspect, onChoose() {} });
   const portrait = show('9:16'), landscape = show('16:9');
   assert.doesNotMatch(portrait.slice(0, portrait.lastIndexOf('</button>')), /Hailuo/);
   assert.match(portrait, /onlyShape\(MiniMax Hailuo 02\|16:9\)/);

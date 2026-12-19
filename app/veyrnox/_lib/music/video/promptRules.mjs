@@ -1,7 +1,7 @@
 import { LOOKS, SHOT_MAX, buildProductionLook } from './storyboard.mjs';
 import { templateById } from './templates.mjs';
 import { plainPrompt } from '../../plainPrompt.mjs';
-import { chosenModelId, validResolution } from './model.mjs';
+import { MUSIC_VIDEO_MODEL, chosenModelId, promptOver, validResolution } from './model.mjs';
 
 // The prompt, the character and the style of a music video (MUSIC-VIDEO-FORM-01, ADR-0381 amendment). The prompt and the
 // character are typed once and written into every shot that is sent. The style is a separate choice: the server's look
@@ -27,11 +27,14 @@ export function composeShot(shot, { prompt = '', character = '' } = {}) {
 
 export const composeShots = (shots, words) => shots.map((shot) => composeShot(shot, words));
 
-/** The shots the words push past the shot limit: which shot, its length once composed, and how far over it is. */
-export function overflowingShots(shots, words) {
+/**
+ * The shots the words push past the limit: which shot, its length once composed, how far over it is and the limit it is over.
+ * A shot has its own limit, and some models take less than a full look and a full shot together.
+ */
+export function overflowingShots(shots, words, { look = '', model = MUSIC_VIDEO_MODEL } = {}) {
   return composeShots(shots, words).flatMap((text, index) => {
-    const over = length(text) - SHOT_MAX;
-    return over > 0 ? [{ ordinal: index + 1, length: length(text), over }] : [];
+    const size = length(text), over = Math.max(size - SHOT_MAX, promptOver(model, look, text));
+    return over > 0 ? [{ ordinal: index + 1, length: size, over, max: size - over }] : [];
   });
 }
 

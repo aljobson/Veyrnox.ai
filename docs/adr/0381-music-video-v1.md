@@ -609,8 +609,8 @@ change in this amendment. `app/veyrnox/_lib/music/video/model.mjs` is the one ta
 | Kling 2.6 Pro | 5 s | 1080p | 9:16, 16:9 | yes |
 | Seedance 2.0 Fast | 5 s | 720p | 9:16, 16:9 | yes |
 | MAGI-2 | 5 s | 1080p | 9:16, 16:9 | yes |
-| MiniMax Hailuo 02 | 6 s | 768p | 16:9 only | not yet |
-| Wan 2.5 | 5 s | 720p | 9:16, 16:9 | not yet |
+| MiniMax Hailuo 02 | 6 s | 768p | 16:9 only | yes |
+| Wan 2.5 | 5 s | 720p | 9:16, 16:9 | yes |
 | Veo 3.1 | 8 s | 720p | 9:16, 16:9 | not yet |
 
 - **Number of shots.** One shot per started shot length, so 30 seconds is four shots of 8 or six of 5. Shots 5 and 6 have
@@ -620,13 +620,24 @@ change in this amendment. `app/veyrnox/_lib/music/video/model.mjs` is the one ta
   chosen again.
 - **Shape.** A model that cannot make the chosen shape is not a choice, and the picker names the shape it makes. The
   server refuses the pair.
-- **Not yet.** Hailuo and Wan run through kie, and the music video worker can submit to and recover from Crun only. Wan
-  also takes 800 characters, fewer than a look (200) and a shot (800). Veo 3.1 is gated in the catalog.
+- **Text limit.** Wan takes 800 characters for the look and the shot together, fewer than a full look (200) and shot (800).
+  The form names the shot that is over, and the server refuses it before the quote.
+- **Not yet.** Veo 3.1 is gated in the catalog.
 - **Never.** Models that need a photo, a source video or a talking portrait (Kling 3.0, Kling O1, Seedance Photo and
   Reference, the swaps, avatars and effects): a music video shot is made from text only.
 - **Dispatch.** The stored payload must equal, field for field, the request the adapter builds for that model. Any other
   length, size, shape, sound or field is refused before the supplier is called. Kling's prompt is stored trimmed.
+- **Two suppliers.** Hailuo and Wan run through kie (`lib/musicVideoKie.js`). Each supplier has its own claim, so one that
+  is off, held or slow never stops the other, and a shot claimed for the wrong supplier is refused before it is sent. A kie
+  shot needs `KIE_API_KEY` and an https `PUBLIC_HOST`, not `CRUN_ENABLED`. It is sent once. A refused account keeps it queued,
+  a busy supplier defers it, a refused shot is refunded, and an unclear answer is never sent again.
+- **Kie status.** The signed callback (`/api/webhook/kie`) settles a shot. Every minute a read-only check settles the shots
+  whose callback did not come within 4 minutes, and refunds one still unfinished after 45. It reads music video shots only.
 - **Join.** The order gives its shot length as `shot_seconds`. With it and no cuts, the shots share the part evenly. An
   order without it was sold with 8-second shots and is joined exactly as before.
 - **Still needed before the switch.** The migration must store the model, the shot length and the price on each order,
-  allow six shots, and redo with the model and price that were bought. Deploy this reader and worker first.
+  allow six shots, and redo with the model and price that were bought. Deploy this reader and worker first. For Hailuo and
+  Wan it must also: keep `claim_music_video_dispatch` to `crun:` shots; add `claim_music_video_kie_dispatch()` with kie's own
+  spend limit and breaker; make recovery, refunds and reconciliation use the shot's own supplier instead of `crun`; freeze the
+  kie payload exactly; refuse Hailuo for any shape but 16:9; and apply each model's text limit to a quote and a redo. Until
+  that claim exists, the worker sends no kie shot and the Crun shots go on.

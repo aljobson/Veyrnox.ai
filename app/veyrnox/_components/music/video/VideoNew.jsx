@@ -271,7 +271,7 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
   const body = request ? JSON.stringify(request) : null;
   const productionLook = request?.look ?? '';
   // A shot that the prompt and character push past the shot limit is named, with how far over it is (A4). Never cut silently.
-  const overflow = request ? overflowingShots(board.shots, { prompt: look, character }) : [];
+  const overflow = request ? overflowingShots(board.shots, { prompt: look, character }, { look: productionLook, model }) : [];
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
   const fresh = refused && refused.body === body && !press.held ? refused : null;
@@ -285,7 +285,7 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
   const shotNotes = (board?.shots || []).map((_, i) => {
     if (shotProblems[i]) return problemText(t, shotProblems[i]);
     const over = overflow.find((item) => item.ordinal === i + 1);
-    return over ? t('app.music.video.problem.shotOver', { n: number(i + 1), over: number(over.over), max: number(SHOT_MAX) }) : null;
+    return over ? t('app.music.video.problem.shotOver', { n: number(i + 1), over: number(over.over), max: number(over.max) }) : null;
   });
   const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean) || overflow.length);
   const complete = Boolean(body) && hasWords && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every((p) => !p) && overflow.length === 0;

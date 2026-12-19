@@ -92,7 +92,7 @@ test('A4: the longest default shot, with a full prompt and character, fits 800 i
 test('A4: an edited shot that the words push past 800 is named with how far over it is, and never cut', () => {
   const shots = ['a'.repeat(700), 'short'];
   const over = rules.overflowingShots(shots, { prompt: 'p'.repeat(240), character: '' });
-  assert.deepEqual(over, [{ ordinal: 1, length: 941, over: 141 }]);
+  assert.deepEqual(over, [{ ordinal: 1, length: 941, over: 141, max: 800 }]);
   assert.equal(rules.composeShots(shots, { prompt: 'p'.repeat(240) })[0].length, 941);
   assert.deepEqual(rules.overflowingShots(shots, { prompt: 'p'.repeat(50) }), []);
 });
