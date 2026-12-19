@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { AppState, AccessibilityInfo } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import { GoalPreviewStage } from '../src/components/GoalPreviewStage';
+import { FIRST_RUN_PREVIEW_ASPECT_RATIO, GoalPreviewStage } from '../src/components/GoalPreviewStage';
 import { FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
 import type { CatalogModel } from '../src/lib/media';
 
@@ -89,10 +89,14 @@ test('first run lists all six locked showcase clips (five Build 88 goal clips + 
     expect(firstPlayer.play).toHaveBeenCalled();
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Modern Montage');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('135');
-    // Fixed 16:9 landscape frame and cover fit across all first-run clips.
-    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(16 / 9);
-    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
-    expect(nodes('Image')[0].props.contentFit).toBe('cover');
+    // Fixed Flash Comic (1080:604) landscape frame and cover fit across all six first-run clips.
+    const expectFixedCoverFrame = () => {
+        expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(FIRST_RUN_PREVIEW_ASPECT_RATIO);
+        expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
+        expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+        if (nodes('Image').length > 0) expect(nodes('Image')[0].props.contentFit).toBe('cover');
+    };
+    expectFixedCoverFrame();
     // Poster stays visible until first frame renders, then disappears, and returns on error.
     expect(nodes('Image')).toHaveLength(1);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
@@ -102,12 +106,16 @@ test('first run lists all six locked showcase clips (five Build 88 goal clips + 
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
     expect(mockPlayers[1].source).toMatch(/showcase\/viral-flash-comic\.mp4$/);
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Flash Comic');
+    expectFixedCoverFrame();
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
     expect(mockPlayers[2].source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
+    expectFixedCoverFrame();
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
     expect(mockPlayers[3].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
+    expectFixedCoverFrame();
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
     expect(mockPlayers[4].source).toMatch(/showcase\/creator-community-music-video-duo\.mp4$/);
+    expectFixedCoverFrame();
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
     expect(mockPlayers[5].source).toMatch(/showcase\/viral-modern-montage\.mp4$/);
 
@@ -116,6 +124,7 @@ test('first run lists all six locked showcase clips (five Build 88 goal clips + 
     expect(mockPlayers[6].source).toContain('chanel_dance.mp4');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Chanel Dance');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('170');
+    expectFixedCoverFrame();
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
     expect(nodes('Image')).toHaveLength(0);
     act(() => mockPlayers[6].emitStatus('error'));
