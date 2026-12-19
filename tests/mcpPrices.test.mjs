@@ -201,3 +201,34 @@ test('price refusals are exact: other refusals keep their own text, and a route 
   assert.equal(priceRefusal({ credits: 2, confirmedCredits: 2, approved: true }), null);
   assert.equal(priceRefusal({ credits: null, confirmedCredits: null, approved: true }).body.error, 'price_unavailable');
 });
+
+test('a balance too low refuses with the price in the text, for an image, a video, an edit and a Music track', async (t) => {
+  const music = { provider_contract: 'crun-suno-v1', quote_id: uuid(11), confirmed_credits: 4, user_approved: true, idempotency_key: 'mcp-price-music-2' };
+  network(t, { rows: [IMAGE, VIDEO, CLIP_EDIT], submit: { ok: false, code: 'INSUFFICIENT_BALANCE' } });
+  for (const [tool, args, what, credits] of [
+    ['generate_image', image(), ' with Flux 2 Pro', 2], ['generate_video', video(), ' with Kling 2.6', 68],
+    ['edit_video', edit({ confirmed_credits: 8, user_approved: true }), '', 8], ['generate_music', music, '', 4],
+  ]) {
+    const result = await call(tool, args);
+    assert.deepEqual([result.isError, result.data.error, result.data.status, result.data.expected_credits], [true, 'insufficient_balance', 402, credits], `${tool}: ${result.text}`);
+    assert.ok(result.text.startsWith(`This${what} costs ${credits} Veyrnox credits, and the balance is too low (insufficient_balance). This call charged nothing.`), result.text);
+  }
+});
+
+test('a video total too large to be a price is refused as price_unavailable everywhere, without a debit', async (t) => {
+  const net = network(t, { rows: [{ ...VIDEO, credits_5s: Number.MAX_SAFE_INTEGER }] });
+  const ask = { model_id: VIDEO.id, duration_seconds: 10 };
+  for (const [tool, args] of [['estimate_generation', ask], ['generate_video', video()], ['generate_video', video({ confirmed_credits: Number.MAX_SAFE_INTEGER })]]) {
+    const result = await call(tool, args);
+    assert.deepEqual([result.isError, result.data.error], [true, 'price_unavailable'], `${tool}: ${result.text}`);
+  }
+  const response = await developerApi(new Request('https://veyrnox.test/api/v1/developer/estimates', { method: 'POST', headers: IDENTITY, body: JSON.stringify(ask) }), ['estimates']);
+  assert.deepEqual([response.status, await response.json()], [503, { error: 'price_unavailable' }]);
+  assert.deepEqual(net.spends(), []);
+});
+
+test('a balance refusal without a valid amount never states one', () => {
+  const refusal = { response: { status: 402 }, data: { error: 'insufficient_balance' } };
+  for (const bad of BAD_PRICES) assert.deepEqual(routeRefusal(refusal, { credits: bad }).body, { error: 'insufficient_balance' }, String(bad));
+  assert.deepEqual(routeRefusal({ response: { status: 403 }, data: { error: 'account_frozen' } }, { credits: 2 }).body, { error: 'account_frozen' });
+});
