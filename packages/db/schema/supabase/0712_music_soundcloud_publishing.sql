@@ -245,7 +245,10 @@ CREATE TABLE IF NOT EXISTS public.music_soundcloud_publishes (
     artwork_sha256 TEXT NULL,
     destination_soundcloud_subject TEXT NOT NULL REFERENCES private.music_soundcloud_subjects(soundcloud_subject) ON DELETE RESTRICT,
     connection_generation BIGINT NOT NULL CHECK (connection_generation >= 1),
-    idempotency_key TEXT NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._-]{8,128}$'),
+    idempotency_key TEXT NOT NULL CHECK (
+        (erased_at IS NULL AND idempotency_key ~ '^[A-Za-z0-9._-]{8,128}$')
+        OR (erased_at IS NOT NULL AND idempotency_key ~ '^erased:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+    ),
     request_digest BYTEA NOT NULL CHECK (pg_catalog.octet_length(request_digest) = 32),
     sharing TEXT NOT NULL DEFAULT 'private' CHECK (sharing IN ('private', 'public')),
     title TEXT NOT NULL CHECK (char_length(btrim(title)) BETWEEN 1 AND 255),
@@ -1995,7 +1998,9 @@ DECLARE
     v_pub public.music_soundcloud_publishes%ROWTYPE;
     v_now TIMESTAMPTZ;
 BEGIN
-    IF p_user_id IS NULL OR p_purpose NOT IN ('eligibility_check', 'publish_upload') THEN
+    IF p_user_id IS NULL
+       OR p_purpose IS NULL
+       OR p_purpose NOT IN ('eligibility_check', 'publish_upload') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
@@ -2009,8 +2014,11 @@ BEGIN
      WHERE id = true
      FOR KEY SHARE;
     IF NOT FOUND
-       OR (p_purpose = 'eligibility_check' AND NOT v_runtime.starts_enabled)
-       OR (p_purpose = 'publish_upload' AND NOT v_runtime.sends_enabled) THEN
+       OR NOT COALESCE(
+           (p_purpose = 'eligibility_check' AND v_runtime.starts_enabled)
+           OR (p_purpose = 'publish_upload' AND v_runtime.sends_enabled),
+           false
+       ) THEN
         RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
     END IF;
 
@@ -3030,6 +3038,15 @@ BEGIN
         END IF;
     END IF;
 
+    -- Lock all publish rows for this user in deterministic id order BEFORE classifying
+    -- terminal vs unresolved rows, serializing erasure against concurrent finish/reconcile/recovery
+    -- so no row can transition between the terminal DELETE and the unresolved scrub UPDATE.
+    PERFORM 1
+      FROM public.music_soundcloud_publishes
+     WHERE user_id = NEW.id
+     ORDER BY id
+     FOR UPDATE;
+
     -- Cancel and remove queued/terminal publishes; retain only bounded opaque in-flight fences
     -- (submitting / unknown_outcome) with all user-supplied payloads scrubbed.
     DELETE FROM public.music_soundcloud_publishes
@@ -3044,7 +3061,7 @@ BEGIN
            artwork_r2_key = NULL,
            artwork_version_id = NULL,
            artwork_sha256 = NULL,
-           idempotency_key = 'erased-' || id::text,
+           idempotency_key = 'erased:' || id::text,
            request_digest = pg_catalog.decode(pg_catalog.repeat('00', 32), 'hex'),
            title = 'Deleted track',
            description = NULL,
