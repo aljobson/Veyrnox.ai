@@ -99,7 +99,8 @@ function MixControl({ id, label, value, onChange, note }) {
 function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, progress, failed, onSeek, onChange, onNameChange, onSave, onToggle, onClose }) {
   const { t } = useI18n();
   // A real clip is one mixed recording: only its tempo can change here. The layer levels reach the new track.
-  const layerNote = musicPreviewClipFor(beat.id) ? t('app.slider.onCreate') : undefined;
+  const recorded = Boolean(musicPreviewClipFor(beat.id));
+  const layerNote = recorded ? t('app.slider.onCreate') : undefined;
   const effectiveBpm = Math.round(beat.bpm * mix.tempo);
   const query = { sample: beat.id, tempo: mix.tempo.toFixed(2), drums: mix.drums, bass: mix.bass, melody: mix.melody };
   return (
@@ -107,7 +108,7 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-vx-panel-raised"><Image src={beat.artwork} alt="" fill sizes="80px" className="object-cover" /></div>
-          <div className="min-w-0"><p className="text-sm font-semibold text-vx-accent">Sample mixer</p><h2 className="mt-1 truncate font-vx text-2xl font-black">Shape {beat.title}</h2><p className="mt-1 text-sm text-vx-fg-muted">Hear every change before carrying the recipe into Create.</p></div>
+          <div className="min-w-0"><p className="text-sm font-semibold text-vx-accent">Sample mixer</p><h2 className="mt-1 truncate font-vx text-2xl font-black">Shape {beat.title}</h2><p className="mt-1 text-sm text-vx-fg-muted">{recorded ? 'Press Listen to hear a tempo change. Drums, bass and melody changes apply when you Create.' : 'Change the mix, then press Listen to hear it before you Create.'}</p></div>
         </div>
         <button type="button" onClick={onClose} className="min-h-10 self-start rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg-muted hover:border-vx-border-boost hover:text-vx-fg">Close mixer</button>
       </div>
@@ -116,9 +117,9 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
         <div className="rounded-2xl border border-vx-border bg-vx-base p-4">
           <div className="flex items-center justify-between gap-4"><div><p className="text-sm font-bold text-vx-fg">Tempo</p><p className="mt-1 text-xs text-vx-fg-muted">{effectiveBpm} BPM · {Math.round(mix.tempo * 100)}% speed</p></div><button type="button" onClick={() => onChange(DEFAULT_MIX)} className="min-h-12 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted hover:text-vx-fg">Reset mix</button></div>
           <div className="mt-4 grid grid-cols-3 gap-2">
-            {[0.75, 1, 1.25].map((rate) => <button key={rate} type="button" aria-pressed={mix.tempo === rate} onClick={() => onChange({ ...mix, tempo: rate })} className={`flex min-h-12 items-center justify-center gap-1 rounded-full border px-1 text-sm font-bold ${mix.tempo === rate ? 'border-vx-accent text-vx-accent outline outline-1 outline-vx-accent' : 'border-vx-border text-vx-fg-body hover:border-vx-accent'}`}>{mix.tempo === rate ? <Icon name="check" size={14} /> : null}{rate === 0.75 ? 'Slow' : rate === 1 ? 'Original' : 'Fast'} · {rate}×</button>)}
+            {[0.75, 1, 1.25].map((rate) => <button key={rate} type="button" aria-pressed={mix.tempo === rate} onClick={() => onChange({ ...mix, tempo: rate })} className={`flex min-h-12 flex-wrap items-center justify-center gap-x-1 rounded-full border px-1 text-sm font-bold ${mix.tempo === rate ? 'border-vx-accent text-vx-accent outline outline-1 outline-vx-accent' : 'border-vx-border text-vx-fg-body hover:border-vx-accent'}`}>{mix.tempo === rate ? <Icon name="check" size={14} /> : null}{rate === 0.75 ? 'Slow' : rate === 1 ? 'Original' : 'Fast'} · {rate}×</button>)}
           </div>
-          <div className="mt-4"><LiveSlider id="sample-tempo" label="Fine tempo" ariaLabel="Sample tempo" value={mix.tempo} min={0.75} max={1.25} step={0.05} formatValue={(tempo) => `${Math.round(tempo * 100)}%`} resetValue={1} onChange={(tempo) => onChange({ ...mix, tempo })} /></div>
+          <div className="mt-4"><LiveSlider id="sample-tempo" label="Sample tempo" value={mix.tempo} min={0.75} max={1.25} step={0.05} formatValue={(tempo) => `${Math.round(tempo * 100)}%`} resetValue={1} onChange={(tempo) => onChange({ ...mix, tempo })} /></div>
           <PreviewProgress id={beat.id} title={`${beat.title} mix`} progress={progress} playing={playing} failed={failed} onSeek={onSeek} onRetry={onToggle} />
           <button type="button" aria-pressed={playing} onClick={onToggle} className="vx-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-vx-fg px-5 font-extrabold text-vx-base"><Icon name={playing ? 'pause' : 'play'} size={18} />{playing ? 'Pause this mix' : 'Listen to this mix'}</button>
         </div>

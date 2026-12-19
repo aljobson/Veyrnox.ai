@@ -1,3 +1,4 @@
+import { speedRank } from './measuredModelSpeed.mjs';
 import { DEFAULT_CREATE_EXCLUDED_IDS } from './tools.js';
 
 export const CREATE_GOALS = [
@@ -26,17 +27,20 @@ export function canStartFromPrompt(model) {
     && model.credits >= 0;
 }
 
+// The fastest measured model that starts from a prompt; equal speed goes to the lower price.
 export function starterModel(models, goal = 'image') {
   const candidates = modelsForGoal(models, goal).filter(canStartFromPrompt);
+  const rank = speedRank(candidates);
   return [...candidates].sort((a, b) => (
-    a.credits - b.credits
+    (rank(a) === rank(b) ? 0 : rank(a) - rank(b))
+    || a.credits - b.credits
     || String(a.name || a.id).localeCompare(String(b.name || b.id))
     || String(a.id).localeCompare(String(b.id))
   ))[0] || null;
 }
 
-// The paid catalog's preferred starting row, falling back to its least-cost
-// prompt-only model. This deliberately has no free-balance threshold.
+// The paid catalog's preferred starting row, falling back to the
+// start model above. This deliberately has no free-balance threshold.
 export function catalogStarterModel(models, preferredId) {
   const available = models.filter(canStartFromPrompt);
   return available.find((model) => model.id === preferredId)
