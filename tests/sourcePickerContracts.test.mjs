@@ -213,6 +213,8 @@ test('every attachment control shows keyboard focus and is at least 48px both wa
     assert.match(label, /has-focus-visible:outline-2/);
     assert.match(label, /has-focus-visible:outline-vx-accent/);
   }
+  assert.match(labels[0], /max-w-full/, 'the long Reattach wording wraps on a narrow phone');
+  assert.equal((html.match(/Ready|localReady|libraryReady/g) || []).length, 2, 'a file that must be attached again is not called ready');
   const controls = [...labels, ...(html.match(/<button [^>]*>/g) || [])];
   assert.ok(controls.length >= 10);
   for (const control of controls) assert.ok(/min-h-12 min-w-12/.test(control) || /h-12 w-12/.test(control), control);
