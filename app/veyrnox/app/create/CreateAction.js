@@ -18,7 +18,8 @@ export function CreateAction({
         disabled={videoBlocked || draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || (!offerNew && (balance == null || !Number.isFinite(payable))) || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || missingSource || sourceFit.blocked || missingConsent)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
         ariaLabel={!sending && offerNew ? t("app.create.newGeneration") : undefined}
         label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : t(catalogStatus === 'loading' ? 'app.b90.check' : 'app.b90.create')}
-        price={offerNew ? null : model && catalogStatus === 'live' ? payable === 0 ? generationCostLabel(0) : creditLabel(payable) : catalogStatus === 'unavailable' ? t('app.b90.noPrice') : null} />
+        price={offerNew ? null : model && catalogStatus === 'live' ? payable === 0 ? generationCostLabel(0) : creditLabel(payable) : catalogStatus === 'unavailable' ? t('app.b90.noPrice') : null}
+        amount={!offerNew && model && catalogStatus === 'live' ? payable : null} amountKind={model?.kind} />
     </div>
     {!offerNew && catalogStatus === 'unavailable' && <p role="status">{t('app.b90.failed')} <button type="button" className="min-h-12 underline" onClick={reloadCatalog}>{t('app.hardPaywall.retry')}</button></p>}
     <div className="mt-2 text-center text-[11px] text-vx-fg-muted">
@@ -26,6 +27,6 @@ export function CreateAction({
     </div>
     {!offerNew && balance != null && payable > balance && <p role="status">{t('app.b90.need', { have: number(balance), cost: number(payable), short: number(payable - balance) })}</p>}
   </div>
-  {activeBatch && <button type="button" disabled={sending} onClick={cancel} className="min-h-11 w-full p-2 text-xs">{t('app.create.startNewBatch')}</button>}
+  {activeBatch && <button type="button" disabled={sending} onClick={cancel} className="min-h-12 w-full p-2 text-xs">{t('app.create.startNewBatch')}</button>}
   {freeLeft > 0 && <p role="status" className="text-xs text-vx-fg-muted">{n > freeLeft ? t(pluralKey(t,locale,'app.create.freePartial',freeLeft),{free:number(freeLeft),total:number(n),left:number(freeLeft)}) : t(pluralKey(t,locale,'app.create.freeLeft',freeLeft),{count:number(freeLeft)})}</p>}</>);
 }

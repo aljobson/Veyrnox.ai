@@ -14,6 +14,7 @@ import { useTemplateSwapPrices } from '../_lib/useTemplateSwapPrices.js';
 import { templateCatalogCredits } from '../_lib/templateCatalogPrice.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { Icon } from './Icon';
+import { PreviewFailed } from './PreviewFailed';
 import { MusicPreviewWaveform } from './music/MusicPreviewWaveform.jsx';
 import { musicPreviewClipFor } from '../../../lib/musicPreviewClips.js';
 import { CRUN_TEMPLATE_SUBJECT_FILTERS, crunSubjectCopyKeys, crunSubjectFilterMatches } from '../../../lib/crunTemplateSubject.js';
@@ -126,7 +127,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
   );
 }
 
-function SunoCard({ item, credits, playing, progress, onToggle, t }) {
+function SunoCard({ item, credits, playing, progress, failed, onSeek, onToggle, t }) {
   const clip = musicPreviewClipFor(item.id);
   return (
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
@@ -135,7 +136,7 @@ function SunoCard({ item, credits, playing, progress, onToggle, t }) {
         <span className="text-sm font-semibold text-vx-accent">{t('app.templates.sunoStart')}</span>
         <h3 className="mt-2 text-base font-black">{item.name}</h3>
         <p className="mt-1 text-xs text-vx-fg-muted">{t('app.templates.sunoMeta', { category: item.category, bpm: item.bpm, key: item.musicalKey })}</p>
-        {clip ? <div className="mt-4"><MusicPreviewWaveform peaks={clip.peaks} progress={progress} label={t('app.templates.audioProgress', { name: item.name })} /></div> : (
+        {failed ? <div className="mt-4"><PreviewFailed name={item.name} onRetry={onToggle} /></div> : clip ? <div className="mt-4"><MusicPreviewWaveform peaks={clip.peaks} progress={progress} label={t('app.templates.audioProgress', { name: item.name })} title={item.name} seconds={clip.seconds} playing={playing} onSeek={onSeek} /></div> : (
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-vx-base" role="progressbar" aria-label={t('app.templates.audioProgress', { name: item.name })} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
             <span className="block h-full rounded-full bg-vx-accent transition-[width] duration-100" style={{ width: `${progress * 100}%` }} />
           </div>
@@ -166,6 +167,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
   const [playingPreview, setPlayingPreview] = useState(null);
   const [previewProgress, setPreviewProgress] = useState(0);
   const [audioError, setAudioError] = useState('');
+  const [failedPreview, setFailedPreview] = useState(null);
   const [readyShown, setReadyShown] = useState(READY_BATCH);
   const [subjectFilter, setSubjectFilter] = useState('all');
   const requested = useRef(new Set());
@@ -242,12 +244,16 @@ export function TemplateCatalog({ kling, seedance, suno }) {
     }
     stopSunoPreview();
     setAudioError('');
+    setFailedPreview(null);
     try {
       setPlayingPreview(item.id);
       stopPreviewRef.current = startMusicSamplePreview(item, DEFAULT_MUSIC_MIX, setPreviewProgress, () => {
         stopPreviewRef.current = null;
         setPlayingPreview(null);
         setPreviewProgress(0);
+      }, () => {
+        stopSunoPreview();
+        setFailedPreview(item.id);
       });
     } catch {
       setPlayingPreview(null);
@@ -335,7 +341,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       )}
 
       {provider === 'suno' && audioError ? <p role="alert" className="mt-6 rounded-xl border border-vx-danger/40 bg-vx-danger/5 px-4 py-3 text-sm text-vx-danger">{audioError}</p> : null}
-      {provider === 'suno' && (visibleLocal.length ? <><ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <SunoCard key={item.id} item={item} credits={creditsFor(item)} playing={playingPreview === item.id} progress={playingPreview === item.id ? previewProgress : 0} onToggle={() => toggleSunoPreview(item)} t={t} />)}</ul>{moreReady}</> : <div className="mt-8"><Empty query={query} t={t} /></div>)}
+      {provider === 'suno' && (visibleLocal.length ? <><ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <SunoCard key={item.id} item={item} credits={creditsFor(item)} playing={playingPreview === item.id} progress={playingPreview === item.id ? previewProgress : 0} failed={failedPreview === item.id} onSeek={fraction => stopPreviewRef.current?.seek?.(fraction)} onToggle={() => toggleSunoPreview(item)} t={t} />)}</ul>{moreReady}</> : <div className="mt-8"><Empty query={query} t={t} /></div>)}
     </section>
   );
 }

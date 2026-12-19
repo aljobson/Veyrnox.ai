@@ -1,8 +1,15 @@
 'use client';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Modal } from '../Modal';
 import { Icon } from '../Icon';
 import { ControlChip } from './ControlChip';
+
+const EDGE = 8;
+// How far to move a floating panel so both its sides stay on the page. The inline start wins when it cannot fit.
+export function panelShift({ left, right }, width, rtl) {
+  const fromLeft = Math.max(0, EDGE - left), fromRight = Math.min(0, width - EDGE - right);
+  return rtl ? fromRight || fromLeft : fromLeft || fromRight;
+}
 
 export function ControlPopover({ icon, label, value, children, disabled, iconOnly, closeLabel, alignEnd = false, keepMounted = false, open: controlledOpen, onOpenChange, wide = false, testId, pinnedPrompt, promptLabel }) {
   const [localOpen, setLocalOpen] = useState(false);
@@ -29,6 +36,17 @@ export function ControlPopover({ icon, label, value, children, disabled, iconOnl
     update(); media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
+  useLayoutEffect(() => {
+    if (!open || small || !panel.current?.getBoundingClientRect) return undefined;
+    const node = panel.current;
+    const place = () => {
+      node.style.translate = 'none';
+      const shift = panelShift(node.getBoundingClientRect(), document.documentElement.clientWidth, getComputedStyle(node).direction === 'rtl');
+      node.style.translate = shift ? `${shift}px` : '';
+    };
+    place(); window.addEventListener('resize', place);
+    return () => { window.removeEventListener('resize', place); node.style.translate = ''; };
+  }, [open, small]);
   useEffect(() => {
     if (!open || (small && !keepMounted)) return undefined;
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
@@ -46,7 +64,7 @@ export function ControlPopover({ icon, label, value, children, disabled, iconOnl
     document.addEventListener('pointerdown', pointer); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', pointer); document.removeEventListener('keydown', key); };
   }, [open, small, keepMounted, close]);
-  const header = <div className="mb-3 flex items-center justify-between gap-3"><strong>{label}</strong><button type="button" onClick={() => close({ restoreFocus: true })} aria-label={closeLabel || label} className="grid h-11 w-11 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button></div>;
+  const header = <div className="mb-3 flex items-center justify-between gap-3"><strong>{label}</strong><button type="button" onClick={() => close({ restoreFocus: true })} aria-label={closeLabel || label} className="grid h-12 w-12 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button></div>;
   const pinned = small && pinnedPrompt;
   const sheetClass = `max-h-[80dvh] w-full ${pinned ? ['flex', 'flex-col', 'overflow-hidden'].join(' ') : 'overflow-y-auto'} @container rounded-t-3xl border border-vx-border bg-vx-panel p-4 pb-8`;
   const content = pinned ? <>
