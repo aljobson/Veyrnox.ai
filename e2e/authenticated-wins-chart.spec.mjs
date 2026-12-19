@@ -58,14 +58,25 @@ for (const path of SCREENS) test(`${path} shows the ring with exact figures by p
   await page.keyboard.press('Escape');
   await expect(chart(page).locator('[aria-pressed="true"]')).toHaveCount(0);
 
-  for (const button of await chart(page).getByRole('button').all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
   for (const width of [375, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await reveal(page);
+    for (const button of await chart(page).getByRole('button').all()) expect((await button.boundingBox()).height, `${width}px key button`).toBeGreaterThanOrEqual(48);
     const box = await chart(page).boundingBox();
     expect(box.x, `${width}px left edge`).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, `${width}px right edge`).toBeLessThanOrEqual(width);
   }
+});
+
+test('at 320px Create is a full touch target, and a missing total never reads as zero', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await open(page, '/app/account/wins', { ...WINS, all: period({ total: 0, by_type: { image: 6, video: 4, audio: 0, other: 0 } }) });
+  const create = await chart(page).getByRole('link', { name: 'Create', exact: true }).boundingBox();
+  expect(Math.min(create.height, create.width)).toBeGreaterThanOrEqual(48);
+  await page.getByRole('button', { name: 'All time' }).click();
+  await expect(chart(page)).toContainText('Total unavailable');
+  await expect(chart(page).getByRole('listitem')).toHaveText([/Images\s*6/, /Videos\s*4/, /Voice and music\s*0/]);
+  await expect(chart(page)).not.toContainText('0 Creations');
 });
 
 test('with Your wins off, Publish shows no chart', async ({ page }) => {

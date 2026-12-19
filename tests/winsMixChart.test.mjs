@@ -112,6 +112,20 @@ test('an empty period says so and offers Create; a broken breakdown keeps the co
     const broken = html(chart().WinsMixChart, { creations: { ...creations, total: 13 }, period: 'All time' });
     assert.match(broken, /Breakdown unavailable/); assert.match(broken, />13</); assert.match(broken, />7</); assert.doesNotMatch(broken, /<button|%/);
 });
+test('a missing or partial total shows the loaded counts and says so, never a zero', () => {
+    const six = { image: 6, video: 4, audio: 0, other: 0 };
+    for (const total of [undefined, null, 0, 4, '10']) {
+        const out = html(chart().WinsMixChart, { creations: { total, by_type: six }, period: 'All time' });
+        assert.match(out, /Total unavailable/, String(total)); assert.match(out, />6</); assert.match(out, />4</);
+        assert.doesNotMatch(out, /text-3xl|Breakdown unavailable|No finished creations|<button|%/, String(total));
+    }
+    const partial = html(chart().WinsMixChart, { creations: { total: 0, by_type: { image: 6, video: 4 } }, period: 'All time' });
+    assert.match(partial, /Total unavailable/); assert.match(partial, />6</); assert.match(partial, /Breakdown unavailable/); assert.doesNotMatch(partial, /text-3xl/);
+    for (const creations of [undefined, { total: 0 }, { total: 0, by_type: { image: 0 } }]) {
+        const out = html(chart().WinsMixChart, { creations, period: 'All time' });
+        assert.match(out, /Total unavailable/); assert.doesNotMatch(out, /text-3xl|No finished creations/, 'a zero nobody confirmed is not shown');
+    }
+});
 test('the shared panel reads the detail figures, shows all time and stays hidden without data', () => {
     const asked = [];
     const { WinsMixPanel } = panel(options => { asked.push(options); return { data: winsData }; });
@@ -157,7 +171,7 @@ test('the Wins page draws the chosen period with the same chart', () => {
     assert.match(out, />1</); assert.match(out, /100%/); assert.match(out, /Video made/);
 });
 test('every language has the new chart words and none is left in English', async () => {
-    const keys = ['wins.mix', 'wins.mixDetail', 'wins.mixHint', 'wins.mixEmpty', 'wins.mixUnavailable'];
+    const keys = ['wins.mix', 'wins.mixDetail', 'wins.mixHint', 'wins.mixEmpty', 'wins.mixUnavailable', 'wins.totalUnavailable'];
     for (const locale of ['ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']) {
         const { default: copy } = await import(`../lib/i18n/messages/app/${locale}/wins.mjs`);
         for (const key of keys) { assert.ok(copy[key], `${locale} ${key}`); assert.notEqual(copy[key], wins[key], `${locale} ${key}`); }

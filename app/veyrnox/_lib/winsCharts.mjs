@@ -3,12 +3,18 @@ const ORDER = ['image', 'video', 'audio', 'other'];
 const CENTER = 92, RADIUS = 77, GAP = 2;
 const whole = value => Number.isSafeInteger(value) && value >= 0;
 
-/** The counts in their fixed order. `valid` is false when they are not whole numbers that add up to the total. */
+/**
+ * The counts in their fixed order. `complete` means every type has a whole number; `valid` means they also add up to
+ * the total. `total` is null when it is missing, below the counts that did load, or a zero the counts do not confirm.
+ */
 export function winsMix(creations) {
-    const total = whole(creations?.total) ? creations.total : 0;
     const counts = ORDER.map(key => ({ key, count: creations?.by_type?.[key] }));
-    const valid = whole(creations?.total) && counts.every(part => whole(part.count)) && counts.reduce((sum, part) => sum + part.count, 0) === total;
-    return { total, valid, parts: counts.filter(part => whole(part.count) && (part.key !== 'other' || part.count > 0)) };
+    const complete = counts.every(part => whole(part.count));
+    const loaded = counts.reduce((sum, part) => sum + (whole(part.count) ? part.count : 0), 0);
+    const given = whole(creations?.total) ? creations.total : null;
+    const valid = complete && given === loaded;
+    const total = valid || given > loaded ? given : null;
+    return { total, valid, complete, parts: counts.filter(part => whole(part.count) && (part.key !== 'other' || part.count > 0)) };
 }
 
 /** One decimal at most. A small part reads "<1%", and only the whole total reads 100%. */

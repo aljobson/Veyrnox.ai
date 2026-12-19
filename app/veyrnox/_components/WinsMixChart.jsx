@@ -28,7 +28,7 @@ export function WinsMixChart({ creations, period }) {
     const id = useId().replace(/[^\w-]/g, '');
     const [hovered, setHovered] = useState(null);
     const [pinned, setPinned] = useState(null);
-    const { total, valid, parts } = winsMix(creations);
+    const { total, valid, complete, parts } = winsMix(creations);
     const nf = new Intl.NumberFormat(locale);
     const charted = valid && total > 0;
     const active = hovered ?? pinned;
@@ -47,21 +47,22 @@ export function WinsMixChart({ creations, period }) {
             <svg aria-hidden="true" viewBox="0 0 184 184" className="h-full w-full"><Textures id={id} />
                 {charted ? mixArcs(parts, total).map(slice) : <circle cx="92" cy="92" r="77" fill="none" strokeWidth="26" className="stroke-vx-border" />}
             </svg>
-            <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"><span className="text-3xl font-bold tabular-nums">{nf.format(total)}</span> <span className="max-w-28 text-xs text-vx-fg-body">{t('wins.creations')}</span></p>
+            <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">{total === null ? <span className="max-w-28 text-sm font-bold text-vx-fg">{t('wins.totalUnavailable')}</span>
+                : <><span className="text-3xl font-bold tabular-nums">{nf.format(total)}</span> <span className="max-w-28 text-xs text-vx-fg-body">{t('wins.creations')}</span></>}</p>
         </div>
         <div className="w-full min-w-0 flex-1">
             {charted ? <>
                 <div role="group" aria-label={t('wins.mix')} className="space-y-1">{parts.map(({ key, count }) => <button key={key} type="button" data-mix={key} aria-pressed={pinned === key}
                     onClick={() => toggle(key)} onFocus={() => setHovered(key)} onBlur={() => setHovered(null)} onPointerEnter={() => setHovered(key)} onPointerLeave={() => setHovered(null)}
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-2 @md:gap-3 @md:px-3 text-start text-sm ${active === key ? 'border-vx-accent bg-vx-accent/10' : 'border-transparent'}`}>
+                    className={`flex min-h-12 w-full items-center gap-2 rounded-xl border px-2 @md:gap-3 @md:px-3 text-start text-sm ${active === key ? 'border-vx-accent bg-vx-accent/10' : 'border-transparent'}`}>
                     <Swatch type={key} id={id} /><span className="min-w-0 flex-1 break-words">{t(LABEL[key])}</span> <span className="font-bold tabular-nums">{nf.format(count)}</span> <span className="min-w-14 text-end tabular-nums text-vx-fg-body">{shareLabel(count, total, locale)}</span>
                 </button>)}</div>
                 <p data-testid="wins-mix-detail" className="mt-3 min-h-10 px-2 text-sm @md:px-3 tabular-nums text-vx-fg-body" aria-hidden={active ? 'true' : undefined}>{detail(active) || t('wins.mixHint')}</p>
             </> : total === 0 && valid ? <>
                 <p className="text-sm text-vx-fg-body">{t('wins.mixEmpty')}</p>
-                <Link href="/app/create" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4">{t('label.Create')}</Link>
+                <Link href="/app/create" className="mt-2 inline-flex min-h-12 min-w-12 items-center font-bold text-vx-accent underline underline-offset-4">{t('label.Create')}</Link>
             </> : <>
-                <p className="text-sm text-vx-fg-body">{t('wins.mixUnavailable')}</p>
+                {!(total === null && complete) && <p className="text-sm text-vx-fg-body">{t('wins.mixUnavailable')}</p>}
                 <ul className="mt-2 space-y-2 text-sm">{parts.map(({ key, count }) => <li key={key} className="flex items-center gap-3"><Swatch type={key} id={id} />{t(LABEL[key])} <span className="font-bold tabular-nums">{nf.format(count)}</span></li>)}</ul>
             </>}
             <p role="status" className="sr-only">{detail(pinned)}</p>
