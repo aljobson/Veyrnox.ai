@@ -1,3 +1,4 @@
+import { buildSamplePrompt, DISCOVER_SEEDS } from '../src/lib/music/discoverSeeds';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';
@@ -143,4 +144,39 @@ test('Your songs has the website’s plain name, starts closed when there are no
     await pause(); await press('button', t('paywallOffer.createPrice', { credits: quote.total_credits }));
     expect(row().props.accessibilityState.expanded).toBe(true);
     expect(getMusicCreateSession(mockApi as unknown as ApiClient).tracker.activeCount()).toBe(1);
+});
+
+test.each([true, false])('another Discover template replaces the previous start and clears its quote (remount %s)', async remount => {
+    mockParams = { sample: 'neon-rain' };
+    await mount();
+    expect(prompt()).toContain('Rain-soaked boom bap');
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => { await flow.review(); });
+    expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED');
+    if (remount) {
+        await act(async () => root.unmount());
+        root = createRoot();
+    }
+    mockParams = { sample: 'pocket-theory' };
+    await mount();
+    expect(prompt()).toBe(buildSamplePrompt(DISCOVER_SEEDS[1]));
+    expect(flow.snapshot().input.title).toBe('Pocket Theory');
+    expect(flow.attempts.snapshot()).toBeNull();
+    mockParams = { templatePrompt: 'Warm piano', templateTitle: 'Rounding' };
+    await mount();
+    expect(prompt()).toBe('Warm piano');
+    expect(flow.snapshot().input.title).toBe('Rounding');
+    expect(sent('/generations')).toHaveLength(0);
+});
+
+test('a later template cannot silently overwrite personal edits', async () => {
+    mockParams = { sample: 'neon-rain' };
+    await mount();
+    await type(t('music.create.prompt'), 'My own idea');
+    await act(async () => root.unmount());
+    root = createRoot();
+    mockParams = { sample: 'pocket-theory' };
+    await mount();
+    expect(prompt()).toBe('My own idea');
+    expect(sent('/generations')).toHaveLength(0);
 });

@@ -46,6 +46,10 @@ const HINTS = { style_required: 'app.music.suno.hint.style_required', lyrics_req
 const HINT_ORDER = ['style_required', 'lyrics_required', 'rights'] as const;
 const PRICE_PAUSE_MS = 700;
 type Sheet = 'model' | 'version' | 'duration' | 'style' | 'language' | 'review';
+// Create sessions survive Back. Remember only words supplied by a template, scoped to that session.
+type SongFlow = ReturnType<typeof useMusicCreate>['flow'];
+const templateStarts = new WeakMap<SongFlow, { prompt: string; title: string }>();
+
 export default function MusicCreate() {
     const { api, flow, state, pending, queue } = useMusicCreate(), s = useThemedStyles(sheets);
     const { generation: sessionGeneration = 0 } = useAuth();
@@ -61,7 +65,7 @@ export default function MusicCreate() {
     const [lyricReview, setLyricReview] = useState<null | { lyrics: string; sourceLyrics: string; draftId: string | null; draftRevision: number }>(null);
     const [lyricNotice, setLyricNotice] = useState<string | null>(null);
     const handledLyricTokens = useRef(new Set<string>());
-    const seeded = useRef<typeof flow | null>(null), touched = useRef<typeof flow | null>(null);
+    const seeded = useRef<{ flow: SongFlow; key: string } | null>(null), touched = useRef<typeof flow | null>(null);
     // Finished results stay until the person starts a new song, then they clear away.
     // Coming back to the screen starts clean: results finished before this visit are not shown again.
     const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set(queue.entries.filter(entry => terminalGeneration(entry.view.state) || entry.missing).map(entry => entry.id)));
@@ -72,13 +76,22 @@ export default function MusicCreate() {
         if (finished.some(id => !hidden.has(id))) setHidden(new Set([...hidden, ...finished]));
         flow.edit(...args);
     };
-    useEffect(() => {
-        if (seeded.current === flow || state.status !== 'on' || (!sample && !challenge && !templatePrompt)) return;
-        seeded.current = flow;
+    // Replace an untouched template before displaying the old price. Never discard an uncertain submission.
+    useLayoutEffect(() => {
+        const key = JSON.stringify([sample, challenge, templatePrompt, templateTitle]);
+        if (state.status !== 'on' || (seeded.current?.flow === flow && seeded.current.key === key)) return;
+        seeded.current = { flow, key };
+        setOffer(null);
+        const previous = templateStarts.get(flow);
+        const replace = !!(sample || templatePrompt?.trim()) && previous?.prompt === state.input.prompt
+            && previous?.title === state.input.title && pending?.phase !== 'AMBIGUOUS';
         const handoff = resolveMusicCreateHandoff({ sampleId: sample, challengeId: challenge, templatePrompt, templateTitle, entitlements: state.entitlements,
-            input: state.input, rights: state.rights, touched: touched.current === flow, pending: Boolean(pending), translate: t });
-        if (handoff) flow.edit(handoff);
-        else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: handoffTitle(templateTitle) });
+            input: replace ? { ...state.input, prompt: '', title: '' } : state.input, rights: state.rights,
+            touched: touched.current === flow && !replace, pending: Boolean(pending) && !replace, translate: t });
+        if (handoff) {
+            if (sample || templatePrompt?.trim()) templateStarts.set(flow, handoff);
+            flow.edit(handoff);
+        } else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: handoffTitle(templateTitle) });
     }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
     const lock = useRef(false);
     // Confirm takes the place of Get price, so the second half of a quick double tap lands on it. A price counts as seen after a moment.
@@ -328,7 +341,7 @@ export default function MusicCreate() {
         {offer ? <View style={s.startFrom}>
             <MusicNotice message={t(simple ? 'musicLicensed.keptNotice' : 'musicLicensed.keptNoticeLyrics')} />
             {simple ? <Button size="sm" label={t('musicLicensed.replace')} disabled={Boolean(pending)}
-                onPress={() => { edit({ prompt: offer.prompt, title: offer.title }); setOffer(null); }} /> : null}
+                onPress={() => { templateStarts.set(flow, offer); edit(offer); setOffer(null); }} /> : null}
             <Button size="sm" variant="tertiary" label={t('beatLabs.cancel')} onPress={() => setOffer(null)} />
         </View> : null}
 
