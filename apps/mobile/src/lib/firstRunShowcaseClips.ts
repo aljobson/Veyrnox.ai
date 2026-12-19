@@ -13,8 +13,8 @@ export interface FirstRunShowcaseClip {
 }
 
 // Owner replaced the 17 December 2026 Ellis-only first-run choice on 19 December 2026:
-// first run now shows all showcase example clips from the live catalog (DJ, rap, basketball,
-// Chanel Dance) alongside Ellis.
+// first run now shows all showcase example clips from the live catalog (Nightlife DJ Set,
+// Studio Rap Duo, Cartoon Sketch, Chanel Dance) alongside Ellis.
 export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     {
         id: 'community-nightlife-dj-set',
@@ -24,15 +24,15 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         modelIds: ['kling-3.0-i2v'],
     },
     {
-        id: 'rap-takeover',
-        title: 'Rap Takeover',
-        video: '/showcase/viral-rap-takeover.mp4',
-        poster: '/showcase/viral-rap-takeover.jpg',
+        id: 'creator-studio-rap-duo',
+        title: 'Studio Rap Duo',
+        video: '/showcase/creator-studio-rap-duo.mp4',
+        poster: '/showcase/creator-studio-rap-duo.webp',
         modelIds: ['kling-3.0-i2v'],
     },
     {
-        id: 'community-costume-basketball-swap',
-        title: 'Costume Basketball Swap',
+        id: 'creator-community-costume-basketball-swap',
+        title: 'Cartoon Sketch',
         video: '/showcase/creator-community-costume-basketball-swap.mp4',
         poster: '/showcase/creator-community-costume-basketball-swap.jpg',
         modelIds: ['kling-3.0-i2v'],
