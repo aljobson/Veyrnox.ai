@@ -18,6 +18,7 @@ import BlueskyConnect from './BlueskyConnect';
 import { ApprovalRequests } from './ApprovalRequests';
 import BrandSwitcher from './BrandSwitcher';
 import BrandKitCard from './BrandKitCard';
+import { WinsMixPanel } from '../../_components/WinsMixPanel';
 import { BrandName } from '../../_components/BrandName';
 
 const currentAccount = () => getSession()?.user?.id || '';
@@ -50,6 +51,7 @@ export default function Publish() {
       <p className="mb-4">{t("app.publish.signIn")}</p>
       <button type="button" className={button} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button>
     </div>}
+    <WinsMixPanel />
   </Main></>;
 }
 

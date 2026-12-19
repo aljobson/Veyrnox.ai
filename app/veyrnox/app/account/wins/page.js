@@ -5,11 +5,11 @@ import { pluralKey } from '../../../../../lib/i18n/translate.mjs';
 import { AppNav } from '../../../_components/NavBar';
 import { Main } from '../../../_components/Main';
 import { YourWinsCelebration } from '../../../_components/YourWinsCelebration';
+import { WinsMixChart } from '../../../_components/WinsMixChart';
 import { useYourWins } from '../../../_lib/yourWins';
-const colours = { image: 'bg-vx-accent', video: 'bg-vx-fg-body', audio: 'bg-vx-warn', other: 'bg-vx-fg-faint' };
 export default function YourWins() {
     const { t, locale } = useI18n();
-    const { owner, data, loading, celebrationData } = useYourWins();
+    const { owner, data, loading, celebrationData } = useYourWins({ detail: true });
     const [range, setRange] = useState('week');
     const nf = new Intl.NumberFormat(locale);
     const days = count => t(pluralKey(t, locale, 'wins.days', count), { count: nf.format(count) });
@@ -19,9 +19,8 @@ export default function YourWins() {
         {!value ? <p className="text-vx-fg-muted">{t(loading ? 'wins.loading' : 'wins.unavailable')}</p> : <>
             <div role="group" aria-label={t('wins.title')} className="flex gap-2">{Object.entries({ week: t('wins.week'), all: t('wins.all') }).map(([key, label]) => <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)} className={`min-h-11 rounded-full border px-5 ${range === key ? 'border-vx-accent bg-vx-accent/10' : 'border-vx-border'}`}>{label}</button>)}</div>
             <section className="rounded-2xl border border-vx-border bg-vx-panel p-6">
-                <h2 className="text-sm text-vx-fg-body">{t('wins.creations')}</h2><p className="my-3 text-6xl font-bold tabular-nums">{nf.format(value.creations.total)}</p>
-                <div aria-hidden="true" className="my-4 flex h-3 overflow-hidden rounded-full bg-vx-border">{Object.entries(value.creations.by_type).map(([key, n]) => n > 0 && <span key={key} className={colours[key]} style={{ width: `${n / value.creations.total * 100}%` }} />)}</div>
-                <ul className="flex flex-wrap gap-4 text-sm">{Object.entries(value.creations.by_type).map(([key, n]) => (key !== 'other' || n > 0) && <li key={key} className="flex items-center gap-2"><span aria-hidden="true" className={`h-2 w-2 rounded-full ${colours[key]}`} />{t(`wins.${key === 'video' ? 'videoType' : key}`)} <span className="tabular-nums">{nf.format(n)}</span></li>)}</ul>
+                <h2 className="mb-5 text-xl font-bold">{t('wins.mix')}</h2>
+                <WinsMixChart creations={value.creations} period={t(`wins.${range}`)} />
             </section>
             <section><h2 className="mb-4 text-xl font-bold">{t('wins.what')}</h2><dl className="space-y-4">
                 {[[t('wins.video'), t('wins.duration', { minutes: nf.format(Math.floor(value.video_seconds / 60)), seconds: nf.format(value.video_seconds % 60) })], [t('wins.credits'), nf.format(value.credits_used)], [t('wins.posts'), nf.format(value.posts)], ...(value.views ? [[t('wins.views'), nf.format(value.views.total)]] : [])].map(([label, n]) => <div key={label} className="flex justify-between gap-4 border-b border-vx-border pb-3"><dt>{label}</dt><dd className="tabular-nums">{n}</dd></div>)}
