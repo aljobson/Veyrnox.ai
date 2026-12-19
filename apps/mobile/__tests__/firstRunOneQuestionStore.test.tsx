@@ -143,7 +143,6 @@ describe('the signed-out screen', () => {
     const hasText = (text: string) => root.container.queryAll(n => n.props.children === text).length > 0;
     test.each(['image', 'video', 'audio', 'editVideo', 'editMusic'] as const)('%s shows the second step before continuing', async choice => {
         await mount();
-        if (choice.startsWith('edit')) await press(t('paywallOffer.more'));
         const label = t(`create.firstGoal.${choice}`);
         await press(label);
         expect(mockReplace).not.toHaveBeenCalled();
