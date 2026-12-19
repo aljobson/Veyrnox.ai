@@ -239,6 +239,7 @@ CREATE TABLE IF NOT EXISTS public.music_soundcloud_publishes (
     audio_asset_id UUID NULL REFERENCES public.assets(id) ON DELETE SET NULL,
     audio_r2_key TEXT NOT NULL CHECK (char_length(btrim(audio_r2_key)) BETWEEN 1 AND 512),
     audio_sha256 TEXT NOT NULL CHECK (audio_sha256 ~ '^[0-9a-f]{64}$'),
+    artwork_asset_id UUID NULL REFERENCES public.assets(id) ON DELETE SET NULL,
     artwork_r2_key TEXT NULL,
     artwork_version_id UUID NULL,
     artwork_sha256 TEXT NULL,
@@ -266,11 +267,13 @@ CREATE TABLE IF NOT EXISTS public.music_soundcloud_publishes (
     CONSTRAINT sc_publishes_version_owner_fk FOREIGN KEY (version_id, user_id, song_id)
         REFERENCES public.music_song_versions(id, user_id, song_id) ON DELETE RESTRICT,
     CONSTRAINT sc_publishes_artwork_all_or_none CHECK (
-        (artwork_r2_key IS NULL AND artwork_version_id IS NULL AND artwork_sha256 IS NULL)
+        (artwork_asset_id IS NULL AND artwork_r2_key IS NULL AND artwork_version_id IS NULL AND artwork_sha256 IS NULL)
         OR (
-            artwork_r2_key IS NOT NULL
+            (artwork_asset_id IS NOT NULL OR state IN ('published', 'failed', 'cancelled'))
+            AND artwork_r2_key IS NOT NULL
             AND char_length(btrim(artwork_r2_key)) BETWEEN 1 AND 512
             AND artwork_version_id IS NOT NULL
+            AND artwork_sha256 IS NOT NULL
             AND artwork_sha256 ~ '^[0-9a-f]{64}$'
         )
     ),
@@ -294,6 +297,8 @@ CREATE INDEX IF NOT EXISTS sc_publishes_version_owner_idx
     ON public.music_soundcloud_publishes(version_id, user_id, song_id);
 CREATE INDEX IF NOT EXISTS sc_publishes_audio_asset_idx
     ON public.music_soundcloud_publishes(audio_asset_id);
+CREATE INDEX IF NOT EXISTS sc_publishes_artwork_asset_idx
+    ON public.music_soundcloud_publishes(artwork_asset_id);
 CREATE INDEX IF NOT EXISTS sc_publishes_subject_idx
     ON public.music_soundcloud_publishes(destination_soundcloud_subject);
 CREATE INDEX IF NOT EXISTS sc_publishes_queued_submitting_idx
@@ -442,7 +447,7 @@ BEGIN
         RAISE EXCEPTION 'SOUNDCLOUD_RUNTIME_STATE_MISSING';
     END IF;
 
-    IF v_state.phase = 'rolled_back' AND p_enabled THEN
+    IF v_state.phase = 'rolled_back' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'SOUNDCLOUD_ROLLED_BACK');
     END IF;
 
@@ -507,7 +512,15 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
-    -- Lock order: 1) users -> 2) user_generations -> 3) runtime_state -> 4) shared advisory lock.
+    -- Canonical lock order: 1) runtime_state -> 2) users -> 3) user_generations -> 4) workspace/subscription -> 5) shared advisory lock.
+    SELECT * INTO v_runtime
+      FROM private.music_soundcloud_runtime_state
+     WHERE id = true
+     FOR KEY SHARE;
+    IF NOT FOUND OR NOT v_runtime.starts_enabled THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    END IF;
+
     SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
     IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
@@ -522,26 +535,22 @@ BEGIN
      WHERE user_id = p_user_id
      FOR UPDATE;
 
-    SELECT * INTO v_runtime
-      FROM private.music_soundcloud_runtime_state
-     WHERE id = true
-     FOR KEY SHARE;
-    IF NOT FOUND OR NOT v_runtime.starts_enabled THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    PERFORM 1 FROM public.music_workspaces w
+     WHERE w.id = p_workspace_id AND w.user_id = p_user_id AND w.status = 'active'
+     FOR SHARE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'WORKSPACE_NOT_FOUND');
     END IF;
+
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
 
     IF NOT private.music_soundcloud_paid_subscription_active(p_user_id) THEN
         IF v_user.frozen_at IS NOT NULL OR (v_user.hold_until IS NOT NULL AND v_user.hold_until > pg_catalog.clock_timestamp()) THEN
             RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
         END IF;
         RETURN jsonb_build_object('ok', false, 'code', 'PAID_PLAN_REQUIRED');
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM public.music_workspaces w
-         WHERE w.id = p_workspace_id AND w.user_id = p_user_id AND w.status = 'active'
-    ) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'WORKSPACE_NOT_FOUND');
     END IF;
 
     -- Expire abandoned pending rows for this user.
@@ -633,6 +642,15 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
+    -- Canonical lock order: 1) runtime_state -> 2) users -> 3) user_generations -> 4) oauth_attempt -> 5) subscription.
+    SELECT * INTO v_runtime
+      FROM private.music_soundcloud_runtime_state
+     WHERE id = true
+     FOR KEY SHARE;
+    IF NOT FOUND OR NOT v_runtime.starts_enabled THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    END IF;
+
     SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
     IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
@@ -646,13 +664,9 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'ATTEMPT_NOT_FOUND');
     END IF;
 
-    SELECT * INTO v_runtime
-      FROM private.music_soundcloud_runtime_state
-     WHERE id = true
-     FOR KEY SHARE;
-    IF NOT FOUND OR NOT v_runtime.starts_enabled THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
-    END IF;
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
 
     IF NOT private.music_soundcloud_paid_subscription_active(p_user_id) THEN
         IF v_user.frozen_at IS NOT NULL OR (v_user.hold_until IS NOT NULL AND v_user.hold_until > pg_catalog.clock_timestamp()) THEN
@@ -761,8 +775,11 @@ DECLARE
     v_lock_subjects TEXT[];
     v_s TEXT;
     v_now TIMESTAMPTZ;
+    v_attempt_updated INTEGER := 0;
     v_old_revocation_id UUID := NULL;
     v_old_revocation_state TEXT := NULL;
+    v_old_revocation_lease TIMESTAMPTZ := NULL;
+    v_replaced_revocation_handoff JSONB := NULL;
 BEGIN
     IF p_user_id IS NULL OR p_workspace_id IS NULL OR p_state_digest IS NULL
        OR p_raw_soundcloud_subject IS NULL OR p_soundcloud_username IS NULL
@@ -776,9 +793,17 @@ BEGIN
 
     v_subject := private.normalize_soundcloud_subject(p_raw_soundcloud_subject);
 
-    -- Strict lock order:
-    -- 1) users -> 2) user_generations -> 3) subjects in stable COLLATE "C" byte order
-    -- -> 4) connection -> 5) oauth_attempt -> 6) runtime_state.
+    -- Strict canonical lock order:
+    -- 1) runtime_state -> 2) users -> 3) user_generations -> 4) subjects in stable COLLATE "C" byte order
+    -- -> 5) connection -> 6) oauth_attempt -> 7) workspace & subscription.
+    SELECT * INTO v_runtime
+      FROM private.music_soundcloud_runtime_state
+     WHERE id = true
+     FOR KEY SHARE;
+    IF NOT FOUND OR NOT v_runtime.starts_enabled THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    END IF;
+
     SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
     IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
@@ -841,13 +866,38 @@ BEGIN
      WHERE state_digest = p_state_digest
      FOR UPDATE;
 
-    SELECT * INTO v_runtime
-      FROM private.music_soundcloud_runtime_state
-     WHERE id = true
-     FOR KEY SHARE;
-    IF NOT FOUND OR NOT v_runtime.starts_enabled THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    -- Immediate existence check before any subsequent query can overwrite FOUND.
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_ATTEMPT_NOT_FOUND');
     END IF;
+
+    IF v_attempt.user_id IS DISTINCT FROM p_user_id
+       OR v_attempt.workspace_id IS DISTINCT FROM p_workspace_id
+       OR v_attempt.initiating_session_generation IS DISTINCT FROM btrim(COALESCE(p_initiating_session_generation, ''))
+       OR v_attempt.client_channel IS DISTINCT FROM COALESCE(p_client_channel, '')
+       OR v_attempt.purpose IS DISTINCT FROM COALESCE(p_purpose, '')
+       OR v_attempt.provider IS DISTINCT FROM 'soundcloud' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_BINDING_MISMATCH');
+    END IF;
+
+    IF v_attempt.state IS DISTINCT FROM 'consumed' OR v_attempt.invalidated_at IS NOT NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_ATTEMPT_NOT_CONSUMED');
+    END IF;
+
+    IF v_attempt.expected_connection_generation IS DISTINCT FROM v_gen THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'GENERATION_MISMATCH');
+    END IF;
+
+    PERFORM 1 FROM public.music_workspaces w
+     WHERE w.id = p_workspace_id AND w.user_id = p_user_id AND w.status = 'active'
+     FOR SHARE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'WORKSPACE_NOT_FOUND');
+    END IF;
+
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
 
     v_now := pg_catalog.clock_timestamp();
 
@@ -858,33 +908,8 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'PAID_PLAN_REQUIRED');
     END IF;
 
-    IF NOT FOUND
-       OR v_attempt.user_id <> p_user_id
-       OR v_attempt.workspace_id <> p_workspace_id
-       OR v_attempt.initiating_session_generation <> btrim(COALESCE(p_initiating_session_generation, ''))
-       OR v_attempt.client_channel <> COALESCE(p_client_channel, '')
-       OR v_attempt.purpose <> COALESCE(p_purpose, '')
-       OR v_attempt.provider <> 'soundcloud' THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_BINDING_MISMATCH');
-    END IF;
-
-    IF v_attempt.state <> 'consumed' OR v_attempt.invalidated_at IS NOT NULL THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_ATTEMPT_NOT_CONSUMED');
-    END IF;
-
     IF v_attempt.expires_at <= v_now THEN
         RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_ATTEMPT_EXPIRED');
-    END IF;
-
-    IF v_attempt.expected_connection_generation <> v_gen THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'GENERATION_MISMATCH');
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM public.music_workspaces w
-         WHERE w.id = p_workspace_id AND w.user_id = p_user_id AND w.status = 'active'
-    ) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'WORKSPACE_NOT_FOUND');
     END IF;
 
     -- Subject revocation barrier: no active pending_remote AND strict sequence ordering.
@@ -907,18 +932,25 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'REPLACEMENT_CONFIRMATION_REQUIRED');
     END IF;
 
+    -- Transition EXACTLY ONE bound consumed attempt before any durable generation or link change.
+    UPDATE private.music_soundcloud_oauth_attempts
+       SET state = 'committed',
+           committed_at = v_now
+     WHERE state_digest = p_state_digest
+       AND user_id = p_user_id
+       AND state = 'consumed'
+       AND invalidated_at IS NULL;
+    GET DIAGNOSTICS v_attempt_updated = ROW_COUNT;
+    IF v_attempt_updated <> 1 THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'OAUTH_ATTEMPT_NOT_CONSUMED');
+    END IF;
+
     -- Commit the new connection generation.
     v_new_gen := v_gen + 1;
     UPDATE private.music_soundcloud_user_generations
        SET connection_generation = v_new_gen,
            updated_at = v_now
      WHERE user_id = p_user_id;
-
-    UPDATE private.music_soundcloud_oauth_attempts
-       SET state = 'committed',
-           committed_at = v_now
-     WHERE state_digest = p_state_digest
-       AND state = 'consumed';
 
     -- Invalidate any other pending/consumed attempts for this user.
     UPDATE private.music_soundcloud_oauth_attempts
@@ -1033,13 +1065,25 @@ BEGIN
             ) RETURNING revocation_id INTO v_old_revocation_id;
         ELSE
             v_old_revocation_state := 'pending_remote';
+            v_old_revocation_lease := v_now + pg_catalog.make_interval(secs => p_revocation_lease_seconds);
             INSERT INTO private.music_soundcloud_subject_revocations (
                 soundcloud_subject, origin_user_id, origin_connection_generation,
                 state, lease_expires_at, created_at
             ) VALUES (
                 v_existing.soundcloud_subject, p_user_id, v_existing.connection_generation,
-                'pending_remote', v_now + pg_catalog.make_interval(secs => p_revocation_lease_seconds), v_now
+                'pending_remote', v_old_revocation_lease, v_now
             ) RETURNING revocation_id INTO v_old_revocation_id;
+            v_replaced_revocation_handoff := jsonb_build_object(
+                'revocation_id', v_old_revocation_id,
+                'lease_expires_at', v_old_revocation_lease,
+                'user_id', p_user_id,
+                'workspace_id', v_existing.workspace_id,
+                'soundcloud_subject', v_existing.soundcloud_subject,
+                'connection_generation', v_existing.connection_generation,
+                'token_revision', v_existing.token_revision,
+                'key_version', v_existing.key_version,
+                'access_token_enc_hex', pg_catalog.encode(v_existing.access_token_enc, 'hex')
+            );
         END IF;
     END IF;
 
@@ -1053,7 +1097,8 @@ BEGIN
         'connection_generation', v_new_gen,
         'token_revision', 1,
         'replaced_revocation_id', v_old_revocation_id,
-        'replaced_revocation_state', v_old_revocation_state
+        'replaced_revocation_state', v_old_revocation_state,
+        'replaced_revocation_handoff', v_replaced_revocation_handoff
     );
 END;
 $$;
@@ -1233,7 +1278,9 @@ DECLARE
     v_now TIMESTAMPTZ;
     v_revocation_id UUID := NULL;
     v_revocation_state TEXT := NULL;
+    v_revocation_lease TIMESTAMPTZ := NULL;
     v_should_revoke_remote BOOLEAN := false;
+    v_revocation_handoff JSONB := NULL;
 BEGIN
     IF p_user_id IS NULL
        OR p_lease_seconds IS NULL OR p_lease_seconds < 10 OR p_lease_seconds > 300 THEN
@@ -1358,13 +1405,25 @@ BEGIN
         ELSE
             v_revocation_state := 'pending_remote';
             v_should_revoke_remote := true;
+            v_revocation_lease := v_now + pg_catalog.make_interval(secs => p_lease_seconds);
             INSERT INTO private.music_soundcloud_subject_revocations (
                 soundcloud_subject, origin_user_id, origin_connection_generation,
                 state, lease_expires_at, created_at
             ) VALUES (
                 v_subject, p_user_id, v_new_gen,
-                'pending_remote', v_now + pg_catalog.make_interval(secs => p_lease_seconds), v_now
+                'pending_remote', v_revocation_lease, v_now
             ) RETURNING revocation_id INTO v_revocation_id;
+            v_revocation_handoff := jsonb_build_object(
+                'revocation_id', v_revocation_id,
+                'lease_expires_at', v_revocation_lease,
+                'user_id', p_user_id,
+                'workspace_id', v_conn.workspace_id,
+                'soundcloud_subject', v_conn.soundcloud_subject,
+                'connection_generation', v_conn.connection_generation,
+                'token_revision', v_conn.token_revision,
+                'key_version', v_conn.key_version,
+                'access_token_enc_hex', pg_catalog.encode(v_conn.access_token_enc, 'hex')
+            );
         END IF;
     END IF;
 
@@ -1375,7 +1434,8 @@ BEGIN
         'should_revoke_remote', v_should_revoke_remote,
         'revocation_id', v_revocation_id,
         'revocation_state', v_revocation_state,
-        'soundcloud_subject', v_subject
+        'soundcloud_subject', v_subject,
+        'revocation_handoff', v_revocation_handoff
     );
 END;
 $$;
@@ -1518,6 +1578,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+    v_runtime private.music_soundcloud_runtime_state%ROWTYPE;
     v_user public.users%ROWTYPE;
     v_conn private.music_soundcloud_connections%ROWTYPE;
     v_attempt_id UUID;
@@ -1526,6 +1587,15 @@ DECLARE
 BEGIN
     IF p_user_id IS NULL OR p_lease_seconds IS NULL OR p_lease_seconds < 10 OR p_lease_seconds > 300 THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
+    END IF;
+
+    -- Canonical lock order: 1) runtime_state -> 2) users -> 3) user_generations -> 4) connection -> 5) subscription.
+    SELECT * INTO v_runtime
+      FROM private.music_soundcloud_runtime_state
+     WHERE id = true
+     FOR KEY SHARE;
+    IF NOT FOUND OR NOT v_runtime.sends_enabled THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
     END IF;
 
     SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
@@ -1539,7 +1609,18 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'NOT_CONNECTED');
     END IF;
 
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
+
     v_now := pg_catalog.clock_timestamp();
+
+    IF NOT private.music_soundcloud_paid_subscription_active(p_user_id) THEN
+        IF v_user.frozen_at IS NOT NULL OR (v_user.hold_until IS NOT NULL AND v_user.hold_until > v_now) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
+        END IF;
+        RETURN jsonb_build_object('ok', false, 'code', 'PAID_PLAN_REQUIRED');
+    END IF;
 
     -- Never release an expired claimed single-use refresh token for retry: mark reconnect_required instead.
     IF EXISTS (
@@ -1677,6 +1758,29 @@ BEGIN
     END IF;
 
     v_now := pg_catalog.clock_timestamp();
+
+    -- Reject expired claims after locks even before recovery runs; never reissue a spent refresh token.
+    IF v_attempt.lease_expires_at <= v_now THEN
+        UPDATE private.music_soundcloud_refresh_attempts
+           SET state = 'failed_reconnect_required',
+               resolved_at = v_now
+         WHERE attempt_id = p_attempt_id
+           AND state = 'claimed';
+
+        UPDATE private.music_soundcloud_connections
+           SET status = 'reconnect_required',
+               access_token_enc = NULL,
+               refresh_token_enc = NULL,
+               token_expires_at = NULL,
+               updated_at = v_now
+         WHERE user_id = p_user_id
+           AND soundcloud_subject = v_subject
+           AND connection_generation = p_connection_generation
+           AND token_revision = p_expected_token_revision
+           AND status = 'connected';
+
+        RETURN jsonb_build_object('ok', false, 'code', 'RECONNECT_REQUIRED_EXPIRED_REFRESH');
+    END IF;
 
     UPDATE private.music_soundcloud_connections
        SET access_token_enc = p_access_token_enc,
@@ -1871,6 +1975,110 @@ REVOKE ALL ON FUNCTION public.recover_expired_soundcloud_refresh_attempts(INTEGE
 GRANT EXECUTE ON FUNCTION public.recover_expired_soundcloud_refresh_attempts(INTEGER) TO service_role;
 COMMENT ON FUNCTION public.recover_expired_soundcloud_refresh_attempts(INTEGER) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
 
+-- Purpose-specific access-token handoff for cold server workers (never exposes refresh_token_enc).
+-- Bound to live owner, subject, connection_generation, token_revision, and (for upload) active submitting marker.
+CREATE OR REPLACE FUNCTION public.get_soundcloud_access_token_handoff(
+    p_user_id UUID,
+    p_purpose TEXT,
+    p_publish_id UUID DEFAULT NULL,
+    p_submission_attempt_id UUID DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_runtime private.music_soundcloud_runtime_state%ROWTYPE;
+    v_user public.users%ROWTYPE;
+    v_conn private.music_soundcloud_connections%ROWTYPE;
+    v_pub public.music_soundcloud_publishes%ROWTYPE;
+    v_now TIMESTAMPTZ;
+BEGIN
+    IF p_user_id IS NULL OR p_purpose NOT IN ('eligibility_check', 'publish_upload') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
+    END IF;
+
+    IF p_purpose = 'publish_upload' AND (p_publish_id IS NULL OR p_submission_attempt_id IS NULL) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
+    END IF;
+
+    -- Canonical lock order: 1) runtime_state -> 2) users -> 3) user_generations -> 4) connection -> 5) publish -> 6) subscription.
+    SELECT * INTO v_runtime
+      FROM private.music_soundcloud_runtime_state
+     WHERE id = true
+     FOR KEY SHARE;
+    IF NOT FOUND
+       OR (p_purpose = 'eligibility_check' AND NOT v_runtime.starts_enabled)
+       OR (p_purpose = 'publish_upload' AND NOT v_runtime.sends_enabled) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    END IF;
+
+    SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
+    IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
+    END IF;
+
+    PERFORM 1 FROM private.music_soundcloud_user_generations WHERE user_id = p_user_id FOR SHARE;
+    SELECT * INTO v_conn FROM private.music_soundcloud_connections WHERE user_id = p_user_id FOR SHARE;
+    IF NOT FOUND OR v_conn.status <> 'connected' OR v_conn.access_token_enc IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'NOT_CONNECTED');
+    END IF;
+
+    IF p_purpose = 'publish_upload' THEN
+        SELECT * INTO v_pub
+          FROM public.music_soundcloud_publishes
+         WHERE id = p_publish_id
+           AND user_id = p_user_id
+         FOR SHARE;
+        IF NOT FOUND THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'PUBLISH_NOT_FOUND');
+        END IF;
+    END IF;
+
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
+
+    v_now := pg_catalog.clock_timestamp();
+
+    IF NOT private.music_soundcloud_paid_subscription_active(p_user_id) THEN
+        IF v_user.frozen_at IS NOT NULL OR (v_user.hold_until IS NOT NULL AND v_user.hold_until > v_now) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
+        END IF;
+        RETURN jsonb_build_object('ok', false, 'code', 'PAID_PLAN_REQUIRED');
+    END IF;
+
+    IF p_purpose = 'publish_upload' THEN
+        IF v_pub.state <> 'submitting'
+           OR v_pub.erased_at IS NOT NULL
+           OR v_pub.submission_attempt_id IS DISTINCT FROM p_submission_attempt_id
+           OR v_pub.destination_soundcloud_subject <> v_conn.soundcloud_subject
+           OR v_pub.connection_generation <> v_conn.connection_generation
+           OR v_pub.submitting_lease_expires_at IS NULL
+           OR v_pub.submitting_lease_expires_at <= v_now THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'SUBMISSION_AUTHORITY_INVALID');
+        END IF;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'ok', true,
+        'purpose', p_purpose,
+        'user_id', p_user_id,
+        'workspace_id', v_conn.workspace_id,
+        'soundcloud_subject', v_conn.soundcloud_subject,
+        'connection_generation', v_conn.connection_generation,
+        'token_revision', v_conn.token_revision,
+        'key_version', v_conn.key_version,
+        'token_expires_at', v_conn.token_expires_at,
+        'access_token_enc_hex', pg_catalog.encode(v_conn.access_token_enc, 'hex')
+    );
+END;
+$$;
+REVOKE ALL ON FUNCTION public.get_soundcloud_access_token_handoff(UUID, TEXT, UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_soundcloud_access_token_handoff(UUID, TEXT, UUID, UUID) TO service_role;
+COMMENT ON FUNCTION public.get_soundcloud_access_token_handoff(UUID, TEXT, UUID, UUID) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
+
 -- =============================================================================
 -- 7. Publish acceptance, atomic submission marker, finish, recovery,
 --    reconciliation, and sanitized read projections
@@ -1882,7 +2090,7 @@ CREATE OR REPLACE FUNCTION public.accept_soundcloud_publish(
     p_song_id UUID,
     p_version_id UUID,
     p_audio_sha256 TEXT,
-    p_artwork_r2_key TEXT,
+    p_artwork_asset_id UUID,
     p_artwork_version_id UUID,
     p_artwork_sha256 TEXT,
     p_raw_destination_subject TEXT,
@@ -1909,6 +2117,8 @@ DECLARE
     v_song public.music_songs%ROWTYPE;
     v_ver public.music_song_versions%ROWTYPE;
     v_asset public.assets%ROWTYPE;
+    v_artwork_asset public.assets%ROWTYPE;
+    v_artwork_r2_key TEXT := NULL;
     v_publish_id UUID;
     v_now TIMESTAMPTZ;
 BEGIN
@@ -1924,11 +2134,13 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
+    -- Explicit IS NOT NULL on every field in the complete branch so SQL UNKNOWN can never pass.
     IF NOT (
-        (p_artwork_r2_key IS NULL AND p_artwork_version_id IS NULL AND p_artwork_sha256 IS NULL)
+        (p_artwork_asset_id IS NULL AND p_artwork_version_id IS NULL AND p_artwork_sha256 IS NULL)
         OR (
-            p_artwork_r2_key IS NOT NULL AND char_length(btrim(p_artwork_r2_key)) BETWEEN 1 AND 512
+            p_artwork_asset_id IS NOT NULL
             AND p_artwork_version_id IS NOT NULL
+            AND p_artwork_sha256 IS NOT NULL
             AND p_artwork_sha256 ~ '^[0-9a-f]{64}$'
         )
     ) THEN
@@ -1937,15 +2149,9 @@ BEGIN
 
     v_subject := private.normalize_soundcloud_subject(p_raw_destination_subject);
 
-    -- Lock order: 1) users -> 2) user_generations -> 3) connection -> 4) runtime_state.
-    SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
-    IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
-    END IF;
-
-    PERFORM 1 FROM private.music_soundcloud_user_generations WHERE user_id = p_user_id FOR UPDATE;
-    SELECT * INTO v_conn FROM private.music_soundcloud_connections WHERE user_id = p_user_id FOR UPDATE;
-
+    -- Canonical lock order:
+    -- 1) runtime_state -> 2) users -> 3) user_generations -> 4) connection -> 5) publishes
+    -- -> 6) workspace/song/version/assets -> 7) credit_subscriptions.
     SELECT * INTO v_runtime
       FROM private.music_soundcloud_runtime_state
      WHERE id = true
@@ -1954,18 +2160,13 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
     END IF;
 
-    v_now := pg_catalog.clock_timestamp();
-
-    IF NOT private.music_soundcloud_paid_subscription_active(p_user_id) THEN
-        IF v_user.frozen_at IS NOT NULL OR (v_user.hold_until IS NOT NULL AND v_user.hold_until > v_now) THEN
-            RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
-        END IF;
-        RETURN jsonb_build_object('ok', false, 'code', 'PAID_PLAN_REQUIRED');
+    SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
+    IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
     END IF;
 
-    IF v_conn.user_id IS NULL OR v_conn.status <> 'connected' OR v_conn.soundcloud_subject <> v_subject THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'SOUNDCLOUD_NOT_CONNECTED');
-    END IF;
+    PERFORM 1 FROM private.music_soundcloud_user_generations WHERE user_id = p_user_id FOR UPDATE;
+    SELECT * INTO v_conn FROM private.music_soundcloud_connections WHERE user_id = p_user_id FOR UPDATE;
 
     -- Idempotency replay check: same key + same canonical digest returns existing status only;
     -- changed digest conflicts (409).
@@ -1984,14 +2185,24 @@ BEGIN
             'replayed', true,
             'publish_id', v_existing.id,
             'state', v_existing.state,
-            'rights_attested_at', v_existing.rights_attested_at,
             'soundcloud_track_id', v_existing.soundcloud_track_id,
             'soundcloud_permalink_url', v_existing.soundcloud_permalink_url,
             'error_code', v_existing.error_code
         );
     END IF;
 
-    -- Verify owned active song, workspace, exact version, and non-held audio asset chain.
+    IF v_conn.user_id IS NULL OR v_conn.status <> 'connected' OR v_conn.soundcloud_subject <> v_subject THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'SOUNDCLOUD_NOT_CONNECTED');
+    END IF;
+
+    -- Lock owned workspace, song, version, audio asset, and optional artwork asset.
+    PERFORM 1 FROM public.music_workspaces w
+     WHERE w.id = p_workspace_id AND w.user_id = p_user_id AND w.status = 'active'
+     FOR SHARE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'WORKSPACE_NOT_FOUND');
+    END IF;
+
     SELECT * INTO v_song
       FROM public.music_songs s
      WHERE s.id = p_song_id
@@ -2013,6 +2224,11 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'SONG_VERSION_UNAVAILABLE');
     END IF;
 
+    -- Lock assets in deterministic UUID order when both audio and artwork are present.
+    IF p_artwork_asset_id IS NOT NULL AND p_artwork_asset_id < v_ver.audio_asset_id THEN
+        PERFORM 1 FROM public.assets a WHERE a.id = p_artwork_asset_id FOR SHARE;
+    END IF;
+
     SELECT * INTO v_asset
       FROM public.assets a
      WHERE a.id = v_ver.audio_asset_id
@@ -2020,6 +2236,28 @@ BEGIN
      FOR SHARE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ASSET_HELD_OR_MISSING');
+    END IF;
+
+    IF p_artwork_asset_id IS NOT NULL THEN
+        SELECT a.* INTO v_artwork_asset
+          FROM public.assets a
+          JOIN public.jobs j ON j.id = a.job_id
+         WHERE a.id = p_artwork_asset_id
+           AND j.user_id = p_user_id
+           AND j.deleted_at IS NULL
+           AND a.mime_type LIKE 'image/%'
+           AND a.held_at IS NULL
+           AND (a.sha256 IS NULL OR a.sha256 = p_artwork_sha256)
+           AND EXISTS (
+               SELECT 1 FROM public.content_scans cs
+                WHERE cs.asset_id = a.id
+                  AND cs.status = 'clean'
+           )
+         FOR SHARE OF a, j;
+        IF NOT FOUND OR v_artwork_asset.r2_key IS NULL OR char_length(btrim(v_artwork_asset.r2_key)) NOT BETWEEN 1 AND 512 THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'ARTWORK_UNAUTHORIZED_OR_HELD');
+        END IF;
+        v_artwork_r2_key := v_artwork_asset.r2_key;
     END IF;
 
     -- Check for open rights/moderation reports on any publication of this song.
@@ -2032,6 +2270,20 @@ BEGIN
            AND r.status = 'open'
     ) THEN
         RETURN jsonb_build_object('ok', false, 'code', 'RIGHTS_OR_MODERATION_HOLD');
+    END IF;
+
+    -- Serialize subscription changes and sample FRESH clock/eligibility AFTER all blocking media locks.
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
+
+    v_now := pg_catalog.clock_timestamp();
+
+    IF NOT private.music_soundcloud_paid_subscription_active(p_user_id) THEN
+        IF v_user.frozen_at IS NOT NULL OR (v_user.hold_until IS NOT NULL AND v_user.hold_until > v_now) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
+        END IF;
+        RETURN jsonb_build_object('ok', false, 'code', 'PAID_PLAN_REQUIRED');
     END IF;
 
     -- Unresolved confirmation / in-flight guard across generations.
@@ -2054,6 +2306,7 @@ BEGIN
         audio_asset_id,
         audio_r2_key,
         audio_sha256,
+        artwork_asset_id,
         artwork_r2_key,
         artwork_version_id,
         artwork_sha256,
@@ -2078,7 +2331,8 @@ BEGIN
         v_asset.id,
         v_asset.r2_key,
         p_audio_sha256,
-        p_artwork_r2_key,
+        p_artwork_asset_id,
+        v_artwork_r2_key,
         p_artwork_version_id,
         p_artwork_sha256,
         v_subject,
@@ -2102,22 +2356,26 @@ BEGIN
         'publish_id', v_publish_id,
         'state', 'queued',
         'connection_generation', v_conn.connection_generation,
-        'audio_r2_key', v_asset.r2_key
+        'audio_r2_key', v_asset.r2_key,
+        'artwork_asset_id', p_artwork_asset_id,
+        'artwork_r2_key', v_artwork_r2_key
     );
 EXCEPTION WHEN unique_violation THEN
     RETURN jsonb_build_object('ok', false, 'code', 'SOUNDCLOUD_PUBLISH_CONFLICT');
 END;
 $$;
-REVOKE ALL ON FUNCTION public.accept_soundcloud_publish(UUID, UUID, UUID, UUID, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, BYTEA, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TEXT) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.accept_soundcloud_publish(UUID, UUID, UUID, UUID, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, BYTEA, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TEXT) TO service_role;
-COMMENT ON FUNCTION public.accept_soundcloud_publish(UUID, UUID, UUID, UUID, TEXT, TEXT, UUID, TEXT, TEXT, TEXT, BYTEA, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TEXT) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
+REVOKE ALL ON FUNCTION public.accept_soundcloud_publish(UUID, UUID, UUID, UUID, TEXT, UUID, UUID, TEXT, TEXT, TEXT, BYTEA, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.accept_soundcloud_publish(UUID, UUID, UUID, UUID, TEXT, UUID, UUID, TEXT, TEXT, TEXT, BYTEA, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TEXT) TO service_role;
+COMMENT ON FUNCTION public.accept_soundcloud_publish(UUID, UUID, UUID, UUID, TEXT, UUID, UUID, TEXT, TEXT, TEXT, BYTEA, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TEXT) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
 
 -- Atomic queued -> submitting transition serialized with runtime kill switch.
 -- Only the single winner receives send authority (submission_attempt_id).
+-- Acquires runtime_state FOR KEY SHARE first (same order as rollback-0712.sql) and refreshes
+-- paid eligibility and clock AFTER all blocking media/workspace/subscription locks.
 CREATE OR REPLACE FUNCTION public.begin_soundcloud_publish_submission(
     p_user_id UUID,
     p_publish_id UUID,
-    p_expected_artwork_r2_key TEXT DEFAULT NULL,
+    p_expected_artwork_asset_id UUID DEFAULT NULL,
     p_expected_artwork_version_id UUID DEFAULT NULL,
     p_expected_artwork_sha256 TEXT DEFAULT NULL,
     p_lease_seconds INTEGER DEFAULT 300
@@ -2135,6 +2393,7 @@ DECLARE
     v_song public.music_songs%ROWTYPE;
     v_ver public.music_song_versions%ROWTYPE;
     v_asset public.assets%ROWTYPE;
+    v_artwork_asset public.assets%ROWTYPE;
     v_attempt_id UUID;
     v_now TIMESTAMPTZ;
     v_lease TIMESTAMPTZ;
@@ -2145,7 +2404,17 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ARGUMENT');
     END IF;
 
-    -- Lock order: 1) users -> 2) user_generations -> 3) connection -> 4) publish -> 5) runtime_state.
+    -- Canonical lock order:
+    -- 1) runtime_state -> 2) users -> 3) user_generations -> 4) connection -> 5) publish
+    -- -> 6) workspace/song/version/assets -> 7) credit_subscriptions.
+    SELECT * INTO v_runtime
+      FROM private.music_soundcloud_runtime_state
+     WHERE id = true
+     FOR KEY SHARE;
+    IF NOT FOUND OR NOT v_runtime.sends_enabled THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+    END IF;
+
     SELECT * INTO v_user FROM public.users WHERE id = p_user_id FOR NO KEY UPDATE;
     IF NOT FOUND OR v_user.deleted_at IS NOT NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_UNAVAILABLE');
@@ -2163,19 +2432,142 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'PUBLISH_NOT_QUEUED', 'state', v_pub.state);
     END IF;
 
-    -- Serialize atomically with DB kill switch (set_music_soundcloud_runtime_enabled / rollback-0712).
-    SELECT * INTO v_runtime
-      FROM private.music_soundcloud_runtime_state
-     WHERE id = true
-     FOR KEY SHARE;
-    IF NOT FOUND OR NOT v_runtime.sends_enabled THEN
+    IF v_conn.user_id IS NULL OR v_conn.status <> 'connected'
+       OR v_conn.soundcloud_subject <> v_pub.destination_soundcloud_subject
+       OR v_conn.connection_generation <> v_pub.connection_generation THEN
         UPDATE public.music_soundcloud_publishes
            SET state = 'cancelled',
-               error_code = 'music_soundcloud_unavailable',
+               error_code = 'connection_changed',
                updated_at = pg_catalog.clock_timestamp()
          WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'MUSIC_SOUNDCLOUD_UNAVAILABLE');
+        RETURN jsonb_build_object('ok', false, 'code', 'CONNECTION_CHANGED');
     END IF;
+
+    -- Recheck active workspace, owned active song, version, audio asset, artwork asset, and holds.
+    PERFORM 1
+      FROM public.music_workspaces w
+     WHERE w.id = v_pub.workspace_id
+       AND w.user_id = p_user_id
+       AND w.status = 'active'
+     FOR SHARE;
+    IF NOT FOUND THEN
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'cancelled', error_code = 'workspace_unavailable', updated_at = pg_catalog.clock_timestamp()
+         WHERE id = p_publish_id AND state = 'queued';
+        RETURN jsonb_build_object('ok', false, 'code', 'WORKSPACE_UNAVAILABLE');
+    END IF;
+
+    SELECT * INTO v_song
+      FROM public.music_songs s
+     WHERE s.id = v_pub.song_id
+       AND s.user_id = p_user_id
+       AND s.workspace_id = v_pub.workspace_id
+       AND s.status = 'active'
+     FOR SHARE;
+    IF NOT FOUND THEN
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'cancelled', error_code = 'song_unavailable', updated_at = pg_catalog.clock_timestamp()
+         WHERE id = p_publish_id AND state = 'queued';
+        RETURN jsonb_build_object('ok', false, 'code', 'SONG_UNAVAILABLE');
+    END IF;
+
+    SELECT * INTO v_ver
+      FROM public.music_song_versions v
+     WHERE v.id = v_pub.version_id
+       AND v.user_id = p_user_id
+       AND v.song_id = v_pub.song_id
+     FOR SHARE;
+    IF NOT FOUND OR v_ver.audio_asset_id IS NULL OR v_ver.audio_asset_id <> v_pub.audio_asset_id THEN
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'cancelled', error_code = 'media_changed', updated_at = pg_catalog.clock_timestamp()
+         WHERE id = p_publish_id AND state = 'queued';
+        RETURN jsonb_build_object('ok', false, 'code', 'MEDIA_CHANGED');
+    END IF;
+
+    -- Lock assets in deterministic UUID order when both audio and artwork are present.
+    IF v_pub.artwork_asset_id IS NOT NULL AND v_pub.artwork_asset_id < v_pub.audio_asset_id THEN
+        PERFORM 1 FROM public.assets a WHERE a.id = v_pub.artwork_asset_id FOR SHARE;
+    END IF;
+
+    SELECT * INTO v_asset
+      FROM public.assets a
+     WHERE a.id = v_pub.audio_asset_id
+       AND a.r2_key = v_pub.audio_r2_key
+       AND a.held_at IS NULL
+     FOR SHARE;
+    IF NOT FOUND THEN
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'cancelled', error_code = 'asset_held_or_changed', updated_at = pg_catalog.clock_timestamp()
+         WHERE id = p_publish_id AND state = 'queued';
+        RETURN jsonb_build_object('ok', false, 'code', 'ASSET_HELD_OR_CHANGED');
+    END IF;
+
+    -- Artwork authorization & identity recheck (server-verified ownership, image MIME, clean scan, unheld, non-null hash).
+    IF v_pub.artwork_asset_id IS NOT NULL THEN
+        IF p_expected_artwork_asset_id IS NULL
+           OR p_expected_artwork_version_id IS NULL
+           OR p_expected_artwork_sha256 IS NULL
+           OR v_pub.artwork_asset_id IS DISTINCT FROM p_expected_artwork_asset_id
+           OR v_pub.artwork_version_id IS DISTINCT FROM p_expected_artwork_version_id
+           OR v_pub.artwork_sha256 IS DISTINCT FROM p_expected_artwork_sha256 THEN
+            UPDATE public.music_soundcloud_publishes
+               SET state = 'cancelled', error_code = 'artwork_changed', updated_at = pg_catalog.clock_timestamp()
+             WHERE id = p_publish_id AND state = 'queued';
+            RETURN jsonb_build_object('ok', false, 'code', 'ARTWORK_CHANGED');
+        END IF;
+
+        SELECT a.* INTO v_artwork_asset
+          FROM public.assets a
+          JOIN public.jobs j ON j.id = a.job_id
+         WHERE a.id = v_pub.artwork_asset_id
+           AND j.user_id = p_user_id
+           AND j.deleted_at IS NULL
+           AND a.r2_key = v_pub.artwork_r2_key
+           AND a.mime_type LIKE 'image/%'
+           AND a.held_at IS NULL
+           AND (a.sha256 IS NULL OR a.sha256 = v_pub.artwork_sha256)
+           AND EXISTS (
+               SELECT 1 FROM public.content_scans cs
+                WHERE cs.asset_id = a.id
+                  AND cs.status = 'clean'
+           )
+         FOR SHARE OF a, j;
+        IF NOT FOUND THEN
+            UPDATE public.music_soundcloud_publishes
+               SET state = 'cancelled', error_code = 'artwork_held_or_changed', updated_at = pg_catalog.clock_timestamp()
+             WHERE id = p_publish_id AND state = 'queued';
+            RETURN jsonb_build_object('ok', false, 'code', 'ARTWORK_HELD_OR_CHANGED');
+        END IF;
+    ELSE
+        IF p_expected_artwork_asset_id IS NOT NULL
+           OR p_expected_artwork_version_id IS NOT NULL
+           OR p_expected_artwork_sha256 IS NOT NULL THEN
+            UPDATE public.music_soundcloud_publishes
+               SET state = 'cancelled', error_code = 'artwork_changed', updated_at = pg_catalog.clock_timestamp()
+             WHERE id = p_publish_id AND state = 'queued';
+            RETURN jsonb_build_object('ok', false, 'code', 'ARTWORK_CHANGED');
+        END IF;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM public.music_publications mp
+          JOIN public.music_song_reports r ON r.publication_id = mp.id
+         WHERE mp.song_id = v_pub.song_id
+           AND mp.user_id = p_user_id
+           AND r.status = 'open'
+    ) THEN
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'cancelled', error_code = 'rights_or_moderation_hold', updated_at = pg_catalog.clock_timestamp()
+         WHERE id = p_publish_id AND state = 'queued';
+        RETURN jsonb_build_object('ok', false, 'code', 'RIGHTS_OR_MODERATION_HOLD');
+    END IF;
+
+    -- Serialize subscription changes and refresh eligibility + clock AFTER all blocking waits,
+    -- immediately before minting the submission marker and lease.
+    PERFORM 1 FROM public.credit_subscriptions s
+     WHERE s.user_id = p_user_id
+     FOR SHARE;
 
     v_now := pg_catalog.clock_timestamp();
 
@@ -2197,82 +2589,6 @@ BEGIN
                 ELSE 'PAID_PLAN_REQUIRED'
             END
         );
-    END IF;
-
-    IF v_conn.user_id IS NULL OR v_conn.status <> 'connected'
-       OR v_conn.soundcloud_subject <> v_pub.destination_soundcloud_subject
-       OR v_conn.connection_generation <> v_pub.connection_generation THEN
-        UPDATE public.music_soundcloud_publishes
-           SET state = 'cancelled',
-               error_code = 'connection_changed',
-               updated_at = v_now
-         WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'CONNECTION_CHANGED');
-    END IF;
-
-    -- Recheck owned active song, version, audio asset, artwork identity, and holds.
-    SELECT * INTO v_song
-      FROM public.music_songs s
-     WHERE s.id = v_pub.song_id
-       AND s.user_id = p_user_id
-       AND s.workspace_id = v_pub.workspace_id
-       AND s.status = 'active'
-     FOR SHARE;
-    IF NOT FOUND THEN
-        UPDATE public.music_soundcloud_publishes
-           SET state = 'cancelled', error_code = 'song_unavailable', updated_at = v_now
-         WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'SONG_UNAVAILABLE');
-    END IF;
-
-    SELECT * INTO v_ver
-      FROM public.music_song_versions v
-     WHERE v.id = v_pub.version_id
-       AND v.user_id = p_user_id
-       AND v.song_id = v_pub.song_id
-     FOR SHARE;
-    IF NOT FOUND OR v_ver.audio_asset_id IS NULL OR v_ver.audio_asset_id <> v_pub.audio_asset_id THEN
-        UPDATE public.music_soundcloud_publishes
-           SET state = 'cancelled', error_code = 'media_changed', updated_at = v_now
-         WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'MEDIA_CHANGED');
-    END IF;
-
-    SELECT * INTO v_asset
-      FROM public.assets a
-     WHERE a.id = v_pub.audio_asset_id
-       AND a.r2_key = v_pub.audio_r2_key
-       AND a.held_at IS NULL
-     FOR SHARE;
-    IF NOT FOUND THEN
-        UPDATE public.music_soundcloud_publishes
-           SET state = 'cancelled', error_code = 'asset_held_or_changed', updated_at = v_now
-         WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'ASSET_HELD_OR_CHANGED');
-    END IF;
-
-    -- Artwork identity recheck: any mismatch aborts pre-marker with zero upload.
-    IF v_pub.artwork_r2_key IS DISTINCT FROM p_expected_artwork_r2_key
-       OR v_pub.artwork_version_id IS DISTINCT FROM p_expected_artwork_version_id
-       OR v_pub.artwork_sha256 IS DISTINCT FROM p_expected_artwork_sha256 THEN
-        UPDATE public.music_soundcloud_publishes
-           SET state = 'cancelled', error_code = 'artwork_changed', updated_at = v_now
-         WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'ARTWORK_CHANGED');
-    END IF;
-
-    IF EXISTS (
-        SELECT 1
-          FROM public.music_publications mp
-          JOIN public.music_song_reports r ON r.publication_id = mp.id
-         WHERE mp.song_id = v_pub.song_id
-           AND mp.user_id = p_user_id
-           AND r.status = 'open'
-    ) THEN
-        UPDATE public.music_soundcloud_publishes
-           SET state = 'cancelled', error_code = 'rights_or_moderation_hold', updated_at = v_now
-         WHERE id = p_publish_id AND state = 'queued';
-        RETURN jsonb_build_object('ok', false, 'code', 'RIGHTS_OR_MODERATION_HOLD');
     END IF;
 
     v_attempt_id := pg_catalog.gen_random_uuid();
@@ -2301,6 +2617,7 @@ BEGIN
         'submitting_lease_expires_at', v_lease,
         'audio_r2_key', v_pub.audio_r2_key,
         'audio_sha256', v_pub.audio_sha256,
+        'artwork_asset_id', v_pub.artwork_asset_id,
         'artwork_r2_key', v_pub.artwork_r2_key,
         'artwork_sha256', v_pub.artwork_sha256,
         'destination_soundcloud_subject', v_pub.destination_soundcloud_subject,
@@ -2309,9 +2626,9 @@ BEGIN
     );
 END;
 $$;
-REVOKE ALL ON FUNCTION public.begin_soundcloud_publish_submission(UUID, UUID, TEXT, UUID, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.begin_soundcloud_publish_submission(UUID, UUID, TEXT, UUID, TEXT, INTEGER) TO service_role;
-COMMENT ON FUNCTION public.begin_soundcloud_publish_submission(UUID, UUID, TEXT, UUID, TEXT, INTEGER) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
+REVOKE ALL ON FUNCTION public.begin_soundcloud_publish_submission(UUID, UUID, UUID, UUID, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.begin_soundcloud_publish_submission(UUID, UUID, UUID, UUID, TEXT, INTEGER) TO service_role;
+COMMENT ON FUNCTION public.begin_soundcloud_publish_submission(UUID, UUID, UUID, UUID, TEXT, INTEGER) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
 
 CREATE OR REPLACE FUNCTION public.finish_soundcloud_publish_submission(
     p_publish_id UUID,
@@ -2344,17 +2661,60 @@ BEGIN
      WHERE id = p_publish_id
      FOR UPDATE;
 
-    IF NOT FOUND OR v_pub.state <> 'submitting' OR v_pub.submission_attempt_id <> p_submission_attempt_id THEN
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PUBLISH_NOT_FOUND');
+    END IF;
+
+    IF v_pub.state <> 'submitting' OR v_pub.submission_attempt_id IS DISTINCT FROM p_submission_attempt_id THEN
         RETURN jsonb_build_object('ok', false, 'code', 'STALE_SUBMISSION_ATTEMPT', 'state', v_pub.state);
     END IF;
 
     v_now := pg_catalog.clock_timestamp();
 
+    -- Late failure after lease expiry must never release the unresolved duplicate guard.
+    IF v_pub.submitting_lease_expires_at <= v_now AND p_outcome <> 'published' THEN
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'unknown_outcome',
+               soundcloud_track_id = NULL,
+               soundcloud_permalink_url = NULL,
+               error_code = CASE WHEN erased_at IS NOT NULL THEN 'erased_unresolved' ELSE 'submission_lease_expired' END,
+               updated_at = v_now
+         WHERE id = p_publish_id
+           AND state = 'submitting'
+           AND submission_attempt_id = p_submission_attempt_id;
+
+        RETURN jsonb_build_object('ok', false, 'code', 'SUBMISSION_LEASE_EXPIRED', 'state', 'unknown_outcome');
+    END IF;
+
+    -- Post-erasure handling: never restore personal fields (permalink URL, free-form error, track link);
+    -- purge resolved erased rows immediately while keeping unresolved fences opaque.
+    IF v_pub.erased_at IS NOT NULL THEN
+        IF p_outcome IN ('published', 'failed') THEN
+            DELETE FROM public.music_soundcloud_publishes
+             WHERE id = p_publish_id
+               AND state = 'submitting'
+               AND submission_attempt_id = p_submission_attempt_id
+               AND erased_at IS NOT NULL;
+            RETURN jsonb_build_object('ok', true, 'state', p_outcome, 'purged_erased_row', true);
+        END IF;
+
+        UPDATE public.music_soundcloud_publishes
+           SET state = 'unknown_outcome',
+               soundcloud_track_id = NULL,
+               soundcloud_permalink_url = NULL,
+               error_code = 'erased_unresolved',
+               updated_at = v_now
+         WHERE id = p_publish_id
+           AND state = 'submitting'
+           AND submission_attempt_id = p_submission_attempt_id;
+        RETURN jsonb_build_object('ok', true, 'state', 'unknown_outcome', 'purged_erased_row', false);
+    END IF;
+
     UPDATE public.music_soundcloud_publishes
        SET state = p_outcome,
            soundcloud_track_id = CASE WHEN p_outcome = 'published' THEN btrim(p_soundcloud_track_id) ELSE soundcloud_track_id END,
-           soundcloud_permalink_url = CASE WHEN p_outcome = 'published' THEN p_soundcloud_permalink_url ELSE soundcloud_permalink_url END,
-           error_code = CASE WHEN p_outcome = 'published' THEN NULL ELSE COALESCE(p_error_code, p_outcome) END,
+           soundcloud_permalink_url = CASE WHEN p_outcome = 'published' AND erased_at IS NULL THEN p_soundcloud_permalink_url ELSE NULL END,
+           error_code = CASE WHEN p_outcome = 'published' THEN NULL ELSE p_error_code END,
            updated_at = v_now
      WHERE id = p_publish_id
        AND state = 'submitting'
@@ -2389,7 +2749,8 @@ BEGIN
     )
     UPDATE public.music_soundcloud_publishes p
        SET state = 'unknown_outcome',
-           error_code = COALESCE(p.error_code, 'submission_lease_expired'),
+           soundcloud_permalink_url = CASE WHEN p.erased_at IS NOT NULL THEN NULL ELSE p.soundcloud_permalink_url END,
+           error_code = CASE WHEN p.erased_at IS NOT NULL THEN 'erased_unresolved' ELSE COALESCE(p.error_code, 'submission_lease_expired') END,
            updated_at = v_now
       FROM expired e
      WHERE p.id = e.id
@@ -2405,6 +2766,7 @@ COMMENT ON FUNCTION public.recover_abandoned_soundcloud_publishes(INTEGER) IS 'v
 
 -- Explicit positive reconciliation of unknown_outcome (always available even when disabled/rolled_back).
 -- A status read alone never clears unknown_outcome.
+-- Resolved erased rows are purged immediately without restoring personal fields.
 CREATE OR REPLACE FUNCTION public.reconcile_soundcloud_publish_outcome(
     p_user_id UUID,
     p_publish_id UUID,
@@ -2445,12 +2807,20 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'NOT_UNKNOWN_OUTCOME', 'state', v_pub.state);
     END IF;
 
+    IF v_pub.erased_at IS NOT NULL THEN
+        DELETE FROM public.music_soundcloud_publishes
+         WHERE id = p_publish_id
+           AND state = 'unknown_outcome'
+           AND erased_at IS NOT NULL;
+        RETURN jsonb_build_object('ok', true, 'state', p_reconciled_state, 'purged_erased_row', true);
+    END IF;
+
     v_now := pg_catalog.clock_timestamp();
 
     UPDATE public.music_soundcloud_publishes
        SET state = p_reconciled_state,
            soundcloud_track_id = CASE WHEN p_reconciled_state = 'published' THEN btrim(p_soundcloud_track_id) ELSE NULL END,
-           soundcloud_permalink_url = CASE WHEN p_reconciled_state = 'published' THEN p_soundcloud_permalink_url ELSE NULL END,
+           soundcloud_permalink_url = CASE WHEN p_reconciled_state = 'published' AND erased_at IS NULL THEN p_soundcloud_permalink_url ELSE NULL END,
            error_code = CASE WHEN p_reconciled_state = 'published' THEN NULL ELSE COALESCE(p_error_code, 'reconciled_not_accepted') END,
            updated_at = v_now
      WHERE id = p_publish_id
@@ -2462,6 +2832,46 @@ $$;
 REVOKE ALL ON FUNCTION public.reconcile_soundcloud_publish_outcome(UUID, UUID, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reconcile_soundcloud_publish_outcome(UUID, UUID, TEXT, TEXT, TEXT, TEXT) TO service_role;
 COMMENT ON FUNCTION public.reconcile_soundcloud_publish_outcome(UUID, UUID, TEXT, TEXT, TEXT, TEXT) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
+
+-- Bounded retention purge for unresolved erased publish fences (default 30 days, clamped 1..90).
+-- Safe without reopening a send because users.deleted_at IS NOT NULL permanently blocks new accepts/sends.
+CREATE OR REPLACE FUNCTION public.purge_expired_erased_soundcloud_publishes(
+    p_retention_days INTEGER DEFAULT 30,
+    p_limit INTEGER DEFAULT 200
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_days INTEGER := LEAST(GREATEST(COALESCE(p_retention_days, 30), 1), 90);
+    v_lim INTEGER := LEAST(GREATEST(COALESCE(p_limit, 200), 1), 500);
+    v_now TIMESTAMPTZ := pg_catalog.clock_timestamp();
+    v_count INTEGER := 0;
+BEGIN
+    WITH expired AS (
+        SELECT p.id
+          FROM public.music_soundcloud_publishes p
+         WHERE p.erased_at IS NOT NULL
+           AND p.erased_at <= v_now - pg_catalog.make_interval(days => v_days)
+           AND (p.state <> 'submitting' OR p.submitting_lease_expires_at <= v_now)
+         ORDER BY p.erased_at ASC
+         LIMIT v_lim
+         FOR UPDATE SKIP LOCKED
+    )
+    DELETE FROM public.music_soundcloud_publishes p
+     USING expired e
+     WHERE p.id = e.id
+       AND p.erased_at IS NOT NULL;
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN v_count;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.purge_expired_erased_soundcloud_publishes(INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_expired_erased_soundcloud_publishes(INTEGER, INTEGER) TO service_role;
+COMMENT ON FUNCTION public.purge_expired_erased_soundcloud_publishes(INTEGER, INTEGER) IS 'veyrnox:migration:0712_music_soundcloud_publishing';
 
 -- Sanitized non-sensitive read projections (never expose ciphertexts or PKCE).
 CREATE OR REPLACE FUNCTION public.get_soundcloud_connection_status(p_user_id UUID)
@@ -2629,13 +3039,20 @@ BEGIN
     UPDATE public.music_soundcloud_publishes
        SET audio_asset_id = NULL,
            audio_r2_key = 'erased',
+           audio_sha256 = pg_catalog.repeat('0', 64),
+           artwork_asset_id = NULL,
            artwork_r2_key = NULL,
            artwork_version_id = NULL,
            artwork_sha256 = NULL,
+           idempotency_key = 'erased-' || id::text,
+           request_digest = pg_catalog.decode(pg_catalog.repeat('00', 32), 'hex'),
            title = 'Deleted track',
            description = NULL,
            tag_list = NULL,
+           disclosure_version = 'erased',
+           soundcloud_track_id = NULL,
            soundcloud_permalink_url = NULL,
+           error_code = CASE WHEN state = 'unknown_outcome' THEN 'erased_unresolved' ELSE NULL END,
            erased_at = v_now,
            updated_at = v_now
      WHERE user_id = NEW.id
