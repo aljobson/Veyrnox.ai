@@ -24,12 +24,14 @@ interface Props {
     role?: 'radio' | 'button';
     disabled?: boolean;
     onPress: () => void;
+    onFocus?: () => void;
+    onBlur?: () => void;
 }
 
 // One answer in a first-run question, a single-choice radio: an accent-tinted icon badge (or a template picture) and the
 // label. It rises in on a short stagger, dips on press, and once chosen shows a filled accent border and a check mark, so
 // the choice is not told by colour alone. Reduce Motion shows it at once, with no dip or pop.
-export function OnboardingChoice({ label, icon, tone, layout, selected = false, imageUri, index, role = 'radio', disabled = false, onPress }: Props) {
+export function OnboardingChoice({ label, icon, tone, layout, selected = false, imageUri, index, role = 'radio', disabled = false, onPress, onFocus, onBlur }: Props) {
     const s = useThemedStyles(sheets);
     const motion = useReducedMotionResolved();
     // Until the system answers, hold the entrance rather than guess; once known, reduced means no movement.
@@ -62,6 +64,8 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
                 accessibilityState={role === 'radio' ? { checked: selected } : { disabled }}
                 disabled={disabled}
                 onPress={onPress}
+                onFocus={onFocus}
+                onBlur={onBlur}
                 onPressIn={() => dip(ds.motion.pressScale)}
                 onPressOut={() => dip(1)}
                 testID={`onboarding-choice-${layout}`}

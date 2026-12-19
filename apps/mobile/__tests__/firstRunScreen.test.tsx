@@ -258,14 +258,14 @@ describe('one question (ADR-0380 phase 4)', () => {
     const envelope = (goal: string, role: string | null = null, destination: string | null = null) =>
         ({ goal, role, destination, version: 0, currentStep: null, completed: true, pending: true });
 
-    test('asks only what to make: image, video, audio, edit a video, edit music in that order, then Skip', async () => {
+    test('asks what to make with all six choices visible by default and no expand/collapse toggle, then Skip', async () => {
         await mount();
         expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
-        // The first button is Vey, which is hidden from assistive technology.
-        expect(labelled(t('create.firstGoal.editVideo'))).toBeFalsy();
-        await press(t('paywallOffer.more'));
-        expect(buttons().slice(-8).map(n => n.props.accessibilityLabel))
-            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.editVideo'), t('create.firstGoal.editMusic'), t('create.firstGoal.publish'), t('paywallOffer.less'), t('create.firstGoal.skip')]);
+        expect(root.container.queryAll(n => n.props.testID === 'goal-preview-stage')).toHaveLength(1);
+        expect(labelled(t('paywallOffer.more'))).toBeFalsy();
+        expect(labelled(t('paywallOffer.less'))).toBeFalsy();
+        expect(buttons().slice(-7).map(n => n.props.accessibilityLabel))
+            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.editVideo'), t('create.firstGoal.editMusic'), t('create.firstGoal.publish'), t('create.firstGoal.skip')]);
         // One app takes them from making to editing to publishing.
         expect(hasText(t('create.firstRun.journey.title'))).toBe(true);
         for (const step of ['make', 'edit', 'share'] as const) expect(hasText(t(`create.firstRun.journey.${step}`))).toBe(true);
@@ -309,7 +309,6 @@ describe('one question (ADR-0380 phase 4)', () => {
 
     test('edit a video opens the Editor tab', async () => {
         await mount();
-        await press(t('paywallOffer.more'));
         await press(t('create.firstGoal.editVideo'));
         await press(t('create.firstGoal.editVideo'));
         expect(mockPush).toHaveBeenCalledTimes(1);
@@ -318,7 +317,6 @@ describe('one question (ADR-0380 phase 4)', () => {
 
     test('edit music opens the Beat editor', async () => {
         await mount();
-        await press(t('paywallOffer.more'));
         await press(t('create.firstGoal.editMusic'));
         await press(t('create.firstGoal.editMusic'));
         expect(mockPush).toHaveBeenCalledTimes(1);

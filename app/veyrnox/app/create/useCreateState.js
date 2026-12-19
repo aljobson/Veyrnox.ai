@@ -34,6 +34,7 @@ import { sourceDurationLimit } from '../../_lib/modelPricing';
 import { outputDurationLabel } from '../../_lib/chatMedia';
 import { sourceList, generationSourceState, generationSlotKind } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
+import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
 import { useSourceFit } from '../../_lib/useSourceFit';
 import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlaceholder.js';
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
@@ -149,8 +150,6 @@ export function useCreateState() {
   // A ?model= the catalog does not have: say so instead of silently opening another model.
   const urlModel = useRef('');
   const [missingModel, setMissingModel] = useState(null);
-  // Files the open model has no slot for, and the model that takes them: moved only when the person taps Switch.
-  const [switchOffer, setSwitchOffer] = useState(null);
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
   const onUnreachable = useCallback(() => setError(LOCAL_ERRORS.poll_unreachable), [setError]);
@@ -262,6 +261,12 @@ export function useCreateState() {
     image: { ...model.media.image, maxFiles: Math.min(model.media.image.maxFiles ?? 1, photoContract.slotCount || 1) },
     ...Object.fromEntries(Object.entries(model.media).filter(([slot]) => slot !== 'image' && sourceList(sources[slot]).length)),
   } : imagePhotoRequired && model?.media?.image ? { ...model.media, image: { ...model.media.image, required: true, maxFiles: 1 } } : model?.media || {};
+  // Numbered template photos have no place for anything else.
+  const takes = boundCount ? { image: { ...media.image, maxFiles: boundCount } } : media;
+  // Files the open model cannot use stay on the form and hold Create back; only a tap on Switch moves the page to the offered model.
+  const leftOut = catalogStatus === 'live' && model ? leftOutFiles(takes, sources, { positional: boundCount > 0 }) : [];
+  const filesLeftOut = leftOut.length > 0;
+  const switchOffer = switchOfferFor(models, model, sources, leftOut);
   const [proofExposure, setProofExposure] = useState(null);
   const exposed = ownerProofExposure(proofExposure, modelId, accountEpoch, !!model?.ownerProofImage, sourceList(sources.image).length > 0);
   // Capture the rendered capability before committing a form that can submit.
@@ -284,7 +289,7 @@ export function useCreateState() {
     .flatMap(([slot]) => sourceList(sources[slot]))
     .filter(source => !source?.needsUpload && (source?.file || source?.assetId || source?.sourceKey));
   const templateImageCount = templateImageSources.length;
-  const missingSource = missingSlot || (imagePhotoRequired && templateImageCount !== 1) || (boundCount && templateImageCount !== boundCount) || (swap.scene && templateImageCount !== swap.scene.people);
+  const missingSource = filesLeftOut || missingSlot || (imagePhotoRequired && templateImageCount !== 1) || (boundCount && templateImageCount !== boundCount) || (swap.scene && templateImageCount !== swap.scene.people);
   const templateImageSource = templateImageSources.find(source => source?.file || source?.label) || templateImageSources[0] || null;
   const templateImageRequired = Object.entries(media).some(([slot, spec]) => generationSlotKind(slot) === 'image' && spec?.required);
   const missingConsent = false;
@@ -329,9 +334,10 @@ export function useCreateState() {
   const offerNew = hasJobs && !activeBatch && !editedAfterResult;
   // Why Generate is greyed out (see _lib/generateHint): empty when there is nothing the person can fix.
   const hintKey = generateHintKey({ ready: catalogStatus === 'live' && balance != null, gated: !!model?.gated, sending, hasJobs: hasJobs && !editedAfterResult, promptTooLong,
-    needsReattach, overLimit, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration,
+    needsReattach, overLimit, leftOut: filesLeftOut, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration,
     recoveryBlocked: draftRecovery.blocked });
   const hintText = !hintKey ? '' : hintKey === 'reattach' ? t('app.create.reattach')
+    : hintKey === 'left_out' ? t('app.create.attach.leftOut')
     : hintKey === 'duration' ? t('app.create.durationInvalid', { min: number(audioDurationControl?.min), max: number(audioDurationControl?.max) })
     : tOr(t, `app.create.error.${HINT_CODES[hintKey]}`, ERROR_COPY[HINT_CODES[hintKey]] || t('app.create.error.unknown'));
   const quote = activeBatch?.quote ?? allocationSnapshot(activeBatch ?? { accepted: Array(n).fill(null), unknown: new Set() }, activeBatch?.unit ?? unitCost, freeLeft);
@@ -362,9 +368,9 @@ export function useCreateState() {
     setAudioDurations((previous) => ({ ...previous, [model.id]: value }));
   }
   const { pickSource, templatesOpen, setTemplatesOpen, templatePicking, templatePickError, setTemplatePickError, applyTemplate, attachFiles, switchForFiles, applyDrawing } = useCreateSources({
-    draftRecovery, setAttachNotice, setConsent, setSources, media, router, models, t, attachSeq, setAttachConverting,
+    draftRecovery, setAttachNotice, setConsent, setSources, media, takes, router, models, t, attachSeq, setAttachConverting,
     setTemplateData, setPresetParam, setGoal, setTier, chooseModel, setPrompt, setDuration, setNegative, modelId,
-    aspectOptions, setAspect, incomingAspect, model, sources, setAddFilesOpen, sourceEpoch, setSwitchOffer, switchOffer,
+    aspectOptions, setAspect, incomingAspect, model, sources, setAddFilesOpen, sourceEpoch, switchOffer,
     setDrawing
   });
   const uploadSource = frameUploader(modelId, frame, uploadSourceFile);
@@ -469,7 +475,7 @@ export function useCreateState() {
     videoBlocked, videoReason: catalogLoading || arrivalLoading ? null : strictVideo?.expired ? 'expired' : !strictVideo?.videoFit ? 'unavailable'
       : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'
       : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
-    setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(chooseModel),
+    setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(id => { chooseModel(id); setSources(previous => fitSources(models.find(item => item.id === id)?.media, previous)); }),
     modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,
@@ -477,7 +483,7 @@ export function useCreateState() {
     resultModelName, likenessRejected, frameFallback, setError, soundEligible, continueWithGeneratedSound, soundRequested,
     continuationError, focusCreateControl, keptTemplateModel, templateDuration, templateImageRequired, templateImageSource,
     templateImageCount, fidelity, templateBlocked, voice, photoContract, boundCount, setVoice, animationPortrait,
-    portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, switchOffer, switchForFiles, addFilesOpen,
+    portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, leftOut, filesLeftOut, switchOffer, switchForFiles: edit(switchForFiles), addFilesOpen,
     attachFiles, templatesOpen, goal, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,
