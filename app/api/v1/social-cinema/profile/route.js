@@ -1,6 +1,7 @@
 import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
 import { cinemaFeatures } from '../../../../../lib/cinema/features.js';
 import { limitRequestBody } from '../../../../../lib/requestBodyLimit.js';
+import { handleRefusal } from '../../../../../lib/accountHandle.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
 const reply = (body, status = 200, headers = {}) => Response.json(body, {
@@ -56,7 +57,9 @@ async function handle(req, create) {
     if (result?.error && Object.hasOwn(codes, result.error)) return reply({ error: result.error }, codes[result.error]);
     if (!isUuidLoose(result?.profile_id || '')) return reply({ error: 'temporarily_unavailable' }, 503);
     return reply({ profile_id: result.profile_id, idempotent: result.idempotent === true }, result.idempotent ? 200 : 201);
-  } catch {
+  } catch (error) {
+    const refusal = create && handleRefusal(error);
+    if (refusal) return reply({ error: refusal }, 409);
     console.error('[social-cinema] profile request failed');
     return reply({ error: 'temporarily_unavailable' }, 503);
   }

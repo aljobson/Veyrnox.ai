@@ -6,7 +6,7 @@ const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let rows = [], fail = false, calls = [], selects = [], rpcResult;
 globalThis.beatGuardFixture = {
   envConfig: () => ({ supabaseUrl: 'https://fixture.invalid', serviceRoleKey: 'fixture' }),
-  rpc: async (name, args) => { calls.push({ name, args }); return rpcResult ?? { ok: true, quote_id: uuid(2), request_id: uuid(3), job_ids: [], state: 'queued' }; },
+  rpc: async (name, args) => { calls.push({ name, args }); return rpcResult ?? { ok: true, quote_id: uuid(2), unit_credits: 2, total_credits: 2, request_id: uuid(3), job_ids: [], state: 'queued' }; },
   select: async (table, args) => {
     selects.push({ table, args });
     if (fail === true || fail === table) throw new Error('vendor secret');
@@ -37,6 +37,11 @@ test('quote guard runs before parser/RPC; other models unchanged; probe makes no
   assert.equal(off.headers.get('cache-control'), 'no-store'); assert.equal(calls.length, 0);
   assert.equal((await quote(request({ mode: 'simple', model_id: 'ace-step-1.5', prompt: 'Keys', duration_seconds: 10 }))).status, 201);
   assert.equal(calls[0].name, 'music_create_quote');
+  for (const bad of [null, 0, -2, 1.5]) {
+    rpcResult = { ok: true, quote_id: uuid(2), unit_credits: bad, total_credits: bad };
+    const unpriced = await quote(request({ mode: 'simple', model_id: 'ace-step-1.5', prompt: 'Keys', duration_seconds: 10 }));
+    assert.equal(unpriced.status, 503); assert.deepEqual(await unpriced.json(), { error: 'price_unavailable' });
+  }
   flags(true); assert.equal((await quote(request({ model_id: 'ace-step-loop' }))).status, 400); assert.equal(calls.length, 0);
   flags(true, false); const disabled = await quote(request({ model_id: 'ace-step-loop' }));
   assert.equal(disabled.status, 404); assert.deepEqual(await disabled.json(), { error: 'music_unavailable' });

@@ -6,6 +6,7 @@ import {
 import { parseMusicPublish, parseMusicUnpublish } from '../../../../../../../lib/musicPublication.js';
 
 import { isUuid } from '../../../../../../../lib/validate.js';
+import { handleRefusal } from '../../../../../../../lib/accountHandle.js';
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 function context(request, id) {
@@ -61,6 +62,8 @@ export async function POST(request, { params }) {
         if (!result?.ok) return reply({ error: publicMusicError(result?.code) }, musicRpcStatus(result?.code));
         return reply({ publication: { ...result.publication, url: `/music/tracks/${result.publication.slug}`, profile_url: `/music/creators/${result.publication.handle}` } }, result.idempotent ? 200 : 201);
     } catch (error) {
+        const refusal = handleRefusal(error);
+        if (refusal) return reply({ error: refusal }, 409);
         console.error('[music/publication] publish failed:', error?.message);
         return reply({ error: 'temporarily_unavailable' }, 502);
     }

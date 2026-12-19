@@ -1,3 +1,4 @@
+import { notOpenHandleState } from '../lib/accountHandle.js';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createMusicAbortGuard, resolveExpectedOrigin } from './musicRequestGuard.mjs';
@@ -203,6 +204,9 @@ test.beforeEach(async ({ page, baseURL }) => {
     ? route.fulfill({ json: { url: `data:audio/wav;base64,${wav(1).toString('base64')}` } })
     : route.abort('failed')));
   await context.route('**/api/v1/account/language', (route) => route.fulfill({ json: { ok: true } }));
+  await context.route('**/api/v1/account/handle', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: notOpenHandleState() })
+    : route.abort('failed')));
   await context.route('**/api/v1/checkin', (route) => route.fulfill({ json: {
     ok: true, claimed_today: true, streak: 1, next_day: 2, next_credits: 1,
     rewards: [1, 1, 2, 2, 2, 3],
