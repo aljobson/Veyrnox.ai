@@ -110,7 +110,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
   const number = value => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
   return Object.entries(media).filter(([slot]) => SLOTS[slot]).map(([slot, spec]) => {
     // Repeated buttons are named by their action and the file's own row, so each one says which file it acts on.
-    const rowId = index => `source-row-${slot}-${index + 1}`;
+    const rowBase = `source-row-${slot}`, rowId = index => `${rowBase}-${index + 1}`;
     const ui = SLOTS[slot], kind = generationSlotKind(slot), max = publicSlotMax(spec);
     // Display compact rows but keep edits pointed at the original source positions.
     const entries = sourceList(sources[slot]).map((source, index) => ({ source, index })).filter(({ source }) => hasGenerationSource(source));
