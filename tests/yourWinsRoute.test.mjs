@@ -20,16 +20,17 @@ const milestone = (key, reached_at = null) => ({ key, reached_at, progress: reac
 const fixture = () => ({ ok: true, week_start: '2026-10-26T00:00:00Z', week: structuredClone(period), all: structuredClone(period), streak: { current: 2, best: 7, last7: [true,true,true,true,true,true,true] }, milestones: ['first_image','first_video','creations_10','creations_50','first_post','first_cinema_upload','streak_7'].map(k => milestone(k)) });
 async function setup(fn) {
     const saved = { ...process.env }, fetch = globalThis.fetch, log = console.error;
-    let result = fixture(), rate = { ok: true }; const calls = [], logs = [];
+    let result = fixture(), rate = { ok: true }; const calls = [], logs = [], missing = [];
     Object.assign(process.env, { YOUR_WINS_ENABLED: 'true', CHECKIN_ENABLED: 'true', CINEMA_ENABLED: 'true', CREATOR_CONTENT_ENABLED: 'true', CREATOR_UPLOADS_ENABLED: 'true', SOCIAL_CINEMA_PROFILES_ENABLED: 'true', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service', ACCOUNT_READ_RATE_LIMIT_ENABLED: 'false' });
     console.error = (...args) => logs.push(args);
     globalThis.fetch = async (url, init) => {
         const name = new URL(url).pathname.split('/rpc/')[1]; calls.push({ name, body: JSON.parse(init.body) });
+        if (missing.includes(name)) return Response.json({ code: 'PGRST202' }, { status: 404 });
         const value = name === 'consume_account_read_request' ? rate : result;
         if (value instanceof Error) throw value;
         return Response.json(value);
     };
-    try { await fn({ calls, logs, result: v => { result = v; }, rate: v => { rate = v; } }); }
+    try { await fn({ calls, logs, missing, result: v => { result = v; }, rate: v => { rate = v; } }); }
     finally { globalThis.fetch = fetch; console.error = log; for (const key of new Set([...Object.keys(process.env), ...Object.keys(saved)])) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
 }
 test('wins only enables on exact true; unauthenticated and disabled reads do no DB work', () => setup(async ({ calls }) => {
@@ -61,6 +62,19 @@ test('wins projection recursively removes undocumented keys and respects existin
     process.env.CHECKIN_ENABLED='false'; process.env.CREATOR_UPLOADS_ENABLED='false';
     const hidden=await (await GET(req())).json(); assert.equal('streak' in hidden,false); assert.equal(hidden.milestones.length,5);
     assert.ok(!hidden.milestones.some(m=>['streak_7','first_cinema_upload'].includes(m.key)));
+}));
+test('the detail view reads the detail figures in the same shape and falls back only when that reader is not installed', () => setup(async ({ result, calls, missing }) => {
+    const detail = () => new Request('https://v.test/api/v1/wins?view=detail', { headers: { 'x-veyrnox-auth-id': auth } });
+    const plain = await (await GET(req())).json(); calls.length = 0;
+    result({ ...fixture(), as_of: 'x', daily: [], activity_streak: {}, milestones: [...fixture().milestones, milestone('first_edited_export')] });
+    assert.deepEqual(await (await GET(detail())).json(), plain);
+    assert.deepEqual(calls.map(c => c.name), ['read_your_wins_detail']);
+    calls.length = 0; missing.push('read_your_wins_detail'); result(fixture());
+    assert.deepEqual(await (await GET(detail())).json(), plain);
+    assert.deepEqual(calls.map(c => c.name), ['read_your_wins_detail', 'read_your_wins']);
+    calls.length = 0; missing.length = 0; result(new Error('private'));
+    assert.equal((await GET(detail())).status, 502);
+    assert.deepEqual(calls.map(c => c.name), ['read_your_wins_detail'], 'another failure is not hidden by a second read');
 }));
 function load(source, stubs) {
     const output=ts.transpileModule(readFileSync(source,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;
@@ -120,6 +134,49 @@ test('web caches per-account successes and refusals for five minutes and checks 
     }finally{Date.now=original;}
 });
 
+test('web keeps the detail read apart from the plain one and a fresh read clears both',async()=>{
+    const paths=[];const read=async path=>{paths.push(path);return fixture();};
+    const client=load('app/veyrnox/_lib/yourWins.js',{react:React,'../../lib/authClient.js':{getStoredUserId:()=>auth},'./gateway.js':{gatewayFetch:read,gatewayFetchFresh:read,invalidateGatewayRead(){}}});
+    await client.fetchYourWins(auth);await client.fetchYourWins(auth,undefined,true);await client.fetchYourWins(auth,undefined,true);
+    assert.deepEqual(paths,['/wins','/wins?view=detail']);
+    await client.fetchYourWinsFresh(auth);await client.fetchYourWins(auth,undefined,true);
+    assert.deepEqual(paths.slice(2),['/wins','/wins?view=detail']);
+});
+// Runs the real gateway client too, because it also shares reads that are still in flight.
+async function withHeldReads(fn) {
+    const fetch=globalThis.fetch,reads=[];
+    const account={getStoredUserId:()=>auth,getFreshAccessToken:async()=>'test-token',getSession:()=>({access_token:'test-token',user:{id:auth}}),clearSession(){}};
+    globalThis.fetch=url=>new Promise(resolve=>reads.push({path:String(url).replace('/api/v1',''),
+        answer:total=>{const body=fixture();body.all.creations.total=total;resolve(Response.json(body));},fail:()=>resolve(Response.json({error:'offline'},{status:400}))}));
+    const gateway=load('app/veyrnox/_lib/gateway.js',{'../../lib/authClient.js':account,'../../lib/mfaStepUpWait.js':{},
+        '../../lib/socialBrandSelection.js':{getSelectedSocialBrand:()=>'',setSelectedSocialBrand(){},assertSocialBrandSnapshot(){}},
+        '../../lib/analyticsClient.js':{captureOperationalError(){}},'../../lib/analyticsPrivacy.js':{normaliseGatewayPath:path=>path},'../../lib/apiErrorDetails.js':{apiErrorDetails:(body,status)=>({message:String(status),code:body?.error})}});
+    const client=load('app/veyrnox/_lib/yourWins.js',{react:React,'../../lib/authClient.js':account,'./gateway.js':gateway});
+    const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+    try{await fn({client,reads,settle,count:data=>data?.all.creations.total});}finally{globalThis.fetch=fetch;}
+}
+for(const detail of [true,false])test(`web drops an older in-flight ${detail?'chart':'card'} read once a fresh read lands`,()=>withHeldReads(async({client,reads,settle,count})=>{
+    const older=client.fetchYourWins(auth,undefined,detail);await settle();
+    const fresh=client.fetchYourWinsFresh(auth);await settle();
+    assert.deepEqual(reads.map(read=>read.path),[detail?'/wins?view=detail':'/wins','/wins']);
+    reads[1].answer(13);assert.equal(count(await fresh),13);
+    const newer=client.fetchYourWins(auth,undefined,detail);await settle();
+    assert.equal(reads.length,detail?3:2,'a chart opened after the fresh read asks again instead of joining the older request');
+    reads[0].answer(12);await settle();
+    const joined=client.fetchYourWins(auth,undefined,detail);await settle();
+    assert.equal(reads.length,detail?3:2,'the older request finishing leaves the newer one shared');
+    reads[2]?.answer(13);
+    assert.deepEqual([count(await newer),count(await joined)],[13,13]);
+    assert.equal(count(await older),13,'the screen that asked first also ends on the newer counts');
+    assert.equal(count(await client.fetchYourWins(auth,undefined,detail)),13,'the cache keeps the newer counts');
+    assert.equal(reads.length,detail?3:2);
+}));
+test('web falls back to the older counts when the read that replaces them fails',()=>withHeldReads(async({client,reads,settle,count})=>{
+    const older=client.fetchYourWins(auth,undefined,true);await settle();
+    const fresh=client.fetchYourWinsFresh(auth);await settle();reads[1].answer(13);await fresh;
+    reads[0].answer(12);await settle();assert.equal(reads.length,3);reads[2].fail();
+    assert.equal(count(await older),12);
+}));
 test('web page distinguishes initial loading from an unavailable response',()=>{
     let loading=true;
     const Page=load('app/veyrnox/app/account/wins/page.js',{
@@ -129,6 +186,7 @@ test('web page distinguishes initial loading from an unavailable response',()=>{
         '../../../_components/NavBar':{AppNav:()=>null},
         '../../../_components/Main':{Main:({children})=>createElement('main',null,children)},
         '../../../_components/YourWinsCelebration':{YourWinsCelebration:()=>null},
+        '../../../_components/WinsMixChart':{WinsMixChart:()=>null},
         '../../../_lib/yourWins':{useYourWins:()=>({owner:auth,data:null,loading})},
     }).default;
     assert.match(renderToStaticMarkup(createElement(Page)),/Loading…/);
