@@ -58,7 +58,7 @@ function loadComponent(cards) {
   const out = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const mocks = { react: { ...React, useState: () => [cards, () => {}], useEffect: () => {} }, 'react/jsx-runtime': jsx, 'next/link': { default: 'a', __esModule: true },
     '../../../components/I18nProvider.jsx': { useI18n: () => ({ t: (k, v) => `${k}:${v?.credits ?? ''}` }) }, '../_lib/swapRowClient.mjs': { fetchSwapRow: async () => [], swapRowRatio: v => v }, '../_lib/tokens': { presetTitle: x => x },
-    './TemplatePreview.js': { TemplatePreview: ({ src, poster }) => React.createElement('video', { src, poster }) } };
+    './TemplatePreview.js': { TemplatePreview: ({ src, poster }) => React.createElement('div', null, React.createElement('video', { src, poster }), React.createElement('button', null, 'Play')) } };
   new Function('require', 'module', 'exports', out)(name => { if (name in mocks) return mocks[name]; throw Error('missing mock ' + name); }, mod, mod.exports);
   return mod.exports.SwapRow;
 }
@@ -71,4 +71,9 @@ test('switch off: the row renders no bytes at all; on: cards link to the compose
   assert.ok(html.includes(`src="${TEMPLATE_SWAP_ROW[0].video}"`));
   assert.match(html, /presets\.swap\.price:47/);
   assert.equal(html.match(/<li /g).length, 2);
+  // Play and Retry stay reachable: they sit beside each card's link, never inside it, and take presses.
+  for (const link of html.match(/<a [\s\S]*?<\/a>/g)) assert.doesNotMatch(link, /<button|<video/);
+  assert.equal(html.match(/<button/g).length, 2);
+  assert.match(html, /pointer-events-none[^"]*\[&amp;_button\]:pointer-events-auto/);
+  assert.doesNotMatch(readFileSync(new URL('../app/veyrnox/_components/SwapRow.js', import.meta.url), 'utf8'), /showControl/);
 });

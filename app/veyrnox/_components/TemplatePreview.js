@@ -34,7 +34,7 @@ const autoAllowed = () => playbackMode({
 }) !== 'off';
 
 // A template card's muted loop over its still. Sits inside the card's relative, clipped media box.
-export function TemplatePreview({ src, poster, name, showControl = true }) {
+export function TemplatePreview({ src, poster, name }) {
   const { t } = useI18n();
   const root = useRef(null);
   const video = useRef(null);
@@ -69,13 +69,12 @@ export function TemplatePreview({ src, poster, name, showControl = true }) {
       clearTimeout(timer);
       if (visible) { timer = setTimeout(() => setInView(true), SETTLE_MS); return; }
       setInView(false);
-      if (!showControl) setFailed(false); // no Retry button here, so the next viewing tries again
       // A press to play is for this viewing only; a press to pause is remembered.
       setChoice(current => current === 'play' ? null : current);
     }, { threshold: [0, VIEW_THRESHOLD] });
     observer.observe(root.current);
     return () => { clearTimeout(timer); observer.disconnect(); };
-  }, [showControl]);
+  }, []);
 
   // The source is set and cleared here, so leaving the view stops the download rather than only the picture.
   useEffect(() => {
@@ -111,9 +110,8 @@ export function TemplatePreview({ src, poster, name, showControl = true }) {
           {t('app.templates.videoFallback')}
         </video>
       )}
-      {failed && (showControl ? <PreviewFailed name={name} onRetry={toggle} onMedia />
-        : <p role="status" className="absolute bottom-3 start-3 z-10 rounded-xl bg-black/85 px-3 py-2 text-sm font-semibold text-white">{t('app.preview.failed')}</p>)}
-      {showControl && !failed && <button type="button" onClick={toggle} aria-label={t(active ? 'public.film.pause' : 'public.film.play', { title: name })}
+      {failed && <PreviewFailed name={name} onRetry={toggle} onMedia />}
+      {!failed && <button type="button" onClick={toggle} aria-label={t(active ? 'public.film.pause' : 'public.film.play', { title: name })}
         className="vx-press absolute bottom-3 end-3 z-10 inline-flex min-h-12 min-w-12 items-center justify-center rounded-full border border-white/25 bg-black/70 px-3 text-sm font-extrabold text-white backdrop-blur-sm">
         <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 fill-current">
           {active ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2.5 1 11 6l-8.5 5z" />}

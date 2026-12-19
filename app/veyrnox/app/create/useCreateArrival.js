@@ -182,7 +182,7 @@ export function useCreateArrival({
   });
 
   // If the selected id isn't in the (live or fallback) catalog, fall back to
-  // the goal's cheapest prompt-only model so cost never silently reads 0.
+  // the goal's start model so cost never silently reads 0.
   // Wait for the live catalog first: the tokens.js fallback lacks newer models,
   // and resetting against it threw away any ?model= it didn't list.
   useEffect(() => {

@@ -55,15 +55,16 @@ test('duration reconciliation clamps both bounds and leaves an allowed duration 
   assert.equal(pricing.reconcileMusicDuration(5, { min: 10, max: 180 }), 10);
 });
 
-for (const [id, ariaLabel] of [['music-duration', 'Song duration'], ['custom-music-duration', 'Custom song duration']]) {
-  test(`${ariaLabel}: one named 5-second slider, its value in seconds, a Reset to 60 and only its own hint`, () => {
-    const render = over => renderToStaticMarkup(MusicDurationField({ id, ariaLabel, value: 60, onChange() {}, ...over }));
+for (const [id, label] of [['music-duration', 'Song duration'], ['custom-music-duration', 'Song duration'], ['music-duration', 'المدة']]) {
+  test(`${id} ${label}: one named 5-second slider, its value in seconds, a Reset to 60 and only its own hint`, () => {
+    const render = over => renderToStaticMarkup(MusicDurationField({ id, label, value: 60, onChange() {}, ...over }));
     const html = render();
-    assert.match(html, new RegExp(`<label for="${id}"[^>]*>Song duration</label>`));
+    assert.match(html, new RegExp(`<label for="${id}"[^>]*>${label}</label>`));
     assert.match(html, new RegExp(`<output for="${id}" aria-live="off">60 seconds</output>`));
     const input = html.match(/<input[^>]*>/)[0];
-    for (const part of [`id="${id}"`, `aria-label="${ariaLabel}"`, 'type="range"', 'min="10"', 'max="60"', 'step="5"', 'value="60"', 'aria-valuetext="60 seconds"']) assert.ok(input.includes(part), part);
-    assert.match(html, new RegExp(`<button type="button" aria-disabled="true" aria-label="Reset ${ariaLabel}"`));
+    for (const part of [`id="${id}"`, 'type="range"', 'min="10"', 'max="60"', 'step="5"', 'value="60"', 'aria-valuetext="60 seconds"']) assert.ok(input.includes(part), part);
+    assert.doesNotMatch(input, /aria-label=/, 'the visible label is the name');
+    assert.match(html, new RegExp(`<button type="button" aria-disabled="true" aria-label="Reset ${label}"`));
     assert.doesNotMatch(render({ value: 45 }), /aria-disabled="/);
     assert.equal(html.includes('The quote covers the selected duration.'), id === 'music-duration');
     assert.doesNotMatch(html, /60-second steps|Longer songs/);
@@ -71,7 +72,7 @@ for (const [id, ariaLabel] of [['music-duration', 'Song duration'], ['custom-mus
 }
 
 test('long-song hints describe 60-second price steps without numbers, and warn only above 60 seconds', () => {
-  const props = { id: 'music-duration', ariaLabel: 'Song duration', bounds: { min: 10, max: 180 }, blockSeconds: 60 };
+  const props = { id: 'music-duration', label: 'Song duration', bounds: { min: 10, max: 180 }, blockSeconds: 60 };
   const long = text(MusicDurationField({ ...props, value: 180 }));
   assert.match(long, /Price changes in 60-second steps\./);
   assert.match(long, /Longer songs take longer to generate\./);
