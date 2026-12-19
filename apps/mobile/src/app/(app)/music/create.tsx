@@ -32,7 +32,7 @@ import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quote
 import { formatLocale, plural, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
-import { handoffTitle, resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
+import { resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
 import { consumeMusicLyricReview, musicLyricSelectionFits, stageMusicLyricHandoff, type MusicLyricSelection } from '../../../lib/music/lyricAssistantHandoff';
 import { expandMusicStyle, musicDirectionMissing, musicVoiceSettings, replaceMusicStyleText, splitMusicStyleDirection } from '../../../lib/music/musicStyleDirection';
 import { nextMusicPrompt } from '../../../lib/music/musicWriting';
@@ -46,9 +46,9 @@ const HINTS = { style_required: 'app.music.suno.hint.style_required', lyrics_req
 const HINT_ORDER = ['style_required', 'lyrics_required', 'rights'] as const;
 const PRICE_PAUSE_MS = 700;
 type Sheet = 'model' | 'version' | 'duration' | 'style' | 'language' | 'review';
-// Create sessions survive Back. Remember only words supplied by a template, scoped to that session.
+// Create sessions survive Back. Sound controls rewrite the prompt, so track its origin instead of comparing text.
 type SongFlow = ReturnType<typeof useMusicCreate>['flow'];
-const templateStarts = new WeakMap<SongFlow, { prompt: string; title: string }>();
+const templateStarts = new WeakSet<SongFlow>();
 
 export default function MusicCreate() {
     const { api, flow, state, pending, queue } = useMusicCreate(), s = useThemedStyles(sheets);
@@ -76,22 +76,27 @@ export default function MusicCreate() {
         if (finished.some(id => !hidden.has(id))) setHidden(new Set([...hidden, ...finished]));
         flow.edit(...args);
     };
-    // Replace an untouched template before displaying the old price. Never discard an uncertain submission.
+    // Replace a template start before displaying the old price. Never discard an uncertain submission.
     useLayoutEffect(() => {
         const key = JSON.stringify([sample, challenge, templatePrompt, templateTitle]);
         if (state.status !== 'on' || (seeded.current?.flow === flow && seeded.current.key === key)) return;
         seeded.current = { flow, key };
         setOffer(null);
-        const previous = templateStarts.get(flow);
-        const replace = !!(sample || templatePrompt?.trim()) && previous?.prompt === state.input.prompt
-            && previous?.title === state.input.title && pending?.phase !== 'AMBIGUOUS';
-        const handoff = resolveMusicCreateHandoff({ sampleId: sample, challengeId: challenge, templatePrompt, templateTitle, entitlements: state.entitlements,
-            input: replace ? { ...state.input, prompt: '', title: '' } : state.input, rights: state.rights,
-            touched: touched.current === flow && !replace, pending: Boolean(pending) && !replace, translate: t });
+        const route = { sampleId: sample, templatePrompt, templateTitle, entitlements: state.entitlements, translate: t };
+        const handoff = resolveMusicCreateHandoff({ ...route, challengeId: challenge, input: state.input, rights: state.rights,
+            touched: touched.current === flow, pending: Boolean(pending) });
         if (handoff) {
-            if (sample || templatePrompt?.trim()) templateStarts.set(flow, handoff);
+            if (sample || templatePrompt?.trim()) templateStarts.add(flow);
+            else templateStarts.delete(flow);
             flow.edit(handoff);
-        } else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: handoffTitle(templateTitle) });
+            return;
+        }
+        // Resolve the incoming Describe text separately. Switching modes through edit keeps the Lyrics draft.
+        const next = resolveMusicCreateHandoff({ ...route, input: { mode: 'simple', prompt: '', title: '', lyrics: '', styles: '' },
+            rights: false, touched: false, pending: false });
+        if (!next) return;
+        if (templateStarts.has(flow) && pending?.phase !== 'AMBIGUOUS') flow.edit({ mode: 'simple', ...next });
+        else setOffer(next);
     }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
     const lock = useRef(false);
     // Confirm takes the place of Get price, so the second half of a quick double tap lands on it. A price counts as seen after a moment.
@@ -169,7 +174,10 @@ export default function MusicCreate() {
     const basePromptMax = suno && model ? modelCounterLimit(model, 'prompt') ?? Infinity : 500;
     const promptMax = Number.isFinite(basePromptMax) ? Math.max(0, basePromptMax - langOverhead) : basePromptMax;
     const editPromptMax = Number.isFinite(basePromptMax) ? Math.min(basePromptMax, Math.max(promptMax, Array.from(input.prompt).length)) : basePromptMax;
-    const setWords = (text: string) => edit({ prompt: replaceMusicStyleText(input.prompt, text, editPromptMax) });
+    const setWords = (text: string) => {
+        templateStarts.delete(flow);
+        edit({ prompt: replaceMusicStyleText(input.prompt, text, editPromptMax) });
+    };
     const voiceLocked = model?.controls.instrumental === 'required';
     const updateDirection = (choice: MusicSmartDirection, instrumentalOverride?: boolean) => {
         const next = voiceLocked ? { ...choice, voice: 'Instrumental' } : choice;
@@ -228,6 +236,7 @@ export default function MusicCreate() {
             if (live && idea === undefined) setDirectionError(t('tryCreate.saveFailed'));
             if (live && idea && touched.current !== flow && !flow.isDisposed()) {
                 const saved = e?.models.find(item => item.id === idea.modelId && item.generation_modes.includes('simple'));
+                templateStarts.delete(flow);
                 flow.edit({ prompt: idea.prompt, ...(saved ? { model_id: saved.id } : {}) });
             }
         });
@@ -238,7 +247,7 @@ export default function MusicCreate() {
     const reasons = e ? quoteBlockers({ input, entitlements: e, rights: state.rights, activeCount: flow.tracker.activeCount() }) : [];
     const canReview = ready && !state.busy && !ambiguous && !state.conflict && (simple || !!state.draft)
         && !reasons.some(reason => reason !== 'locked_plan');
-    const auto = canReview && !locked && !state.error && (!pending || expired);
+    const auto = !offer && canReview && !locked && !state.error && (!pending || expired);
     useEffect(() => {
         if (!auto) return;
         const timer = setTimeout(() => { void flow.review(); }, 1200);
@@ -265,7 +274,7 @@ export default function MusicCreate() {
             : t(allowance.candidates_remaining === 1 ? 'music.create.dailyAllowanceStatus.one' : 'music.create.dailyAllowanceStatus.other', { count: allowance.candidates_remaining ?? 0 }),
         allowance.reset_at ? t('music.create.dailyAllowanceReset', { time: new Date(allowance.reset_at).toLocaleTimeString(formatLocale()) }) : '',
     ].filter(Boolean).join(' ') : '';
-    const actions = ready && e ? <View style={s.footer}>
+    const actions = ready && e && (!offer || ambiguous) ? <View style={s.footer}>
         <ComposerStatus messages={[
             error ? { text: error, danger: true, action: !simple && !state.draft ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void flow.loadDraft()} /> : null } : null,
             locked ? { text: t('music.create.locked_plan') } : pending && blockers.length ? { text: blockers[0] === 'not_affordable' && pending.quote.balance < pending.quote.total_credits
@@ -325,6 +334,17 @@ export default function MusicCreate() {
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} />
                     : e && e.models.length === 0 ? <MusicNotice message={t('music.create.unavailable')} />
                         : e ? <>
+                        {offer ? <View style={s.footer}>
+                            <MusicNotice message={t('musicLicensed.keptNotice')} />
+                            <Button size="sm" label={t('musicLicensed.replace')} disabled={ambiguous}
+                                onPress={() => {
+                                    if (flow.attempts.snapshot()?.phase === 'AMBIGUOUS') return;
+                                    templateStarts.add(flow);
+                                    edit({ mode: 'simple', ...offer });
+                                    setOffer(null);
+                                }} />
+                            <Button size="sm" variant="tertiary" label={t('beatLabs.cancel')} onPress={() => setOffer(null)} />
+                        </View> : null}
                         <MusicModeSwitch mode={input.mode} onChange={mode => edit({ mode })} />
                         {simple ? <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={split.text}
                             enhanceLabel={t('app.music.suno.surprise')} enhanceIcon="magicWand" onEnhance={() => setWords(nextMusicPrompt(split.text))}
@@ -337,13 +357,8 @@ export default function MusicCreate() {
                         {chips}
                         {sung ? <MusicRightsTick checked={state.rights} onChange={rights => { setLyricNotice(null); edit({}, rights); }} /> : null}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
-                        {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}
-        {offer ? <View style={s.startFrom}>
-            <MusicNotice message={t(simple ? 'musicLicensed.keptNotice' : 'musicLicensed.keptNoticeLyrics')} />
-            {simple ? <Button size="sm" label={t('musicLicensed.replace')} disabled={Boolean(pending)}
-                onPress={() => { templateStarts.set(flow, offer); edit(offer); setOffer(null); }} /> : null}
-            <Button size="sm" variant="tertiary" label={t('beatLabs.cancel')} onPress={() => setOffer(null)} />
-        </View> : null}
+                        {pending && !ambiguous && !offer ? <MusicQuoteCard quote={pending.quote} /> : null}
+
 
                         <OptionSheet title={t('chat.model.title')} visible={sheet === 'model'} onClose={closeSheet}>
                         {engines.length > 1 ? <View style={s.chips}>

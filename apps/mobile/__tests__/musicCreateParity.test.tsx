@@ -180,3 +180,74 @@ test('a later template cannot silently overwrite personal edits', async () => {
     expect(prompt()).toBe('My own idea');
     expect(sent('/generations')).toHaveLength(0);
 });
+
+test.each(['Instrumental', 'Style', 'licensed after Instrumental'])('%s does not pin the first template or its price', async change => {
+    mockParams = { sample: 'neon-rain' };
+    await mount();
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    if (change === 'Style') {
+        await press('button', t('music.create.suno.style'));
+        await press('button', t('music.create.smart.selected', { label: t('music.create.smart.genre'), value: 'Auto' }));
+        await press('button', 'Rock');
+    } else {
+        await press('switch', t('music.create.instrumental'));
+    }
+    const first = flow.snapshot().input.prompt;
+    expect(first).toContain(change === 'Style' ? 'Genre: Rock' : 'Voice: Instrumental');
+    await act(async () => { await flow.review(); });
+    expect(flow.attempts.snapshot()?.input.prompt).toBe(first);
+    await act(async () => root.unmount());
+    root = createRoot();
+    const licensed = change.startsWith('licensed');
+    mockParams = licensed ? { templatePrompt: 'Warm piano', templateTitle: 'Rounding' } : { sample: 'pocket-theory' };
+    await mount();
+    const second = licensed ? 'Warm piano' : buildSamplePrompt(DISCOVER_SEEDS[1]);
+    expect(prompt()).toBe(second);
+    expect(flow.snapshot().input.prompt).toBe(second);
+    expect(flow.snapshot().input.title).toBe(licensed ? 'Rounding' : 'Pocket Theory');
+    expect(flow.attempts.snapshot()).toBeNull();
+    expect(names('button')).not.toContain(t('musicLicensed.replace'));
+    expect(names('button')).not.toContain(t('paywallOffer.createPrice', { credits: quote.total_credits }));
+    expect(sent('/generations')).toHaveLength(0);
+});
+
+test.each([true, false])('a second sample opens in Describe after Lyrics (returned first: %s)', async returned => {
+    mockParams = { sample: 'neon-rain' };
+    await mount();
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await press('tab', t('music.create.lyrics'));
+    expect(flow.snapshot().input.mode).toBe('custom');
+    if (returned) {
+        await press('tab', t('music.create.describe'));
+        await act(async () => { await flow.review(); });
+        expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED');
+    }
+    await act(async () => root.unmount());
+    root = createRoot();
+    mockParams = { sample: 'pocket-theory' };
+    await mount();
+    expect(flow.snapshot().input.mode).toBe('simple');
+    expect(prompt()).toBe(buildSamplePrompt(DISCOVER_SEEDS[1]));
+    expect(flow.attempts.snapshot()).toBeNull();
+    expect(sent('/generations')).toHaveLength(0);
+});
+
+test.each([true, false])('personal words get a working choice even with a price (licensed: %s)', async licensed => {
+    mockParams = { sample: 'neon-rain' };
+    await mount();
+    await type(t('music.create.prompt'), 'My own idea');
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => { await flow.review(); });
+    expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED');
+    await act(async () => root.unmount());
+    root = createRoot();
+    mockParams = licensed ? { templatePrompt: 'Warm piano' } : { sample: 'pocket-theory' };
+    await mount();
+    expect(prompt()).toBe('My own idea');
+    expect(shows(t('musicLicensed.keptNotice'))).toBe(true);
+    expect(names('button')).not.toContain(t('paywallOffer.createPrice', { credits: quote.total_credits }));
+    await press('button', t('musicLicensed.replace'));
+    expect(prompt()).toBe(licensed ? 'Warm piano' : buildSamplePrompt(DISCOVER_SEEDS[1]));
+    expect(flow.attempts.snapshot()).toBeNull();
+    expect(sent('/generations')).toHaveLength(0);
+});
