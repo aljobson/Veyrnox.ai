@@ -4056,6 +4056,12 @@
     "ratio": 1.64
   },
   {
+    "id": "musicDiscover.home.seeAll",
+    "english": "See all",
+    "translation": "Alle anzeigen",
+    "ratio": 1.86
+  },
+  {
     "id": "musicPublic.unblock",
     "english": "Unblock",
     "translation": "Blockierung aufheben",

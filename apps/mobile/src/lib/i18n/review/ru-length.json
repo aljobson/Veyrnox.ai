@@ -3876,6 +3876,12 @@
     "ratio": 1.67
   },
   {
+    "id": "musicDiscover.home.seeAll",
+    "english": "See all",
+    "translation": "Смотреть все",
+    "ratio": 1.71
+  },
+  {
     "id": "musicPublic.unblock",
     "english": "Unblock",
     "translation": "Разблокировать",

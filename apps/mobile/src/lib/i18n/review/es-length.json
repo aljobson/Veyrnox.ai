@@ -3750,6 +3750,30 @@
     "ratio": 1.78
   },
   {
+    "id": "musicDiscover.home.recentlyPlayed",
+    "english": "Recently played",
+    "translation": "Reproducido recientemente",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicDiscover.home.browseByMood",
+    "english": "Browse by mood",
+    "translation": "Explorar por estado de ánimo",
+    "ratio": 2
+  },
+  {
+    "id": "musicDiscover.home.songTemplates",
+    "english": "Song templates",
+    "translation": "Plantillas de canciones",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicDiscover.home.shortcutsTitle",
+    "english": "Library & tools",
+    "translation": "Biblioteca y herramientas",
+    "ratio": 1.67
+  },
+  {
     "id": "musicDiscover.mood.all",
     "english": "All",
     "translation": "Todas",

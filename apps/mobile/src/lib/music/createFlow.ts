@@ -371,7 +371,15 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                 if (!gate.isCurrent(token)) return;
                 const quote = await createQuoteWithContractRefresh(api, payload!, refreshedPayload);
                 if (disposed || !gate.isCurrent(token) || state.status !== 'on') return;
-                if (quote.model_id !== captured.model_id || quote.mode !== captured.mode) throw new ApiError(201, 'bad_response');
+                // CRUN simple instrumental quotes with a chosen duration (e.g. 180s) or title promote providerMode to
+                // 'custom' in music_create_quote, returning mode: 'custom' on a valid 201 quote for a Describe request.
+                const describeCustomInstrumental = captured.mode === 'simple'
+                    && quote.mode === 'custom'
+                    && quote.provider_contract === 'crun-suno-v1'
+                    && captured.instrumental;
+                if (quote.model_id !== captured.model_id || (quote.mode !== captured.mode && !describeCustomInstrumental)) {
+                    throw new ApiError(201, 'bad_response');
+                }
                 attempts.prepare(quote, { ...preparedInput, ...(preparedInput.mode === 'simple'
                     ? { prompt: preparedInput.prompt.trim(), title: preparedInput.title.trim() } : {}) });
             } catch (error) { if (!disposed && (isMusicOff(error) || gate.isCurrent(token))) fail(error); }
