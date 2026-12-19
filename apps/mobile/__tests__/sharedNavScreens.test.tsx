@@ -34,6 +34,11 @@ beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = c
 afterEach(async () => { await act(async () => root.unmount()); delete process.env[KEY]; });
 const render = (node: React.ReactElement) => act(async () => root.render(<SafeAreaProvider initialMetrics={metrics}>{node}</SafeAreaProvider>));
 const labels = (role: string) => [...new Set(root.container.queryAll((n) => n.props.accessibilityRole === role && typeof n.props.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel as string))];
+// Tool destinations in both drawer layouts are buttons. Non-tools remain links.
+const toolNames = ['Create', 'Tools', 'Creative tools', 'Music Studio', 'Smart Cut', 'Editor', 'Publish', 'AI Social Streaming'];
+const destinations = () => root.container.queryAll(n => n.props.accessibilityRole === 'link' ||
+    (n.props.accessibilityRole === 'button' && toolNames.includes(n.props.accessibilityLabel)))
+    .map(n => n.props.accessibilityLabel);
 async function openDrawer() {
     await render(<MenuButton />);
     await act(async () => root.container.queryAll((n) => n.props.accessibilityLabel === 'Open menu')[0].props.onClick({ nativeEvent: {}, persist() {}, stopPropagation() {} }));
@@ -41,14 +46,16 @@ async function openDrawer() {
 
 test('the drawer with the switch off is today’s', async () => {
     await openDrawer();
-    expect(labels('link')).toEqual(['Home', 'Create', 'Tools', 'Creative tools', 'Music Studio', 'Smart Cut', 'Editor', 'Publish', 'AI Social Streaming', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
+    expect(labels('button')).toEqual(expect.arrayContaining(toolNames));
+    expect(destinations()).toEqual(['Home', 'Create', 'Tools', 'Creative tools', 'Music Studio', 'Smart Cut', 'Editor', 'Publish', 'AI Social Streaming', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['Tools, expanded', 'Assets, expanded']);
 });
 
 test('the drawer with the switch on has the main five without a heading, then More', async () => {
     process.env[KEY] = 'true';
     await openDrawer();
-    expect(labels('link')).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help']);
+    expect(labels('button')).toEqual(expect.arrayContaining(toolNames));
+    expect(destinations()).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['More, expanded']);
 });
 

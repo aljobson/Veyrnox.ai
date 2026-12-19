@@ -1,6 +1,14 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+    "toolsDir.section.generativeAi": "Generative KI",
+    "toolsDir.section.videoEditing": "Videobearbeitung",
+    "toolsDir.section.photoEditing": "Fotobearbeitung",
+    "toolsDir.section.musicAudio": "Musik und Audio",
+    "toolsDir.section.avatarsPerformance": "Avatare und Performance",
+    "toolsDir.section.productsAds": "Produkte und Werbung",
+    "toolsDir.section.publishingStreaming": "Veröffentlichung und Streaming",
+    "toolsDir.section.fileTools": "Datei-Tools",
     "paywallOffer.annualCounts": "In 12 Monaten bis zu {i} Bilder, {v} Videos oder {s} Songs (max. 60 Sekunden)",
     "paywallOffer.image": "Bis zu {n} Bilder pro Monat für je {c} Credits",
     "paywallOffer.video": "Oder {n} Videos pro Monat für je {c} Credits",

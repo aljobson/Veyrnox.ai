@@ -1,5 +1,11 @@
 [
   {
+    "id": "toolsDir.section.fileTools",
+    "english": "File tools",
+    "translation": "Herramientas de archivos",
+    "ratio": 2.4
+  },
+  {
     "id": "crunTemplates.subject.filter.all",
     "english": "All",
     "translation": "Todas",
