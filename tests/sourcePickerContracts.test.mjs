@@ -11,15 +11,24 @@ import * as slots from '../lib/generationSourceSlots.mjs';
 import * as inputTypes from '../lib/uploadInputTypes.mjs';
 import * as convert from '../app/veyrnox/_lib/uploadConvert.mjs';
 import * as pickedCheck from '../lib/pickedFileCheck.mjs';
+import * as audioRules from '../app/veyrnox/_lib/audioBarRules.mjs';
 import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
 
 const require = createRequire(import.meta.url);
 const read = path => (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const module = { exports: {} };
-const compiled = ts.transpileModule(read('app/veyrnox/_components/SourcePickers.js'), {
+const compile = path => ts.transpileModule(read(path), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
 }).outputText;
-const resolveImport = id => id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id);
+const compiled = compile('app/veyrnox/_components/SourcePickers.js');
+const load = (path, imports = {}) => {
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', compile(path))(id => imports[id] || require(id), loaded, loaded.exports);
+  return loaded.exports;
+};
+const audioBar = load('app/veyrnox/_components/AudioBar.jsx', { '../_lib/audioFocus': { claimAudioFocus() {}, releaseAudioFocus() {} }, '../_lib/audioBarRules.mjs': audioRules });
+const preview = { exports: load('app/veyrnox/_components/SourcePreview.js', { './AudioBar': audioBar }) };
+const resolveImport = id => id === './SourcePreview' ? preview.exports : id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id);
 new Function('require', 'module', 'exports', compiled)(resolveImport, module, module.exports);
 const render = (media, sources = {}) => renderToStaticMarkup(createElement(module.exports.SourcePickers, {
   media, sources, onPick() {}, onLibrary() {},
@@ -32,6 +41,27 @@ test('all declared source slots expose typed uploads and Library, including opti
   assert.equal((html.match(/type="file"/g) || []).length, 4, 'unknown slots remain unavailable');
   for (const kind of ['image', 'video', 'audio']) assert.ok(html.includes(`accept="${inputTypes.pickerAccept(kind)}"`), kind);
   assert.match(render({ endImage: {} }, { endImage: { assetId: 'fixture', previewUrl: 'https://fixture.test/end.png', label: 'End' } }), /alt="End image"/);
+});
+
+test('an attached video or sound is a player with its name, never a tick', () => {
+  const clip = { assetId: 'clip', previewUrl: 'https://fixture.test/clip.mp4', label: 'Clip' };
+  const song = { assetId: 'song', previewUrl: 'https://fixture.test/song.mp3', label: 'Song' };
+  for (const html of [render({ video: {}, audio: {} }, { video: clip, audio: song }), render({ video: { maxFiles: 2 }, audio: { maxFiles: 2 } }, { video: [clip], audio: [song] })]) {
+    assert.match(html, /<video src="https:\/\/fixture\.test\/clip\.mp4#t=0\.001" controls=""[^>]*aria-label="Clip"/);
+    assert.match(html, /role="group" aria-label="Song"[^>]*><div[^>]*data-vx-audio=""><audio src="https:\/\/fixture\.test\/song\.mp3"[^>]*><\/audio><div data-vx-audio-bar="inline"/);
+    assert.match(html, /aria-label="Play"/);
+    assert.doesNotMatch(html, /data-icon="check"/);
+  }
+});
+
+test('a file address is written as a browser writes it, and a signed address is untouched', () => {
+  const show = (kind, url) => renderToStaticMarkup(createElement(preview.exports.SourcePreview, { kind, url, label: 'File' }));
+  const signed = 'https://fixture.test/a%2Fb.mp4?sig=x%2By%3D';
+  for (const kind of ['image', 'video', 'audio']) {
+    for (const url of ['blob:https://fixture.test/1', signed, '/oddlings/a.webp']) assert.ok(show(kind, url).includes(`src="${url}`), `${kind} ${url}`);
+    assert.ok(show(kind, 'https://fixture.test/a?b="<c>').includes('src="https://fixture.test/a?b=%22%3Cc%3E'), kind);
+  }
+  assert.equal(new URL('https://fixture.test/a?b="<c>').href, 'https://fixture.test/a?b=%22%3Cc%3E');
 });
 
 test('source hints are MIME facts, not assumptions about speech or faces', () => {
@@ -170,4 +200,39 @@ test('compacting rows does not offer the first-position drawing action on a late
     assert.match(html, /photo.png/);
     assert.doesNotMatch(html, />Draw</);
   }
+});
+
+test('every attachment control shows keyboard focus and is at least 48px both ways', () => {
+  const html = renderToStaticMarkup(createElement(module.exports.SourcePickers, {
+    media: { image: { maxFiles: 4 } }, onPick() {}, onReorder() {}, onLibrary() {}, onDraw() {},
+    sources: { image: [{ file: { name: 'one.png' } }, { needsUpload: true, label: 'two.png' }, { assetId: 'a', label: 'three.png' }] },
+  }));
+  const labels = html.match(/<label [^>]*>/g) || [];
+  assert.equal(labels.length, 2, 'Reattach and Add');
+  for (const label of labels) {
+    assert.match(label, /has-focus-visible:outline-2/);
+    assert.match(label, /has-focus-visible:outline-vx-accent/);
+  }
+  assert.match(labels[0], /max-w-full/, 'the long Reattach wording wraps on a narrow phone');
+  assert.equal((html.match(/Ready|localReady|libraryReady/g) || []).length, 2, 'a file that must be attached again is not called ready');
+  const controls = [...labels, ...(html.match(/<button [^>]*>/g) || [])];
+  assert.ok(controls.length >= 10);
+  for (const control of controls) assert.ok(/min-h-12 min-w-12/.test(control) || /h-12 w-12/.test(control), control);
+});
+
+test('repeated file controls say which file they act on', () => {
+  const html = renderToStaticMarkup(createElement(module.exports.SourcePickers, {
+    media: { image: { maxFiles: 4 } }, onPick() {}, onReorder() {},
+    sources: { image: [{ file: { name: 'one.png' } }, { assetId: 'a', label: 'two.png' }, { assetId: 'b' }] },
+  }));
+  const buttons = html.match(/<button [^>]*>/g) || [];
+  assert.equal(buttons.length, 7);
+  const targets = buttons.map(button => {
+    const [own, row] = button.match(/aria-labelledby="([^"]*)"/)[1].split(' ');
+    assert.ok(button.includes(`id="${own}"`) && /aria-label="[^"]+"/.test(button), button);
+    return html.split(`id="${row}"`)[1].split('</span>')[0].replace(/^[^>]*>|<[^>]*>/g, '');
+  });
+  assert.equal(new Set(buttons.map(button => button.match(/aria-labelledby="([^"]*)"/)[1])).size, 7);
+  assert.deepEqual([...new Set(targets)].map(target => target.slice(-7)), ['one.png', 'two.png', targets.at(-1).slice(-7)]);
+  assert.match(targets.at(-1), / 3$/);
 });

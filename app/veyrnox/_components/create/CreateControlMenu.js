@@ -54,7 +54,7 @@ export function CreateControlMenu({ label, value, icon = 'sliders', children, as
   }, [open, close]);
   return <div {...props} data-create-chip ref={root} data-assistant-target={assistantTarget} className={`relative min-w-0 scroll-mt-24 ${open ? 'z-[75]' : ''}`}>
     <button {...triggerProps} ref={trigger} type="button" disabled={disabled} aria-haspopup="dialog" aria-controls={id} aria-expanded={open} aria-label={`${label}: ${value ?? ''}`}
-      onClick={() => open ? close() : changeOpen(true)} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 text-xs font-medium text-vx-fg hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50">
+      onClick={() => open ? close() : changeOpen(true)} className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 text-xs font-medium text-vx-fg hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50">
       <Icon name={icon} size={20} /><span className="max-w-36 truncate">{value || label}</span><Icon name="chevronDown" size={20} />
     </button>
     <div hidden={!open} className="fixed inset-0 bg-vx-base/80 sm:hidden" onPointerDown={close} aria-hidden="true" />
@@ -63,7 +63,7 @@ export function CreateControlMenu({ label, value, icon = 'sliders', children, as
       className="fixed inset-x-0 bottom-0 max-h-[80svh] overflow-y-auto overscroll-contain rounded-t-2xl border border-vx-border bg-vx-panel p-4 sm:absolute sm:inset-x-auto sm:bottom-auto sm:start-0 sm:top-full sm:mt-2 sm:w-80 sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-sm font-bold">{label}</span>
-        <button type="button" aria-label={closeLabel || label} onClick={close} className="grid size-11 place-items-center rounded-xl text-vx-fg-muted focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button>
+        <button type="button" aria-label={closeLabel || label} onClick={close} className="grid size-12 place-items-center rounded-xl text-vx-fg-muted focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" size={20} /></button>
       </div>
       {children}
     </div>

@@ -11,6 +11,7 @@ import { Main } from '../../_components/Main';
 import { Button } from '../../_components/Button';
 import { TimelineView } from '../../_components/editor/TimelineView';
 import { ProjectBar } from '../../_components/editor/ProjectBar';
+import { WinsMixPanel } from '../../_components/WinsMixPanel';
 import { MultitrackWorkspace } from '../../_components/editor/MultitrackWorkspace';
 import { EditorEmptyState } from '../../_components/editor/EditorEmptyState';
 import { EditorCreditsDialog } from '../../_components/editor/EditorCreditsDialog';
@@ -322,6 +323,6 @@ export default function EditorPage() {
             <h1 className="text-2xl font-black">{t("label.Video editor")}</h1>
             {!multitrack && <Button size="sm" variant="money" onClick={() => setCreditsOpen(true)}>{t('label.Credits')}</Button>}
         </div>
-        {multitrack ? <MultitrackWorkspace onCredits={() => setCreditsOpen(true)} /> : <Editor />}
+        {multitrack ? <MultitrackWorkspace onCredits={() => setCreditsOpen(true)} idlePanel={<WinsMixPanel />} /> : <><Editor /><WinsMixPanel /></>}
     </Main>{creditsOpen && <EditorCreditsDialog open onClose={() => setCreditsOpen(false)} />}</>;
 }

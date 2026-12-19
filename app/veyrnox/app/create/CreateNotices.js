@@ -6,7 +6,6 @@ import { SEEDANCE_REFERENCE_MODEL_ID } from '../../_lib/seedanceReference';
 import { sourceList, generationSlotKind, generationMimeTypes } from '../../../../lib/generationSourceSlots.mjs';
 import { TemplateHandoffCard } from '../../_components/TemplateHandoffCard';
 import { VoiceDescription } from '../../_components/VoiceDescription';
-import { SourceFitNotice } from '../../_components/SourceFitNotice';
 import { AddFilesDialog } from '../../_components/AddFilesDialog';
 import { TemplatePicker } from '../../_components/TemplatePicker';
 import { TemplatePhotoExample } from '../../_components/TemplatePhotoExample';
@@ -19,8 +18,7 @@ export function CreateNotices({
     focusCreateControl, activeTemplate, keptTemplate, keptTemplateModel, media, setAddFilesOpen, prompt, promptDisplay,
     aspectOptions, aspect, templateDuration, templateImageRequired, templateImageSource, templateImageCount, modelId, fidelity,
     templateBlocked, duration, seed, negative, voice, audioDuration, cinemaOn, characterOn, photoContract, boundCount,
-    setVoice, animationPortrait, portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, switchOffer,
-    switchForFiles, addFilesOpen, photosUnavailable, models, attachFiles, templatesOpen, goal, applyTemplate, templatePicking,
+    setVoice, animationPortrait, portraitStatus, animationMismatch, missingModel, addFilesOpen, photosUnavailable, models, attachFiles, templatesOpen, goal, applyTemplate, templatePicking,
     templatePickError, setTemplatePickError, setTemplatesOpen, sources, libraryFor, setLibraryFor, pickSource, drawing,
     applyDrawing, setDrawing
 }) {
@@ -73,10 +71,7 @@ export function CreateNotices({
 
           {animationPortrait && <div role="status" className="mt-4 rounded-xl border border-vx-border bg-vx-panel p-4 text-sm text-vx-fg-body">{portraitStatus}{animationMismatch && <p className="mt-2 text-vx-danger">{t("app.create.animationModel")}</p>}</div>}
           {missingModel && modelId === missingModel.fallbackId && <p role="status" data-testid="create-model-not-found" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.modelNotFound', { id: missingModel.id, name: missingModel.name })}</p>}
-          {attachNotice && <p role="status" className="mt-2 text-xs text-vx-fg-muted">{attachNotice}</p>}
-          <SourceFitNotice fit={sourceFit} />
-          {switchOffer && <button type="button" onClick={switchForFiles} className="mt-2 rounded-full border border-vx-border px-3 py-1.5 text-xs text-vx-fg hover:border-vx-accent">{t('app.create.attach.switchTo', { name: switchOffer.model.name })}</button>}
-          {addFilesOpen && !photosUnavailable && <AddFilesDialog capacity={attachCapacity(model, models)} onAdd={attachFiles} onClose={() => setAddFilesOpen(false)} />}
+          {addFilesOpen && !photosUnavailable && <AddFilesDialog capacity={attachCapacity(model, models)} onAdd={attachFiles} anyKind onClose={() => setAddFilesOpen(false)} />}
           {templatesOpen && <TemplatePicker models={models} goal={goal} selectedKind={model?.kind} onPick={applyTemplate} busy={templatePicking} error={templatePickError} onClose={() => { setTemplatePickError(''); setTemplatesOpen(false); }} />}
           {['swap-recast', 'swap-quick'].includes(modelId) && <p role="note" data-testid="swap-consent-notice" data-assistant-target="create.consent" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.swapConsentNotice')}</p>}
           {modelId === SEEDANCE_REFERENCE_MODEL_ID && <p role="note" data-testid="reference-likeness-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
