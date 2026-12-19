@@ -44,6 +44,10 @@ interface SourcePickerProps {
     // A source uploaded on the preceding guided-tool screen. The key itself is
     // held by the parent; this only renders the picker in its ready state.
     readonly initialReady?: boolean;
+    // Storage key of an already-uploaded source so its local preview thumbnail renders instead of a generic icon.
+    readonly initialUploadKey?: string;
+    // Library creation id when an existing reference came from the user's Library.
+    readonly initialAssetId?: string;
     // Human-readable state for a preselected Library creation. The route never carries its asset URL.
     readonly initialReadyLabel?: string;
     // A "w:h" ratio the photo is cropped to before it is uploaded (image-to-video models that take no ratio): '' sends it as it is.
@@ -72,6 +76,11 @@ export function rememberUploadPreview(key: string, uri: string | null): void {
 export function getUploadPreview(key: string): string | null {
     if (getCacheUser() !== uploadPreviewOwner) { uploadPreviews.clear(); uploadPreviewOwner = getCacheUser(); return null; }
     return uploadPreviews.get(key) ?? null;
+}
+function isRememberedPreview(uri: string | null | undefined): boolean {
+    if (!uri) return false;
+    for (const saved of uploadPreviews.values()) if (saved === uri) return true;
+    return false;
 }
 
 export async function choose(kind: Slot['kind'], onConverting?: () => void): Promise<PickedFile | null> {
@@ -182,7 +191,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             mounted.current = true;
             return () => {
                 mounted.current = false;
-                discardFramed(framed.current ?? undefined);
+                if (!isRememberedPreview(framed.current)) discardFramed(framed.current ?? undefined);
                 pickRun.current++;
                 drawEpoch.current++;
                 releaseOwned();
