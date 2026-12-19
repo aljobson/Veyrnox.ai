@@ -89,6 +89,10 @@ test('first run lists all six locked showcase clips (five Build 88 goal clips + 
     expect(firstPlayer.play).toHaveBeenCalled();
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Modern Montage');
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('135');
+    // Fixed 16:9 landscape frame and cover fit across all first-run clips.
+    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(16 / 9);
+    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+    expect(nodes('Image')[0].props.contentFit).toBe('cover');
     // Poster stays visible until first frame renders, then disappears, and returns on error.
     expect(nodes('Image')).toHaveLength(1);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());

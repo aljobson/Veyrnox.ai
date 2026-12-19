@@ -60,7 +60,7 @@ export default function TabsLayout() {
                     headerTitleAlign: 'left',
                     headerTitle: () => <Logo size={20} wordmark={tabHeaderShowsWordmark(width, fontScale)} palette={palette} />,
                     headerLeft: () => <MenuButton palette={palette} />,
-                    headerRight: () => <HeaderRight palette={palette} />,
+                    headerRight: () => <HeaderRight palette={palette} showCredits={route.name !== 'index'} />,
                     sceneStyle: { backgroundColor: palette.background, paddingLeft: insets.left, paddingRight: insets.right },
                     tabBarStyle: { backgroundColor: palette.background, borderTopColor: palette.border, borderTopWidth: StyleSheet.hairlineWidth },
                     tabBarActiveTintColor: scheme === 'dark' ? tabTone.glow : tabTone.fill,
