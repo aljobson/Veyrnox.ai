@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
-import { gatewayFetch, gatewayFetchFresh } from './gateway.js';
+import { gatewayFetch, gatewayFetchFresh, invalidateGatewayRead } from './gateway.js';
 export const nextMilestone = data => data?.milestones.find(m => !m.reached_at) ?? null;
 export function seenDiff(milestones, seen) {
     const reached = milestones.filter(m => m.reached_at);
@@ -28,15 +28,20 @@ export async function fetchYourWins(owner = ownerNow(), onFetched, detail = fals
     if (!request) {
         request = gatewayFetch(detail ? '/wins?view=detail' : '/wins').then(data => ownerNow() === owner && data?.ok === true ? data : null)
             .catch(() => null).then(data => {
-                if (ownerNow() === owner) cache.set(key, { at: Date.now(), data });
-                return data;
-            }).finally(() => pending.delete(key));
+                // A fresh read drops what was in flight, so an older answer never lands on top of newer figures.
+                const current = pending.get(key) === request;
+                if (current) pending.delete(key);
+                if (current && ownerNow() === owner) cache.set(key, { at: Date.now(), data });
+                return { data, current };
+            });
         pending.set(key, request);
     }
-    const data = await request;
+    const { data, current } = await request;
     if (ownerNow() !== owner) return null;
     onFetched?.(data);
-    return data;
+    if (current) return data;
+    const newer = await fetchYourWins(owner, undefined, detail);
+    return ownerNow() === owner ? newer ?? data : null;
 }
 export const cachedYourWins = owner => cache.get(owner)?.data ?? null;
 export async function fetchYourWinsFresh(owner = ownerNow()) {
@@ -47,6 +52,8 @@ export async function fetchYourWinsFresh(owner = ownerNow()) {
     if (owner !== ownerNow() || freshGeneration.get(owner) !== generation) return null;
     cache.set(owner, { at: Date.now(), data });
     pending.delete(owner);
+    pending.delete(detailKey(owner));
+    invalidateGatewayRead('/wins?view=detail');
     cache.delete(detailKey(owner));
     return data;
 }

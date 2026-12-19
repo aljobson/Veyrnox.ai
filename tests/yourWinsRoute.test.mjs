@@ -136,12 +136,47 @@ test('web caches per-account successes and refusals for five minutes and checks 
 
 test('web keeps the detail read apart from the plain one and a fresh read clears both',async()=>{
     const paths=[];const read=async path=>{paths.push(path);return fixture();};
-    const client=load('app/veyrnox/_lib/yourWins.js',{react:React,'../../lib/authClient.js':{getStoredUserId:()=>auth},'./gateway.js':{gatewayFetch:read,gatewayFetchFresh:read}});
+    const client=load('app/veyrnox/_lib/yourWins.js',{react:React,'../../lib/authClient.js':{getStoredUserId:()=>auth},'./gateway.js':{gatewayFetch:read,gatewayFetchFresh:read,invalidateGatewayRead(){}}});
     await client.fetchYourWins(auth);await client.fetchYourWins(auth,undefined,true);await client.fetchYourWins(auth,undefined,true);
     assert.deepEqual(paths,['/wins','/wins?view=detail']);
     await client.fetchYourWinsFresh(auth);await client.fetchYourWins(auth,undefined,true);
     assert.deepEqual(paths.slice(2),['/wins','/wins?view=detail']);
 });
+// Runs the real gateway client too, because it also shares reads that are still in flight.
+async function withHeldReads(fn) {
+    const fetch=globalThis.fetch,reads=[];
+    const account={getStoredUserId:()=>auth,getFreshAccessToken:async()=>'test-token',getSession:()=>({access_token:'test-token',user:{id:auth}}),clearSession(){}};
+    globalThis.fetch=url=>new Promise(resolve=>reads.push({path:String(url).replace('/api/v1',''),
+        answer:total=>{const body=fixture();body.all.creations.total=total;resolve(Response.json(body));},fail:()=>resolve(Response.json({error:'offline'},{status:400}))}));
+    const gateway=load('app/veyrnox/_lib/gateway.js',{'../../lib/authClient.js':account,'../../lib/mfaStepUpWait.js':{},
+        '../../lib/socialBrandSelection.js':{getSelectedSocialBrand:()=>'',setSelectedSocialBrand(){},assertSocialBrandSnapshot(){}},
+        '../../lib/analyticsClient.js':{captureOperationalError(){}},'../../lib/analyticsPrivacy.js':{normaliseGatewayPath:path=>path},'../../lib/apiErrorDetails.js':{apiErrorDetails:(body,status)=>({message:String(status),code:body?.error})}});
+    const client=load('app/veyrnox/_lib/yourWins.js',{react:React,'../../lib/authClient.js':account,'./gateway.js':gateway});
+    const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+    try{await fn({client,reads,settle,count:data=>data?.all.creations.total});}finally{globalThis.fetch=fetch;}
+}
+for(const detail of [true,false])test(`web drops an older in-flight ${detail?'chart':'card'} read once a fresh read lands`,()=>withHeldReads(async({client,reads,settle,count})=>{
+    const older=client.fetchYourWins(auth,undefined,detail);await settle();
+    const fresh=client.fetchYourWinsFresh(auth);await settle();
+    assert.deepEqual(reads.map(read=>read.path),[detail?'/wins?view=detail':'/wins','/wins']);
+    reads[1].answer(13);assert.equal(count(await fresh),13);
+    const newer=client.fetchYourWins(auth,undefined,detail);await settle();
+    assert.equal(reads.length,detail?3:2,'a chart opened after the fresh read asks again instead of joining the older request');
+    reads[0].answer(12);await settle();
+    const joined=client.fetchYourWins(auth,undefined,detail);await settle();
+    assert.equal(reads.length,detail?3:2,'the older request finishing leaves the newer one shared');
+    reads[2]?.answer(13);
+    assert.deepEqual([count(await newer),count(await joined)],[13,13]);
+    assert.equal(count(await older),13,'the screen that asked first also ends on the newer counts');
+    assert.equal(count(await client.fetchYourWins(auth,undefined,detail)),13,'the cache keeps the newer counts');
+    assert.equal(reads.length,detail?3:2);
+}));
+test('web falls back to the older counts when the read that replaces them fails',()=>withHeldReads(async({client,reads,settle,count})=>{
+    const older=client.fetchYourWins(auth,undefined,true);await settle();
+    const fresh=client.fetchYourWinsFresh(auth);await settle();reads[1].answer(13);await fresh;
+    reads[0].answer(12);await settle();assert.equal(reads.length,3);reads[2].fail();
+    assert.equal(count(await older),12);
+}));
 test('web page distinguishes initial loading from an unavailable response',()=>{
     let loading=true;
     const Page=load('app/veyrnox/app/account/wins/page.js',{
