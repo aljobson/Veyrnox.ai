@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { subscribeCacheUser } from './appCache';
+import { CLIP_EDIT_MODEL } from './clipEdit';
 import { config } from './config';
+import { starterModel } from './createOptions';
 import type { OneQuestionChoice } from './firstProfile';
 import type { t } from './i18n';
-import type { CatalogModel } from './media';
+import { estimateCredits, type CatalogModel } from './media';
 
 export interface FirstRunShowcaseClip {
     readonly id: string;
@@ -24,7 +26,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         titleKey: 'paywallOffer.clip.modernMontage',
         video: '/showcase/viral-modern-montage.mp4',
         poster: '/showcase/viral-modern-montage.jpg',
-        modelIds: ['kling-3.0-i2v'],
+        modelIds: ['veo-3.1-lite-kie'],
         goalChoice: 'video',
     },
     {
@@ -32,7 +34,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         titleKey: 'paywallOffer.clip.flashComic',
         video: '/showcase/viral-flash-comic.mp4',
         poster: '/showcase/viral-flash-comic.jpg',
-        modelIds: ['kling-3.0-i2v'],
+        modelIds: ['flux-2-pro'],
         goalChoice: 'image',
     },
     {
@@ -40,7 +42,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         titleKey: 'paywallOffer.clip.nightlifeDjSet',
         video: '/showcase/creator-community-nightlife-dj-set.mp4',
         poster: '/showcase/creator-community-nightlife-dj-set.jpg',
-        modelIds: ['kling-3.0-i2v'],
+        modelIds: ['ace-step-1.5'],
         goalChoice: 'audio',
     },
     {
@@ -48,7 +50,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         titleKey: 'paywallOffer.clip.editTheSky',
         video: '/showcase/creator-edit-the-sky.mp4',
         poster: '/showcase/creator-edit-the-sky.jpg',
-        modelIds: ['kling-3.0-i2v'],
+        modelIds: [CLIP_EDIT_MODEL],
         goalChoice: 'edit-video',
     },
     {
@@ -56,7 +58,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         titleKey: 'paywallOffer.clip.musicVideoDuo',
         video: '/showcase/creator-community-music-video-duo.mp4',
         poster: '/showcase/creator-community-music-video-duo.jpg',
-        modelIds: ['kling-3.0-i2v'],
+        modelIds: [],
         goalChoice: 'edit-music',
     },
     {
@@ -114,6 +116,24 @@ export function nextShowcaseClipIndex(index: number, total: number = GOAL_SHOWCA
     return total > 0 ? (index + 1) % total : 0;
 }
 
+function toolModelForChoice(
+    choice: OneQuestionChoice,
+    models: readonly CatalogModel[],
+): CatalogModel | null {
+    if (choice === 'video' || choice === 'image') {
+        const preferred = choice === 'image' ? 'flux-2-pro' : 'veo-3.1-lite-kie';
+        return models.find(m => !m.gated && m.id === preferred && !!starterModel([m], choice))
+            ?? starterModel(models, choice);
+    }
+    if (choice === 'audio') {
+        return models.find(m => !m.gated && m.id === 'ace-step-1.5') ?? null;
+    }
+    if (choice === 'edit-video') {
+        return models.find(m => !m.gated && m.id === CLIP_EDIT_MODEL) ?? null;
+    }
+    return null;
+}
+
 export function clipCreditsFor(
     clip: FirstRunShowcaseClip,
     models: readonly CatalogModel[],
@@ -121,6 +141,12 @@ export function clipCreditsFor(
 ): number | null {
     const direct = liveTemplateCredits[clip.id];
     if (Number.isSafeInteger(direct) && direct > 0) return direct;
+    if (clip.goalChoice) {
+        const toolModel = toolModelForChoice(clip.goalChoice, models);
+        if (!toolModel || !Number.isSafeInteger(toolModel.credits) || toolModel.credits <= 0) return null;
+        const price = estimateCredits(toolModel, toolModel.durations[0] ?? null);
+        return Number.isSafeInteger(price) && price > 0 ? price : null;
+    }
     if (clip.modelIds.length === 0) return null;
     const parts = clip.modelIds.map(id => models.find(m => !m.gated && m.id === id)?.credits ?? 0);
     return parts.every(n => Number.isSafeInteger(n) && n > 0) ? parts.reduce((sum, n) => sum + n, 0) : null;
