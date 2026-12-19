@@ -49,6 +49,9 @@ try {
     const current0711 = (await readFile(new URL('../packages/db/schema/supabase/0711_user_public_handles.sql', import.meta.url), 'utf8'))
         .replace(/^(BEGIN|COMMIT);$/gm, '');
     await c.query(current0711); await c.query(current0711);
+    const current0712 = (await readFile(new URL('../packages/db/schema/supabase/0712_music_soundcloud_publishing.sql', import.meta.url), 'utf8'))
+        .replace(/^(BEGIN|COMMIT);$/gm, '');
+    await c.query(current0712); await c.query(current0712);
 
     // 1. Nobody else's account, nobody's guess.
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
@@ -253,6 +256,7 @@ try {
         'push_tokens', 'push_outbox', 'push_token_writes', 'user_blocks', 'creator_profiles', 'first_goals', 'library_favourites', 'create_drafts', 'checkin_streaks', 'paid_music_passes',
         'smart_cut_applications', 'smart_cut_reconciliations', // purged by hold-aware deleted_at trigger (0706)
         'handle_registry', 'handle_legacy_bindings', 'handle_backfill_conflicts', 'handle_erasure_authorizations', 'handle_surface_consents', // inert prepared schema (0711); retired/purged on activation
+        'music_soundcloud_publishes', // queued/terminal deleted, in-flight scrubbed to opaque fence by deleted_at trigger (0712)
     ]);
     const WITH_AUTH_USER = new Set(['organisation_members', 'workspace_members', 'project_members', 'api_requests', 'editor_requests',
         'social_connection_selections', 'social_oauth_states', 'film_studio_projects', 'film_studio_save_windows', 'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes', 'music_beat_save_windows', 'mfa_recovery_codes', 'mfa_recovery_attempts']);
@@ -261,6 +265,7 @@ try {
     const RETAINED = new Set([
         // Music (0649): no words of the person's on these; they tie jobs to money, delivery, rights and lineage.
         'music_download_claims', 'music_download_periods', 'music_export_attempts', 'music_export_quotes',
+        'music_soundcloud_user_generations', 'music_soundcloud_subject_revocations', // content-free generation & subject-revocation fences (0712)
         'music_generation_candidates', 'music_generation_quotes', 'music_generation_requests', 'music_publication_attestations',
         'music_rights_attestations', 'music_stem_quotes', 'music_stem_requests', 'music_target_stem_quotes',
         'music_target_stem_requests', 'music_track_add_requests', 'music_version_sources',
