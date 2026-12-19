@@ -1,7 +1,7 @@
 import { rawText } from '../lib/i18n/translate';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MIN_TARGET } from '../lib/a11y';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
 import type { ApiClient } from '../lib/api';
 import { formatLocale, t } from '../lib/i18n';
 import { libraryChoices, type LibraryChoice } from '../lib/librarySource';
@@ -49,7 +49,6 @@ export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
     const choices = useMemo(() => libraryChoices(jobs ?? [], models, kind), [jobs, models, kind]);
 
     return (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet} onAccessibilityEscape={onClose}>
                 <View style={styles.bar}>
                     <Text style={styles.title} accessibilityRole="header">{t('libsrc.title')}</Text>
@@ -62,39 +61,35 @@ export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
                 ) : jobs === null ? (
                     <ActivityIndicator color={colors.accent} />
                 ) : (
-                    <FlatList
-                        data={choices}
-                        keyExtractor={(c) => c.jobId}
-                        onEndReached={() => next && load(next)}
-                        ListEmptyComponent={failed ? <Text style={styles.error}>{t('library.loadError')}</Text> : <Text style={styles.muted}>{t(next ? 'libsrc.emptyMore' : 'libsrc.empty', { kind: t(`libsrc.kind.${kind}`) })}</Text>}
-                        ListFooterComponent={next ? <Pressable accessibilityRole="button" style={styles.more} onPress={() => load(next)}><Text style={styles.moreText}>{t('libsrc.older')}</Text></Pressable> : undefined}
-                        renderItem={({ item }) => (
-                            <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${item.name}, ${new Date(item.createdAt).toLocaleDateString(formatLocale())}`)} style={styles.row} onPress={() => { onPick(item); onClose(); }}>
+                    <View>
+                        {!choices.length ? (failed ? <Text style={styles.error}>{t('library.loadError')}</Text> : <Text style={styles.muted}>{t(next ? 'libsrc.emptyMore' : 'libsrc.empty', { kind: t(`libsrc.kind.${kind}`) })}</Text>) : null}
+                        {choices.map(item => (
+                            <Pressable key={item.jobId} accessibilityRole="button" accessibilityLabel={rawText(`${item.name}, ${new Date(item.createdAt).toLocaleDateString(formatLocale())}`)} style={styles.row} onPress={() => { onPick(item); onClose(); }}>
                                 <JobThumb links={links} jobId={item.jobId} />
                                 <View style={styles.text}>
                                     <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
                                     <Text style={styles.muted}>{new Date(item.createdAt).toLocaleDateString(formatLocale())}</Text>
                                 </View>
                             </Pressable>
-                        )}
-                    />
+                        ))}
+                        {next ? <Pressable accessibilityRole="button" style={styles.more} onPress={() => load(next)}><Text style={styles.moreText}>{t('libsrc.older')}</Text></Pressable> : undefined}
+                    </View>
                 )}
             </View>
-        </Modal>
     );
 }
 
 const styles = StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: colors.background, padding: 16, gap: 8 },
-    bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TARGET },
+    sheet: { backgroundColor: colors.background, padding: 16, gap: 8 },
+    bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
     title: { color: colors.text, fontSize: 18, fontWeight: '700', flexShrink: 1 },
-    done: { minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 12 },
+    done: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
     doneText: { color: colors.accent, fontWeight: '700', fontSize: 16 },
     row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
     text: { flex: 1, gap: 2 },
     name: { color: colors.text, fontSize: 16 },
     muted: { color: colors.muted, fontSize: 13 },
-    more: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
+    more: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     moreText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
     error: { color: colors.danger },
 });

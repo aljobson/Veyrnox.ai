@@ -18,6 +18,9 @@ import { checkPicked, kindOfMime, pickedProblem, slotsFor, type PickedFile, type
 import { pickedImageFile } from '../lib/pickedImage';
 import { isConsentDeclined, uploadMessage, uploadSource } from '../lib/uploads';
 import { rememberUploadPreview } from './SourcePicker';
+import { Image } from 'expo-image';
+import { LibraryVideoPreview } from './library/LibraryVideoPreview';
+import { JobThumb, useAssetLinks } from './JobThumb';
 import { ds } from '../theme';
 
 type Source = 'photos' | 'files' | 'library';
@@ -31,6 +34,19 @@ interface SwitchOffer {
     readonly model: CatalogModel;
     readonly files: PickedFile[];
     readonly library: readonly LibraryPick[];
+}
+
+function PendingMedia({ offer, api }: { offer: SwitchOffer; api: ApiClient }) {
+    const links = useAssetLinks(api);
+    const styles = useThemedStyles(sheets);
+    return <View style={styles.row}>
+        {offer.library.map(item => <JobThumb key={item.jobId} links={links} jobId={item.jobId} size={88} playVideo />)}
+        {offer.files.map((file, index) => {
+            const kind = kindOfMime(file.mimeType);
+            return kind === 'video' ? <View key={index} style={styles.preview}><LibraryVideoPreview url={file.uri} /></View>
+                : kind === 'image' ? <Image key={index} source={{ uri: file.uri }} contentFit="cover" cachePolicy="memory" style={styles.preview} /> : null;
+        })}
+    </View>;
 }
 
 const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/wave'];
@@ -76,7 +92,7 @@ interface Props {
     // True while a source upload on the form is in flight: attaching waits so nothing is replaced under it.
     readonly blocked?: boolean;
     readonly onBusy?: (busy: boolean) => void;
-    // The Create tab shows the other model in place; without this the route is replaced.
+    // The Create tab shows the other model in place; standalone forms update their current route parameters.
     readonly onOpen?: (route: ReturnType<typeof createHandoff>) => void;
 }
 
@@ -140,7 +156,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
         setOffer(null);
         setBusy('files');
         try {
-            await place(chosen.files, chosen.library, valid, true);
+            await place(chosen.files, chosen.library, valid, chosen.model);
         } catch (err) {
             if (valid()) setError(isConsentDeclined(err) ? null : uploadMessage(err));
         } finally {
@@ -148,7 +164,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
         }
     }
 
-    async function place(files: PickedFile[], library: readonly LibraryPick[], valid: () => boolean, switchModel = false) {
+    async function place(files: PickedFile[], library: readonly LibraryPick[], valid: () => boolean, switchModel?: CatalogModel) {
         const picked: Picked[] = [];
         const problems: string[] = [];
         for (const file of files) {
@@ -165,18 +181,30 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             ...picked,
         ];
         // The open model stays: files that it has no slot for are refused rather than moved to another model.
-        const catalog = current && !switchModel ? [current] : await fetchCatalog();
+        const catalog = switchModel ? [switchModel] : current ? [current] : await fetchCatalog();
         if (!valid()) return;
         const plan = openForm && current ? planOpenForm(current, items, references.map(ref => ({ slot: ref.slot, kind: referenceKind(ref) }))) : planAttachments(catalog, current, items);
-        if (!plan) {
+        if (switchModel && (!plan || plan.model.id !== switchModel.id || plan.unused.length)) {
+            setError(t('attachFromDevice.nomodeltakesthosefilesrightnow'));
+            return;
+        }
+        if (current && !switchModel && plan && plan.model.id !== current.id) {
+            setOffer({ model: plan.model, files, library });
+            return;
+        }
+        if (!plan || (openForm && plan.unused.length)) {
             // Say which model is open and which one takes the files; the switch itself is the person's tap.
-            const other = current && onPlaced && !problems.length ? planAttachments(await fetchCatalog(), current, items) : null;
+            const other = current && !switchModel && !problems.length ? planAttachments(await fetchCatalog(), current, [
+                ...(openForm ? uniqueReferences(references).map(ref => ({ kind: referenceKind(ref), ref })) : []), ...items,
+            ]) : null;
             if (!valid()) return;
             // The open model has a slot of that kind but it is full: switching would not be the honest advice, so say what was left out.
             const hasSlot = !!current && slotsFor(current).some(slot => items.some(item => item.kind === slot.kind));
-            if (current && other && other.model.id !== current.id && !hasSlot) { setOffer({ model: other.model, files, library }); return; }
-            setError(problems[0] ?? (hasSlot ? plural('attachFromDevice.skippedFiles', items.length) : t('attachFromDevice.nomodeltakesthosefilesrightnow')));
-            return;
+            if (current && other && other.model.id !== current.id && !other.unused.length && (!hasSlot || items.some(item => !slotsFor(current).some(slot => slot.kind === item.kind)))) { setOffer({ model: other.model, files, library }); return; }
+            if (!plan) {
+                setError(problems[0] ?? (hasSlot ? plural('attachFromDevice.skippedFiles', items.length) : t('attachFromDevice.nomodeltakesthosefilesrightnow')));
+                return;
+            }
         }
         const merged: GenerationReference[] = [];
         const abort = new AbortController();
@@ -188,7 +216,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
                 setProgress(t('attachFromDevice.uploadingof', { value1: ++done, value2: picked.length }));
                 const key = await uploadSource(api, item.file, item.contentType, () => {}, abort.signal);
                 if (!valid()) return;
-                if (item.kind === 'image' && typeof rememberUploadPreview === 'function') rememberUploadPreview(key, item.file.uri);
+                if (item.kind !== 'audio' && typeof rememberUploadPreview === 'function') rememberUploadPreview(key, item.file.uri);
                 merged.push({ origin: 'upload', slot, key });
             }
         }
@@ -200,7 +228,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
         }
         const moved = plan.assignments.filter(a => 'ref' in a.item && a.slot !== a.item.ref.slot).length;
         const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length + moved, !!current && plan.model.id !== current.id);
-        if (onOpen) onOpen(route); else router.replace(route);
+        if (onOpen) onOpen(route); else router.setParams(route.params);
     }
 
     return (
@@ -217,6 +245,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             {progress ? <Text variant="footnote" tone="tertiary" accessibilityLiveRegion="polite" style={styles.hint}>{progress}</Text> : null}
             {offer && current ? (
                 <View style={styles.offer}>
+                    <PendingMedia offer={offer} api={api} />
                     <Text variant="body" accessibilityLiveRegion="polite">{t('attachFromDevice.modelTakesNoFiles', { value1: current.name, value2: offer.model.name })}</Text>
                     {offer.model.id === 'seedance-2.0-reference' ? <Text variant="footnote" tone="tertiary">{t('app.create.referenceLikenessNotice')}</Text> : null}
                     <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
@@ -230,11 +259,12 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
 
 const sheets = themedStyles((p) => ({
 
-    grow: { flex: 1 },
+    grow: { flexGrow: 1, flexBasis: 132, minHeight: 48 },
+    preview: { width: 88, height: 88, borderRadius: ds.radius.sm, overflow: 'hidden' },
     box: { gap: ds.space.sm },
     label: { color: p.textPrimary, },
     hint: { color: p.textTertiary, },
-    row: { flexDirection: 'row', gap: ds.space.sm },
+    row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     error: { color: p.danger },
     offer: { gap: ds.space.sm },
 }));

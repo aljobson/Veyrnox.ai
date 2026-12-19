@@ -10,6 +10,7 @@ import { t } from '../src/lib/i18n';
 import { ApiError } from '../src/lib/api';
 
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
+jest.mock('expo-image', () => ({ Image: Object.assign((props: any) => require('react').createElement('Image', props), { loadAsync: async (uri: string) => ({ uri }) }) }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }));
 jest.mock('../src/lib/uploads', () => ({ uploadSource: jest.fn(), uploadMessage: () => 'upload error' }));
 jest.mock('../src/lib/music', () => ({ analyzeMusicInspiration: jest.fn() }));
@@ -68,6 +69,7 @@ test('uploads only the freshly rendered JPEG and posts the image kind', async ()
     expires_at: '2026-11-24T12:00:00Z', idempotent: false });
   await click(t('music.create.inspiration.rights')); await click(t('music.create.inspiration.chooseImage'));
   expect(upload).toHaveBeenCalledWith(api, { uri: 'file:///cache/rendered-no-exif.jpg', size: 1200 }, 'image/jpeg', expect.any(Function), expect.any(AbortSignal));
+  expect(root.container.queryAll(n => n.props.testID === 'inspiration-preview')[0]?.props.source.uri).toBe('file:///cache/rendered-no-exif.jpg');
   expect(upload.mock.calls[0][1].uri).not.toContain('original-with-exif');
   expect(analyze).toHaveBeenCalledWith(api, 'image', 'uploads/user/rendered.jpg', expect.stringMatching(/^music-inspire-/), expect.any(AbortSignal));
   expect(applied).not.toHaveBeenCalled();

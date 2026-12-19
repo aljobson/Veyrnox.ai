@@ -70,7 +70,6 @@ import { estimateCredits, fetchCatalog, kindOf, promptRequired, textInput, type 
 import { expectedDurationMs } from '../../lib/generationProgress';
 import { portraitAsPickedFile, startOddlingId } from '../../lib/oddlingsAnimate';
 import { legacyReferences, replaceSlotReferences, slotsFor, type GenerationReference, type PickedFile, type SlotName } from '../../lib/sources';
-import { ds } from '../../theme';
 import { plural, t } from '../../lib/i18n';
 import { creativeFeature } from '../../lib/creativeFeatures';
 import { consumeCreativeSourceHandoff, readCreativeSourceHandoff } from '../../lib/creativeSourceHandoff';
@@ -78,7 +77,7 @@ const PLACEHOLDER: Record<string, string> = { topic: 'form.topicPlaceholder' };
 /** The one Image and Video form. The pushed page and the Create tab both show it. */
 export function CreateForm({ entry, host }: { readonly entry: CreateEntry; readonly host?: CreateHost }) {
     const styles = useThemedStyles(sheets);
-    const { modelId: linkedModelId, swap, prompt: presetPrompt, duration: presetDuration, aspect: presetAspect, startOddling, tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative, recipe, sourceHandoff, switched, followup, kind, sourceJob, filmId, shotId, promptVersion, promptContext, photoGuide } = entry; useSwapRedirect(tid); const modelId = /* a link carries the public id (nano-banana-a1); the catalog uses the internal one */ typeof linkedModelId === 'string' ? internalModelId(linkedModelId) : linkedModelId;
+    const { modelId: linkedModelId, swap, prompt: presetPrompt, duration: presetDuration, aspect: presetAspect, startOddling, tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative, recipe, sourceHandoff, followup, kind, sourceJob, filmId, shotId, promptVersion, promptContext, photoGuide } = entry; useSwapRedirect(tid); const modelId = /* a link carries the public id (nano-banana-a1); the catalog uses the internal one */ typeof linkedModelId === 'string' ? internalModelId(linkedModelId) : linkedModelId;
     // A template also brings its name, picture, shape and what it needs; each is checked before it is used.
     const template = useMemo(() => activeTemplate({ tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative }, modelId, ['veyrnox.ai', hostOf(API_BASE)]), [tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative, modelId]);
     const templatePreset = templateOnOriginalModel({ tmodel }, modelId);
@@ -192,7 +191,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
                 setOpts(value => ({ ...value, aspect: value.aspect ?? base.aspect, negative: value.negative || base.negative }));
                 setReferences(handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
-                setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : [switched === '1' ? t('handoff.switchedModel', { model: found.name }) : null, handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null].filter(Boolean).join(' ') || null);
+                setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null);
                 if (handedSources?.settings) {
                     const saved = acceptedSettings(found, handedSources.settings);
                     setPrompt(typeof presetPrompt === 'string' ? presetPrompt : '');
@@ -227,7 +226,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
             })
             .catch(() => { if (valid()) setError(t(swap !== undefined ? 'form.modelGone' : 'form.modelLoad')); });
         return () => { live = false; };
-    }, [profileEpoch, swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched, beginRecovery, finishRecovery, draftReady]);
+    }, [profileEpoch, swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, beginRecovery, finishRecovery, draftReady]);
     // Carried into the form that Attach from device reopens: the words typed so far and the template that started it.
     const attachCarry = useMemo(() => {
         const out: Record<string, string> = {};
@@ -427,12 +426,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const typed = !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && isFormType(kindOf(model.modality));
     const question = !prompt.trim() && !results ? host?.question : null;
     return <SmartCutShapeSession key={owner}>
-        <CreateComposer scrollRef={scrollRef} footer={footer} attachOpen={sheet === 'attach'} inTab={!!host} below={host?.below} result={results || question ? null : <CreateResultPlaceholder />}
-            attach={<AttachSheet visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
-                <UploadLimitNote model={model} />
-                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={waiting} onBusy={setAttaching} onPlaced={placeAttached} onOpen={openHere && (route => openHere(entryOf(route)))} />}
-                {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
-            </AttachSheet>}>
+        <CreateComposer scrollRef={scrollRef} footer={footer} inTab={!!host} below={host?.below} result={results || question ? null : <CreateResultPlaceholder />}>
             {typed ? <CreateTypeTabs value={isVideo ? 'video' : 'image'} onChange={openType} disabled={busy || waiting} /> : null}
             <CreateJourneyRail step={step} />
             {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
@@ -449,6 +443,11 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                             counter={`${text.length}/${text_.max}`} onAttach={() => { setSourceSlot(null); setSheet('attach'); }}
                             onEnhance={() => router.push(skillPromptHref('prompt-writer', prompt, model.id))} onTemplates={template || results ? undefined : () => router.push('/create/presets')}
                         /> : null}
+            <AttachSheet scroll={scrollRef} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
+                <UploadLimitNote model={model} />
+                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={waiting} onBusy={setAttaching} onPlaced={placeAttached} onOpen={openHere && (route => openHere(entryOf(route)))} />}
+                {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
+            </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
             <OptionChipRow>
                 <OptionChip icon="cube" setting={t('create.model')} value={modelLabel} onPress={changeModel} />

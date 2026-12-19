@@ -1,3 +1,4 @@
+import { LibraryVideoPreview } from './library/LibraryVideoPreview';
 import { rawText } from '../lib/i18n/translate';
 import { Text, Button, Icon, themedStyles, useThemedStyles } from './ui';
 import * as DocumentPicker from 'expo-document-picker';
@@ -93,7 +94,6 @@ export async function choose(kind: Slot['kind'], onConverting?: () => void): Pro
 
 // Each row retains its own upload controller, progress and cancellation.
 export function SourcePicker(props: SourcePickerProps) {
-    const styles = useThemedStyles(sheets);
     return props.onReferences ? <ReferencePicker {...props} /> : <SourceFilePicker {...props} />;
 }
 function ReferencePicker(props: SourcePickerProps) {
@@ -158,8 +158,8 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
     // The Library creation in this slot, so its picture shows beside it (nothing is uploaded for it).
     const [libraryJob, setLibraryJob] = useState<string | null>(initialAssetId ?? null);
     const [status, setStatus] = useState<Status>(initialReady ? { step: 'ready' } : { step: 'empty' });
-    const [preview, setPreview] = useState<string | null>(() => (slot.kind === 'image' && initialUploadKey ? getUploadPreview(initialUploadKey) : null));
-    const shownPreview = preview ?? (status.step === 'ready' && slot.kind === 'image' && initialUploadKey ? getUploadPreview(initialUploadKey) : null);
+    const [preview, setPreview] = useState<string | null>(() => (slot.kind !== 'audio' && initialUploadKey ? getUploadPreview(initialUploadKey) : null));
+    const shownPreview = preview ?? (status.step === 'ready' && slot.kind !== 'audio' && initialUploadKey ? getUploadPreview(initialUploadKey) : null);
     const [error, setError] = useState<string | null>(null);
     const [choosing, setChoosing] = useState(false);
     const [libraryName, setLibraryName] = useState<string | null>(initialReadyLabel ?? null);
@@ -246,7 +246,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
         const current = new AbortController();
         controller.current = current;
         source.current = file;
-        setPreview(slot.kind === 'image' ? file.uri : null);
+        setPreview(slot.kind !== 'audio' ? file.uri : null);
         // An upload replaces a Library file chosen earlier for this slot.
         setLibraryName(null);
         setLibraryJob(null);
@@ -268,7 +268,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             if (sent !== file) setPreview(sent.uri);
             const key = await uploadSource(api, sent, sent === file ? checked.contentType : 'image/jpeg', (fraction) => { if (!current.signal.aborted) setStatus({ step: 'uploading', fraction }); }, current.signal);
             if (current.signal.aborted || !mounted.current) return;
-            if (slot.kind === 'image') rememberUploadPreview(key, sent.uri);
+            if (slot.kind !== 'audio') rememberUploadPreview(key, sent.uri);
             setStatus({ step: 'ready' });
             onChange(key);
             uploading.current = false;
@@ -347,7 +347,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('sourcePicker.choosefor', { value1: NOUN[slot.kind], value2: slot.label }))} onPress={pick} icon="paperclip" label={t('sourcePicker.choose', { value1: NOUN[slot.kind] })} />
             ) : (
                 <View style={styles.row}>
-                    {shownPreview ? <Image source={{ uri: shownPreview }} style={frame ? [styles.thumb, { width: Math.round(64 * frameRatio(frame)) }] : styles.thumb} contentFit="cover" /> : libraryJob ? <JobThumb links={links} jobId={libraryJob} size={64} /> : <View style={[styles.thumb, styles.thumbPlain, styles.thumbGlyph]} accessible={false} importantForAccessibility="no-hide-descendants"><Icon name={KIND_ICON[slot.kind]} size={24} /></View>}
+                    {shownPreview && slot.kind === 'video' ? <View style={styles.thumb}><LibraryVideoPreview key={shownPreview} url={shownPreview} /></View> : shownPreview ? <Image source={{ uri: shownPreview }} style={frame ? [styles.thumb, { width: Math.round(64 * frameRatio(frame)) }] : styles.thumb} contentFit="cover" /> : libraryJob ? <JobThumb playVideo links={links} jobId={libraryJob} size={64} /> : <View style={[styles.thumb, styles.thumbPlain, styles.thumbGlyph]} accessible={false} importantForAccessibility="no-hide-descendants"><Icon name={KIND_ICON[slot.kind]} size={24} /></View>}
                     <View style={styles.grow}>
                         {status.step === 'uploading' ? (
                             <View style={styles.status}>
