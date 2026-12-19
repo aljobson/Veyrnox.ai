@@ -334,6 +334,9 @@ try {
         // Public handles (0711): private server-internal handle registry, legacy bindings, conflict audit,
         // per-surface publication consents, and single-use erasure authorizations; all erased on account deletion.
         'handle_registry', 'handle_legacy_bindings', 'handle_backfill_conflicts', 'handle_erasure_authorizations', 'handle_surface_consents',
+        // SoundCloud publishing (0712): private server-internal generation/revocation fences and Music publish
+        // records; tokens/PKCE are never exported and all personal payloads are scrubbed/erased on account deletion.
+        'music_soundcloud_user_generations', 'music_soundcloud_subject_revocations', 'music_soundcloud_publishes',
         // Provider reference links contain public metadata only, are available in-app,
         // and are erased with the account. The generic export has no Music section yet.
         // Music actors and blocks (ADR-0367) follow the existing Music exclusion: no generic Music export section.
