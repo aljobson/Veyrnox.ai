@@ -95,10 +95,11 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
     const captionTitle = firstRun ? activeClip.title : t('paywallOffer.example');
     const captionText = total ? `${captionTitle} · ${plural('library.cost', total)}` : captionTitle;
     const captionLabel = [captionTitle, total ? plural('library.cost', total) : '', activeClip.isEllis ? t('paywallOffer.scene') : ''].filter(Boolean).join('. ');
+    const fit = firstRun ? 'cover' : 'contain';
     return <View testID="goal-preview-stage" style={{ gap: 10, flexDirection: beside ? 'row' : 'column', alignItems: 'center' }}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ aspectRatio: 1928 / 1072, ...frame, borderRadius: 16, overflow: 'hidden' }}>
-            {playing ? <Clip key={activeClip.id} source={videoUrl} onFrame={() => setShown(true)} onFailure={fail} /> : null}
-            {!playing || !shown ? <Image source={posterSource} contentFit="contain" style={StyleSheet.absoluteFill} /> : null}
+        <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ aspectRatio: firstRun ? 16 / 9 : 1928 / 1072, ...frame, borderRadius: 16, overflow: 'hidden' }}>
+            {playing ? <Clip key={activeClip.id} source={videoUrl} fit={fit} onFrame={() => setShown(true)} onFailure={fail} /> : null}
+            {!playing || !shown ? <Image source={posterSource} contentFit={fit} style={StyleSheet.absoluteFill} /> : null}
         </View>
         <View style={{ gap: 6, flexShrink: 1, width: beside ? undefined : '100%' }}>
             <Text testID="goal-preview-caption" maxFontSizeMultiplier={0} accessible accessibilityRole="image" accessibilityLabel={captionLabel} variant="caption" style={firstRun ? undefined : { color: 'white' }}>{captionText}</Text>
@@ -148,7 +149,7 @@ const sheets = themedStyles(p => ({
 }));
 
 // Mounting owns the native source. Expo releases the player on unmount, including timeout and background.
-function Clip({ source, onFrame, onFailure }: { source: string; onFrame: () => void; onFailure: () => void }) {
+function Clip({ source, fit, onFrame, onFailure }: { source: string; fit: 'cover' | 'contain'; onFrame: () => void; onFailure: () => void }) {
     const player = useVideoPlayer(source, p => {
         p.muted = true;
         p.loop = true;
@@ -186,7 +187,7 @@ function Clip({ source, onFrame, onFailure }: { source: string; onFrame: () => v
             player.pause();
         };
     }, [player]);
-    return <VideoView player={player} nativeControls={false} contentFit="contain" style={StyleSheet.absoluteFill}
+    return <VideoView player={player} nativeControls={false} contentFit={fit} style={StyleSheet.absoluteFill}
         onFirstFrameRender={() => {
             if (!alive.current || !waiting.current) return;
             waiting.current = false;
