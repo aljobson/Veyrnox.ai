@@ -22,6 +22,8 @@ Located in `~/.claude/agents/`:
 
 Delegate when the work splits into sizeable, independent pieces with a clear brief and a short result.
 Otherwise work directly. Run independent delegations in parallel.
+When you do delegate, pick the agent from the table above. The review triggers
+in [code-review.md](code-review.md) still apply.
 For changes to auth, payments or user data, use **security-reviewer**.
 
 ## Multi-Perspective Analysis

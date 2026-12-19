@@ -101,7 +101,8 @@ If a build starts failing after a dependency change, bisect these three first.
   `subscription_delta` / `subscription_balance`, with
   `free_balance + subscription_balance <= balance`. Only `subscription_grant`
   mints them, keyed by the paid invoice; the Stripe subscription webhook
-  reaches it through `grant_credit_subscription_invoice`. Debits spend Subscription, then Free, then
+  reaches it through `grant_credit_subscription_invoice`. Debits spend
+  Subscription, then Free, then
   Pack. Past `subscription_expires_at` they cannot be spent and the hourly
   sweep removes them; a renewal expires the previous cycle's remainder (no
   rollover). A refund returns to the bucket it came from; the part an ended
