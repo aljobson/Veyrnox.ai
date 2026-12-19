@@ -22,6 +22,10 @@ import { useReducedMotionResolved } from './ui/useReducedMotion';
 import { OfferButton } from './paywall/OfferButton';
 import { Text, themedStyles, useThemedStyles } from './ui';
 
+// Flash Comic's measured dimensions (1080x604, ~1.79:1) define the single fixed
+// frame used by all six first-run showcase clips with cover cropping and no letterboxing.
+export const FIRST_RUN_PREVIEW_ASPECT_RATIO = 1080 / 604;
+
 // Owner locked the six first-run showcase clips on 19 December 2026:
 // with nothing selected, cycle the five goal clips every 5s; when a goal is selected or focused,
 // show its matching clip; Chanel Dance sits last and is not tied to a goal.
@@ -97,7 +101,7 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
     const captionLabel = [captionTitle, total ? plural('library.cost', total) : '', activeClip.isEllis ? t('paywallOffer.scene') : ''].filter(Boolean).join('. ');
     const fit = firstRun ? 'cover' : 'contain';
     return <View testID="goal-preview-stage" style={{ gap: 10, flexDirection: beside ? 'row' : 'column', alignItems: 'center' }}>
-        <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ aspectRatio: firstRun ? 16 / 9 : 1928 / 1072, ...frame, borderRadius: 16, overflow: 'hidden' }}>
+        <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ aspectRatio: firstRun ? FIRST_RUN_PREVIEW_ASPECT_RATIO : 1928 / 1072, ...frame, borderRadius: 16, overflow: 'hidden' }}>
             {playing ? <Clip key={activeClip.id} source={videoUrl} fit={fit} onFrame={() => setShown(true)} onFailure={fail} /> : null}
             {!playing || !shown ? <Image source={posterSource} contentFit={fit} style={StyleSheet.absoluteFill} /> : null}
         </View>
