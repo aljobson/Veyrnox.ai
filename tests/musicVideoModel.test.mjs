@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, musicVideoModel, chosenModelId, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } from '../app/veyrnox/_lib/music/video/model.mjs';
+import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS, modelForShape, musicVideoModel, chosenModelId, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } from '../app/veyrnox/_lib/music/video/model.mjs';
 import { MODELS, modelNameForId } from '../app/veyrnox/_lib/tokens.js';
+import { LOOK_MAX, SHOT_MAX } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { buildRequest } from '../packages/adapters/crun.js';
 
 const dispatchSource = readFileSync(new URL('../lib/musicVideoDispatch.js', import.meta.url), 'utf8');
 
@@ -16,17 +18,57 @@ test('S3: the model endpoint is the one the dispatch accepts', () => {
   assert.ok(dispatchSource.includes(`'google/veo3-1-lite-t2v'`));
 });
 
-test('S2: every model makes 8 s shots at 720p, has its registry name, and its endpoint is one the dispatch accepts', () => {
+// MAGI-2 is not in the static list yet: its catalog row, name and price come with migrations 0668 and 0669.
+const MAGI = 'magi-2', MAGI_CREDITS = 128;
+
+test('S2: each model has its own shot length, size and shapes', () => {
+  assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.map((m) => [m.id, m.shotSeconds, m.shotResolution, m.aspects.join(' '), m.offered]), [
+    ['veo-3.1-lite-kie', 8, '720p', '9:16 16:9', true],
+    ['veo-3.1-fast-kie', 8, '720p', '9:16 16:9', true],
+    ['kling-2.6-pro-kie', 5, '1080p', '9:16 16:9', true],
+    ['seedance-2.0-fast', 5, '720p', '9:16 16:9', true],
+    ['magi-2', 5, '1080p', '9:16 16:9', true],
+    ['hailuo-02-kie', 6, '768p', '16:9', false],
+    ['wan-2.5-kie', 5, '720p', '9:16 16:9', false],
+    ['veo-3.1-kie', 8, '720p', '9:16 16:9', false],
+  ]);
+  assert.deepEqual(MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS.filter((m) => m.offered));
+});
+
+test('the length and the size are the ones the supplier is asked for, in every shape the model is listed with', () => {
+  for (const model of MUSIC_VIDEO_MODELS) for (const aspect_ratio of model.aspects) {
+    const built = buildRequest({ model: model.endpoint.slice(5) }, { prompt: 'A street', aspect_ratio });
+    assert.equal(built.ok, true, model.id);
+    const { input } = built.body;
+    assert.equal(input.duration, model.shotSeconds, model.id);
+    assert.equal(input.aspect_ratio, aspect_ratio, model.id);
+    // Kling names its 1080p tier "pro" and has no resolution field.
+    if (input.mode) assert.deepEqual([input.mode, model.shotResolution], ['pro', '1080p']);
+    else assert.equal(input.resolution, model.shotResolution, model.id);
+  }
+});
+
+test('a look and a shot at their full length fit every model that is offered, and not Wan', () => {
+  for (const model of MUSIC_VIDEO_MODELS) assert.ok(model.promptMax >= LOOK_MAX + SHOT_MAX + 1, model.id);
+  assert.ok(MUSIC_VIDEO_SHOT_MODELS.find((m) => m.id === 'wan-2.5-kie').promptMax < LOOK_MAX + SHOT_MAX);
+});
+
+test('a model is used only for a shape it makes; the one that cannot make 9:16 falls back to the default', () => {
+  assert.equal(modelForShape('kling-2.6-pro-kie', '9:16').id, 'kling-2.6-pro-kie');
+  assert.equal(modelForShape('kling-2.6-pro-kie', '1:1'), MUSIC_VIDEO_MODEL);
+  for (const id of ['hailuo-02-kie', 'gone', null]) assert.equal(modelForShape(id, '9:16'), MUSIC_VIDEO_MODEL);
+});
+
+test('S2: every model has its registry name, and its endpoint is one the dispatch accepts', () => {
   assert.equal(MUSIC_VIDEO_MODELS[0], MUSIC_VIDEO_MODEL, 'the first is the default');
   for (const model of MUSIC_VIDEO_MODELS) {
-    assert.deepEqual([model.shotSeconds, model.shotResolution], [8, '720p'], model.id);
-    assert.equal(model.name, modelNameForId(model.id));
+    if (model.id !== MAGI) assert.equal(model.name, modelNameForId(model.id));
     assert.ok(dispatchSource.includes(`['${model.endpoint}', '${model.endpoint.replace('crun:', '')}']`), model.id);
   }
 });
 
 test('the default is the cheapest model offered, so a dearer one is always the person’s own choice', () => {
-  const price = (id) => MODELS.find((model) => model.id === id).credits;
+  const price = (id) => (id === MAGI ? MAGI_CREDITS : MODELS.find((model) => model.id === id).credits);
   for (const { id } of MUSIC_VIDEO_MODELS) assert.ok(price(MUSIC_VIDEO_MODEL.id) <= price(id), id);
 });
 

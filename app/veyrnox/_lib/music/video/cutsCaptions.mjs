@@ -1,8 +1,11 @@
+import { DEFAULT_SHOT_SECONDS } from './model.mjs';
+
 // Beat-synced cuts and lyric captions of a music video (ADR-0381 amendment, migration 0666). The Worker and the
 // browser use these rules; private.music_video_cuts_valid and private.music_video_captions_valid use the same numbers.
 // Caption bounds equal the schema-v2 render document (editorTimeline.mjs LIMITS), so nothing a quote accepts can be
 // refused at the join.
-export const SHOT_MS = 8000;
+// A segment is at most one shot long: 8 s unless the chosen model's shots are shorter (model.mjs).
+export const SHOT_MS = DEFAULT_SHOT_SECONDS * 1000;
 export const MIN_SEGMENT_MS = 2000;
 export const MAX_SEGMENT_MS = SHOT_MS;
 export const MAX_CAPTIONS = 10;
@@ -20,15 +23,14 @@ export const CAPTION_PRESETS = Object.freeze({
 // UTF-16 code units equals characters, as in SQL.
 const BAD_CAPTION = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/;
 
-const shotsFor = (lengthSeconds) => Math.ceil(lengthSeconds / 8);
 const int = (n) => Number.isSafeInteger(n);
 
-/** True when `cuts` splits a part of `lengthSeconds` into its shots with every segment 2..8 s. */
-export function validCuts(cuts, lengthSeconds) {
-  const shots = shotsFor(lengthSeconds), end = lengthSeconds * 1000;
+/** True when `cuts` splits a part of `lengthSeconds` into its shots with every segment from 2 s to one shot length. */
+export function validCuts(cuts, lengthSeconds, shotSeconds = DEFAULT_SHOT_SECONDS) {
+  const shots = Math.ceil(lengthSeconds / shotSeconds), end = lengthSeconds * 1000;
   if (!Array.isArray(cuts) || shots < 2 || cuts.length !== shots - 1 || !cuts.every(int)) return false;
   const edges = [0, ...cuts, end];
-  return edges.every((edge, i) => i === 0 || (edge - edges[i - 1] >= MIN_SEGMENT_MS && edge - edges[i - 1] <= MAX_SEGMENT_MS));
+  return edges.every((edge, i) => i === 0 || (edge - edges[i - 1] >= MIN_SEGMENT_MS && edge - edges[i - 1] <= shotSeconds * 1000));
 }
 
 export const validCaptionText = (text) => typeof text === 'string' && text.length >= 1 && text.length <= CAPTION_TEXT_MAX

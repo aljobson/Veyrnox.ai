@@ -164,7 +164,7 @@ test('closed persistent controls keep the same content hidden and named dialogs 
 test('advanced music effects stay mounted and refusal focus opens More', () => {
   const page = read('music/video/VideoNew.jsx'), more = read('music/video/VideoMoreControls.jsx');
   assert.match(page, /keepMounted open=\{moreOpen\}/);
-  assert.match(more, /<VideoBeatPanel key=\{`\$\{song.versionId\}:\$\{part.startMs\}:\$\{part.lengthSeconds\}`\}/);
+  assert.match(more, /<VideoBeatPanel key=\{`\$\{song.versionId\}:\$\{part.startMs\}:\$\{part.lengthSeconds\}:\$\{shotSeconds\}`\}/);
   assert.doesNotMatch(more, /moreOpen/);
   // A refused look opens More to show the style choices.
   assert.match(page, /if \(fresh.at !== 'unknown'\) setMoreOpen\(true\)/);
