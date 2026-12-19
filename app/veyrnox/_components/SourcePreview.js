@@ -2,8 +2,19 @@
 import { useEffect, useState } from 'react';
 import { VxAudio } from './AudioBar';
 
+// Only a picked file, a secure address or our own path is shown; any other address is dropped.
+function shownAddress(address) {
+  if (typeof address !== 'string') return '';
+  if (address.startsWith('blob:')) return address;
+  if (address.startsWith('https://')) return address;
+  if (address.startsWith('//')) return '';
+  if (address.startsWith('/')) return address;
+  return '';
+}
+
 /** The attached file itself: the picture, or a player for a video or a sound. `label` is what a screen reader calls it. */
-export function SourcePreview({ kind, url, label, className }) {
+export function SourcePreview({ kind, url: address, label, className }) {
+  const url = shownAddress(address);
   if (!url) return null;
   // The fragment makes iOS paint the first frame instead of a black box.
   if (kind === 'video') return <video src={url.includes('#') ? url : `${url}#t=0.001`} controls playsInline preload="metadata" aria-label={label} className="max-h-48 w-full rounded-sm bg-black object-contain" />;
