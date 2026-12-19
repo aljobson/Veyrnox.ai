@@ -1,5 +1,7 @@
+import { DEFAULTS } from '../../_lib/liveEdit/settings.js';
+import { LiveSlider } from '../../_components/LiveSlider';
 import { HAIR_SHADES, HAIR_PRESETS } from '../../../../packages/live-edit/hair.js';
-export function HairControls({ t, hair, update, state, retry, control, range }) {
+export function HairControls({ t, hair, update, state, retry, control, percent }) {
     const shades = { copper: t('app.photoStudio.hair.copper'), plum: t('app.photoStudio.hair.plum'), teal: t('app.photoStudio.hair.teal'), blonde: t('app.photoStudio.hair.blonde') };
     const modes = { solid: t('app.photoStudio.hair.solid'), ombre: t('app.photoStudio.hair.ombre'), highlights: t('app.photoStudio.hair.highlights') };
     const presets = { copperGlow: t('app.photoStudio.hair.copperGlow'), goldenOmbre: t('app.photoStudio.hair.goldenOmbre'), plumLights: t('app.photoStudio.hair.plumLights') };
@@ -27,9 +29,7 @@ export function HairControls({ t, hair, update, state, retry, control, range }) 
             <label className="mt-4 block text-sm">{t('app.photoStudio.hair.mode')}<select className={`${control} mt-2 w-full`} value={hair.mode} onChange={e => change({ mode: e.target.value })}>{Object.entries(modes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
             {swatches(shadeField)}
             {hair.mode === 'ombre' && swatches(tipField)}
-            <label className="mt-4 block text-sm"><span className="flex justify-between gap-4"><span>{t('app.photoStudio.hair.strength')}</span><output className="font-vx-mono text-vx-fg-muted">{Math.round(hair.strength * 100)}</output></span>
-                <input className={range} type="range" min="0" max="1" step="0.01" value={hair.strength} onChange={e => change({ strength: Number(e.target.value) })} />
-            </label>
+            <div className="mt-4"><LiveSlider id="studio-hair-strength" label={t('app.photoStudio.hair.strength')} min={0} max={1} step={0.01} value={hair.strength} formatValue={percent} resetValue={DEFAULTS.hair.strength} onChange={strength => change({ strength })} /></div>
         </fieldset>
         <p className="mt-3 text-xs leading-relaxed text-vx-fg-muted">{t('app.photoStudio.hair.help')}</p>
     </section>;

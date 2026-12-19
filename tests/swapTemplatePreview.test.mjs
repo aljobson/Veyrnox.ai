@@ -14,6 +14,7 @@ const mocks = {
   '../../../components/I18nProvider.jsx': { useI18n: () => ({ t: (k, v) => `${v?.title} preview` }) },
   '../_lib/useTemplates.js': { fetchTemplate: async () => null },
   '../_lib/useClipPlayback': { useClipPlayback: () => {} },
+  './PreviewFailed.jsx': { PreviewFailed: () => null },
   '../_lib/tokens': { presetTitle: x => x },
 };
 new Function('require', 'module', 'exports', out)(id => { if (id in mocks) return mocks[id]; throw Error('missing mock ' + id); }, mod, mod.exports);

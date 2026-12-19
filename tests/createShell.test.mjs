@@ -14,7 +14,7 @@ const t = (key, values) => key === 'create.oneScreen.balance' ? `Balance: ${valu
 function load(path, imports = {}) {
   const output = { exports: {} };
   const code = ts.transpileModule(read(path), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function('require', 'module', 'exports', code)(id => imports[id] ?? (id === './ControlChip' ? load('create/ControlChip.jsx') : id === '../Modal' ? load('Modal.js') : id.endsWith('I18nProvider') ? { useI18n: () => ({ t }) } : id.endsWith('/Icon') ? { Icon: () => null } : require(id)), output, output.exports);
+  new Function('require', 'module', 'exports', code)(id => imports[id] ?? (id === './ControlChip' ? load('create/ControlChip.jsx') : id === '../../_lib/usePriceChange' ? { usePriceChange: () => ({ mark: '', spoken: '' }) } : id === '../Modal' ? load('Modal.js') : id.endsWith('I18nProvider') ? { useI18n: () => ({ t }) } : id.endsWith('/Icon') ? { Icon: () => null } : require(id)), output, output.exports);
   return output.exports;
 }
 const html = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
@@ -72,6 +72,7 @@ function popoverHarness(context, { small = false, controlled = false, keepMounte
     useRef(initial) { const i = cursor++; return slots[i] ??= { current: initial }; },
     useCallback(fn, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) slots[i] = { value: fn, deps }; return slots[i].value; },
     useEffect(fn, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) pending.push(() => { slots[i]?.cleanup?.(); slots[i] = { deps, cleanup: fn() }; }); },
+    useLayoutEffect(fn, deps) { hooks.useEffect(fn, deps); },
   };
   const { ControlPopover } = load('create/ControlPopover.jsx', { react: hooks });
   const child = React.createElement('input', { id: 'persistent-field' });
