@@ -15,6 +15,7 @@ test('Settings has one Request a feature link, to the public board, in a safe ne
   assert.match(links[0], /target="_blank"/);
   assert.match(links[0], /rel="noopener noreferrer"/);
   assert.match(links[0], /Request a feature/);
+  assert.match(links[0], /class="[^"]*\bmin-h-12\b/, 'a 48px target');
   assert.match(links[0], /sr-only[^>]*>[^<]*opens in a new tab/, 'a screen reader hears that it leaves the page');
 });
 

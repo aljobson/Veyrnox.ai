@@ -99,7 +99,7 @@ export function SettingsPanel({ models, model, busy, onSelectModel, tiers, onTie
           className="flex-1 rounded-lg border border-vx-border px-3 py-2 text-sm hover:border-vx-accent">{allOpen ? t("app.chat.settings.closeAll") : t("app.chat.settings.openAll")}</button>
       </div>
       <a href={FEATURE_BOARD} target="_blank" rel="noopener noreferrer"
-        className="flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-lg border border-vx-border px-3 py-2 text-sm hover:border-vx-accent">
+        className="flex min-h-12 shrink-0 items-center justify-between gap-2 rounded-lg border border-vx-border px-3 py-2 text-sm hover:border-vx-accent">
         <span>{t("app.chat.settings.requestFeature")}{' '}<span className="sr-only">{t("app.chat.settings.newTab")}</span></span>
         <Icon name="arrowUpRight" size={14} className="text-vx-fg-muted rtl:-scale-x-100" />
       </a>
