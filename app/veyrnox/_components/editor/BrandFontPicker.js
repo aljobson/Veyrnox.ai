@@ -1,6 +1,7 @@
 'use client';
 import { useId, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
+import { Icon } from '../Icon';
 import { TEXT_FONTS } from '../../_lib/editorTextStyle.mjs';
 
 /** One drop-down for the kit's fonts: closed it shows the fonts in use, open it lists every system font. */
@@ -15,7 +16,7 @@ export function BrandFontPicker({ fonts, onChange }) {
     <button type="button" data-testid="brand-fonts" aria-label={current ? `${title}: ${current}` : title} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-vx-border bg-vx-base px-3 py-2 text-start text-xs focus-visible:outline focus-visible:outline-vx-accent">
       <span className="min-w-0 truncate" style={fonts.length === 1 ? { fontFamily: fonts[0] } : undefined}>{current || '-'}</span>
-      <span aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>▾</span>
+      <Icon name="chevronDown" size={20} className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
     </button>
     <div id={listId} hidden={!open} role="group" aria-label={title} className="rounded-xl border border-vx-border bg-vx-base p-2">
       {open && TEXT_FONTS.map(font => <label key={font} className="flex min-h-11 items-center gap-2 px-1 text-xs" style={{ fontFamily: font }}>
