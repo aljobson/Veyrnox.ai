@@ -20,7 +20,7 @@ The database cannot delete a file in object storage. So the database decides, by
 
 - `r2_key` (unique), `queued_at`, `attempts`, `last_error`: packages/db/schema/supabase/0016_asset_retention.sql:17
 - `not_before`, a delay before a key may be removed: packages/db/schema/supabase/0397_editor_server_render_library.sql:3
-- Filled by `expire_assets` (packages/db/schema/supabase/0016_asset_retention.sql:42) and by `delete_user_job` (packages/db/schema/supabase/0688_unknown_submit_settle.sql:477)
+- Filled by `expire_assets` (defined at packages/db/schema/supabase/0016_asset_retention.sql:32, its insert at packages/db/schema/supabase/0016_asset_retention.sql:42) and by `delete_user_job` (defined at packages/db/schema/supabase/0688_unknown_submit_settle.sql:419, its insert at packages/db/schema/supabase/0688_unknown_submit_settle.sql:477)
 
 ## Connected to
 

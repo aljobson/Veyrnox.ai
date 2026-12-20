@@ -34,7 +34,7 @@ The file lives in object storage; the row is how we know whose it is. Access is 
 
 ## If you change this
 
-- **Hits:** `job_stored`, which records the file (packages/db/schema/supabase/0077_asset_content_hash.sql:40); `get_user_asset`; `expire_assets` (packages/db/schema/supabase/0016_asset_retention.sql:32); `delete_user_job`, which queues the file for removal (packages/db/schema/supabase/0688_unknown_submit_settle.sql:477)
+- **Hits:** `job_stored`, which records the file (packages/db/schema/supabase/0077_asset_content_hash.sql:40); `get_user_asset`; `expire_assets` (defined at packages/db/schema/supabase/0016_asset_retention.sql:32), which queues expired files at packages/db/schema/supabase/0016_asset_retention.sql:42; `delete_user_job` (defined at packages/db/schema/supabase/0688_unknown_submit_settle.sql:419), which queues the file for removal at packages/db/schema/supabase/0688_unknown_submit_settle.sql:477
 - **Does not hit:** the [Ledger entry](../money/ledger-entry.md); removing a file moves no credits
 
 ## Surfaces
