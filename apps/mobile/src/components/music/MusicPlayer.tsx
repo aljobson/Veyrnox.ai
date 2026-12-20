@@ -9,7 +9,7 @@ import { ds } from '../../theme';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 
 // `name` tells two players on one screen apart for screen readers; the visible text is unchanged.
-export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { input: PlaybackInput; onDuration?: (seconds: number) => void; autoPlay?: boolean; name?: string }) {
+export function MusicPlayer({ input, onDuration, autoPlay = false, compact = false, name }: { input: PlaybackInput; onDuration?: (seconds: number) => void; autoPlay?: boolean; compact?: boolean; name?: string }) {
     const s = useThemedStyles(sheets);
     const player = useMusicPlayer();
     const { state } = player;
@@ -18,9 +18,10 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
     const prepare = useRef(player.prepare);
     prepare.current = player.prepare;
     useEffect(() => {
+        if (player.initializing) return;
         if (autoPlay) void play.current(input);
         else void prepare.current(input);
-    }, [autoPlay, input]);
+    }, [autoPlay, input, player.initializing]);
     useEffect(() => { if (state.duration > 0) onDuration?.(state.duration); }, [onDuration, state.duration]);
     const message = t(`music.player.${state.state}`);
     const named = (text: string) => name ? `${rawText(name)}: ${rawText(text)}` : text;
@@ -34,9 +35,9 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
             // Before the length is known and nothing has played, a bare "0 seconds" says nothing: show no line.
             if (duration <= 0 && position === 0 && (state.state === 'idle' || state.state === 'loading')) return null;
             return <Text variant="footnote" tone="secondary">{duration > 0 ? t('music.progress', { position, duration }) : plural('form.seconds', position)}</Text>; })()}
-        <View style={s.controls}>
+        <View style={compact ? s.box : s.controls}>
             <Button variant="secondary" icon="seekBack" iconOnly label={t('music.back10')} accessibilityLabel={named(t('music.back10'))} onPress={() => void player.seek(state.position - 10)} disabled={state.state === 'idle' || state.state === 'loading'} />
-            <View style={s.play}>
+            <View style={compact ? undefined : s.play}>
                 <Button icon={state.state === 'playing' ? 'pauseFill' : state.state === 'error' || state.state === 'held' ? undefined : 'playFill'} label={t(state.state === 'playing' ? 'music.pause' : state.state === 'error' || state.state === 'held' ? 'music.retry' : 'music.play')} accessibilityLabel={named(toggle)}
                     disabled={state.state === 'loading'} onPress={() => state.state === 'playing' ? player.pause() : void player.play(input)} />
             </View>

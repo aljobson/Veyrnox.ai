@@ -2220,6 +2220,12 @@
     "ratio": 2.22
   },
   {
+    "id": "musicDiscover.home.browseByMood",
+    "english": "Browse by mood",
+    "translation": "मूड के अनुसार ब्राउज़ करें",
+    "ratio": 1.86
+  },
+  {
     "id": "musicPublic.unblock",
     "english": "Unblock",
     "translation": "अनब्लॉक करें",
