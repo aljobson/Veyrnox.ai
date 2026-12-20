@@ -20,14 +20,13 @@ type Props = {
     projects: Project[] | null; locked: boolean;
     onAssetsChange<T>(change: (rows: readonly AssetRow[]) => { next: AssetRow[]; result: T }): T;
     onCatalogChanged(): void;
-    onProjectDeleted?(projectId: string): void;
 };
 const sizeLabel = (b: number | null) => b === null ? '' : b >= 1_000_000 ? `${formatNumber(b / 1_000_000, 1)} MB` : `${formatNumber(Math.max(1, Math.round(b / 1000)))} KB`;
 const details = (a: BrandAsset) => [a.type, a.width && a.height ? `${a.width}×${a.height}` : '', a.seconds ? `${a.seconds}s` : '', sizeLabel(a.bytes)].filter(Boolean).join(' · ');
 
 const hiddenProjectsByWorkspace = new Map<string, readonly string[]>();
 
-export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked, onAssetsChange, onCatalogChanged, onProjectDeleted }: Props) {
+export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked, onAssetsChange, onCatalogChanged }: Props) {
     const { api, beginSessionTask } = useAuth();
     const [project, setProject] = useState<string | null>(null);
     const [hiddenProjectIds, setHiddenProjectIds] = useState<readonly string[]>(() => hiddenProjectsByWorkspace.get(workspaceId) ?? []);
@@ -56,7 +55,13 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
             return next;
         });
         if (project === target.id) setProject(null);
-        onProjectDeleted?.(target.id);
+    }
+
+    function restoreProjects() {
+        if (locked || uploading) return;
+        hiddenProjectsByWorkspace.delete(workspaceId);
+        setHiddenProjectIds([]);
+        setNote(null);
     }
 
     function confirmDeleteProject(target: Project) {
@@ -137,7 +142,10 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
             {catalog?.truncated ? <Text style={styles.help}>{t('brand.assetsMore')}</Text> : null}
             {rows.length < ASSET_MAX ? <>
                 <Text style={styles.title} accessibilityRole="header">{t('brand.upload.title')}</Text>
-                {visibleProjects?.length === 0 ? <Text style={styles.help}>{t('brand.upload.noProject')}</Text> : null}
+                {projects?.length === 0 ? <Text style={styles.help}>{t('brand.upload.noProject')}</Text> : null}
+                {projects?.some(p => hiddenProjectIds.includes(p.id)) ? (
+                    <Action label={t('brand.project.restore')} disabled={uploading} onPress={restoreProjects} />
+                ) : null}
                 {!!visibleProjects?.length ? <>
                     <Text style={styles.label}>{t('brand.upload.project')}</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{visibleProjects.map(p => (
@@ -148,7 +156,7 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
                             <Pressable
                                 testID={`brand-project-delete-${p.id}`}
                                 accessibilityRole="button"
-                                accessibilityLabel={rawText(`${t('projects.delete')} ${p.name}`)}
+                                accessibilityLabel={rawText(t('brand.project.removeLabel', { name: p.name }))}
                                 accessibilityState={{ disabled: uploading }}
                                 disabled={uploading}
                                 onPress={() => confirmDeleteProject(p)}

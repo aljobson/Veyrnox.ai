@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import Screen from '../src/app/(app)/brand-kit';
 import { BrandKitEditor } from '../src/components/brand/BrandKitEditor';
 import { ApiError } from '../src/lib/api';
-import { emptyKit, type Kit, type KitAsset } from '../src/lib/brandKit';
+import { emptyKit, parseKitState, type Kit, type KitAsset } from '../src/lib/brandKit';
 import { TEXT_DEFAULTS } from '../src/lib/brandKitStyles';
 import { t } from '../src/lib/i18n';
 const mockRequest = jest.fn(), mockPut = jest.fn(), mockPhotos = jest.fn(), mockFiles = jest.fn();
@@ -239,3 +239,56 @@ test('deleting a saved project asks for confirmation and removes only the picked
     expect(has('Build a Smart Cut')).toBe(true);
     alertSpy.mockRestore();
 });
+
+test('the last hidden project can be restored after reopening Brand kit and used for uploads', async () => {
+    const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+    projectList = [{ id: id(77), name: 'Last project', workspace_id: WS }];
+    await mount();
+    try {
+        await press('Remove Last project from the Brand kit list');
+        const confirm = alert.mock.calls[0][2]?.find(button => button.style === 'destructive');
+        await act(async () => { confirm?.onPress?.(); });
+        expect(has('Last project')).toBe(false);
+        expect(has(t('brand.upload.noProject'))).toBe(false);
+        expect(buttons('Restore hidden projects')).toHaveLength(1);
+        await act(async () => root.unmount());
+        await mount();
+        expect(has(t('brand.upload.noProject'))).toBe(false);
+        expect(buttons(t('brand.upload.files'))).toHaveLength(0);
+        await press('Restore hidden projects');
+        expect(has('Last project')).toBe(true);
+        expect(buttons(t('brand.upload.photos'))).toHaveLength(1);
+        await press(t('brand.upload.files'));
+        expect(reservations()[0][0]).toBe(`/api/v1/projects/${id(77)}/assets`);
+        expect(mockRequest.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+    } finally { alert.mockRestore(); }
+});
+
+test('saved fonts retain their first occurrence order', () => {
+    const fonts = ['Georgia', 'Arial', 'Georgia', 'Impact', 'Arial'];
+    expect(parseKitState({ kit: { fonts } }).kit.fonts).toEqual(['Georgia', 'Arial', 'Impact']);
+});
+
+test.each([{ fonts: ['Georgia'] }, { fonts: ['Georgia', 'Georgia'] }])(
+    'the last font stays checked, announced and saved after an attempted deselection ($fonts)', async ({ fonts }) => {
+        kit = { ...kit, fonts };
+        await mount();
+        const trigger = () => root.container.queryAll(n => n.props.testID === 'brand-fonts-dropdown')[0];
+        const toggle = async () => act(async () => trigger().props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        await toggle();
+        const rows = () => root.container.queryAll(n => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel === 'Georgia');
+        expect(rows()).toHaveLength(1);
+        const font = () => rows()[0];
+        expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await act(async () => font().props.onClick?.({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await toggle();
+        expect(trigger().props.accessibilityState.expanded).toBe(false);
+        expect(trigger().props.accessibilityLabel).toBe(`${t('brand.fonts')}: Georgia`);
+        expect(has('Georgia')).toBe(true);
+        expect(has('Georgia, Georgia')).toBe(false);
+        await type(t('brand.name'), 'Updated kit');
+        await save();
+        expect(saved().fonts).toEqual(['Georgia']);
+    },
+);

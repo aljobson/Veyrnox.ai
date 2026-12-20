@@ -87,6 +87,8 @@ export default {
     "brand.asset.field.url": "Asset {number} licence link (https)",
     "brand.asset.removeLabel": "Remove {name} from the kit",
     "brand.asset.remove": "Remove",
+    "brand.project.removeLabel": "Remove {name} from the Brand kit list",
+    "brand.project.restore": "Restore hidden projects",
     "brand.project.removeTitle": "Remove from Brand kit?",
     "brand.project.removeHelp": "This removes the project from your Brand kit list only. Nothing in your Library or edits is deleted.",
     "brand.asset.add": "Add from this workspace",
