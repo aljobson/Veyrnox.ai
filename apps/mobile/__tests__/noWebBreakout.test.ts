@@ -6,10 +6,14 @@ const { join } = require('path');
 const root = join(__dirname, '../src');
 // WebViews are exceptional native boundaries. Keep this list exact so a new import cannot silently turn a native
 // feature into a hosted page. The B1 harness is a build-gated diagnostic, not a user-facing route.
-const allowedWebViews: Record<string, string> = {
-    'auth/TurnstileView.tsx': 'Cloudflare Turnstile has no native challenge SDK.',
-    'components/cinema/YouTubeEmbed.tsx': 'YouTube requires its policy-controlled embedded player.',
-    'components/dev/BeatEngineSpikeHarness.tsx': 'Build-gated audio-engine diagnostic; never reachable in an ordinary release.',
+const allowedWebViews: Record<string, { load: WebViewLoad; reason: string }> = {
+    'auth/TurnstileView.tsx': { load: 'import', reason: 'Cloudflare Turnstile has no native challenge SDK.' },
+    'components/cinema/YouTubeEmbed.tsx': { load: 'import', reason: 'YouTube requires its policy-controlled embedded player.' },
+    'components/dev/BeatEngineSpikeHarness.tsx': { load: 'import', reason: 'Build-gated audio-engine diagnostic; never reachable in an ordinary release.' },
+    'components/music/MusicReferenceLinksCard.tsx': {
+        load: 'require',
+        reason: 'The opt-in reference shelf uses policy-controlled YouTube and SoundCloud embedded players only after an explicit user action.',
+    },
 };
 // Exact files AND arguments: another browser call in an allowed file still fails.
 const allowed: Record<string, { call: string; reason: string }[]> = {
@@ -35,6 +39,11 @@ const allowed: Record<string, { call: string; reason: string }[]> = {
     'components/account/MfaCard.tsx': [{ call: 'openURL(pending.uri)', reason: 'The existing isTotpUri gate allows only otpauth TOTP enrollment.' }],
     'components/templates/SwapAttemptStatus.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}`)', reason: 'Contact support in the mail app about an unresolved swap run; the scheme is fixed.' }],
     'components/legal/LegalDocumentView.tsx': [{ call: 'openURL(target.href)', reason: 'legalLink classifies only mailto addresses as mail; other addresses are inert.' }],
+    'components/music/MusicReferenceLinksCard.tsx': [
+        { call: 'openBrowserAsync(canonicalUrl)', reason: 'The user explicitly opens a provider URL after its HTTPS host passes the provider-specific allowlist.' },
+        { call: 'openBrowserAsync(YOUTUBE_TERMS_URL)', reason: 'The user explicitly opens the fixed HTTPS YouTube terms URL.' },
+        { call: 'openBrowserAsync(SOUNDCLOUD_TERMS_URL)', reason: 'The user explicitly opens the fixed HTTPS SoundCloud terms URL.' },
+    ],
     'components/paywall/PaywallSheet.tsx': [{ call: 'openBrowserAsync(billing.managementURLasstring)', reason: 'Apple/Google subscription management belongs to the store.' }],
     'components/editor/assetPacks/AssetPackLibrarySheet.tsx': [{ call: 'openURL(selected.attribution.url)', reason: 'A validated local asset manifest may carry an optional HTTPS source or licence URL which the user explicitly chooses to inspect.' }],
 };
@@ -188,15 +197,15 @@ test('every external call has an explicit system-flow exception, with no unused 
     expect(found).toEqual(Object.fromEntries(Object.entries(allowed).map(([file, entries]) => [file, entries.map(e => e.call).sort()])));
     for (const entries of Object.values(allowed)) entries.forEach(e => expect(e.reason.length).toBeGreaterThan(20));
 });
-test('only the exact native-boundary allowlist directly imports react-native-webview', () => {
+test('only the exact native-boundary allowlist loads react-native-webview', () => {
     const found = files(root).filter(file => webViewLoads(readFileSync(join(root, file), 'utf8')).length > 0).sort();
     expect(found).toEqual(Object.keys(allowedWebViews).sort());
-    for (const [file, reason] of Object.entries(allowedWebViews)) {
-        expect(reason.length).toBeGreaterThan(20);
-        // An allowlisted boundary owns its WebView directly. It may not become a generic re-export that lets any
+    for (const [file, policy] of Object.entries(allowedWebViews)) {
+        expect(policy.reason.length).toBeGreaterThan(20);
+        // An allowlisted boundary owns its WebView load directly. It may not become a generic re-export that lets any
         // caller bypass this file-level review.
         const source = readFileSync(join(root, file), 'utf8');
-        expect(webViewLoads(source)).toEqual(['import']);
+        expect(webViewLoads(source)).toEqual([policy.load]);
         expect(webViewSpecifiers(source)).toEqual(['react-native-webview']);
         expect(reExportedWebViewBindings(source)).toEqual([]);
         expect(genericWrapperInputs(source)).toEqual([]);

@@ -19,6 +19,7 @@ import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
 import type { MusicLyricToolSet } from '../../../components/music/MusicLyricTools';
 import { MusicCoWrite, MusicLyricReviewBody } from '../../../components/music/MusicCoWrite';
 import { MusicOwnedSourcesCard } from '../../../components/music/MusicOwnedSourcesCard';
+import { MusicReferenceLinksCard } from '../../../components/music/MusicReferenceLinksCard';
 import { MusicRightsTick } from '../../../components/music/MusicRightsTick';
 import { MusicStyleSheet } from '../../../components/music/MusicStyleSheet';
 import { MusicNotice } from '../../../components/music/MusicNotice';
@@ -422,6 +423,7 @@ export default function MusicCreate() {
                             <Button variant="secondary" label={t('music.create.discard')} disabled={state.busy} onPress={() => flow.attempts.dismiss()} />
                         </> : null}
                         {simple && e.features?.sources ? <MusicOwnedSourcesCard api={api} title={t('music.create.attachAudio')} /> : null}
+                        <MusicReferenceLinksCard api={api} sourcesEnabled={Boolean(e.features?.sources)} />
                         <View style={s.startFrom} accessibilityRole="toolbar">
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />

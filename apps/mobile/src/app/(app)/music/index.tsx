@@ -13,6 +13,7 @@ import { SongCover } from '../../../components/library/MediaTape';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
 import { MusicOwnedSourcesCard } from '../../../components/music/MusicOwnedSourcesCard';
+import { MusicReferenceLinksCard } from '../../../components/music/MusicReferenceLinksCard';
 import { listSongs, getEntitlements, getLibraryTab } from '../../../lib/music/client';
 import { loadSongCovers } from '../../../lib/music/songCovers';
 import { useVideosState } from '../../../lib/music/video/useVideosAvailable';
@@ -108,6 +109,7 @@ function Library() {
                 items={results.songs.data as readonly MusicSongRow[]} render={song => <DiscoverTile key={song.id} title={song.title} uri={covers.get(song.id)}
                     label={song.title} onPress={() => open(song)} />} /> : null}
             {sourcesOn ? <MusicOwnedSourcesCard api={api} /> : null}
+            <MusicReferenceLinksCard api={api} sourcesEnabled={sourcesOn} />
         </> : null}
         {off ? <EmptyState title={t('music.off')} body={t('music.offBody')} actionLabel={t('music.back')} href="/audio" /> : <>
             <SegmentedControl value={currentTab} onChange={value => { setTab(value); setHook(null); }}
