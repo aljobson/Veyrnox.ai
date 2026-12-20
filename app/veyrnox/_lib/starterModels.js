@@ -28,8 +28,8 @@ export function canStartFromPrompt(model) {
     && model.credits >= 0;
 }
 
-// The fastest measured model that starts from a prompt; equal speed goes to the lower price.
-export function starterModel(models, goal = 'image') {
+// Every model of the goal that starts from a prompt, fastest measured first; equal speed goes to the lower price.
+export function promptModels(models, goal = 'image') {
   const candidates = modelsForGoal(models, goal).filter(canStartFromPrompt);
   const rank = speedRank(candidates);
   return [...candidates].sort((a, b) => (
@@ -37,7 +37,12 @@ export function starterModel(models, goal = 'image') {
     || a.credits - b.credits
     || String(a.name || a.id).localeCompare(String(b.name || b.id))
     || String(a.id).localeCompare(String(b.id))
-  ))[0] || null;
+  ));
+}
+
+// The fastest measured model that starts from a prompt; equal speed goes to the lower price.
+export function starterModel(models, goal = 'image') {
+  return promptModels(models, goal)[0] || null;
 }
 
 // The paid catalog's preferred starting row, falling back to the
