@@ -12,13 +12,13 @@ export function CreateSources({
     sourceEpoch, sourceRefused, model, setDrawing, setLibraryFor, sourceDurationMax, activeTemplate
 }) {
   return (<>          <div className="scroll-mt-24" data-assistant-target={Object.keys(media).length ? 'create.upload' : undefined}>
-            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} exampleKind={templatePhotoExampleKind(activeTemplate)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
-              setSources(previous => ({ image: Array.from({ length: boundCount }, (_, i) => {
+            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} exampleKind={templatePhotoExampleKind(activeTemplate)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} previews={sourceList(sources.image).map(source => source.previewUrl)} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
+              setSources(previous => ({ ...previous, image: [...Array.from({ length: boundCount }, (_, i) => {
                 const old = sourceList(previous.image)[i];
                 if (i !== index) return old || {};
                 if (old?.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(old.previewUrl);
                 return file ? { file, previewUrl: URL.createObjectURL(file) } : {};
-              }) })); setConsent(true);
+              }), ...sourceList(previous.image).slice(boundCount)] })); setConsent(true);
             }} /> : <SourcePickers frame={takesFrame(modelId) ? frame : ''} tokens={/@(Image|Video|Audio)\d/i.test(prompt)} media={media} sources={sources} onPick={pickSource} onConvertingChange={setSourcesConverting} resetKey={`${modelId}|${accountEpoch}`} epochRef={sourceEpoch} locked={attachConverting} refused={sourceRefused} onReorder={(slot, from, to) => { setConsent(true); setSources(prev => moveSlotSource(prev, slot, from, to)); }}
               onDraw={model?.kind === 'image' ? () => setDrawing(true) : null} onLibrary={setLibraryFor} />}
           </div>

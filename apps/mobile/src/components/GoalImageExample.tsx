@@ -17,6 +17,6 @@ export function GoalImageExample({ models }: { models?: CatalogModel[] }) {
         style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'center', gap: 10 }}>
         <Image accessible={false} source={require('../../assets/first-run/first-run-image.webp')} contentFit="contain"
             style={firstRun ? { width: '100%', height: 220 } : { width: 88, height: 88, borderRadius: 16 }} />
-        <Text accessible={false} variant="footnote" maxFontSizeMultiplier={0} style={{ flexShrink: 1, color: firstRun ? undefined : 'white' }}>{rawText(caption)}</Text>
+        <Text testID="goal-image-example-caption" accessible={false} variant="footnote" maxFontSizeMultiplier={0} style={firstRun ? { flexShrink: 1 } : { flexShrink: 1, color: 'white' }}>{rawText(caption)}</Text>
     </View>;
 }

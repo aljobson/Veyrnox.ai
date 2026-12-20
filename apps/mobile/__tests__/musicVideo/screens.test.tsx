@@ -162,11 +162,11 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         const input = fields().find(f => f.props.testID === 'video-look')!;
         await act(async () => input.props.onFocus({ nativeEvent: {} }));
-        for (let i = 1; i <= 240; i++) await act(async () => input.props.onChangeText('a'.repeat(i)));
-        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.reached', { max: '240' }));
+        for (let i = 1; i <= 280; i++) await act(async () => input.props.onChangeText('a'.repeat(i)));
+        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.reached', { max: '280' }));
         expect(inScroll(nodes(p => p.testID === 'video-limit')[0])).toBe(false);
         await act(async () => input.props.onChangeText('a'.repeat(300)));
-        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.shortened', { max: '240' }));
+        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.shortened', { max: '280' }));
     }, 30000);
     test('Look measures three complete lines and collapses only for typing below the pin', async () => {
         route = songRoute();

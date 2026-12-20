@@ -14,7 +14,7 @@ const t = (key, values) => key === 'create.oneScreen.balance' ? `Balance: ${valu
 function load(path, imports = {}) {
   const output = { exports: {} };
   const code = ts.transpileModule(read(path), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function('require', 'module', 'exports', code)(id => imports[id] ?? (id === './ControlChip' ? load('create/ControlChip.jsx') : id === '../Modal' ? load('Modal.js') : id.endsWith('I18nProvider') ? { useI18n: () => ({ t }) } : id.endsWith('/Icon') ? { Icon: () => null } : require(id)), output, output.exports);
+  new Function('require', 'module', 'exports', code)(id => imports[id] ?? (id === './ControlChip' ? load('create/ControlChip.jsx') : id === '../../_lib/usePriceChange' ? { usePriceChange: () => ({ mark: '', spoken: '' }) } : id === '../Modal' ? load('Modal.js') : id.endsWith('I18nProvider') ? { useI18n: () => ({ t }) } : id.endsWith('/Icon') ? { Icon: () => null } : require(id)), output, output.exports);
   return output.exports;
 }
 const html = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
@@ -72,6 +72,7 @@ function popoverHarness(context, { small = false, controlled = false, keepMounte
     useRef(initial) { const i = cursor++; return slots[i] ??= { current: initial }; },
     useCallback(fn, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) slots[i] = { value: fn, deps }; return slots[i].value; },
     useEffect(fn, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) pending.push(() => { slots[i]?.cleanup?.(); slots[i] = { deps, cleanup: fn() }; }); },
+    useLayoutEffect(fn, deps) { hooks.useEffect(fn, deps); },
   };
   const { ControlPopover } = load('create/ControlPopover.jsx', { react: hooks });
   const child = React.createElement('input', { id: 'persistent-field' });
@@ -163,7 +164,7 @@ test('closed persistent controls keep the same content hidden and named dialogs 
 test('advanced music effects stay mounted and refusal focus opens More', () => {
   const page = read('music/video/VideoNew.jsx'), more = read('music/video/VideoMoreControls.jsx');
   assert.match(page, /keepMounted open=\{moreOpen\}/);
-  assert.match(more, /<VideoBeatPanel key=\{`\$\{song.versionId\}:\$\{part.startMs\}:\$\{part.lengthSeconds\}`\}/);
+  assert.match(more, /<VideoBeatPanel key=\{`\$\{song.versionId\}:\$\{part.startMs\}:\$\{part.lengthSeconds\}:\$\{shotSeconds\}`\}/);
   assert.doesNotMatch(more, /moreOpen/);
   // A refused look opens More to show the style choices.
   assert.match(page, /if \(fresh.at !== 'unknown'\) setMoreOpen\(true\)/);

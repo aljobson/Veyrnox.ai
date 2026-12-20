@@ -2,6 +2,8 @@ import * as character from '../../app/veyrnox/_lib/character.js';
 import { loadCreateFlow } from './createRuntime.mjs';
 import { readCreateSource } from './createSource.mjs';
 import * as createAttach from '../../lib/createAttach.mjs';
+import * as createLeftOut from '../../lib/createLeftOut.mjs';
+import * as createSwitchPrice from '../../app/veyrnox/_lib/createSwitchPrice.js';
 import * as ownerProofOverlay from '../../lib/ownerProofOverlay.mjs';
 import { IMAGE_TEMPLATES } from '../../app/veyrnox/_lib/imageTemplates.js';
 import { registerPhotoArrivalTests, registerSyntxOverrideArrivalTests } from './imageTemplatePhotoChecks.mjs';
@@ -63,7 +65,7 @@ const addFilesDialog = tree => find(tree, node => node.type === AddFilesDialog);
 
 // Execute the real page's hooks/effects and event handlers offline. Only I/O
 // and unrelated child components are stubbed; recipe and submit logic is real.
-function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload, receiptLayout = false, refuse = null } = {}) {
+function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload, receiptLayout = false, refuse = null, freeMap = {} } = {}) {
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
   if (saved) landingDraft.writeStudioDraft(storage, saved);
@@ -124,7 +126,9 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     '../../_lib/useTemplates': { fetchTemplate: async () => fetchedPreset },
     '../../_lib/useCreateDraftRecovery': { __esModule: true, default: options => { draftActions = options; return { restoring: false, blocked: false, sourceEdited() {} }; } },
     '../../../../lib/createAttach.mjs': createAttach,
-    '../../_lib/useFreeAllowance': { useFreeAllowance: () => ({}) },
+    '../../../../lib/createLeftOut.mjs': createLeftOut,
+    '../../_lib/createSwitchPrice': createSwitchPrice,
+    '../../_lib/useFreeAllowance': { useFreeAllowance: () => freeMap },
     '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {}, addJob() {} }) },
     '../../_lib/starterModels': { starterModel: () => original, modelsForGoal: models => models },
     '../../_lib/modelTiers': { TIERS: [], filterByTier: models => models },

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import Screen from '../src/app/(app)/brand-kit';
 import { BrandKitEditor } from '../src/components/brand/BrandKitEditor';
 import { ApiError } from '../src/lib/api';
-import { emptyKit, type Kit, type KitAsset } from '../src/lib/brandKit';
+import { emptyKit, parseKitState, type Kit, type KitAsset } from '../src/lib/brandKit';
 import { TEXT_DEFAULTS } from '../src/lib/brandKitStyles';
 import { t } from '../src/lib/i18n';
 const mockRequest = jest.fn(), mockPut = jest.fn(), mockPhotos = jest.fn(), mockFiles = jest.fn();
@@ -59,6 +59,11 @@ beforeEach(() => {
             return path.includes(OTHER) ? { ...readState(), kit: { ...kit, name: 'Client brand' } } : readState();
         }
         if (path.endsWith('/inspect')) { catalog = [...catalog, catalogRow(99)]; return { state: 'inspected' }; }
+        if (path.startsWith('/api/v1/projects/') && init?.method === 'DELETE') {
+            const deletedId = path.split('/')[4]?.split('?')[0];
+            projectList = projectList.filter(p => p.id !== deletedId);
+            return { ok: true };
+        }
         if (path.endsWith('/assets')) return { asset_id: id(99), upload_url: 'https://storage.example/file', content_type: 'image/png' };
         throw new Error(`Unexpected ${path}`);
     });
@@ -184,3 +189,106 @@ test('a 404 on one project does not stop uploads to another', async () => {
     expect(inspect()[0][0]).toBe(`/api/v1/projects/${OTHER}/assets/${id(99)}/inspect`);
     await save(); expect(saved().assets).toContainEqual(expect.objectContaining({ projectId: OTHER, assetId: id(99) }));
 });
+
+test('fonts render as a single drop-down that opens the list and saves the chosen font', async () => {
+    await mount();
+    expect(root.container.queryAll(n => n.props.testID === 'brand-fonts-menu')).toHaveLength(0);
+    const trigger = root.container.queryAll(n => n.props.testID === 'brand-fonts-dropdown');
+    expect(trigger).toHaveLength(1);
+    expect(trigger[0].props.accessibilityState).toMatchObject({ expanded: false });
+
+    await act(async () => trigger[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(root.container.queryAll(n => n.props.testID === 'brand-fonts-menu')).toHaveLength(1);
+
+    const mono = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel === 'monospace');
+    expect(mono).toHaveLength(1);
+    await act(async () => mono[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    await save();
+    expect(saved().fonts).toContain('monospace');
+});
+
+test('deleting a saved project asks for confirmation and removes only the picked item', async () => {
+    const alertSpy = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+    projectList = [
+        { id: WS, name: 'Untitled edit', workspace_id: WS },
+        { id: OTHER, name: 'Build a Smart Cut', workspace_id: WS },
+    ];
+    await mount();
+
+    const delBtn = root.container.queryAll(n => n.props.testID === `brand-project-delete-${WS}`);
+    expect(delBtn).toHaveLength(1);
+    await act(async () => delBtn[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    const alertButtons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+    // Cancel leaves both projects untouched and sends no DELETE.
+    expect(mockRequest.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+    expect(has('Untitled edit')).toBe(true);
+    expect(has('Build a Smart Cut')).toBe(true);
+
+    // Confirm removes only the picked project from the Brand kit list.
+    expect(alertSpy.mock.calls[0][0]).toBe('Remove from Brand kit?');
+    expect(alertSpy.mock.calls[0][1]).toBe('This removes the project from your Brand kit list only. Nothing in your Library or edits is deleted.');
+    const confirm = alertButtons.find(b => b.text === 'Remove')!;
+    await act(async () => { confirm.onPress?.(); });
+
+    // Removing a project chip from Brand kit must NEVER delete the server project from Library or user edits.
+    const deletes = mockRequest.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    expect(deletes).toHaveLength(0);
+    expect(has('Untitled edit')).toBe(false);
+    expect(has('Build a Smart Cut')).toBe(true);
+    alertSpy.mockRestore();
+});
+
+test('the last hidden project can be restored after reopening Brand kit and used for uploads', async () => {
+    const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+    projectList = [{ id: id(77), name: 'Last project', workspace_id: WS }];
+    await mount();
+    try {
+        await press('Remove Last project from the Brand kit list');
+        const confirm = alert.mock.calls[0][2]?.find(button => button.style === 'destructive');
+        await act(async () => { confirm?.onPress?.(); });
+        expect(has('Last project')).toBe(false);
+        expect(has(t('brand.upload.noProject'))).toBe(false);
+        expect(buttons('Restore hidden projects')).toHaveLength(1);
+        await act(async () => root.unmount());
+        await mount();
+        expect(has(t('brand.upload.noProject'))).toBe(false);
+        expect(buttons(t('brand.upload.files'))).toHaveLength(0);
+        await press('Restore hidden projects');
+        expect(has('Last project')).toBe(true);
+        expect(buttons(t('brand.upload.photos'))).toHaveLength(1);
+        await press(t('brand.upload.files'));
+        expect(reservations()[0][0]).toBe(`/api/v1/projects/${id(77)}/assets`);
+        expect(mockRequest.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+    } finally { alert.mockRestore(); }
+});
+
+test('saved fonts retain their first occurrence order', () => {
+    const fonts = ['Georgia', 'Arial', 'Georgia', 'Impact', 'Arial'];
+    expect(parseKitState({ kit: { fonts } }).kit.fonts).toEqual(['Georgia', 'Arial', 'Impact']);
+});
+
+test.each([{ fonts: ['Georgia'] }, { fonts: ['Georgia', 'Georgia'] }])(
+    'the last font stays checked, announced and saved after an attempted deselection ($fonts)', async ({ fonts }) => {
+        kit = { ...kit, fonts };
+        await mount();
+        const trigger = () => root.container.queryAll(n => n.props.testID === 'brand-fonts-dropdown')[0];
+        const toggle = async () => act(async () => trigger().props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        await toggle();
+        const rows = () => root.container.queryAll(n => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel === 'Georgia');
+        expect(rows()).toHaveLength(1);
+        const font = () => rows()[0];
+        expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await act(async () => font().props.onClick?.({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await toggle();
+        expect(trigger().props.accessibilityState.expanded).toBe(false);
+        expect(trigger().props.accessibilityLabel).toBe(`${t('brand.fonts')}: Georgia`);
+        expect(has('Georgia')).toBe(true);
+        expect(has('Georgia, Georgia')).toBe(false);
+        await type(t('brand.name'), 'Updated kit');
+        await save();
+        expect(saved().fonts).toEqual(['Georgia']);
+    },
+);

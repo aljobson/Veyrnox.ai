@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuth } from '../../auth/AuthProvider';
@@ -10,7 +10,9 @@ import { checkPicked, kindOfMime, pickedProblem, type PickedFile } from '../../l
 import { putFromDisk } from '../../lib/uploads';
 import type { Project } from '../../lib/projects';
 import { formatNumber, t } from '../../lib/i18n';
+import { rawText } from '../../lib/i18n/translate';
 import { Action, Card, Status, styles } from '../account/shared';
+import { Icon } from '../ui/Icon';
 import { IconLabel } from '../ui/IconLabel';
 
 type Props = {
@@ -22,23 +24,58 @@ type Props = {
 const sizeLabel = (b: number | null) => b === null ? '' : b >= 1_000_000 ? `${formatNumber(b / 1_000_000, 1)} MB` : `${formatNumber(Math.max(1, Math.round(b / 1000)))} KB`;
 const details = (a: BrandAsset) => [a.type, a.width && a.height ? `${a.width}×${a.height}` : '', a.seconds ? `${a.seconds}s` : '', sizeLabel(a.bytes)].filter(Boolean).join(' · ');
 
+const hiddenProjectsByWorkspace = new Map<string, readonly string[]>();
+
 export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked, onAssetsChange, onCatalogChanged }: Props) {
     const { api, beginSessionTask } = useAuth();
     const [project, setProject] = useState<string | null>(null);
+    const [hiddenProjectIds, setHiddenProjectIds] = useState<readonly string[]>(() => hiddenProjectsByWorkspace.get(workspaceId) ?? []);
     const [uploading, setUploading] = useState(false), [offFor, setOffFor] = useState<readonly string[]>([]);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
-    const busy = useRef(false), mounted = useRef(false), workspaceIdRef = useRef(workspaceId), projectsRef = useRef(projects);
+    const visibleProjects = projects ? projects.filter(p => !hiddenProjectIds.includes(p.id)) : null;
+    const busy = useRef(false), mounted = useRef(false), workspaceIdRef = useRef(workspaceId), projectsRef = useRef(visibleProjects);
     const uploadRef = useRef<{ controller: AbortController; scope: { workspaceId: string; projectId: string } } | null>(null);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; uploadRef.current?.controller.abort(); }; }, []);
-    useEffect(() => { workspaceIdRef.current = workspaceId; return () => uploadRef.current?.controller.abort(); }, [workspaceId]);
-    useEffect(() => { projectsRef.current = projects; }, [projects]);
-    const projectId = projects?.find(p => p.id === project)?.id ?? projects?.[0]?.id;
+    useEffect(() => { workspaceIdRef.current = workspaceId; setHiddenProjectIds(hiddenProjectsByWorkspace.get(workspaceId) ?? []); return () => uploadRef.current?.controller.abort(); }, [workspaceId]);
+    useEffect(() => { projectsRef.current = visibleProjects; }, [visibleProjects]);
+    const projectId = visibleProjects?.find(p => p.id === project)?.id ?? visibleProjects?.[0]?.id;
     const projectOff = projectId !== undefined && offFor.includes(projectId);
     const mutate = (change: (current: readonly AssetRow[]) => AssetRow[]) => onAssetsChange(current => ({ next: change(current), result: undefined }));
     const attach = (entry: KitAsset) => onAssetsChange(current => {
         const result = attachAsset(current, entry, nextAssetKey());
         return { next: result.next, result };
     });
+    // Removes the project chip from the Brand Kit list only — never deletes the project from Library or user edits.
+    function removeProjectFromBrandKit(target: Project) {
+        if (locked || uploading) return;
+        setNote(null);
+        setHiddenProjectIds(current => {
+            const next = current.includes(target.id) ? current : [...current, target.id];
+            hiddenProjectsByWorkspace.set(workspaceId, next);
+            return next;
+        });
+        if (project === target.id) setProject(null);
+    }
+
+    function restoreProjects() {
+        if (locked || uploading) return;
+        hiddenProjectsByWorkspace.delete(workspaceId);
+        setHiddenProjectIds([]);
+        setNote(null);
+    }
+
+    function confirmDeleteProject(target: Project) {
+        if (locked || uploading) return;
+        Alert.alert(
+            t('brand.project.removeTitle'),
+            t('brand.project.removeHelp'),
+            [
+                { text: t('projects.cancel'), style: 'cancel' },
+                { text: t('brand.asset.remove'), style: 'destructive', onPress: () => removeProjectFromBrandKit(target) },
+            ],
+        );
+    }
+
     async function startUpload(source: 'photos' | 'files') {
         if (busy.current || locked || projectOff || rows.length >= ASSET_MAX || !projectId) return;
         busy.current = true;
@@ -106,9 +143,29 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
             {rows.length < ASSET_MAX ? <>
                 <Text style={styles.title} accessibilityRole="header">{t('brand.upload.title')}</Text>
                 {projects?.length === 0 ? <Text style={styles.help}>{t('brand.upload.noProject')}</Text> : null}
-                {!!projects?.length ? <>
+                {projects?.some(p => hiddenProjectIds.includes(p.id)) ? (
+                    <Action label={t('brand.project.restore')} disabled={uploading} onPress={restoreProjects} />
+                ) : null}
+                {!!visibleProjects?.length ? <>
                     <Text style={styles.label}>{t('brand.upload.project')}</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{projects.map(p => <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: p.id === projectId }} style={styles.action} onPress={() => setProject(p.id)}><IconLabel icon={p.id === projectId ? 'check' : null} tint={styles.actionText.color}><Text style={styles.actionText}>{p.name}</Text></IconLabel></Pressable>)}</View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{visibleProjects.map(p => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <Pressable accessibilityRole="radio" accessibilityState={{ checked: p.id === projectId }} style={styles.action} onPress={() => setProject(p.id)}>
+                                <IconLabel icon={p.id === projectId ? 'check' : null} tint={styles.actionText.color}><Text style={styles.actionText}>{p.name}</Text></IconLabel>
+                            </Pressable>
+                            <Pressable
+                                testID={`brand-project-delete-${p.id}`}
+                                accessibilityRole="button"
+                                accessibilityLabel={rawText(t('brand.project.removeLabel', { name: p.name }))}
+                                accessibilityState={{ disabled: uploading }}
+                                disabled={uploading}
+                                onPress={() => confirmDeleteProject(p)}
+                                style={[styles.action, { paddingHorizontal: 10 }]}
+                            >
+                                <Icon name="trash" size={16} tint={styles.actionText.color} />
+                            </Pressable>
+                        </View>
+                    ))}</View>
                     {projectOff ? <Status text={t('brand.upload.err.off')} error /> : <>
                     <Action label={t('brand.upload.photos')} disabled={uploading} onPress={() => void startUpload('photos')} />
                     <Action label={t('brand.upload.files')} disabled={uploading} onPress={() => void startUpload('files')} />

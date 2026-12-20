@@ -25,13 +25,19 @@ export function TemplatePhotoSlots({ count, hints = [], model, api, references, 
     return <View style={{ gap: ds.space.md }}>
         <Text>{t('presets.fidelity.orderedPhotos', { count })}</Text>
         <TemplatePhotoExample kind="fullBody" />
-        {Array.from({ length: count }, (_, index) => <View key={index} style={{ gap: ds.space.sm }}>
-            {hints[index] ? <Text>{hints[index]}</Text> : null}
-            <SourcePicker
-            slot={{ ...spec, label: t('presets.fidelity.photoSlot', { number: index + 1 }), required: true, maxFiles: 1, minSide: Math.max(256, spec.minSide || 0) }}
-            api={api} drawable={false} replaceable initialReady={!!positions.current[index]}
-            onChange={key => change(index, key)}
-            onBusy={value => { if (value) busy.current.add(index); else busy.current.delete(index); onBusy(busy.current.size > 0); }} /></View>)}
+        {Array.from({ length: count }, (_, index) => {
+            const ref = positions.current[index];
+            return <View key={index} style={{ gap: ds.space.sm }}>
+                {hints[index] ? <Text>{hints[index]}</Text> : null}
+                <SourcePicker
+                    slot={{ ...spec, label: t('presets.fidelity.photoSlot', { number: index + 1 }), required: true, maxFiles: 1, minSide: Math.max(256, spec.minSide || 0) }}
+                    api={api} drawable={false} replaceable initialReady={!!ref}
+                    initialAssetId={ref?.origin === 'asset' ? ref.asset_id : undefined}
+                    initialUploadKey={ref?.origin === 'upload' ? ref.key : undefined}
+                    onChange={key => change(index, key)}
+                    onBusy={value => { if (value) busy.current.add(index); else busy.current.delete(index); onBusy(busy.current.size > 0); }} />
+            </View>;
+        })}
         {references.length !== count && <Text accessibilityLiveRegion="polite">{t('presets.fidelity.photosRequired', { count })}</Text>}
     </View>;
 }

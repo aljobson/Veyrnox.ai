@@ -100,8 +100,9 @@ If a build starts failing after a dependency change, bisect these three first.
 - **Subscription Credits** (ADR-0064, 0183/0184): a third bucket,
   `subscription_delta` / `subscription_balance`, with
   `free_balance + subscription_balance <= balance`. Only `subscription_grant`
-  mints them, keyed by the paid invoice; nothing calls it until the Stripe
-  subscription webhook is built. Debits spend Subscription, then Free, then
+  mints them, keyed by the paid invoice; the Stripe subscription webhook
+  reaches it through `grant_credit_subscription_invoice`. Debits spend
+  Subscription, then Free, then
   Pack. Past `subscription_expires_at` they cannot be spent and the hourly
   sweep removes them; a renewal expires the previous cycle's remainder (no
   rollover). A refund returns to the bucket it came from; the part an ended
@@ -416,8 +417,8 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
    Second factors are TOTP through Supabase; `/api/v1/admin/metrics` demands
    `aal2` once `ADMIN_REQUIRE_AAL2` is "true". With `REQUIRE_AAL2_WHEN_ENROLLED`
    "true", middleware refuses every aal1 `/api/v1` call for an account that has
-   a verified factor (`lib/mfaEnforcement.js`); keep it off until the web app
-   asks for the code at sign-in.
+   a verified factor (`lib/mfaEnforcement.js`). It is on in production (owner
+   decision, 2026-12-20).
 8. **Software & Data Integrity Failures** — migrations in git, RPC-only writes,
    R2 objects immutable after upload.
 9. **Security Logging & Monitoring Failures** — `console.error` for every
@@ -509,25 +510,10 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 ## gstack (recommended)
 
 This project uses [gstack](https://github.com/garrytan/gstack) for AI-assisted workflows.
-Install it for the best experience:
-
-```bash
-git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack
-cd ~/.claude/skills/gstack && ./setup --team
-```
 
 Use the /browse skill from gstack for all web browsing. Never use
 `mcp__claude-in-chrome__*` tools. Use `~/.claude/skills/gstack/...` for gstack
 file paths.
-
-Available skills: /office-hours, /plan-ceo-review, /plan-eng-review,
-/plan-design-review, /design-consultation, /design-shotgun, /design-html,
-/review, /ship, /land-and-deploy, /canary, /benchmark, /browse,
-/connect-chrome, /qa, /qa-only, /design-review, /scrape,
-/setup-browser-cookies, /setup-deploy, /setup-gbrain, /retro, /investigate,
-/document-release, /document-generate, /codex, /cso, /autoplan,
-/plan-devex-review, /devex-review, /careful, /freeze, /guard, /unfreeze,
-/gstack-upgrade, /learn.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

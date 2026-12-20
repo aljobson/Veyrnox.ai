@@ -111,38 +111,55 @@ export function scheduleMusicSamplePreview(beat, rawMix, onProgress, onEnded) {
   };
 }
 
-function playMusicSampleClip(clip, mix, onProgress, onEnded) {
+function playMusicSampleClip(clip, mix, onProgress, onEnded, onFailed) {
+  let stopped = false;
   const audio = new window.Audio(clip.src);
   audio.preload = 'auto';
   audio.playbackRate = mix.tempo;
   audio.preservesPitch = false;
   const progress = () => onProgress(audio.duration ? Math.min(1, audio.currentTime / audio.duration) : 0);
   const ended = () => {
+    if (stopped) return;
     onProgress(1);
     onEnded();
   };
+  // Stopping rejects a pending play(), and one bad file reports twice: neither may end a newer preview.
+  const failed = () => {
+    if (stopped) return;
+    stop();
+    onFailed();
+  };
   audio.addEventListener('timeupdate', progress);
   audio.addEventListener('ended', ended);
-  audio.addEventListener('error', ended);
-  audio.play().catch(ended);
-  return () => {
+  audio.addEventListener('error', failed);
+  audio.play().catch(failed);
+  function stop() {
+    stopped = true;
     audio.removeEventListener('timeupdate', progress);
     audio.removeEventListener('ended', ended);
-    audio.removeEventListener('error', ended);
+    audio.removeEventListener('error', failed);
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
-  };
+  }
+  return Object.assign(stop, {
+    seek(fraction) {
+      if (stopped || !audio.duration) return;
+      audio.currentTime = Math.min(1, Math.max(0, fraction)) * audio.duration;
+      progress();
+    },
+  });
 }
 
 /**
  * Plays the start's real clip when it has one, else the in-browser sketch. A clip is one mixed recording, so
  * only the tempo control changes it; drums, bass and melody levels apply to the sketch alone.
+ * The returned stop function has `seek(0..1)` for a clip only. `onFailed` is for a clip that cannot play.
  */
-export function startMusicSamplePreview(beat, rawMix, onProgress, onEnded) {
+export function startMusicSamplePreview(beat, rawMix, onProgress, onEnded, onFailed = onEnded) {
   const clip = musicPreviewClipFor(beat?.id);
   if (clip && typeof window.Audio === 'function') {
-    return playMusicSampleClip(clip, normalizeMusicSampleMix(rawMix), onProgress, onEnded);
+    return playMusicSampleClip(clip, normalizeMusicSampleMix(rawMix), onProgress, onEnded, onFailed);
   }
   return scheduleMusicSamplePreview(beat, rawMix, onProgress, onEnded);
 }

@@ -1,5 +1,7 @@
+import { DEFAULTS } from '../../_lib/liveEdit/settings.js';
+import { LiveSlider } from '../../_components/LiveSlider';
 import { MAKEUP, MAKEUP_PRESETS, SHADES } from '../../../../packages/live-edit/makeup.js';
-export function MakeupControls({ t, makeup, update, faceReady, control, range }) {
+export function MakeupControls({ t, makeup, update, faceReady, control, percent }) {
     const labels = {
         natural: t('app.photoStudio.makeup.natural'),
         glam: t('app.photoStudio.makeup.glam'),
@@ -44,12 +46,12 @@ export function MakeupControls({ t, makeup, update, faceReady, control, range })
         </fieldset>;
     }
     function slider(id, field) {
-        return <label className="mt-3 block text-sm"><span className="flex justify-between gap-4"><span>{field.label}</span><output className="font-vx-mono text-vx-fg-muted">{Math.round(makeup[id][field.id] * 100)}</output></span>
-            <input className={range} aria-label={`${labels[id]}: ${field.label}`} type="range" min="0" max="1" step="0.01" value={makeup[id][field.id]} onChange={e => change(id, { [field.id]: Number(e.target.value) })} />
-        </label>;
+        return <div className="mt-3"><LiveSlider id={`studio-${id}-${field.id}`} label={field.label} ariaLabel={`${labels[id]}: ${field.label}`} min={0} max={1} step={0.01} value={makeup[id][field.id]}
+            formatValue={percent} resetValue={DEFAULTS.makeup[id][field.id]} onChange={value => change(id, { [field.id]: value })} /></div>;
     }
     return <fieldset disabled={!faceReady} className="space-y-4">
         <legend className="sr-only">{t('app.photoStudio.makeup.title')}</legend>
+        {!faceReady && <p className="text-sm text-vx-fg-muted">{t('app.photoStudio.needsFace')}</p>}
         <fieldset><legend className="mb-2 text-sm">{t('app.photoStudio.makeup.presets')}</legend><div className="flex flex-wrap gap-2">{Object.entries(MAKEUP_PRESETS).map(([id, preset]) => <button key={id} type="button" className={control} onClick={() => update({ makeup: preset })}>{labels[id]}</button>)}</div></fieldset>
         {MAKEUP.map(effect => <fieldset key={effect.id} className="rounded-xl border border-vx-border p-4">
             <legend className="px-2 text-sm">{labels[effect.id]}</legend>

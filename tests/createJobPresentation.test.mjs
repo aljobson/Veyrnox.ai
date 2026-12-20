@@ -2,7 +2,9 @@ import { loadCreateFlow } from './helpers/createRuntime.mjs';
 import { readCreateSource } from './helpers/createSource.mjs';
 import * as ownerProofOverlay from '../lib/ownerProofOverlay.mjs';
 import * as imageBatch from '../app/veyrnox/_lib/imageBatch.js';
+import * as createSwitchPrice from '../app/veyrnox/_lib/createSwitchPrice.js';
 import * as generationSlots from '../lib/generationSourceSlots.mjs';
+import * as createLeftOut from '../lib/createLeftOut.mjs';
 import * as helperDisplay from '../lib/i18n/helperCopy.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { translator, tOr, pluralKey } from '../lib/i18n/translate.mjs';
@@ -46,12 +48,14 @@ function harness(initialJobs, selected = audio, overrides = {}, balance = null) 
     },
   };
   const stubs = {
+    '../../_lib/createSwitchPrice': createSwitchPrice,
     '../../_lib/useSourceFit': { useSourceFit: () => ({ blocked: false, trimmed: false, min: '', max: '' }) },
     '../../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
     '../../_lib/templatePromptVisibility': { jobHistoryLabels: (_template, prompt) => ({ prompt: prompt.slice(0, 60), name: prompt.slice(0, 40) }) },
     '../../_lib/templateDraft': templateDraft,
     '../../../../lib/i18n/helperCopy.mjs': helperDisplay,
     '../../../../lib/ownerProofOverlay.mjs': ownerProofOverlay,
+    '../../../../lib/createLeftOut.mjs': createLeftOut,
     '../../../../lib/generationSourceSlots.mjs': { ...generationSlots, generationSourceState: () => ({ needsReattach: false, hasSource: false, missingSource: false }) },
     react,
     '../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) },

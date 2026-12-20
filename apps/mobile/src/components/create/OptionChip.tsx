@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
-import { MIN_TARGET } from '../../lib/a11y';
 import { rawText, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
 import { CREATE_LOOK } from './createLook';
+const MIN_TARGET = 48;
 
 export function ComposerIconButton({ icon, label, disabled = false, onPress }: { icon: MenuIcon; label: string; disabled?: boolean; onPress: () => void }) {
     const s = useThemedStyles(sheets);
@@ -21,15 +21,15 @@ export function OptionChipRow({ children }: { children: ReactNode }) {
     return <View testID="create-option-chips" style={s.row}>{children}</View>;
 }
 /** `spoken` is the full value for a screen reader when the chip itself shows a short one ("180s"). `arrow={false}` is for Music Video, whose website chips have no arrow. A chip that opens nothing never has one. */
-export function OptionChip({ icon, setting, value, spoken = value, onPress, disabled, selected, arrow = true }: {
-    icon: MenuIcon; setting: string; value?: string; spoken?: string; onPress?: () => void; disabled?: boolean; selected?: boolean; arrow?: boolean;
+export function OptionChip({ icon, setting, value, spoken = value, onPress, disabled, disabledHint, selected, arrow = true }: {
+    icon: MenuIcon; setting: string; value?: string; spoken?: string; onPress?: () => void; disabled?: boolean; disabledHint?: string; selected?: boolean; arrow?: boolean;
 }) {
     const s = useThemedStyles(sheets);
     const content = <><Icon name={icon} size={CREATE_LOOK.icon} tone={selected ? 'accent' : 'secondary'} /><Text variant="caption" tone={selected ? 'accent' : 'primary'} numberOfLines={1} style={s.label}>{value ?? setting}</Text>
-        {onPress && arrow ? <Icon name="caretDown" size={16} tone={selected ? 'accent' : 'secondary'} /> : null}</>;
+        {onPress && !disabled && arrow ? <Icon name="caretDown" size={16} tone={selected ? 'accent' : 'secondary'} /> : null}</>;
     const label = rawText(spoken === undefined ? setting : `${setting}: ${spoken}`);
     if (!onPress) return <View accessible accessibilityLabel={label} style={s.chip}>{content}</View>;
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('create.composer.opensOptions')}
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={disabled ? disabledHint : t('create.composer.opensOptions')}
         accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={() => { void playSelection(); onPress(); }}
         style={[s.chip, selected && s.selected, disabled && s.disabled]}>{content}</Pressable>;
 }

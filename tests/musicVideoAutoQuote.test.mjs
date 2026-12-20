@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as storyboard from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import * as promptRules from '../app/veyrnox/_lib/music/video/promptRules.mjs';
+import * as plain from '../app/veyrnox/_lib/plainPrompt.mjs';
 import * as model from '../app/veyrnox/_lib/music/video/model.mjs';
 import englishMusicVideo from '../lib/i18n/messages/app/en/music-video.mjs';
 const require = createRequire(import.meta.url);
@@ -20,6 +21,7 @@ function harness() {
     useEffect(fn, deps) { const at = ei++, previous = effects[at]; if (!deps || !previous || deps.some((value, i) => value !== previous.deps[i])) queued.push(() => { previous?.cleanup?.(); effects[at] = { deps, cleanup: fn() }; }); },
   };
   const form = { song: { versionId: 'song', singer: null }, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' }, look: 'Noir', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['A street', 'A stage'], edited: [false, false] }, beat: { cutsMs: null, captions: null }, markPressed() {} };
+  form.modelOf = () => model.MUSIC_VIDEO_MODEL;
   const press = { held: false, busy: false, bought: () => null, clearError() {}, pending: [], press() {} };
   const imports = {
     react: fakeReact, '__form': { current: form },
@@ -30,11 +32,13 @@ function harness() {
     '../../../_lib/music/video/storyboard.mjs': storyboard,
     '../../../_lib/music/video/promptRules.mjs': promptRules,
     '../../../_lib/music/video/model.mjs': model,
+    '../../../_lib/useCatalog': { useCatalog: () => ({ models: [] }) },
+    '../../../_lib/plainPrompt.mjs': plain,
     '../../../../../lib/i18n/messages/app/en/music-video.mjs': { __esModule: true, default: englishMusicVideo },
     '../../../_lib/gateway': { gatewayFetch(path, options) { assert.equal(path, '/music/videos/quote'); return new Promise((resolve, reject) => calls.push({ body: options.body, resolve, reject })); } },
   };
   let source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
-  source = source.replace('const form = useVideoForm({ account, initialSong });', "const form = require('__form').current;") + '\nexport { VideoForm };';
+  source = source.replace('const form = useVideoForm({ account, initialSong, models });', "const form = require('__form').current;") + '\nexport { VideoForm };';
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const output = { exports: {} };
   new Function('require', 'module', 'exports', code)(id => imports[id] || (id === 'react/jsx-runtime' ? require(id) : new Proxy({}, { get: () => () => null })), output, output.exports);

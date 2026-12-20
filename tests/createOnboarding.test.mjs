@@ -14,6 +14,7 @@ import {
   modelsForGoal,
   starterModel,
 } from '../app/veyrnox/_lib/starterModels.js';
+import { MEASURED_SECONDS } from '../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
 
 const read = (path) => resolveI18nSource(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -38,12 +39,29 @@ test('Create goals expose image and video while the internal audio filter remain
   assert.deepEqual(modelsForGoal(models, 'audio').map(({ id }) => id), ['audio-gated', 'audio-open']);
 });
 
-test('starter selection chooses the cheapest open prompt-only model without mutating the catalog', () => {
+test('with nothing measured, starter selection chooses the cheapest open prompt-only model without mutating the catalog', () => {
   const before = models.map(({ id }) => id);
   assert.equal(starterModel(models, 'image')?.id, 'image-cheap');
   assert.equal(starterModel(models, 'audio')?.id, 'audio-open');
   assert.equal(starterModel(models, 'all')?.id, 'image-cheap');
   assert.deepEqual(models.map(({ id }) => id), before);
+});
+
+test('the start model is the fastest measured one, a tie goes to the lower price, and unmeasured models come last', () => {
+  const row = (id, kind, credits) => ({ id, name: id, kind, credits, media: {}, takesPrompt: true });
+  const images = [row('new-cheap-image', 'image', 1), row('seedream-4', 'image', 5), row('flux-2-pro', 'image', 8), row('nano-banana-kie', 'image', 5)];
+  assert.equal(starterModel(images, 'image').id, 'nano-banana-kie', 'tied with flux-2-pro, and costs less');
+  assert.equal(starterModel(images.slice(0, 3), 'image').id, 'flux-2-pro', 'speed beats price');
+  const videos = [row('new-cheap-video', 'video', 2), row('kling-2.6-pro-kie', 'video', 20), row('hailuo-02-kie', 'video', 47), row('veo-3.1-lite-kie', 'video', 23)];
+  assert.equal(starterModel(videos, 'video').id, 'veo-3.1-lite-kie');
+  assert.equal(starterModel(videos.slice(0, 3), 'video').id, 'hailuo-02-kie', 'a dearer model wins when it is faster');
+  assert.equal(starterModel([images[0], row('b', 'image', 3)], 'image').id, 'new-cheap-image');
+});
+
+test('the speed table matches its evidence page, and no listed model has under five samples', () => {
+  const page = readFileSync(new URL('../docs/product/create-default-model-speed.md', import.meta.url), 'utf8');
+  const rows = [...page.matchAll(/^\| [^|]+ \| (?:Image|Video) \| (\d+) \| ([\d.]+) s \|/gm)].map(([, count, seconds]) => [Number(count), Number(seconds)]);
+  assert.deepEqual(rows.filter(([count]) => count >= 5).map(([, seconds]) => seconds).sort((a, b) => a - b), Object.values(MEASURED_SECONDS).sort((a, b) => a - b));
 });
 
 test('generic Create hides utility and performance models but Make Video keeps photo animation', () => {
@@ -91,7 +109,7 @@ test('the shipped fallback gives a new creator an image within the 10-credit sig
   assert.ok(starter.credits <= 10, `expected at most 10 credits, received ${starter.credits}`);
 });
 
-test('bare Create starts from the cheapest image model while deep links remain authoritative', () => {
+test('bare Create starts from the start image model while deep links remain authoritative', () => {
   const page = resolveI18nSource(readCreateSource());
   assert.match(page, /useState\(\(\) => starterModel\(catalogModels, 'image'\)\?\.id \|\| ''\)/);
   // A2: a template's route is its effective model (templateModelId), not the legacy catalog label.
@@ -113,11 +131,11 @@ test('bare Create starts from the cheapest image model while deep links remain a
   assert.equal(createPromptModelAvailable(ordinary, true), true);
 });
 
-test('goal picker is free, filters the shortlist and selects its cheapest starter', () => {
+test('goal picker is free, filters the shortlist and selects its starter', () => {
   const page = resolveI18nSource(readCreateSource());
   const picker = read('app/veyrnox/_components/CreateGoalPicker.js');
   assert.match(page, /<CreateGoalPicker goal=\{goal\} onChange=\{pickGoal\} \/>/);
-  assert.match(page, /const goalModels = modelsForGoal\(models, goal\);/);
+  assert.match(page, /const goalModels = modelsForGoal\(models, goal, \{ withPhoto: /, "the goal filters the list, and an attached photo adds the models that take one");
   assert.match(page, /const next = starterModel\(models, nextGoal\);/);
   assert.doesNotMatch(picker, /gatewayFetch|onSubmit|goal.help/, 'the browsing switch has no charge action or help paragraph');
   assert.doesNotMatch(page, /chat\?skill=model-picker/);

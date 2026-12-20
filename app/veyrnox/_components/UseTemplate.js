@@ -2,6 +2,7 @@
 import { templateOfferedDurations } from '../_lib/templateOfferedDurations.js';
 import { templatePhotoExampleKind } from '../../../lib/templatePhotoGuidance.mjs';
 import { templatePhotosUnavailable, templateContract, templatePhotoError, templateBoundPrompt, fidelityTemplateId, fidelityBlocked } from '../../../lib/templateClientContract';
+import { FilePicture } from './SourcePreview';
 import { TemplatePhotoSlots } from './TemplatePhotoSlots';
 import { rich } from '../../../lib/i18n/rich';
 import { useI18n } from '../../../components/I18nProvider.jsx';
@@ -25,6 +26,7 @@ import { TemplateGenerate } from './TemplateGenerate';
 import { TemplateClipComposer } from './TemplateClipComposer';
 import { TEMPLATE_CLIP_PROMPT, templateClipPhotoPrompt } from '../../../lib/templateClipPrompt.mjs';
 import { inlineBlockReason, clipInlineEligible, templateInputs } from '../_lib/templateGenerate';
+import { PHOTO_EDIT_IDS } from '../_lib/tools.js';
 import { imageTemplateNeedsPhoto, imageTemplateModelAvailable, REFERENCE_IMAGE_MODEL } from '../_lib/imageTemplateModels.js';
 import { SwapComposer } from './SwapComposer.js';
 import { SwapAttemptStatus } from './SwapAttemptStatus.js';
@@ -69,9 +71,13 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
   const modelOptions = original && (!imagePhotoRequired || live) && imageTemplateModelAvailable(preset, original) && !original.gated && !original.premium && createPromptModelAvailable(original)
     ? [original, ...(!templateClip && live ? models.filter((m) => m.id !== originalId && templateModelEligible(m, original) && imageTemplateModelAvailable(preset, m)) : [])] : [];
   // A text-to-image template has no image input. Adding a reference image runs it on the image-edit model instead (as a video template runs on its photo model), at that model's catalog price.
-  const referenceModel = !templateClip && !imagePhotoRequired && live && preset.kind === 'image' && original && !original.media?.image?.required
-    ? models.find((m) => m.id === REFERENCE_IMAGE_MODEL && imageTemplateModelAvailable({ kind: 'image', photo: { required: true } }, m) && !m.gated && !m.premium && createPromptModelAvailable(m)) || null : null;
+  // It starts on REFERENCE_IMAGE_MODEL; every other photo model that follows a prompt can be picked too.
+  const referenceModels = !templateClip && !imagePhotoRequired && live && preset.kind === 'image' && original && !original.media?.image?.required
+    ? models.filter((m) => PHOTO_EDIT_IDS.has(m.id) && imageTemplateModelAvailable({ kind: 'image', photo: { required: true } }, m) && !m.gated && !m.premium && createPromptModelAvailable(m))
+      .sort((a, b) => Number(b.id === REFERENCE_IMAGE_MODEL) - Number(a.id === REFERENCE_IMAGE_MODEL)) : [];
+  const referenceModel = referenceModels.find((m) => m.id === pickedModel) || referenceModels[0] || null;
   const model = (photo && referenceModel) || modelOptions.find((m) => m.id === pickedModel) || modelOptions[0] || null;
+  const modelChoices = photo && referenceModel ? referenceModels : modelOptions;
   const modelId = model?.id;
   const aspectOptions = templateClip ? [] : modelAspectRatios(model);
   const aspect = nearestOption(pickedAspect || preset.clip?.aspectRatio || preset.previewAspect, aspectOptions) || aspectOptions[0] || null;
@@ -201,7 +207,7 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
     <div className="mt-8">
       <dl className="grid grid-cols-2 gap-3 text-[14px]">
         <div><dt className="text-vx-fg-muted">{t("presets.use.cost")}</dt><dd className="font-vx-mono vx-num text-[22px] font-bold text-vx-money">{credits == null ? "—" : `${credits} cr`}</dd></div>
-        {modelOptions.length > 1 && !(photo && referenceModel) && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}
+        {modelChoices.length > 1 && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelChoices.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}
         {aspectOptions.length > 0 && <div><dt className="text-vx-fg-muted">{t("presets.use.aspect")}</dt><dd><select aria-label={t("presets.use.aspect")} value={aspect} onChange={(event) => setPickedAspect(event.target.value)} className="mt-1 min-h-11 max-w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{aspectOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></dd></div>}
         {isVideo && <div className="col-span-2 min-w-0"><dt className="text-vx-fg-muted">{t("presets.use.clip")}</dt><dd><select aria-label={t("presets.use.clipLength")} value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{durationOptions.map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.lengthCost', { length: t('presets.use.seconds', { count: seconds }), credits: costFor(seconds) })}</option>)}</select></dd></div>}
       </dl>
@@ -215,13 +221,14 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
           {templateClip && <p role="note" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
           {preset.kind === 'image' && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
           <div className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-dashed border-vx-border bg-vx-base p-2.5">
-            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-vx-panel font-vx-mono text-sm text-vx-accent">{photoBusy ? '…' : photo ? <Icon name="check" size={18} /> : '+'}</span>
+            {photo && !photoBusy ? <FilePicture file={photo} label={photo.name} className="h-16 w-16 rounded-lg object-cover" />
+              : <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-vx-panel font-vx-mono text-sm text-vx-accent">{photoBusy ? '…' : '+'}</span>}
             <span role={photoBusy ? 'status' : undefined} className="min-w-0 flex-1 truncate text-xs text-vx-fg-muted">{photoBusy ? t('presets.use.photoPreparing') : photo?.name || t('presets.use.photoHint')}</span>
-            <label className="vx-press relative inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-vx-accent px-4 text-xs font-extrabold text-vx-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vx-accent">
+            <label className="vx-press relative inline-flex min-h-12 shrink-0 cursor-pointer items-center rounded-full border border-vx-accent px-4 text-xs font-extrabold text-vx-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vx-accent">
               {photo ? t('presets.use.photoReplace') : t('presets.use.photoChoose')}
               <input type="file" accept={TEMPLATE_IMAGE_ACCEPT} disabled={photoBusy} aria-label={t('presets.use.photoChoose')} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => { const file = event.target.files?.[0] || null; event.target.value = ''; return choosePhoto(file); }} />
             </label>
-            {photo && <button type="button" onClick={() => choosePhoto(null)} aria-label={t('presets.use.photoRemove')} className="vx-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg">×</button>}
+            {photo && <button type="button" onClick={() => choosePhoto(null)} aria-label={t('presets.use.photoRemove')} className="vx-press inline-flex min-h-12 min-w-12 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg">×</button>}
           </div>
         </fieldset>
       )}

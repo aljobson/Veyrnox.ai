@@ -37,7 +37,10 @@ jest.mock('../src/lib/generationSubmit', () => ({ ...jest.requireActual('../src/
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: jest.fn(() => null) }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: jest.fn(() => null) }));
-jest.mock('../src/components/AttachFromDevice', () => ({ AttachFromDevice: () => null }));
+jest.mock('expo-image-picker', () => ({
+    launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: 'file:///test.jpg', mimeType: 'image/jpeg', fileSize: 1000 }] }),
+    UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
+}));
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => undefined, hasAgreed: async () => true } })); // agreed: Create asks before sending
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 let root: Root;
@@ -176,14 +179,14 @@ test('Templates goes away once a result arrives', async () => {
     expect(templatesEntry()).toHaveLength(0);
 });
 
-test('QA-003: an automatic model switch keeps the template card and says why', async () => {
+test('QA-003: an accepted switch keeps the template without claiming an automatic change', async () => {
     const other = { ...video, id: 'image-edit', name: 'Image Edit' };
     jest.mocked(fetchCatalog).mockResolvedValue([video, other]);
     const template = { tid: 'paper', ...templateParams({ title: 'Paper', needs: null, posterUrl: null }) };
     mockParams = { ...mockParams, ...template, modelId: other.id, tmodel: video.id, switched: '1' };
     await render();
     expect(root.container.queryAll(n => n.children.includes(t('create.template.label'))).length).toBeGreaterThan(0);
-    expect(root.container.queryAll(n => n.children.includes(t('handoff.switchedModel', { model: 'Image Edit' }))).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n => n.children.includes(t('handoff.switchedModel', { model: 'Image Edit' }))).length).toBe(0);
     const generate = root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
     mockRun.mockImplementation(async () => undefined);
     await act(async () => generate.props.onClick(event));
@@ -298,4 +301,23 @@ test.each([true, false])('an empty form flush retires signup words only when thi
         const pending = await pendingSignupDraft('create-owner', video.id, () => true);
         if (displayed) expect(pending).toBeNull(); else expect(pending?.prompt).toBe('Words kept before signup');
     } finally { write.mockRestore(); await forgetSignupDraft(); process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; }
+});
+
+test.each(['text-to-image', 'text-to-video'] as const)('%s blocks payment until the inline switch is resolved', async modality => {
+    const model = { ...video, modality };
+    const other = { ...video, id: 'edit', name: 'Edit', modality: 'image-to-image' as const, capabilities: { ...video.capabilities, media: { image: { required: true } } } };
+    jest.mocked(fetchCatalog).mockResolvedValue([model, other]);
+    await render();
+    const paid = () => root.container.queryAll(n => isCreateButton(n.props.accessibilityLabel))[0];
+    const press = async (label: string) => {
+        const button = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function' && (n.props.accessibilityLabel === label || JSON.stringify(n.children).includes(label)))[0];
+        await act(async () => button.props.onClick(event));
+    };
+    expect(paid().props.accessibilityState.disabled).toBe(false);
+    await press(t('attachFromDevice.attachpicturesandvideosfromPhotos'));
+    expect(root.container.queryAll(n => n.children.includes(t('attachFromDevice.switchTo', { value1: other.name }))).length).toBeGreaterThan(0);
+    expect(paid().props.accessibilityState.disabled).toBe(true);
+    expect(mockRun).not.toHaveBeenCalled();
+    await press(t('cinema.creatorWorkspace.cancel'));
+    expect(paid().props.accessibilityState.disabled).toBe(false);
 });

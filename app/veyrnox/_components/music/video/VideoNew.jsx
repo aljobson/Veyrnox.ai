@@ -5,20 +5,29 @@ import { startingSong, refusedStartingSong } from '../../../_lib/music/video/sta
 import { recentSongs } from '../../../_lib/music/recentSongs.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
-import { CHARACTER_MAX, LOOK_MAX, PROMPT_MAX, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
+import { CHARACTER_MAX, LOOK_MAX, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { migrateLegacyForm, overflowingShots, styleDirection, videoRequest } from '../../../_lib/music/video/promptRules.mjs';
-import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS } from '../../../_lib/music/video/model.mjs';
+import { plainPrompt } from '../../../_lib/plainPrompt.mjs';
+import { useCatalog } from '../../../_lib/useCatalog';
+import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, chosenModelId, modelForShape, promptMaxOf } from '../../../_lib/music/video/model.mjs';
+import { validCuts } from '../../../_lib/music/video/cutsCaptions.mjs';
 import englishMusicVideo from '../../../../../lib/i18n/messages/app/en/music-video.mjs';
 import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, saveVideoDraft, saveVideoWords } from './VideoDraft';
 import { VideoBody } from './VideoDetail';
 import { VideoPending } from './VideoPending';
-import { CARD, SECONDARY, VideoSignIn, VideoTextField, useVideoText } from './VideoParts';
+import { CARD, SECONDARY, VideoSignIn, useVideoText } from './VideoParts';
+import { VideoModelChoice } from './VideoModelChoice';
 import { VideoReceipt } from './VideoReceipt';
+import { VideoSongReference } from './VideoSongReference';
 import { VideoSongStep, PartPicker } from './VideoSongStep';
 import { useMusicVideoAccount } from './useMusicVideoAccount';
 import { useVideoPress, videoPressStore } from './useVideoPress';
 import { Icon } from '../../Icon';
 import { CreatePageLayout } from '../../create/CreatePageLayout';
+import { PromptBox } from '../../create/PromptBox';
+import { PromptCount, PromptOver } from '../../PromptCount';
+import { DictateButton, EnhanceButton, appendSpoken } from '../../PromptTools';
+import { useI18n } from '../../../../../components/I18nProvider';
 import { ControlPopover } from '../../create/ControlPopover';
 import { PricedCreateButton } from '../../create/PricedCreateButton';
 import { VideoMoreControls } from './VideoMoreControls';
@@ -39,7 +48,7 @@ function restoredDraft(account, t) {
   return { ...kept, ...migrateLegacyForm(kept, t) };
 }
 
-function useVideoForm({ account, initialSong }) {
+function useVideoForm({ account, initialSong, models }) {
   const { t } = useVideoText();
   const [song, setSong] = useState(null);
   const [initialSongList, setInitialSongList] = useState(null);
@@ -47,6 +56,8 @@ function useVideoForm({ account, initialSong }) {
   const [lookId, setLookId] = useState(null);
   const [templateId, setTemplateId] = useState(null);
   const [look, setLook] = useState('');
+  // null is the default model, so a draft kept before there was a choice reads the same.
+  const [modelId, setModelId] = useState(null);
   const [mvMode, setMvMode] = useState('story');
   const [character, setCharacter] = useState('');
   const [lyricGuide, setLyricGuide] = useState(true);
@@ -64,10 +75,13 @@ function useVideoForm({ account, initialSong }) {
   partNow.current = part;
   // The typed and chosen values as they are now: a song picked later keeps them when no saved draft holds the song.
   const inputs = useRef(null);
-  inputs.current = { lookId, templateId, look, mvMode, character, lyricGuide };
+  inputs.current = { lookId, templateId, look, modelId, mvMode, character, lyricGuide };
 
-  const refit = useCallback((nextSong, nextPart, current, useLyrics = true, nextMode = 'story', template = null) => refitStoryboard(current,
-    buildStoryboard(t, { lyrics: useLyrics ? nextSong.lyrics : null, part: { ...nextPart, durationMs: nextSong.durationMs }, mode: nextMode, templateId: template })), [t]);
+  // The model the video is made with. With musicVideoModels off it is always the default, also for a restored draft.
+  const modelOf = useCallback((id, aspect) => (models ? modelForShape(id, aspect) : MUSIC_VIDEO_MODEL), [models]);
+  // The shot length of the model decides how many shots there are, so every refill of the storyboard needs it.
+  const refit = useCallback((nextSong, nextPart, current, useLyrics = true, nextMode = 'story', template = null, id = null) => refitStoryboard(current,
+    buildStoryboard(t, { lyrics: useLyrics ? nextSong.lyrics : null, part: { ...nextPart, durationMs: nextSong.durationMs }, mode: nextMode, templateId: template, shotSeconds: modelOf(id, nextPart.aspect).shotSeconds })), [t, modelOf]);
 
   // The server decides whether a song can be used and how long it is.
   const choose = useCallback(async (picked, automatic = false, personEdit = true) => {
@@ -90,18 +104,20 @@ function useVideoForm({ account, initialSong }) {
       const now = draft ?? inputs.current;
       const nextLyricGuide = now.lyricGuide !== false;
       edited.current = personEdit;
-      setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(now.look ?? '');
+      setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(now.look ?? ''); setModelId(now.modelId ?? null);
       const nextMode = now.mvMode ?? 'story';
       setMvMode(nextMode); setCharacter(now.character ?? ''); setLyricGuide(nextLyricGuide);
       const nextTemplate = templateById(now.templateId)?.id ?? null;
       setTemplateId(nextTemplate);
-      setBoard(refit(next, nextPart, draft?.board ?? null, nextLyricGuide, nextMode, nextTemplate));
-      // A saved draft's cuts and captions belong to its part; a part the song no longer allows starts without them.
+      setBoard(refit(next, nextPart, draft?.board ?? null, nextLyricGuide, nextMode, nextTemplate, now.modelId));
+      // A saved draft's cuts and captions belong to its part; a part the song no longer allows starts without them. Cuts also
+      // belong to the shot length: they go when the model is no longer offered.
       const samePart = draft && bounds.startMs === wanted.startMs && bounds.lengthSeconds === wanted.lengthSeconds;
-      setBeat(samePart ? { cutsMs: draft.cutsMs, captions: draft.captions, captionStyle: draft.captionStyle } : NO_BEATS);
+      const keptCuts = draft && validCuts(draft.cutsMs, nextPart.lengthSeconds, modelOf(draft.modelId, nextPart.aspect).shotSeconds) ? draft.cutsMs : null;
+      setBeat(samePart ? { cutsMs: keptCuts, captions: draft.captions, captionStyle: draft.captionStyle } : NO_BEATS);
     } catch (error) { if (asked.current === mine && !(automatic && refusedStartingSong(error))) setSongError(error); }
     finally { if (asked.current === mine) setPicking(null); }
-  }, [account, refit, t]);
+  }, [account, refit, modelOf, t]);
 
   useEffect(() => {
     let live = true;
@@ -140,34 +156,41 @@ function useVideoForm({ account, initialSong }) {
   }, [account, initialSong]);
 
   useEffect(() => {
-    if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat });
-  }, [account, song, part, lookId, templateId, look, mvMode, character, lyricGuide, board, beat]);
+    if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, ...beat });
+  }, [account, song, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, beat]);
 
   const changePart = (patch) => {
     if (!song) { formatTouched.current = true; setPart((was) => ({ ...was, ...patch })); return; }
     const merged = { ...part, ...patch };
     const bounds = partBounds(song.durationMs, merged.startMs, merged.lengthSeconds);
     const next = { ...merged, startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds };
-    setPart(next); setBeat(NO_BEATS); setBoard((current) => refit(song, next, current, lyricGuide, mvMode, templateId));
+    setPart(next); setBeat(NO_BEATS); setBoard((current) => refit(song, next, current, lyricGuide, mvMode, templateId, modelId));
+  };
+  // Another shot length is another number of shots: the shots are refilled (an edited one stays) and the cuts are chosen again.
+  const chooseModel = (id) => {
+    setModelId(chosenModelId(id));
+    if (modelOf(id, part.aspect).shotSeconds === modelOf(modelId, part.aspect).shotSeconds) return;
+    setBeat(NO_BEATS);
+    setBoard((current) => (song && current ? refit(song, part, current, lyricGuide, mvMode, templateId, id) : current));
   };
   // Choosing a style, an idea or a template never touches the typed prompt, the character or an edited shot (A1).
   const chooseLook = (id) => { setLookId(id); setTemplateId(null); };
-  const changeMode = (value) => { setMvMode(value); setBoard((current) => (song && current ? refit(song, part, current, lyricGuide, value, templateId) : current)); };
+  const changeMode = (value) => { setMvMode(value); setBoard((current) => (song && current ? refit(song, part, current, lyricGuide, value, templateId, modelId) : current)); };
   const chooseIdea = (idea) => { changeMode(idea.mode); chooseLook(idea.lookId); };
   // A template sets the mode and the style. The prompt, the character and any edited shot stay as they are.
   const chooseTemplate = (tpl) => {
     setTemplateId(tpl.id); setMvMode(tpl.mode); setLookId(null);
-    setBoard((current) => (song && current ? refit(song, part, current, lyricGuide, tpl.mode, tpl.id) : current));
+    setBoard((current) => (song && current ? refit(song, part, current, lyricGuide, tpl.mode, tpl.id, modelId) : current));
   };
-  const changeLyricGuide = (value) => { setLyricGuide(value); setBoard((current) => refit(song, part, current, value, mvMode, templateId)); };
+  const changeLyricGuide = (value) => { setLyricGuide(value); setBoard((current) => refit(song, part, current, value, mvMode, templateId, modelId)); };
   const editShot = (index, text) => setBoard((current) => ({ shots: current.shots.map((s, i) => (i === index ? text : s)), edited: current.edited.map((e, i) => (i === index ? true : e)) }));
   return {
-    initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, templateId, look, mvMode, character, lyricGuide, board, beat, setBeat, picking, songError, choose,
+    initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, beat, setBeat, picking, songError, choose,
     retrySong: last && songError && ![404, 422].includes(songError.status) && songError.code !== 'song_too_short' ? () => choose(last) : undefined,
-    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId, pressedWords: { prompt: look, character } }, { markPressed: true }),
-    edit, changePart: edit(changePart), chooseLook: edit(chooseLook), chooseIdea: edit(chooseIdea), chooseTemplate: edit(chooseTemplate), editShot: edit(editShot), setLook: edit(setLook), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide),
+    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId, pressedWords: { prompt: look, character } }, { markPressed: true }),
+    edit, changePart: edit(changePart), chooseLook: edit(chooseLook), chooseIdea: edit(chooseIdea), chooseTemplate: edit(chooseTemplate), editShot: edit(editShot), setLook: edit(setLook), chooseModel: edit(chooseModel), modelOf, changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide),
     changeSong: () => { edited.current = false; setInitialSongList(undefined); asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
-    resetBoard: edit(() => setBoard(refit(song, part, null, lyricGuide, mvMode, templateId))),
+    resetBoard: edit(() => setBoard(refit(song, part, null, lyricGuide, mvMode, templateId, modelId))),
   };
 }
 
@@ -177,10 +200,11 @@ function beatBody({ cutsMs, captions, captionStyle }) {
 
 function problemText(t, problem) { return problem ? t(`app.music.video.problem.${problem}`) : null; }
 
-function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef }) {
+function VideoForm({ account, initialSong, beats, speech, models, onStarted, headingRef }) {
   const { t, number } = useVideoText();
+  const locale = useI18n()?.locale;
   const { balance, captureBalance, seedBalance } = useVideoBalance(account);
-  const form = useVideoForm({ account, initialSong });
+  const form = useVideoForm({ account, initialSong, models });
   const { song, part, look, mvMode, character, lyricGuide, board } = form;
   // Read from the saved draft once; later part changes keep the person's choices (see VideoBeatPanel).
   const [beatChoice, setBeatChoice] = useState(() => ({
@@ -196,6 +220,12 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   // With musicVideoBeats off nothing new is sent, so the quote is exactly today's. With musicVideoCaptions off a
   // restored draft's captions are dropped too: the server refuses them (feature_unavailable).
   const beat = beats ? (speech ? form.beat : { ...form.beat, captions: null, captionStyle: null }) : NO_BEATS;
+  // With musicVideoModels off the choice is not shown and not sent: a restored draft is made with the default model.
+  const model = form.modelOf(form.modelId, part.aspect);
+  // The prompt limit of the chosen model, read where Create a Video reads it: the catalog.
+  const { models: catalog } = useCatalog();
+  const promptMax = promptMaxOf(model, catalog);
+  const enlarged = part.resolution === '1080p' && model.shotResolution !== '1080p';
   const [quoted, setQuoted] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState(null);
@@ -241,26 +271,31 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   }
 
   // The request is built by the shared rules: the text quoted is exactly the text sent (MUSIC-VIDEO-FORM-01, A3 and A5).
-  const request = song && board ? videoRequest({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style: styleDirection(form, englishText), character, prompt: look, shots: board.shots, beat: beatBody(beat) }) : null;
+  const request = song && board ? videoRequest({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style: styleDirection(form, englishText), character, prompt: look, shots: board.shots, model: model.id, beat: beatBody(beat) }) : null;
   const body = request ? JSON.stringify(request) : null;
   const productionLook = request?.look ?? '';
   // A shot that the prompt and character push past the shot limit is named, with how far over it is (A4). Never cut silently.
-  const overflow = request ? overflowingShots(board.shots, { prompt: look, character }) : [];
+  const overflow = request ? overflowingShots(board.shots, { prompt: look, character }, { look: productionLook, model }) : [];
+  // The prompt is what pushed a shot over: the prompt box says so, so nothing opens over the text being typed.
+  const promptOverflow = overflow.length > 0 && overflowingShots(board.shots, { character }, { look: productionLook, model }).length === 0
+    ? overflow.reduce((worst, item) => (item.over > worst.over ? item : worst)) : null;
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
   const fresh = refused && refused.body === body && !press.held ? refused : null;
   // The prompt is optional: a style alone is enough to continue (A9), so an empty prompt is no problem on its own.
-  const lookProblem = look.trim() ? textProblem(look, PROMPT_MAX) : null;
+  const sentPrompt = plainPrompt(look), lookLength = [...sentPrompt].length;
+  const lookProblem = sentPrompt ? textProblem(sentPrompt, promptMax) : null;
   const hasWords = look.trim() !== '' || styleDirection(form, englishText) !== '';
   const characterProblem = character ? textProblem(character, CHARACTER_MAX) : null;
   const productionLookProblem = textProblem(productionLook, LOOK_MAX);
   const shotProblems = (board?.shots || []).map((shot) => textProblem(shot, SHOT_MAX));
+  const overText = (item) => t('app.music.video.problem.shotOver', { n: number(item.ordinal), over: number(item.over), max: number(item.max) });
   const shotNotes = (board?.shots || []).map((_, i) => {
     if (shotProblems[i]) return problemText(t, shotProblems[i]);
     const over = overflow.find((item) => item.ordinal === i + 1);
-    return over ? t('app.music.video.problem.shotOver', { n: number(i + 1), over: number(over.over), max: number(SHOT_MAX) }) : null;
+    return over ? overText(over) : null;
   });
-  const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean) || overflow.length);
+  const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean) || (overflow.length && !promptOverflow));
   const complete = Boolean(body) && hasWords && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every((p) => !p) && overflow.length === 0;
   const clearPressError = press.clearError;
   useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearPressError(); }, [body, clearPressError]);
@@ -310,15 +345,29 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   useEffect(() => () => { asked.current += 1; }, []);
 
   const keepIdea = () => matchesVideoDraft(account, { song, part, lookId: form.lookId, templateId: form.templateId,
-    look, mvMode, character, lyricGuide, board, ...form.beat });
-  const boughtAs = body ? press.bought(pressedWith(account, { song, part, lookId: form.lookId, templateId: form.templateId, look, mvMode, character, lyricGuide, board, ...form.beat })) : null;
+    look, modelId: form.modelId, mvMode, character, lyricGuide, board, ...form.beat });
+  const boughtAs = body ? press.bought(pressedWith(account, { song, part, lookId: form.lookId, templateId: form.templateId, look, modelId: form.modelId, mvMode, character, lyricGuide, board, ...form.beat })) : null;
 
   return (
     <CreatePageLayout title={t('app.music.video.new.title')} balance={balance} headingRef={headingRef} modes={<VideoLibraryLink />} results={<VideoPending press={press} />}>
       <section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className={`${CARD} p-4`}>
         <div data-testid="music-video-direction">
-          <VideoTextField id="video-look" rows={3} prompt label={t('app.music.video.look.label')} placeholder={t('app.music.video.look.help')} value={look} max={PROMPT_MAX} onChange={form.setLook} onBlur={() => setTouched(x => ({ ...x, look: true }))}
-            problem={problemText(t, touched.look || look ? lookProblem : null)} />
+          {/* The same prompt box as Create a Video, with the song added as its reference. Text over the limit is kept whole and said. */}
+          <PromptBox id="video-look" value={look} onChange={(event) => form.setLook(event.target.value)} aria-label={t('mobile.prompt')} placeholder={t('app.music.video.look.help')}
+            aria-describedby={`video-look-count${lookProblem || promptOverflow ? ' video-look-problem' : ''}`} aria-invalid={lookProblem ? true : undefined}
+            counter={<PromptCount id="video-look-count" t={t} locale={locale} used={lookLength} max={promptMax} />}
+            footer={<><EnhanceButton text={look} disabled={!song} /><DictateButton onText={(spoken) => form.setLook((current) => appendSpoken(current, spoken))} /></>}>
+            <div className="px-4 pb-3">
+              <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('app.music.video.song.reference')} value={song?.title}>
+                <VideoSongStep hidePart initialSongList={form.initialSongList} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
+                <Link href="/app/music/create" className={`${SECONDARY} mt-3`}>{t('app.music.video.song.create')}</Link>
+              </ControlPopover>
+              <VideoSongReference song={song} part={part} />
+            </div>
+          </PromptBox>
+          {lookLength > promptMax ? <div id="video-look-problem"><PromptOver t={t} locale={locale} used={lookLength} max={promptMax} className="mt-2 text-sm" /></div>
+            : lookProblem ? <p id="video-look-problem" role="alert" className="mt-2 text-sm text-vx-danger">{problemText(t, lookProblem)}</p>
+              : promptOverflow ? <p id="video-look-problem" data-testid="music-video-prompt-overflow" role="alert" className="mt-2 text-sm text-vx-danger">{overText(promptOverflow)}</p> : null}
         </div>
         <div className="mt-3">
           <PromptAssetPicker
@@ -332,31 +381,28 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
-            <VideoSongStep hidePart initialSongList={form.initialSongList} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
-            <Link href="/app/music/create" className={`${SECONDARY} mt-3`}>{t('app.music.video.song.create')}</Link>
-          </ControlPopover>
           {/* The settings sit on the form before a song is picked, in the order of Create a Video: Model, Length, Shape, Quality (S1). */}
-          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={MUSIC_VIDEO_MODEL.name}>
-            <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.model.panel')}</p>
+          <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={model.name}>
+            <VideoModelChoice choice={models} value={model.id} aspect={part.aspect} onChoose={form.chooseModel} />
           </ControlPopover>
           <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="timer" label={t('app.music.video.part.length')} disabled={!song} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
             {song ? <PartPicker song={song} part={part} onPart={form.changePart} /> : null}
           </ControlPopover>
           <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
-            <div className="flex gap-2">{['9:16', '16:9'].map(aspect => <button key={aspect} type="button" aria-pressed={part.aspect === aspect} onClick={() => form.changePart({ aspect })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{aspect}</button>)}</div>
+            <div className="flex gap-2">{model.aspects.map(aspect => <button key={aspect} type="button" aria-pressed={part.aspect === aspect} onClick={() => form.changePart({ aspect })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{aspect}</button>)}</div>
+            {model.aspects.length === 1 ? <p className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.model.onlyShape', { model: model.name, shape: model.aspects[0] })}</p> : null}
           </ControlPopover>
           <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="sparkle" label={t('app.music.video.output.quality')} value={part.resolution}>
             <div role="group" aria-label={t('app.music.video.output.quality')} className="flex flex-wrap gap-2">{MUSIC_VIDEO_RESOLUTIONS.map(res => <button key={res} type="button" aria-pressed={part.resolution === res} onClick={() => form.changePart({ resolution: res })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{res}</button>)}</div>
-            {part.resolution === '1080p' ? <p className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.quality.enlarged')}</p> : null}
+            {enlarged ? <p className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.quality.enlarged')}</p> : null}
           </ControlPopover>
           {song && <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
-            <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} fresh={fresh} characterProblem={characterProblem} shotNotes={shotNotes} quote={quote} />
+            <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} shotSeconds={model.shotSeconds} fresh={fresh} characterProblem={characterProblem} shotNotes={shotNotes} quote={quote} />
           </ControlPopover>}
         </div>
         {song ? null : <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.part.needsSong')}</p>}
       </section>
-      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{part.resolution === '1080p' ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
+      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: model.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{enlarged ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
         : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
     </CreatePageLayout>
   );
@@ -370,7 +416,7 @@ function VideoLibraryLink() {
   </div>;
 }
 
-export function VideoNew({ initialSong = null, beats = false, speech = false }) {
+export function VideoNew({ initialSong = null, beats = false, speech = false, models = false }) {
   const account = useMusicVideoAccount();
   // The video just bought stays on this page: its progress replaces the form, so nobody is sent away.
   // It belongs to the account that bought it, so a session switched in another tab never shows it to someone else.
@@ -382,7 +428,7 @@ export function VideoNew({ initialSong = null, beats = false, speech = false }) 
   useEffect(() => { if (startedId) heading.current?.focus(); }, [startedId]);
   return (
     <div data-testid="music-video-workbench">
-      {account && !startedId ? <VideoForm key={account} account={account} initialSong={initialSong} beats={beats} speech={speech} onStarted={start} headingRef={heading} />
+      {account && !startedId ? <VideoForm key={account} account={account} initialSong={initialSong} beats={beats} speech={speech} models={models} onStarted={start} headingRef={heading} />
         : <VideoFinished account={account} startedId={startedId} heading={heading} onNew={() => setStarted(null)} />}
     </div>
   );

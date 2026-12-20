@@ -122,3 +122,10 @@ test('every start in a genre has its own sound, not one sentence with the tempo 
   assert.equal(new Set(styles).size, MUSIC_DISCOVER_BEATS.length);
   for (const beat of MUSIC_DISCOVER_BEATS) assert.match(beat.recipe, new RegExp(`Instrumental, ${beat.bpm} BPM, ${beat.musicalKey}$`));
 });
+
+test('the mixer names its tempo slider by the visible label and promises only what Listen plays', async () => {
+  const source = await readFile(discoverUrl, 'utf8');
+  assert.match(source, /id="sample-tempo" label="Sample tempo" value/);
+  assert.doesNotMatch(source, /Fine tempo|Hear every change/);
+  assert.match(source, /recorded \? 'Press Listen to hear a tempo change\. Drums, bass and melody changes apply when you Create\.' : 'Change the mix, then press Listen to hear it before you Create\.'/);
+});

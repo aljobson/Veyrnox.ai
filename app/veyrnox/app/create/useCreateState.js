@@ -13,6 +13,7 @@ import { starterModel, modelsForGoal } from '../../_lib/starterModels';
 import { useTemplateOpening } from '../../_components/TemplateOpening';
 import { createPromptModelAvailable } from '../../_lib/templateDraft';
 import { swapSceneModel } from '../../_lib/swapSceneForm';
+import { plainPrompt } from '../../_lib/plainPrompt.mjs';
 import { DEFAULT_CINEMA, buildCinemaPrompt } from '../../_lib/cinema';
 import { LOCAL_ERRORS, isFileRefusal } from './createErrors';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
@@ -21,7 +22,7 @@ import { useOnlineStatus } from '../../_lib/useOnlineStatus';
 import { useCreateArrival } from './useCreateArrival';
 import { veyErrorSituation, signalVeyMood } from '../../../../lib/veyMood.js';
 import { templateSelectionMatches } from '../../../../lib/templateStartCheck';
-import { templateModelId, modelAspectRatios, clipCredits } from '../../_lib/tokens';
+import { templateModelId, modelAspectRatios } from '../../_lib/tokens';
 import { promptText, promptIsMissing } from '../../_lib/promptBox';
 import { templateModelSwapIssue } from '../../_lib/createModelChange.js';
 import { templateContract, fidelityBlocked, templatePhotosUnavailable, fidelityTemplateId, templateBoundPrompt } from '../../../../lib/templateClientContract';
@@ -32,8 +33,10 @@ import { filterByTier } from '../../_lib/modelTiers';
 import { audioDurationConfig, audioDurationIsInvalid, settingsInputs, voiceIsMissing } from '../../_lib/generationSettings';
 import { sourceDurationLimit } from '../../_lib/modelPricing';
 import { outputDurationLabel } from '../../_lib/chatMedia';
-import { sourceList, generationSourceState, generationSlotKind } from '../../../../lib/generationSourceSlots.mjs';
+import { sourceList, generationSourceState, generationSlotKind, hasGenerationSource } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
+import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
+import { activeTierOf, choseTextOnly, isTextOnlyModel, switchPrices, unitPrice } from '../../_lib/createSwitchPrice';
 import { useSourceFit } from '../../_lib/useSourceFit';
 import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlaceholder.js';
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
@@ -149,8 +152,6 @@ export function useCreateState() {
   // A ?model= the catalog does not have: say so instead of silently opening another model.
   const urlModel = useRef('');
   const [missingModel, setMissingModel] = useState(null);
-  // Files the open model has no slot for, and the model that takes them: moved only when the person taps Switch.
-  const [switchOffer, setSwitchOffer] = useState(null);
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState(null);
   const onUnreachable = useCallback(() => setError(LOCAL_ERRORS.poll_unreachable), [setError]);
@@ -208,19 +209,22 @@ export function useCreateState() {
   const hasJobs = jobs.length > 0;
   const catalogStatus = catalogLoading ? 'loading' : catalogLive ? 'live' : 'unavailable';
   const activeTemplate = templateSelectionMatches(presetParam, templateData, modelId) ? templateData : null;
-  // A linked template stays on the model whose reference was reviewed. Switching
-  // providers is a fresh custom run because a successful result can still miss the preview.
+  // On any other model the prompt and settings stay, and the run is sent without the template.
   const keptTemplate = !activeTemplate && presetParam && templateData?.id === presetParam ? templateData : null;
   const keptTemplateModel = keptTemplate ? models.find((m) => m.id === templateModelId(keptTemplate)) : null;
   const prompt = promptText(typed, model, receiptLayout && !presetParam && swapId === null && !oddlingTransfer ? t : null); // a sample until then, on picture and clip models only (see promptBox)
   const linkedTemplate = activeTemplate || keptTemplate;
   const linkedTemplateModel = linkedTemplate ? models.find((item) => item.id === templateModelId(linkedTemplate)) : null;
-  const modelSwapIssue = (candidate) => templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });
+  // Notes beside a model, never a lock: what it would not take from this form. The attached files are named first.
+  const modelSwapIssue = (candidate) => {
+    const unused = swapId ? 0 : leftOutFiles(candidate.media, fitSources(candidate.media, sources)).length;
+    return unused ? { code: 'files', count: unused, name: candidate.name, textOnly: isTextOnlyModel(candidate) }
+      : templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });
+  };
   const modelSwapIssueText = (issue) => issue?.code === 'prompt-too-long'
     ? promptOverText(t, locale, issue.count, issue.max)
-    : issue?.code === 'audio-purpose'
-      ? t('app.create.templateAudioModelSwitch')
-      : issue?.code === 'template-model' ? t('app.create.templateModelSwitch') : '';
+    : issue?.code === 'files' ? t(issue.textOnly ? 'app.create.attach.textOnly' : issue.count === 1 ? 'app.create.attach.cantUseFile' : 'app.create.attach.cantUseFiles', { current: issue.name })
+      : issue?.code === 'audio-purpose' ? t('app.create.templateAudioModelSwitch') : '';
   // An exact template prompt that points at a source video or audio we cannot supply cannot reproduce its preview (templateSourceBlock).
   const sourceTemplateId = (activeTemplate || keptTemplate)?.id;
   const sourceContract = useMemo(() => swapId ? null : templateContract(activeTemplate || keptTemplate), [swapId, activeTemplate, keptTemplate]);
@@ -228,15 +232,15 @@ export function useCreateState() {
   const promptNeedsVideo = /@video\s*[_-]?\d|<<<\s*video/i.test(prompt);
   const sourceReferenceBlocked = useMemo(() => !swapId && (fidelityBlocked(sourceContract) || templateSourceUnsupported(activeTemplate || keptTemplate)), [swapId, sourceContract, activeTemplate, keptTemplate]);
   const photosUnavailable = sourceContract?.class === 'bound' && modelId === sourceContract.modelId && (!catalogLive || templatePhotosUnavailable(sourceContract, model?.media));
-  const imagePhotoRequired = imageTemplateNeedsPhoto(activeTemplate || keptTemplate);
+  const imagePhotoRequired = !choseTextOnly(keptTemplate, catalogLive, model) && imageTemplateNeedsPhoto(activeTemplate || keptTemplate);
   const imagePhotoUnavailable = imagePhotoRequired && (!catalogLive || !imageTemplateModelAvailable(activeTemplate || keptTemplate, model));
   const swapPromptKept = !swapId && swapTemplatePromptKept(activeTemplate || keptTemplate, prompt);
   const templateBlocked = imagePhotoUnavailable || photosUnavailable || sourceReferenceBlocked || swapPromptKept || (!swapId && promptNeedsVideo);
   const sourceBlocked = !!activeTemplate && templateSourceUnsupported(activeTemplate) && prompt === activeTemplate.prompt;
-  // The picked model stays listed even when the tier filter would hide it.
-  const goalModels = modelsForGoal(models, goal);
+  // The picked model and a linked template's own model stay listed even when the goal or tier filter would hide them.
+  const goalModels = modelsForGoal(models, goal, { withPhoto: ['image', 'endImage'].some(slot => sourceList(sources[slot]).some(hasGenerationSource)) });
   const listed = filterByTier(goalModels, tier);
-  const visibleModels = model && !listed.some(item => item.id === model.id) ? [model, ...listed] : listed;
+  const visibleModels = [...new Set([model, linkedTemplateModel])].filter(item => item && !listed.some(row => row.id === item.id)).concat(listed);
   // Lengths the gateway will actually sell for this model, from the catalog.
   // Rendering anything else offers a price the server then refuses.
   const durations = (model && model.durations && model.durations.length ? model.durations : [5]).map((s) => `${s}s`);
@@ -262,6 +266,12 @@ export function useCreateState() {
     image: { ...model.media.image, maxFiles: Math.min(model.media.image.maxFiles ?? 1, photoContract.slotCount || 1) },
     ...Object.fromEntries(Object.entries(model.media).filter(([slot]) => slot !== 'image' && sourceList(sources[slot]).length)),
   } : imagePhotoRequired && model?.media?.image ? { ...model.media, image: { ...model.media.image, required: true, maxFiles: 1 } } : model?.media || {};
+  // Numbered template photos have no place for anything else.
+  const takes = boundCount ? { image: { ...media.image, maxFiles: boundCount } } : media;
+  // Files the open model cannot use stay on the form and hold Create back; only a tap on Switch moves the page to the offered model.
+  const leftOut = catalogStatus === 'live' && model ? leftOutFiles(takes, sources, { positional: boundCount > 0 }) : [];
+  const filesLeftOut = leftOut.length > 0;
+  const switchOffer = switchOfferFor(models, model, sources, leftOut);
   const [proofExposure, setProofExposure] = useState(null);
   const exposed = ownerProofExposure(proofExposure, modelId, accountEpoch, !!model?.ownerProofImage, sourceList(sources.image).length > 0);
   // Capture the rendered capability before committing a form that can submit.
@@ -284,7 +294,7 @@ export function useCreateState() {
     .flatMap(([slot]) => sourceList(sources[slot]))
     .filter(source => !source?.needsUpload && (source?.file || source?.assetId || source?.sourceKey));
   const templateImageCount = templateImageSources.length;
-  const missingSource = missingSlot || (imagePhotoRequired && templateImageCount !== 1) || (boundCount && templateImageCount !== boundCount) || (swap.scene && templateImageCount !== swap.scene.people);
+  const missingSource = filesLeftOut || missingSlot || (imagePhotoRequired && templateImageCount !== 1) || (boundCount && templateImageCount !== boundCount) || (swap.scene && templateImageCount !== swap.scene.people);
   const templateImageSource = templateImageSources.find(source => source?.file || source?.label) || templateImageSources[0] || null;
   const templateImageRequired = Object.entries(media).some(([slot, spec]) => generationSlotKind(slot) === 'image' && spec?.required);
   const missingConsent = false;
@@ -302,9 +312,9 @@ export function useCreateState() {
   useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
   const tierOptions = model?.resolutionTiers?.options || [];
-  const activeTier = tierOptions.find((o) => o.id === resolution) || tierOptions.find((o) => o.id === model?.resolutionTiers?.base) || null;
-  const tierUnit = model ? Math.max(model.credits, Math.ceil(model.credits * (activeTier?.multiplier ?? 1) - 1e-9)) : 0;
-  const unitCost = swap.scene ? swap.scene.credits : model ? (model.kind === 'video' ? clipCredits(tierUnit, Number(duration.replace('s', ''))) : tierUnit) : 0;
+  const activeTier = activeTierOf(model, resolution);
+  const unitCost = swap.scene ? swap.scene.credits : unitPrice(model, activeTier, Number(duration.replace('s', '')));
+  const { switchOfferCost, templatePriceModel } = switchPrices({ switchOffer, keptTemplate, templateModel: linkedTemplateModel, model, filesLeftOut, duration, unitCost, resolution, count, freeMap });
   const videoBlocked = !!strictVideo && (!draftRecovery.transferCurrent() || !catalogLive || !matchesVideo(model, strictVideo)
     || (strictVideo.aspect && aspect !== strictVideo.aspect) || duration !== strictVideo.durationSeconds + 's'
     || unitCost !== strictVideo.videoFit.credits);
@@ -329,9 +339,10 @@ export function useCreateState() {
   const offerNew = hasJobs && !activeBatch && !editedAfterResult;
   // Why Generate is greyed out (see _lib/generateHint): empty when there is nothing the person can fix.
   const hintKey = generateHintKey({ ready: catalogStatus === 'live' && balance != null, gated: !!model?.gated, sending, hasJobs: hasJobs && !editedAfterResult, promptTooLong,
-    needsReattach, overLimit, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration,
+    needsReattach, overLimit, leftOut: filesLeftOut, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration,
     recoveryBlocked: draftRecovery.blocked });
   const hintText = !hintKey ? '' : hintKey === 'reattach' ? t('app.create.reattach')
+    : hintKey === 'left_out' ? t('app.create.attach.leftOut')
     : hintKey === 'duration' ? t('app.create.durationInvalid', { min: number(audioDurationControl?.min), max: number(audioDurationControl?.max) })
     : tOr(t, `app.create.error.${HINT_CODES[hintKey]}`, ERROR_COPY[HINT_CODES[hintKey]] || t('app.create.error.unknown'));
   const quote = activeBatch?.quote ?? allocationSnapshot(activeBatch ?? { accepted: Array(n).fill(null), unknown: new Set() }, activeBatch?.unit ?? unitCost, freeLeft);
@@ -362,9 +373,9 @@ export function useCreateState() {
     setAudioDurations((previous) => ({ ...previous, [model.id]: value }));
   }
   const { pickSource, templatesOpen, setTemplatesOpen, templatePicking, templatePickError, setTemplatePickError, applyTemplate, attachFiles, switchForFiles, applyDrawing } = useCreateSources({
-    draftRecovery, setAttachNotice, setConsent, setSources, media, router, models, t, attachSeq, setAttachConverting,
+    draftRecovery, setAttachNotice, setConsent, setSources, media, takes, router, models, t, attachSeq, setAttachConverting,
     setTemplateData, setPresetParam, setGoal, setTier, chooseModel, setPrompt, setDuration, setNegative, modelId,
-    aspectOptions, setAspect, incomingAspect, model, sources, setAddFilesOpen, sourceEpoch, setSwitchOffer, switchOffer,
+    aspectOptions, setAspect, incomingAspect, model, sources, setAddFilesOpen, sourceEpoch, switchOffer,
     setDrawing
   });
   const uploadSource = frameUploader(modelId, frame, uploadSourceFile);
@@ -383,7 +394,7 @@ export function useCreateState() {
   // Character traits go first, the camera description last; each keeps the
   // result within the selected model's generation-prompt contract.
   function finalPrompt() {
-    let text = (templateData && prompt === templateData.prompt) || prompt === recoveredPrompt ? prompt : prompt.trim();
+    let text = (templateData && prompt === templateData.prompt) || prompt === recoveredPrompt ? prompt : plainPrompt(prompt);
     if (model?.kind === 'image' && characterOn) text = buildCharacterPrompt(text, character);
     if (takesCamera && cinemaOn) text = buildCinemaPrompt(text, cinema);
     if (templateData && model?.kind === 'video' && model.media?.image && templateImageCount > 0) {
@@ -469,7 +480,7 @@ export function useCreateState() {
     videoBlocked, videoReason: catalogLoading || arrivalLoading ? null : strictVideo?.expired ? 'expired' : !strictVideo?.videoFit ? 'unavailable'
       : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'
       : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
-    setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(chooseModel),
+    setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(id => { chooseModel(id); setSources(previous => fitSources(models.find(item => item.id === id)?.media, previous)); }),
     modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,
@@ -477,7 +488,7 @@ export function useCreateState() {
     resultModelName, likenessRejected, frameFallback, setError, soundEligible, continueWithGeneratedSound, soundRequested,
     continuationError, focusCreateControl, keptTemplateModel, templateDuration, templateImageRequired, templateImageSource,
     templateImageCount, fidelity, templateBlocked, voice, photoContract, boundCount, setVoice, animationPortrait,
-    portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, switchOffer, switchForFiles, addFilesOpen,
+    portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, leftOut, filesLeftOut, switchOffer, switchOfferCost, templatePriceModel, switchForFiles: edit(switchForFiles), addFilesOpen,
     attachFiles, templatesOpen, goal, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,

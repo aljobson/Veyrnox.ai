@@ -1,5 +1,5 @@
 'use client';
-import { sourceList, publicSlotMax, editSlotSource, sourcesForModel } from '../../../../lib/generationSourceSlots.mjs';
+import { sourceList, publicSlotMax, editSlotSource } from '../../../../lib/generationSourceSlots.mjs';
 import { useState, useRef, useEffect } from 'react';
 import { fetchSwapAvailability } from '../../_lib/templateSwapClient.mjs';
 import { swapTemplateHref } from '../../_lib/createSwapTemplate.js';
@@ -8,12 +8,13 @@ import { templateModelId } from '../../_lib/tokens';
 import { draftForTemplate } from '../../_lib/templateDraft';
 import { nearestOption } from '../../../../lib/aspectShapes.mjs';
 import { needsConversion, prepareUploads } from '../../_lib/uploadConvert.mjs';
-import { attachPool, planAttachments } from '../../../../lib/createAttach.mjs';
+import { attachPool, attachSlotFor, planAttachments } from '../../../../lib/createAttach.mjs';
+import { fitSources, placeFiles } from '../../../../lib/createLeftOut.mjs';
 
 export function useCreateSources({
-    draftRecovery, setAttachNotice, setConsent, setSources, media, router, models, t, attachSeq, setAttachConverting,
+    draftRecovery, setAttachNotice, setConsent, setSources, media, takes, router, models, t, attachSeq, setAttachConverting,
     setTemplateData, setPresetParam, setGoal, setTier, chooseModel, setPrompt, setDuration, setNegative, modelId,
-    aspectOptions, setAspect, incomingAspect, model, sources, setAddFilesOpen, sourceEpoch, setSwitchOffer, switchOffer,
+    aspectOptions, setAspect, incomingAspect, model, sources, setAddFilesOpen, sourceEpoch, switchOffer,
     setDrawing
 }) {
   function pickSource(slot, file, asset = null, index) {
@@ -33,8 +34,8 @@ export function useCreateSources({
   const [templatePicking, setTemplatePicking] = useState(false);
   const [templatePickError, setTemplatePickError] = useState('');
   // Picking a template here does what arriving on ?preset=<id> does: its model,
-  // prompt and settings load, and the user's own files stay where the new model
-  // has a slot for them. The template is a reference only; nothing is charged.
+  // prompt and settings load, and the user's own files stay on the form, shown as
+  // left out when the new model has no slot for them. The template is a reference only; nothing is charged.
   async function applyTemplate(card) {
     if (templatePicking) return;
     setTemplatePicking(true);
@@ -62,11 +63,7 @@ export function useCreateSources({
         if (nextId === modelId) { const nearest = nearestOption(draft.aspect, aspectOptions); if (nearest) setAspect(nearest); }
         else incomingAspect.current = draft.aspect;
       }
-      setSources((previous) => {
-        const { sources: kept, dropped } = sourcesForModel(previous, nextModel.media);
-        for (const item of dropped) if (item?.file) URL.revokeObjectURL(item.previewUrl);
-        return kept;
-      });
+      setSources(previous => fitSources(nextModel.media, previous));
       setTemplatesOpen(false);
     } catch {
       setTemplatePickError(t('presets.swap.unavailable'));
@@ -75,12 +72,12 @@ export function useCreateSources({
     }
   }
   // The always-visible paperclip: the files' types pick the slots on the open model, which never changes
-  // (files it has no slot for are refused); with no model open the files choose one.
+  // (files it has no slot for stay on the form as left out); with no model open the files choose one.
   // HEIC, AVIF, GIF, MOV and WebM are converted to a stored type first (uploadConvert.mjs).
   // A newer attach supersedes one still converting, and the plan is made
   // against the page as it is when conversion ends, not when it started.
   const latestAttach = useRef(null);
-  useEffect(() => { latestAttach.current = { models, model, sources }; });
+  useEffect(() => { latestAttach.current = { models, model, takes, sources }; });
   // Files from the Add files dialog, in the order picked: device files ({file}) and
   // generated ones ({asset}). A generated file stands in by its type until a slot takes it.
   // The current model is always kept (a template's model stays).
@@ -100,40 +97,37 @@ export function useCreateSources({
     } finally { if (attachSeq.current === seq) setAttachConverting(false); }
     if (attachSeq.current !== seq) return;
     if (sourceEpoch.current !== epoch) { setAttachNotice(''); return; }
-    const { models: currentModels, model: currentModel, sources: currentSources } = latestAttach.current;
+    const { models: currentModels, model: currentModel, takes: currentTakes, sources: currentSources } = latestAttach.current;
     const failure = failed.length ? t(`app.create.convert.${failed[0].code}`) : '';
     const pool = attachPool(currentModels, currentModel);
     const plan = planAttachments(pool, currentModel, items);
-    if (!plan) {
-      // Say which model is open and which one takes the files; moving the page is the person's tap on Switch.
-      const other = currentModel && !failure ? planAttachments(attachPool(currentModels, null).filter(candidate => !candidate.gated), currentModel, items) : null;
-      if (other && other.model.id !== currentModel.id) {
-        setSwitchOffer(other);
-        setAttachNotice(t('app.create.attach.cantUse', { current: currentModel.name, name: other.model.name }));
-        return;
-      }
-      setAttachNotice(failure || t('app.create.attach.unsupported'));
-      return;
-    }
-    setSwitchOffer(null);
-    placePlan(plan, currentModel, currentSources, failure);
+    const known = items.map(item => ({ kind: attachSlotFor(item), source: item.asset ? { assetId: item.asset.id, previewUrl: item.asset.url, label: item.asset.label } : { file: item } })).filter(item => item.kind);
+    // Nothing to place: no model takes these types, or (with no model open) none takes them together.
+    if (!known.length || (!currentModel && !plan)) { setAttachNotice(failure || t('app.create.attach.unsupported')); return; }
+    if (!currentModel) openModel(plan.model);
+    setAttachNotice([failure, !currentModel && t('app.create.attach.switched', { name: plan.model.name }), known.length < items.length && t('app.create.attach.unsupported')].filter(Boolean).join(' '));
+    draftRecovery.sourceEdited();
+    setConsent(true);
+    const placed = placeFiles(currentModel ? currentTakes : plan.model.media, currentSources, known.map(({ kind, source }) => ({ kind, source: source.file ? { ...source, previewUrl: URL.createObjectURL(source.file) } : source })));
+    for (const source of placed.released) if (source.file) URL.revokeObjectURL(source.previewUrl);
+    setSources(placed.sources);
   }
 
-  // Puts the planned files on the form, moving to the plan's model when it is a different one.
-  function placePlan(plan, currentModel, currentSources, failure = '') {
-    const switched = plan.model.id !== currentModel?.id;
-    setAttachNotice([failure, switched && t('app.create.attach.switched', { name: plan.model.name }), plan.unused.length && t('app.create.attach.unused', { count: plan.unused.length })].filter(Boolean).join(' '));
-    if (switched) { setPresetParam(null); setGoal(plan.model.kind); chooseModel(plan.model.id); }
-    for (const source of Object.values(currentSources).flatMap(sourceList)) if (source.file) URL.revokeObjectURL(source.previewUrl);
-    setSources({});
-    const positions = {};
-    for (const { slot, file } of plan.assignments) pickSource(slot, file.asset ? null : file, file.asset || null, (positions[slot] = (positions[slot] || 0) + 1) - 1);
+  function openModel(next) {
+    setPresetParam(null);
+    setGoal(next.kind);
+    chooseModel(next.id);
   }
+  // The tap on Switch: the files already on the form move to the offered model's slots.
   function switchForFiles() {
-    const offer = switchOffer;
-    if (!offer) return;
-    setSwitchOffer(null);
-    placePlan(offer, latestAttach.current.model, latestAttach.current.sources);
+    if (!switchOffer) return;
+    const next = switchOffer.model;
+    attachSeq.current += 1; // a paperclip conversion still running belongs to the model left behind
+    setAttachConverting(false);
+    openModel(next);
+    setAttachNotice(t('app.create.attach.switched', { name: next.name }));
+    draftRecovery.sourceEdited();
+    setSources(previous => fitSources(next.media, previous));
   }
 
   function applyDrawing(file) {

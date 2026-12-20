@@ -108,6 +108,12 @@
     "ratio": 1.61
   },
   {
+    "id": "bestCut.stillWorking",
+    "english": "Still working",
+    "translation": "لا تزال المعالجة جارية",
+    "ratio": 1.69
+  },
+  {
     "id": "bestCut.tryAnyway",
     "english": "Try Anyway",
     "translation": "المحاولة على أي حال",
@@ -1870,6 +1876,12 @@
     "english": "Videos",
     "translation": "الفيديوهات",
     "ratio": 1.67
+  },
+  {
+    "id": "wins.mostUsed",
+    "english": "Most used",
+    "translation": "الأكثر استخدامًا",
+    "ratio": 1.78
   },
   {
     "id": "credits.receipt.paid",

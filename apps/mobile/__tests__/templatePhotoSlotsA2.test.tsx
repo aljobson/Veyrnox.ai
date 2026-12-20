@@ -68,6 +68,27 @@ test('renumbered photo hints are rendered for every mobile slot', async () => {
     await act(async () => root.unmount());
 });
 
+test('handed-off template references pass upload key and asset id so Photo 1 renders the real thumbnail', async () => {
+    const root = createRoot();
+    await act(async () => root.render(
+        <TemplatePhotoSlots
+            count={2}
+            model={model}
+            api={{} as ApiClient}
+            references={[
+                { slot: 'image', origin: 'upload', key: 'uploads/pumpkin-portrait.jpg' },
+                { slot: 'image', origin: 'asset', asset_id: 'asset-42' },
+            ]}
+            onReferences={jest.fn()}
+            onBusy={jest.fn()}
+        />,
+    ));
+    expect(mockSlots).toHaveLength(2);
+    expect(mockSlots[0]).toMatchObject({ initialReady: true, initialUploadKey: 'uploads/pumpkin-portrait.jpg', initialAssetId: undefined });
+    expect(mockSlots[1]).toMatchObject({ initialReady: true, initialUploadKey: undefined, initialAssetId: 'asset-42' });
+    await act(async () => root.unmount());
+});
+
 // Shared helper uses the same 40-character surroundings for canonical slot order.
 test('already ordered photo roles retain bounded source hints on mobile', () => {
     const { templatePhotoHints } = require('../src/lib/templateFidelity');

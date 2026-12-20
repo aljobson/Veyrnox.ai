@@ -21,8 +21,8 @@ const en = tOf(await appMessagesFor('en'));
 const styleOf = (id, templateId = null) => (templateId ? en(`app.music.video.template.${templateId}.look`) : en(`app.music.video.look.${id}.text`));
 const LINE = 'x'.repeat(120);
 
-test('A2: one shared limit each for the prompt (240) and the character (200), and no second copy', () => {
-  assert.equal(board.PROMPT_MAX, 240);
+test('A2: one shared limit each for the phone prompt (280) and the character (200), and no second copy', () => {
+  assert.equal(board.PROMPT_MAX, 280);
   assert.equal(board.CHARACTER_MAX, 200);
   assert.equal(board.LOOK_MAX, 200);
   assert.equal(board.SHOT_MAX, 800);
@@ -34,7 +34,7 @@ test('A8: text over a limit is cut only with a flag the screen can show, by code
   assert.deepEqual(rules.limitText('abcd', 3), { text: 'abc', cut: true });
   const emoji = '😀'.repeat(5);
   assert.deepEqual(rules.limitText(emoji, 3), { text: '😀'.repeat(3), cut: true });
-  assert.equal(rules.limitText('a'.repeat(241), board.PROMPT_MAX).text.length, 240);
+  assert.equal(rules.limitText('a'.repeat(281), board.PROMPT_MAX).text.length, 280);
 });
 
 test('A3: the look carries mode, style, a default performer when no character is typed, and the singing line; <= 200 in every combination', () => {
@@ -75,7 +75,9 @@ test('A4: the longest default shot, with a full prompt and character, fits 800 i
     for (const mode of MODES) {
       for (const templateId of [null, 'spotlight', 'bedroom-session', 'arena-night', 'night-drive', 'paper-cut-up', 'cel-sunset', 'karaoke-glow', 'elemental']) {
         const part = { startMs: 0, lengthSeconds: 30, durationMs: 60000 };
-        const shots = board.buildStoryboard(t, { lyrics: [LINE, LINE, LINE, LINE].join('\n'), part, mode, templateId });
+        // Four shots of 8 seconds and six of 5 seconds hold every framing there is.
+        const shots = [8, 5].flatMap((shotSeconds) => board.buildStoryboard(t, { lyrics: Array(6).fill(LINE).join('\n'), part, mode, templateId, shotSeconds }));
+        assert.equal(shots.length, 10);
         const sent = rules.composeShots(shots, { prompt: 'p'.repeat(board.PROMPT_MAX), character: 'c'.repeat(board.CHARACTER_MAX) });
         for (const text of sent) {
           if (cp(text) > worst.length) worst = { length: cp(text), code, mode, templateId };
@@ -90,7 +92,7 @@ test('A4: the longest default shot, with a full prompt and character, fits 800 i
 test('A4: an edited shot that the words push past 800 is named with how far over it is, and never cut', () => {
   const shots = ['a'.repeat(700), 'short'];
   const over = rules.overflowingShots(shots, { prompt: 'p'.repeat(240), character: '' });
-  assert.deepEqual(over, [{ ordinal: 1, length: 941, over: 141 }]);
+  assert.deepEqual(over, [{ ordinal: 1, length: 941, over: 141, max: 800 }]);
   assert.equal(rules.composeShots(shots, { prompt: 'p'.repeat(240) })[0].length, 941);
   assert.deepEqual(rules.overflowingShots(shots, { prompt: 'p'.repeat(50) }), []);
 });

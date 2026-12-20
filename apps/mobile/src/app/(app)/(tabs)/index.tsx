@@ -13,15 +13,12 @@ import { templateCountLabel } from '../../../lib/templateCountLabel';
 import { rawText } from '../../../lib/i18n/translate';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { fetchCatalogCached, mediaApi, type CatalogModel, type Job } from '../../../lib/media';
-import { LowBalanceNote } from '../../../components/LowBalanceNote';
 import { CREATOR_PROFILE_ENABLED } from '../../../lib/creatorProfile';
 import { runVibeSync, vibeOffered } from '../../../lib/creatorProfileStore';
 import { useVibeAnswers } from '../../../lib/useVibeAnswers';
 import { subscribeVibeIdle } from '../../../lib/vibeEvents';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { rankPresets } from '../../../lib/creatorTaste';
-import { cheapestCredits, isLowBalance } from '../../../lib/lowBalance';
-import { useBalance } from '../../../lib/useBalance';
 import { fetchPresets, type Preset } from '../../../lib/presets';
 import { templateParams } from '../../../lib/templateHandoff';
 import { fetchImageTemplates, type ImageTemplate } from '../../../lib/imageTemplates';
@@ -59,7 +56,6 @@ export default function Explore() {
     const [popularIds, setPopularIds] = useState<string[]>([]);
     const [presetsFailed, setPresetsFailed] = useState(false);
     const [type, setType] = useState<TypeFilter>(ALL_TYPES);
-    const balance = useBalance();
     const [category, setCategory] = useState(ALL_CATEGORIES);
     const [query, setQuery] = useState('');
     // The search box and the category row are tucked away until asked for, so the templates are what you see.
@@ -224,7 +220,6 @@ export default function Explore() {
                     body={t('explore.heroBody')}
                     action={t('explore.heroAction')}
                 />
-                {balance !== null && isLowBalance(balance, cheapestCredits(presets?.filter((p) => p.available))) ? <LowBalanceNote balance={balance} /> : null}
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>
                         <Text variant="title2" style={styles.heading} accessibilityRole="header">

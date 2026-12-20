@@ -1,13 +1,12 @@
 import { ds } from '../../theme';
-import { useEffect, useRef, type ReactNode, type ComponentRef } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { Image } from 'expo-image';
+import { useEffect, useRef, type ReactNode, type RefObject, type ComponentRef } from 'react';
+import { Keyboard, Pressable, ScrollView, View } from 'react-native';
 import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
-import { OptionSheet } from './OptionSheet';
+import { ComposerIconButton } from './OptionChip';
 import { t } from '../../lib/i18n';
 import type { ApiClient } from '../../lib/api';
 import type { GenerationReference } from '../../lib/sources';
-import { JobThumb, useAssetLinks, type AssetLinks } from '../JobThumb';
+import { useReferencePreview, useAssetLinks, type AssetLinks } from '../JobThumb';
 import { getUploadPreview } from '../SourcePicker';
 const lookupUploadPreview = (key: string) => (typeof getUploadPreview === 'function' ? getUploadPreview(key) : null);
 export type AttachItem = {
@@ -21,19 +20,24 @@ export type AttachItem = {
     /** Attached references in this slot so main Create tiles render real thumbnails. */
     references?: readonly GenerationReference[];
 };
-function TilePreview({ reference, links, label }: { reference: GenerationReference; links: AssetLinks | null; label: string }) {
+function ReferenceTile({ reference, links, label, onPress }: {
+    reference: GenerationReference; links: AssetLinks | null; label: string; onPress: () => void;
+}) {
     const s = useThemedStyles(sheets);
-    if (reference.origin === 'asset' && links) {
-        return <View style={s.thumbBox} testID="source-tile-thumb"><JobThumb links={links} jobId={reference.asset_id} size={62} /></View>;
-    }
-    const localUri = reference.origin === 'upload' ? lookupUploadPreview(reference.key) : null;
-    if (localUri) {
-        return <Image source={{ uri: localUri }} cachePolicy="memory" contentFit="cover" style={s.thumbImage} testID="source-tile-thumb" accessibilityElementsHidden importantForAccessibility="no" />;
-    }
-    return <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{label}</Text></>;
+    const audio = reference.slot === 'audio';
+    const preview = useReferencePreview(links, !audio && reference.origin === 'asset' ? reference.asset_id : undefined,
+        reference.origin === 'upload' ? lookupUploadPreview(reference.key) : null, reference.slot === 'video');
+    const options = t('create.composer.opensOptions');
+    return <Pressable accessibilityRole="button" accessibilityLabel={label}
+        accessibilityHint={audio ? options : `${preview.description}. ${options}`} accessibilityState={{ selected: true }}
+        onPress={onPress} style={[s.tile, s.filled, !audio && preview.unavailable && s.unavailable]}>
+        {audio ? <Text variant="caption">{label}</Text> : preview.media}
+        {audio || preview.ready ? <View style={s.badge} pointerEvents="none">
+            <Icon name="check" size={16} tone="accent" />
+        </View> : null}
+    </Pressable>;
 }
 export function SourceTiles({ items, onPick, api }: { items: readonly AttachItem[]; onPick: (key: string) => void; api?: ApiClient }) {
-    const s = useThemedStyles(sheets);
     return api ? <SourceTilesWithApi items={items} onPick={onPick} api={api} /> : <SourceTilesList items={items} onPick={onPick} links={null} />;
 }
 function SourceTilesWithApi({ items, onPick, api }: { items: readonly AttachItem[]; onPick: (key: string) => void; api: ApiClient }) {
@@ -42,7 +46,6 @@ function SourceTilesWithApi({ items, onPick, api }: { items: readonly AttachItem
 }
 function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[]; onPick: (key: string) => void; links: AssetLinks | null }) {
     const s = useThemedStyles(sheets);
-    const hasTilePreview = (reference: GenerationReference) => (reference.origin === 'asset' && !!links) || (reference.origin === 'upload' && !!lookupUploadPreview(reference.key));
     return <ScrollView horizontal contentContainerStyle={s.row}>
         {items.flatMap(item => {
             const refs = item.filled && item.references?.length ? item.references : [];
@@ -54,18 +57,8 @@ function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[
             }
             const refTiles = refs.map((ref, index) => {
                 const refKey = ref.origin === 'asset' ? `a:${ref.asset_id}` : `u:${ref.key}`;
-                const previewable = hasTilePreview(ref);
-                return <Pressable key={`${item.key}:${refKey}:${index}`} accessibilityRole="button"
-                    accessibilityLabel={refs.length > 1 ? `${item.label} ${index + 1}` : item.label}
-                    accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: true }}
-                    onPress={() => onPick(item.key)} style={[s.tile, s.filled]}>
-                    {previewable ? <>
-                        <TilePreview reference={ref} links={links} label={item.label} />
-                        <View style={s.badge} pointerEvents="none">
-                            <Icon name="check" size={16} tone="accent" />
-                        </View>
-                    </> : <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{item.label}</Text></>}
-                </Pressable>;
+                return <ReferenceTile key={`${item.key}:${refKey}:${index}`} reference={ref} links={links}
+                    label={refs.length > 1 ? `${item.label} ${index + 1}` : item.label} onPress={() => onPick(item.key)} />;
             });
             if (item.maxFiles && item.maxFiles > refs.length) {
                 refTiles.push(<Pressable key={`${item.key}:add`} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: false }}
@@ -77,22 +70,34 @@ function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[
         })}
     </ScrollView>;
 }
-export function AttachSheet({ visible, selected, onClose, items, children }: {
+export function AttachSheet({ visible, selected, onClose, items, children, scroll }: {
     visible: boolean; selected: string | null; onClose: () => void; items: readonly AttachItem[]; children: ReactNode;
+    scroll: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
-    const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+    const top = useRef(0);
     const positions = useRef<Record<string, number>>({});
-    const reveal = () => { if (visible && selected) scroll.current?.scrollTo({ y: positions.current[selected] ?? 0, animated: false }); };
-    useEffect(reveal, [visible, selected]);
-    return <OptionSheet keepMounted visible={visible} title={t('create.workspace.references')} onClose={onClose} scrollRef={scroll} onLayout={reveal}>
-            {items.map(item => <View key={item.key} onLayout={event => { positions.current[item.key] = event.nativeEvent.layout.y; reveal(); }}>{item.content}</View>)}
-            {children}
-    </OptionSheet>;
+    useEffect(() => {
+        if (!visible) return;
+        Keyboard.dismiss();
+        const frame = requestAnimationFrame(() => scroll.current?.scrollTo({
+            y: Math.max(0, top.current + (selected ? positions.current[selected] ?? 0 : 0) - 56), animated: false,
+        }));
+        return () => cancelAnimationFrame(frame);
+    }, [visible, selected, scroll]);
+    // Keep upload controllers mounted without covering the composer or pushing a route.
+    return <View testID="create-attach-panel" accessibilityViewIsModal={false} style={visible ? { gap: ds.space.sm } : { display: 'none' }}
+        onLayout={event => { if (visible) top.current = event.nativeEvent.layout.y; }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text variant="bodyStrong" accessibilityRole="header" style={{ flex: 1 }}>{t('create.workspace.references')}</Text>
+            <ComposerIconButton icon="close" label={t('common.close')} onPress={onClose} />
+        </View>
+        {items.map(item => <View key={item.key} onLayout={event => { positions.current[item.key] = event.nativeEvent.layout.y; }}>{item.content}</View>)}
+        {children}
+    </View>;
 }
 const sheets = themedStyles(p => ({
     row: { gap: ds.space.sm }, tile: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, overflow: 'hidden' },
     filled: { borderColor: p.accent },
-    thumbBox: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-    thumbImage: { width: '100%', height: '100%' },
+    unavailable: { width: 132, height: 'auto', minHeight: 64, padding: ds.space.sm },
     badge: { position: 'absolute', top: 3, end: 3, minWidth: 18, height: 18, paddingHorizontal: 3, borderRadius: 9, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.accent, alignItems: 'center', justifyContent: 'center' },
 }));

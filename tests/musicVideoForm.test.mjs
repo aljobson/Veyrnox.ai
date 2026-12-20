@@ -7,11 +7,13 @@ import ts from 'typescript';
 import * as starting from '../app/veyrnox/_lib/music/video/startingSong.mjs';
 import * as storyboard from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { recentSongs } from '../app/veyrnox/_lib/music/recentSongs.mjs';
+import * as videoModel from '../app/veyrnox/_lib/music/video/model.mjs';
+import * as cutsCaptions from '../app/veyrnox/_lib/music/video/cutsCaptions.mjs';
 const require = createRequire(import.meta.url);
 const old = { id: 'old', version_id: 'old-version', title: 'Paper Lanterns', audio_url: '/api/v1/jobs/old/asset', created_at: '2026-12-06T00:00:00.000Z' };
 const newest = { ...old, id: 'new', version_id: 'new-version', title: 'Neon Rain', created_at: '2026-12-07T00:00:00.000Z' };
 
-async function mount(t, { initialSong, draft = { song: { versionId: old.version_id, title: old.title, audioUrl: old.audio_url } }, refusal, listError, songs = [old, newest] } = {}) {
+async function mount(t, { initialSong, draft = { song: { versionId: old.version_id, title: old.title, audioUrl: old.audio_url } }, refusal, listError, songs = [old, newest], models = false } = {}) {
   const values = [], dependencies = [], effects = [];
   let index = 0;
   const react = { ...React, useCallback: fn => fn, useRef: initial => { const i = index++; return values[i] ??= { current: initial }; },
@@ -32,6 +34,7 @@ async function mount(t, { initialSong, draft = { song: { versionId: old.version_
     react, '../../../_lib/gateway': { gatewayFetch: fetch }, '../../../_lib/music/video/startingSong.mjs': starting,
     '../../../_lib/music/recentSongs.mjs': { recentSongs }, '../../../_lib/music/video/storyboard.mjs': storyboard,
     '../../../_lib/music/video/templates.mjs': { templateById: () => null }, '../../../_lib/music/video/lyricTiming.mjs': { songJobId: () => 'job' },
+    '../../../_lib/music/video/model.mjs': videoModel, '../../../_lib/music/video/cutsCaptions.mjs': cutsCaptions,
     './VideoParts': { useVideoText: () => ({ t: key => key }) }, './useVideoPress': { videoPressStore: () => ({ bought: () => false }) },
     './VideoDraft': { readVideoDraft: () => draft, saveVideoDraft(...args) { saves.push(args); }, clearVideoDraft() {} },
   };
@@ -40,7 +43,7 @@ async function mount(t, { initialSong, draft = { song: { versionId: old.version_
   const before = globalThis.window;
   globalThis.window = { setTimeout, clearTimeout };
   t.after(() => { globalThis.window = before; });
-  const render = () => { index = 0; const form = loaded.exports.useVideoForm({ account: 'person', initialSong }); effects.splice(0).forEach(fn => fn()); return form; };
+  const render = () => { index = 0; const form = loaded.exports.useVideoForm({ account: 'person', initialSong, models }); effects.splice(0).forEach(fn => fn()); return form; };
   render(); effects.splice(0).forEach(fn => fn());
   await new Promise(resolve => setTimeout(resolve, 15));
   return { form: render(), calls, saves, render };
@@ -137,6 +140,31 @@ test('derived beat data does not overwrite a preselected draft until the person 
   page.form.setBeat({ cutsMs: [2000], captions: null, captionStyle: null }); page.render();
   assert.equal(page.saves.length, 1);
   assert.deepEqual(page.saves[0][1].cutsMs, [2000]);
+});
+
+const KLING = 'kling-2.6-pro-kie', FAST = 'veo-3.1-fast-kie';
+test('a model with another shot length refills the shots, keeps the edited one and chooses the cuts again', async t => {
+  const page = await mount(t, { models: true });
+  page.form.changePart({ lengthSeconds: 15 }); let form = page.render();
+  assert.equal(form.board.shots.length, 2);
+  form.editShot(0, 'My own first shot'); form = page.render();
+  form.setBeat({ cutsMs: [7500], captions: null, captionStyle: null }); form = page.render();
+  form.chooseModel(FAST); form = page.render();
+  assert.equal(form.modelId, FAST);
+  assert.deepEqual([form.board.shots.length, form.beat.cutsMs], [2, [7500]], 'the same shot length changes nothing');
+  form.chooseModel(KLING); form = page.render();
+  assert.equal(form.board.shots.length, 3);
+  assert.equal(form.board.shots[0], 'My own first shot');
+  assert.equal(form.beat.cutsMs, null);
+  form.changePart({ lengthSeconds: 20 }); form = page.render();
+  assert.equal(form.board.shots.length, 4, 'a later change of length still uses the chosen model');
+});
+test('with the switch off a saved model does not change the number of shots', async t => {
+  const draft = { song: { versionId: old.version_id, title: old.title }, savedAt: newest.created_at, modelId: KLING, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' }, cutsMs: [7500], captions: null, captionStyle: null };
+  const off = await mount(t, { draft });
+  assert.deepEqual([off.form.board.shots.length, off.form.beat.cutsMs], [2, [7500]]);
+  const on = await mount(t, { draft, models: true });
+  assert.deepEqual([on.form.board.shots.length, on.form.beat.cutsMs], [3, null], 'cuts made for 8 second shots are not kept for 5 second ones');
 });
 
 test('music video direction accepts a removable owned visual reference', () => {

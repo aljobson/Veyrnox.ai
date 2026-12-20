@@ -13,7 +13,8 @@ export type BestCutPhase = 'ready' | 'uploading' | 'preflight' | 'transcribing' 
 export type BestCutPrice = { cached: boolean; credits: number; free?: boolean; paidCredits?: number };
 export const BEST_CUT_MAX_SECONDS = BEST_CUT_SOURCE_MAX_SECONDS;
 const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 2 * 1024 * 1024;
-export type BestCutProgress = { phase: BestCutPhase; index: number; fraction: number; refunded: number; prices?: BestCutPrice[] };
+type SpeechStage = 'queued' | 'transcribing' | 'retrying';
+export type BestCutProgress = { stage?: SpeechStage; checkStatus?: () => void; phase: BestCutPhase; index: number; fraction: number; refunded: number; prices?: BestCutPrice[] };
 
 /**
  * Server upload sniffing allows `declared === 'video/mp4'` for both MP4 (`isom`/`mp42`)
@@ -62,11 +63,13 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
         if (!clips.length || clips.length > 10 || clips.some(c => c.duration < .5 || c.duration > BEST_CUT_MAX_SECONDS)
             || clips.reduce((total, clip) => total + clip.duration, 0) > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
         live(signal); await aiConsent.ensure(SPEECH_PATH, 'POST', askConsent); live(signal);
+        const control: { wake?: () => void } = {};
+        const checkStatus = () => control.wake?.();
         let highest = 0;
-        const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[]) => {
+        const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[], stage?: SpeechStage) => {
             const bounded = phase === 'ready' ? 0 : Math.max(highest, Math.max(0, Math.min(1, fraction)));
             highest = phase === 'ready' ? 0 : bounded;
-            report({ phase, index, fraction: bounded, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
+            report({ phase, stage, checkStatus: stage ? checkStatus : undefined, index, fraction: bounded, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
         };
         const prices: BestCutPrice[] = [];
         const inputs: BestCutInput[] = [], silent: string[] = [];
@@ -99,14 +102,14 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             const identity = identities.get(id)!;
             let price: BestCutPrice | undefined;
             let pollTicks = 0;
-            const reportTranscribing = () => {
+            const reportTranscribing = (stage: SpeechStage) => {
                 pollTicks += 1;
-                notify('transcribing', index, bestCutProgressFraction(clips.length, index, 'transcribing', 0, pollTicks), prices);
+                notify('transcribing', index, bestCutProgressFraction(clips.length, index, 'transcribing', 0, pollTicks), prices, stage);
             };
             if (identity.key) {
                 try {
                     let recovered = await recoverSpeech(api, identity.key, account, signal);
-                    if (recovered.status === 'queued') recovered = await pollSpeech(api, identity.key, account, signal, reportTranscribing);
+                    if (recovered.status === 'queued') recovered = await pollSpeech(api, identity.key, account, signal, reportTranscribing, { control });
                     live(signal); identity.outcome = recovered;
                     // Shown price is what THIS tap still charges: an attempt already started was charged (and deducted from the live balance) earlier.
                     price = { cached: true, credits: 0 };
@@ -158,10 +161,10 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                         if (!(error instanceof ApiError) || error.code !== 'outcome_pending') throw error;
                         // The paid POST may time out while the server is still admitting a large upload. Keep checking the
                         // same idempotency key, including the brief not-found window, instead of sending the user back to retry.
-                        result = await pollSpeech(api, identity.key, account, signal, reportTranscribing, { retryMissing: true });
+                        result = await pollSpeech(api, identity.key, account, signal, reportTranscribing, { retryMissing: true, control });
                     }
                     identity.paid ??= result.credits ?? price.credits;
-                    if (result.status === 'queued') result = await pollSpeech(api, identity.key, account, signal, reportTranscribing);
+                    if (result.status === 'queued') result = await pollSpeech(api, identity.key, account, signal, reportTranscribing, { control });
                     live(signal); identity.outcome = result;
                 }
                 if (result.credits !== undefined) identity.paid = result.credits;

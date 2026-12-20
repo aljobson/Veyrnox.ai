@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
-import { gatewayFetch, gatewayFetchFresh } from './gateway.js';
+import { gatewayFetch, gatewayFetchFresh, invalidateGatewayRead } from './gateway.js';
 export const nextMilestone = data => data?.milestones.find(m => !m.reached_at) ?? null;
 export function seenDiff(milestones, seen) {
     const reached = milestones.filter(m => m.reached_at);
@@ -17,23 +17,31 @@ const serverMounted = () => false;
 const pending = new Map(), cache = new Map();
 const freshGeneration = new Map();
 export const WINS_FRESH_MS = 5 * 60_000;
-export async function fetchYourWins(owner = ownerNow(), onFetched) {
+// The chart screens read the detail figures. They stay apart, so they never use up Home's celebration check.
+const detailKey = owner => `${owner}|detail`;
+export async function fetchYourWins(owner = ownerNow(), onFetched, detail = false) {
     if (!owner || owner !== ownerNow()) return null;
-    const saved = cache.get(owner);
+    const key = detail ? detailKey(owner) : owner;
+    const saved = cache.get(key);
     if (saved && Date.now() - saved.at < WINS_FRESH_MS) return saved.data;
-    let request = pending.get(owner);
+    let request = pending.get(key);
     if (!request) {
-        request = gatewayFetch('/wins').then(data => ownerNow() === owner && data?.ok === true ? data : null)
+        request = gatewayFetch(detail ? '/wins?view=detail' : '/wins').then(data => ownerNow() === owner && data?.ok === true ? data : null)
             .catch(() => null).then(data => {
-                if (ownerNow() === owner) cache.set(owner, { at: Date.now(), data });
-                return data;
-            }).finally(() => pending.delete(owner));
-        pending.set(owner, request);
+                // A fresh read drops what was in flight, so an older answer never lands on top of newer figures.
+                const current = pending.get(key) === request;
+                if (current) pending.delete(key);
+                if (current && ownerNow() === owner) cache.set(key, { at: Date.now(), data });
+                return { data, current };
+            });
+        pending.set(key, request);
     }
-    const data = await request;
+    const { data, current } = await request;
     if (ownerNow() !== owner) return null;
     onFetched?.(data);
-    return data;
+    if (current) return data;
+    const newer = await fetchYourWins(owner, undefined, detail);
+    return ownerNow() === owner ? newer ?? data : null;
 }
 export const cachedYourWins = owner => cache.get(owner)?.data ?? null;
 export async function fetchYourWinsFresh(owner = ownerNow()) {
@@ -44,9 +52,12 @@ export async function fetchYourWinsFresh(owner = ownerNow()) {
     if (owner !== ownerNow() || freshGeneration.get(owner) !== generation) return null;
     cache.set(owner, { at: Date.now(), data });
     pending.delete(owner);
+    pending.delete(detailKey(owner));
+    invalidateGatewayRead('/wins?view=detail');
+    cache.delete(detailKey(owner));
     return data;
 }
-export function useYourWins() {
+export function useYourWins({ detail = false } = {}) {
     const owner = useSyncExternalStore(onSessionChange, ownerNow, noOwner);
     const [state, setState] = useState(null);
     const mounted = useSyncExternalStore(noSubscription, clientMounted, serverMounted);
@@ -55,14 +66,14 @@ export function useYourWins() {
         let live = true;
         const read = () => {
             let celebrationData = null;
-            void fetchYourWins(owner, data => { celebrationData = data; }).then(data => {
+            void fetchYourWins(owner, data => { celebrationData = data; }, detail).then(data => {
                 if (live) setState(previous => ({ owner, data, celebrationData: celebrationData ?? (previous?.owner === owner && data ? previous.celebrationData : null) }));
             });
         };
         const visible = () => { if (document.visibilityState === 'visible') read(); };
         read(); window.addEventListener('focus', read); document.addEventListener('visibilitychange', visible);
         return () => { live = false; window.removeEventListener('focus', read); document.removeEventListener('visibilitychange', visible); };
-    }, [owner]);
+    }, [owner, detail]);
     const current = state?.owner === owner ? state : null;
     return { owner, data: current?.data ?? null, celebrationData: current?.celebrationData ?? null, loading: !mounted || Boolean(owner && !current) };
 }

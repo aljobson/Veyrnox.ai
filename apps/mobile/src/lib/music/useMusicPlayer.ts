@@ -13,6 +13,8 @@ const idle: PlayerState = { state: 'idle', position: 0, duration: 0 };
 export function useMusicPlayer() {
     const { api } = useAuth();
     const [state, setState] = useState(idle);
+    // Router focus can arrive after mount. Only the first controller should trigger autoplay.
+    const [initializing, setInitializing] = useState(true);
     const ref = useRef<ReturnType<typeof createMusicPlayer> | null>(null);
     const loaded = useRef<PlaybackInput | null>(null);
     const focusId = useRef(Symbol('music-screen-player')).current;
@@ -36,10 +38,11 @@ export function useMusicPlayer() {
         // An account change drops the old account's audio and builds a fresh controller so Play keeps working.
         const stopAccount = subscribeCacheUser(() => { releaseAudioFocus(focusId); controller.dispose(); controller = build(); ref.current = controller; loaded.current = null; setState(idle); });
         ref.current = controller; loaded.current = null; setState(idle);
+        setInitializing(false);
         return () => { stopAccount(); releaseAudioFocus(focusId); controller.dispose(); ref.current = null; loaded.current = null; };
     }, [api, focusId]));
     return {
-        state,
+        state, initializing,
         async play(input: PlaybackInput) {
             const controller = ref.current;
             if (!controller) return;

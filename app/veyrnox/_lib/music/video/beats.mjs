@@ -1,6 +1,6 @@
 // Tempo, beats, downbeats and section changes of a music video part, found in the browser from decoded audio
 // (ADR-0381 amendment). No model and no network call. Times are milliseconds from the start of the part.
-import { MAX_SEGMENT_MS, MIN_SEGMENT_MS, SHOT_MS } from './cutsCaptions.mjs';
+import { MIN_SEGMENT_MS, SHOT_MS } from './cutsCaptions.mjs';
 
 const RATE = 11025, FFT = 1024, HOP = 128;
 const HOP_MS = (HOP / RATE) * 1000;
@@ -144,21 +144,21 @@ export function analyzeBeats(samples, sampleRate) {
 }
 
 /**
- * One cut per shot boundary, each inside the window that keeps every segment 2..8 s. The whole set is chosen
+ * One cut per shot boundary, each inside the window that keeps every segment from 2 s to one shot. The whole set is chosen
  * together: fewest beats that are not bar lines, then fewest bar lines that are not section changes, then nearest
- * to the even split. null when the part has no slack (its length is a multiple of 8 s), one shot, or no set of
+ * to the even split. null when the part has no slack (its length is a multiple of the shot length), one shot, or no set of
  * musical events fits.
  */
-export function chooseCuts({ beats = [], downbeats = [], sections = [], lengthMs, shots }) {
-  if (!Number.isInteger(shots) || shots < 2 || !Number.isInteger(lengthMs) || shots * SHOT_MS - lengthMs <= 0) return null;
+export function chooseCuts({ beats = [], downbeats = [], sections = [], lengthMs, shots, shotMs = SHOT_MS }) {
+  if (!Number.isInteger(shots) || shots < 2 || !Number.isInteger(lengthMs) || shots * shotMs - lengthMs <= 0) return null;
   const events = [...sections.map((t) => [Math.round(t), 0]), ...downbeats.map((t) => [Math.round(t), 1]), ...beats.map((t) => [Math.round(t), 2])];
   let best = null;
   const walk = (i, previous, cuts, cost) => {
     if (best && cost >= best.cost) return;
     if (i === shots) { best = { cost, cuts }; return; }
     const left = shots - i;
-    const low = Math.max(previous + MIN_SEGMENT_MS, lengthMs - left * MAX_SEGMENT_MS);
-    const high = Math.min(previous + MAX_SEGMENT_MS, lengthMs - left * MIN_SEGMENT_MS);
+    const low = Math.max(previous + MIN_SEGMENT_MS, lengthMs - left * shotMs);
+    const high = Math.min(previous + shotMs, lengthMs - left * MIN_SEGMENT_MS);
     const even = (i * lengthMs) / shots;
     for (const [t, rank] of events) {
       if (t >= low && t <= high) walk(i + 1, t, [...cuts, t], cost + rank * 1e6 + Math.abs(t - even));

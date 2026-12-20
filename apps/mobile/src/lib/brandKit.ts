@@ -37,6 +37,13 @@ export const emptyKit = (): Kit => ({ schemaVersion: 1, name: t('brandKit.mybran
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
+// Saved kits can repeat a font. Keep the first occurrence in the user's order.
+export function draftFonts(values: readonly unknown[]): string[] {
+    const supported = values.filter((value): value is string =>
+        typeof value === 'string' && (FONTS as readonly string[]).includes(value));
+    return [...new Set(supported)];
+}
+
 // The server returns { kit: null, version: 0 } before anything is saved; that reads as the starting kit.
 export function parseKitState(body: unknown): KitState {
     const r = rec(body) ?? {};
@@ -47,7 +54,7 @@ export function parseKitState(body: unknown): KitState {
               schemaVersion: 1,
               name: typeof k.name === 'string' && k.name.trim() ? k.name : base.name,
               palette: Array.isArray(k.palette) ? k.palette.filter((c): c is string => typeof c === 'string') : base.palette,
-              fonts: Array.isArray(k.fonts) ? k.fonts.filter((f): f is string => typeof f === 'string') : base.fonts,
+              fonts: Array.isArray(k.fonts) ? draftFonts(k.fonts) : base.fonts,
               textStyles: Array.isArray(k.textStyles) ? k.textStyles : [],
               assets: Array.isArray(k.assets) ? k.assets : [],
           }

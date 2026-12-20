@@ -303,3 +303,11 @@ describe('guidance matches how many photos the template takes (QA-P1-01)', () =>
         expect(shows('crunTemplates.guideMulti.pet')).toBe(true);
     });
 });
+
+test('shows the chosen reference inline before any submission', async () => {
+    await click(button(t('crunTemplates.run.images')));
+    expect(root.container.queryAll(n => n.props.testID === 'template-reference').length).toBeGreaterThan(0);
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+});

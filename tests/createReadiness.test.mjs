@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createInputBlockers } from '../app/veyrnox/_lib/createReadiness.js';
+import { createInputBlockers, inputsRefused } from '../app/veyrnox/_lib/createReadiness.js';
+import { createJourneyStages } from '../app/veyrnox/_lib/createJourney.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const form = read('app/veyrnox/app/create/CreateForm.js');
@@ -27,6 +28,9 @@ test('readiness supports the current Create state generic source blocker', () =>
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' }, missingSource: true }), [
     { id: 'source', key: 'app.create.readiness.source' },
   ]);
+  assert.deepEqual(createInputBlockers({ model: { kind: 'video' }, missingSource: true, filesLeftOut: true }), [
+    { id: 'source-left-out', key: 'app.create.attach.leftOut' },
+  ]);
   assert.deepEqual(createInputBlockers({ model: { kind: 'video' } }), []);
 });
 
@@ -44,6 +48,21 @@ test('Create explains why the priced action is waiting in the modular form', () 
   assert.match(form, /createInputBlockers\(state\)/);
   assert.match(form, /app\.create\.readiness\.pending/);
   assert.match(form, /app\.create\.readiness\.ready/);
-  assert.match(form, /inputBlockers\.map/);
+  assert.match(form, /listed = inputBlockers\.filter\(blocker => blocker\.id !== 'source-left-out'\)/, 'the file notice explains that one');
+  assert.match(form, /listed\.map/);
   assert.match(voice, /\{value\.length\} \/ \{VOICE_MAX\}/);
+});
+
+test('inputs the model cannot run are never called ready, on the form or in the progress steps', () => {
+  const model = { id: 'veo', kind: 'video' };
+  for (const refused of [{ templateBlocked: true }, { sourceBlocked: true }, { unsupportedSource: true }, { animationMismatch: true }, { sourceFit: { blocked: true } }]) {
+    assert.equal(inputsRefused(refused), true, JSON.stringify(refused));
+    const step = createJourneyStages({ model, ...refused }).find(stage => stage.status === 'current').id;
+    assert.equal(step, refused.sourceFit ? 'inputs' : 'model');
+  }
+  const fine = { templateBlocked: false, sourceBlocked: false, sourceFit: { blocked: false } };
+  assert.equal(inputsRefused(fine), false);
+  assert.equal(inputsRefused({}), false);
+  assert.equal(createJourneyStages({ model, ...fine }).find(stage => stage.id === 'inputs').status, 'complete');
+  assert.match(form, /\{!inputsRefused\(state\) && <section aria-label=\{t\('app\.create\.readiness\.aria'\)\}/);
 });

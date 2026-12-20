@@ -1,3 +1,4 @@
+import { acceptedReferences } from '../src/lib/createHandoff';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -19,7 +20,7 @@ import { MusicAddTrackTray } from '../src/components/beats/MusicAddTrackSheet';
 import { CreateTypeTabs } from '../src/components/create/CreateTypeTabs';
 import { headerCreditsOptions, HeaderCredits } from '../src/components/HeaderChips';
 import { bestCutVideoMime } from '../src/components/editor/BestCutSheet';
-import { BestCutProgressCard, bestCutRingAngles } from '../src/components/editor/BestCutProgressCard';
+import { BestCutProgressCard } from '../src/components/editor/BestCutProgressCard';
 import { ChatComposerDeck } from '../src/components/chat/ChatComposerDeck';
 import { bestCutProgressFraction, speechUploadContentType } from '../src/lib/bestCutFlow';
 import { bestCutProjectClips } from '../src/lib/bestCutProjectClips';
@@ -28,7 +29,7 @@ import { validateAgentTimeline } from '../src/lib/editorAgentOperations';
 import { emptyTimeline } from '../src/lib/nativeEditorModel';
 import { createFrameStore } from '../src/components/editor/editorFrameStore';
 import { studioColors } from '../src/theme';
-import type { ApiClient } from '../src/lib/api';
+import { ApiError, type ApiClient } from '../src/lib/api';
 import type { CatalogModel } from '../src/lib/media';
 
 let mockPlayerState = { state: 'playing' as const, position: 1, duration: 0, retryAt: undefined };
@@ -91,6 +92,18 @@ afterEach(async () => {
     await act(async () => root.unmount());
 });
 
+test('a moved end frame keeps its photo in the new image slot', async () => {
+    const model: CatalogModel = { id: 'edit', name: 'Edit', modality: 'image-to-image', credits: 12, gated: false,
+        durations: [], capabilities: { inputs: {}, media: { image: { required: true } } } };
+    rememberUploadPreview('uploads/frame.jpg', 'file:///tmp/frame.jpg');
+    const result = acceptedReferences(model, [{ slot: 'endImage', origin: 'upload', key: 'uploads/frame.jpg' }]);
+    expect(result).toMatchObject({ adjusted: 1, removed: 0, references: [{ slot: 'image' }] });
+    await act(async () => root.render(<SourceTiles onPick={jest.fn()} items={[
+        { key: 'image', label: 'Image', filled: true, references: result.references, content: null },
+    ]} />));
+    expect(root.container.queryAll(n => n.props.testID === 'source-tile-thumb' && n.props.source?.uri === 'file:///tmp/frame.jpg')).toHaveLength(1);
+});
+
 test('UAT-P4-01: direct image template preserves banner info and SourceTiles renders real uploaded & Library thumbnails', async () => {
     const params = {
         ...templateParams({ title: 'FOREST LIGHT', needs: null, posterUrl: 'https://veyrnox.ai/templates/forest.webp' }),
@@ -114,6 +127,26 @@ test('UAT-P4-01: direct image template preserves banner info and SourceTiles ren
     expect(root.container.queryAll(n => n.props.testID === 'source-tile-thumb')).toHaveLength(2);
     expect(root.container.queryAll(n => n.props.source?.uri === 'file:///tmp/dog.jpg')).toHaveLength(1);
     rememberUploadPreview('uploads/dog.jpg', null);
+});
+
+test('PR-3321: single-file SourcePicker renders real portrait thumbnail for handed-off template upload key', async () => {
+    rememberUploadPreview('uploads/pumpkin-portrait.jpg', 'file:///tmp/pumpkin-portrait.jpg');
+    const mockApi = { request: jest.fn(async () => ({})) } as unknown as ApiClient;
+    await act(async () => root.render(
+        <SourcePicker
+            slot={{ slot: 'image', kind: 'image', label: 'Photo 1', required: true, maxFiles: 1, minSide: 256 }}
+            api={mockApi}
+            drawable={false}
+            replaceable
+            initialReady
+            initialUploadKey="uploads/pumpkin-portrait.jpg"
+            onChange={jest.fn()}
+            onBusy={jest.fn()}
+        />,
+    ));
+    expect(root.container.queryAll(n => n.props.source?.uri === 'file:///tmp/pumpkin-portrait.jpg')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.name === 'image')).toHaveLength(0);
+    rememberUploadPreview('uploads/pumpkin-portrait.jpg', null);
 });
 
 test('UAT-P4-02: swap preview parses video clip URL alongside poster', () => {
@@ -254,7 +287,7 @@ test('MOB-BESTCUT-DEVICE-01: iPhone Camera Roll .mov metadata normalizes cleanly
     expect(validateAgentTimeline(bestCutBefore(clips.map(c => c.media)))).toBeNull();
 });
 
-test('MOB-BESTCUT-PROGRESS-UX-01: progress fraction advances smoothly and BestCutProgressCard removes spinner collision with live timer and rotating tips', async () => {
+test('MOB-BESTCUT-PROGRESS-UX-01: BestCutProgressCard ignores estimated fractions and shows elapsed time and rotating tips', async () => {
     const uploadStart = bestCutProgressFraction(1, 0, 'uploading', 0);
     const uploadHalf = bestCutProgressFraction(1, 0, 'uploading', 0.5);
     const preflight = bestCutProgressFraction(1, 0, 'preflight');
@@ -287,54 +320,16 @@ test('MOB-BESTCUT-PROGRESS-UX-01: progress fraction advances smoothly and BestCu
             onCancel={jest.fn()}
         />,
     ));
-    // Zero colliding ActivityIndicator over percentage
-    expect(root.container.queryAll(n => String(n.type) === 'ActivityIndicator' || (n.type as unknown) === RN.ActivityIndicator)).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.testID === 'best-cut-spinner').length).toBeGreaterThan(0);
     expect(root.container.queryAll(n => n.props.testID === 'mock-best-cut-preview')).toHaveLength(1);
-    expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-percent')[0])).toBe('42%');
+    expect(root.container.queryAll(n => n.props.testID === 'best-cut-progress-percent')).toHaveLength(0);
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-stage')[0])).toBe(t('bestCut.stageCreating'));
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-elapsed')[0])).toBe('0:00 elapsed');
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-tip')[0])).toContain(t('bestCut.tip1'));
 
     await act(async () => { jest.advanceTimersByTime(6000); });
-    const laterPercent = parseInt(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-percent')[0]), 10);
-    expect(laterPercent).toBeGreaterThan(42);
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-elapsed')[0])).toBe('0:06 elapsed');
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-tip')[0])).toContain(t('bestCut.tip2'));
-});
-
-test('QA-FIX-01: BestCutProgressCard rightArc and leftArc rotation transforms align cleanly at 0%, 25%, 50%, 75%, and 100%', async () => {
-    const mockApi = { request: jest.fn(), getBalance: jest.fn() } as unknown as ApiClient;
-    const cases: readonly [number, number, number][] = [
-        [0, -135, -135],
-        [0.25, -45, -135],
-        [0.5, 45, -135],
-        [0.75, 45, -45],
-        [1, 45, 45],
-    ];
-    for (const [fraction, expectedRight, expectedLeft] of cases) {
-        expect(bestCutRingAngles(fraction)).toEqual({ rightDegrees: expectedRight, leftDegrees: expectedLeft });
-        const cardRoot = createRoot();
-        try {
-            await act(async () => cardRoot.render(
-                <BestCutProgressCard
-                    progress={{ phase: fraction === 1 ? 'complete' : 'transcribing', index: 0, fraction, refunded: 0 }}
-                    api={mockApi}
-                    frameStore={createFrameStore()}
-                    localMediaUris={{}}
-                    notifyWhenReady={false}
-                    onEnableNotifications={jest.fn()}
-                    onPauseAddNotes={jest.fn()}
-                    onCancel={jest.fn()}
-                />,
-            ));
-            const rightArc = cardRoot.container.queryAll(n => n.props.testID === 'best-cut-ring-right-arc')[0];
-            const leftArc = cardRoot.container.queryAll(n => n.props.testID === 'best-cut-ring-left-arc')[0];
-            expect(RN.StyleSheet.flatten(rightArc.props.style).transform).toEqual([{ rotate: `${expectedRight}deg` }]);
-            expect(RN.StyleSheet.flatten(leftArc.props.style).transform).toEqual([{ rotate: `${expectedLeft}deg` }]);
-        } finally {
-            await act(async () => cardRoot.unmount());
-        }
-    }
 });
 
 test('QA-FIX-02: ChatComposerDeck tightens icon-only button chrome and compact chips so Prompt writer fits cleanly on 402pt width', async () => {
@@ -529,4 +524,41 @@ test('PASS 3 P3 polish: BestCutProgressCard hides Approximate preview badge insi
     expect(t('features.maketheexactthingyouneed')).toBe('Create the exact thing you need');
     expect(t('create.goalLabel')).toBe('What to create');
     expect(t('empty.library.action')).toBe('Create something');
+});
+
+test('attachment stays selected through failed lookup, recovery and image decode failure', async () => {
+    const draw = async (api: ApiClient, local = false, asset = 'retry-photo') => {
+        await act(async () => root.render(<SourceTiles api={api} onPick={jest.fn()} items={[{
+            key: 'image', label: 'Photo', filled: true, content: null, references: local
+                ? [{ slot: 'image', origin: 'upload', key: 'missing-uri' }]
+                : [{ slot: 'image', origin: 'asset', asset_id: asset }],
+        }]} />));
+    };
+    const button = () => root.container.queryAll(n => n.props.accessibilityLabel === 'Photo' && n.props.accessibilityRole === 'button')[0];
+    const unavailable = () => {
+        expect(button().props.accessibilityState.selected).toBe(true);
+        expect(button().props.accessibilityHint).toContain(t('crunTemplates.previewUnavailable'));
+        expect(button().queryAll(n => n.children.includes(t('crunTemplates.previewUnavailable'))).length).toBeGreaterThan(0);
+        expect(button().queryAll(n => n.props.testID === 'icon:check')).toHaveLength(0);
+    };
+    await draw({ request: async () => { throw new Error('offline'); } } as unknown as ApiClient);
+    unavailable();
+    await draw({ request: async () => { throw new ApiError(403, 'held'); } } as unknown as ApiClient);
+    unavailable();
+    const limited = { request: jest.fn(async () => { throw new ApiError(429, 'rate_limited'); }) };
+    await draw(limited as unknown as ApiClient);
+    unavailable();
+    await draw(limited as unknown as ApiClient, false, 'during-cooldown');
+    expect(limited.request).toHaveBeenCalledTimes(1);
+    unavailable();
+    const api = { request: async () => ({ url: 'https://files.test/retry.jpg', mime_type: 'image/jpeg' }) } as unknown as ApiClient;
+    await draw(api);
+    const image = button().queryAll(n => n.props.source?.uri === 'https://files.test/retry.jpg')[0];
+    await act(async () => image.props.onLoad());
+    expect(button().props.accessibilityHint).toContain(t('attachFromDevice.previewReady'));
+    expect(button().props.accessibilityHint).toContain(t('create.composer.opensOptions'));
+    await act(async () => image.props.onError());
+    unavailable();
+    await draw(api, true);
+    unavailable();
 });

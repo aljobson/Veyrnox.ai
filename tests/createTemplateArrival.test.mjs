@@ -390,23 +390,79 @@ registerPhotoArrivalTests({ harness, generate, prompt, sourcePickers });
 registerSyntxOverrideArrivalTests({ harness, generate, sourcePickers, templates: IMAGE_TEMPLATES });
 
 
-test('public model switch keeps ordinary Generate available and ignores the old undeclared photo',async()=>{
-  const withImage={...original,media:{image:{required:false,maxFiles:1}}};
-  const textOnly={...other,media:{}};
-  const h=harness({preset:'',model:original.id},{fetchedPreset:null,models:[withImage,textOnly],upload:()=>assert.fail('Library image must not upload')});
+const removeLeftOut = tree => find(tree, node => node.type === 'button' && String(node.props?.['aria-label']).startsWith('app.publish.smartlink.remove'));
+const switchButton = tree => find(tree, node => node.type === 'button' && String(node.props?.children).startsWith('app.create.attach.switchTo'));
+const photo = { id: 'public-photo', url: 'https://fixture.test/photo.png', mimeType: 'image/png', label: 'Photo' };
+const song = { id: 'public-song', url: 'https://fixture.test/song.mp3', mimeType: 'audio/mpeg', label: 'Song' };
+const picksFiles = async (h, assets) => {
+  let tree = await h.settle();
+  prompt(tree).props.onChange({ target: { value: 'Public custom prompt' } });
+  find(tree, node => node.props?.['data-testid'] === 'create-add-files').props.onClick();
+  tree = await h.settle();
+  await addFilesDialog(tree).props.onAdd(assets.map(asset => ({ asset })));
+  return h.settle();
+};
+
+test('a photo the newly chosen model cannot use is shown and holds Create back until it is removed', async () => {
+  const withImage = { ...original, media: { image: { required: false, maxFiles: 1 } } };
+  const textOnly = { ...other, media: {} };
+  const h = harness({ preset: '', model: original.id }, { fetchedPreset: null, models: [withImage, textOnly], upload: () => assert.fail('Library image must not upload') });
   try {
-    let tree=await h.settle();
-    prompt(tree).props.onChange({target:{value:'Public custom prompt'}});
-    sourcePickers(tree).props.onPick('image',null,{id:'public-photo',url:'https://fixture.test/photo.png'});
-    tree=await h.settle();
-    find(tree,node=>node.props?.['data-model-id']===other.id).props.onClick();
-    tree=await h.settle();
-    assert.equal(generate(tree).props.disabled,false);
+    let tree = await h.settle();
+    prompt(tree).props.onChange({ target: { value: 'Public custom prompt' } });
+    sourcePickers(tree).props.onPick('image', null, photo);
+    tree = await h.settle();
+    find(tree, node => node.props?.['data-model-id'] === other.id).props.onClick();
+    tree = await h.settle();
+    assert.equal(generate(tree).props.disabled, true);
+    assert.match(why(tree), /app\.create\.attach\.leftOut/);
     await generate(tree).props.onClick();
-    assert.equal(h.requests.length,1);assert.equal(h.requests[0].model_id,other.id);
-    assert.deepEqual(h.requests[0].references,[]);
-  } finally {h.close();}
+    assert.equal(h.requests.length, 0);
+    assert.ok(switchButton(tree), 'the model that takes the photo is offered');
+    removeLeftOut(tree).props.onClick();
+    tree = await h.settle();
+    assert.equal(generate(tree).props.disabled, false);
+    await generate(tree).props.onClick();
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.requests[0].model_id, other.id);
+  } finally { h.close(); }
 });
+
+test('attaching never changes the open model; Switch does, with the same file', async () => {
+  const textOnly = { ...original, media: {} };
+  const takesPhoto = { ...other, media: { image: { required: true, maxFiles: 1 } } };
+  const h = harness({ preset: '', model: original.id }, { fetchedPreset: null, models: [textOnly, takesPhoto], upload: () => assert.fail('Library image must not upload') });
+  try {
+    let tree = await picksFiles(h, [photo]);
+    assert.equal(Object.keys(sourcePickers(tree).props.media).length, 0, 'the open model stays');
+    assert.equal(generate(tree).props.disabled, true);
+    switchButton(tree).props.onClick();
+    tree = await h.settle();
+    assert.equal(sourcePickers(tree).props.sources.image.assetId, photo.id);
+    assert.equal(switchButton(tree), undefined);
+    assert.equal(generate(tree).props.disabled, false);
+    await generate(tree).props.onClick();
+    assert.equal(h.requests[0].model_id, other.id);
+  } finally { h.close(); }
+});
+
+test('a mixed pick keeps the photo, shows the song it cannot use and offers the model that takes both', async () => {
+  const photoOnly = { ...original, media: { image: { required: true, maxFiles: 1 } } };
+  const both = { ...other, media: { image: { required: true, maxFiles: 1 }, audio: { required: true } } };
+  const h = harness({ preset: '', model: original.id }, { fetchedPreset: null, models: [photoOnly, both], upload: () => assert.fail('Library files must not upload') });
+  try {
+    let tree = await picksFiles(h, [photo, song]);
+    assert.equal(sourcePickers(tree).props.sources.image.assetId, photo.id);
+    assert.equal(sourcePickers(tree).props.sources.audio.assetId, song.id);
+    assert.match(removeLeftOut(tree).props['aria-label'], /Song/);
+    assert.equal(generate(tree).props.disabled, true);
+    switchButton(tree).props.onClick();
+    tree = await h.settle();
+    assert.equal(removeLeftOut(tree), undefined);
+    assert.equal(generate(tree).props.disabled, false);
+  } finally { h.close(); }
+});
+
 test('private-slot withdrawal blocks only its attached image and offers removal',async()=>{
   const privateModel={...original,ownerProofImage:true,media:{image:{required:false,maxFiles:1}}};
   const publicModel={...original,media:{}};

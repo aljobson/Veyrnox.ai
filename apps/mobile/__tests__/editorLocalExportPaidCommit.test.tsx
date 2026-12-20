@@ -54,6 +54,8 @@ test('1080p is handed to the cloud encoder without reserving a local-export char
     await act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner" projectId={projectId} revision={7}
         timeline={timeline} canvas={canvas} localMediaUris={{}} onClose={jest.fn()} onCloud={onCloud} onPrepare={onPrepare}
         onCommit={onCommit} onFinalize={jest.fn()} onCancel={jest.fn()} />));
+    expect(labelled('720P')[0].props.accessibilityState.checked).toBe(true);
+    await press('1080P');
     expect(root.container.queryAll(node => node.children.some(child => typeof child === 'string' && child.includes('1920×1080 · 30 FPS')))).not.toHaveLength(0);
     await press('Use cloud export instead');
     expect(onCloud).toHaveBeenCalledTimes(1); expect(onPrepare).not.toHaveBeenCalled(); expect(onCommit).not.toHaveBeenCalled();

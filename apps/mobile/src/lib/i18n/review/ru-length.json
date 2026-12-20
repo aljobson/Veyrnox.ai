@@ -240,6 +240,12 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.stillWorking",
+    "english": "Still working",
+    "translation": "Обработка продолжается",
+    "ratio": 1.69
+  },
+  {
     "id": "bestCut.tryAnyway",
     "english": "Try Anyway",
     "translation": "Всё равно попробовать",
@@ -3552,6 +3558,18 @@
     "ratio": 1.64
   },
   {
+    "id": "wins.busiestDay",
+    "english": "Busiest day",
+    "translation": "Самый активный день",
+    "ratio": 1.73
+  },
+  {
+    "id": "wins.exportedLength",
+    "english": "Exported video length",
+    "translation": "Длительность экспортированного видео",
+    "ratio": 1.71
+  },
+  {
     "id": "job.holdToDelete",
     "english": "Hold to delete",
     "translation": "Удерживайте для удаления",
@@ -3874,6 +3892,12 @@
     "english": "Move {title} up",
     "translation": "Переместить {title} вверх",
     "ratio": 1.67
+  },
+  {
+    "id": "musicDiscover.home.seeAll",
+    "english": "See all",
+    "translation": "Смотреть все",
+    "ratio": 1.71
   },
   {
     "id": "musicPublic.unblock",
