@@ -28,10 +28,10 @@ BEGIN
 
     UPDATE public.model_routes
        SET cost_per_unit = 0.3495
-     WHERE model_id = 'latentsync' AND supplier = 'crun' AND endpoint = 'crun:vidu/lip-sync' AND state = 'standby';
+     WHERE model_id = 'latentsync' AND supplier = 'crun' AND endpoint = 'crun:vidu/lip-sync';
     GET DIAGNOSTICS affected = ROW_COUNT;
     IF affected <> 1 THEN
-        RAISE EXCEPTION 'Expected one standby Vidu Lip Sync route, updated %', affected;
+        RAISE EXCEPTION 'Expected one Vidu Lip Sync route, updated %', affected;
     END IF;
 END $$;
 
