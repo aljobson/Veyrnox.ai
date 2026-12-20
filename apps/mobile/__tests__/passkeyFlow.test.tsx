@@ -18,6 +18,7 @@ import { createDirectionReconciler } from '../src/lib/languageDirection';
 
 jest.mock('react-native-passkeys', () => ({ isSupported: jest.fn(() => true), create: jest.fn(), get: jest.fn() }));
 jest.mock('expo-router', () => ({
+    useIsFocused: () => true,
     Link: ({ children }: { children: React.ReactNode }) => children,
     Redirect: () => null,
     useLocalSearchParams: () => ({}),
