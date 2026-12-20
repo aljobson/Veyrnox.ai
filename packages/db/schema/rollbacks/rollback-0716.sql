@@ -21,7 +21,12 @@ BEGIN
  SELECT oid,relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relnamespace='public'::regnamespace
  AND relname IN ('music_video_quotes','music_video_requests','music_video_shots','music_video_reused_shots','music_video_dispatch','music_video_lip_sync_dispatch')
 ), entries AS (
- SELECT pg_get_functiondef(p.oid) AS item FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace,'private'::regnamespace)
+ -- Keep the original catalog encoding for this one expression. The second
+ -- digest below binds the complete, unmodified submit body, including this edit.
+ SELECT CASE WHEN p.oid=to_regprocedure('public.music_video_submit(text,uuid,text)')
+ THEN replace(pg_get_functiondef(p.oid),
+  'CASE WHEN original.captions IS NULL THEN NULL ELSE original.caption_style END','original.caption_style')
+ ELSE pg_get_functiondef(p.oid) END AS item FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace,'private'::regnamespace)
  AND (strpos(p.proname,'music_video')>0 OR starts_with(p.proname,'mv716_') OR p.proname='finalize_server_render')
  UNION ALL SELECT relname||':'||relrowsecurity||':'||relforcerowsecurity FROM rel
  UNION ALL SELECT relname||':'||conname||':'||pg_get_constraintdef(t.oid)||':'||convalidated FROM rel JOIN pg_constraint t ON t.conrelid=rel.oid
@@ -30,7 +35,11 @@ BEGIN
  FROM rel JOIN pg_attribute a ON a.attrelid=rel.oid LEFT JOIN pg_attrdef x ON x.adrelid=rel.oid AND x.adnum=a.attnum WHERE attnum>0 AND NOT attisdropped
 )
 SELECT encode(sha256(convert_to(string_agg(item,E'\n' ORDER BY item COLLATE "C"),'UTF8')),'hex') FROM entries) INTO fingerprint;
- IF fingerprint IS DISTINCT FROM '2b81d87c9c504ce3ba659979b3fe6267262d6f1d9f43531c03ec5614af5fe44d' THEN RAISE EXCEPTION '0716 definition drift %', fingerprint; END IF;
+ IF to_regprocedure('private.mv716_models()') IS NOT NULL THEN
+  SELECT encode(sha256(convert_to(fingerprint||':'||encode(sha256(convert_to(p.prosrc,'UTF8')),'hex'),'UTF8')),'hex')
+  INTO fingerprint FROM pg_proc p WHERE p.oid=to_regprocedure('public.music_video_submit(text,uuid,text)');
+ END IF;
+ IF fingerprint IS DISTINCT FROM '77f15e20ce06226fef9dc554d53f78cf03b3239d23c6d27f0517e7fbe8013d2c' THEN RAISE EXCEPTION '0716 definition drift %', fingerprint; END IF;
 END $verify$;
 DO $rollback$
 BEGIN

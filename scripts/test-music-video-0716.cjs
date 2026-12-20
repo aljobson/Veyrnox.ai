@@ -466,6 +466,90 @@ async function fails(fn, pattern) {
 }
 const baseQuote = (a) =>
   v(`music_video_quote($1,$2,40000,0,30,'16:9','720p','look','["shot","shot","shot","shot"]')`, a);
+// Start at 0714. Use the same 0666 captioned call on either side of the upgrade.
+async function deletedCaptionRedo(a, up, version) {
+  const install = async () => {
+    await q('set constraints all immediate;set constraints all deferred');
+    await q(up);
+    await q('set local search_path=public');
+  };
+  if (version === 1) await install();
+  const source = await v(
+    `music_video_quote($1,$2,40000,0,30,'16:9','720p','old look',
+      '["first","second","third","fourth"]',array[7000,15000,23000],
+      '[{"start_ms":100,"end_ms":800,"text":"old line"}]','bottom')`,
+    a,
+  );
+  ok(source);
+  const order = await submit(a, source.quote_id);
+  ok(order);
+  const join = await store(order);
+  ok(await v("music_video_fail_waiting_join($1,'music_video_shots_too_short')", [join.join_job_id]));
+  await v('music_video_settle_lip_sync()');
+  assert.equal(await v('status from music_video_requests where id=$1', [order.request_id]), 'failed');
+  if (version === 0) await install();
+  assert.equal(await v('contract_version from music_video_quotes where id=$1', [source.quote_id]), version);
+  await q(
+    "update jobs set created_at=now()-interval '2 minutes' where user_id=(select id from users where auth_id=$1)",
+    [a[0]],
+  );
+  const replace = () => redo(a, order.request_id, [2], { look: 'new look', 2: 'new second' });
+
+  // Inject independent drift in live terms only inside rollback-only fixtures.
+  for (const change of [
+    "caption_style='top'",
+    "captions=jsonb_set(captions,'{0,text}',to_jsonb('changed'::text))",
+  ])
+    await isolated(async () => {
+      const live = await replace();
+      ok(live);
+      await q(
+        'set constraints all immediate;alter table music_video_quotes disable trigger music_video_quote_immutable',
+      );
+      await q('update music_video_quotes set ' + change + ' where id=$1', [source.quote_id]);
+      await q(
+        'alter table music_video_quotes enable trigger music_video_quote_immutable;set constraints all deferred',
+      );
+      await refusal(() => submit(a, live.quote_id), 'NOT_REUSABLE');
+    });
+
+  ok(await v('delete_user_job($1,$2)', [a[0], order.shot_job_ids[1]]));
+  assert.equal(
+    await v(
+      `look='' and shot_prompts->>1='' and captions is null and caption_style='bottom'
+     from music_video_quotes where id=$1`,
+      [source.quote_id],
+    ),
+    true,
+  );
+  const next = await replace();
+  ok(next);
+  assert.equal(
+    await v(
+      `contract_version=1 and look='new look' and shot_prompts->>1='new second'
+     and captions is null and caption_style is null and total_credits=shot_credits+join_credits
+     from music_video_quotes where id=$1`,
+      [next.quote_id],
+    ),
+    true,
+  );
+  const key = randomUUID();
+  const paid = await submit(a, next.quote_id, key);
+  ok(paid);
+  await q('set constraints all immediate;set constraints all deferred');
+  assert.notEqual(paid.shot_job_ids[1], order.shot_job_ids[1]);
+  const expected = [...order.shot_job_ids];
+  expected[1] = paid.shot_job_ids[1];
+  assert.deepEqual(paid.shot_job_ids, expected);
+  const receipt = await v('private.music_video_view($1)', [paid.request_id]);
+  assert.equal(receipt.shots.filter((x) => x.reused && x.credits === 0).length, 3);
+  assert.deepEqual(next.reused, [1, 3, 4]);
+  assert.equal(next.balance - paid.balance_after, paid.total_credits);
+  const beforeReplay = await snapshot();
+  assert.deepEqual(await submit(a, next.quote_id, key), { ...paid, idempotent: true });
+  assert.deepEqual(await snapshot(), beforeReplay);
+  console.log('deleted caption redo and replay', version);
+}
 async function upgrade(a) {
   const up = migration('supabase/0716_music_video_models.sql'),
     down = migration('rollbacks/rollback-0716.sql');
@@ -474,9 +558,17 @@ async function upgrade(a) {
     /privilege drift/,
   );
   await fails(() => q('alter function claim_music_video_dispatch() stable;' + down), /definition drift/);
+  // Reverting only the CASE leaves the catalog component unchanged. The raw
+  // body component must still stop both replay and rollback before any DDL.
+  const staleSubmit = `do $drift$ begin
+    execute replace(pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure),
+      'CASE WHEN original.captions IS NULL THEN NULL ELSE original.caption_style END','original.caption_style');
+  end $drift$;`;
+  for (const sql of [up, down]) await fails(() => q(staleSubmit + sql), /definition drift/);
   await q(down);
   await q('set local search_path=public');
   await fails(() => q(down), /drift/);
+  for (const version of [0, 1]) await isolated(() => deletedCaptionRedo(a, up, version));
   const r = await baseQuote(a),
     key = randomUUID(),
     sold = await submit(a, r.quote_id, key);
