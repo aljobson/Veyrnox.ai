@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildRequest, endpointKind, parseEndpoint } from '../packages/adapters/crun.js';
 
 // HappyWan text to video (Alibaba, via Crun). Contract: docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20.
@@ -29,4 +30,13 @@ test('text only: an empty prompt or any source media is refused', () => {
 test('the endpoint parses as a Crun video model', () => {
   assert.deepEqual(parseEndpoint(`crun:${MODEL}`), { model: MODEL });
   assert.equal(endpointKind(`crun:${MODEL}`), 'video');
+});
+
+test('0717 stages one inactive offer at 97 credits, inside the 50% floor, with no route', () => {
+  const sql = readFileSync('packages/db/schema/supabase/0717_crun_happywan_staged.sql', 'utf8');
+  assert.match(sql, /'happywan', 'HappyWan', 'crun', 'crun:happywan-t2v', 'text-to-video', 97, 0\.3125, 'per_generation', NULL, false, false\)/);
+  assert.match(sql, /ON CONFLICT \(id\) DO NOTHING/);
+  assert.doesNotMatch(sql, /model_routes\s*\(|UPDATE\s+public\./i);
+  assert.ok(0.3125 / 97 <= 0.003245);
+  assert.equal(Math.ceil(Math.round(0.3125 * 206 * 10) / 10 * 1.5), 97);
 });
