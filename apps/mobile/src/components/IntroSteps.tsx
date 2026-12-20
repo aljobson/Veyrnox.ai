@@ -14,6 +14,18 @@ import { GoalPreviewStage } from './GoalPreviewStage';
 import { Button, Text } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
 
+const optionLabels = {
+    creator: () => t('onboarding.intro.creator'),
+    business: () => t('onboarding.intro.business'),
+    pro: () => t('onboarding.intro.pro'),
+    hobbyist: () => t('onboarding.intro.hobbyist'),
+    beginner: () => t('onboarding.intro.beginner'),
+    story: () => t('onboarding.intro.story'),
+    product: () => t('onboarding.intro.product'),
+    how: () => t('onboarding.intro.how'),
+    other: () => t('onboarding.intro.other'),
+};
+
 export function IntroSteps({ draft, busy, error, change, finish, skip }: {
     draft: IntroDraft; busy: boolean; error?: string; change(next: IntroDraft): void; finish(): void; skip(): void;
 }) {
@@ -48,7 +60,7 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
                 {options.map((value, index) => {
                     const aspect = defaultAspectFor(value);
                     const label = value in DESTINATION_LABEL ? DESTINATION_LABEL[value as keyof typeof DESTINATION_LABEL]() + (aspect ? ' · ' + aspect : '')
-                        : t(`onboarding.intro.${value as typeof FIRST_ROLES[number] | typeof presets[number]}`);
+                        : optionLabels[value as typeof FIRST_ROLES[number] | typeof presets[number]]();
                     return <OnboardingChoice key={value} index={index} label={label} selected={draft[field] === value} layout="row" tone="mint" icon="sparkle"
                         restoreFocus={draft[field] === value} intro disabled={busy} onPress={() => change({ ...draft, [field]: value })} />;
                 })}

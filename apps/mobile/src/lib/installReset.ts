@@ -2,6 +2,7 @@ import { retainDiscardedSession } from './auth/discardedSession';
 
 // Keep this dependency graph free of theme, i18n and any other stored-state readers.
 export const INSTALL_RESET_KEYS = [
+    'veyrnox.intro.v1.guest', 'veyrnox.intro.v1.users',
     'veyrnox_refresh_token', 'veyrnox_confirm_pkce',
     'veyrnox.welcome.seen.v2', 'veyrnox.firstGoal.v1', 'veyrnox.firstProfile.v1', 'veyrnox.firstOnboarding.v1',
     'veyrnox.preAuthOnboarding.v1', 'veyrnox.notificationPrimer.v1',

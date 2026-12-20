@@ -2,7 +2,7 @@
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
     "onboarding.intro.step": "Schritt {current} von {total}",
-    "onboarding.intro.creator": "Creator",
+    "onboarding.intro.creator": "Kreative Person",
     "onboarding.intro.business": "Unternehmen",
     "onboarding.intro.pro": "Profi",
     "onboarding.intro.hobbyist": "Hobby",

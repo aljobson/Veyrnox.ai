@@ -1,5 +1,29 @@
 [
   {
+    "id": "onboarding.intro.creator",
+    "english": "Creator",
+    "translation": "Kreative Person",
+    "ratio": 2.14
+  },
+  {
+    "id": "onboarding.intro.pro",
+    "english": "Pro",
+    "translation": "Profi",
+    "ratio": 1.67
+  },
+  {
+    "id": "onboarding.intro.error",
+    "english": "Couldn't save your answers. Try again.",
+    "translation": "Antworten konnten nicht gespeichert werden. Versuche es erneut.",
+    "ratio": 1.66
+  },
+  {
+    "id": "onboarding.intro.retry",
+    "english": "Retry preview",
+    "translation": "Vorschau erneut laden",
+    "ratio": 1.62
+  },
+  {
     "id": "paywallOffer.less",
     "english": "See less",
     "translation": "Weniger anzeigen",

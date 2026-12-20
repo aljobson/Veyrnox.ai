@@ -1,5 +1,23 @@
 [
   {
+    "id": "onboarding.intro.pro",
+    "english": "Pro",
+    "translation": "محترف",
+    "ratio": 1.67
+  },
+  {
+    "id": "onboarding.intro.pause",
+    "english": "Pause preview",
+    "translation": "إيقاف المعاينة مؤقتًا",
+    "ratio": 1.62
+  },
+  {
+    "id": "onboarding.intro.retry",
+    "english": "Retry preview",
+    "translation": "إعادة محاولة المعاينة",
+    "ratio": 1.62
+  },
+  {
     "id": "toolsDir.section.generativeAi",
     "english": "Generative AI",
     "translation": "الذكاء الاصطناعي التوليدي",

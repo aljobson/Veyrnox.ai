@@ -4,7 +4,7 @@ export default {
     "onboarding.intro.step": "Étape {current} sur {total}",
     "onboarding.intro.creator": "Créateur",
     "onboarding.intro.business": "Entreprise",
-    "onboarding.intro.pro": "Pro",
+    "onboarding.intro.pro": "Professionnel",
     "onboarding.intro.hobbyist": "Amateur",
     "onboarding.intro.beginner": "Débutant",
     "onboarding.intro.where": "Où allez-vous partager votre création ?",

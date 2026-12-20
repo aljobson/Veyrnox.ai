@@ -1,3 +1,4 @@
+import * as intro from '../src/lib/introDraft';
 import { act } from 'react';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -244,4 +245,18 @@ test('guest uses the faster measured video and its quote when Lite is absent', a
     await mount();
     expect(hasText(price(39))).toBe(true);
     expect(all().some(node => node.children.some(child => typeof child === 'string' && child.includes('Hailuo')))).toBe(true);
+});
+
+test('the first native video input mounts with the delayed story hint and keeps typed text', async () => {
+    mockParams = { kind: 'video' };
+    let resolve!: (value: Awaited<ReturnType<typeof intro.readIntro>>) => void;
+    const read = jest.spyOn(intro, 'readIntro').mockReturnValue(new Promise(done => { resolve = done; }));
+    try {
+        await mount();
+        expect(field() === undefined).toBe(true);
+        await act(async () => resolve({ goal: 'video', choice: 'video', step: 3, exited: true, preset: 'story' }));
+        expect(field().props.placeholder).toBe(t('onboarding.intro.storyHint'));
+        await act(async () => field().props.onChangeText('My scene'));
+        expect(field().props.value).toBe('My scene');
+    } finally { read.mockRestore(); }
 });

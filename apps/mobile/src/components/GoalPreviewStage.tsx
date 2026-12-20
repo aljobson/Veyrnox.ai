@@ -21,7 +21,7 @@ import type { OneQuestionChoice } from '../lib/firstProfile';
 import { useScreenFront } from '../lib/useScreenFront';
 import { useReducedMotionResolved } from './ui/useReducedMotion';
 import { OfferButton } from './paywall/OfferButton';
-import { Text } from './ui';
+import { Icon, Text } from './ui';
 
 // Flash Comic's measured dimensions (1080x604, ~1.79:1) define the single fixed
 // frame used by all six first-run showcase clips with cover cropping and no letterboxing.
@@ -117,7 +117,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
                 style={[overlay.control, focused && { borderColor: 'white' }]}
                 onPress={() => { setFailed(false); setManual(!playing); }}>
-                <Text style={{ color: 'white' }} maxFontSizeMultiplier={1}>{failed ? '↻' : playing ? 'Ⅱ' : '▶'}</Text>
+                <Icon name={failed ? 'seekForward' : playing ? 'pauseFill' : 'playFill'} size={20} tint="white" />
             </Pressable>
         </View>;
     }

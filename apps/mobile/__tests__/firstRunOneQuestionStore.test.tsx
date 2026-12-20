@@ -1,3 +1,4 @@
+import { storeIntro, readIntro } from '../src/lib/introDraft';
 import * as pendingLink from '../src/lib/pendingLink';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
@@ -285,4 +286,19 @@ test('the v1 queue syncs both profile fields and completes without a video prese
         { version: 1, current_step: 'recap', completed: true },
     ]);
     expect(await readFirstOnboarding('A')).toMatchObject({ completed: true, role: 'business', destination: 'youtube' });
+});
+
+test('resettable intro slots isolate concurrent accounts and guest drafts', async () => {
+    const video = { choice: 'video', goal: 'video', step: 1 } as const;
+    const image = { choice: 'image', goal: 'image', step: 1 } as const;
+    await Promise.all([storeIntro('user.A', video), storeIntro('user.B', image), storeIntro('guest', image)]);
+    expect(await readIntro('user.A')).toMatchObject(video);
+    expect(await readIntro('user.B')).toMatchObject(image);
+    await storeIntro('user.A', null);
+    expect(await readIntro('user.A')).toBeNull();
+    expect(await readIntro('user.B')).toMatchObject(image);
+    expect(await readIntro('guest')).toMatchObject(image);
+    await storeIntro('user.B', null);
+    await storeIntro('guest', null);
+    expect(mockDisk.size).toBe(0);
 });

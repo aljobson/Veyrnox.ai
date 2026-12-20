@@ -38,7 +38,7 @@ function SignedOutCreate() {
     const [kind, setKind] = useState<SignupKind>(params.kind === 'song' ? 'song' : params.kind === 'video' ? 'video' : 'image');
     // Each kind keeps its own words; untouched, it shows the filled-in example.
     const [typed, setTyped] = useState<Partial<Record<SignupKind, string>>>({});
-    const [hint, setHint] = useState<ReturnType<typeof videoHint>>(null);
+    const [hint, setHint] = useState<ReturnType<typeof videoHint> | undefined>(params.kind === 'video' ? undefined : null);
     const edited = useRef(false);
     const [keptModel, setKeptModel] = useState<string | null>(null);
     const [models, setModels] = useState<readonly CatalogModel[] | null>(null);
@@ -55,8 +55,8 @@ function SignedOutCreate() {
     useEffect(() => {
         let alive = true;
         if (params.kind === 'video') void readIntro('guest').then(draft => {
-            if (alive && draft?.exited) setHint(videoHint(draft));
-        }).catch(() => undefined);
+            if (alive) setHint(draft?.exited ? videoHint(draft) : null);
+        }).catch(() => { if (alive) setHint(null); });
         // Coming back from sign-up (or a restart) shows the words that were kept.
         void readSignupDraft().then(kept => {
             if (!alive || !kept || edited.current || (params.kind && params.kind !== kept.kind)) return;
@@ -119,7 +119,8 @@ function SignedOutCreate() {
                     label={rawText(item.name + ' · ' + t('app.create.cost', { count: String(estimateCredits(item, item.durations[0] ?? null)) }))}
                     onPress={() => { edited.current = true; setKeptModel(item.id); setChanging(false); }} />) : null}
                 {videoHelp ? <Text tone="secondary">{videoHelp.example}</Text> : null}
-                <TextField placeholder={videoHelp?.placeholder} style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => { edited.current = true; setTyped(own => ({ ...own, [kind]: next })); }} />
+                {/* iOS multiline inputs need the placeholder on their first native mount. */}
+                {videoHelp !== undefined && <TextField placeholder={videoHelp?.placeholder} style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => { edited.current = true; setTyped(own => ({ ...own, [kind]: next })); }} />}
                 {model && price !== null && !failed ? <PriceReceipt item={[model.name, kind === 'video' ? model.capabilities?.presentation?.fixedDurationLabel ?? (model.durations[0] ? rawText(plural('form.seconds', model.durations[0])) : null) : null].filter(Boolean).join(' · ')} credits={price} /> : <Card style={styles.receipt}>
                     {failed ? (
                         <>

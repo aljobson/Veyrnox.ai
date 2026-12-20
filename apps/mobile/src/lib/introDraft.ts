@@ -14,24 +14,44 @@ export interface IntroDraft {
     offer?: boolean;
     exited?: boolean;
 }
-const key = (owner: string) => 'veyrnox.intro.v1.' + owner;
+const GUEST = 'veyrnox.intro.v1.guest';
+const USERS = 'veyrnox.intro.v1.users';
 const day = 24 * 60 * 60 * 1000;
+// Keep account drafts isolated under one resettable key. Serialize read-modify-write.
+async function userDrafts(): Promise<Record<string, IntroDraft & { expires: number }>> {
+    const raw = await SecureStore.getItemAsync(USERS);
+    if (!raw) return {};
+    try {
+        return Object.fromEntries(Object.entries<IntroDraft & { expires: number }>(JSON.parse(raw))
+            .filter(([owner, draft]) => owner.startsWith('user.') && draft?.expires > Date.now()));
+    } catch { return {}; }
+}
+
 let writes = Promise.resolve();
 export function storeIntro(owner: string, draft: IntroDraft | null) {
-    const save = () => draft ? SecureStore.setItemAsync(key(owner), JSON.stringify({ ...draft, expires: Date.now() + day }))
-        : SecureStore.deleteItemAsync(key(owner));
+    const save = async () => {
+        const next = draft && { ...draft, expires: Date.now() + day };
+        if (owner === 'guest') {
+            return next ? SecureStore.setItemAsync(GUEST, JSON.stringify(next)) : SecureStore.deleteItemAsync(GUEST);
+        }
+        const users = await userDrafts();
+        if (next) users[owner] = next;
+        else delete users[owner];
+        return Object.keys(users).length ? SecureStore.setItemAsync(USERS, JSON.stringify(users)) : SecureStore.deleteItemAsync(USERS);
+    };
     const result = writes.then(save);
     writes = result.catch(() => undefined);
     return result;
 }
 export async function readIntro(owner: string): Promise<IntroDraft | null> {
     await writes;
-    const raw = await SecureStore.getItemAsync(key(owner));
-    if (!raw) return null;
+    const raw = owner === 'guest' ? await SecureStore.getItemAsync(GUEST) : null;
+    const account = owner === 'guest' ? null : (await userDrafts())[owner];
     try {
-        const d = JSON.parse(raw);
+        const d = raw ? JSON.parse(raw) : account;
+        if (!d) return null;
         if (d.expires <= Date.now()) {
-            if (await SecureStore.getItemAsync(key(owner)) === raw) await storeIntro(owner, null);
+            if (owner === 'guest' && await SecureStore.getItemAsync(GUEST) === raw) await storeIntro(owner, null);
             return null;
         }
         const goal = d.choice === 'publish' ? 'publish' : ONE_QUESTION_CHOICES.find(item => item.id === d.choice)?.goal;
@@ -59,6 +79,13 @@ export function takeVideoHint(owner: string | null, model: string) {
     hint = undefined;
     return videoHint(draft);
 }
+const hints = {
+    story: () => t('onboarding.intro.storyHint'),
+    product: () => t('onboarding.intro.productHint'),
+    how: () => t('onboarding.intro.howHint'),
+    other: () => t('onboarding.intro.otherHint'),
+};
+
 export function videoHint(draft: IntroDraft | null) {
-    return draft?.preset ? { placeholder: t(`onboarding.intro.${draft.preset}Hint`), example: firstRunExample(draft.role, 'video') } : null;
+    return draft?.preset ? { placeholder: hints[draft.preset](), example: firstRunExample(draft.role, 'video') } : null;
 }
