@@ -20,7 +20,8 @@ test('S3: the model endpoint is the one the dispatch accepts', () => {
   assert.ok(dispatchSource.includes(`'google/veo3-1-lite-t2v'`));
 });
 
-// MAGI-2 is not in the static list yet: its catalog row, name and price come with migrations 0668 and 0669.
+// MAGI-2 has no entry in the static list (tokens.js): its name and price come from model_catalog. The row is live in
+// production at 128 credits: 0668 and 0669 are applied, and nothing is pending for it.
 const MAGI = 'magi-2', MAGI_CREDITS = 128;
 
 test('S2: each model has its own shot length, size and shapes', () => {
