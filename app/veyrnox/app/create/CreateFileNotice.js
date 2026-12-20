@@ -38,7 +38,7 @@ export function CreateFileNotice({ t, model, leftOut, boundCount, switchOffer, s
           <button type="button" disabled={hold} onClick={then(() => pickSource(slot, null, null, index))} aria-label={`${t('app.publish.smartlink.remove')}: ${name}`} className={BUTTON}>{t('app.publish.smartlink.remove')}</button>
         </div>;
       })}
-      {switchOffer && <button type="button" disabled={hold} onClick={then(switchForFiles)} className={BUTTON}>{`${t('app.create.attach.switchTo', { name: switchOffer.model.name })} · ${creditLabel(switchOfferCost)}`}</button>}
+      {switchOffer && <button type="button" disabled={hold} onClick={then(switchForFiles)} className={BUTTON}>{`${t('app.create.attach.switchTo', { name: switchOffer.model.name })} · ${switchOfferCost === 0 ? t('publish.plan.colFree') : creditLabel(switchOfferCost)}`}</button>}
     </div>
   </div>;
 }
