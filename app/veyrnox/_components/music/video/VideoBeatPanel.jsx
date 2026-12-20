@@ -6,7 +6,7 @@ import { privateMusicAssetPath } from '../../../_lib/useMusicAudioSrc';
 import { analyzeBeats, chooseCuts } from '../../../_lib/music/video/beats.mjs';
 import { alignCaptions } from '../../../_lib/music/video/captions.mjs';
 import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
-import { lyricLines } from '../../../_lib/music/video/storyboard.mjs';
+import { lyricLines, shotCount } from '../../../_lib/music/video/storyboard.mjs';
 import { lyricTimingOffer, partWords } from '../../../_lib/music/video/lyricTiming.mjs';
 import { SPEECH_PATH, pollSpeech, startSpeech } from '../../../_lib/speechCutClient.js';
 import { Icon } from '../../Icon';
@@ -15,7 +15,6 @@ import { useVideoText } from './VideoParts';
 // Beat-synced cuts and lyric captions (musicVideoBeats, ADR-0381 amendments). Cuts run in this browser and cost nothing.
 // Lyric timing is the paid speech analysis of the whole song: offered with its price, charged only on the person's
 // press, once per song (a song already timed is reused free).
-const SHOT_SECONDS = 8;
 const CHIP = 'vx-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body has-checked:border-vx-accent has-checked:text-vx-accent focus-within:outline-2 focus-within:outline-vx-accent';
 
 async function partAudio(audioUrl, startMs, lengthSeconds, sampleRate) {
@@ -94,13 +93,13 @@ function useLyricTiming(song, wanted) {
 }
 
 /**
- * @param {{ song: {audioUrl: string, lyrics?: string|null}, part: {startMs: number, lengthSeconds: number},
+ * @param {{ song: {audioUrl: string, lyrics?: string|null}, part: {startMs: number, lengthSeconds: number}, shotSeconds: number,
  *   value: {cutsMs: number[]|null, captions: object[]|null, captionStyle: string|null},
  *   onChange: (value: {cutsMs: number[]|null, captions: object[]|null, captionStyle: string|null}) => void,
  *   choice: {cutsOn: boolean, wordsOn: boolean, style: string}, onChoice: (choice: {cutsOn: boolean, wordsOn: boolean, style: string}) => void,
  *   onShorten: (lengthSeconds: number) => void, speech?: boolean, oneScreen?: boolean }} props
  */
-export function VideoBeatPanel({ song, part, speech: served = false, value, onChange, choice, onChoice, onShorten, oneScreen = false }) {
+export function VideoBeatPanel({ song, part, shotSeconds, speech: served = false, value, onChange, choice, onChoice, onShorten, oneScreen = false }) {
   const { t } = useVideoText();
   // The on/off choices live with the page: this panel remounts for every part, and while a new part is analysed the
   // form briefly holds no captions, which must not read as the person turning lyrics off.
@@ -114,9 +113,9 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
   const beats = usePartBeats(song, part);
   const timing = useLyricTiming(song, wordsOn && lines.length > 0 && speech);
   const lengthMs = part.lengthSeconds * 1000;
-  const shots = Math.ceil(part.lengthSeconds / SHOT_SECONDS);
-  const noSlack = shots > 1 && part.lengthSeconds % SHOT_SECONDS === 0;
-  const cuts = cutsOn && beats.state === 'ready' ? chooseCuts({ ...beats.value, lengthMs, shots }) : null;
+  const shots = shotCount(part.lengthSeconds, shotSeconds);
+  const noSlack = shots > 1 && part.lengthSeconds % shotSeconds === 0;
+  const cuts = cutsOn && beats.state === 'ready' ? chooseCuts({ ...beats.value, lengthMs, shots, shotMs: shotSeconds * 1000 }) : null;
   const aligned = wordsOn && timing.state === 'ready' ? alignCaptions(lines, partWords(timing.analysis, part.startMs, lengthMs), lengthMs) : null;
   const next = { cutsMs: cuts, captions: aligned?.captions || null, captionStyle: aligned ? style : null };
   const sent = useRef(JSON.stringify(value));

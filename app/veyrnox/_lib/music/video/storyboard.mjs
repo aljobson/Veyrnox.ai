@@ -1,3 +1,4 @@
+import { DEFAULT_SHOT_SECONDS } from './model.mjs';
 import { templateById } from './templates.mjs';
 
 // The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. No model is called here.
@@ -25,12 +26,16 @@ const MODE_LOOK = Object.freeze({
   sing: 'Character-led performance',
   scenery: 'Atmospheric scenery, no performer',
 });
-const SHOT_SECONDS = 8;
 const LINE_MAX = 120;
 const START_STEP_MS = 100;
 const BAD_TEXT = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]|\p{Surrogate}/u;
 
-export const shotCount = (seconds) => Math.ceil(seconds / SHOT_SECONDS);
+/** How many shots a part needs: one per started shot length of the model. */
+export const shotCount = (seconds, shotSeconds = DEFAULT_SHOT_SECONDS) => Math.ceil(seconds / shotSeconds);
+// The framings of a longer storyboard. The opening view stays first and the final view stays last; 5 and 6 are framings
+// every template can use, so a model with short shots repeats none.
+const FRAME_ORDER = Object.freeze({ 5: '12354', 6: '125364' });
+const OWN_FRAMES = 4;
 
 /** Why the server would refuse this text: 'blank', 'long', 'characters', or null. */
 export function textProblem(value, max) {
@@ -103,16 +108,18 @@ const performs = (mode, index) => mode === 'sing' || (mode === 'sing-story' && i
 
 /**
  * @param {string|null} [templateId] a known template's id (templates.mjs): its own framings replace the default ones
+ * `shotSeconds` is the shot length of the chosen model (model.mjs).
  * @returns {string[]} one description per shot, in the reader's language so it can be edited
  */
-export function buildStoryboard(t, { lyrics, part, mode = 'story', templateId = null }) {
-  const shots = shotCount(part.lengthSeconds);
+export function buildStoryboard(t, { lyrics, part, mode = 'story', templateId = null, shotSeconds = DEFAULT_SHOT_SECONDS }) {
+  const shots = shotCount(part.lengthSeconds, shotSeconds);
   const kind = validMusicVideoMode(mode);
   const frame = templateById(templateId) ? `app.music.video.template.${templateId}.frame` : 'app.music.video.frame';
   return pickLines(lyricLines(lyrics), part, shots).map((line, i) => {
-    const text = t(`${frame}.${i + 1}`);
+    const n = Number(FRAME_ORDER[shots]?.[i] ?? i + 1);
+    const text = t(n > OWN_FRAMES ? `app.music.video.frame.${n}` : `${frame}.${n}`);
     if (performs(kind, i)) return `${text} ${line ? t('app.music.video.frame.sing', { line }) : t('app.music.video.frame.singOpen')}`;
-    return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(`app.music.video.frame.scene.${i + 1}`)}`;
+    return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(`app.music.video.frame.scene.${n}`)}`;
   });
 }
 
