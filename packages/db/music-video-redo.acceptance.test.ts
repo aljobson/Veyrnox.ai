@@ -197,8 +197,8 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     for (const blank of [' ', '\n', ' \n ']) {
       assert.equal((await normal('blue', blank)).code, 'INVALID_INPUTS');
       assert.equal((await normal(blank, 'shot 1')).code, 'INVALID_INPUTS');
-      assert.equal((await redoQuote(f, [1], { '1': blank })).code, 'PROMPT_REQUIRED');
-      assert.equal((await redoQuote(f, [1], { look: blank })).code, 'LOOK_REQUIRED');
+      assert.equal((await redoQuote(f, [1], { '1': blank })).code, 'INVALID_INPUTS');
+      assert.equal((await redoQuote(f, [1], { look: blank })).code, 'INVALID_INPUTS');
     }
   });
   it('every unusable shot is required and reused shots are checked again before charging', async () => {

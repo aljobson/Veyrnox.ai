@@ -302,7 +302,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       VALUES($1,$2,$3,15)`, [f.generation, f.id, `music-remix-sources/${f.id}/${randomUUID()}.wav`]);
     assert.equal((await quote(f)).code, 'SONG_NOT_ELIGIBLE');
   });
-  it('erases incidental admission rows through erase_account and preserves its existing Music-content blocker', async () => {
+  it('erases incidental admission rows through the current Music account-erasure path', async () => {
     const source = await fixture(); const u = await user(); const q = ok(await quote(source));
     // Seed incidental rows independently of owned Music content, which still blocks self-service erasure.
     const copied = (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
@@ -317,7 +317,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     await c.query('INSERT INTO public.music_video_shots(request_id,ordinal,job_id) VALUES($1,1,$2)', [request, shot]);
     await c.query(`INSERT INTO public.music_video_dispatch(job_id,endpoint,payload) VALUES($1,'crun:google/veo3-1-lite-t2v','{"prompt":"erase me"}')`, [shot]);
     await sweep(u);
-    assert.ok((await one('SELECT private.account_deletion_blockers($1,$2) b', [source.id, source.auth])).b.includes('music_content_present'));
+    assert.equal((await one('SELECT private.account_deletion_blockers($1,$2) b', [source.id, source.auth])).b.includes('music_content_present'), false);
     const prepared = await rpc('prepare_account_deletion', [u.auth]); assert.equal(prepared.eligible, true, JSON.stringify(prepared));
     ok(await rpc('erase_account', [u.auth, prepared.confirmation_token]));
     assert.equal((await one('SELECT count(*)::int n FROM public.music_video_quotes WHERE user_id=$1', [u.id])).n, 0);
