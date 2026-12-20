@@ -109,7 +109,7 @@ test('the new strings are in every language', async () => {
   const english = (await import('../lib/i18n/messages/app/en/create.mjs')).default;
   for (const locale of ['ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']) {
     const messages = (await import(`../lib/i18n/messages/app/${locale}/create.mjs`)).default;
-    for (const key of ['app.create.signedOut.next', 'app.create.signedOut.storageBlocked']) {
+    for (const key of ['app.create.signedOut.next', 'app.create.signedOut.storageBlocked', 'app.create.signedOut.changeModel', 'app.create.signedOut.models', 'app.create.signedOut.fastest']) {
       assert.ok(messages[key] && messages[key] !== english[key], `${locale} ${key}`);
     }
   }
@@ -376,3 +376,81 @@ for (const change of ['words', 'model', 'words reverted', 'model reverted', 'sto
     } else assert.ok(!nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
   });
 }
+
+// Fastest by default, with the price shown, and a cheaper model one press away (owner rule; mobile try-create parity).
+const pick = (tree, id) => nodes(tree).find(n => n.props?.['data-testid'] === id);
+
+test('the switcher lists eligible prompt-only models of the kind, fastest (the default) first', () => {
+  const measured = [...models, { id: 'flux-2-pro', name: 'Fast', kind: 'image', credits: 9 }];
+  assert.deepEqual(decisions.signedOutCandidates(measured, 'image').map(m => m.id), ['flux-2-pro', 'cheap-image', 'other-image']);
+  assert.equal(signedOutModel(measured, { kind: 'image' }).id, 'flux-2-pro');
+  assert.deepEqual(decisions.signedOutCandidates(models, 'video').map(m => m.id), ['clip', 'long-clip']);
+});
+
+test('the switcher opens, shows each name and price, and switches model without losing the words', () => {
+  const s = screenHarness();
+  s.keepHandover();
+  s.catalog({ models, live: true, loading: false });
+  nodes(s.render()).find(n => n.type === 'textarea').props.onChange({ target: { value: 'My own words' } });
+  let tree = s.render();
+  assertShownModel(tree, 'cheap-image');
+  const toggle = pick(tree, 'signed-out-model-change');
+  assert.equal(toggle.props['aria-expanded'], false);
+  assert.equal(pick(tree, 'signed-out-model-other-image'), undefined);
+  toggle.props.onClick();
+  tree = s.render();
+  assert.equal(pick(tree, 'signed-out-model-change').props['aria-expanded'], true);
+  for (const id of ['cheap-image', 'other-image']) {
+    const option = pick(tree, `signed-out-model-${id}`);
+    assert.equal(option.props['aria-pressed'], id === 'cheap-image');
+    const text = nodes(option).map(n => (typeof n.props?.children === 'string' ? n.props.children : '')).join('|');
+    assert.match(text, new RegExp(models.find(m => m.id === id).name));
+    assert.match(text, new RegExp(`app.create.cost:${signedOutQuote(models.find(m => m.id === id)).credits}`));
+  }
+  assert.equal(pick(tree, 'signed-out-model-needs-photo'), undefined);
+  assert.equal(pick(tree, 'signed-out-model-closed'), undefined);
+  pick(tree, 'signed-out-model-other-image').props.onClick();
+  tree = s.render();
+  assertShownModel(tree, 'other-image');
+  assert.equal(pick(tree, 'signed-out-model-change').props['aria-expanded'], false);
+  assert.equal(nodes(tree).find(n => n.type === 'textarea').props.value, 'My own words');
+  nodes(tree).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(handover.readFirstRunHandover(s.storage, 'alice'), { kind: 'image', modelId: 'other-image', prompt: 'My own words' });
+  assert.equal(s.events.length, 1);
+  s.h.dispose();
+});
+
+test('switching goals drops the picked model and returns to the fastest one', () => {
+  const s = screenHarness();
+  s.catalog({ models, live: true, loading: false });
+  pick(s.render(), 'signed-out-model-change').props.onClick();
+  pick(s.render(), 'signed-out-model-other-image').props.onClick();
+  assertShownModel(s.render(), 'other-image');
+  pick(s.render(), 'create-goal-video').props.onClick();
+  assertShownModel(s.render(), 'clip');
+  pick(s.render(), 'signed-out-model-change').props.onClick();
+  pick(s.render(), 'signed-out-model-long-clip').props.onClick();
+  assertShownModel(s.render(), 'long-clip');
+  pick(s.render(), 'create-goal-image').props.onClick();
+  assertShownModel(s.render(), 'cheap-image');
+  s.h.dispose();
+});
+
+test('a deep-linked model is marked in the switcher and the visitor can still pick another', () => {
+  const s = screenHarness('other-image');
+  s.catalog({ models, live: true, loading: false });
+  pick(s.render(), 'signed-out-model-change').props.onClick();
+  const tree = s.render();
+  assert.equal(pick(tree, 'signed-out-model-other-image').props['aria-pressed'], true);
+  pick(tree, 'signed-out-model-cheap-image').props.onClick();
+  assertShownModel(s.render(), 'cheap-image');
+  assertShownModel(s.render('clip'), 'clip');
+  s.h.dispose();
+});
+
+test('with one eligible model there is no switcher', () => {
+  const s = screenHarness();
+  s.catalog({ models: models.filter(m => m.id !== 'other-image'), live: true, loading: false });
+  assert.equal(pick(s.render(), 'signed-out-model-change'), undefined);
+  s.h.dispose();
+});
