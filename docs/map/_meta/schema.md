@@ -14,12 +14,13 @@ File names are kebab-case. One card per noun; one home per fact.
 | Field | Values |
 |---|---|
 | `type` | `object` or `process` |
-| `cluster` | `money`, `generation`, `identity` |
+| `cluster` | object cards only: `money`, `generation`, `identity` |
 | `universe` | `live`, `leftover`, `ghost` |
 | `status` | `stub`, `verified`, `stale` |
-| `entity` | path of the owning file, from the repository root |
+| `entity` | object cards only: path of the owning file, from the repository root |
 | `description` | one line, shown in the generated index |
-| `verified` | `YYYY-MM-DD @ <commit>`; required when `status: verified` |
+| `verified` | `YYYY-MM-DD @ <commit>`; left out of a stub, added when `status` becomes `verified` |
+| `consumes`, `produces` | process cards only: lists of relative links to object cards |
 
 ## Rules
 

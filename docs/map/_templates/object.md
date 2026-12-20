@@ -4,6 +4,7 @@ cluster: {cluster}
 universe: live
 status: stub
 entity: {path to the owning file}
+description: {one line for the generated index}
 ---
 
 # {Name}

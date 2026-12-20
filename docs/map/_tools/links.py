@@ -17,7 +17,6 @@ Fenced code blocks are skipped.
 
 --graph FILE also writes the graph it walked, one JSON object per line: first the root (relative
 to FILE), then each file (path, type, title, description, tags) and each link between .md files.
-viz.py draws it.
 """
 import json
 import os

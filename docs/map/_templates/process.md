@@ -1,6 +1,8 @@
 ---
-type: process   # System map verb card. The Context map process node is context-map-node.md.
+type: process
+universe: live
 status: stub
+description: {one line for the generated index}
 consumes: []
 produces: []
 ---
