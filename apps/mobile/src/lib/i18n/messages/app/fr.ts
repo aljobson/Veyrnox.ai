@@ -6376,6 +6376,8 @@ export default {
   "brand.asset.field.url": "Lien de licence de l’élément {number} (https)",
   "brand.asset.removeLabel": "Retirer {name} du kit",
   "brand.asset.remove": "Retirer",
+  "brand.project.removeLabel": "Retirer {name} de la liste du kit de marque",
+  "brand.project.restore": "Rétablir les projets masqués",
   "brand.project.removeTitle": "Retirer du kit de marque ?",
   "brand.project.removeHelp": "Cela retire uniquement le projet de la liste de votre kit de marque. Rien n’est supprimé de votre Bibliothèque ni de vos montages.",
   "brand.asset.add": "Ajouter depuis cet espace de travail",

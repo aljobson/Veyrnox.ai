@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Action, Card, Status, styles } from '../account/shared';
 import { selectedState } from '../../lib/a11y';
-import { FONTS, FONTS_MAX, NAME_MAX, BRAND_SWATCHES, PALETTE_MAX, kitErrorKey, kitProblem, newSaveKey, saveKit, type Kit, type KitState } from '../../lib/brandKit';
+import { draftFonts, FONTS, FONTS_MAX, NAME_MAX, BRAND_SWATCHES, PALETTE_MAX, kitErrorKey, kitProblem, newSaveKey, saveKit, type Kit, type KitState } from '../../lib/brandKit';
 import { t } from '../../lib/i18n';
 import { isAccountChanged } from '../../auth/sessionTask';
 import type { Project } from '../../lib/projects';
@@ -21,12 +21,18 @@ const SWATCH_NAMES: Record<string, () => string> = {
 };
 const LIGHT_SWATCHES = new Set(['#ffffff', '#facc15', '#32d6c5', '#22c55e']);
 type Draft = { kit: Kit; rows: AssetRow[] };
-export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, projects = null, onCatalogChanged = () => {}, onProjectDeleted = () => {} }: {
+export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, projects = null, onCatalogChanged = () => {} }: {
     workspaceId: string; state: KitState; onSaved: (s: KitState) => void;
-    catalog?: { list: BrandAsset[]; truncated: boolean } | null; projects?: Project[] | null; onCatalogChanged?: () => void; onProjectDeleted?: (projectId: string) => void;
+    catalog?: { list: BrandAsset[]; truncated: boolean } | null; projects?: Project[] | null; onCatalogChanged?: () => void;
 }) {
     const { api, beginSessionTask } = useAuth();
-    const [draft, setDraft] = useState<Draft>(() => ({ kit: state.kit, rows: toAssetRows(state.kit.assets, nextAssetKey) }));
+    const [draft, setDraft] = useState<Draft>(() => {
+        const fonts = draftFonts(state.kit.fonts);
+        return {
+            kit: { ...state.kit, fonts: fonts.length ? fonts : [FONTS[0]] },
+            rows: toAssetRows(state.kit.assets, nextAssetKey),
+        };
+    });
     const draftRef = useRef(draft), mounted = useRef(false);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const kit = draft.kit;
@@ -59,9 +65,9 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
 
     function toggleFont(font: string) {
         const kit = draftRef.current.kit;
-        const has = kit.fonts.includes(font);
-        if (!has && kit.fonts.length >= FONTS_MAX) return;
-        set({ fonts: has ? kit.fonts.filter((f) => f !== font) : [...kit.fonts, font] });
+        const fonts = kit.fonts.includes(font) ? kit.fonts.filter(f => f !== font) : [...kit.fonts, font];
+        if (!fonts.length || fonts.length > FONTS_MAX) return;
+        set({ fonts });
     }
 
     async function save() {
@@ -120,7 +126,7 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                 <Pressable
                     testID="brand-fonts-dropdown"
                     accessibilityRole="button"
-                    accessibilityLabel={rawText(`${t('brand.fonts')}: ${kit.fonts.length > 0 ? kit.fonts.join(', ') : FONTS[0]}`)}
+                    accessibilityLabel={rawText(`${t('brand.fonts')}: ${kit.fonts.join(', ')}`)}
                     accessibilityState={{ expanded: fontsOpen, disabled: locked }}
                     disabled={locked}
                     onPress={() => setFontsOpen((open) => !open)}
@@ -145,7 +151,7 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                             fontFamily: kit.fonts[0] === 'monospace' || kit.fonts[0] === 'Courier New' ? 'Courier' : undefined,
                         }}
                     >
-                        {kit.fonts.length > 0 ? kit.fonts.join(', ') : FONTS[0]}
+                        {kit.fonts.join(', ')}
                     </Text>
                     <View style={[{ marginStart: 8 }, fontsOpen ? { transform: [{ rotate: '180deg' }] } : null]}>
                         <Icon name="caretDown" size={16} tint={colors.muted} />
@@ -155,13 +161,14 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                     <View testID="brand-fonts-menu" style={{ marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 4 }}>
                         {FONTS.map((font) => {
                             const on = kit.fonts.includes(font);
+                            const disabled = locked || (on && kit.fonts.every(f => f === font));
                             return (
                                 <Pressable
                                     key={font}
                                     accessibilityRole="checkbox"
                                     accessibilityLabel={rawText(font)}
-                                    accessibilityState={{ checked: on, disabled: locked, ...selectedState(on) }}
-                                    disabled={locked}
+                                    accessibilityState={{ checked: on, disabled, ...selectedState(on) }}
+                                    disabled={disabled}
                                     onPress={() => toggleFont(font)}
                                     style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}
                                 >
@@ -174,7 +181,7 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                 ) : null}
             </Card>
             <BrandTextStyles styles={kit.textStyles} locked={locked} onChange={textStyles => set({ textStyles })} />
-            <BrandAssetsEditor workspaceId={workspaceId} rows={draft.rows} catalog={catalog} projects={projects} locked={locked} onAssetsChange={onAssetsChange} onCatalogChanged={onCatalogChanged} onProjectDeleted={onProjectDeleted} />
+            <BrandAssetsEditor workspaceId={workspaceId} rows={draft.rows} catalog={catalog} projects={projects} locked={locked} onAssetsChange={onAssetsChange} onCatalogChanged={onCatalogChanged} />
             {locked ? <Text style={styles.help}>{t('brand.readOnly')}</Text> : <Action label={busy ? t('brand.saving') : t('brand.save')} disabled={busy} onPress={() => void save()} />}
             <Status text={note?.text ?? null} error={note?.error} />
         </>
