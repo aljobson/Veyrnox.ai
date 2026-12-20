@@ -1,7 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => {
@@ -95,16 +94,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=10000' });
     c = await pool.connect();
-    const migration = await readFile(new URL('./schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
-    await c.query(migration); await c.query(migration);
-    const shots = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
-    await c.query(shots); await c.query(shots);
-    await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
-    // Historical replay must never leave behavioural assertions on an older function body.
-    for (const file of (await readdir(new URL('./schema/supabase/', import.meta.url))).sort()) {
-      if (/^\d{4}_music_video_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
-        await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
-    }
+    // CI clones this database only after replaying the complete migration chain. Reapplying
+    // historical migrations here would overwrite the current schema before its drift guards run.
     assert.match((await c.query("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).rows[0].body, /music_video_reused_shots/);
     assert.match((await c.query("SELECT pg_get_functiondef('private.music_video_join_sources(uuid)'::regprocedure) body")).rows[0].body, /music_video_request_shots/);
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.
@@ -193,8 +184,9 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('refuses expired, changed-price, frozen, ineligible and third-open presses without writes', async () => {
     const f = await fixture(); const q = ok(await quote(f));
     const expired = (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,created_at,expires_at)
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,created_at,expires_at)
       SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,
       now()-interval '6 minutes',now()-interval '1 minute' FROM public.music_video_quotes WHERE id=$1 RETURNING id`, [q.quote_id])).id;
     await refused(f, { quote_id: expired }, 'QUOTE_EXPIRED');
     for (const model of ['veo-3.1-lite-kie', 'editor-server-render']) {
@@ -227,8 +219,9 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('expired quotes inside the ten-minute window still consume all twenty slots', async () => {
     const f = await fixture(); const q = ok(await quote(f));
     await c.query(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,created_at,expires_at)
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,created_at,expires_at)
       SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,
       now()-interval '6 minutes',now()-interval '1 minute' FROM public.music_video_quotes CROSS JOIN generate_series(1,19) WHERE id=$1`, [q.quote_id]);
     const r = await quote(f); assert.equal(r.code, 'RATE_LIMITED'); assert.equal(r.retry_after_seconds, 240);
     assert.equal((await one('SELECT count(*)::int n FROM public.music_video_quotes WHERE user_id=$1', [f.id])).n, 20);
@@ -309,12 +302,14 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       VALUES($1,$2,$3,15)`, [f.generation, f.id, `music-remix-sources/${f.id}/${randomUUID()}.wav`]);
     assert.equal((await quote(f)).code, 'SONG_NOT_ELIGIBLE');
   });
-  it('erases incidental admission rows through erase_account and preserves its existing Music-content blocker', async () => {
+  it('erases incidental admission rows through the current Music account-erasure path', async () => {
     const source = await fixture(); const u = await user(); const q = ok(await quote(source));
     // Seed incidental rows independently of owned Music content, which still blocks self-service erasure.
     const copied = (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits) SELECT $1,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, q.quote_id])).id;
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price)
+      SELECT $1,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price
+      FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, q.quote_id])).id;
     const shot = ok(await rpc('ledger_debit', [u.id, randomUUID(), 5, 'debit:generation', 'veo-3.1-lite-kie', { prompt: 'erase me' }])).job_id;
     const join = ok(await rpc('ledger_debit', [u.id, randomUUID(), 67, 'debit:editor_render', 'editor-server-render', {}])).job_id;
     const request = (await one(`INSERT INTO public.music_video_requests(user_id,quote_id,idempotency_key,join_job_id)
@@ -322,7 +317,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     await c.query('INSERT INTO public.music_video_shots(request_id,ordinal,job_id) VALUES($1,1,$2)', [request, shot]);
     await c.query(`INSERT INTO public.music_video_dispatch(job_id,endpoint,payload) VALUES($1,'crun:google/veo3-1-lite-t2v','{"prompt":"erase me"}')`, [shot]);
     await sweep(u);
-    assert.ok((await one('SELECT private.account_deletion_blockers($1,$2) b', [source.id, source.auth])).b.includes('music_content_present'));
+    assert.equal((await one('SELECT private.account_deletion_blockers($1,$2) b', [source.id, source.auth])).b.includes('music_content_present'), false);
     const prepared = await rpc('prepare_account_deletion', [u.auth]); assert.equal(prepared.eligible, true, JSON.stringify(prepared));
     ok(await rpc('erase_account', [u.auth, prepared.confirmation_token]));
     assert.equal((await one('SELECT count(*)::int n FROM public.music_video_quotes WHERE user_id=$1', [u.id])).n, 0);

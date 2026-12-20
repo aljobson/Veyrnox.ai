@@ -1,7 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 import { buildMusicVideoTimeline } from '../../lib/musicVideoTimeline.js';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
@@ -115,9 +114,8 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=5000' });
     c = await pool.connect();
-    const files = (await readdir(new URL('./schema/supabase/', import.meta.url))).sort().filter(f => /^\d{4}_music_video_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 639);
-    for (let replay = 0; replay < 2; replay++) for (const file of files)
-      await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
+    // CI clones this database only after replaying the complete migration chain. Reapplying
+    // historical migrations here would overwrite the current schema before its drift guards run.
     assert.match((await one("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).body, /music_video_reused_shots/);
     assert.match((await one("SELECT pg_get_functiondef('private.music_video_join_sources(uuid)'::regprocedure) body")).body, /music_video_request_shots/);
   });

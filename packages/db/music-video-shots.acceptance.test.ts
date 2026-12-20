@@ -1,7 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => { try { return !!url && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL(url).hostname); } catch { return false; } })();
@@ -73,14 +72,8 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=10000' });
     c = await pool.connect();
-    const sql = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
-    await c.query(sql); await c.query(sql);
-    await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
-    // Historical replay must never leave behavioural assertions on an older function body.
-    for (const file of (await readdir(new URL('./schema/supabase/', import.meta.url))).sort()) {
-      if (/^\d{4}_music_video_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
-        await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
-    }
+    // CI clones this database only after replaying the complete migration chain. Reapplying
+    // historical migrations here would overwrite the current schema before its drift guards run.
     assert.match((await c.query("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).rows[0].body, /music_video_reused_shots/);
     assert.match((await c.query("SELECT pg_get_functiondef('private.music_video_join_sources(uuid)'::regprocedure) body")).rows[0].body, /music_video_request_shots/);
   });
@@ -279,8 +272,9 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
   it('purges only expired unreferenced quotes older than the rate window, respecting its limit', async () => {
     const f = await press(8);
     const clone = async (age: number, expiry: number) => (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,created_at,expires_at)
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,created_at,expires_at)
       SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,
       now()-make_interval(mins=>$2),now()+make_interval(mins=>$3) FROM public.music_video_quotes WHERE id=$1 RETURNING id`, [f.q.quote_id, age, expiry])).id;
     const old = await clone(11, -1), old2 = await clone(12, -2), recent = await clone(6, -1), fresh = await clone(11, 1);
     // Reference an already expired quote without mutating the immutable quote.
