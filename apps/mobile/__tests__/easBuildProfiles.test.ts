@@ -59,3 +59,12 @@ describe('EAS build profiles always bundle the JavaScript', () => {
         expect(eas.submit.production.ios.ascAppId).toBe('6824181474');
     });
 });
+
+test('production enables the native hard paywall without dashboard paywalls or trial overrides', () => {
+    const { env } = resolve('production');
+    expect(env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED).toBe('true');
+    expect(env.EXPO_PUBLIC_RC_PAYWALLS_ENABLED ?? 'false').toBe('false');
+
+    // The store supplies introductory offers. The build must not advertise one itself.
+    expect(Object.keys(env).filter(key => /(?:^|_)(?:TRIAL|INTRO_OFFER)(?:_|$)/.test(key))).toEqual([]);
+});
