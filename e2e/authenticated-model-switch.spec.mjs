@@ -130,3 +130,23 @@ test('Create an Image with a photo attached: every model can be picked, and one 
   expect(sent(fixture)[0].body.references).toHaveLength(1);
   expect(sent(fixture)[0].body.max_charge_credits).toBe(apiRow(other).credits);
 });
+
+test('four images and a photo a text-only model cannot use: Switch shows the price Create shows after it', async ({ page }) => {
+  const fixture = await open(page, '/app/create?model=nano-banana-pro-edit-grsai');
+  await page.locator('[data-assistant-target="create.prompt"]').fill('A quiet street at dusk');
+  await attach(page);
+  await page.locator('[data-assistant-target="create.count"]').click();
+  await page.locator('[data-assistant-target="create.count"] button[data-chip-option]').filter({ hasText: '4' }).click();
+  expect(await amount(page)).toBe(48);
+  await pick(page, 'nano-banana-kie');
+  const offer = page.getByTestId('create-file-notice').getByRole('button', { name: /^Switch to / });
+  await expect(offer).toHaveText(/ · 48 credits$/);
+  await offer.scrollIntoViewIfNeeded();
+  await shot(page, 'batch-1-switch-offer');
+  await offer.click();
+  await expect(chip(page)).toHaveAttribute('data-model-id', 'nano-banana-pro-edit-grsai');
+  await expect(create(page)).toHaveText(/^Create · 48 credits$/);
+  await create(page).scrollIntoViewIfNeeded();
+  await shot(page, 'batch-2-after-switch');
+  expect(sent(fixture)).toEqual([]);
+});
