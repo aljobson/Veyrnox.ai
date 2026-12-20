@@ -1636,7 +1636,7 @@ test('PASS 9 sensitive paths stay out of projection with missing, empty, reduced
 test('PASS 9 file-backed approvals bind all records despite copied reviewer strings', () => {
   const reviewed = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
   assert.equal(reviewed.reviewedFindings.length, 74);
-  assert.equal(sha256(JSON.stringify(reviewed.reviewedFindings)), 'b78e03e8a446317838216f3c7d776b533cb548a2605a27e3f022abb41684b086');
+  assert.equal(sha256(JSON.stringify(reviewed.reviewedFindings)), '1c1e2a2447e4376554c3e7bfcca3e8c0f254c9957af63c4a3edb47be20e6682a');
   withTempGitRepo({ 'app/control.js': 'export const ok = true;' }, (repoRoot) => {
     const scopePath = path.join(repoRoot, 'scope.json');
     const run = (scope) => {

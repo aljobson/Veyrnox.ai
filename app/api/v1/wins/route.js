@@ -30,8 +30,9 @@ export async function GET(req) {
         // Best effort: a failed measurement leaves the old rule for that video, never a failed page.
         if (r2IsConfigured(r2cfg)) await measureNewVideos(authId, { rpc: (name, body) => rpc(name, body, cfg), mp4: defaultDeps(cfg, r2cfg).mp4 })
             .catch(() => console.error('[wins] video lengths unavailable'));
-        const result = await readWins(authId, new URL(req.url).searchParams.get('view') === 'detail', cfg);
-        if (result?.ok === true) return json(winsProjection(result, process.env));
+        const detail = new URL(req.url).searchParams.get('view') === 'detail';
+        const result = await readWins(authId, detail, cfg);
+        if (result?.ok === true) return json(winsProjection(result, process.env, { detail }));
         if (result?.code === 'ACCOUNT_UNAVAILABLE') return json({ error: 'account_unavailable' }, 403);
     } catch { /* Never log upstream payloads. */ }
     console.error('[wins] request failed');

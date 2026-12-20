@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
-import { MIN_TARGET } from '../../lib/a11y';
 import { rawText, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
 import { CREATE_LOOK } from './createLook';
+const MIN_TARGET = 48;
 
 export function ComposerIconButton({ icon, label, disabled = false, onPress }: { icon: MenuIcon; label: string; disabled?: boolean; onPress: () => void }) {
     const s = useThemedStyles(sheets);

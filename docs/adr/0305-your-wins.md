@@ -21,9 +21,9 @@ Week means Monday 00:00 UTC through transaction time. All time has no lower boun
 - Current streak reads `checkin_streaks`: if last check-in is at least yesterday UTC, use its streak; otherwise zero. This is the rule in `0368_daily_checkin.sql:84–86`. Best streak uses distinct dates from `grant:checkin#YYYY-MM-DD` ledger reasons, grouped by date minus ordinal to find consecutive runs. Last seven cells cover today minus six through today, oldest first. Check-in dates, not grant insertion times, define these cells.
 - Milestones have fixed server order: first_image, first_video, creations_10, creations_50, first_post, first_cinema_upload, streak_7. Creation milestones use current qualifying jobs (deletion can remove a reached milestone), with `created_at,id` resolving ordinal ties. First Cinema upload is the earliest ready upload's creation time: `0137_cinema_stream_uploads.sql` has `creator_id REFERENCES cinema_profiles(user_id)`; that profile key maps to `users.id`. Streak milestone time is midnight UTC on the completion date of the first seven-day run. Locked progress is capped at the target; streak progress uses the best run.
 
-## Video made
+## Video created
 
-Video made counts only newly generated video footage. Clip Editor outputs and editor server renders reuse footage and contribute **zero**, even when their output duration is known. This prevents counting the same footage again after an edit or render. They remain creations under the Library definition.
+Video created counts only newly generated video footage. Clip Editor outputs and editor server renders reuse footage and contribute **zero**, even when their output duration is known. This prevents counting the same footage again after an edit or render. They remain creations under the Library definition.
 
 Only generation mappings that preserve the requested output duration contribute seconds. The adapters do not uniformly treat `inputs.duration_seconds` as output length: kie Veo can request eight seconds from a five-second unit, and Hailuo six from five. Those mappings and other unverified flows contribute zero rather than treating billed units as footage. This conservative scope is an explicit limitation of the metric.
 
@@ -40,6 +40,25 @@ Only generation mappings that preserve the requested output duration contribute 
 `lib/modelCapabilities.js:shapePayload` maps `inputs.duration_seconds || UNIT_SECONDS`; the listed records preserve the supported duration. `packages/adapters/byteplus.js:buildRequest`, `kie.js:clipSeconds`, and `openrouter.js:buildRequest` use the five-second default for the listed endpoints. `app/api/v1/generations/route.js` retains those inputs. Positive numeric seconds are floored per job; malformed or negative values contribute zero. Duration classification first uses the route referenced by the job's latest completed `job_attempts` record (`0367`, `0370`, `0372`). Failed or incomplete attempts do not classify output. The job's provider must match that route's supplier. Catalog dispatch reordering (`0374`) leaves this recorded route association intact.
 
 **Historical limitation:** jobs without a completed attempt record have no stored endpoint or modality snapshot. They retain the current catalog endpoint/provider fallback, so their video seconds can change when catalog dispatch changes, including same-provider endpoint changes. Even recorded attempts reference `model_routes` rather than an immutable endpoint snapshot: direct edits to that route's supplier or endpoint could affect historical classification. Creation types still use the current catalog modality. No new snapshot or write path is introduced here.
+
+## Amendment: the year in review (2026-12)
+
+The Your wins page reads `GET /api/v1/wins?view=detail`, which calls `read_your_wins_detail` (0706). The projection passes an allowlist of its figures to the page; the plain answer does not carry them.
+
+| Section | Source |
+| --- | --- |
+| Total creations, credits, video, posts, views | the definitions above, for the chosen period |
+| Day by day | `daily`: 30 UTC days with creations, credits after refunds, and posts |
+| Models | `by_model`: the ten most used models, the rest as "Other models" |
+| Editing | `editing`: projects edited (this week only), exports finished, exported length, pauses removed |
+| Posts by network | `posts_by_network`: posts, first and last date for each network |
+| Pictures | the caller's own `GET /api/v1/jobs` list and each job's asset link |
+
+Posts follow the approved definition: each post counts once, on its first successful UTC day, and once for each network, on its first success there, also when the person has several accounts. Duplicates are removed before the period is applied. The network rows can therefore add up to more than the total, and the page says so.
+
+`posts_by_network` and `daily[].posts` need a later migration, which belongs to the Database roles. Until it is applied both are absent, and the page says that the figures are not available. It never shows them as zero. Time spent editing is not recorded anywhere, so the page says "Not measured yet".
+
+Highlights use these figures only. The biggest week counts whole Monday weeks inside the 30 days. No model is named as the biggest spend when the "Other models" row spent more.
 
 ## Cost and privileges
 

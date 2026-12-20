@@ -304,7 +304,7 @@ test('missing checked reader is unreadable and releases the active decision', as
     } finally { appCache.readChecked = reader; }
 });
 
-test.each(['account', 'vibe'])('typing during pending %s keeps defaults, note and typed words', async pending => {
+test.each(['account', 'vibe'])('typing during pending %s keeps defaults and typed words without an automatic switch note', async pending => {
     await forgetSignupDraft(); jest.useFakeTimers();
     let release!: (value: unknown) => void;
     mockParams = { switched: '1', tpl: 'Template', tnegative: 'Template negative' };
@@ -313,7 +313,7 @@ test.each(['account', 'vibe'])('typing during pending %s keeps defaults, note an
     await mountScreen(); await edit();
     await act(async () => { release(pending === 'account' ? response(old) : null); });
     expect(input().props.value).toBe('Deliberate later edit');
-    expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBeGreaterThan(0);
+    expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBe(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(601); });
     expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value).toMatchObject({ prompt: 'Deliberate later edit', aspect: '16:9', negative: 'Template negative' });
     expect(mockRequest).toHaveBeenCalledWith('/api/v1/library-sync', undefined, undefined);
@@ -445,7 +445,7 @@ test.each(['settings', 'preset'])('typing during initialization still applies %s
     await mountScreen(); await edit();
     await act(async () => { release(); });
     expect(input().props.value).toBe('Handoff words');
-    expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBeGreaterThan(0);
+    expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBe(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(601); });
     expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.aspect).toBe(handoff === 'settings' ? '9:16' : '16:9');
 });

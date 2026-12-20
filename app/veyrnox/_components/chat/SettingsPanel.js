@@ -11,6 +11,8 @@ import { Icon } from '../Icon';
 function credits(t, locale, n) { return t(pluralKey(t, locale, 'app.chat.settings.credits', n), { count: locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale)) }); }
 // About three words for every four tokens, rounded to ten, from the model's own reply cap.
 const words = (tokens) => Math.round(((tokens || 1024) * 0.75) / 10) * 10;
+// The public feature board. Never the dashboard address: that one is the owner's.
+const FEATURE_BOARD = 'https://veyrnoxai.featurebase.app';
 const SECTIONS = ['persona', 'filter', 'model', 'prompt', 'about'];
 
 function Section({ id, title, open, onToggle, children }) {
@@ -96,6 +98,11 @@ export function SettingsPanel({ models, model, busy, onSelectModel, tiers, onTie
         <button type="button" onClick={() => setOpen(Object.fromEntries(SECTIONS.map((id) => [id, !allOpen])))}
           className="flex-1 rounded-lg border border-vx-border px-3 py-2 text-sm hover:border-vx-accent">{allOpen ? t("app.chat.settings.closeAll") : t("app.chat.settings.openAll")}</button>
       </div>
+      <a href={FEATURE_BOARD} target="_blank" rel="noopener noreferrer"
+        className="flex min-h-12 shrink-0 items-center justify-between gap-2 rounded-lg border border-vx-border px-3 py-2 text-sm hover:border-vx-accent">
+        <span>{t("app.chat.settings.requestFeature")}{' '}<span className="sr-only">{t("app.chat.settings.newTab")}</span></span>
+        <Icon name="arrowUpRight" size={14} className="text-vx-fg-muted rtl:-scale-x-100" />
+      </a>
     </div>
   );
 }

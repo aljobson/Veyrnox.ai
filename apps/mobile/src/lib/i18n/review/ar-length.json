@@ -1872,6 +1872,12 @@
     "ratio": 1.67
   },
   {
+    "id": "wins.mostUsed",
+    "english": "Most used",
+    "translation": "الأكثر استخدامًا",
+    "ratio": 1.78
+  },
+  {
     "id": "credits.receipt.paid",
     "english": "Paid",
     "translation": "المدفوع",
