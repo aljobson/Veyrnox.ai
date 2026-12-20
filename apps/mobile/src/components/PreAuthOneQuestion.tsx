@@ -6,9 +6,10 @@ import { browsePreAuthOnboarding, completePreAuthOnboarding, readPreAuthOnboardi
 import { markWelcomeSeen } from '../lib/markWelcomeSeen';
 import { OnboardingOffer } from './OnboardingOffer';
 import { FirstRunQuestion } from './FirstRunQuestion';
+import { FirstRunFollowUp } from './FirstRunFollowUp';
 
 
-type Stage = 'goal';
+type Stage = 'goal' | 'destination' | 'role';
 const TOTAL = 3;
 const EMPTY: PreAuthAnswers = { role: null, goal: null, destination: null };
 
@@ -19,6 +20,7 @@ export function PreAuthOneQuestion() {
     const leaving = useRef(false);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
+    const [stage, setStage] = useState<Stage>('goal');
     const [answers, setAnswers] = useState<PreAuthAnswers>(EMPTY);
     useEffect(() => {
         let alive = true;
@@ -33,7 +35,10 @@ export function PreAuthOneQuestion() {
             const restored = { role: saved.role, goal: saved.goal, destination: saved.destination };
             // Back reopens the goal picker even when an earlier goal is saved.
             setAnswers(restored);
-            if (restored.goal && !saved.reopened) void finish(restored);
+            if (restored.goal && !saved.reopened) {
+                if (restored.role) void finish(restored);
+                else setStage(restored.destination ? 'role' : 'destination');
+            }
             captureEvent('onboarding_started', { cohort: 'new' });
             setLoading(false);
         });
@@ -63,7 +68,7 @@ export function PreAuthOneQuestion() {
         leaving.current = false; setBusy(false);
     }
 
-    async function answer(key: Stage, value: OneQuestionGoal) {
+    async function answer(key: Stage, value: OneQuestionGoal | string) {
         if (leaving.current || busy) return;
         setBusy(true);
         captureEvent('onboarding_answered', { question: key, answer: value });
@@ -71,6 +76,15 @@ export function PreAuthOneQuestion() {
         setAnswers(next);
         await savePreAuthAnswers({ [key]: value });
         setBusy(false);
+        if (key === 'goal') {
+            if (value === 'skipped') await finish(next);
+            else setStage('destination');
+            return;
+        }
+        if (key === 'destination') {
+            setStage('role');
+            return;
+        }
         await finish(next);
     }
 
@@ -91,5 +105,7 @@ export function PreAuthOneQuestion() {
     }
 
     if (offer) return <OnboardingOffer close={() => void proceed(offer)} signIn={() => void proceed(offer, true)} />;
+    if (stage === 'destination') return <FirstRunFollowUp question="destination" step={2} total={TOTAL} busy={busy} onAnswer={value => { void answer('destination', value); }} onBack={() => setStage('goal')} />;
+    if (stage === 'role') return <FirstRunFollowUp question="role" step={3} total={TOTAL} busy={busy} onAnswer={value => { void answer('role', value); }} onBack={() => setStage('destination')} />;
     return <FirstRunQuestion loading={loading} busy={busy} progress={{ step: 1, total: TOTAL }} onAnswer={goal => { void answer('goal', goal); }} onBrowse={() => { void browse(); }} onExisting={() => { void existing(); }} />;
 }

@@ -141,26 +141,38 @@ describe('the signed-out screen', () => {
     afterEach(async () => { await act(async () => root.unmount()); });
 
     const hasText = (text: string) => root.container.queryAll(n => n.props.children === text).length > 0;
-    test.each(['image', 'video', 'audio', 'editVideo', 'editMusic'] as const)('%s shows the second step before continuing', async choice => {
+    test.each(['image', 'video', 'audio', 'editVideo', 'editMusic'] as const)('%s walks goal -> destination -> role before the offer', async choice => {
         await mount();
         const label = t(`create.firstGoal.${choice}`);
         await press(label);
         expect(mockReplace).not.toHaveBeenCalled();
-        expect(hasText(t('onboarding.role.title'))).toBe(false);
         await press(label);
         expect(mockReplace).not.toHaveBeenCalled();
+        // Step 2: destination question appears after goal.
+        expect(hasText(t('onboarding.destination.title'))).toBe(true);
+        await press(t('create.firstRun.dest.tiktok'));
+        // Step 3: role question (all 5 roles) appears after destination.
+        expect(hasText(t('onboarding.role.title'))).toBe(true);
+        expect(hasText(t('create.firstRun.role.creator'))).toBe(true);
+        expect(hasText(t('create.firstRun.role.business'))).toBe(true);
+        expect(hasText(t('create.firstRun.role.pro'))).toBe(true);
+        expect(hasText(t('create.firstRun.role.hobbyist'))).toBe(true);
+        expect(hasText(t('create.firstRun.role.beginner'))).toBe(true);
+        await press(t('create.firstRun.role.creator'));
         expect(hasText(t('paywallOffer.title'))).toBe(true);
         await press(t('credits.paywall.later'));
         const edit = choice.startsWith('edit');
         expect(mockReplace).toHaveBeenCalledWith(edit ? { pathname: '/sign-in', params: { from: 'onboarding' } }
             : { pathname: '/try-create', params: { kind: choice === 'audio' ? 'song' : choice } });
-        expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, role: null, destination: null, completed: true, pending: true });
+        expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, destination: 'tiktok', role: 'creator', completed: true, pending: true });
     });
 
     test.each(['paywallOffer.terms', 'chrome.privacyPolicy'] as const)('%s opens in place and returns to the offer', async key => {
         await mount();
         await press(t('create.firstGoal.image'));
         await press(t('create.firstGoal.image'));
+        await press(t('create.firstRun.dest.youtube'));
+        await press(t('create.firstRun.role.pro'));
         await press(t(key), true);
         expect(hasText(t('paywallOffer.title'))).toBe(false);
         await press(t('common.close'));
@@ -174,11 +186,13 @@ describe('the signed-out screen', () => {
             await mount();
             await press(t('create.firstGoal.image'));
             await press(t('create.firstGoal.image'));
+            await press(t('create.firstRun.dest.reels'));
+            await press(t('create.firstRun.role.hobbyist'));
             expect(remember).not.toHaveBeenCalled();
             await press(t(key));
             expect(remember).toHaveBeenCalledWith('/credits');
             expect(mockReplace).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'onboarding' } });
-            expect(stored()).toMatchObject({ goal: 'image', completed: true });
+            expect(stored()).toMatchObject({ goal: 'image', destination: 'reels', role: 'hobbyist', completed: true });
         } finally { remember.mockRestore(); }
     });
 

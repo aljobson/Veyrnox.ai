@@ -277,24 +277,33 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(hasText(t('create.firstRun.roleTitle'))).toBe(false);
     });
 
-    test('image opens the starter form with the everyday example, and nothing about role or destination is written', async () => {
+    const answerFollowUps = async (destKey = 'create.firstRun.dest.tiktok', roleKey = 'create.firstRun.role.hobbyist') => {
+        expect(hasText(t('onboarding.destination.title'))).toBe(true);
+        await press(t(destKey as Parameters<typeof t>[0]));
+        expect(hasText(t('onboarding.role.title'))).toBe(true);
+        await press(t(roleKey as Parameters<typeof t>[0]));
+    };
+
+    test('image walks goal -> destination -> role and opens the starter form with the example', async () => {
         await mount();
         await press(t('create.firstGoal.image'));
         await press(t('create.firstGoal.image'));
+        await answerFollowUps('create.firstRun.dest.tiktok', 'create.firstRun.role.hobbyist');
         expect(writeFirstGoal).toHaveBeenCalledWith('image');
         expect(writeFirstProfile).not.toHaveBeenCalled();
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image'), expect.anything());
-        expect(replayFirstOnboarding).toHaveBeenCalledWith(expect.anything(), expect.anything(), envelope('image'));
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image', 'hobbyist', 'tiktok'), expect.anything());
+        expect(replayFirstOnboarding).toHaveBeenCalledWith(expect.anything(), expect.anything(), envelope('image', 'hobbyist', 'tiktok'));
         expect(mockReplace).toHaveBeenCalledWith('/');
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'prompt-image', prompt: t('create.firstGoal.example.image') } });
         expect(hasText(t('create.firstRun.suggested'))).toBe(false);
     });
 
-    test('an account with a stored work role keeps its example and its destination', async () => {
+    test('an account with a stored work role keeps its example and its destination when follow-ups are skipped', async () => {
         jest.mocked(loadFirstOnboarding).mockResolvedValue({ goal: null, role: 'business', destination: 'reels', version: 1, currentStep: 'goal', completed: false });
         await mount();
         await press(t('create.firstGoal.image'));
         await press(t('create.firstGoal.image'));
+        await answerFollowUps('create.firstRun.dest.reels', 'create.firstRun.role.business');
         expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image', 'business', 'reels'), expect.anything());
         expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { modelId: 'prompt-image', prompt: t('create.firstRun.example.work.image') } }));
     });
@@ -303,6 +312,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.audio'));
         await press(t('create.firstGoal.audio'));
+        await answerFollowUps();
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/music/create');
     });
@@ -311,6 +321,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.editVideo'));
         await press(t('create.firstGoal.editVideo'));
+        await answerFollowUps();
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/editor');
     });
@@ -319,6 +330,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.editMusic'));
         await press(t('create.firstGoal.editMusic'));
+        await answerFollowUps();
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/beats');
     });
@@ -349,6 +361,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.image'));
         await press(t('create.firstGoal.image'));
+        await answerFollowUps();
         expect(createDraftToKeep).toHaveBeenCalledWith('A', expect.anything());
         expect(mockPush.mock.calls).toEqual([[href]]);
     });
@@ -359,6 +372,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.image'));
         await press(t('create.firstGoal.image'));
+        await answerFollowUps();
         expect(mockReplace).not.toHaveBeenCalled();
         await act(async () => { release(null); await Promise.resolve(); });
         expect(mockReplace).toHaveBeenCalledWith('/');
@@ -391,7 +405,9 @@ describe('one question (ADR-0380 phase 4)', () => {
     test('a double tap completes once', async () => {
         await mount();
         await press(t('create.firstGoal.audio'));
-        await act(async () => { labelled(t('create.firstGoal.audio'))!.props.onClick(event); labelled(t('create.firstGoal.audio'))!.props.onClick(event); jest.advanceTimersByTime(400); });
+        await press(t('create.firstGoal.audio'));
+        await press(t('create.firstRun.dest.tiktok'));
+        await act(async () => { labelled(t('create.firstRun.role.hobbyist'))!.props.onClick(event); labelled(t('create.firstRun.role.hobbyist'))!.props.onClick(event); jest.advanceTimersByTime(400); });
         expect(writeFirstGoal).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledTimes(1);
     });

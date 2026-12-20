@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import type { ClientTask } from '../lib/api';
 import { captureEvent } from '../lib/analytics/events';
-import { goalOnlyOnboarding, needsOneQuestion, type FirstOnboarding, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
+import { goalOnlyOnboarding, needsOneQuestion, type FirstOnboarding, type OneQuestionChoice, type OneQuestionGoal, type StoredDestination, type StoredRole } from '../lib/firstProfile';
 import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding } from '../lib/firstProfileStore';
 import { writeFirstGoal } from '../lib/firstGoalStore';
 import { useFirstRunUser } from '../lib/firstRunPending';
@@ -16,8 +16,11 @@ import { afterWelcomeHref, hardPaywallEnabled } from '../lib/hardPaywall';
 import { CREATOR_PROFILE_ENABLED } from '../lib/creatorProfile';
 import { createDraftToKeep } from '../lib/createDraftStore';
 import { FirstRunQuestion } from './FirstRunQuestion';
+import { FirstRunFollowUp } from './FirstRunFollowUp';
 
 const RETRY_MS = 1000;
+const TOTAL = 3;
+type Stage = 'goal' | 'destination' | 'role';
 
 export function FirstRunOneQuestion() {
     const router = useRouter();
@@ -32,6 +35,9 @@ export function FirstRunOneQuestion() {
     const loadKey = `${user}:${generation}`;
     const [askingFor, setAskingFor] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [stage, setStage] = useState<Stage>('goal');
+    const [pickedGoal, setPickedGoal] = useState<{ goal: OneQuestionGoal; choice?: OneQuestionChoice } | null>(null);
+    const [pickedDestination, setPickedDestination] = useState<StoredDestination | null>(null);
 
     function leave(asked = true) {
         if (leaving.current) return;
@@ -47,6 +53,9 @@ export function FirstRunOneQuestion() {
         known.current = null;
         finishing.current = false;
         leaving.current = false;
+        setStage('goal');
+        setPickedGoal(null);
+        setPickedDestination(null);
         captureEvent('onboarding_step', { step: 'questions', action: 'view' });
         let retry: ReturnType<typeof setTimeout> | undefined;
         const load = async (again: boolean): Promise<void> => {
@@ -62,12 +71,16 @@ export function FirstRunOneQuestion() {
         return () => { alive = false; clearTimeout(retry); };
     }, [api, generation, loadKey, user]);
 
-    async function answer(goal: OneQuestionGoal, choice?: OneQuestionChoice) {
+    async function complete(goal: OneQuestionGoal, choice?: OneQuestionChoice, destination?: StoredDestination | null, role?: StoredRole | null) {
         const task = loaded.current;
         if (!task?.user || !task.current() || finishing.current) return;
         finishing.current = true; setBusy(true);
         captureEvent('onboarding_step', { step: 'questions', action: goal === 'skipped' ? 'skip' : 'next' });
-        const pending = goalOnlyOnboarding(goal, known.current ?? {});
+        const pending = goalOnlyOnboarding(goal, {
+            ...(known.current ?? {}),
+            ...(destination !== undefined ? { destination } : {}),
+            ...(role !== undefined ? { role } : {}),
+        });
         await writeFirstGoal(goal);
         if (!task.current()) return;
         await writeFirstOnboarding(task.user, pending, task);
@@ -95,5 +108,23 @@ export function FirstRunOneQuestion() {
         if (model) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(pending.role, goal) } });
         else services.current.router.push('/create');
     }
-    return <FirstRunQuestion loading={askingFor !== loadKey} busy={busy} onAnswer={(goal, choice) => { void answer(goal, choice); }} />;
+
+    function answerGoal(goal: OneQuestionGoal, choice?: OneQuestionChoice) {
+        if (goal === 'skipped') { void complete(goal, choice); return; }
+        setPickedGoal({ goal, choice });
+        setStage('destination');
+    }
+
+    if (askingFor === loadKey && stage === 'destination' && pickedGoal) {
+        return <FirstRunFollowUp question="destination" step={2} total={TOTAL} busy={busy} onAnswer={value => {
+            setPickedDestination(value as StoredDestination);
+            setStage('role');
+        }} onBack={() => setStage('goal')} />;
+    }
+    if (askingFor === loadKey && stage === 'role' && pickedGoal) {
+        return <FirstRunFollowUp question="role" step={3} total={TOTAL} busy={busy} onAnswer={value => {
+            void complete(pickedGoal.goal, pickedGoal.choice, pickedDestination, value as StoredRole);
+        }} onBack={() => setStage('destination')} />;
+    }
+    return <FirstRunQuestion loading={askingFor !== loadKey} busy={busy} progress={{ step: 1, total: TOTAL }} onAnswer={answerGoal} />;
 }
