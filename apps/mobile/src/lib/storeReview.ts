@@ -1,4 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
+import { markAppRated, requestNativeReviewAndMarkRated } from './appRatingPrompt';
 import { REVIEW_ASK_SLOT, parseReviewAsk, serializeReviewAsk, type ReviewAskState } from './reviewAsk';
 
 // The store's own rating sheet. The module is read the first time it is needed and a build without the native part
@@ -36,10 +37,11 @@ export async function markReviewAsked(): Promise<void> {
 }
 
 export async function openRatingSheet(): Promise<void> {
-    try {
-        const sheet = storeReview();
-        if (sheet && (await sheet.isAvailableAsync())) await sheet.requestReview();
-    } catch {
-        // The system decides whether the sheet shows; nothing to report.
-    }
+    const sheet = storeReview();
+    if (!sheet) return;
+    await requestNativeReviewAndMarkRated({
+        isAvailableAsync: () => sheet.isAvailableAsync(),
+        requestReview: () => sheet.requestReview(),
+        markRated: () => markAppRated(),
+    });
 }

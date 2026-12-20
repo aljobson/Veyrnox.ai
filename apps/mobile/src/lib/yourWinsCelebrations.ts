@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import { appCache, getCacheUser, subscribeCacheUser } from './appCache';
+import { notifyWinCompleted } from './appRatingPrompt';
 import { emitCelebration, celebrationBusy, onCelebrationIdle, type CelebrationEvent } from './veyMotion';
 import { checkinDialogOpen, onCheckinVisibilityChange } from './checkinVisibility';
 import { YOUR_WINS_ENABLED, winsSeenDiff, winsSeenPolicy, type YourWins } from './yourWins';
@@ -37,7 +38,10 @@ export function createWinsCoordinator(deps: {
                     if (shown || item.owner !== deps.owner()) return;
                     shown = true; used = true; persist(diff.seen);
                 },
-                onDone: () => { if (latest === item) latest = null; },
+                onDone: () => {
+                    if (latest === item) latest = null;
+                    if (shown && item.owner === deps.owner()) notifyWinCompleted(diff.newest!.key);
+                },
             });
         }).catch(() => undefined);
         return serial;

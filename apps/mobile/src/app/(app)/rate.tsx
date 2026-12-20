@@ -6,6 +6,7 @@ import { touchTarget } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { markAppRated } from '../../lib/appRatingPrompt';
 import { markReviewAsked, openRatingSheet } from '../../lib/storeReview';
 import { colors, fonts } from '../../theme';
 
@@ -26,6 +27,7 @@ export default function Rate() {
     const close = () => { if (router.canGoBack()) router.back(); else router.replace('/'); };
 
     async function rate() {
+        void markAppRated();
         close();
         await openRatingSheet();
     }
