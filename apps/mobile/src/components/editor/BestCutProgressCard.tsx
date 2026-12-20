@@ -57,8 +57,14 @@ export function BestCutProgressCard({
         const timer = setInterval(() => {
             setElapsedSeconds(prev => prev + 1);
             setDisplayFraction(current => {
-                // Smoothly creep during active server stages without ever claiming 100% early.
-                const ceiling = phaseRef.current === 'uploading' ? 0.28 : phaseRef.current === 'preflight' ? 0.36 : 0.94;
+                // Smoothly creep during active server stages without ever claiming 100% early or stalling at 94% on ready.
+                const ceiling = phaseRef.current === 'ready'
+                    ? 0.10
+                    : phaseRef.current === 'uploading'
+                        ? 0.28
+                        : phaseRef.current === 'preflight'
+                            ? 0.36
+                            : 0.92;
                 if (current >= ceiling) return current;
                 const step = Math.max(0.008, (ceiling - current) * 0.06);
                 return Math.min(ceiling, current + step);
@@ -115,7 +121,9 @@ export function BestCutProgressCard({
                     {t('bestCut.elapsed', { time: formatElapsed(elapsedSeconds) })}
                 </Text>
                 <Text accessibilityLiveRegion="polite" variant="caption" tone="secondary" style={styles.detailText}>
-                    {t(`bestCut.${progress.phase}`, { n: progress.index + 1, percent })}
+                    {elapsedSeconds >= 45
+                        ? t('editorSpeech.timeout')
+                        : t(`bestCut.${progress.phase}`, { n: progress.index + 1, percent })}
                 </Text>
             </View>
 

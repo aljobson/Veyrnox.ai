@@ -7,6 +7,8 @@ import { requireOnline, OfflineError, OFFLINE_PAID_MESSAGE } from './network';
 import { t } from './i18n';
 import { parseSmartCutAnalysis, type SpeechAnalysis } from './speechCut';
 export const SPEECH_PATH = '/api/v1/editor/speech-analyses';
+export const SPEECH_START_TIMEOUT_MS = 45_000;
+export const SPEECH_POLL_TIMEOUT_MS = 90_000;
 export type SpeechQuote = { credits: number; max_seconds: number; billing_block_seconds?: number; languages: string[]; source_types?: string[] };
 export type SpeechOutcome = { id: string; status: 'queued' | 'completed' | 'failed'; progress?: 'queued' | 'transcribing'; analysis?: SpeechAnalysis; refunded?: boolean; speech?: boolean; credits?: number; requested_language?: string };
 // Memory only. appCache's identity subscription invalidates results, keys and active requests together.
@@ -45,7 +47,7 @@ export async function startSpeech(api: ApiClient, input: { account: string; jobI
     requireOnline();
     try {
         return outcome(await api.request<SpeechOutcome>(SPEECH_PATH, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ source: input.source || { type: 'job', jobId: input.jobId }, duration: input.duration, idempotencyKey: input.key, expectedCredits: input.credits, ...(input.bestCut ? { accepts_no_speech: true, cacheOnly: input.cacheOnly === true } : {}), ...(input.language && input.language !== 'auto' ? { language: input.language } : {}) }) }, { owner: input.account, ...(input.bestCut ? { timeoutMs: 90000 } : {}) }));
+            body: JSON.stringify({ source: input.source || { type: 'job', jobId: input.jobId }, duration: input.duration, idempotencyKey: input.key, expectedCredits: input.credits, ...(input.bestCut ? { accepts_no_speech: true, cacheOnly: input.cacheOnly === true } : {}), ...(input.language && input.language !== 'auto' ? { language: input.language } : {}) }) }, { owner: input.account, ...(input.bestCut ? { timeoutMs: SPEECH_START_TIMEOUT_MS } : {}) }));
     } catch (error) {
         if (signal?.aborted) throw error;
         if (error instanceof ApiError && (error.body.refunded === true || (error.status > 0 && error.status < 500 && error.code !== 'bad_response'))) throw error;
@@ -75,7 +77,7 @@ export async function pollSpeech(api: ApiClient, key: string, account: string, s
     active.add(controller);
     let timer: ReturnType<typeof setTimeout>;
     const stopped = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { reject(new ApiError(408, 'poll_timeout')); controller.abort(); }, 180000);
+        timer = setTimeout(() => { reject(new ApiError(408, 'poll_timeout')); controller.abort(); }, SPEECH_POLL_TIMEOUT_MS);
     });
     const abort = new Promise<never>((_, reject) => combined.addEventListener('abort', () => reject(new ApiError(0, 'cancelled')), { once: true }));
     void abort.catch(() => {}); // Account changes may stop before the first awaited iteration.
