@@ -72,6 +72,22 @@ export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MU
 const BOARD_SUPPORTS_SHOT_SECONDS = board.shotCount(15, 5) === 3;
 const FRAME_ORDER: Readonly<Record<number, string>> = Object.freeze({ 5: '12354', 6: '125364' });
 const OWN_FRAMES = 4;
+const DEFAULT_FRAME_KEYS = Object.freeze([
+    'app.music.video.frame.1',
+    'app.music.video.frame.2',
+    'app.music.video.frame.3',
+    'app.music.video.frame.4',
+    'app.music.video.frame.5',
+    'app.music.video.frame.6',
+]);
+const SCENE_KEYS = Object.freeze([
+    'app.music.video.frame.scene.1',
+    'app.music.video.frame.scene.2',
+    'app.music.video.frame.scene.3',
+    'app.music.video.frame.scene.4',
+    'app.music.video.frame.scene.5',
+    'app.music.video.frame.scene.6',
+]);
 const performsShot = (mode: MusicVideoMode, index: number) => mode === 'sing' || (mode === 'sing-story' && index % 2 === 0);
 
 export function shotCount(seconds: number, shotSeconds?: number): number {
@@ -89,12 +105,16 @@ export function buildStoryboard(
     }
     const shots = shotCount(input.part.lengthSeconds, length);
     const kind = validMusicVideoMode(input.mode ?? 'story');
-    const frame = templateById(input.templateId ?? null) ? `app.music.video.template.${input.templateId}.frame` : 'app.music.video.frame';
+    const hasTemplate = Boolean(templateById(input.templateId ?? null));
     return board.pickLines(board.lyricLines(input.lyrics), input.part, shots).map((line, i) => {
         const n = Number(FRAME_ORDER[shots]?.[i] ?? i + 1);
-        const text = t(n > OWN_FRAMES ? `app.music.video.frame.${n}` : `${frame}.${n}`);
+        const frameKey = !hasTemplate || n > OWN_FRAMES
+            ? (DEFAULT_FRAME_KEYS[n - 1] ?? DEFAULT_FRAME_KEYS[0])
+            : `app.music.video.template.${input.templateId}.frame.${n}`;
+        const text = t(frameKey);
         if (performsShot(kind, i)) return `${text} ${line ? t('app.music.video.frame.sing', { line }) : t('app.music.video.frame.singOpen')}`;
-        return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(`app.music.video.frame.scene.${n}`)}`;
+        const sceneKey = SCENE_KEYS[n - 1] ?? SCENE_KEYS[0];
+        return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(sceneKey)}`;
     });
 }
 
