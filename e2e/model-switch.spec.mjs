@@ -60,7 +60,7 @@ test('every listed model can be selected and sends its own request', async ({ pa
         await picker.click();
         const button = models.and(page.locator(`[data-model-id="${id}"]`));
         const label = (await button.locator('span.truncate').first().innerText()).trim();
-        if (await button.isDisabled()) { skipped.push(`${label} (${id}): model unavailable`); await page.keyboard.press('Escape'); continue; }
+        await expect(button, `${label} can be chosen`).toBeEnabled();
         await button.click();
         await expect(picker).toHaveAttribute('aria-expanded', 'false');
         await expect(button, `${label} becomes selected`).toHaveAttribute('aria-pressed', 'true');

@@ -10,7 +10,7 @@ const quickChange = templateById('seedance-quick-change-2');
 const quickChangePrompt = ownPromptOf(quickChange);
 const quickChangeModel = { id: templateModelId(quickChange), kind: 'video' };
 
-test('a linked template cannot select a model that rejects its exact prompt', () => {
+test('a linked template says when another model cannot take its whole prompt', () => {
   assert.equal(quickChangePrompt.length, 2772);
   assert.deepEqual(templateModelSwapIssue({
     template: quickChange,
@@ -24,7 +24,7 @@ test('a linked template cannot select a model that rejects its exact prompt', ()
     templateModel: quickChangeModel,
     targetModel: { id: 'seedance-2.0-reference', kind: 'video', promptMax: 20_000 },
     prompt: quickChangePrompt,
-  }), { code: 'template-model' });
+  }), null);
 });
 
 test('sound-effect templates do not silently become speech scripts', () => {
@@ -41,16 +41,16 @@ test('sound-effect templates do not silently become speech scripts', () => {
     templateModel: soundModel,
     targetModel: { id: 'elevenlabs-sfx-v2', kind: 'audio', isSpeech: false },
     prompt: 'Rain on a city window with distant traffic.',
-  }), { code: 'template-model' });
+  }), null);
 });
 
-test('a reviewed Kling template cannot be charged as an unreviewed Seedance template run', () => {
+test('a Kling template leaves every other model free to choose', () => {
   assert.deepEqual(templateModelSwapIssue({
     template: { id: 'community-midnight-sports-drive', kind: 'video' },
     templateModel: { id: 'kling-3.0-standard-i2v', kind: 'video' },
     targetModel: { id: 'seedance-2.0-fast', kind: 'video', promptMax: 20_000 },
     prompt: 'A midnight sports-car drive through a neon city.',
-  }), { code: 'template-model' });
+  }), null);
 });
 
 test('model choices stay unrestricted when no template is linked or the template model remains selected', () => {
@@ -58,12 +58,13 @@ test('model choices stay unrestricted when no template is linked or the template
   assert.equal(templateModelSwapIssue({ template: quickChange, templateModel: quickChangeModel, targetModel: quickChangeModel, prompt: quickChangePrompt }), null);
 });
 
-test('Create keeps the linked-template model rule visible beside the model picker', async () => {
+test('Create says beside the model picker that a linked template can be made with any model, and locks none', async () => {
   const source = await import('node:fs/promises').then(({ readFile }) => readCreateSource());
-  assert.match(source, /data-testid="create-template-model-lock"/);
+  assert.match(source, /data-testid="create-template-model-note"/);
   assert.match(source, /linkedTemplate\s*&&[\s\S]*t\('app\.create\.templateModelSwitch'\)/);
-  assert.match(source, /id="create-template-model-lock"[\s\S]*text-vx-fg-muted/);
-  assert.match(source, /aria-describedby=\{linkedTemplate \? 'create-template-model-lock' : undefined\}/);
+  assert.match(source, /id="create-template-model-note"[\s\S]*text-vx-fg-muted/);
+  assert.match(source, /aria-describedby=\{linkedTemplate \? 'create-template-model-note' : undefined\}/);
+  assert.doesNotMatch(source, /disabled=\{Boolean\(issue\)\}/);
   assert.doesNotMatch(source, /\{issue \? ` — \$\{modelSwapIssueText\(issue\)\}` : ''\}/);
   assert.doesNotMatch(source, /\{issue && <span[^>]*text-vx-danger[^>]*>\{modelSwapIssueText\(issue\)\}<\/span>\}/);
 });

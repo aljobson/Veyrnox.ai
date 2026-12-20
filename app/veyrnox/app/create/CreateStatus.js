@@ -13,7 +13,7 @@ import { swapTemplateHref } from '../../_lib/createSwapTemplate';
 export function CreateStatus({ t, locale, online, draftRecovery, promptTooLong, preparedPromptLength, promptLimit,
   error, unsupportedSource, pickSource, sourceBlocked, templateBlocked, swapPromptKept, activeTemplate, keptTemplate,
   imagePhotoUnavailable, photosUnavailable, imagePhotoRequired, templateImageCount, balance, payable, cost, model,
-  activeBatch, sending, generating, onSubmit, hintText, number }) {
+  activeBatch, sending, generating, onSubmit, hintText, filesLeftOut, number }) {
   const guard = usePaidPress();
   let message = hintText, action, tone = 'neutral', attributes = {};
   if (error) {
@@ -49,6 +49,8 @@ export function CreateStatus({ t, locale, online, draftRecovery, promptTooLong, 
   // A server error must not hide the recovery action for the current draft.
   if (unsupportedSource) action = <button type="button" onClick={() => pickSource('image', null)} className="min-h-11 text-vx-accent underline">{t('app.create.sources.image.remove')}</button>;
   else if (balance != null && payable > balance && !model?.gated) action = <Link href="/app/credits" className="text-vx-accent underline">{t('app.create.addCredits')}</Link>;
+  // The file notice above already says this, with the buttons that fix it. Here it only describes the closed Create button.
+  if (filesLeftOut && message === hintText && !action && !activeBatch?.confirm) return <div id="vx-generate-why" className="sr-only">{message}</div>;
   // Price changes still need an explicit re-confirm; the regular primary stays disabled.
 
   return <div id="vx-generate-why"><StatusLine {...attributes} message={message} action={<>{action}{activeBatch?.confirm && <button type="button" disabled={unsupportedSource || sending || generating || balance == null} onClick={guard({ kind: model?.kind, balance, price: payable }, onSubmit)} className="min-h-11 rounded-xl border border-vx-border px-3 disabled:opacity-50">{t('app.create.confirmPrice', { credits: number(cost) })}</button>}</>} tone={tone} icon={tone === 'danger' ? 'warning' : 'question'} /></div>;
