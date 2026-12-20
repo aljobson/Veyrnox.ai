@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuth } from '../../auth/AuthProvider';
@@ -8,9 +8,11 @@ import { ASSET_MAX, nextAssetKey, assetFromCatalog, assetProblem, attachAsset, e
 import { uploadBrandAsset, uploadErrorKey } from '../../lib/brandAssetUpload';
 import { checkPicked, kindOfMime, pickedProblem, type PickedFile } from '../../lib/sources';
 import { putFromDisk } from '../../lib/uploads';
-import type { Project } from '../../lib/projects';
+import { deleteProject, projectsErrorMessage, type Project } from '../../lib/projects';
 import { formatNumber, t } from '../../lib/i18n';
+import { rawText } from '../../lib/i18n/translate';
 import { Action, Card, Status, styles } from '../account/shared';
+import { Icon } from '../ui/Icon';
 import { IconLabel } from '../ui/IconLabel';
 
 type Props = {
@@ -18,14 +20,15 @@ type Props = {
     projects: Project[] | null; locked: boolean;
     onAssetsChange<T>(change: (rows: readonly AssetRow[]) => { next: AssetRow[]; result: T }): T;
     onCatalogChanged(): void;
+    onProjectDeleted?(projectId: string): void;
 };
 const sizeLabel = (b: number | null) => b === null ? '' : b >= 1_000_000 ? `${formatNumber(b / 1_000_000, 1)} MB` : `${formatNumber(Math.max(1, Math.round(b / 1000)))} KB`;
 const details = (a: BrandAsset) => [a.type, a.width && a.height ? `${a.width}×${a.height}` : '', a.seconds ? `${a.seconds}s` : '', sizeLabel(a.bytes)].filter(Boolean).join(' · ');
 
-export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked, onAssetsChange, onCatalogChanged }: Props) {
+export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked, onAssetsChange, onCatalogChanged, onProjectDeleted }: Props) {
     const { api, beginSessionTask } = useAuth();
     const [project, setProject] = useState<string | null>(null);
-    const [uploading, setUploading] = useState(false), [offFor, setOffFor] = useState<readonly string[]>([]);
+    const [uploading, setUploading] = useState(false), [deletingProjectId, setDeletingProjectId] = useState<string | null>(null), [offFor, setOffFor] = useState<readonly string[]>([]);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
     const busy = useRef(false), mounted = useRef(false), workspaceIdRef = useRef(workspaceId), projectsRef = useRef(projects);
     const uploadRef = useRef<{ controller: AbortController; scope: { workspaceId: string; projectId: string } } | null>(null);
@@ -39,6 +42,32 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
         const result = attachAsset(current, entry, nextAssetKey());
         return { next: result.next, result };
     });
+    async function removeProject(target: Project) {
+        if (locked || uploading || deletingProjectId) return;
+        const task = beginSessionTask();
+        setDeletingProjectId(target.id);
+        setNote(null);
+        try {
+            await deleteProject(api, target.id, target.version);
+            if (!mounted.current || !task.current()) return;
+            if (project === target.id) setProject(null);
+            onProjectDeleted?.(target.id);
+        } catch (err) {
+            if (isAccountChanged(err) || !mounted.current || !task.current()) return;
+            setNote({ text: projectsErrorMessage(err), error: true });
+        } finally {
+            if (mounted.current) setDeletingProjectId(null);
+        }
+    }
+
+    function confirmDeleteProject(target: Project) {
+        if (locked || uploading || deletingProjectId) return;
+        Alert.alert(t('projects.deletethisproject'), t('projects.theprojectanditssavedversionsare'), [
+            { text: t('projects.cancel'), style: 'cancel' },
+            { text: t('projects.delete'), style: 'destructive', onPress: () => void removeProject(target) },
+        ]);
+    }
+
     async function startUpload(source: 'photos' | 'files') {
         if (busy.current || locked || projectOff || rows.length >= ASSET_MAX || !projectId) return;
         busy.current = true;
@@ -108,7 +137,24 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
                 {projects?.length === 0 ? <Text style={styles.help}>{t('brand.upload.noProject')}</Text> : null}
                 {!!projects?.length ? <>
                     <Text style={styles.label}>{t('brand.upload.project')}</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{projects.map(p => <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: p.id === projectId }} style={styles.action} onPress={() => setProject(p.id)}><IconLabel icon={p.id === projectId ? 'check' : null} tint={styles.actionText.color}><Text style={styles.actionText}>{p.name}</Text></IconLabel></Pressable>)}</View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{projects.map(p => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <Pressable accessibilityRole="radio" accessibilityState={{ checked: p.id === projectId }} style={styles.action} onPress={() => setProject(p.id)}>
+                                <IconLabel icon={p.id === projectId ? 'check' : null} tint={styles.actionText.color}><Text style={styles.actionText}>{p.name}</Text></IconLabel>
+                            </Pressable>
+                            <Pressable
+                                testID={`brand-project-delete-${p.id}`}
+                                accessibilityRole="button"
+                                accessibilityLabel={rawText(`${t('projects.delete')} ${p.name}`)}
+                                accessibilityState={{ disabled: uploading || deletingProjectId !== null }}
+                                disabled={uploading || deletingProjectId !== null}
+                                onPress={() => confirmDeleteProject(p)}
+                                style={[styles.action, { paddingHorizontal: 10 }]}
+                            >
+                                <Icon name="trash" size={16} tint={styles.actionText.color} />
+                            </Pressable>
+                        </View>
+                    ))}</View>
                     {projectOff ? <Status text={t('brand.upload.err.off')} error /> : <>
                     <Action label={t('brand.upload.photos')} disabled={uploading} onPress={() => void startUpload('photos')} />
                     <Action label={t('brand.upload.files')} disabled={uploading} onPress={() => void startUpload('files')} />
