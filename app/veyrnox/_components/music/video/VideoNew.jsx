@@ -5,10 +5,11 @@ import { startingSong, refusedStartingSong } from '../../../_lib/music/video/sta
 import { recentSongs } from '../../../_lib/music/recentSongs.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
-import { CHARACTER_MAX, LOOK_MAX, PROMPT_MAX, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
+import { CHARACTER_MAX, LOOK_MAX, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { migrateLegacyForm, overflowingShots, styleDirection, videoRequest } from '../../../_lib/music/video/promptRules.mjs';
 import { plainPrompt } from '../../../_lib/plainPrompt.mjs';
-import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, chosenModelId, modelForShape } from '../../../_lib/music/video/model.mjs';
+import { useCatalog } from '../../../_lib/useCatalog';
+import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, chosenModelId, modelForShape, promptMaxOf } from '../../../_lib/music/video/model.mjs';
 import { validCuts } from '../../../_lib/music/video/cutsCaptions.mjs';
 import englishMusicVideo from '../../../../../lib/i18n/messages/app/en/music-video.mjs';
 import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, saveVideoDraft, saveVideoWords } from './VideoDraft';
@@ -221,6 +222,9 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
   const beat = beats ? (speech ? form.beat : { ...form.beat, captions: null, captionStyle: null }) : NO_BEATS;
   // With musicVideoModels off the choice is not shown and not sent: a restored draft is made with the default model.
   const model = form.modelOf(form.modelId, part.aspect);
+  // The prompt limit of the chosen model, read where Create a Video reads it: the catalog.
+  const { models: catalog } = useCatalog();
+  const promptMax = promptMaxOf(model, catalog);
   const enlarged = part.resolution === '1080p' && model.shotResolution !== '1080p';
   const [quoted, setQuoted] = useState(null);
   const [quoting, setQuoting] = useState(false);
@@ -272,22 +276,26 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
   const productionLook = request?.look ?? '';
   // A shot that the prompt and character push past the shot limit is named, with how far over it is (A4). Never cut silently.
   const overflow = request ? overflowingShots(board.shots, { prompt: look, character }, { look: productionLook, model }) : [];
+  // The prompt is what pushed a shot over: the prompt box says so, so nothing opens over the text being typed.
+  const promptOverflow = overflow.length > 0 && overflowingShots(board.shots, { character }, { look: productionLook, model }).length === 0
+    ? overflow.reduce((worst, item) => (item.over > worst.over ? item : worst)) : null;
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
   const fresh = refused && refused.body === body && !press.held ? refused : null;
   // The prompt is optional: a style alone is enough to continue (A9), so an empty prompt is no problem on its own.
   const sentPrompt = plainPrompt(look), lookLength = [...sentPrompt].length;
-  const lookProblem = sentPrompt ? textProblem(sentPrompt, PROMPT_MAX) : null;
+  const lookProblem = sentPrompt ? textProblem(sentPrompt, promptMax) : null;
   const hasWords = look.trim() !== '' || styleDirection(form, englishText) !== '';
   const characterProblem = character ? textProblem(character, CHARACTER_MAX) : null;
   const productionLookProblem = textProblem(productionLook, LOOK_MAX);
   const shotProblems = (board?.shots || []).map((shot) => textProblem(shot, SHOT_MAX));
+  const overText = (item) => t('app.music.video.problem.shotOver', { n: number(item.ordinal), over: number(item.over), max: number(item.max) });
   const shotNotes = (board?.shots || []).map((_, i) => {
     if (shotProblems[i]) return problemText(t, shotProblems[i]);
     const over = overflow.find((item) => item.ordinal === i + 1);
-    return over ? t('app.music.video.problem.shotOver', { n: number(i + 1), over: number(over.over), max: number(over.max) }) : null;
+    return over ? overText(over) : null;
   });
-  const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean) || overflow.length);
+  const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean) || (overflow.length && !promptOverflow));
   const complete = Boolean(body) && hasWords && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every((p) => !p) && overflow.length === 0;
   const clearPressError = press.clearError;
   useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearPressError(); }, [body, clearPressError]);
@@ -346,8 +354,8 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
         <div data-testid="music-video-direction">
           {/* The same prompt box as Create a Video, with the song added as its reference. Text over the limit is kept whole and said. */}
           <PromptBox id="video-look" value={look} onChange={(event) => form.setLook(event.target.value)} aria-label={t('mobile.prompt')} placeholder={t('app.music.video.look.help')}
-            aria-describedby={`video-look-count${lookProblem ? ' video-look-problem' : ''}`} aria-invalid={lookProblem ? true : undefined}
-            counter={<PromptCount id="video-look-count" t={t} locale={locale} used={lookLength} max={PROMPT_MAX} />}
+            aria-describedby={`video-look-count${lookProblem || promptOverflow ? ' video-look-problem' : ''}`} aria-invalid={lookProblem ? true : undefined}
+            counter={<PromptCount id="video-look-count" t={t} locale={locale} used={lookLength} max={promptMax} />}
             footer={<><EnhanceButton text={look} disabled={!song} /><DictateButton onText={(spoken) => form.setLook((current) => appendSpoken(current, spoken))} /></>}>
             <div className="px-4 pb-3">
               <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('app.music.video.song.reference')} value={song?.title}>
@@ -357,8 +365,9 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
               <VideoSongReference song={song} part={part} />
             </div>
           </PromptBox>
-          {lookLength > PROMPT_MAX ? <div id="video-look-problem"><PromptOver t={t} locale={locale} used={lookLength} max={PROMPT_MAX} className="mt-2 text-sm" /></div>
-            : lookProblem ? <p id="video-look-problem" role="alert" className="mt-2 text-sm text-vx-danger">{problemText(t, lookProblem)}</p> : null}
+          {lookLength > promptMax ? <div id="video-look-problem"><PromptOver t={t} locale={locale} used={lookLength} max={promptMax} className="mt-2 text-sm" /></div>
+            : lookProblem ? <p id="video-look-problem" role="alert" className="mt-2 text-sm text-vx-danger">{problemText(t, lookProblem)}</p>
+              : promptOverflow ? <p id="video-look-problem" data-testid="music-video-prompt-overflow" role="alert" className="mt-2 text-sm text-vx-danger">{overText(promptOverflow)}</p> : null}
         </div>
         <div className="mt-3">
           <PromptAssetPicker
