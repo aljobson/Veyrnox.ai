@@ -34,6 +34,6 @@ Taken from `CLAUDE.md`; each is confirmed against source when its card is filled
 | Slice | State |
 |---|---|
 | 1 catalog and stubs | written 2026-12-20 at `d1424384cf` |
-| 2 fill noun cards | money: 6 cards verified 2026-12-20 at `c283e0a0bc`; generation: 7 cards verified 2026-12-20 at `a015ae6ce7`; identity: stubs |
+| 2 fill noun cards | money: 6 cards verified 2026-12-20 at `c283e0a0bc`; generation: 7 cards verified 2026-12-20 at `a015ae6ce7`; identity: 7 cards verified 2026-12-20 at `63504e308f` |
 | 3 process cards | not started; `processes/` is created then |
 | 4 change-impact index | not started; `effects/` is created then |
