@@ -5,6 +5,7 @@ import { getUploadPreview, rememberUploadPreview } from '../src/components/Sourc
 import { t } from '../src/lib/i18n';
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 
+jest.mock('../src/components/LibraryMultiPicker', () => ({ LibraryMultiPicker: 'LibraryMultiPicker' }));
 const mockSetParams = jest.fn();
 const noPictures = { id: 'seedance-fast', name: 'Seedance 2.0 (Fast)' };
 const reference = { id: 'seedance-2.0-reference', name: 'Seedance 2.0 Reference' };
@@ -15,7 +16,7 @@ jest.mock('expo-image-picker', () => ({
 }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn(async () => []) }));
-jest.mock('../src/lib/attachModel', () => ({ planOpenForm: jest.fn(() => null), planAttachments: jest.fn() }));
+jest.mock('../src/lib/attachModel', () => ({ attachCapacity: () => ({}), planOpenForm: jest.fn(() => null), planAttachments: jest.fn() }));
 jest.mock('../src/lib/sources', () => ({ ...jest.requireActual('../src/lib/sources'), checkPicked: () => ({ ok: true, contentType: 'image/jpeg' }) }));
 jest.mock('../src/lib/uploads', () => ({ uploadSource: jest.fn(async () => 'upload-1'), uploadMessage: () => 'failed', isConsentDeclined: () => false }));
 jest.mock('../src/lib/creativeSourceHandoff', () => ({ stageCreativeSourceHandoff: jest.fn(() => 'handoff-1') }));
@@ -110,4 +111,25 @@ test.each(['image', 'video'])('%s stays on the current form until the user accep
     expect(mockSetParams).not.toHaveBeenCalled();
     expect(getUploadPreview('upload-1')).toBe(uri);
     rememberUploadPreview('upload-1', null);
+});
+
+test.each([[0, 48], [1, 36], [4, 0]])('image Switch totals four outputs with %i free', async (free, total) => {
+    const model = { id: 'edit', name: 'Edit', credits: 12, modality: 'image-to-image', durations: [], gated: false };
+    require('../src/lib/attachModel').planAttachments.mockReturnValue({ model, unused: [], assignments: [] });
+    await act(async () => root.render(<AttachFromDevice api={{} as any} current={noPictures as any}
+        settings={{ opts: { count: 4 } } as any} freeMap={{ edit: free }} onPlaced={jest.fn()} />));
+    await click(buttons()[0]!);
+    const cost = total ? t('attachFromDevice.batchTotal', { count: 4, total }) : t('attachFromDevice.batchFree', { count: 4 });
+    expect(buttons().some(b => String(b.props.accessibilityLabel).includes(cost))).toBe(true);
+    expect(root.container.queryAll(n => n.children.includes(cost)).length).toBeGreaterThan(0);
+});
+
+test('pending Switch distinguishes an unavailable Library preview from the attachment', async () => {
+    await act(async () => root.render(<AttachFromDevice api={{ request: async () => { throw new Error('offline'); } } as any}
+        current={noPictures as any} onPlaced={jest.fn()} />));
+    await click(buttons().find(b => b.props.accessibilityLabel === t('libsrc.choose'))!);
+    const picker = root.container.queryAll(n => typeof n.props.onConfirm === 'function')[0];
+    await act(async () => { picker.props.onConfirm([{ jobId: 'held', kind: 'image', name: 'Photo' }]); });
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === t('crunTemplates.previewUnavailable')).length).toBeGreaterThan(0);
+    expect(buttons().some(b => b.props.accessibilityLabel === t('attachFromDevice.switchTo', { value1: reference.name }))).toBe(true);
 });

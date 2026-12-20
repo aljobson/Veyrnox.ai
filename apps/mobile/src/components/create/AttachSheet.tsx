@@ -1,14 +1,12 @@
 import { ds } from '../../theme';
 import { useEffect, useRef, type ReactNode, type RefObject, type ComponentRef } from 'react';
 import { Keyboard, Pressable, ScrollView, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import { ComposerIconButton } from './OptionChip';
-import { LibraryVideoPreview } from '../library/LibraryVideoPreview';
 import { t } from '../../lib/i18n';
 import type { ApiClient } from '../../lib/api';
 import type { GenerationReference } from '../../lib/sources';
-import { JobThumb, useAssetLinks, type AssetLinks } from '../JobThumb';
+import { useReferencePreview, useAssetLinks, type AssetLinks } from '../JobThumb';
 import { getUploadPreview } from '../SourcePicker';
 const lookupUploadPreview = (key: string) => (typeof getUploadPreview === 'function' ? getUploadPreview(key) : null);
 export type AttachItem = {
@@ -22,17 +20,22 @@ export type AttachItem = {
     /** Attached references in this slot so main Create tiles render real thumbnails. */
     references?: readonly GenerationReference[];
 };
-function TilePreview({ reference, links, label }: { reference: GenerationReference; links: AssetLinks | null; label: string }) {
+function ReferenceTile({ reference, links, label, onPress }: {
+    reference: GenerationReference; links: AssetLinks | null; label: string; onPress: () => void;
+}) {
     const s = useThemedStyles(sheets);
-    if (reference.origin === 'asset' && links) {
-        return <View style={s.thumbBox} testID="source-tile-thumb"><JobThumb links={links} playVideo jobId={reference.asset_id} size={62} /></View>;
-    }
-    const localUri = reference.origin === 'upload' ? lookupUploadPreview(reference.key) : null;
-    if (localUri && reference.slot === 'video') return <View style={s.thumbBox}><LibraryVideoPreview url={localUri} /></View>;
-    if (localUri) {
-        return <Image source={{ uri: localUri }} cachePolicy="memory" contentFit="cover" style={s.thumbImage} testID="source-tile-thumb" accessibilityElementsHidden importantForAccessibility="no" />;
-    }
-    return <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{label}</Text></>;
+    const audio = reference.slot === 'audio';
+    const preview = useReferencePreview(links, !audio && reference.origin === 'asset' ? reference.asset_id : undefined,
+        reference.origin === 'upload' ? lookupUploadPreview(reference.key) : null, reference.slot === 'video');
+    const options = t('create.composer.opensOptions');
+    return <Pressable accessibilityRole="button" accessibilityLabel={label}
+        accessibilityHint={audio ? options : `${preview.description}. ${options}`} accessibilityState={{ selected: true }}
+        onPress={onPress} style={[s.tile, s.filled, !audio && preview.unavailable && s.unavailable]}>
+        {audio ? <Text variant="caption">{label}</Text> : preview.media}
+        {audio || preview.ready ? <View style={s.badge} pointerEvents="none">
+            <Icon name="check" size={16} tone="accent" />
+        </View> : null}
+    </Pressable>;
 }
 export function SourceTiles({ items, onPick, api }: { items: readonly AttachItem[]; onPick: (key: string) => void; api?: ApiClient }) {
     return api ? <SourceTilesWithApi items={items} onPick={onPick} api={api} /> : <SourceTilesList items={items} onPick={onPick} links={null} />;
@@ -43,7 +46,6 @@ function SourceTilesWithApi({ items, onPick, api }: { items: readonly AttachItem
 }
 function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[]; onPick: (key: string) => void; links: AssetLinks | null }) {
     const s = useThemedStyles(sheets);
-    const hasTilePreview = (reference: GenerationReference) => (reference.origin === 'asset' && !!links) || (reference.origin === 'upload' && !!lookupUploadPreview(reference.key));
     return <ScrollView horizontal contentContainerStyle={s.row}>
         {items.flatMap(item => {
             const refs = item.filled && item.references?.length ? item.references : [];
@@ -55,18 +57,8 @@ function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[
             }
             const refTiles = refs.map((ref, index) => {
                 const refKey = ref.origin === 'asset' ? `a:${ref.asset_id}` : `u:${ref.key}`;
-                const previewable = hasTilePreview(ref);
-                return <Pressable key={`${item.key}:${refKey}:${index}`} accessibilityRole="button"
-                    accessibilityLabel={refs.length > 1 ? `${item.label} ${index + 1}` : item.label}
-                    accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: true }}
-                    onPress={() => onPick(item.key)} style={[s.tile, s.filled]}>
-                    {previewable ? <>
-                        <TilePreview reference={ref} links={links} label={item.label} />
-                        <View style={s.badge} pointerEvents="none">
-                            <Icon name="check" size={16} tone="accent" />
-                        </View>
-                    </> : <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{item.label}</Text></>}
-                </Pressable>;
+                return <ReferenceTile key={`${item.key}:${refKey}:${index}`} reference={ref} links={links}
+                    label={refs.length > 1 ? `${item.label} ${index + 1}` : item.label} onPress={() => onPick(item.key)} />;
             });
             if (item.maxFiles && item.maxFiles > refs.length) {
                 refTiles.push(<Pressable key={`${item.key}:add`} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={t('create.composer.opensOptions')} accessibilityState={{ selected: false }}
@@ -106,7 +98,6 @@ export function AttachSheet({ visible, selected, onClose, items, children, scrol
 const sheets = themedStyles(p => ({
     row: { gap: ds.space.sm }, tile: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, overflow: 'hidden' },
     filled: { borderColor: p.accent },
-    thumbBox: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-    thumbImage: { width: '100%', height: '100%' },
+    unavailable: { width: 132, height: 'auto', minHeight: 64, padding: ds.space.sm },
     badge: { position: 'absolute', top: 3, end: 3, minWidth: 18, height: 18, paddingHorizontal: 3, borderRadius: 9, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.accent, alignItems: 'center', justifyContent: 'center' },
 }));
