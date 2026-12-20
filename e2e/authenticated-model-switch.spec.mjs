@@ -1,0 +1,112 @@
+import { test, expect, installProductFixtures, SYNTHETIC_USER } from './fixtures/authenticated-product.mjs';
+import { readFileSync } from 'node:fs';
+import { publicModelId } from '../lib/publicModelIds.js';
+
+// Any model can be picked on Create from any other one, with a template open and with a photo attached. The price follows
+// at once and the request names the model on screen. Every request is answered here: nothing is generated or charged.
+const models = JSON.parse(readFileSync(new URL('../tests/fixtures/createPickerCatalog.json', import.meta.url), 'utf8'));
+const photo = () => ({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: readFileSync(new URL('../public/showcase/viral-floral-pool-portrait.jpg', import.meta.url)) });
+const create = page => page.locator('[data-assistant-target="create.generate"]');
+const chip = page => page.getByTestId('create-model-chip');
+const rows = page => page.locator('[data-assistant-target="create.models"] button[data-chip-option][data-model-id]');
+const shot = (page, name) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+const apiRow = id => models.find(model => model.id === publicModelId(id));
+
+const routes = ({ url, method, body, json, route }) => {
+  if (url.pathname === '/api/v1/uploads' && method === 'POST') return json({ upload_url: `${url.origin}/synthetic-photo.jpg`, key: `uploads/${SYNTHETIC_USER.id}/00000000-0000-4000-8000-000000000022.jpg`, content_type: body.content_type });
+  if (url.pathname === '/synthetic-photo.jpg' && method === 'PUT') return route.fulfill({ status: 200, body: '' }).then(() => true);
+  if (url.pathname === '/api/v1/generations' && method === 'POST') return json({ error: 'insufficient_balance' }, 402);
+  return false;
+};
+async function open(page, path) {
+  const fixture = await installProductFixtures(page, { models, routes });
+  await fixture.open(path);
+  await expect(chip(page)).toHaveAttribute('data-model-id', /./);
+  await expect(create(page)).toContainText(/\d/);
+  return fixture;
+}
+async function attach(page) {
+  await page.getByTestId('create-add-files').click();
+  await page.getByTestId('create-attach').setInputFiles([photo()]);
+  await page.getByTestId('add-files-confirm').click();
+  await expect(page.getByTestId('add-files-dialog')).toBeHidden();
+}
+async function pick(page, id) {
+  await chip(page).click();
+  const row = rows(page).and(page.locator(`[data-model-id="${id}"]`));
+  for (const button of await rows(page).all()) await expect(button).toBeEnabled();
+  await row.click();
+  await expect(chip(page)).toHaveAttribute('data-model-id', id);
+  await page.keyboard.press('Escape');
+}
+async function listed(page) {
+  await chip(page).click();
+  const ids = await rows(page).evaluateAll(list => list.map(node => node.dataset.modelId));
+  await page.keyboard.press('Escape');
+  return ids;
+}
+const amount = async page => Number((await create(page).innerText()).replace(/,/g, '').match(/\d+/)?.[0]);
+// The length on screen is the finished clip: Hailuo is priced as a 5-second clip and makes 6.
+const units = async page => {
+  const control = page.locator('[data-assistant-target="create.duration"]');
+  return await control.count() ? Math.max(1, Math.floor(Number((await control.innerText()).match(/\d+/)?.[0]) / 5)) : 1;
+};
+const sent = fixture => fixture.requests.filter(row => row.method === 'POST' && row.path === '/api/v1/generations');
+
+test('a Kling template on Create a Video: switching model works, and the price changes with it', async ({ page }) => {
+  const fixture = await open(page, '/app/create?preset=community-midnight-sports-drive');
+  await expect(chip(page)).toHaveAttribute('data-model-id', /^kling-/);
+  const before = await amount(page);
+  await shot(page, 'video-1-kling');
+  await chip(page).click();
+  await shot(page, 'video-2-picker');
+  await page.keyboard.press('Escape');
+  const ids = await listed(page);
+  expect(ids.length).toBeGreaterThanOrEqual(13);
+  for (const id of ids) {
+    await pick(page, id);
+    expect(await amount(page), id).toBe(apiRow(id).credits * await units(page));
+  }
+  await pick(page, 'veo-3.1-lite-kie');
+  expect(await amount(page)).not.toBe(before);
+  await shot(page, 'video-3-veo');
+  expect(sent(fixture)).toEqual([]);
+});
+
+test('Create a Video sends the model that was switched to', async ({ page }) => {
+  const fixture = await open(page, '/app/create?model=kling-2.6-pro-kie');
+  await pick(page, 'seedance-2.0-fast');
+  await page.locator('[data-assistant-target="create.prompt"]').fill('A harbour at dawn');
+  await create(page).click();
+  await expect.poll(() => sent(fixture).length).toBe(1);
+  expect(sent(fixture)[0].body).toMatchObject({ model_id: 'seedance-2.0-fast', max_charge_credits: apiRow('seedance-2.0-fast').credits });
+});
+
+test('Create an Image with a photo attached: every model can be picked, and one that takes no photo says so', async ({ page }) => {
+  const fixture = await open(page, '/app/create?preset=moody-filter');
+  const start = await chip(page).getAttribute('data-model-id');
+  await page.locator('[data-assistant-target="create.prompt"]').fill('A quiet street at dusk');
+  await attach(page);
+  await chip(page).click();
+  await shot(page, 'image-1-picker-with-photo');
+  await page.keyboard.press('Escape');
+  const ids = await listed(page);
+  expect(ids).toEqual(expect.arrayContaining(['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit', 'nano-banana-kie', 'seedream-4']));
+  for (const id of ids) {
+    await pick(page, id);
+    expect(await amount(page), id).toBe(apiRow(id).credits);
+    const takesPhoto = Boolean(apiRow(id).capabilities.media.image);
+    if (takesPhoto) await expect(page.getByTestId('create-files-left-out')).toBeEmpty(); else await expect(page.getByTestId('create-files-left-out')).not.toBeEmpty();
+    if (takesPhoto) await expect(create(page)).toBeEnabled(); else await expect(create(page)).toBeDisabled();
+  }
+  await pick(page, 'nano-banana-kie');
+  await expect(page.getByTestId('create-files-left-out')).toContainText('Nano Banana');
+  await shot(page, 'image-2-no-photo-model');
+  const other = start === 'nano-banana-pro-edit' ? 'nano-banana-pro-edit-grsai' : 'nano-banana-pro-edit';
+  await pick(page, other);
+  await shot(page, 'image-3-photo-model');
+  await create(page).click();
+  await expect.poll(() => sent(fixture).length).toBe(1);
+  expect(sent(fixture)[0].body.references).toHaveLength(1);
+  expect(sent(fixture)[0].body.max_charge_credits).toBe(apiRow(other).credits);
+});

@@ -33,7 +33,7 @@ import { filterByTier } from '../../_lib/modelTiers';
 import { audioDurationConfig, audioDurationIsInvalid, settingsInputs, voiceIsMissing } from '../../_lib/generationSettings';
 import { sourceDurationLimit } from '../../_lib/modelPricing';
 import { outputDurationLabel } from '../../_lib/chatMedia';
-import { sourceList, generationSourceState, generationSlotKind } from '../../../../lib/generationSourceSlots.mjs';
+import { sourceList, generationSourceState, generationSlotKind, hasGenerationSource } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
 import { useSourceFit } from '../../_lib/useSourceFit';
@@ -208,19 +208,22 @@ export function useCreateState() {
   const hasJobs = jobs.length > 0;
   const catalogStatus = catalogLoading ? 'loading' : catalogLive ? 'live' : 'unavailable';
   const activeTemplate = templateSelectionMatches(presetParam, templateData, modelId) ? templateData : null;
-  // A linked template stays on the model whose reference was reviewed. Switching
-  // providers is a fresh custom run because a successful result can still miss the preview.
+  // On any other model the prompt and settings stay, and the run is sent without the template.
   const keptTemplate = !activeTemplate && presetParam && templateData?.id === presetParam ? templateData : null;
   const keptTemplateModel = keptTemplate ? models.find((m) => m.id === templateModelId(keptTemplate)) : null;
   const prompt = promptText(typed, model, receiptLayout && !presetParam && swapId === null && !oddlingTransfer ? t : null); // a sample until then, on picture and clip models only (see promptBox)
   const linkedTemplate = activeTemplate || keptTemplate;
   const linkedTemplateModel = linkedTemplate ? models.find((item) => item.id === templateModelId(linkedTemplate)) : null;
-  const modelSwapIssue = (candidate) => templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });
+  // Notes beside a model, never a lock: what it would not take from this form. The attached files are named first.
+  const modelSwapIssue = (candidate) => {
+    const unused = swapId ? 0 : leftOutFiles(candidate.media, fitSources(candidate.media, sources)).length;
+    return unused ? { code: 'files', count: unused, name: candidate.name }
+      : templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });
+  };
   const modelSwapIssueText = (issue) => issue?.code === 'prompt-too-long'
     ? promptOverText(t, locale, issue.count, issue.max)
-    : issue?.code === 'audio-purpose'
-      ? t('app.create.templateAudioModelSwitch')
-      : issue?.code === 'template-model' ? t('app.create.templateModelSwitch') : '';
+    : issue?.code === 'files' ? t(issue.count === 1 ? 'app.create.attach.cantUseFile' : 'app.create.attach.cantUseFiles', { current: issue.name })
+      : issue?.code === 'audio-purpose' ? t('app.create.templateAudioModelSwitch') : '';
   // An exact template prompt that points at a source video or audio we cannot supply cannot reproduce its preview (templateSourceBlock).
   const sourceTemplateId = (activeTemplate || keptTemplate)?.id;
   const sourceContract = useMemo(() => swapId ? null : templateContract(activeTemplate || keptTemplate), [swapId, activeTemplate, keptTemplate]);
@@ -233,10 +236,10 @@ export function useCreateState() {
   const swapPromptKept = !swapId && swapTemplatePromptKept(activeTemplate || keptTemplate, prompt);
   const templateBlocked = imagePhotoUnavailable || photosUnavailable || sourceReferenceBlocked || swapPromptKept || (!swapId && promptNeedsVideo);
   const sourceBlocked = !!activeTemplate && templateSourceUnsupported(activeTemplate) && prompt === activeTemplate.prompt;
-  // The picked model stays listed even when the tier filter would hide it.
-  const goalModels = modelsForGoal(models, goal);
+  // The picked model and a linked template's own model stay listed even when the goal or tier filter would hide them.
+  const goalModels = modelsForGoal(models, goal, { withPhoto: ['image', 'endImage'].some(slot => sourceList(sources[slot]).some(hasGenerationSource)) });
   const listed = filterByTier(goalModels, tier);
-  const visibleModels = model && !listed.some(item => item.id === model.id) ? [model, ...listed] : listed;
+  const visibleModels = [...new Set([model, linkedTemplateModel])].filter(item => item && !listed.some(row => row.id === item.id)).concat(listed);
   // Lengths the gateway will actually sell for this model, from the catalog.
   // Rendering anything else offers a price the server then refuses.
   const durations = (model && model.durations && model.durations.length ? model.durations : [5]).map((s) => `${s}s`);

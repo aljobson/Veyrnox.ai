@@ -56,11 +56,11 @@ export function CreateModelList({
             </div>
             <div  className="scroll-mt-24">
               {linkedTemplate && (
-                <p id="create-template-model-lock" data-testid="create-template-model-lock" role="note" className="mb-3 rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-xs font-medium leading-5 text-vx-fg-muted">
+                <p id="create-template-model-note" data-testid="create-template-model-note" role="note" className="mb-3 rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-xs font-medium leading-5 text-vx-fg-muted">
                   {t('app.create.templateModelSwitch')}
                 </p>
               )}
-              <div role="group" aria-label={t("pricing.col.model")} aria-describedby={linkedTemplate ? 'create-template-model-lock' : undefined} className="flex flex-col gap-2">
+              <div role="group" aria-label={t("pricing.col.model")} aria-describedby={linkedTemplate ? 'create-template-model-note' : undefined} className="flex flex-col gap-2">
                 {pickerModels.map((m) => {
                   const issue = modelSwapIssue(m);
                   const reason = issue ? modelSwapIssueText(issue) : '';
@@ -70,10 +70,9 @@ export function CreateModelList({
                     data-model-kind={m.kind}
                     data-requires-image={m.media?.image?.required ? 'true' : undefined}
                     onClick={() => chooseModel(m.id)}
-                    disabled={Boolean(issue)}
                     aria-describedby={reasonId}
                     aria-pressed={modelId === m.id}
-                    className={`vx-press flex min-h-12 w-full items-center justify-between rounded-lg px-3 py-2.5 border disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`vx-press flex min-h-12 w-full items-center justify-between rounded-lg px-3 py-2.5 border ${
                       modelId === m.id
                         ? 'border-vx-accent bg-vx-panel'
                         : 'border-transparent hover:bg-vx-fg/[0.04]'

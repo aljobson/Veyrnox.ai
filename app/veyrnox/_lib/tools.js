@@ -74,6 +74,8 @@ export const DEFAULT_CREATE_EXCLUDED_IDS = new Set([
   ...TOOL_TASKS.flatMap((task) => task.ids),
   'kling-avatar-v2', 'latentsync',
 ]);
+// The photo models that follow a prompt. Create lists them too while a photo is attached.
+export const PHOTO_EDIT_IDS = new Set(TOOL_TASKS.find((task) => task.key === 'edit').ids);
 const OTHER = { key: 'other', label: 'More tools', blurb: 'Other models that start from your own file.' };
 
 const SLOT_LABEL = { image: 'an image', video: 'a video', audio: 'audio' };
