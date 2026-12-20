@@ -8,6 +8,7 @@ import * as templateRules from '../../../../../../app/veyrnox/_lib/music/video/t
 import * as promptRulesModule from '../../../../../../app/veyrnox/_lib/music/video/promptRules.mjs';
 import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/model.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
+import type { CatalogModel } from '../../media';
 import { noteLibraryChanged } from '../../libraryChanges';
 
 export interface SavedPress { readonly quoteId: string; readonly expires: string | null; readonly key: string; readonly at: number; readonly state: string }
@@ -58,12 +59,64 @@ const board = boardRules as unknown as {
     textProblem(value: unknown, max: number): 'blank' | 'long' | 'characters' | null;
     validMusicVideoMode(value: unknown): MusicVideoMode;
     buildProductionLook(input: { mode: MusicVideoMode; style?: string; character?: string; singer?: Singer | null }): string;
-    buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode; templateId?: string | null }): string[];
+    buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode; templateId?: string | null; shotSeconds?: number }): string[];
+    lyricLines(lyrics: string | null): string[];
+    pickLines(lines: readonly string[], part: { startMs: number; lengthSeconds: number; durationMs: number }, shots: number): (string | null)[];
+    shotCount(seconds: number, shotSeconds?: number): number;
     songSinger(about: { style?: unknown; instrumental?: unknown } | null | undefined): Singer | null;
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
 };
-export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, songSinger, refitStoryboard, partBounds } = board;
+export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, songSinger, refitStoryboard, partBounds } = board;
+
+const BOARD_SUPPORTS_SHOT_SECONDS = board.shotCount(15, 5) === 3;
+const FRAME_ORDER: Readonly<Record<number, string>> = Object.freeze({ 5: '12354', 6: '125364' });
+const OWN_FRAMES = 4;
+const DEFAULT_FRAME_KEYS = Object.freeze([
+    'app.music.video.frame.1',
+    'app.music.video.frame.2',
+    'app.music.video.frame.3',
+    'app.music.video.frame.4',
+    'app.music.video.frame.5',
+    'app.music.video.frame.6',
+]);
+const SCENE_KEYS = Object.freeze([
+    'app.music.video.frame.scene.1',
+    'app.music.video.frame.scene.2',
+    'app.music.video.frame.scene.3',
+    'app.music.video.frame.scene.4',
+    'app.music.video.frame.scene.5',
+    'app.music.video.frame.scene.6',
+]);
+const performsShot = (mode: MusicVideoMode, index: number) => mode === 'sing' || (mode === 'sing-story' && index % 2 === 0);
+
+export function shotCount(seconds: number, shotSeconds?: number): number {
+    const length = typeof shotSeconds === 'number' && shotSeconds > 0 ? shotSeconds : MUSIC_VIDEO_MODEL.shotSeconds;
+    return BOARD_SUPPORTS_SHOT_SECONDS ? board.shotCount(seconds, length) : Math.ceil(seconds / length);
+}
+
+export function buildStoryboard(
+    t: Translate,
+    input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode; templateId?: string | null; shotSeconds?: number },
+): string[] {
+    const length = typeof input.shotSeconds === 'number' && input.shotSeconds > 0 ? input.shotSeconds : MUSIC_VIDEO_MODEL.shotSeconds;
+    if (BOARD_SUPPORTS_SHOT_SECONDS || length === MUSIC_VIDEO_MODEL.shotSeconds) {
+        return board.buildStoryboard(t, { ...input, shotSeconds: length });
+    }
+    const shots = shotCount(input.part.lengthSeconds, length);
+    const kind = validMusicVideoMode(input.mode ?? 'story');
+    const hasTemplate = Boolean(templateById(input.templateId ?? null));
+    return board.pickLines(board.lyricLines(input.lyrics), input.part, shots).map((line, i) => {
+        const n = Number(FRAME_ORDER[shots]?.[i] ?? i + 1);
+        const frameKey = !hasTemplate || n > OWN_FRAMES
+            ? (DEFAULT_FRAME_KEYS[n - 1] ?? DEFAULT_FRAME_KEYS[0])
+            : `app.music.video.template.${input.templateId}.frame.${n}`;
+        const text = t(frameKey);
+        if (performsShot(kind, i)) return `${text} ${line ? t('app.music.video.frame.sing', { line }) : t('app.music.video.frame.singOpen')}`;
+        const sceneKey = SCENE_KEYS[n - 1] ?? SCENE_KEYS[0];
+        return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(sceneKey)}`;
+    });
+}
 
 // Prompt, character and request rules (MUSIC-VIDEO-FORM-01): the same module the website uses.
 export const { limitText, composeShot, composeShots, overflowingShots, styleKey, styleDirection, afterStyleChoice, afterTemplateChoice, migrateLegacyForm, hasVisual, videoRequest } = promptRulesModule as unknown as {
@@ -79,12 +132,81 @@ export const { limitText, composeShot, composeShots, overflowingShots, styleKey,
     hasVisual(form: Record<string, unknown>): boolean;
     videoRequest(input: Record<string, unknown>): Record<string, unknown>;
 };
-export const { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } = modelRules as unknown as {
-    MUSIC_VIDEO_MODEL: { readonly id: string; readonly name: string; readonly endpoint: string; readonly shotSeconds: number; readonly shotResolution: string };
+export interface MusicVideoModelOption {
+    readonly id: string;
+    readonly name: string;
+    readonly endpoint: string;
+    readonly shotSeconds: number;
+    readonly shotResolution: string;
+    readonly promptMax: number;
+    readonly aspects: readonly ('9:16' | '16:9')[];
+    readonly offered: boolean;
+}
+
+const rawModelRules = modelRules as unknown as {
+    MUSIC_VIDEO_MODEL: { readonly id: string; readonly name: string; readonly endpoint: string; readonly shotSeconds: number; readonly shotResolution: string; readonly promptMax?: number; readonly aspects?: readonly ('9:16' | '16:9')[]; readonly offered?: boolean };
+    MUSIC_VIDEO_MODELS?: readonly MusicVideoModelOption[];
+    musicVideoModel?: (id: unknown) => MusicVideoModelOption | null;
+    chosenModelId?: (id: unknown) => string | null;
+    modelForShape?: (id: unknown, aspect: '9:16' | '16:9') => MusicVideoModelOption;
     MUSIC_VIDEO_RESOLUTIONS: readonly ('720p' | '1080p')[];
     DEFAULT_RESOLUTION: '720p';
     validResolution(value: unknown): '720p' | '1080p';
 };
+
+export const { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } = rawModelRules;
+
+// Off-by-default switch matching the web runtime key `musicVideoModels` (ADR-0381 amendment).
+// Must stay off until the production music_video_prices / dispatch migration is applied.
+export const MUSIC_VIDEO_MODELS_FLAG = 'musicVideoModels' as const;
+export function musicVideoModelsEnabled(flagValue: string | undefined = process.env.EXPO_PUBLIC_MUSIC_VIDEO_MODELS): boolean {
+    return flagValue === 'true';
+}
+
+const BOTH_SHAPES: readonly ('9:16' | '16:9')[] = Object.freeze(['9:16', '16:9']);
+// Matches app/veyrnox/_lib/music/video/model.mjs (feat/music-video-shot-lengths, #3331) until #3331 lands on main,
+// and delegates automatically to modelRules.MUSIC_VIDEO_MODELS once merged.
+const FALLBACK_MODELS: readonly MusicVideoModelOption[] = Object.freeze([
+    Object.freeze({ ...MUSIC_VIDEO_MODEL, promptMax: MUSIC_VIDEO_MODEL.promptMax ?? 3500, aspects: MUSIC_VIDEO_MODEL.aspects ?? BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'veo-3.1-fast-kie', name: 'Veo 3.1 Fast', endpoint: 'crun:google/veo3-1-fast-t2v', shotSeconds: 8, shotResolution: '720p', promptMax: 3500, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', endpoint: 'crun:kling/v2-6', shotSeconds: 5, shotResolution: '1080p', promptMax: 2500, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', endpoint: 'crun:bytedance/seedance2-0-fast-t2v', shotSeconds: 5, shotResolution: '720p', promptMax: 30000, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'magi-2', name: 'MAGI-2', endpoint: 'crun:sandai/magi-2-t2v', shotSeconds: 5, shotResolution: '1080p', promptMax: 15000, aspects: BOTH_SHAPES, offered: true }),
+]);
+
+export const MUSIC_VIDEO_MODELS: readonly MusicVideoModelOption[] = rawModelRules.MUSIC_VIDEO_MODELS ?? FALLBACK_MODELS;
+
+export function musicVideoModel(id: unknown): MusicVideoModelOption | null {
+    if (rawModelRules.musicVideoModel) return rawModelRules.musicVideoModel(id);
+    return typeof id === 'string' ? MUSIC_VIDEO_MODELS.find(model => model.id === id) ?? null : null;
+}
+
+/** Only a listed non-default model is kept and sent; null means the default (Veo 3.1 Lite). */
+export function chosenModelId(id: unknown): string | null {
+    if (rawModelRules.chosenModelId) return rawModelRules.chosenModelId(id);
+    const found = musicVideoModel(id);
+    return found && found.id !== MUSIC_VIDEO_MODEL.id ? found.id : null;
+}
+
+/** The model a form is made with: the chosen one when it is offered and makes this shape, otherwise the default. */
+export function modelForShape(id: unknown, aspect: '9:16' | '16:9'): MusicVideoModelOption {
+    if (rawModelRules.modelForShape) return rawModelRules.modelForShape(id, aspect);
+    const model = musicVideoModel(id);
+    return model?.aspects.includes(aspect) ? model : MUSIC_VIDEO_MODELS[0];
+}
+
+/** Live catalog price per shot when available; null when absent (prices never hardcoded on the client). */
+export function musicVideoModelCredits(model: MusicVideoModelOption, catalog: readonly CatalogModel[]): number | null {
+    const found = catalog.find(item => !item.gated && item.id === model.id);
+    return found && Number.isSafeInteger(found.credits) && found.credits > 0 ? found.credits : null;
+}
+
+/** Wraps shared videoRequest, adding `model` only when a non-default model is chosen. */
+export function videoRequestWithModel(input: Record<string, unknown>, modelId: string | null = null): Record<string, unknown> {
+    const base = videoRequest(input);
+    const chosen = chosenModelId(modelId);
+    return chosen ? { ...base, model: chosen } : base;
+}
 
 const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;
