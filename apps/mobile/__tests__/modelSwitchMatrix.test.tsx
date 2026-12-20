@@ -8,7 +8,6 @@ import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { modelChoices } from '../src/lib/createOptions';
 import { plural, t } from '../src/lib/i18n';
 import { estimateCredits, fetchCatalog, type CatalogModel } from '../src/lib/media';
-import { allMusicVideoModels, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, videoRequestWithModel } from '../src/lib/music/video/shared';
 import { slotsFor } from '../src/lib/sources';
 
 jest.setTimeout(25000);
@@ -197,42 +196,6 @@ describe('Create a Video full model-switch matrix (including Kling)', () => {
             expect(payload.model_id ?? payload.modelId).toBe(m.id);
             await act(async () => root.unmount());
             root = createRoot();
-        }
-    });
-});
-
-describe('AI Music Video model-switch parity', () => {
-    test('picker is enabled by default, lists all video models with fastest first, switches from Kling, and sends selected model', () => {
-        expect(musicVideoModelsEnabled(undefined)).toBe(true);
-        const list = allMusicVideoModels(FULL_CATALOG);
-        expect(list[0].id).toBe('veo-3.1-fast-kie');
-        expect(list.some(m => m.id === 'veo-3.1-lite-kie')).toBe(true);
-        expect(list.some(m => m.id === 'kling-2.6-pro-kie')).toBe(true);
-        expect(list.some(m => m.id === 'hailuo-02-kie')).toBe(true);
-        expect(list.some(m => m.id === 'wan-2.5-kie')).toBe(true);
-        expect(list.some(m => m.id === 'seedance-2.0-fast')).toBe(true);
-        expect(list.some(m => m.id === 'magi-2')).toBe(true);
-
-        const kling = modelForShape('kling-2.6-pro-kie', '9:16', FULL_CATALOG);
-        expect(kling.id).toBe('kling-2.6-pro-kie');
-        expect(musicVideoModelCredits(kling, FULL_CATALOG)).toBe(83);
-
-        for (const target of list) {
-            const shape = target.aspects[0] ?? '9:16';
-            const switched = modelForShape(target.id, shape, FULL_CATALOG);
-            expect(switched.id).toBe(target.id);
-            const price = musicVideoModelCredits(switched, FULL_CATALOG);
-            expect(price).toBe(FULL_CATALOG.find(c => c.id === target.id)?.credits);
-            const req = videoRequestWithModel(
-                { versionId: '00000000-0000-4000-8000-000000000001', part: { startMs: 0, lengthSeconds: 15, aspect: shape, resolution: '720p' }, mvMode: 'story', singer: null, style: 'Cinematic', character: '', prompt: 'Neon rain', shots: ['Shot 1', 'Shot 2'] },
-                target.id,
-                FULL_CATALOG,
-            );
-            if (target.id === 'veo-3.1-lite-kie') {
-                expect(req.model).toBeUndefined();
-            } else {
-                expect(req.model).toBe(target.id);
-            }
         }
     });
 });

@@ -105,15 +105,15 @@ afterEach(async () => {
 });
 
 describe('AI Music Video model choice (musicVideoModels)', () => {
-    test('flag is on by default and model registry puts Fast first with live catalog pricing', () => {
+    test('flag is off by default and model registry exposes Lite and Fast with live catalog pricing', () => {
         expect(MUSIC_VIDEO_MODELS_FLAG).toBe('musicVideoModels');
-        expect(musicVideoModelsEnabled(undefined)).toBe(true);
+        expect(musicVideoModelsEnabled(undefined)).toBe(false);
         expect(musicVideoModelsEnabled('false')).toBe(false);
         expect(musicVideoModelsEnabled('true')).toBe(true);
 
         expect(MUSIC_VIDEO_MODELS.map(m => [m.id, m.name])).toEqual([
-            ['veo-3.1-fast-kie', 'Veo 3.1 Fast'],
             ['veo-3.1-lite-kie', 'Veo 3.1 Lite'],
+            ['veo-3.1-fast-kie', 'Veo 3.1 Fast'],
             ['kling-2.6-pro-kie', 'Kling 2.6 Pro'],
             ['seedance-2.0-fast', 'Seedance 2.0 Fast'],
             ['magi-2', 'MAGI-2'],
@@ -127,8 +127,8 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         // Reads prices strictly from the live catalog (never hardcoded in source).
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[0], [])).toBeNull();
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[1], [])).toBeNull();
-        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[0], mockCatalog as any)).toBe(45);
-        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[1], mockCatalog as any)).toBe(23);
+        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[0], mockCatalog as any)).toBe(23);
+        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[1], mockCatalog as any)).toBe(45);
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[2], mockCatalog as any)).toBe(83);
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[4], mockCatalog as any)).toBe(128);
 
@@ -145,10 +145,10 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(videoRequestWithModel(baseInput, 'veo-3.1-fast-kie')).toHaveProperty('model', 'veo-3.1-fast-kie');
     });
 
-    test('with musicVideoModels explicitly off, only Veo 3.1 Lite (23 credits) is shown and requests omit model', async () => {
+    test('with musicVideoModels off (default), only Veo 3.1 Lite (23 credits) is shown and requests omit model', async () => {
         const account = `mv-model-${n}`;
         const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
-        await render(<VideoForm who={who} initialSong={null} modelsEnabled={false} />);
+        await render(<VideoForm who={who} initialSong={null} />);
 
         // Type a prompt so auto-quote runs.
         const promptInput = nodes(p => typeof p.onChangeText === 'function')[0];
@@ -177,7 +177,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         const promptInput = nodes(p => typeof p.onChangeText === 'function')[0];
         await act(async () => { promptInput.props.onChangeText('Neon skyline'); });
         await waitForQuote();
-        expect(quoteBodies().at(-1)).toHaveProperty('model', 'veo-3.1-fast-kie');
+        expect(quoteBodies().at(-1)).not.toHaveProperty('model');
 
         // Open the Model sheet.
         const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
@@ -187,38 +187,38 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         const liteOption = byTestId('video-model-veo-3.1-lite-kie')[0];
         const fastOption = byTestId('video-model-veo-3.1-fast-kie')[0];
         expect(liteOption.props.accessibilityRole).toBe('radio');
-        expect(liteOption.props.accessibilityState).toEqual({ checked: false });
+        expect(liteOption.props.accessibilityState).toEqual({ checked: true });
         expect(textOf(liteOption)).toContain('Veo 3.1 Lite');
         expect(textOf(liteOption)).toContain('23');
 
         expect(fastOption.props.accessibilityRole).toBe('radio');
-        expect(fastOption.props.accessibilityState).toEqual({ checked: true });
+        expect(fastOption.props.accessibilityState).toEqual({ checked: false });
         expect(textOf(fastOption)).toContain('Veo 3.1 Fast');
         expect(textOf(fastOption)).toContain('45');
 
-        // Switch to Veo 3.1 Lite (the server default).
-        await act(async () => { liteOption.props.onClick({ nativeEvent: {} }); });
-        await waitForQuote();
-
-        expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: true });
-        expect(byTestId('video-model-veo-3.1-fast-kie')[0].props.accessibilityState).toEqual({ checked: false });
-        expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Lite');
-        expect(quoteBodies().at(-1)).not.toHaveProperty('model');
-
-        // Switch back to the fastest default.
-        await act(async () => { byTestId('video-model-veo-3.1-fast-kie')[0].props.onClick({ nativeEvent: {} }); });
+        // Switch to Veo 3.1 Fast.
+        await act(async () => { fastOption.props.onClick({ nativeEvent: {} }); });
         await waitForQuote();
 
         expect(byTestId('video-model-veo-3.1-fast-kie')[0].props.accessibilityState).toEqual({ checked: true });
+        expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: false });
         expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Fast');
         expect(quoteBodies().at(-1)).toHaveProperty('model', 'veo-3.1-fast-kie');
+
+        // Switch back to Veo 3.1 Lite (default).
+        await act(async () => { byTestId('video-model-veo-3.1-lite-kie')[0].props.onClick({ nativeEvent: {} }); });
+        await waitForQuote();
+
+        expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: true });
+        expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Lite');
+        expect(quoteBodies().at(-1)).not.toHaveProperty('model');
     });
 
     test('switching from an 8s model (Veo 3.1 Lite) to a 5s model (Kling 2.6 Pro) refits shot count and storyboard', async () => {
         // Pure shot-length contract: 30s -> 4 shots at 8s, 6 shots at 5s.
         expect(MUSIC_VIDEO_MODELS.map(m => [m.id, m.shotSeconds])).toEqual([
-            ['veo-3.1-fast-kie', 8],
             ['veo-3.1-lite-kie', 8],
+            ['veo-3.1-fast-kie', 8],
             ['kling-2.6-pro-kie', 5],
             ['seedance-2.0-fast', 5],
             ['magi-2', 5],
@@ -228,7 +228,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(shotCount(30, 8)).toBe(4);
         expect(shotCount(30, 5)).toBe(6);
         expect(modelForShape('kling-2.6-pro-kie', '9:16').shotSeconds).toBe(5);
-        expect(modelForShape('unknown-model', '9:16').id).toBe(MUSIC_VIDEO_MODELS[0].id);
+        expect(modelForShape('unknown-model', '9:16').id).toBe(MUSIC_VIDEO_MODEL.id);
 
         const part30 = { startMs: 0, lengthSeconds: 30, aspect: '9:16' as const, resolution: '720p' as const, durationMs: 45000 };
         const shots8s = buildStoryboard((key, vars) => t(key as any, vars as any), { lyrics: null, part: part30, mode: 'story', shotSeconds: 8 });
@@ -247,7 +247,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         await act(async () => { promptInput.props.onChangeText('Neon skyline'); });
         await waitForQuote();
         expect(quoteBodies().at(-1).shots).toHaveLength(2);
-        expect(quoteBodies().at(-1)).toHaveProperty('model', 'veo-3.1-fast-kie');
+        expect(quoteBodies().at(-1)).not.toHaveProperty('model');
 
         const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
         await act(async () => { modelChip.props.onClick({ nativeEvent: {} }); });

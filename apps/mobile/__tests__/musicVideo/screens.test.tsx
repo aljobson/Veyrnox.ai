@@ -133,7 +133,7 @@ const chooseSong = async () => {
     expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
 };
 // resolution is sent from S5 on: the quote is for the 720p or 1080p the person chose (never a price).
-const QUOTE_KEYS = ['aspect', 'length_seconds', 'look', 'model', 'resolution', 'shots', 'start_ms', 'version_id'];
+const QUOTE_KEYS = ['aspect', 'length_seconds', 'look', 'resolution', 'shots', 'start_ms', 'version_id'];
 const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
 describe('making one', () => {
     test('A1: a style, a template or a mode never clears the typed prompt, the character or an edited shot', async () => {

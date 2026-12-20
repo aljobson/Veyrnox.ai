@@ -8,8 +8,7 @@ import * as templateRules from '../../../../../../app/veyrnox/_lib/music/video/t
 import * as promptRulesModule from '../../../../../../app/veyrnox/_lib/music/video/promptRules.mjs';
 import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/model.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
-import { kindOf, textInput, type CatalogModel } from '../../media';
-import { DEFAULT_CREATE_EXCLUDED_IDS } from '../../toolDirectory';
+import type { CatalogModel } from '../../media';
 import { noteLibraryChanged } from '../../libraryChanges';
 
 export interface SavedPress { readonly quoteId: string; readonly expires: string | null; readonly key: string; readonly at: number; readonly state: string }
@@ -157,67 +156,43 @@ const rawModelRules = modelRules as unknown as {
 
 export const { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, validResolution } = rawModelRules;
 
-// On by default so AI Music Video offers every Create a Video model (can still be explicitly disabled with 'false').
+// Off-by-default switch matching the web runtime key `musicVideoModels` (ADR-0381 amendment).
+// Must stay off until the production music_video_prices / dispatch migration is applied.
 export const MUSIC_VIDEO_MODELS_FLAG = 'musicVideoModels' as const;
 export function musicVideoModelsEnabled(flagValue: string | undefined = process.env.EXPO_PUBLIC_MUSIC_VIDEO_MODELS): boolean {
-    return flagValue !== 'false';
+    return flagValue === 'true';
 }
 
 const BOTH_SHAPES: readonly ('9:16' | '16:9')[] = Object.freeze(['9:16', '16:9']);
-// Fastest model first as default (with visible price and cheaper option shown).
+// Matches app/veyrnox/_lib/music/video/model.mjs (feat/music-video-shot-lengths, #3331) until #3331 lands on main,
+// and delegates automatically to modelRules.MUSIC_VIDEO_MODELS once merged.
 const FALLBACK_MODELS: readonly MusicVideoModelOption[] = Object.freeze([
-    Object.freeze({ id: 'veo-3.1-fast-kie', name: 'Veo 3.1 Fast', endpoint: 'crun:google/veo3-1-fast-t2v', shotSeconds: 8, shotResolution: '720p', promptMax: 20000, aspects: BOTH_SHAPES, offered: true }),
-    Object.freeze({ ...MUSIC_VIDEO_MODEL, promptMax: 20000, aspects: MUSIC_VIDEO_MODEL.aspects ?? BOTH_SHAPES, offered: true }),
-    Object.freeze({ id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', endpoint: 'crun:kling/v2-6', shotSeconds: 5, shotResolution: '1080p', promptMax: 20000, aspects: BOTH_SHAPES, offered: true }),
-    Object.freeze({ id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', endpoint: 'crun:bytedance/seedance2-0-fast-t2v', shotSeconds: 5, shotResolution: '720p', promptMax: 20000, aspects: BOTH_SHAPES, offered: true }),
-    Object.freeze({ id: 'magi-2', name: 'MAGI-2', endpoint: 'crun:sandai/magi-2-t2v', shotSeconds: 5, shotResolution: '1080p', promptMax: 20000, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ ...MUSIC_VIDEO_MODEL, promptMax: MUSIC_VIDEO_MODEL.promptMax ?? 3500, aspects: MUSIC_VIDEO_MODEL.aspects ?? BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'veo-3.1-fast-kie', name: 'Veo 3.1 Fast', endpoint: 'crun:google/veo3-1-fast-t2v', shotSeconds: 8, shotResolution: '720p', promptMax: 3500, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', endpoint: 'crun:kling/v2-6', shotSeconds: 5, shotResolution: '1080p', promptMax: 2500, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', endpoint: 'crun:bytedance/seedance2-0-fast-t2v', shotSeconds: 5, shotResolution: '720p', promptMax: 30000, aspects: BOTH_SHAPES, offered: true }),
+    Object.freeze({ id: 'magi-2', name: 'MAGI-2', endpoint: 'crun:sandai/magi-2-t2v', shotSeconds: 5, shotResolution: '1080p', promptMax: 15000, aspects: BOTH_SHAPES, offered: true }),
 ]);
 
-export const MUSIC_VIDEO_MODELS: readonly MusicVideoModelOption[] = (() => {
-    const base = rawModelRules.MUSIC_VIDEO_MODELS ?? FALLBACK_MODELS;
-    const fast = base.find(m => m.id === 'veo-3.1-fast-kie') ?? FALLBACK_MODELS[0];
-    const rest = base.filter(m => m.id !== fast.id);
-    return Object.freeze([fast, ...rest]);
-})();
+export const MUSIC_VIDEO_MODELS: readonly MusicVideoModelOption[] = rawModelRules.MUSIC_VIDEO_MODELS ?? FALLBACK_MODELS;
 
-/** Merges built-in AI Music Video models with all open Create a Video models from the live catalog. */
-export function allMusicVideoModels(catalog: readonly CatalogModel[] = []): readonly MusicVideoModelOption[] {
-    const byId = new Map<string, MusicVideoModelOption>();
-    for (const m of MUSIC_VIDEO_MODELS) byId.set(m.id, m);
-    for (const c of catalog) {
-        if (c.gated || kindOf(c.modality) !== 'video' || DEFAULT_CREATE_EXCLUDED_IDS.has(c.id)) continue;
-        if (textInput(c)?.key === 'topic') continue;
-        if (byId.has(c.id)) continue;
-        byId.set(c.id, Object.freeze({
-            id: c.id,
-            name: c.name,
-            endpoint: c.id,
-            shotSeconds: c.durations[0] ?? 5,
-            shotResolution: c.capabilities?.presentation?.resolutionLabel ?? '720p',
-            promptMax: 20000,
-            aspects: BOTH_SHAPES,
-            offered: true,
-        }));
-    }
-    return [...byId.values()];
+export function musicVideoModel(id: unknown): MusicVideoModelOption | null {
+    if (rawModelRules.musicVideoModel) return rawModelRules.musicVideoModel(id);
+    return typeof id === 'string' ? MUSIC_VIDEO_MODELS.find(model => model.id === id) ?? null : null;
 }
 
-export function musicVideoModel(id: unknown, catalog: readonly CatalogModel[] = []): MusicVideoModelOption | null {
-    if (typeof id !== 'string') return null;
-    return allMusicVideoModels(catalog).find(model => model.id === id) ?? null;
-}
-
-/** Any listed non-default model is kept and sent; null means the default model. */
-export function chosenModelId(id: unknown, catalog: readonly CatalogModel[] = []): string | null {
-    const found = musicVideoModel(id, catalog);
+/** Only a listed non-default model is kept and sent; null means the default (Veo 3.1 Lite). */
+export function chosenModelId(id: unknown): string | null {
+    if (rawModelRules.chosenModelId) return rawModelRules.chosenModelId(id);
+    const found = musicVideoModel(id);
     return found && found.id !== MUSIC_VIDEO_MODEL.id ? found.id : null;
 }
 
-/** The model a form is made with: the chosen one when it is offered and makes this shape, otherwise the default (fastest). */
-export function modelForShape(id: unknown, aspect: '9:16' | '16:9', catalog: readonly CatalogModel[] = []): MusicVideoModelOption {
-    const list = allMusicVideoModels(catalog);
-    const model = typeof id === 'string' ? list.find(item => item.id === id) ?? null : null;
-    return model?.aspects.includes(aspect) ? model : list[0];
+/** The model a form is made with: the chosen one when it is offered and makes this shape, otherwise the default. */
+export function modelForShape(id: unknown, aspect: '9:16' | '16:9'): MusicVideoModelOption {
+    if (rawModelRules.modelForShape) return rawModelRules.modelForShape(id, aspect);
+    const model = musicVideoModel(id);
+    return model?.aspects.includes(aspect) ? model : MUSIC_VIDEO_MODELS[0];
 }
 
 /** Live catalog price per shot when available; null when absent (prices never hardcoded on the client). */
@@ -226,10 +201,10 @@ export function musicVideoModelCredits(model: MusicVideoModelOption, catalog: re
     return found && Number.isSafeInteger(found.credits) && found.credits > 0 ? found.credits : null;
 }
 
-/** Wraps shared videoRequest, adding `model` when a non-default model is chosen. */
-export function videoRequestWithModel(input: Record<string, unknown>, modelId: string | null = null, catalog: readonly CatalogModel[] = []): Record<string, unknown> {
+/** Wraps shared videoRequest, adding `model` only when a non-default model is chosen. */
+export function videoRequestWithModel(input: Record<string, unknown>, modelId: string | null = null): Record<string, unknown> {
     const base = videoRequest(input);
-    const chosen = chosenModelId(modelId, catalog);
+    const chosen = chosenModelId(modelId);
     return chosen ? { ...base, model: chosen } : base;
 }
 
