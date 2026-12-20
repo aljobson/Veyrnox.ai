@@ -2,6 +2,8 @@
 
 A credit-metered AI generation platform: users spend credits to generate images, video, and voice.
 
+To find what a part of the code is and what moves when it changes, start at [docs/map/AGENTS.md](docs/map/AGENTS.md).
+
 ## Language
 
 ### Credits and buying
