@@ -6205,6 +6205,8 @@ export default {
   "brand.asset.field.url": "素材 {number} 许可链接（https）",
   "brand.asset.removeLabel": "从套件中移除{name}",
   "brand.asset.remove": "移除",
+  "brand.project.removeTitle": "从品牌套件中移除？",
+  "brand.project.removeHelp": "这只会从品牌套件列表中移除该项目。你的媒体库或编辑内容不会被删除。",
   "brand.asset.add": "从此工作区添加",
   "brand.asset.addLabel": "将{name}添加到套件",
   "brand.asset.full": "套件最多容纳 24 个素材。请先移除一个。",

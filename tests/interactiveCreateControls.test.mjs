@@ -28,11 +28,11 @@ function modelList(over) {
   }));
 }
 
-test('a model that cannot be used says why beside it, and the button points to that reason', () => {
+test('a model that cannot use part of the form says why beside it, the button points to that reason, and it can still be chosen', () => {
   const page = modelList();
-  const blocked = page.match(/<button[^>]*data-model-id="b"[^>]*>/)[0];
-  assert.match(blocked, /disabled=""/);
-  assert.match(blocked, /aria-describedby="create-model-reason-b"/);
+  const noted = page.match(/<button[^>]*data-model-id="b"[^>]*>/)[0];
+  assert.doesNotMatch(noted, /disabled/);
+  assert.match(noted, /aria-describedby="create-model-reason-b"/);
   assert.match(page, /<p id="create-model-reason-b"[^>]*>Too long for this model<\/p>/);
   assert.doesNotMatch(page.match(/<button[^>]*data-model-id="a"[^>]*>/)[0], /aria-describedby|disabled=""/);
 });

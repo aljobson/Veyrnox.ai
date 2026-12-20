@@ -63,6 +63,11 @@ export default function BrandKit() {
         } catch { /* Keep the last catalog on a transient refresh failure. */ }
     };
 
+    const handleProjectDeleted = (projectId: string) => {
+        setProjects(current => current ? current.filter(item => item.id !== projectId) : current);
+        void refreshCatalog();
+    };
+
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Stack.Screen options={{ title: t('brand.title') }} />
@@ -84,7 +89,7 @@ export default function BrandKit() {
             ) : !state && spaceId ? (
                 <ActivityIndicator color={colors.accent} accessibilityLabel={t('brand.loading')} />
             ) : null}
-            {state && spaceId ? <BrandKitEditor key={spaceId} workspaceId={spaceId} state={state} onSaved={setState} catalog={assets} projects={projects} onCatalogChanged={() => void refreshCatalog()} /> : null}
+            {state && spaceId ? <BrandKitEditor key={spaceId} workspaceId={spaceId} state={state} onSaved={setState} catalog={assets} projects={projects} onCatalogChanged={() => void refreshCatalog()} onProjectDeleted={handleProjectDeleted} /> : null}
         </ScrollView>
     );
 }

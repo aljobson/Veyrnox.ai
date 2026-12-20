@@ -6205,6 +6205,8 @@ export default {
   "brand.asset.field.url": "素材{number}のライセンスリンク（https）",
   "brand.asset.removeLabel": "キットから{name}を外す",
   "brand.asset.remove": "外す",
+  "brand.project.removeTitle": "ブランドキットから外しますか？",
+  "brand.project.removeHelp": "ブランドキットのリストからこのプロジェクトを外すだけです。ライブラリや編集内容は削除されません。",
   "brand.asset.add": "このワークスペースから追加",
   "brand.asset.addLabel": "キットに{name}を追加",
   "brand.asset.full": "キットに保存できる素材は最大24個です。先に1個外してください。",
