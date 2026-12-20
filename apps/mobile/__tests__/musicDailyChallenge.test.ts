@@ -68,7 +68,7 @@ test('Create gives a listed sample precedence and a late challenge cannot overwr
     const source = readFileSync(resolve(__dirname, '../src/app/(app)/music/create.tsx'), 'utf8');
     expect(source).toMatch(/resolveMusicCreateHandoff\(/);
     expect(source).toMatch(/touched: touched\.current === flow/);
-    const seedEffect = source.slice(source.indexOf('useEffect(() => {'), source.indexOf('const lock ='));
+    const seedEffect = source.slice(source.indexOf('useLayoutEffect(() => {'), source.indexOf('const lock ='));
     expect(seedEffect).not.toMatch(/flow\.(?:review|confirm)\(\)/);
 });
 

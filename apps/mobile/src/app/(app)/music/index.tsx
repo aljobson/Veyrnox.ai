@@ -1,3 +1,4 @@
+import { DiscoverShelf, DiscoverTile } from '../../../components/music/DiscoverShelf';
 import { subscribeSongChanges } from '../../../lib/music/songChanges';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,6 +29,10 @@ type Tab = 'songs' | 'history' | 'hooks';
 type Rows = readonly MusicSongRow[] | readonly MusicHook[];
 type Result = MusicProbe<Rows>;
 export default function MusicLibrary() {
+    const { status, generation } = useAuth();
+    return <Library key={status + generation} />;
+}
+function Library() {
     const { api } = useAuth(); const router = useRouter(); const s = useThemedStyles(sheets);
     const [tab, setTab] = useState<Tab>('songs');
     const [results, setResults] = useState<Partial<Record<Tab, Result>>>({});
@@ -99,6 +104,9 @@ export default function MusicLibrary() {
                 <ShelfTile icon="globe" title={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
                 <ShelfTile icon="waveform" title={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
             </View>
+            {currentTab === 'songs' && !applied && !query && !loading ? <DiscoverShelf title={t('musicDiscover.home.yourSongs')}
+                items={results.songs.data as readonly MusicSongRow[]} render={song => <DiscoverTile key={song.id} title={song.title} uri={covers.get(song.id)}
+                    label={song.title} onPress={() => open(song)} />} /> : null}
             {sourcesOn ? <MusicOwnedSourcesCard api={api} /> : null}
         </> : null}
         {off ? <EmptyState title={t('music.off')} body={t('music.offBody')} actionLabel={t('music.back')} href="/audio" /> : <>
@@ -111,8 +119,9 @@ export default function MusicLibrary() {
             {searchOn && currentTab === 'songs' ? <View style={s.search}>
                 <TextField label={t('music.search')} value={query} onChangeText={setQuery} maxLength={100} returnKeyType="search" onSubmitEditing={() => setApplied(query.trim())} />
                 <Button variant="secondary" label={t('music.search')} onPress={() => setApplied(query.trim())} />
-                {applied ? <Button variant="tertiary" label={t('music.clear')} onPress={() => { setQuery(''); setApplied(''); }} /> : null}
+                {query || applied ? <Button variant="tertiary" label={t('music.clear')} onPress={() => { setQuery(''); setApplied(''); }} /> : null}
             </View> : null}
+            {!searchOn && applied ? <Button variant="tertiary" label={t('music.clear')} onPress={() => { setQuery(''); setApplied(''); }} /> : null}
             {loading && !result ? <LoadingSkeleton label={t('music.loading')} variant="list" /> : null}
             {result?.state === 'error' ? <MusicNotice message={t(result.status === 0 ? 'music.offline' : 'music.loadError')} retry={() => void load()} /> :
                 partial ? <MusicNotice message={t('music.partial')} retry={() => void load()} /> : null}
