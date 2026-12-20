@@ -584,7 +584,7 @@ export async function submitTask(job, cfg) {
                 ...(isVeoI2v(requestBody.model) && classified.class === 'rejected' ? { errorCode: safe.errorCode } : {}) };
         }
         return { ok: false, outcome: classified.class === 'unknown' ? 'unknown' : 'rejected',
-            ...safe, error, scope: classified.class };
+            ...safe, error, scope: classified.class, httpStatus: res.status };
     } finally {
         clearTimeout(timer);
     }

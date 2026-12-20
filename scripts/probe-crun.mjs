@@ -167,7 +167,7 @@ async function main() {
     console.log(`probe ${name}: about $${probe.usd.toFixed(3)} on the PROD Crun key`);
     const started = Date.now();
     const sub = await submitTask({ job_id: `probe-${Date.now()}`, provider_endpoint: probe.endpoint, inputs: { prompt: 'a red paper boat drifting on calm water at dawn, soft light', ...probe.inputs } }, { apiKey });
-    if (!sub.ok) { console.error('submit failed:', sub.outcome, sub.error); process.exit(1); }
+    if (!sub.ok) { console.error('submit failed:', sub.outcome, sub.error, sub.httpStatus ? `(HTTP ${sub.httpStatus})` : ''); process.exit(1); }
     console.log('task id:', sub.providerJobId);
 
     const seen = new Set();
