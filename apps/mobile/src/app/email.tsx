@@ -9,6 +9,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { AuthError, resendSignupEmail } from '../lib/auth/supabaseAuth';
 import { emailAuthMessage, validateEmailForm } from '../lib/auth/emailForm';
 import type { TurnstileMessage } from '../lib/auth/turnstile';
+import { AuthWaveStatusBar, AuthWaveStrip, AuthWaves } from '../components/AuthWaves';
+import { WAVE_EDGE_ROOM, WAVE_INK, WAVE_INK_MUTED, waveBandHeight } from '../lib/authWaves';
 import { Button, Text, TextField, AuthProviderButton, SegmentedControl, Icon, themedStyles, useThemedStyles } from '../components/ui';
 import { ds } from '../theme';
 import { t } from '../lib/i18n';
@@ -81,6 +83,8 @@ export default function EmailAuth() {
         }
     }
     const styles = useThemedStyles(sheets);
+    // The waves sit behind the heading and leave with it when the page scrolls. Their height follows the measured heading.
+    const [headBottom, setHeadBottom] = useState(0);
     const [passwordVisible, setPasswordVisible] = useState(false);
     const captchaReadyRef = useRef(false);
     const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -233,6 +237,7 @@ export default function EmailAuth() {
     const ready = !authBusy && captcha !== null;
     return (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <AuthWaveStatusBar />
             <ScrollView
                 contentContainerStyle={[styles.body, {
                     paddingTop: insets.top + ds.space.lg,
@@ -244,9 +249,17 @@ export default function EmailAuth() {
                 keyboardDismissMode="interactive"
                 showsVerticalScrollIndicator={false}
             >
-                <Button variant="tertiary" icon="arrowLeft" label={t('public.vey.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/sign-in'))} />
-                <Text variant="display">{t(mode === 'signIn' ? 'email.signInTitle' : 'email.signUpTitle')}</Text>
-                <Text tone="secondary">{t(mode === 'signIn' ? 'email.signInBody' : 'email.signUpBody')}</Text>
+                {/* Inside the scrolling content, so the waves cannot part from the white heading they sit behind. */}
+                <AuthWaves shape={mode} start={headBottom > 0}
+                    height={headBottom ? waveBandHeight(headBottom - insets.top - WAVE_EDGE_ROOM) : undefined} />
+                <View style={styles.head} onLayout={event => setHeadBottom(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
+                    <Button variant="tertiary" label={t('public.vey.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/sign-in'))}>
+                        <Icon name="arrowLeft" size={20} tint={WAVE_INK} />
+                        <Text variant="bodyStrong" style={styles.onWave}>{t('public.vey.back')}</Text>
+                    </Button>
+                    <Text variant="display" style={styles.onWave}>{t(mode === 'signIn' ? 'email.signInTitle' : 'email.signUpTitle')}</Text>
+                    <Text style={styles.onWaveMuted}>{t(mode === 'signIn' ? 'email.signInBody' : 'email.signUpBody')}</Text>
+                </View>
                 <SegmentedControl
                     value={mode}
                     onChange={chooseMode}
@@ -360,12 +373,16 @@ export default function EmailAuth() {
                     onPress={() => chooseMode(mode === 'signIn' ? 'signUp' : 'signIn')}
                 />
             </ScrollView>
+            <AuthWaveStrip />
         </KeyboardAvoidingView>
     );
 }
 const sheets = themedStyles((p) => ({
     screen: { flex: 1, backgroundColor: p.bg },
     body: { gap: ds.space.md },
+    head: { gap: ds.space.md, paddingBottom: WAVE_EDGE_ROOM },
+    onWave: { color: WAVE_INK },
+    onWaveMuted: { color: WAVE_INK_MUTED },
     divider: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md },
     line: { flex: 1, height: 1, backgroundColor: p.borderSubtle },
     security: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },

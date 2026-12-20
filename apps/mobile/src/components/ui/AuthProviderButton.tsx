@@ -44,9 +44,9 @@ export function AuthProviderButton({ provider, consent, busy, nativeAvailable, o
         );
     if (look && provider !== 'apple')
         return (
-            <Button label={title} variant="secondary" disabled={blocked} accessibilityHint={hint} onPress={press} style={[s.login, s[`${provider}Login`]]} disabledStyle={s.loginOff}>
-                {provider === 'google' ? <View style={s.googleMark}><Icon name="googleG" size={16} /></View> : mark}
-                <Text variant="bodyStrong" style={s.loginText}>{title}</Text>
+            <Button label={title} variant="secondary" disabled={blocked} accessibilityHint={hint} onPress={press} style={[s.login, s[`${provider}Login`]]} disabledStyle={s[`${provider}LoginOff`]}>
+                {provider === 'google' ? <View style={s.googleMark}><Icon name="googleG" size={20} /></View> : mark}
+                <Text variant="bodyStrong" style={[s.loginText, blocked && s.loginWordsOff]}>{title}</Text>
             </Button>
         );
     return (
@@ -75,5 +75,8 @@ const sheets = themedStyles((_, __, scheme) => ({
     loginOff: { opacity: loginLook.offOpacity },
     googleLogin: { backgroundColor: loginLook.google.fill, borderColor: loginLook.google.edge },
     emailLogin: { backgroundColor: loginLook.email.fill, borderColor: loginLook.email.edge },
-    googleMark: { width: 24, height: 24, borderRadius: ds.radius.pill, backgroundColor: loginLook.google.markFill, alignItems: 'center', justifyContent: 'center' },
+    googleLoginOff: { opacity: 1, backgroundColor: loginLook.google.offFill, borderColor: loginLook.google.offEdge },
+    emailLoginOff: { opacity: 1, backgroundColor: loginLook.email.offFill, borderColor: loginLook.email.offEdge },
+    loginWordsOff: { opacity: loginLook.offWordsOpacity },
+    googleMark: { width: 30, height: 30, borderRadius: ds.radius.pill, backgroundColor: loginLook.google.markFill, alignItems: 'center', justifyContent: 'center' },
 }));
