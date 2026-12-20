@@ -6372,6 +6372,8 @@ export default {
   "brand.asset.field.url": "Lien de licence de l’élément {number} (https)",
   "brand.asset.removeLabel": "Retirer {name} du kit",
   "brand.asset.remove": "Retirer",
+  "brand.project.removeTitle": "Retirer du kit de marque ?",
+  "brand.project.removeHelp": "Cela retire uniquement le projet de la liste de votre kit de marque. Rien n’est supprimé de votre Bibliothèque ni de vos montages.",
   "brand.asset.add": "Ajouter depuis cet espace de travail",
   "brand.asset.addLabel": "Ajouter {name} au kit",
   "brand.asset.full": "Un kit contient au maximum 24 éléments. Retirez-en un d’abord.",

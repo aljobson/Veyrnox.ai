@@ -62,11 +62,11 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
     function confirmDeleteProject(target: Project) {
         if (locked || uploading) return;
         Alert.alert(
-            'Remove from Brand kit?',
-            'This removes the project from your Brand kit list only. Nothing in your Library or edits is deleted.',
+            t('brand.project.removeTitle'),
+            t('brand.project.removeHelp'),
             [
                 { text: t('projects.cancel'), style: 'cancel' },
-                { text: 'Remove', style: 'destructive', onPress: () => removeProjectFromBrandKit(target) },
+                { text: t('brand.asset.remove'), style: 'destructive', onPress: () => removeProjectFromBrandKit(target) },
             ],
         );
     }

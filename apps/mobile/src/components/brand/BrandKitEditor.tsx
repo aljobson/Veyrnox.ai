@@ -147,9 +147,9 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                     >
                         {kit.fonts.length > 0 ? kit.fonts.join(', ') : FONTS[0]}
                     </Text>
-                    <Text accessible={false} importantForAccessibility="no" style={{ color: colors.muted, fontSize: 16, marginStart: 8 }}>
-                        {fontsOpen ? '▴' : '▾'}
-                    </Text>
+                    <View style={[{ marginStart: 8 }, fontsOpen ? { transform: [{ rotate: '180deg' }] } : null]}>
+                        <Icon name="caretDown" size={16} tint={colors.muted} />
+                    </View>
                 </Pressable>
                 {fontsOpen ? (
                     <View testID="brand-fonts-menu" style={{ marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 4 }}>

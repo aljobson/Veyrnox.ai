@@ -6288,6 +6288,8 @@ export default {
   "brand.asset.field.url": "संसाधन {number} का लाइसेंस लिंक (https)",
   "brand.asset.removeLabel": "{name} को किट से हटाएँ",
   "brand.asset.remove": "हटाएँ",
+  "brand.project.removeTitle": "ब्रांड किट से हटाएँ?",
+  "brand.project.removeHelp": "यह केवल प्रोजेक्ट को आपकी ब्रांड किट सूची से हटाता है। आपकी लाइब्रेरी या संपादनों से कुछ भी नहीं मिटाया जाता।",
   "brand.asset.add": "इस कार्यक्षेत्र से जोड़ें",
   "brand.asset.addLabel": "{name} को किट में जोड़ें",
   "brand.asset.full": "एक किट में अधिकतम 24 संसाधन हो सकते हैं। पहले एक हटाएँ।",

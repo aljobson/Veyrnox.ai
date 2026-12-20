@@ -6372,6 +6372,8 @@ export default {
   "brand.asset.field.url": "Enlace de licencia del recurso {number} (https)",
   "brand.asset.removeLabel": "Quitar {name} del kit",
   "brand.asset.remove": "Quitar",
+  "brand.project.removeTitle": "¿Quitar del kit de marca?",
+  "brand.project.removeHelp": "Esto solo quita el proyecto de la lista de tu kit de marca. No se elimina nada de tu Biblioteca ni de tus ediciones.",
   "brand.asset.add": "Añadir desde este espacio de trabajo",
   "brand.asset.addLabel": "Añadir {name} al kit",
   "brand.asset.full": "Un kit admite un máximo de 24 recursos. Quita uno primero.",
