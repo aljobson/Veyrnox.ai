@@ -30,14 +30,16 @@ test('a music video shot ends with exactly the text Create a Video sends for the
   }
 });
 
-test('the prompt box is the one Create a Video uses, with the song inside it and the limit from one constant', () => {
+test('the prompt box is the one Create a Video uses, with the song inside it and the limit of the chosen model', () => {
   const page = read('app/veyrnox/_components/music/video/VideoNew.jsx'), create = read('app/veyrnox/app/create/CreateForm.js');
   for (const source of [page, create]) { assert.match(source, /create\/PromptBox'/); assert.match(source, /PromptCount'/); }
   const box = page.slice(page.indexOf('<PromptBox '), page.indexOf('</PromptBox>'));
   assert.match(box, /app\.music\.video\.song\.reference'/);
   assert.match(box, /<VideoSongStep /);
   assert.match(box, /<VideoSongReference /);
-  assert.match(box, /max=\{PROMPT_MAX\}/);
+  assert.match(box, /max=\{promptMax\}/);
+  assert.match(page, /const promptMax = promptMaxOf\(model, catalog\)/);
+  assert.doesNotMatch(page, /\bPROMPT_MAX\b/);
   assert.doesNotMatch(page, /\b(240|280)\b/);
 });
 

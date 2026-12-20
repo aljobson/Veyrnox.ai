@@ -56,6 +56,7 @@ export default {
     "bestCut.uploading": "Uploading clip {n}: {percent}%",
     "bestCut.preflight": "Checking exact prices…",
     "bestCut.transcribing": "Transcribing clip {n}…",
+    "bestCut.stillWorking": "Still working",
     "bestCut.ready": "Ready",
     "bestCut.complete": "Cut ready",
     "bestCut.no-speech": "No speech found",

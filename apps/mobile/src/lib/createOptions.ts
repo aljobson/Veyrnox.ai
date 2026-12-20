@@ -2,7 +2,7 @@ import { sanitizeCinema, type Cinema } from './cinemaCamera';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 import { sanitizePicks, type Picks } from './oddlingsBuilder';
 import { estimateCredits, kindOf, textInput, type CatalogModel, type Kind } from './media';
-import { DEFAULT_CREATE_EXCLUDED_IDS } from './toolDirectory';
+import { AUTO_ATTACH_EXCLUDED_IDS, DEFAULT_CREATE_EXCLUDED_IDS } from './toolDirectory';
 
 // ADR-0153: the web Create page's option set, as pure helpers. The catalog (`capabilities.inputs`) says which
 // options a model takes; the server checks each value again against the same record, so this is a form, not a guard.
@@ -79,12 +79,17 @@ export function modelChoices(models: readonly CatalogModel[], current: CatalogMo
     const sameStart = (m: CatalogModel) => (needsUpload(current) ? needsUpload(m) : hasInput || !needsUpload(m));
     const family = kind === 'audio' ? audioFamily(current) : null;
     const toolPeers = open.filter((m) => kindOf(m.modality) === kind && sameStart(m) && (family === null || audioFamily(m) === family) && (tool || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id)));
+    const promptEditPeers = kind === 'image'
+        ? open.filter((m) => kindOf(m.modality) === 'image' && !AUTO_ATTACH_EXCLUDED_IDS.has(m.id) && textInput(m)?.key === 'prompt')
+        : [];
     // Utility/edit tools keep their siblings plus standard Create models of the same kind so a user is never trapped on a tool.
+    // Prompt-driven image edit models (e.g. Nano Banana Pro Edit / Lite) stay selectable alongside text-to-image models so
+    // attaching a reference image never locks the picker to a single model.
     const offered = new Set((kind === 'audio' || kind === null
         ? toolPeers
         : tool
-            ? [...toolPeers, ...listedForGoal(open, kind)]
-            : listedForGoal(open, kind)).map((m) => m.id));
+            ? [...toolPeers, ...listedForGoal(open, kind), ...promptEditPeers]
+            : [...listedForGoal(open, kind), ...promptEditPeers]).map((m) => m.id));
     return models.filter((m) => m.id === current.id || offered.has(m.id)).sort(byShortestRun);
 }
 

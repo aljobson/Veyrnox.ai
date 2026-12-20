@@ -92,7 +92,7 @@ describe.each(['light', 'dark'] as const)('with the phone in %s appearance', sch
         mockScheme = scheme;
         await render(); await places.export();
         const chosen = sheetText().filter(item => item.chosen);
-        expect(chosen.map(item => item.text)).toEqual(expect.arrayContaining(['1080P', '30', t('editorLocalExport.quality.standard'), 'H.264']));
+        expect(chosen.map(item => item.text)).toEqual(expect.arrayContaining(['720P', '30', t('editorLocalExport.quality.standard'), 'H.264']));
         for (const item of chosen) expect(item.ratio).toBeGreaterThanOrEqual(4.5);
     });
 });

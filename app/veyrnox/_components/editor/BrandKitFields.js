@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
 import { Button } from '../Button';
 import { BRAND_SWATCHES, brandKitProblem, emptyBrandKit } from '../../../../lib/editorShared';
-import { TEXT_FONTS } from '../../_lib/editorTextStyle.mjs';
+import { BrandFontPicker } from './BrandFontPicker';
 export const brandField = 'min-h-11 w-full rounded-xl border border-vx-border bg-vx-base p-2 text-xs focus-visible:outline focus-visible:outline-vx-accent';
 export function BrandFieldError({ kit, name }) {
   const { t } = useI18n();
@@ -16,8 +16,7 @@ export function BrandKitFields({ kit, set }) {
   const [tag, setTag] = useState('');
   const tagInvalid = tag !== '' && !/^#?[\p{L}\p{N}_]{1,60}$/u.test(tag);
   return <>
-    <p className="text-xs font-bold">{t('app.editor.brand.fonts')}</p>
-    {TEXT_FONTS.map(font => <label key={font} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" aria-label={t('app.editor.brand.font', { name: font })} checked={kit.fonts.includes(font)} onChange={e => set('fonts', e.target.checked ? [...kit.fonts, font] : kit.fonts.filter(v => v !== font))} />{font}</label>)}
+    <BrandFontPicker fonts={kit.fonts} onChange={fonts => set('fonts', fonts)} />
     <BrandFieldError kit={kit} name="fonts" />
     <label className="block text-xs">{t('app.editor.brand.voice')}<textarea aria-label={t('app.editor.brand.voice')} className={brandField} rows={3} maxLength={500} value={kit.voice} onChange={e => set('voice', e.target.value)} /></label>
     <p className="text-xs text-vx-fg-muted">{kit.voice.length} / 500</p><BrandFieldError kit={kit} name="voice" />

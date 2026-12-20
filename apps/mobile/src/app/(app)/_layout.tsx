@@ -88,7 +88,7 @@ export default function AppLayout() {
                     <Stack.Screen name="cinema/series/[slug]" options={{ title: t('menu.cinema') }} />
                     <Stack.Screen name="cinema/watch/[id]" options={{ title: t('cinema.nowplaying') }} />
                     <Stack.Screen name="create/[modelId]" options={{ title: t('label.Create') }} />
-                    <Stack.Screen name="editor/[projectId]" options={{ title: t('editor.title') }} />
+                    <Stack.Screen name="editor/[projectId]" options={{ title: t('editor.title'), headerShown: false }} />
                     <Stack.Screen name="features/[slug]" options={{ title: t('features.creativetool') }} />
                     <Stack.Screen name="film/shot/[id]" options={{ title: t('film.shot') }} />
                     <Stack.Screen name="guides/[id]" options={{ title: t('helpGuides.title') }} />
