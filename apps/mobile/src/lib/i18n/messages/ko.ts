@@ -875,7 +875,7 @@ const ko = {
     'app.create.modelPicker.showAll': '모든 모델 보기',
     'app.create.error.inputs_invalid:prompt_missing': '먼저 프롬프트를 입력하세요. 요금이 부과되지 않았습니다.',
     'app.music.video.model.label': '모델',
-    'app.music.video.model.panel': '모든 장면은 이 모델로 만듭니다. 장면은 최대 8초, 720p입니다. 현재 AI 뮤직비디오의 유일한 모델입니다.',
+    'app.music.video.model.panel': '모든 장면은 이 모델로 만듭니다. 장면은 최대 8초, 720p입니다.',
     'app.music.video.quality.enlarged': '1080p는 720p 장면을 확대해 완성한 영상입니다. 장면 자체는 1080p로 만들지 않습니다.',
     'app.music.video.part.needsSong': '길이를 정하려면 곡을 고르세요.',
     'app.music.video.limit.shortened': '{max}자로 줄였습니다. 이 칸이 담을 수 있는 최대입니다.',

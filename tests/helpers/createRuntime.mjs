@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { promptCount } from './promptCount.mjs';
+import * as plain from '../../app/veyrnox/_lib/plainPrompt.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const flow = resolve(root, 'app/veyrnox/app/create');
@@ -34,6 +35,7 @@ export function loadCreateFlow(external, transform = (file, text) => text) {
       if (id === 'react/jsx-runtime') return { ...jsx, jsx: element, jsxs: element };
       if (id.endsWith('/HardPaywallFlag')) return { usePaidPress: () => (_, send) => send };
       if (id.endsWith('/_components/PromptCount')) return promptCount;
+      if (id.endsWith('/_lib/plainPrompt.mjs')) return plain;
       const local = id.startsWith('.') ? resolve(dirname(file), id.endsWith('.js') ? id : id + '.js') : '';
       if (local.startsWith(flow + '/') || local.startsWith(shared + '/')) return load(local);
       return external(id);

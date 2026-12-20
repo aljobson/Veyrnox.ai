@@ -875,7 +875,7 @@ const hi = {
     'app.create.modelPicker.showAll': 'सभी मॉडल दिखाएँ',
     'app.create.error.inputs_invalid:prompt_missing': 'पहले एक प्रॉम्प्ट लिखें। कोई शुल्क नहीं लगा।',
     'app.music.video.model.label': 'मॉडल',
-    'app.music.video.model.panel': 'हर शॉट इसी मॉडल से बनता है। हर शॉट 720p पर अधिकतम 8 सेकंड का है। AI म्यूज़िक वीडियो के लिए आज यही एकमात्र मॉडल है।',
+    'app.music.video.model.panel': 'हर शॉट इसी मॉडल से बनता है। हर शॉट 720p पर अधिकतम 8 सेकंड का है।',
     'app.music.video.quality.enlarged': '1080p, 720p शॉट्स से बड़ा किया गया अंतिम वीडियो है। शॉट्स खुद 1080p में नहीं बनते।',
     'app.music.video.part.needsSong': 'लंबाई तय करने के लिए कोई गाना चुनें।',
     'app.music.video.limit.shortened': '{max} अक्षरों तक छोटा किया गया, जो इस बॉक्स की अधिकतम सीमा है।',

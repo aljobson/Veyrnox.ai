@@ -117,6 +117,8 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             ['kling-2.6-pro-kie', 'Kling 2.6 Pro'],
             ['seedance-2.0-fast', 'Seedance 2.0 Fast'],
             ['magi-2', 'MAGI-2'],
+            ['hailuo-02-kie', 'MiniMax Hailuo 02'],
+            ['wan-2.5-kie', 'Wan 2.5'],
         ]);
         expect(chosenModelId(MUSIC_VIDEO_MODEL.id)).toBeNull();
         expect(chosenModelId('veo-3.1-fast-kie')).toBe('veo-3.1-fast-kie');
@@ -220,6 +222,8 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             ['kling-2.6-pro-kie', 5],
             ['seedance-2.0-fast', 5],
             ['magi-2', 5],
+            ['hailuo-02-kie', 6],
+            ['wan-2.5-kie', 5],
         ]);
         expect(shotCount(30, 8)).toBe(4);
         expect(shotCount(30, 5)).toBe(6);

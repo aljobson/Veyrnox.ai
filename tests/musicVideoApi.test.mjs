@@ -182,7 +182,7 @@ const BAD = {
         ...[...badText, long(201)].map((look) => ({ ...quoteBody, look })), ...[...badText, long(801)].map((s) => ({ ...quoteBody, shots: ['a', s] })),
         ...[[], ['a'], ['a', 'b', 'c'], 'ab', null].map((shots) => ({ ...quoteBody, shots }))],
     redo: [[], null, {}, { ...redoBody, start_ms: 0 }, { ...redoBody, prompts: undefined }, ...['x', null].map((request_id) => ({ ...redoBody, request_id })),
-        ...[null, 'x', [0], [5], [1, 1], ['1'], [1.5], [null], [[1]], [1, 2, 3, 4, 1]].map((ordinals) => ({ ...redoBody, prompts: {}, ordinals })),
+        ...[null, 'x', [0], [7], [1, 1], ['1'], [1.5], [null], [[1]], [1, 2, 3, 4, 1]].map((ordinals) => ({ ...redoBody, prompts: {}, ordinals })),
         ...[null, [], 'x', { 3: 'x' }, { look: 'x' }, { '01': 'x' }, { constructor: 'x' }].map((prompts) => ({ ...redoBody, prompts })),
         ...[...badText, long(801)].map((t) => ({ ...redoBody, prompts: { 1: t } })), ...[...badText, long(201)].map((look) => ({ ...redoBody, look }))],
     submit: [[], null, {}, { ...submitBody, total_credits: 20 }, { ...submitBody, quote_id: 'x' }, ...['short', '', null, 1, 'a b c d e f', 'x'.repeat(129), '\u00e9'.repeat(9)].map((idempotency_key) => ({ ...submitBody, idempotency_key }))],

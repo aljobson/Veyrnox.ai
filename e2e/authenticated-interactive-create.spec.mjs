@@ -93,3 +93,34 @@ test('Create shows the total and one signed change while settings move, and send
   expect(await fitsWidth(page)).toBe(true);
   expect(paidCalls(fixture)).toEqual([]);
 });
+
+test('Escape closes a Create menu while focus is still on its chip, and only the innermost open menu', async ({ page }) => {
+  const models = SYNTHETIC_MODELS.map(model => model.id === 'flux-2-pro'
+    ? { ...model, capabilities: { ...model.capabilities, resolutionTiers: { base: '720p', options: [{ id: '720p', multiplier: 1 }, { id: '1080p', multiplier: 2 }] } } } : model);
+  const fixture = await installProductFixtures(page, { models });
+  await fixture.open('/app/create?model=flux-2-pro');
+  await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveAttribute('data-client-ready', 'true');
+  const chip = name => page.locator(`[data-create-chip][data-assistant-target="create.${name}"]`);
+  const trigger = name => chip(name).locator('> button');
+  const panel = name => chip(name).locator('> [data-create-chip-panel]');
+
+  // A busy page can take the key before the frame that moves focus into the panel.
+  await trigger('count').click();
+  await expect(panel('count')).toBeVisible();
+  await trigger('count').focus();
+  await page.keyboard.press('Escape');
+  await expect(panel('count')).toBeHidden();
+  await expect(trigger('count')).toBeFocused();
+
+  await trigger('more').click();
+  await trigger('resolution').click();
+  await expect(panel('resolution')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel('resolution')).toBeHidden();
+  await expect(panel('more')).toBeVisible();
+  await expect(trigger('resolution')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel('more')).toBeHidden();
+  await expect(trigger('more')).toBeFocused();
+  expect(paidCalls(fixture)).toEqual([]);
+});

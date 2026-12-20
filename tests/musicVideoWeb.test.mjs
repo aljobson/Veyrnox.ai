@@ -18,7 +18,7 @@ const t = translator('en', { ...(await appMessagesFor('en')), ...(await import('
 const song = { durationMs: 60000, startMs: 0, lengthSeconds: 15 };
 
 test('one shot per started eight seconds', () => {
-  assert.deepEqual([5, 8, 9, 15, 16, 17, 24, 25, 30].map(shotCount), [1, 1, 2, 2, 2, 3, 3, 4, 4]);
+  assert.deepEqual([5, 8, 9, 15, 16, 17, 24, 25, 30].map((seconds) => shotCount(seconds)), [1, 1, 2, 2, 2, 3, 3, 4, 4]);
 });
 test('section tags, stage directions and blank lines are not lyric lines', () => {
   assert.deepEqual(lyricLines('[Verse 1]\nOne line\n\n  (Chorus)\n Two   lines \r\n[Outro]'), ['One line', 'Two lines']);
@@ -520,7 +520,7 @@ test('all mobile sheets pin the prompt, refused styles are marked and the receip
   const page = source('music/video/VideoNew');
   assert.equal(page.match(/<ControlPopover pinnedPrompt=\{look\}/g)?.length, 6);
   assert.match(source('create/ControlPopover'), /small && pinnedPrompt[\s\S]*role="group" aria-label=\{promptLabel\}[\s\S]*max-h-\[3lh\] shrink-0 overflow-y-auto[\s\S]*min-h-\[0px\] overflow-y-auto[\s\S]*\{children\}/);
-  assert.match(page, /music-video-settings.*1080p.*quality.enlarged/);
+  assert.match(page, /music-video-settings.*enlarged \? .*quality.enlarged/);
   assert.match(source('music/video/VideoMoreControls'), /id="video-style".*\n.*problem.refusedLook/);
 });
 
