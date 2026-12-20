@@ -1,7 +1,7 @@
 import { rawText } from '../lib/i18n/translate';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MIN_TARGET } from '../lib/a11y';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
 import type { ApiClient } from '../lib/api';
 import { formatLocale, t } from '../lib/i18n';
 import { libraryChoices } from '../lib/librarySource';
@@ -72,7 +72,6 @@ export function LibraryMultiPicker({ api, capacity, onConfirm, onClose }: Props)
     }
 
     return (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet} onAccessibilityEscape={onClose}>
                 <View style={styles.bar}>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('app.create.addFiles.cancel')} style={styles.side} onPress={onClose}><Text style={styles.action}>{t('app.create.addFiles.cancel')}</Text></Pressable>
@@ -94,18 +93,13 @@ export function LibraryMultiPicker({ api, capacity, onConfirm, onClose }: Props)
                 ) : jobs === null ? (
                     <ActivityIndicator color={colors.accent} accessibilityLabel={t('app.create.addFiles.loading')} />
                 ) : (
-                    <FlatList
-                        data={shown}
-                        extraData={picked}
-                        keyExtractor={(c) => c.jobId}
-                        onEndReached={() => next && load(next)}
-                        ListEmptyComponent={<Text style={styles.muted}>{t('app.create.addFiles.emptyGenerated')}</Text>}
-                        ListFooterComponent={next ? <Pressable accessibilityRole="button" style={styles.more} onPress={() => load(next)}><Text style={styles.action}>{t('app.create.addFiles.older')}</Text></Pressable> : undefined}
-                        renderItem={({ item }) => {
+                    <View>
+                        {!shown.length ? (<Text style={styles.muted}>{t('app.create.addFiles.emptyGenerated')}</Text>) : null}
+                        {shown.map(item => {
                             const order = picked.indexOf(item.jobId);
                             const full = order < 0 && count(item.kind) >= capacity[item.kind];
                             return (
-                                <Pressable
+                                <Pressable key={item.jobId}
                                     accessibilityRole="checkbox"
                                     accessibilityState={{ checked: order >= 0, disabled: full }}
                                     accessibilityLabel={rawText(t('app.create.addFiles.select', { name: item.name }))}
@@ -121,23 +115,23 @@ export function LibraryMultiPicker({ api, capacity, onConfirm, onClose }: Props)
                                     </View>
                                 </Pressable>
                             );
-                        }}
-                    />
+                        })}
+                        {next ? <Pressable accessibilityRole="button" style={styles.more} onPress={() => load(next)}><Text style={styles.action}>{t('app.create.addFiles.older')}</Text></Pressable> : undefined}
+                    </View>
                 )}
             </View>
-        </Modal>
     );
 }
 
 const styles = StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: colors.background, padding: 16, gap: 8 },
-    bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TARGET },
-    side: { minHeight: MIN_TARGET, minWidth: MIN_TARGET, justifyContent: 'center' },
+    sheet: { backgroundColor: colors.background, padding: 16, gap: 8 },
+    bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
+    side: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
     title: { color: colors.text, fontSize: 18, fontWeight: '700', flexShrink: 1 },
     action: { color: colors.accent, fontWeight: '700', fontSize: 16 },
     off: { opacity: 0.4 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
+    chip: { minHeight: 48, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
     chipOn: { borderColor: colors.accent },
     chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
     row: { minHeight: 72, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -147,6 +141,6 @@ const styles = StyleSheet.create({
     badgeText: { color: colors.background, fontSize: 13, fontWeight: '700' },
     name: { color: colors.text, fontSize: 16 },
     muted: { color: colors.muted, fontSize: 13 },
-    more: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
+    more: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     error: { color: colors.danger },
 });

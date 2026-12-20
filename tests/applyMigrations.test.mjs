@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
     ONLY_ENV_VAR,
     PLAN_COUNT_ENV_VAR,
     DEPLOYMENT_HOLD_MIN_NUMBER,
     DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES,
-    assertNoHeldMigrations,
     projectRef,
     parseOnlyList,
     requirePositivePlanCount,
@@ -607,8 +607,47 @@ test('workflow propagates plan failure exit status and gates apply on positive p
     assert.match(workflow, /- name: Apply[\s\S]*?PLAN_COUNT: \$\{\{ needs\.plan\.outputs\.count \}\}/);
 });
 
-test('deployment hold (>= 0711) rejects automatic, manual, and mixed plans before any write while still allowing < 0711 scoped runs', async () => {
-    assert.equal(DEPLOYMENT_HOLD_MIN_NUMBER, 711);
+// The 0711 hold is lifted, so the shipped constants hold nothing. The refusal code
+// stays for the next hold: run it from a throwaway copy of the script with the old
+// hold values put back. The copy has no migrations beside it, so it can never apply any.
+async function runnerWithHold(t) {
+    const source = join(dirname(fileURLToPath(import.meta.url)), '../scripts/apply-migrations.mjs');
+    const swap = (text, from, to) => {
+        assert.equal(text.split(from).length, 2, `expected exactly one: ${from}`);
+        return text.replace(from, () => to);
+    };
+    let text = readFileSync(source, 'utf8');
+    text = swap(text, 'DEPLOYMENT_HOLD_MIN_NUMBER = 10000;', 'DEPLOYMENT_HOLD_MIN_NUMBER = 711;');
+    text = swap(text, 'DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES = Object.freeze([]);', "DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES = Object.freeze(['user_public_handles']);");
+    text = text.replace(/from '(\.[^']+)'/g, (_, path) => `from '${new URL(path, pathToFileURL(source)).href}'`);
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'apply-migrations-hold-')));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const script = join(dir, 'apply-migrations.mjs');
+    writeFileSync(script, text);
+    return { script, ...(await import(pathToFileURL(script).href)) };
+}
+
+test('deployment hold is lifted: 0711 and 0712 plan and apply, automatic and scoped', async () => {
+    assert.equal(DEPLOYMENT_HOLD_MIN_NUMBER, 10000);
+    assert.deepEqual(DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES, []);
+    const released = ['0711_user_public_handles', '0712_music_soundcloud_publishing'];
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../packages/db/schema/supabase');
+    const onDisk = readdirSync(dir);
+    for (const name of released) assert.ok(onDisk.includes(`${name}.sql`), `${name} is in the repository`);
+
+    const prev = '0710_store_purchase_pack_telemetry_path';
+    const files = [prev, ...released].map((name) => sql(`${name}.sql`));
+    for (const options of [undefined, { only: released }]) {
+        assert.deepEqual(pendingMigrations([prev], files, files, options).map((f) => f.name), released.map((n) => `${n}.sql`));
+        const deps = fakeDeps({ appliedSeq: [[prev], [prev], [prev, released[0]]] });
+        const out = await applyPending(files, deps, files, options);
+        assert.deepEqual(out, { applied: released, skipped: [], failed: null });
+        assert.deepEqual(deps.calls.apply.map((r) => r.name), released);
+    }
+});
+
+test('deployment hold (>= 0711) rejects automatic, manual, and mixed plans before any write while still allowing < 0711 scoped runs', async (t) => {
+    const { assertNoHeldMigrations, pendingMigrations, applyPending } = await runnerWithHold(t);
     const files = [
         sql('0709_youtube_submission_fence.sql'),
         sql('0710_store_purchase_pack_telemetry_path.sql'),
@@ -668,7 +707,8 @@ test('deployment hold (>= 0711) rejects automatic, manual, and mixed plans befor
     assert.throws(() => assertNoHeldMigrations([sql('0711_user_public_handles.sql')]), /deployment hold active \(>= 0711\)/);
 });
 
-test('deployment hold (>= 0711) rejects on per-file recheck before any subsequent write', async () => {
+test('deployment hold (>= 0711) rejects on per-file recheck before any subsequent write', async (t) => {
+    const { applyPending } = await runnerWithHold(t);
     const files = [
         sql('0709_youtube_submission_fence.sql'),
         sql('0710_store_purchase_pack_telemetry_path.sql'),
@@ -714,9 +754,8 @@ test('deployment hold (>= 0711) rejects on per-file recheck before any subsequen
     );
 });
 
-test('deployment hold (>= 0711) fails closed in CLI subprocess for plan, manual apply, APPLY_MIGRATIONS_ONLY, and workflow_dispatch', () => {
-    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const script = join(root, 'scripts/apply-migrations.mjs');
+test('deployment hold (>= 0711) fails closed in CLI subprocess for plan, manual apply, APPLY_MIGRATIONS_ONLY, and workflow_dispatch', async (t) => {
+    const { script } = await runnerWithHold(t);
     const cases = [
         { args: ['plan', '--only=0711_user_public_handles'], env: {} },
         { args: ['plan', '--only=0712_future_migration'], env: {} },
@@ -747,8 +786,8 @@ test('deployment hold (>= 0711) fails closed in CLI subprocess for plan, manual 
     }
 });
 
-test('deployment hold also refuses renumbered user_public_handles below 0711 across automatic, scoped, recheck, and CLI paths while keeping non-handle < 0711 scoped runs working', async () => {
-    assert.deepEqual(DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES, ['user_public_handles']);
+test('deployment hold also refuses renumbered user_public_handles below 0711 across automatic, scoped, recheck, and CLI paths while keeping non-handle < 0711 scoped runs working', async (t) => {
+    const { script, assertNoHeldMigrations, pendingMigrations, applyPending } = await runnerWithHold(t);
     const files = [
         sql('0706_your_wins_trim_provenance.sql'),
         sql('0707_user_public_handles.sql'),
@@ -820,8 +859,6 @@ test('deployment hold also refuses renumbered user_public_handles below 0711 acr
     }
 
     // CLI subprocess refuses renumbered user_public_handles below 0711 with exit 2 before any write.
-    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const script = join(root, 'scripts/apply-migrations.mjs');
     for (const { args, env } of [
         { args: ['plan', '--only=0707_user_public_handles'], env: {} },
         { args: ['apply', '--only=0708_user_public_handles'], env: {} },

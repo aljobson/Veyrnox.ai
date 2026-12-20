@@ -1,3 +1,4 @@
+import { Image, type ImageRef } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
@@ -36,12 +37,13 @@ export function MusicInspirationCard({ api, sources, onApply }: { readonly api: 
     const resultOwner = useRef<string | undefined>(undefined);
     const [rights, setRights] = useState(false), [busy, setBusy] = useState(false), [preparing, setPreparing] = useState(false), [progress, setProgress] = useState(0);
     const [result, setResult] = useState<MusicInspirationResult | null>(null), [message, setMessage] = useState('');
+    const [preview, setPreview] = useState<ImageRef | null>(null);
     const [pending, setPending] = useState<{ kind: MusicInspirationSource; key: string; idempotencyKey: string; owner?: string } | null>(null);
-    useEffect(() => { const unsubscribe = subscribeCacheUser(() => { controller.current?.abort(); preparation.current++; starting.current = false; setPreparing(false); setPending(null); resultOwner.current = undefined; setResult(null); setMessage(''); setBusy(false); });
+    useEffect(() => { const unsubscribe = subscribeCacheUser(() => { controller.current?.abort(); preparation.current++; starting.current = false; setPreparing(false); setPending(null); resultOwner.current = undefined; setPreview(null); setResult(null); setMessage(''); setBusy(false); });
         return () => { live.current = false; controller.current?.abort(); unsubscribe(); }; }, []);
     function beginSelection() {
         if (!rights || busy || starting.current) return null;
-        starting.current = true; const version = ++preparation.current; setPreparing(true); setMessage(''); setResult(null); setPending(null);
+        starting.current = true; const version = ++preparation.current; setPreparing(true); setMessage(''); setPreview(null); setResult(null); setPending(null);
         return version;
     }
     const selectionCurrent = (version: number) => live.current && preparation.current === version;
@@ -106,6 +108,10 @@ export function MusicInspirationCard({ api, sources, onApply }: { readonly api: 
             asset = picked.assets[0];
             prepared = await prepareMusicInspirationImage(asset);
             if (!selectionCurrent(version)) return;
+            // Keep a small decoded preview while the upload and original cache files are discarded.
+            const thumbnail = await Image.loadAsync(prepared.uri, { maxWidth: 192, maxHeight: 192 }).catch(() => null);
+            if (!selectionCurrent(version)) return;
+            setPreview(thumbnail);
             const assetUri = asset.uri, preparedUri = prepared.uri;
             const cleanup = () => { discardCacheCopy(assetUri); discardCacheCopy(preparedUri); };
             await upload('image', { uri: prepared.uri, size: prepared.size }, prepared.mimeType, owner, cleanup);
@@ -121,6 +127,7 @@ export function MusicInspirationCard({ api, sources, onApply }: { readonly api: 
             label={t('music.create.inspiration.rights')} onPress={() => setRights(value => !value)} disabled={busy || preparing} />
         {sources.includes('audio') ? <Button variant="secondary" label={t('music.create.inspiration.choose')}
             disabled={!rights || busy || preparing} onPress={() => void chooseAudio()} /> : null}
+        {preview ? <Image source={preview} testID="inspiration-preview" contentFit="cover" style={{ width: 88, height: 88, borderRadius: 12 }} /> : null}
         {sources.includes('image') ? <Button variant="secondary" label={t('music.create.inspiration.chooseImage')}
             disabled={!rights || busy || preparing} onPress={() => void chooseImage()} /> : null}
         {busy || preparing ? <Text>{t('music.create.inspiration.analyzing')}</Text> : null}

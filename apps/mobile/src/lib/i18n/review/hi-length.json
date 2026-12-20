@@ -1992,6 +1992,18 @@
     "ratio": 1.62
   },
   {
+    "id": "wins.usedMore",
+    "english": "Used more",
+    "translation": "ज़्यादा इस्तेमाल",
+    "ratio": 1.78
+  },
+  {
+    "id": "wins.mostUsed",
+    "english": "Most used",
+    "translation": "सबसे ज़्यादा इस्तेमाल",
+    "ratio": 2.33
+  },
+  {
     "id": "job.holdToDelete",
     "english": "Hold to delete",
     "translation": "हटाने के लिए दबाकर रखें",
