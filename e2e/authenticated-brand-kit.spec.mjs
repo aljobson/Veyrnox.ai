@@ -55,7 +55,7 @@ test('deleting a project asks first, then leaves this list only', async ({ page 
   await expect(projects).toContainText('Summer launch');
 
   await remove('Summer launch').click();
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete project', exact: true }).click();
   await expect(projects).not.toContainText('Summer launch');
   await expect(projects).toContainText('Winter launch');
   // Only the project leaves: its files can still be added, as on the phone.
