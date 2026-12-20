@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import Screen from '../src/app/(app)/brand-kit';
 import { BrandKitEditor } from '../src/components/brand/BrandKitEditor';
 import { ApiError } from '../src/lib/api';
-import { emptyKit, type Kit, type KitAsset } from '../src/lib/brandKit';
+import { emptyKit, parseKitState, type Kit, type KitAsset } from '../src/lib/brandKit';
 import { TEXT_DEFAULTS } from '../src/lib/brandKitStyles';
 import { t } from '../src/lib/i18n';
 const mockRequest = jest.fn(), mockPut = jest.fn(), mockPhotos = jest.fn(), mockFiles = jest.fn();
@@ -264,20 +264,31 @@ test('the last hidden project can be restored after reopening Brand kit and used
     } finally { alert.mockRestore(); }
 });
 
-test('the last font stays checked, announced and saved after an attempted deselection', async () => {
-    kit = { ...kit, fonts: ['Georgia'] };
-    await mount();
-    const trigger = () => root.container.queryAll(n => n.props.testID === 'brand-fonts-dropdown')[0];
-    const toggle = async () => act(async () => trigger().props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-    await toggle();
-    const font = () => root.container.queryAll(n => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel === 'Georgia')[0];
-    await act(async () => font().props.onClick?.({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-    expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
-    await toggle();
-    expect(trigger().props.accessibilityState.expanded).toBe(false);
-    expect(trigger().props.accessibilityLabel).toBe(`${t('brand.fonts')}: Georgia`);
-    expect(has('Georgia')).toBe(true);
-    await type(t('brand.name'), 'Updated kit');
-    await save();
-    expect(saved().fonts).toEqual(['Georgia']);
+test('saved fonts retain their first occurrence order', () => {
+    const fonts = ['Georgia', 'Arial', 'Georgia', 'Impact', 'Arial'];
+    expect(parseKitState({ kit: { fonts } }).kit.fonts).toEqual(['Georgia', 'Arial', 'Impact']);
 });
+
+test.each([{ fonts: ['Georgia'] }, { fonts: ['Georgia', 'Georgia'] }])(
+    'the last font stays checked, announced and saved after an attempted deselection ($fonts)', async ({ fonts }) => {
+        kit = { ...kit, fonts };
+        await mount();
+        const trigger = () => root.container.queryAll(n => n.props.testID === 'brand-fonts-dropdown')[0];
+        const toggle = async () => act(async () => trigger().props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        await toggle();
+        const rows = () => root.container.queryAll(n => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel === 'Georgia');
+        expect(rows()).toHaveLength(1);
+        const font = () => rows()[0];
+        expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await act(async () => font().props.onClick?.({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(font().props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await toggle();
+        expect(trigger().props.accessibilityState.expanded).toBe(false);
+        expect(trigger().props.accessibilityLabel).toBe(`${t('brand.fonts')}: Georgia`);
+        expect(has('Georgia')).toBe(true);
+        expect(has('Georgia, Georgia')).toBe(false);
+        await type(t('brand.name'), 'Updated kit');
+        await save();
+        expect(saved().fonts).toEqual(['Georgia']);
+    },
+);

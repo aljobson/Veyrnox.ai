@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Action, Card, Status, styles } from '../account/shared';
 import { selectedState } from '../../lib/a11y';
-import { FONTS, FONTS_MAX, NAME_MAX, BRAND_SWATCHES, PALETTE_MAX, kitErrorKey, kitProblem, newSaveKey, saveKit, type Kit, type KitState } from '../../lib/brandKit';
+import { draftFonts, FONTS, FONTS_MAX, NAME_MAX, BRAND_SWATCHES, PALETTE_MAX, kitErrorKey, kitProblem, newSaveKey, saveKit, type Kit, type KitState } from '../../lib/brandKit';
 import { t } from '../../lib/i18n';
 import { isAccountChanged } from '../../auth/sessionTask';
 import type { Project } from '../../lib/projects';
@@ -26,7 +26,13 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
     catalog?: { list: BrandAsset[]; truncated: boolean } | null; projects?: Project[] | null; onCatalogChanged?: () => void;
 }) {
     const { api, beginSessionTask } = useAuth();
-    const [draft, setDraft] = useState<Draft>(() => ({ kit: state.kit.fonts.length ? state.kit : { ...state.kit, fonts: [FONTS[0]] }, rows: toAssetRows(state.kit.assets, nextAssetKey) }));
+    const [draft, setDraft] = useState<Draft>(() => {
+        const fonts = draftFonts(state.kit.fonts);
+        return {
+            kit: { ...state.kit, fonts: fonts.length ? fonts : [FONTS[0]] },
+            rows: toAssetRows(state.kit.assets, nextAssetKey),
+        };
+    });
     const draftRef = useRef(draft), mounted = useRef(false);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const kit = draft.kit;
@@ -59,9 +65,9 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
 
     function toggleFont(font: string) {
         const kit = draftRef.current.kit;
-        const has = kit.fonts.includes(font);
-        if (has ? kit.fonts.length === 1 : kit.fonts.length >= FONTS_MAX) return;
-        set({ fonts: has ? kit.fonts.filter((f) => f !== font) : [...kit.fonts, font] });
+        const fonts = kit.fonts.includes(font) ? kit.fonts.filter(f => f !== font) : [...kit.fonts, font];
+        if (!fonts.length || fonts.length > FONTS_MAX) return;
+        set({ fonts });
     }
 
     async function save() {
@@ -155,7 +161,7 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                     <View testID="brand-fonts-menu" style={{ marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 4 }}>
                         {FONTS.map((font) => {
                             const on = kit.fonts.includes(font);
-                            const disabled = locked || (on && kit.fonts.length === 1);
+                            const disabled = locked || (on && kit.fonts.every(f => f === font));
                             return (
                                 <Pressable
                                     key={font}
