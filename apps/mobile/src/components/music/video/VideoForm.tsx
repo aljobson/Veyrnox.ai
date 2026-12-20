@@ -28,6 +28,7 @@ import { ComposerStatus } from '../../create/ComposerStatus';
 import { VideoSongStep, PartPicker, asDraftSong } from './VideoSongStep';
 import { PromptPinned, VideoTextField, videoSheets } from './VideoParts';
 import { VideoVisual } from './VideoVisual';
+import { MusicReferenceLinksCard } from '../MusicReferenceLinksCard';
 
 // The style is sent in English, as the server and the website expect (MUSIC-VIDEO-FORM-01).
 const englishText = (key: string) => english(key as Parameters<typeof english>[0]);
@@ -174,6 +175,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         {/* Length waits for a song; shape and quality can be chosen before one (S4). */}
         {!song ? <Text variant="caption" tone="secondary" testID="video-needs-song">{t('app.music.video.part.needsSong')}</Text> : null}
         <VideoVisual />
+        <MusicReferenceLinksCard api={who.api} />
         <ComposerStatus messages={[
             refusal,
             action.kind === 'credits' && quote && quote.balance < quote.total_credits && !action.error
