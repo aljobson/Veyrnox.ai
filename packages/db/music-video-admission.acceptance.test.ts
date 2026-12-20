@@ -1,7 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => {
@@ -95,16 +94,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=10000' });
     c = await pool.connect();
-    const migration = await readFile(new URL('./schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
-    await c.query(migration); await c.query(migration);
-    const shots = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
-    await c.query(shots); await c.query(shots);
-    await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
-    // Historical replay must never leave behavioural assertions on an older function body.
-    for (const file of (await readdir(new URL('./schema/supabase/', import.meta.url))).sort()) {
-      if (/^\d{4}_music_video_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
-        await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
-    }
+    // CI clones this database only after replaying the complete migration chain. Reapplying
+    // historical migrations here would overwrite the current schema before its drift guards run.
     assert.match((await c.query("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).rows[0].body, /music_video_reused_shots/);
     assert.match((await c.query("SELECT pg_get_functiondef('private.music_video_join_sources(uuid)'::regprocedure) body")).rows[0].body, /music_video_request_shots/);
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.

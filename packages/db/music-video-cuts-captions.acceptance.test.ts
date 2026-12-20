@@ -1,7 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { buildMusicVideoTimeline } from '../../lib/musicVideoTimeline.js';
 import { validProjectDocument } from '../../lib/projectDocument.js';
 import { translateEditorRender } from '../../lib/editorServerRenderTranslate.js';
@@ -52,8 +51,8 @@ describe('music video cuts and captions (0666)', { skip: !local && 'MUSIC_VIDEO_
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 2, options: '-c statement_timeout=15000 -c lock_timeout=5000' });
     c = await pool.connect();
-    for (let replay = 0; replay < 2; replay++)
-      await c.query(await readFile(new URL('./schema/supabase/0666_music_video_cuts_and_captions.sql', import.meta.url), 'utf8'));
+    // CI clones this database only after replaying the complete migration chain. Reapplying
+    // historical migrations here would overwrite the current schema before its drift guards run.
   });
   beforeEach(async () => {
     await c.query('BEGIN');
