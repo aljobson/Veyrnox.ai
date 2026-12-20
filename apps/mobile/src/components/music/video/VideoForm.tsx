@@ -12,7 +12,7 @@ import { fetchAllCatalog, type CatalogModel } from '../../../lib/media';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
-import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, allMusicVideoModels, limitText, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -43,10 +43,12 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const { account, gateway } = who;
     const form = useVideoForm(who, initialSong, asDraftSong, modelsEnabled);
     const { song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } = form;
-    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect) : MUSIC_VIDEO_MODELS[0];
+    const availableModels = allMusicVideoModels(catalogModels);
+    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect, catalogModels) : availableModels[0];
     const selectedModelId = activeModel.id === MUSIC_VIDEO_MODEL.id ? null : activeModel.id;
-    const offeredForShape = MUSIC_VIDEO_MODELS.filter(model => model.aspects.includes(part.aspect));
-    const hiddenForShape = modelsEnabled ? MUSIC_VIDEO_MODELS.filter(model => !model.aspects.includes(part.aspect)) : [];
+    const offeredForShape = availableModels.filter(model => model.aspects.includes(part.aspect));
+    const hiddenForShape = modelsEnabled ? availableModels.filter(model => !model.aspects.includes(part.aspect)) : [];
+    const activeModelCredits = musicVideoModelCredits(activeModel, catalogModels);
     useEffect(() => {
         let alive = true;
         void fetchAllCatalog().then(rows => { if (alive) setCatalogModels(rows); }).catch(() => undefined);
@@ -68,7 +70,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     // Never cuts_ms, captions or caption_style from a phone (ADR-0381), and never a price: the server sets it.
     // The prompt and the character go into every shot and the look holds the rest (A3); this is the exact text sent (A5).
     const style = styleDirection({ lookId, templateId }, englishText);
-    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId) : null;
+    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId, catalogModels) : null;
     const body = request ? JSON.stringify(request) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
@@ -199,7 +201,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
             !complete && song ? { text: t('app.music.video.receipt.incomplete') } : null,
         ]} />
         {/* What is paid for, named before the price (S7). The price itself comes only from the server quote. */}
-        <Text variant="caption" tone="secondary" testID="video-receipt-settings">{t('app.music.video.receipt.settings', { model: activeModel.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: number(part.lengthSeconds) }), quality: part.resolution })}{part.resolution === '1080p' ? '\n' + t('app.music.video.quality.enlarged') : null}</Text>
+        <Text variant="caption" tone="secondary" testID="video-receipt-settings">{t('app.music.video.receipt.settings', { model: activeModel.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: number(part.lengthSeconds) }), quality: part.resolution })}{activeModelCredits !== null ? ` · ${t('musicVideo.model.perShot', { price: credits(activeModelCredits) })}` : ''}{part.resolution === '1080p' ? '\n' + t('app.music.video.quality.enlarged') : null}</Text>
         {/* On the website both notes are there at once: what is missing, and that the price comes first. */}
         {!quote && !quoting ? <Text variant="caption" tone="secondary">{t('app.music.video.receipt.before')}</Text> : null}
         <Button variant="tertiary" accessibilityRole="link" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />

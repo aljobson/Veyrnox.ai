@@ -23,7 +23,7 @@ import { fetchFreeAllowance } from '../../lib/freeAllowance'; import { captureHa
 import { createFormSheets as sheets } from './createFormStyles';
 import { rememberFilmJob } from '../../lib/filmGenerationReturns';
 import { rememberSubmitted } from '../../lib/submittedRequests';
-import { acceptedSettings, createHandoff, leaveType, nearestDuration, returnToType, skillPromptHref } from '../../lib/createHandoff';
+import { acceptedSettings, createHandoff, leaveType, nearestDuration, referenceKind, returnToType, skillPromptHref } from '../../lib/createHandoff';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { rawText } from '../../lib/i18n/translate';
 import { Image } from 'expo-image';
@@ -475,7 +475,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
             {!complete && results ? <Text variant="caption" tone="secondary">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text> : null}
             {!complete && results ? <Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /> : null}
             {question}
-            <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} onClose={modelSwitch.close} onPick={switchTo} />
+            <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} attachedKinds={references.map(referenceKind)} onClose={modelSwitch.close} onPick={switchTo} />
             <CreateOptionSheets open={sheet} onClose={() => setSheet(null)} model={model} catalog={catalog} frame={frame.node} choices={{ options, resolution, audio, tier }} unit={unit} receipt={firstRunEnabled()}
                 opts={opts} onOpts={value => editDraft(() => setOpts(value))} duration={duration} onDuration={value => editDraft(() => setDuration(value))} prompt={prompt} onModel={switchTo}
                 character={takesCharacter ? { on: characterOn, picks: character, onToggle: value => editDraft(() => setCharacterOn(value)), onChange: value => editDraft(() => setCharacter(value)) } : null}
