@@ -1,6 +1,6 @@
 import { validSavedAt } from '../../../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
 import { getCacheUser, subscribeCacheUser, userDocStorage } from '../../appCache';
-import { LOOKS, migrateLegacyForm, templateById, validMusicVideoMode, validResolution, type Board, type MusicVideoMode, type Part, type Singer } from './shared';
+import { LOOKS, chosenModelId, migrateLegacyForm, templateById, validMusicVideoMode, validResolution, type Board, type MusicVideoMode, type Part, type Singer } from './shared';
 import { plainT } from './text';
 
 // The unsent form, per account. It holds no key and no price. The copy in memory is the one that is read while rendering;
@@ -10,7 +10,7 @@ export const DRAFT_FORMAT = 2;
 export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string; readonly singer?: Singer | null }
 export interface VideoWords { readonly prompt: string; readonly character: string }
 export interface VideoDraft {
-    readonly format?: number; readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly templateId?: string | null;
+    readonly format?: number; readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly modelId?: string | null; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly templateId?: string | null;
     readonly pressed?: string; readonly pressedForm?: string; readonly pressedStyle?: string; readonly bought?: string; readonly pressedWords?: VideoWords;
 }
 export interface RedoDraft { readonly chosen: readonly number[]; readonly texts: Readonly<Record<string, string>>; readonly look: string; readonly pressed?: string; readonly pressedForm?: string }
@@ -58,7 +58,7 @@ function parse(raw: string | null, account: string): VideoDraft | null {
             ...d, savedAt: validSavedAt(d.savedAt) ? d.savedAt : undefined,
             song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null },
             part: { startMs: d.part.startMs, lengthSeconds: d.part.lengthSeconds, aspect: d.part.aspect, resolution: validResolution(d.part.resolution) },
-            lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode),
+            lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', modelId: chosenModelId(d.modelId), mvMode: validMusicVideoMode(d.mvMode),
             character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, templateId: templateById(d.templateId) ? d.templateId : null,
             pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressedStyle: isText(d.pressedStyle) ? d.pressedStyle : undefined,
             pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined,
@@ -95,13 +95,17 @@ export async function loadVideoDraft(account: string): Promise<VideoDraft | null
 }
 export const readVideoDraft = (account: string): VideoDraft | null => mine(account).draft;
 
-type Form = Pick<VideoDraft, 'song' | 'part' | 'lookId' | 'look' | 'mvMode' | 'character' | 'lyricGuide' | 'board' | 'templateId'>;
+type Form = Pick<VideoDraft, 'song' | 'part' | 'lookId' | 'look' | 'modelId' | 'mvMode' | 'character' | 'lyricGuide' | 'board' | 'templateId'>;
 // The key of a form made by an earlier build: the same text as before, so a press it bought still matches.
 const legacyForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.mvMode, d.character, d.lyricGuide, d.look, d.board.shots,
     ...(d.templateId ? [d.templateId] : [])]);
 // The template and the style are added to the key, and so is the resolution: the quote says what was sent.
-const currentForm = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.part.resolution, d.mvMode, d.character, d.lyricGuide,
-    d.lookId ?? null, d.templateId ?? null, d.look, d.board.shots]);
+// A non-default model is appended only when chosen so existing default-model drafts keep their exact key.
+const currentForm = (d: Form) => {
+    const model = chosenModelId(d.modelId);
+    return JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.part.resolution, d.mvMode, d.character, d.lyricGuide,
+        d.lookId ?? null, d.templateId ?? null, d.look, d.board.shots, ...(model ? [model] : [])]);
+};
 // The style and template a press is sent with. A press from an earlier build was keyed without them, so they are kept beside it.
 const styleOf = (d: Pick<Form, 'lookId' | 'templateId'>) => JSON.stringify([d.lookId ?? null, d.templateId ?? null]);
 // The style of a press from an earlier build. A form that still has the press's text is the form that was sent, so its style is too.

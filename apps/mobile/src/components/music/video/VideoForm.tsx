@@ -2,16 +2,17 @@ import { shortfall } from '../../../lib/lowBalance';
 import { needsPlanForQuote, requestOffer } from '../../../lib/paywallPrompt';
 import { ds } from '../../../theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Chip, Text, useThemedStyles } from '../../ui';
+import { Button, Chip, Text, themedStyles, useThemedStyles } from '../../ui';
 import { LoadingSkeleton } from '../../LoadingSkeleton';
 import { plural, t } from '../../../lib/i18n';
 import { english } from '../../../lib/i18n/binding';
+import { fetchAllCatalog, type CatalogModel } from '../../../lib/media';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
-import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, overflowingShots, styleDirection, textProblem, videoRequest } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -33,13 +34,24 @@ import { MusicReferenceLinksCard } from '../MusicReferenceLinksCard';
 // The style is sent in English, as the server and the website expect (MUSIC-VIDEO-FORM-01).
 const englishText = (key: string) => english(key as Parameters<typeof english>[0]);
 
-export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initialSong: string | null; tabs?: ReactNode }) {
+export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoModelsEnabled() }: { who: VideoAccount; initialSong: string | null; tabs?: ReactNode; modelsEnabled?: boolean }) {
     const s = useThemedStyles(videoSheets);
+    const ms = useThemedStyles(modelSheets);
     const [sheet, setSheet] = useState<string | null>(null);
+    const [catalogModels, setCatalogModels] = useState<readonly CatalogModel[]>([]);
     const router = useRouter();
     const { account, gateway } = who;
-    const form = useVideoForm(who, initialSong, asDraftSong);
-    const { song, part, lookId, look, mvMode, character, lyricGuide, board, templateId } = form;
+    const form = useVideoForm(who, initialSong, asDraftSong, modelsEnabled);
+    const { song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } = form;
+    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect) : MUSIC_VIDEO_MODELS[0];
+    const selectedModelId = activeModel.id === MUSIC_VIDEO_MODEL.id ? null : activeModel.id;
+    const offeredForShape = MUSIC_VIDEO_MODELS.filter(model => model.aspects.includes(part.aspect));
+    const hiddenForShape = modelsEnabled ? MUSIC_VIDEO_MODELS.filter(model => !model.aspects.includes(part.aspect)) : [];
+    useEffect(() => {
+        let alive = true;
+        void fetchAllCatalog().then(rows => { if (alive) setCatalogModels(rows); }).catch(() => undefined);
+        return () => { alive = false; };
+    }, []);
     const [quoted, setQuoted] = useState<{ body: string; quote: VideoQuote } | null>(null);
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<VideoError | null>(null);
@@ -56,7 +68,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
     // Never cuts_ms, captions or caption_style from a phone (ADR-0381), and never a price: the server sets it.
     // The prompt and the character go into every shot and the look holds the rest (A3); this is the exact text sent (A5).
     const style = styleDirection({ lookId, templateId }, englishText);
-    const request = song && board ? videoRequest({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }) : null;
+    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId) : null;
     const body = request ? JSON.stringify(request) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
@@ -164,7 +176,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
             counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
             <OptionChip arrow={false} icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
-            <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={MUSIC_VIDEO_MODEL.name} onPress={() => setSheet('model')} />
+            <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={activeModel.name} onPress={() => setSheet('model')} />
             <OptionChip arrow={false} icon="timer" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip arrow={false} icon="expand" setting={t('app.music.video.part.shape')} value={part.aspect} onPress={() => setSheet('format')} />
             <OptionChip arrow={false} icon="sparkle" setting={t('app.music.video.output.quality')} value={part.resolution} onPress={() => setSheet('format')} />
@@ -187,7 +199,7 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
             !complete && song ? { text: t('app.music.video.receipt.incomplete') } : null,
         ]} />
         {/* What is paid for, named before the price (S7). The price itself comes only from the server quote. */}
-        <Text variant="caption" tone="secondary" testID="video-receipt-settings">{t('app.music.video.receipt.settings', { model: MUSIC_VIDEO_MODEL.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: number(part.lengthSeconds) }), quality: part.resolution })}{part.resolution === '1080p' ? '\n' + t('app.music.video.quality.enlarged') : null}</Text>
+        <Text variant="caption" tone="secondary" testID="video-receipt-settings">{t('app.music.video.receipt.settings', { model: activeModel.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: number(part.lengthSeconds) }), quality: part.resolution })}{part.resolution === '1080p' ? '\n' + t('app.music.video.quality.enlarged') : null}</Text>
         {/* On the website both notes are there at once: what is missing, and that the price comes first. */}
         {!quote && !quoting ? <Text variant="caption" tone="secondary">{t('app.music.video.receipt.before')}</Text> : null}
         <Button variant="tertiary" accessibilityRole="link" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
@@ -196,8 +208,38 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.model.label')} visible={sheet === 'model'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
-            <Text variant="bodyStrong">{MUSIC_VIDEO_MODEL.name}</Text>
-            <Text tone="secondary">{t('app.music.video.model.panel')}</Text>
+            <Text tone="secondary">{t('musicVideo.model.panel')}</Text>
+            {modelsEnabled ? <View style={ms.list} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.model.label')}>
+                {offeredForShape.map(model => {
+                    const checked = activeModel.id === model.id;
+                    const shotCredits = musicVideoModelCredits(model, catalogModels);
+                    const priceText = shotCredits !== null ? t('musicVideo.model.perShot', { price: credits(shotCredits) }) : null;
+                    const shotText = t('app.music.video.model.shot', { seconds: number(model.shotSeconds), size: model.shotResolution });
+                    return <Pressable key={model.id} testID={`video-model-${model.id}`} accessibilityRole="radio"
+                        accessibilityLabel={[model.name, shotText, priceText].filter(Boolean).join(', ')} accessibilityState={{ checked }}
+                        onPress={() => form.changeModel(model.id)}
+                        style={[ms.option, checked && ms.optionSelected]}>
+                        <View style={ms.about}>
+                            <Text variant="bodyStrong">{model.name}</Text>
+                            <Text variant="footnote" tone="secondary">{shotText}</Text>
+                        </View>
+                        {priceText ? <Text variant="caption" tone="secondary">{priceText}</Text> : null}
+                    </Pressable>;
+                })}
+            </View> : (() => {
+                const defaultModel = MUSIC_VIDEO_MODELS[0];
+                const shotCredits = musicVideoModelCredits(defaultModel, catalogModels);
+                const priceText = shotCredits !== null ? t('musicVideo.model.perShot', { price: credits(shotCredits) }) : null;
+                const shotText = t('app.music.video.model.shot', { seconds: number(defaultModel.shotSeconds), size: defaultModel.shotResolution });
+                return <View testID={`video-model-${defaultModel.id}`} style={ms.option}>
+                    <View style={ms.about}>
+                        <Text variant="bodyStrong">{defaultModel.name}</Text>
+                        <Text variant="footnote" tone="secondary">{shotText}</Text>
+                    </View>
+                    {priceText ? <Text variant="caption" tone="secondary">{priceText}</Text> : null}
+                </View>;
+            })()}
+            {hiddenForShape.map(model => <Text key={model.id} variant="footnote" tone="secondary">{t('app.music.video.model.onlyShape', { model: model.name, shape: model.aspects.join(', ') })}</Text>)}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.output.title')} visible={sheet === 'format'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             <Text variant="bodyStrong">{t('app.music.video.part.shape')}</Text>
@@ -258,3 +300,26 @@ export function VideoForm({ who, initialSong, tabs }: { who: VideoAccount; initi
         </OptionSheet>
     </SafeKeyboardFormScrollView>;
 }
+
+const modelSheets = themedStyles(p => ({
+    list: { gap: ds.space.sm },
+    about: { flexShrink: 1, gap: ds.space.xxs },
+    option: {
+        minHeight: 48,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: ds.space.sm,
+        paddingHorizontal: ds.space.md,
+        paddingVertical: ds.space.sm,
+        borderRadius: ds.radius.md,
+        borderWidth: 1,
+        borderColor: p.borderStrong,
+        backgroundColor: p.bgElevated1,
+    },
+    optionSelected: {
+        borderColor: p.accent,
+        backgroundColor: p.bgElevated2,
+    },
+}));
