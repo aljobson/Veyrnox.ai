@@ -24,7 +24,7 @@ Supabase gives a first-level token after a password and a second-level token onl
 - Two calls stay allowed at the first level: removing a push token and redeeming a recovery code: `lib/mfaEnforcement.js:26`
 - The gate answers 403 `mfa_required`: `middleware.js:264`, `middleware.js:273`
 - The production config sets the switch to `true`, with a note dated 2026-11-01: `wrangler.jsonc:247`
-- Three places still describe it as off: the module's own header (`lib/mfaEnforcement.js:10`), the staging note (`wrangler.jsonc:376`), and `CLAUDE.md`.
+- Owner decision, 2026-12-20: keep it on. The module header, the staging note in `wrangler.jsonc` and `CLAUDE.md` said it was off; those lines are corrected in this change.
 
 ## Connected to
 
@@ -45,7 +45,7 @@ Supabase gives a first-level token after a password and a second-level token onl
 | `middleware.js` | applies it |
 | `wrangler.jsonc` | the switch |
 
-Not checked: the value on the live Worker (this card reads the repository's config only), and the recovery route.
+Not checked: the value on the live Worker (read from the repository config and the owner's 2026-12-20 decision, not from the deployment), and the recovery route.
 
 ## See
 
