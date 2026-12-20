@@ -9,12 +9,13 @@ export function BrandFontPicker({ fonts, onChange }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const title = t('app.editor.brand.fonts');
-  const current = fonts.join(', ');
+  // No choice saved yet: the kit writes with the first font, as on the phone.
+  const shown = fonts.length ? fonts : [TEXT_FONTS[0]], current = shown.join(', ');
   return <div className="space-y-1" onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); } }}>
     <p className="text-xs font-bold">{title}</p>
-    <button type="button" data-testid="brand-fonts" aria-label={current ? `${title}: ${current}` : title} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}
+    <button type="button" data-testid="brand-fonts" aria-label={`${title}: ${current}`} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-vx-border bg-vx-base px-3 py-2 text-start text-xs focus-visible:outline focus-visible:outline-vx-accent">
-      <span className="min-w-0 truncate" style={fonts.length === 1 ? { fontFamily: fonts[0] } : undefined}>{current || '-'}</span>
+      <span className="min-w-0 truncate" style={shown.length === 1 ? { fontFamily: shown[0] } : undefined}>{current}</span>
       <span aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>▾</span>
     </button>
     <div id={listId} hidden={!open} role="group" aria-label={title} className="rounded-xl border border-vx-border bg-vx-base p-2">
