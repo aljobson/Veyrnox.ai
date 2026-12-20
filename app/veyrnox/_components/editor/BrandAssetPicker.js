@@ -22,7 +22,7 @@ export function BrandAssetPicker({workspaceId,assets,disabled,useDisabled,onChan
     const [knownTypes,setKnownTypes]=useState({});
     const [removing,setRemoving]=useState(null),[projectId,setProjectId]=useState('');
     const projects=useBrandProjects(workspaceId);
-    const files=catalog?.assets.filter(asset=>!projects.hidden.includes(asset.project_id) && (!projectId || asset.project_id===projectId)) || [];
+    const files=catalog?.assets.filter(asset=>!projectId || asset.project_id===projectId) || [];
     const assetKeys=JSON.stringify(assets.map(({projectId,assetId})=>({projectId,assetId})));
     const typeIdentity=`${workspaceId}:${assetKeys}`;
     const logoTypes=knownTypes.identity===typeIdentity ? knownTypes.types : {};
