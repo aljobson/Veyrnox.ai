@@ -1,9 +1,10 @@
+import * as introFocus from '../src/components/introFocus';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import FirstRun from '../src/app/(app)/first-run';
-import { fetchCatalogCached, type CatalogModel } from '../src/lib/media';
+import { estimateCredits, fetchCatalogCached, type CatalogModel } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
 import { writeFirstGoal } from '../src/lib/firstGoalStore';
 import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstOnboardingOver, writeFirstProfile } from '../src/lib/firstProfileStore';
@@ -282,7 +283,7 @@ describe('one question (ADR-0380 phase 4)', () => {
 
     const next = () => press(t('vibe.language.continue'));
     const shared = async (work = false, finish = true) => {
-        await press(t(work ? 'intro.business' : 'intro.hobbyist'));
+        await press(t(work ? 'onboarding.intro.business' : 'onboarding.intro.hobbyist'));
         await next();
         await press(work ? 'Instagram Reels · 9:16' : t('create.firstRun.dest.private'));
         expect(writeFirstOnboardingOver).not.toHaveBeenCalled();
@@ -416,25 +417,67 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.video'));
         await shared();
-        await press(t('intro.how'));
+        await press(t('onboarding.intro.how'));
         expect(mockPush).not.toHaveBeenCalled();
         await next();
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: modelId === 'saved-video' ? modelId : video.id } });
         expect(replayFirstOnboarding).toHaveBeenCalledWith(expect.anything(), expect.anything(), complete('video'));
     });
 
+    test('measured speed wins over a lower video quote when Lite is absent', async () => {
+        const fast = { ...mockPrompt, modality: 'text-to-video', id: 'hailuo-02-kie', credits: 39, durations: [5] };
+        const slow = { ...fast, id: 'wan-2.5-kie', credits: 5 };
+        jest.mocked(fetchCatalogCached).mockResolvedValueOnce({ value: [slow, fast] } as never);
+        await mount();
+        await press(t('create.firstGoal.video'));
+        await shared();
+        await press(t('onboarding.intro.story'));
+        await next();
+        const chosen = [slow, fast].find(m => m.id === mockPush.mock.calls[0][0].params.modelId)!;
+        expect(chosen.id).toBe(fast.id);
+        expect(estimateCredits(chosen, 5)).toBe(39);
+    });
+
+    test('fresh headings receive focus once and Back returns focus to the checked role', async () => {
+        const focus = jest.spyOn(introFocus, 'scheduleIntroFocus');
+        try {
+            await mount();
+            await press(t('create.firstGoal.video'));
+            expect(focus).toHaveBeenCalledTimes(1);
+            const heading = focus.mock.calls[0][0];
+            await press(t('onboarding.intro.creator'));
+            expect(focus).toHaveBeenCalledTimes(1);
+            await next();
+            expect(focus).toHaveBeenCalledTimes(2);
+            expect(focus.mock.calls[1][0]).toBe(heading);
+            await press(t('onboarding.back'));
+            expect(focus).toHaveBeenCalledTimes(3);
+            expect(focus.mock.calls[2][0]).not.toBe(heading);
+            expect(labelled(t('onboarding.intro.creator'))?.props.accessibilityState.checked).toBe(true);
+        } finally { focus.mockRestore(); }
+    });
+
+    test.each(['editVideo', 'editMusic'] as const)('returned Edit choice stays selected (%s)', async choice => {
+        await mount();
+        await press(t(`create.firstGoal.${choice}`));
+        await press(t('onboarding.back'));
+        for (const id of ['editVideo', 'editMusic'] as const) {
+            expect(labelled(t(`create.firstGoal.${id}`))?.props.accessibilityState).toMatchObject({ disabled: false, selected: id === choice });
+        }
+    });
+
     test('missing video stays on step three and a failed write retries without a second route', async () => {
         await mount();
         await press(t('create.firstGoal.video'));
         await shared();
-        await press(t('intro.story'));
+        await press(t('onboarding.intro.story'));
         await next();
         expect(mockReplace).not.toHaveBeenCalled();
         expect(writeFirstGoal).not.toHaveBeenCalled();
         jest.mocked(fetchCatalogCached).mockResolvedValue({ value: [{ ...mockPrompt, modality: 'text-to-video', id: 'v' }] } as never);
         jest.mocked(writeFirstOnboardingOver).mockResolvedValueOnce(false);
         await press(t('recovery.retry'));
-        expect(hasText(t('intro.error'))).toBe(true);
+        expect(hasText(t('onboarding.intro.error'))).toBe(true);
         expect(mockPush).not.toHaveBeenCalled();
         await press(t('recovery.retry'));
         expect(mockPush).toHaveBeenCalledTimes(1);

@@ -65,9 +65,9 @@ export function FirstRunQuestion({ loading = false, busy = false, draft, error, 
             </View>
             <View style={styles.list}>
                 {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
-                    layout="row" restoreFocus={selection?.choice === choice.id} role="button" disabled={busy} onFocus={() => setFocusedChoice(choice.id)} onBlur={() => setFocusedChoice(current => (current === choice.id ? null : current))}
+                    layout="row" selected={selection?.choice === choice.id} restoreFocus={selection?.choice === choice.id} role="button" disabled={busy} onFocus={() => setFocusedChoice(choice.id)} onBlur={() => setFocusedChoice(current => (current === choice.id ? null : current))}
                     onPress={() => select({ goal: choice.goal, choice: choice.id })} />)}
-                <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} restoreFocus={selection?.choice === 'publish'} layout="row" role="button" disabled={busy}
+                <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} selected={selection?.choice === 'publish'} restoreFocus={selection?.choice === 'publish'} layout="row" role="button" disabled={busy}
                     onFocus={() => setFocusedChoice('publish')} onBlur={() => setFocusedChoice(current => current === 'publish' ? null : current)}
                     onPress={() => select({ goal: 'publish', choice: 'publish' })} />
             </View>

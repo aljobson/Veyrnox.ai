@@ -75,6 +75,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
     const visible = presented && active;
     const playing = visible && !failed && (manual ?? autoplay);
     const fail = () => {
+        setFrameId('');
         setFailed(true);
         setFailures(n => n + 1);
         setShown(false);
@@ -85,7 +86,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
     useEffect(() => { setManual(old => firstRun && old === false ? false : null); }, [firstRun, reduced, reader]);
     useEffect(() => { if (firstRun ? !visible : !active) { setManual(old => firstRun && old !== null ? false : null); setShown(false); } }, [visible, firstRun, active]);
     useEffect(() => {
-        if (!firstRun || !playing || !autoplay || lockedClip || GOAL_SHOWCASE_CLIP_COUNT < 2) return;
+        if (!firstRun || frameId !== activeClip.id || !playing || !autoplay || lockedClip || GOAL_SHOWCASE_CLIP_COUNT < 2) return;
         const timer = setTimeout(() => {
             setClipIndex(current => nextShowcaseClipIndex(current, GOAL_SHOWCASE_CLIP_COUNT));
             setShown(false);
@@ -93,17 +94,17 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
             setFailures(0);
         }, GOAL_PREVIEW_CYCLE_MS);
         return () => clearTimeout(timer);
-    }, [firstRun, playing, autoplay, clipIndex, lockedClip]);
+    }, [firstRun, playing, autoplay, clipIndex, lockedClip, frameId, activeClip.id]);
     const { height, width, fontScale } = useWindowDimensions();
     const beside = !firstRun && fontScale < 1.6;
     const frame = beside ? { width: Math.min(width * .46, Math.min(128, Math.max(88, height - 692)) * 1928 / 1072) } : { width: '100%' as const };
     const videoUrl = resolveShowcaseUrl(activeClip.video);
     const posterSource = activeClip.poster ? { uri: resolveShowcaseUrl(activeClip.poster) } : require('../../assets/first-run/ellis-dance.jpg');
     if (firstRun) {
-        const label = failed ? t('intro.retry') : playing ? t('intro.pause') : manual === false ? t('intro.resume') : t('intro.play');
-        const description = activeClip.goalChoice === 'video' ? t('intro.montage') : activeClip.goalChoice === 'image' ? t('intro.comic')
-            : activeClip.goalChoice === 'audio' ? t('intro.dj') : activeClip.goalChoice === 'edit-video' ? t('intro.sky')
-            : activeClip.goalChoice === 'edit-music' ? t('intro.duo') : t('intro.dance');
+        const label = failed ? t('onboarding.intro.retry') : playing ? t('onboarding.intro.pause') : manual === false ? t('onboarding.intro.resume') : t('onboarding.intro.play');
+        const description = activeClip.goalChoice === 'video' ? t('onboarding.intro.montage') : activeClip.goalChoice === 'image' ? t('onboarding.intro.comic')
+            : activeClip.goalChoice === 'audio' ? t('onboarding.intro.dj') : activeClip.goalChoice === 'edit-video' ? t('onboarding.intro.sky')
+            : activeClip.goalChoice === 'edit-music' ? t('onboarding.intro.duo') : t('onboarding.intro.dance');
         const ready = frameId === activeClip.id;
         return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
             <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }]}>
@@ -111,7 +112,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
                 {!ready || failed ? <Image source={posterSource} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
             </View>
             {total ? <Text variant="caption" style={overlay.badge}>{plural('library.cost', total)}</Text> : null}
-            {failed ? <Text accessibilityRole="alert" style={overlay.error}>{t('intro.unavailable')}</Text> : null}
+            {failed ? <Text accessibilityRole="alert" style={overlay.error}>{t('onboarding.intro.unavailable')}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={description}
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
                 style={[overlay.control, focused && { borderColor: 'white' }]}

@@ -143,7 +143,7 @@ describe('the signed-out screen', () => {
     const hasText = (text: string) => root.container.queryAll(n => n.props.children === text).length > 0;
     const next = () => press(t('vibe.language.continue'));
     const shared = async () => {
-        await press(t('intro.creator'));
+        await press(t('onboarding.intro.creator'));
         await next();
         await press('TikTok · 9:16');
         await next();
@@ -153,9 +153,9 @@ describe('the signed-out screen', () => {
         await mount();
         await press(t(`create.firstGoal.${choice}`));
         const total = choice === 'video' ? 3 : 2;
-        const step = (current: number) => expect(hasText(t('intro.step', { current, total }))).toBe(true);
+        const step = (current: number) => expect(hasText(t('onboarding.intro.step', { current, total }))).toBe(true);
         step(1);
-        await press(t('intro.creator'));
+        await press(t('onboarding.intro.creator'));
         await next();
         await restart();
         step(2);
@@ -167,7 +167,7 @@ describe('the signed-out screen', () => {
         await next();
         if (choice === 'video') {
             step(3);
-            await press(t('intro.story'));
+            await press(t('onboarding.intro.story'));
             await press(t('onboarding.back'));
             await next();
             step(3);
@@ -188,7 +188,7 @@ describe('the signed-out screen', () => {
     test.each([1, 2, 3])('skip on step %i discards partial answers', async step => {
         await mount();
         await press(t('create.firstGoal.video'));
-        if (step > 1) { await press(t('intro.creator')); await next(); }
+        if (step > 1) { await press(t('onboarding.intro.creator')); await next(); }
         if (step > 2) { await press('TikTok · 9:16'); await next(); }
         await press(t('create.firstGoal.skip'));
         expect(stored()).toMatchObject({ goal: 'skipped', role: null, destination: null });
@@ -241,7 +241,7 @@ describe('the signed-out screen', () => {
         await mount();
         await press(t('create.firstGoal.video'));
         await shared();
-        await press(t('intro.product'));
+        await press(t('onboarding.intro.product'));
         for (let i = 0; i < 3; i++) await press(t('onboarding.back'));
         await press(t('create.firstGoal.editMusic'));
         await next();

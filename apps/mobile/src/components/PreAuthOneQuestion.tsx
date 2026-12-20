@@ -40,7 +40,7 @@ export function PreAuthOneQuestion() {
         if (leaving.current) return;
         setError(undefined);
         setDraft(next);
-        void storeIntro('guest', next).catch(() => { if (alive.current) setError(t('intro.error')); });
+        void storeIntro('guest', next).catch(() => { if (alive.current) setError(t('onboarding.intro.error')); });
     }
     async function transition(action: 'offer' | 'close' | 'review' | 'skip' | 'browse' | 'existing') {
         if (leaving.current) return;
@@ -79,7 +79,7 @@ export function PreAuthOneQuestion() {
                 else { navigation.current.replace('/preview'); return; }
             }
         } catch {
-            if (alive.current) setError(t('intro.error'));
+            if (alive.current) setError(t('onboarding.intro.error'));
         }
         leaving.current = false;
         if (alive.current) setBusy(false);

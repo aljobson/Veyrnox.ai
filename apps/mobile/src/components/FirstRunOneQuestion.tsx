@@ -80,7 +80,7 @@ export function FirstRunOneQuestion() {
         if (!task?.user || !task.current() || finishing.current) return;
         setDraft(next);
         setError(undefined);
-        void storeIntro('user.' + task.user, next).catch(() => { if (task.current()) setError(t('intro.error')); });
+        void storeIntro('user.' + task.user, next).catch(() => { if (task.current()) setError(t('onboarding.intro.error')); });
     }
     async function answer(goal: OneQuestionGoal, choice?: OneQuestionChoice, answers?: IntroDraft) {
         const task = loaded.current;
@@ -131,7 +131,7 @@ export function FirstRunOneQuestion() {
             else if (goal === 'publish') services.current.router.push('/publish');
             else if (goal === 'edit') services.current.router.push(choice === 'edit-music' ? '/beats' : '/editor');
         } catch {
-            if (valid()) setError(t('intro.error'));
+            if (valid()) setError(t('onboarding.intro.error'));
         } finally {
             if (valid() && !leaving.current) { finishing.current = false; setBusy(false); }
         }

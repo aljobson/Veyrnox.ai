@@ -60,5 +60,5 @@ export function takeVideoHint(owner: string | null, model: string) {
     return videoHint(draft);
 }
 export function videoHint(draft: IntroDraft | null) {
-    return draft?.preset ? { placeholder: t(`intro.${draft.preset}Hint`), example: firstRunExample(draft.role, 'video') } : null;
+    return draft?.preset ? { placeholder: t(`onboarding.intro.${draft.preset}Hint`), example: firstRunExample(draft.role, 'video') } : null;
 }

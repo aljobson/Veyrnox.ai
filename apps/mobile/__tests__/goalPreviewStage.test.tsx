@@ -223,3 +223,24 @@ test('hiding a first-run preview pauses the same player and only resumes automat
     expect(player.play).toHaveBeenCalledTimes(2);
     expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Resume preview')).toHaveLength(1);
 });
+
+test('stalled first frame announces once and retries the same clip before rotation', async () => {
+    jest.useFakeTimers();
+    await act(async () => root.render(<GoalPreviewStage firstRun />));
+    act(() => jest.advanceTimersByTime(9999));
+    expect(mockPlayers).toHaveLength(1);
+    act(() => jest.advanceTimersByTime(1));
+    const alerts = () => root.container.queryAll(n => n.props.accessibilityRole === 'alert');
+    expect(alerts()).toHaveLength(1);
+    expect(textOf(alerts()[0])).toContain('Preview unavailable');
+    act(() => jest.advanceTimersByTime(10000));
+    expect(alerts()).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Retry preview')).toHaveLength(1);
+    toggle();
+    expect(mockPlayers[1].source).toBe(mockPlayers[0].source);
+    act(() => jest.advanceTimersByTime(6000));
+    expect(mockPlayers).toHaveLength(2);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
+    expect(mockPlayers[2].source).toContain('viral-flash-comic');
+});

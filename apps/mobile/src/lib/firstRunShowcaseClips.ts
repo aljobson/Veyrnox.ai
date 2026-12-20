@@ -1,3 +1,4 @@
+import { speedRank } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { useEffect, useState } from 'react';
 import { subscribeCacheUser } from './appCache';
 import { CLIP_EDIT_MODEL } from './clipEdit';
@@ -120,8 +121,17 @@ export function toolModelForChoice(
     choice: OneQuestionChoice,
     models: readonly CatalogModel[],
 ): CatalogModel | null {
-    if (choice === 'video' || choice === 'image') {
-        const preferred = choice === 'image' ? 'flux-2-pro' : 'veo-3.1-lite-kie';
+    if (choice === 'video') {
+        const eligible = models.filter(model => starterModel([model], choice));
+        const rank = speedRank(eligible);
+        return eligible.sort((a, b) =>
+            (rank(a) === rank(b) ? 0 : rank(a) - rank(b))
+            || a.credits - b.credits
+            || (a.name || a.id).localeCompare(b.name || b.id)
+            || a.id.localeCompare(b.id))[0] ?? null;
+    }
+    if (choice === 'image') {
+        const preferred = 'flux-2-pro';
         return models.find(m => !m.gated && m.id === preferred && !!starterModel([m], choice))
             ?? starterModel(models, choice);
     }

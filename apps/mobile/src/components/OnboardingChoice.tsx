@@ -1,5 +1,6 @@
+import { scheduleIntroFocus } from './introFocus';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { EASE_OUT } from '../lib/motionCurves';
 import { touchTarget } from '../lib/a11y';
@@ -43,12 +44,7 @@ export function OnboardingChoice({ label, icon, tone, layout, intro, restoreFocu
     const control = useRef<ComponentRef<typeof Pressable>>(null);
     const restore = useRef(restoreFocus);
     useEffect(() => {
-        if (!restore.current) return;
-        const id = requestAnimationFrame(() => {
-            control.current?.focus?.();
-            if (control.current) AccessibilityInfo.sendAccessibilityEvent?.(control.current, 'focus');
-        });
-        return () => cancelAnimationFrame(id);
+        if (restore.current) return scheduleIntroFocus(control);
     }, []);
     const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
     useEffect(() => {
@@ -74,7 +70,7 @@ export function OnboardingChoice({ label, icon, tone, layout, intro, restoreFocu
                 ref={control}
                 accessibilityRole={role}
                 accessibilityLabel={rawText(label)}
-                accessibilityState={role === 'radio' ? { checked: selected } : { disabled }}
+                accessibilityState={role === 'radio' ? { checked: selected } : { disabled, selected }}
                 disabled={disabled}
                 onPress={onPress}
                 onFocus={onFocus}
