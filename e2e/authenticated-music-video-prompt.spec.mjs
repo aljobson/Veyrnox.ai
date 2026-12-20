@@ -2,7 +2,8 @@ import { test, expect, installProductFixtures } from './fixtures/authenticated-p
 import { readFileSync } from 'node:fs';
 
 // AI Music Video takes the prompt length Create a Video takes for the same model, and any model can be picked after any other.
-// Needs the server to run with APP_RUNTIME_FLAGS='{"musicVideo":true,"musicVideoModels":true}'. Every request is answered here:
+// Needs the server to run with APP_RUNTIME_FLAGS='{"musicVideo":true,"musicVideoModels":true}' and
+// MUSIC_RUNTIME_FLAGS='{"ui":true}'. Every request is answered here:
 // nothing is generated or charged, and the quote is a synthetic one made from the catalog's prices.
 const models = JSON.parse(readFileSync(new URL('../tests/fixtures/createPickerCatalog.json', import.meta.url), 'utf8'));
 const SONG = { id: '00000000-0000-4000-8000-000000000031', version_id: '00000000-0000-4000-8000-000000000032', title: 'Harbour Lights', audio_url: '/api/v1/jobs/00000000-0000-4000-8000-000000000033/asset', job_id: '00000000-0000-4000-8000-000000000033', created_at: '2026-12-19T00:00:00.000Z' };
