@@ -3582,6 +3582,18 @@
     "ratio": 1.8
   },
   {
+    "id": "wins.usedLess",
+    "english": "Used less",
+    "translation": "Seltener genutzt",
+    "ratio": 1.78
+  },
+  {
+    "id": "wins.mostUsed",
+    "english": "Most used",
+    "translation": "Am meisten genutzt",
+    "ratio": 2.0
+  },
+  {
     "id": "job.holdToDelete",
     "english": "Hold to delete",
     "translation": "Gedrückt halten zum Löschen",

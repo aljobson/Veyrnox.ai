@@ -3420,6 +3420,12 @@
     "ratio": 1.8
   },
   {
+    "id": "wins.highlights",
+    "english": "Highlights",
+    "translation": "Momentos destacados",
+    "ratio": 1.9
+  },
+  {
     "id": "job.holdToDelete",
     "english": "Hold to delete",
     "translation": "Mantén pulsado para eliminar",
