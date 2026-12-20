@@ -1,7 +1,7 @@
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import { AuthIntro, INTRO_GIVE_UP_MS, INTRO_HOLD_MS, INTRO_MARK_MS, INTRO_NAME_MS, INTRO_WIPE_MS, claimAuthIntro, resetAuthIntroForTests } from '../src/components/AuthIntro';
+import { AuthIntro, INTRO_BURST_MS, INTRO_GIVE_UP_MS, INTRO_HOLD_MS, INTRO_MARK_MS, INTRO_NAME_MS, INTRO_WIPE_MS, claimAuthIntro, resetAuthIntroForTests } from '../src/components/AuthIntro';
 import { ds } from '../src/theme';
 
 jest.mock('expo-image', () => ({ Image: 'ExpoImage' }));
@@ -119,4 +119,26 @@ test('the intro is hidden from a screen reader', async () => {
     await show(true);
     const cover = root.container.queryAll(n => n.props.importantForAccessibility === 'no-hide-descendants')[0];
     expect(cover.props.accessibilityElementsHidden).toBe(true);
+});
+
+const burstRuns = (timing: jest.SpyInstance) => timing.mock.calls.filter(([, config]) => config.easing === RN.Easing.linear && config.duration === INTRO_BURST_MS);
+
+test('a burst of rings and sparkles plays with the logo, on the native driver', async () => {
+    setUp();
+    const timing = jest.spyOn(RN.Animated, 'timing');
+    await show(true);
+    expect(burstRuns(timing)).toEqual([[expect.anything(), expect.objectContaining({ toValue: 1, useNativeDriver: true })]]);
+    const burst = root.container.queryAll(n => n.props.testID === 'auth-intro-burst')[0];
+    expect(burst.props.pointerEvents).toBe('none');
+});
+
+test('under Reduce Motion there is no burst', async () => {
+    setUp({ reduced: true });
+    const start = jest.fn();
+    const real = RN.Animated.timing;
+    jest.spyOn(RN.Animated, 'timing').mockImplementation(((value: any, config: any) => (
+        config.easing === RN.Easing.linear ? { start, stop: jest.fn() } : real(value, config)
+    )) as any);
+    await show(true);
+    expect(start).not.toHaveBeenCalled();
 });
