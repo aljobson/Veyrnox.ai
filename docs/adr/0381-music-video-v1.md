@@ -641,3 +641,16 @@ change in this amendment. `app/veyrnox/_lib/music/video/model.mjs` is the one ta
   spend limit and breaker; make recovery, refunds and reconciliation use the shot's own supplier instead of `crun`; freeze the
   kie payload exactly; refuse Hailuo for any shape but 16:9; and apply each model's text limit to a quote and a redo. Until
   that claim exists, the worker sends no kie shot and the Crun shots go on.
+
+## Amendment: finishing pass price 62 -> 108 Credits (2026-12-20)
+
+The owner keeps at least a 1.5x markup on every Crun price (ADR-0383). The 24 Crun credits recorded for
+`vidu/lip-sync` came from one probe. The owner's Crun logs, read 2026-12-20, show charges of 36 (2026-12-13)
+and 72 (2026-12-17). The charge varies between jobs; why is not confirmed.
+
+- **Price.** `latentsync`, which prices the finishing line, is 108 Credits (72 x 1.5). The Crun standby route
+  records $0.3495 (72 / 206). The row's own cost stays fal's $0.2000. Migration 0714.
+- **Effect.** Every music video costs 46 Credits more. An open quote at the old price is refused as
+  `PRICE_CHANGED` with no debit; admitted videos and their refunds keep the credits they paid.
+- **This replaces** "Price unchanged" in the 2026-12-05 amendment above.
+- **Limit.** The price is flat. A charge above 72 Crun credits would fall below 1.5x again.

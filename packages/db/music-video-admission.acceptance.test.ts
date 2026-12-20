@@ -116,6 +116,13 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   afterEach(async () => { await c.query('ROLLBACK'); });
   after(async () => { if (c) c.release(); if (pool) await pool.end(); });
 
+  // ADR-0381 amendment 2026-12-20: Crun billed up to 72 credits for Vidu Lip Sync; the price keeps at least 1.5x of that.
+  it('prices the finishing pass at 1.5 times the dearest billed Crun lip sync', async () => {
+    assert.equal((await one('SELECT private.music_video_lip_sync_price() credits')).credits, 108);
+    const route = await one("SELECT cost_per_unit::text cost, state FROM public.model_routes WHERE model_id='latentsync' AND supplier='crun'");
+    assert.deepEqual(route, { cost: '0.3495', state: 'standby' });
+  });
+
   it('prices 5/8/9/15/30 seconds from the catalog and the ordinary render quote', async () => {
     const f = await fixture();
     for (const seconds of [5, 8, 9, 15, 30]) {
