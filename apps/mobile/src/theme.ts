@@ -282,17 +282,21 @@ export const brandColors = {
     google: { light: { fill: '#ffffff', border: '#747775', text: '#1f1f1f' }, dark: { fill: '#131314', border: '#8e918f', text: '#e3e3e3' } },
     apple: { light: { fill: '#000000', text: '#ffffff' }, dark: { fill: '#ffffff', text: '#000000' } },
 };
-// The login screen the owner chose by picture (2026-12-12). These pale fills carry dark ink, so they are the same in light and
-// dark mode. They belong to that screen only; change them only when the owner approves a new picture.
+// The login screen the owner chose by picture (2026-12-12); the owner asked for stronger colours on 2026-12-20. These fills
+// carry dark ink, so they are the same in light and dark mode. They belong to that screen only; change them only when the
+// owner asks.
 export const loginLook = {
     ink: '#17171A',
-    tiles: { photo: '#FFE0F0', video: '#DDF5FF', idea: '#DDF9F1' },
-    consent: { fill: '#FFF2C7', onFill: '#FFD65A', onEdge: '#E4A900', ink: '#34343A', link: '#725500', box: '#FFFFFF', boxEdge: '#9D7600' },
-    google: { fill: '#E2F4FF', edge: '#8AD4F5', markFill: '#FFFFFF' },
-    passkey: { fill: '#E9DEFF', edge: '#C5A8FF' },
-    email: { fill: '#DDF9F1', edge: '#93DFC9' },
-    // Dimmed enough to read as off, with the words still above 4.5:1 on the card in both modes.
-    offOpacity: 0.65,
+    tiles: { photo: '#FF8FC4', video: '#6FCBFF', idea: '#5FE3BB' },
+    consent: { fill: '#FFE066', onFill: '#FFC61A', onEdge: '#D99A00', ink: '#34343A', link: '#5E4600', box: '#FFFFFF', boxEdge: '#9D7600' },
+    // A button that is off takes its softer fill and dims its words only, so its logo or icon stays at full strength.
+    google: { fill: '#B5E1FF', edge: '#4DB8F0', offFill: '#CAE9FF', offEdge: '#7FCCF4', markFill: '#FFFFFF' },
+    passkey: { fill: '#CDB0FF', edge: '#9B6BFF', offFill: '#DBC6FF', offEdge: '#B794FF' },
+    email: { fill: '#9EEFD5', edge: '#3CC9A3', offFill: '#B9F3E1', offEdge: '#73D8BD' },
+    // The words of a button that is off: still above 4.5:1 on its softer fill.
+    offWordsOpacity: 0.72,
+    // Apple's own button cannot be recoloured, so it is dimmed whole while it is off.
+    offOpacity: 0.72,
 } as const;
 export const ds = {
     space: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 40, hero: 56, gutter: 20 },
