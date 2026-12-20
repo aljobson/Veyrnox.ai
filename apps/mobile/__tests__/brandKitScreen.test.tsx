@@ -228,11 +228,12 @@ test('deleting a saved project asks for confirmation and removes only the picked
 
     // Confirm deletes only the picked project.
     const confirm = alertButtons.find(b => b.text === t('projects.delete'))!;
+    expect(alertSpy.mock.calls[0][1]).toBe('Delete this project? This cannot be undone.');
     await act(async () => { confirm.onPress?.(); });
 
+    // Removing a project chip from Brand kit must NEVER delete the server project from Library or user edits.
     const deletes = mockRequest.mock.calls.filter(([, init]) => init?.method === 'DELETE');
-    expect(deletes).toHaveLength(1);
-    expect(deletes[0][0]).toContain(`/api/v1/projects/${WS}`);
+    expect(deletes).toHaveLength(0);
     expect(has('Untitled edit')).toBe(false);
     expect(has('Build a Smart Cut')).toBe(true);
     alertSpy.mockRestore();
