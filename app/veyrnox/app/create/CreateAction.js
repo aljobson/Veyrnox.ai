@@ -7,7 +7,7 @@ export function CreateAction({
     offerNew, cancel, onSubmit, draftRecovery, sending, attachConverting, sourcesConverting, hasJobs, editedAfterResult,
     videoBlocked, catalogStatus, reloadCatalog, sourceBlocked, templateBlocked, model, animationMismatch, missingPrompt, promptTooLong, missingVoice,
     invalidAudioDuration, balance, payable, missingSource, sourceFit, missingConsent, activeBatch, unsupportedSource, t, n,
-    locale, number, creditLabel, generationCostLabel, freeLeft
+    locale, number, creditLabel, generationCostLabel, freeLeft, templatePriceModel
 }) {
   const guard = usePaidPress();
   return (<>
@@ -19,12 +19,11 @@ export function CreateAction({
         ariaLabel={!sending && offerNew ? t("app.create.newGeneration") : undefined}
         label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : t(catalogStatus === 'loading' ? 'app.b90.check' : 'app.b90.create')}
         price={offerNew ? null : model && catalogStatus === 'live' ? payable === 0 ? generationCostLabel(0) : creditLabel(payable) : catalogStatus === 'unavailable' ? t('app.b90.noPrice') : null}
-        amount={!offerNew && model && catalogStatus === 'live' ? payable : null} amountKind={model?.kind} />
+        amount={!offerNew && model && catalogStatus === 'live' ? payable : null} amountKind={model?.kind}
+        finePrint={model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")} />
     </div>
+    {!offerNew && catalogStatus === 'live' && templatePriceModel && <p data-testid="create-template-price" className="mt-1 text-center text-[11px] text-vx-fg-body">{t('app.create.priceTemplateModel', { name: templatePriceModel.name })}</p>}
     {!offerNew && catalogStatus === 'unavailable' && <p role="status">{t('app.b90.failed')} <button type="button" className="min-h-12 underline" onClick={reloadCatalog}>{t('app.hardPaywall.retry')}</button></p>}
-    <div className="mt-2 text-center text-[11px] text-vx-fg-muted">
-      {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}
-    </div>
     {!offerNew && balance != null && payable > balance && <p role="status">{t('app.b90.need', { have: number(balance), cost: number(payable), short: number(payable - balance) })}</p>}
   </div>
   {activeBatch && <button type="button" disabled={sending} onClick={cancel} className="min-h-12 w-full p-2 text-xs">{t('app.create.startNewBatch')}</button>}

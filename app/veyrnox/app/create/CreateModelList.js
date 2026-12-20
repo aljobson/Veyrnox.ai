@@ -15,7 +15,7 @@ export function CreateModelList({
   return (<>            <div className="flex items-baseline justify-between mb-3">
               <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
-                goalModels?.length === 1 && <span className="text-xs text-vx-fg-muted">{t('app.b90.only')}</span>
+                pickerModels.length > 0 && <span className="text-xs text-vx-fg-muted">{t(goalModels?.length === 1 ? 'app.b90.only' : 'label.Credits')}</span>
               ) : catalogStatus === 'loading' ? (
                 <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.checkingPrices")}</span>
               ) : (

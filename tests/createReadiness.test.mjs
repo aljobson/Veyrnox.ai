@@ -47,6 +47,7 @@ test('Create explains why the priced action is waiting in the modular form', () 
   assert.match(form, /createInputBlockers\(state\)/);
   assert.match(form, /app\.create\.readiness\.pending/);
   assert.match(form, /app\.create\.readiness\.ready/);
-  assert.match(form, /inputBlockers\.map/);
+  assert.match(form, /listed = inputBlockers\.filter\(blocker => blocker\.id !== 'source-left-out'\)/, 'the file notice explains that one');
+  assert.match(form, /listed\.map/);
   assert.match(voice, /\{value\.length\} \/ \{VOICE_MAX\}/);
 });

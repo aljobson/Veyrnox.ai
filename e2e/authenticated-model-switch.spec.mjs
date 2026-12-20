@@ -69,6 +69,9 @@ test('a Kling template on Create a Video: switching model works, and the price c
   }
   await pick(page, 'veo-3.1-lite-kie');
   expect(await amount(page)).not.toBe(before);
+  await expect(page.getByTestId('create-template-price')).toContainText('The price has changed from the template’s model');
+  await expect(create(page)).toHaveText(/^Create · [\d,]+ credits$/);
+  await page.getByTestId('create-template-price').scrollIntoViewIfNeeded();
   await shot(page, 'video-3-veo');
   expect(sent(fixture)).toEqual([]);
 });
@@ -100,10 +103,13 @@ test('Create an Image with a photo attached: every model can be picked, and one 
     if (takesPhoto) await expect(create(page)).toBeEnabled(); else await expect(create(page)).toBeDisabled();
   }
   await pick(page, 'nano-banana-kie');
-  await expect(page.getByTestId('create-files-left-out')).toContainText('Nano Banana');
+  await expect(page.getByTestId('create-files-left-out')).toContainText('Nano Banana uses text only. Remove the photo to continue, or switch to');
+  await expect(page.getByText('Choose another template')).toHaveCount(0);
+  await page.getByTestId('create-files-left-out').scrollIntoViewIfNeeded();
   await shot(page, 'image-2-no-photo-model');
   const other = start === 'nano-banana-pro-edit' ? 'nano-banana-pro-edit-grsai' : 'nano-banana-pro-edit';
   await pick(page, other);
+  await expect(create(page)).toHaveText(/^Create · [\d,]+ credits$/);
   await shot(page, 'image-3-photo-model');
   await create(page).click();
   await expect.poll(() => sent(fixture).length).toBe(1);

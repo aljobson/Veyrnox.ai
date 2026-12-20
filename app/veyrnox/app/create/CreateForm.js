@@ -19,6 +19,8 @@ export function CreateForm({
     prompt, setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptTooLong, state, promptDisplay
 }) {
   const inputBlockers = createInputBlockers(state) || [];
+  // Files the model cannot take are counted here and explained once, in the file notice with its Remove and Switch buttons.
+  const listed = inputBlockers.filter(blocker => blocker.id !== 'source-left-out');
   return (<>
   <div className="space-y-3">
     <PromptBox data-assistant-target="create.prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} readOnly={!hydrated} aria-busy={!hydrated} data-client-ready={hydrated ? 'true' : 'false'}
@@ -39,8 +41,8 @@ export function CreateForm({
         </strong>
         <span className="text-xs text-vx-fg-muted">{t(inputBlockers.length ? 'app.create.readiness.pendingHelp' : 'app.create.readiness.readyHelp')}</span>
       </div>
-      {inputBlockers.length ? <ul className="mt-2 grid gap-1 text-xs text-vx-fg-muted sm:grid-cols-2">
-        {inputBlockers.map((blocker) => <li key={blocker.id}>• {t(blocker.key, blocker.vars?.inputKey ? { input: t(blocker.vars.inputKey) } : blocker.vars)}</li>)}
+      {listed.length ? <ul className="mt-2 grid gap-1 text-xs text-vx-fg-muted sm:grid-cols-2">
+        {listed.map((blocker) => <li key={blocker.id}>• {t(blocker.key, blocker.vars?.inputKey ? { input: t(blocker.vars.inputKey) } : blocker.vars)}</li>)}
       </ul> : null}
     </section>
     <CreateAction {...state} />

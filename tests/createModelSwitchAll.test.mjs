@@ -84,8 +84,49 @@ test('with a photo attached, a model that takes no photo says so beside its row;
     for (const model of IMAGE_WITH_PHOTO) {
       const note = find(tree, node => node.props?.id === `create-model-reason-${model.id}`);
       if (PHOTO_MODELS.includes(model.id)) assert.equal(note, undefined, model.id);
-      else assert.equal(note.props.children, `app.create.attach.cantUseFile:${JSON.stringify({ current: model.name })}`);
+      else assert.equal(note.props.children, `app.create.attach.textOnly:${JSON.stringify({ current: model.name })}`);
     }
+  } finally { h.close(); }
+});
+
+// Every text on the form, message props included.
+const texts = (node, out = []) => {
+  if (typeof node === 'string') out.push(node);
+  else if (Array.isArray(node)) node.forEach(item => texts(item, out));
+  else if (node?.props) { texts(node.props.message, out); texts(node.props.children, out); }
+  return out;
+};
+const byTest = (tree, id) => find(tree, node => node.props?.['data-testid'] === id);
+const press = (tree, name) => find(tree, node => node.type === 'button' && (String(node.props.children).startsWith(name) || String(node.props['aria-label']).startsWith(name)));
+test('a words-only model with a photo attached gives one explanation, and both Remove and Switch open Create', async () => {
+  for (const way of ['app.publish.smartlink.remove', 'app.create.attach.switchTo']) {
+    const h = harness({ preset: photoTemplate.id, model: photoTemplate.model }, {
+      fetchedPreset: photoTemplate, models: IMAGE_WITH_PHOTO, handoff: photo(), handoffTemplateId: photoTemplate.id, upload: async () => KEY });
+    try {
+      let tree = await h.settle();
+      row(tree, 'seedream-4').props.onClick(); tree = await h.settle();
+      const message = byTest(tree, 'create-files-left-out').props.children;
+      assert.match(message, /^app\.create\.attach\.textOnly:.* app\.create\.attach\.keepPhoto:/);
+      assert.equal(generate(tree).props.disabled, true);
+      const said = texts(tree).join(' ');
+      assert.doesNotMatch(said, /presets\.fidelity\.blocked/, 'nothing says to choose another template');
+      assert.equal(find(tree, node => node.props?.id === 'vx-generate-why').props.className, 'sr-only', 'the instruction is not shown twice');
+      assert.match(String(press(tree, 'app.create.attach.switchTo').props.children), / · app\.create\.credits/, 'Switch shows its price');
+      assert.equal(byTest(tree, 'create-template-price'), undefined);
+      press(tree, way).props.onClick(); tree = await h.settle();
+      assert.equal(generate(tree).props.disabled, false, way);
+      assert.equal(Boolean(byTest(tree, 'create-template-price')), way === 'app.publish.smartlink.remove' && serverPrice(IMAGE_WITH_PHOTO.find(m => m.id === 'seedream-4'), 5) !== serverPrice(IMAGE_WITH_PHOTO.find(m => m.id === photoTemplate.model), 5));
+      assert.deepEqual(h.requests, []);
+    } finally { h.close(); }
+  }
+});
+test('on another model than the template\'s, a line under Create says the price moved; on its own model nothing is said', async () => {
+  const h = harness({ model: 'kling-2.6-pro-kie' }, { models: VIDEO });
+  try {
+    let tree = await h.settle();
+    assert.equal(byTest(tree, 'create-template-price'), undefined);
+    tree = await pick(h, tree, VIDEO.find(model => model.id === 'veo-3.1-lite-kie'));
+    assert.match(byTest(tree, 'create-template-price').props.children, /^app\.create\.priceTemplateModel:/);
   } finally { h.close(); }
 });
 

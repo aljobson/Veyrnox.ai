@@ -36,6 +36,7 @@ import { outputDurationLabel } from '../../_lib/chatMedia';
 import { sourceList, generationSourceState, generationSlotKind, hasGenerationSource } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
+import { choseTextOnly, isTextOnlyModel, switchPrices } from '../../_lib/createSwitchPrice';
 import { useSourceFit } from '../../_lib/useSourceFit';
 import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlaceholder.js';
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
@@ -217,12 +218,12 @@ export function useCreateState() {
   // Notes beside a model, never a lock: what it would not take from this form. The attached files are named first.
   const modelSwapIssue = (candidate) => {
     const unused = swapId ? 0 : leftOutFiles(candidate.media, fitSources(candidate.media, sources)).length;
-    return unused ? { code: 'files', count: unused, name: candidate.name }
+    return unused ? { code: 'files', count: unused, name: candidate.name, textOnly: isTextOnlyModel(candidate) }
       : templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });
   };
   const modelSwapIssueText = (issue) => issue?.code === 'prompt-too-long'
     ? promptOverText(t, locale, issue.count, issue.max)
-    : issue?.code === 'files' ? t(issue.count === 1 ? 'app.create.attach.cantUseFile' : 'app.create.attach.cantUseFiles', { current: issue.name })
+    : issue?.code === 'files' ? t(issue.textOnly ? 'app.create.attach.textOnly' : issue.count === 1 ? 'app.create.attach.cantUseFile' : 'app.create.attach.cantUseFiles', { current: issue.name })
       : issue?.code === 'audio-purpose' ? t('app.create.templateAudioModelSwitch') : '';
   // An exact template prompt that points at a source video or audio we cannot supply cannot reproduce its preview (templateSourceBlock).
   const sourceTemplateId = (activeTemplate || keptTemplate)?.id;
@@ -231,7 +232,7 @@ export function useCreateState() {
   const promptNeedsVideo = /@video\s*[_-]?\d|<<<\s*video/i.test(prompt);
   const sourceReferenceBlocked = useMemo(() => !swapId && (fidelityBlocked(sourceContract) || templateSourceUnsupported(activeTemplate || keptTemplate)), [swapId, sourceContract, activeTemplate, keptTemplate]);
   const photosUnavailable = sourceContract?.class === 'bound' && modelId === sourceContract.modelId && (!catalogLive || templatePhotosUnavailable(sourceContract, model?.media));
-  const imagePhotoRequired = imageTemplateNeedsPhoto(activeTemplate || keptTemplate);
+  const imagePhotoRequired = !choseTextOnly(keptTemplate, catalogLive, model) && imageTemplateNeedsPhoto(activeTemplate || keptTemplate);
   const imagePhotoUnavailable = imagePhotoRequired && (!catalogLive || !imageTemplateModelAvailable(activeTemplate || keptTemplate, model));
   const swapPromptKept = !swapId && swapTemplatePromptKept(activeTemplate || keptTemplate, prompt);
   const templateBlocked = imagePhotoUnavailable || photosUnavailable || sourceReferenceBlocked || swapPromptKept || (!swapId && promptNeedsVideo);
@@ -314,6 +315,7 @@ export function useCreateState() {
   const activeTier = tierOptions.find((o) => o.id === resolution) || tierOptions.find((o) => o.id === model?.resolutionTiers?.base) || null;
   const tierUnit = model ? Math.max(model.credits, Math.ceil(model.credits * (activeTier?.multiplier ?? 1) - 1e-9)) : 0;
   const unitCost = swap.scene ? swap.scene.credits : model ? (model.kind === 'video' ? clipCredits(tierUnit, Number(duration.replace('s', ''))) : tierUnit) : 0;
+  const { switchOfferCost, templatePriceModel } = switchPrices({ switchOffer, keptTemplate, templateModel: linkedTemplateModel, model, filesLeftOut, duration, unitCost });
   const videoBlocked = !!strictVideo && (!draftRecovery.transferCurrent() || !catalogLive || !matchesVideo(model, strictVideo)
     || (strictVideo.aspect && aspect !== strictVideo.aspect) || duration !== strictVideo.durationSeconds + 's'
     || unitCost !== strictVideo.videoFit.credits);
@@ -487,7 +489,7 @@ export function useCreateState() {
     resultModelName, likenessRejected, frameFallback, setError, soundEligible, continueWithGeneratedSound, soundRequested,
     continuationError, focusCreateControl, keptTemplateModel, templateDuration, templateImageRequired, templateImageSource,
     templateImageCount, fidelity, templateBlocked, voice, photoContract, boundCount, setVoice, animationPortrait,
-    portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, leftOut, filesLeftOut, switchOffer, switchForFiles: edit(switchForFiles), addFilesOpen,
+    portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, leftOut, filesLeftOut, switchOffer, switchOfferCost, templatePriceModel, switchForFiles: edit(switchForFiles), addFilesOpen,
     attachFiles, templatesOpen, goal, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,

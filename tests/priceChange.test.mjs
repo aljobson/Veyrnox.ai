@@ -35,7 +35,7 @@ function button(file = 'PricedGenerateButton.js', name = 'PricedGenerateButton')
   const before = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
   const h = hookHarness({ browser: { setTimeout: (fn, ms) => { pending.set(++id, { fn, ms }); return id; }, clearTimeout: key => pending.delete(key) } });
   const priced = h.load('app/veyrnox/_lib/usePriceChange.js', {
-    '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: (key, vars) => `${key}(${vars.change}|${vars.price})` }) },
+    '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: (key, vars) => `${key}(${vars.count ?? `${vars.change}|${vars.price}`})` }) },
     './priceChange.mjs': rules,
   });
   const loaded = h.load(`app/veyrnox/_components/create/${file}`, {
@@ -52,7 +52,8 @@ test('the Create button shows the total and the change, and speaks only after th
   ui.render({ price: '9 credits', amount: 9 });
   ui.render({ price: '12 credits', amount: 12 });
   const moving = ui.render({ price: '14 credits', amount: 14 });
-  assert.equal(shown(moving), '+5');
+  assert.equal(shown(moving), 'app.create.priceMore(5)');
+  assert.deepEqual([moving.find(n => n.type === 'button').props.children].flat().filter(Boolean), ['Create · 14 credits'], 'the button carries the total alone');
   assert.equal(said(moving), '');
   assert.equal([...ui.pending.values()].filter(x => x.ms === rules.PRICE_SETTLE_MS).length, 1, 'one announcement waits, however many steps');
   ui.fire(rules.PRICE_SETTLE_MS);
@@ -73,9 +74,9 @@ test('a price that is being checked never shows a stale change', () => {
 test('the shared priced button shows a change only where the caller gives a known amount', () => {
   const ui = button('PricedCreateButton.jsx', 'TrackedCreateButton');
   const props = (count, amount = count) => ({ creditsText: `${count} credits`, amount, amountKind: 'speech' });
-  const inner = list => list.find(n => 'mark' in (n.props || {})).props.mark;
+  const inner = list => list.find(n => 'note' in (n.props || {})).props.note;
   ui.render(props(4));
-  assert.equal(inner(ui.render(props(8))), '+4');
+  assert.equal(inner(ui.render(props(8))), 'app.create.priceMore(4)');
   ui.fire(rules.PRICE_SETTLE_MS);
   assert.equal(said(ui.render(props(8))), 'app.create.priceChanged(+4|8 credits)');
   assert.equal(inner(ui.render(props(0, null))), '', 'a price being checked clears it');
