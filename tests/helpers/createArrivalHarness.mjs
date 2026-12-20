@@ -65,7 +65,7 @@ const addFilesDialog = tree => find(tree, node => node.type === AddFilesDialog);
 
 // Execute the real page's hooks/effects and event handlers offline. Only I/O
 // and unrelated child components are stubbed; recipe and submit logic is real.
-function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload, receiptLayout = false, refuse = null } = {}) {
+function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload, receiptLayout = false, refuse = null, freeMap = {} } = {}) {
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
   if (saved) landingDraft.writeStudioDraft(storage, saved);
@@ -128,7 +128,7 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     '../../../../lib/createAttach.mjs': createAttach,
     '../../../../lib/createLeftOut.mjs': createLeftOut,
     '../../_lib/createSwitchPrice': createSwitchPrice,
-    '../../_lib/useFreeAllowance': { useFreeAllowance: () => ({}) },
+    '../../_lib/useFreeAllowance': { useFreeAllowance: () => freeMap },
     '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {}, addJob() {} }) },
     '../../_lib/starterModels': { starterModel: () => original, modelsForGoal: models => models },
     '../../_lib/modelTiers': { TIERS: [], filterByTier: models => models },

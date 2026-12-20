@@ -1,4 +1,4 @@
-jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
+import { storeIntro, readIntro } from '../src/lib/introDraft';
 import * as pendingLink from '../src/lib/pendingLink';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
@@ -10,6 +10,7 @@ import { loadFirstAnswers, loadFirstOnboarding, readAccountDestinationAspect, re
 import { PRE_AUTH_ONBOARDING_SLOT } from '../src/lib/preAuthOnboarding';
 import { t } from '../src/lib/i18n';
 
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 jest.setTimeout(20000);
 
 const mockDisk = new Map<string, string>();
@@ -141,29 +142,70 @@ describe('the signed-out screen', () => {
     afterEach(async () => { await act(async () => root.unmount()); });
 
     const hasText = (text: string) => root.container.queryAll(n => n.props.children === text).length > 0;
-    test.each(['image', 'video', 'audio', 'editVideo', 'editMusic'] as const)('%s shows the second step before continuing', async choice => {
+    const next = () => press(t('vibe.language.continue'));
+    const shared = async () => {
+        await press(t('onboarding.intro.creator'));
+        await next();
+        await press('TikTok · 9:16');
+        await next();
+    };
+    const restart = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
+    test.each(['image', 'video', 'audio', 'editVideo', 'editMusic', 'publish'] as const)('%s resumes exactly and offers once after final Continue', async choice => {
         await mount();
-        const label = t(`create.firstGoal.${choice}`);
-        await press(label);
-        expect(mockReplace).not.toHaveBeenCalled();
-        expect(hasText(t('onboarding.role.title'))).toBe(false);
-        await press(label);
-        expect(mockReplace).not.toHaveBeenCalled();
+        await press(t(`create.firstGoal.${choice}`));
+        const total = choice === 'video' ? 3 : 2;
+        const step = (current: number) => expect(hasText(t('onboarding.intro.step', { current, total }))).toBe(true);
+        step(1);
+        await press(t('onboarding.intro.creator'));
+        await next();
+        await restart();
+        step(2);
+        await press(t('onboarding.back'));
+        step(1);
+        await next();
+        await press('TikTok · 9:16');
+        expect(mockDisk.has(PRE_AUTH_ONBOARDING_SLOT)).toBe(false);
+        await next();
+        if (choice === 'video') {
+            step(3);
+            await press(t('onboarding.intro.story'));
+            await press(t('onboarding.back'));
+            await next();
+            step(3);
+            await next();
+        }
+        expect(hasText(t('paywallOffer.title'))).toBe(true);
+        await restart();
         expect(hasText(t('paywallOffer.title'))).toBe(true);
         await press(t('credits.paywall.later'));
         const edit = choice.startsWith('edit');
-        expect(mockReplace).toHaveBeenCalledWith(edit ? { pathname: '/sign-in', params: { from: 'onboarding' } }
+        expect(mockReplace).toHaveBeenCalledWith(edit || choice === 'publish' ? { pathname: '/sign-in', params: { from: 'onboarding' } }
             : { pathname: '/try-create', params: { kind: choice === 'audio' ? 'song' : choice } });
-        expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, role: null, destination: null, completed: true, pending: true });
+        expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, role: 'creator', destination: 'tiktok', completed: true, pending: true });
+        expect(stored()).not.toHaveProperty('preset');
+        if (edit) expect(stored().route).toBe(choice === 'editMusic' ? '/beats' : '/editor');
+    });
+
+    test.each([1, 2, 3])('skip on step %i discards partial answers', async step => {
+        await mount();
+        await press(t('create.firstGoal.video'));
+        if (step > 1) { await press(t('onboarding.intro.creator')); await next(); }
+        if (step > 2) { await press('TikTok · 9:16'); await next(); }
+        await press(t('create.firstGoal.skip'));
+        expect(stored()).toMatchObject({ goal: 'skipped', role: null, destination: null });
+        expect(hasText(t('paywallOffer.title'))).toBe(false);
     });
 
     test.each(['paywallOffer.terms', 'chrome.privacyPolicy'] as const)('%s opens in place and returns to the offer', async key => {
         await mount();
         await press(t('create.firstGoal.image'));
-        await press(t('create.firstGoal.image'));
+        await shared();
         await press(t(key), true);
-        expect(hasText(t('paywallOffer.title'))).toBe(false);
+        const offer = () => root.container.queryAll(n => n.props.testID === 'onboarding-offer')[0];
+        expect(offer().props.accessibilityElementsHidden).toBe(true);
+        expect(offer().props.style.display).toBe('none');
         await press(t('common.close'));
+        expect(offer().props.accessibilityElementsHidden).toBe(false);
         expect(hasText(t('paywallOffer.title'))).toBe(true);
         expect(mockReplace).not.toHaveBeenCalled();
     });
@@ -173,7 +215,7 @@ describe('the signed-out screen', () => {
         try {
             await mount();
             await press(t('create.firstGoal.image'));
-            await press(t('create.firstGoal.image'));
+            await shared();
             expect(remember).not.toHaveBeenCalled();
             await press(t(key));
             expect(remember).toHaveBeenCalledWith('/credits');
@@ -189,21 +231,24 @@ describe('the signed-out screen', () => {
         expect(stored()).toMatchObject({ goal: 'skipped', resume: 'preview' });
     });
 
-    test('an older goal and role survive resume without another question', async () => {
+    test('a legacy saved goal alone cannot trigger an offer', async () => {
         mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, goal: 'video', role: 'business', destination: null, completed: false }));
         await mount();
-        await press(t('credits.paywall.later'));
-        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/try-create', params: { kind: 'video' } });
-        expect(stored()).toMatchObject({ goal: 'video', role: 'business', destination: null, completed: true });
+        expect(hasText(t('paywallOffer.title'))).toBe(false);
+        expect(mockReplace).not.toHaveBeenCalled();
     });
 
-    test('Back allows a new choice before opening the form', async () => {
+    test('changing from Video to Edit Music keeps shared answers only', async () => {
         await mount();
-        await press(t('create.firstGoal.image'));
-        await press(t('preview.back'));
-        await press(t('create.firstGoal.audio'));
-        await press(t('create.firstGoal.audio'));
-        expect(stored()).toMatchObject({ goal: 'audio' });
+        await press(t('create.firstGoal.video'));
+        await shared();
+        await press(t('onboarding.intro.product'));
+        for (let i = 0; i < 3; i++) await press(t('onboarding.back'));
+        await press(t('create.firstGoal.editMusic'));
+        await next();
+        await next();
+        await press(t('credits.paywall.later'));
+        expect(stored()).toMatchObject({ goal: 'edit', route: '/beats', role: 'creator', destination: 'tiktok' });
     });
 
     test('"I already have an account" claims no answer', async () => {
@@ -222,4 +267,38 @@ describe('the signed-out screen', () => {
         expect(mockPush).not.toHaveBeenCalled();
         expect(stored()).toMatchObject({ goal: null, role: null, destination: null, completed: true, pending: false, resume: 'preview' });
     });
+});
+
+test('the v1 queue syncs both profile fields and completes without a video preset', async () => {
+    const record = { ...goalOnlyOnboarding('video', { role: 'business', destination: 'youtube' }),
+        version: 1, currentStep: 'recap', completed: false, completeRequested: true } as const;
+    await writeFirstOnboarding('A', record);
+    const sent: unknown[] = [];
+    const request = async (_path: string, init?: { body?: string }) => {
+        if (init?.body) sent.push(JSON.parse(init.body));
+        return { goal: 'video', role: 'business', destination: 'youtube', version: 1, current_step: null, completed: true };
+    };
+    await replayFirstOnboarding({ request } as unknown as ApiClient, task('A'), record);
+    expect(sent).toEqual([
+        { version: 1, current_step: 'goal', completed: false, goal: 'video' },
+        { version: 1, current_step: 'destination', completed: false, destination: 'youtube' },
+        { version: 1, current_step: 'role', completed: false, role: 'business' },
+        { version: 1, current_step: 'recap', completed: true },
+    ]);
+    expect(await readFirstOnboarding('A')).toMatchObject({ completed: true, role: 'business', destination: 'youtube' });
+});
+
+test('resettable intro slots isolate concurrent accounts and guest drafts', async () => {
+    const video = { choice: 'video', goal: 'video', step: 1 } as const;
+    const image = { choice: 'image', goal: 'image', step: 1 } as const;
+    await Promise.all([storeIntro('user.A', video), storeIntro('user.B', image), storeIntro('guest', image)]);
+    expect(await readIntro('user.A')).toMatchObject(video);
+    expect(await readIntro('user.B')).toMatchObject(image);
+    await storeIntro('user.A', null);
+    expect(await readIntro('user.A')).toBeNull();
+    expect(await readIntro('user.B')).toMatchObject(image);
+    expect(await readIntro('guest')).toMatchObject(image);
+    await storeIntro('user.B', null);
+    await storeIntro('guest', null);
+    expect(mockDisk.size).toBe(0);
 });

@@ -2,9 +2,8 @@ import { act } from 'react';
 import { AppState, AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
-import { FirstRunQuestion } from '../src/components/FirstRunQuestion';
 import { GoalImageExample } from '../src/components/GoalImageExample';
-import { chipScrollOffset, FIRST_RUN_PREVIEW_ASPECT_RATIO, GoalPreviewStage } from '../src/components/GoalPreviewStage';
+import { FIRST_RUN_PREVIEW_ASPECT_RATIO, GoalPreviewStage } from '../src/components/GoalPreviewStage';
 import { FIRST_RUN_CLOSING_SHOWCASE_CLIP, FIRST_RUN_MENU_SHOWCASE_CLIPS, FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
 import type { CatalogModel } from '../src/lib/media';
 import { DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
@@ -97,138 +96,44 @@ test('first run menu shows only the first three locked clips while keeping all s
         'viral-flash-comic',
         'creator-community-nightlife-dj-set',
     ]);
-
     await act(async () => root.render(<GoalPreviewStage firstRun />));
-    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(1);
-    expect(byTestId('goal-preview-clip-viral-flash-comic')).toHaveLength(1);
-    expect(byTestId('goal-preview-clip-creator-community-nightlife-dj-set')).toHaveLength(1);
-    expect(byTestId('goal-preview-clip-creator-edit-the-sky')).toHaveLength(0);
-    expect(byTestId('goal-preview-clip-creator-community-music-video-duo')).toHaveLength(0);
-    expect(byTestId('goal-preview-clip-kling:3:36:chanel_dance')).toHaveLength(0);
-
-    const firstPlayer = mockPlayers[0];
-    expect(firstPlayer.source).toMatch(/showcase\/viral-modern-montage\.mp4$/);
-    expect(firstPlayer.muted && firstPlayer.loop).toBe(true);
-    expect(firstPlayer.play).toHaveBeenCalled();
-    // Preview pricing matches the Create a video tool quote (Veo 3.1 Lite 8s = 46 credits), not Kling 135.
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Modern Montage');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('46');
-    expect(textOf(byTestId('goal-preview-caption')[0])).not.toContain('135');
-    // Fixed Flash Comic (1080:604) landscape frame and cover fit across all three menu clips.
-    const expectFixedCoverFrame = () => {
-        expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(FIRST_RUN_PREVIEW_ASPECT_RATIO);
-        expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
-        expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
-        if (nodes('Image').length > 0) expect(nodes('Image')[0].props.contentFit).toBe('cover');
-    };
-    expectFixedCoverFrame();
-    // Poster stays visible until first frame renders, then disappears, and returns on error.
-    expect(nodes('Image')).toHaveLength(1);
+    expect(byTestId('goal-preview-caption')).toHaveLength(0);
+    expect(byTestId('goal-preview-chips')).toHaveLength(0);
+    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+    expect(StyleSheet.flatten(byTestId('goal-preview-stage')[0].props.style).aspectRatio).toBe(FIRST_RUN_PREVIEW_ASPECT_RATIO);
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Pause preview')).toHaveLength(1);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
-    expect(nodes('Image')).toHaveLength(0);
-
-    // Auto-rotates through the three menu clips every 5s and wraps back to Modern Montage.
-    // Each preview caption matches its tool's catalog price (Image: 8, Song: 18).
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
-    expect(mockPlayers[1].source).toMatch(/showcase\/viral-flash-comic\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Flash Comic');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('8');
-    expectFixedCoverFrame();
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
-    expect(mockPlayers[2].source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Nightlife DJ Set');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('18');
-    expectFixedCoverFrame();
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS); });
-    expect(mockPlayers[3].source).toMatch(/showcase\/viral-modern-montage\.mp4$/);
-
-    // Selecting Nightlife DJ Set chip directly switches to it and recovers poster on error.
-    act(() => { byTestId('goal-preview-clip-creator-community-nightlife-dj-set')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
-    expect(mockPlayers[4].source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
-    expectFixedCoverFrame();
-    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
-    expect(nodes('Image')).toHaveLength(0);
-    act(() => mockPlayers[4].emitStatus('error'));
-    expect(nodes('Image')).toHaveLength(1);
-});
-
-test('selectedChoice locks first-run preview to the matching menu clip without auto-cycling', async () => {
-    jest.useFakeTimers();
-    await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice="image" />));
-    expect(mockPlayers[0].source).toMatch(/showcase\/viral-flash-comic\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Flash Comic');
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
+    toggle();
+    expect(mockPlayers[0].pause).toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
     expect(mockPlayers).toHaveLength(1);
+    toggle();
+    act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
+    expect(mockPlayers[1].source).toContain('viral-flash-comic');
 });
 
-test('Create a Song shows its locked clip and the menu row without a credit cost, and the other screens keep theirs', async () => {
-    mockCatalogModels = [
-        { id: 'veo-3.1-lite-kie', name: 'Veo 3.1 Lite', modality: 'text-to-video', credits: 23, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'flux-2-pro', name: 'Flux 2 Pro', modality: 'text-to-image', credits: 8, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'ace-step-1.5', name: 'ACE-Step 1.5', modality: 'text-to-audio', credits: 18, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-    ];
-    const press = (label: string) => act(async () => {
-        root.container.queryAll(n => !!n.props.onClick && textOf(n).includes(label))[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 });
-    });
-    const caption = () => byTestId('goal-preview-caption')[0];
-    await act(async () => root.render(<FirstRunQuestion onAnswer={jest.fn()} />));
-    await press('Create a Song');
-    expect(nodes('VideoView')[0].props.player.source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
-    expect(textOf(caption())).toBe('Nightlife DJ Set');
-    expect(caption().props.accessibilityLabel).toBe('Nightlife DJ Set');
-    expect(byTestId('goal-preview-chips')).toHaveLength(1);
-    // Browsing the row on this screen never brings a cost back.
-    act(() => { byTestId('goal-preview-clip-viral-flash-comic')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
-    expect(textOf(caption())).toBe('Flash Comic');
-
-    await press('Back');
-    await press('Create a video');
-    expect(textOf(caption())).toContain('46');
-});
-
-test('remaining three locked clips render on their selected screens in the 1080:604 cover frame without auto-cycling', async () => {
+test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id without a title or extra controls', async clip => {
     jest.useFakeTimers();
-    mockCatalogModels = [
-        { id: 'clip-edit', name: 'Clip Edit', modality: 'video-to-video', credits: 2, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'kling-3.0-i2v', name: 'Kling 3.0', modality: 'image-to-video', credits: 135, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } },
-    ];
-    mockShowcaseCredits = { 'kling:3:36:chanel_dance': 170 };
-
-    // 4. Edit a video -> Edit the Sky (matches clip-edit tool price: 2 credits)
-    await act(async () => root.render(<GoalPreviewStage key="edit-video" firstRun selectedChoice="edit-video" />));
-    expect(mockPlayers[0].source).toMatch(/showcase\/creator-edit-the-sky\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Edit the Sky');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('2');
-    expect(textOf(byTestId('goal-preview-caption')[0])).not.toContain('135');
-    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
-    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
-    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(0);
-    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
+    mockShowcaseCredits = { [clip.id]: 42 };
+    await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice={clip.goalChoice}
+        lockedClipId={clip.goalChoice ? undefined : FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} hideCredits={clip.goalChoice === 'audio'} />));
+    act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
     expect(mockPlayers).toHaveLength(1);
+    expect(mockPlayers[0].source.endsWith(clip.video)).toBe(true);
+    expect(byTestId('goal-preview-caption')).toHaveLength(0);
+    expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(1);
+    expect(root.container.queryAll(n => n.children.includes('42 credits')).length > 0).toBe(clip.goalChoice !== 'audio');
+});
 
-    // 5. Edit music -> Music Video Duo (on-device studio: no misleading 135-credit label)
-    await act(async () => root.render(<GoalPreviewStage key="edit-music" firstRun selectedChoice="edit-music" />));
-    expect(mockPlayers[1].source).toMatch(/showcase\/creator-community-music-video-duo\.mp4$/);
-    expect(textOf(byTestId('goal-preview-caption')[0])).toBe('Music Video Duo');
-    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
-    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
-    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(0);
-    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
-    expect(mockPlayers).toHaveLength(2);
-
-    // 6. Last screen in flow (Publish something) -> Chanel Dance
-    await act(async () => root.render(<GoalPreviewStage key="publish" firstRun lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />));
-    expect(mockPlayers[2].source).toBe('https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_video/chanel_dance.mp4');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Chanel Dance');
-    expect(textOf(byTestId('goal-preview-caption')[0])).toContain('170');
-    expect(byTestId('goal-preview-frame')[0].props.style.aspectRatio).toBeCloseTo(1080 / 604);
-    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
-    expect(byTestId('goal-preview-clip-viral-modern-montage')).toHaveLength(0);
-    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
-    act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
-    expect(mockPlayers).toHaveLength(3);
+test('manual preview and retry stay on the same clip', async () => {
+    reduceMotion = true;
+    await act(async () => root.render(<GoalPreviewStage firstRun />));
+    expect(mockPlayers).toHaveLength(0);
+    toggle();
+    act(() => mockPlayers[0].emitStatus('error'));
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Retry preview')).toHaveLength(1);
+    toggle();
+    expect(mockPlayers[1].source).toBe(mockPlayers[0].source);
 });
 
 test('reduced motion never starts playback automatically', async () => {
@@ -302,20 +207,40 @@ test('first-run GoalImageExample caption preserves themed primary text color ins
     expect(StyleSheet.flatten(paywallCaption.props.style).color).toBe('white');
 });
 
-test('active menu tab scrolls into view when a longer localized third tab overflows the row', async () => {
-    // Spanish "Sesión de DJ nocturna" sits past a 345px phone row width; chipScrollOffset centers it into view.
-    expect(chipScrollOffset({ x: 0, width: 140 }, 345)).toBe(0);
-    expect(chipScrollOffset({ x: 270, width: 175 }, 345)).toBe(185);
+test('hiding a first-run preview pauses the same player and only resumes automatic playback', async () => {
+    const present = async (visible: boolean) => { await act(async () => root.render(<GoalPreviewStage firstRun presented={visible} />)); };
+    await present(true);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    const player = mockPlayers[0];
+    await present(false);
+    expect(player.pause).toHaveBeenCalled();
+    await present(true);
+    expect(player.play).toHaveBeenCalledTimes(2);
+    toggle();
+    await present(false);
+    await present(true);
+    expect(mockPlayers).toHaveLength(1);
+    expect(player.play).toHaveBeenCalledTimes(2);
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Resume preview')).toHaveLength(1);
+});
 
-    await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice="audio" />));
-    const chipsScroll = byTestId('goal-preview-chips')[0];
-    const thirdChip = byTestId('goal-preview-clip-creator-community-nightlife-dj-set')[0];
-    expect(chipsScroll.props.horizontal).toBe(true);
-    expect(typeof chipsScroll.props.onLayout).toBe('function');
-    expect(typeof thirdChip.props.onLayout).toBe('function');
-    act(() => {
-        chipsScroll.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 345, height: 48 } } });
-        thirdChip.props.onLayout({ nativeEvent: { layout: { x: 270, y: 0, width: 175, height: 44 } } });
-    });
-    expect(thirdChip.props.accessibilityState).toEqual({ selected: true });
+test('stalled first frame announces once and retries the same clip before rotation', async () => {
+    jest.useFakeTimers();
+    await act(async () => root.render(<GoalPreviewStage firstRun />));
+    act(() => jest.advanceTimersByTime(9999));
+    expect(mockPlayers).toHaveLength(1);
+    act(() => jest.advanceTimersByTime(1));
+    const alerts = () => root.container.queryAll(n => n.props.accessibilityRole === 'alert');
+    expect(alerts()).toHaveLength(1);
+    expect(textOf(alerts()[0])).toContain('Preview unavailable');
+    act(() => jest.advanceTimersByTime(10000));
+    expect(alerts()).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Retry preview')).toHaveLength(1);
+    toggle();
+    expect(mockPlayers[1].source).toBe(mockPlayers[0].source);
+    act(() => jest.advanceTimersByTime(6000));
+    expect(mockPlayers).toHaveLength(2);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
+    expect(mockPlayers[2].source).toContain('viral-flash-comic');
 });

@@ -1,3 +1,4 @@
+import { useVideoIntro } from './useVideoIntro';
 import { needsPlanForQuote } from '../../lib/paywallPrompt';
 import { offerAfterSave, refusedAfterSave } from './offerAfterSave';
 import { CreateComposer } from './CreateComposer';
@@ -106,6 +107,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const [cinema, setCinema] = useState<Cinema>(DEFAULT_CINEMA);
     const [characterOn, setCharacterOn] = useState(false);
     const [character, setCharacter] = useState<Picks>({});
+    const intro = useVideoIntro(getCacheUser() ?? null, modelId, profileEpoch);
     const [restored, setRestored] = useState(false);
     const [recoveredPrompt, setRecoveredPrompt] = useState<string | null>(null);
     const [note, setNote] = useState<string | null>(null);
@@ -191,8 +193,16 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
                 // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
                 setOpts(value => ({ ...value, aspect: value.aspect ?? base.aspect, negative: value.negative || base.negative }));
-                setReferences(referencesFromHandoff(handedSources));
-                setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null);
+                const received = referencesFromHandoff(handedSources);
+                setReferences(received);
+                const destinations = slotsFor(found).filter(slot => received.some(ref => ref.slot === slot.slot)).map(slot => slot.label);
+                const removed = handedSources?.removed ?? 0;
+                const adjustment = [
+                    destinations.length ? t('handoff.attachedUnder', { slots: destinations.join(', ') }) : null,
+                    handedSources?.unavailable ? t('handoff.reattach', { count: handedSources.unavailable }) : null,
+                    removed ? t('handoff.noRoom', { model: found.name, count: removed }) : null,
+                ].filter(Boolean).join(' ');
+                setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? adjustment : null);
                 if (handedSources?.settings) {
                     const saved = acceptedSettings(found, handedSources.settings);
                     setPrompt(typeof presetPrompt === 'string' ? presetPrompt : '');
@@ -421,10 +431,11 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
             {results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : null}
             {boundCount && !photosUnavailable ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : null}
             {sourceItems.length > 0 && <SourceTiles api={api} items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}
-            {text_ ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
+            {isVideo && intro && !prompt && !restored ? <Text tone="secondary">{intro.example}</Text> : null}
+            {text_ && (!isVideo || intro !== undefined) ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
                             value={prompt}
                             onChangeText={value => editDraft(() => setPrompt(value))}
-                            placeholder={t(PLACEHOLDER[text_.key] ?? (speech ? 'form.describeSpeech' : isSoundPass(model) ? 'form.describeSoundPass' : promptRequired(model) ? (kindOf(model.modality) === 'audio' ? 'form.describeCreate' : 'mobile.describe') : isVideo ? 'form.describeMotion' : kindOf(model.modality) === 'audio' ? 'form.describeSound' : 'form.describeChange'))}
+                            placeholder={isVideo && intro && !restored ? intro.placeholder : t(PLACEHOLDER[text_.key] ?? (speech ? 'form.describeSpeech' : isSoundPass(model) ? 'form.describeSoundPass' : promptRequired(model) ? (kindOf(model.modality) === 'audio' ? 'form.describeCreate' : 'mobile.describe') : isVideo ? 'form.describeMotion' : kindOf(model.modality) === 'audio' ? 'form.describeSound' : 'form.describeChange'))}
                             placeholderTextColor={styles.mutedInk.color}
                             accessibilityLabel={rawText(text_.key === 'topic' ? t('form.topic') : speech ? t('create.workspace.script') : t('mobile.prompt'))}
                             saved={saved && !results ? t('create.workspace.saved') : undefined}
@@ -433,7 +444,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                         /> : null}
             <AttachSheet scroll={scrollRef} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
                 <UploadLimitNote model={model} />
-                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={added => placeAttached(slots, added)} onOpen={openHere && (route => openHere(entryOf(route)))} />}
+                {!swapScene && !boundCount && <AttachMore freeMap={freeLoading ? null : freeMap} hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={added => placeAttached(slots, added)} onOpen={openHere && (route => openHere(entryOf(route)))} />}
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}

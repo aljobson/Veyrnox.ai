@@ -1,3 +1,4 @@
+import { acceptedReferences } from '../src/lib/createHandoff';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -28,7 +29,7 @@ import { validateAgentTimeline } from '../src/lib/editorAgentOperations';
 import { emptyTimeline } from '../src/lib/nativeEditorModel';
 import { createFrameStore } from '../src/components/editor/editorFrameStore';
 import { studioColors } from '../src/theme';
-import type { ApiClient } from '../src/lib/api';
+import { ApiError, type ApiClient } from '../src/lib/api';
 import type { CatalogModel } from '../src/lib/media';
 
 let mockPlayerState = { state: 'playing' as const, position: 1, duration: 0, retryAt: undefined };
@@ -89,6 +90,18 @@ beforeEach(() => {
 afterEach(async () => {
     jest.useRealTimers();
     await act(async () => root.unmount());
+});
+
+test('a moved end frame keeps its photo in the new image slot', async () => {
+    const model: CatalogModel = { id: 'edit', name: 'Edit', modality: 'image-to-image', credits: 12, gated: false,
+        durations: [], capabilities: { inputs: {}, media: { image: { required: true } } } };
+    rememberUploadPreview('uploads/frame.jpg', 'file:///tmp/frame.jpg');
+    const result = acceptedReferences(model, [{ slot: 'endImage', origin: 'upload', key: 'uploads/frame.jpg' }]);
+    expect(result).toMatchObject({ adjusted: 1, removed: 0, references: [{ slot: 'image' }] });
+    await act(async () => root.render(<SourceTiles onPick={jest.fn()} items={[
+        { key: 'image', label: 'Image', filled: true, references: result.references, content: null },
+    ]} />));
+    expect(root.container.queryAll(n => n.props.testID === 'source-tile-thumb' && n.props.source?.uri === 'file:///tmp/frame.jpg')).toHaveLength(1);
 });
 
 test('UAT-P4-01: direct image template preserves banner info and SourceTiles renders real uploaded & Library thumbnails', async () => {
@@ -511,4 +524,41 @@ test('PASS 3 P3 polish: BestCutProgressCard hides Approximate preview badge insi
     expect(t('features.maketheexactthingyouneed')).toBe('Create the exact thing you need');
     expect(t('create.goalLabel')).toBe('What to create');
     expect(t('empty.library.action')).toBe('Create something');
+});
+
+test('attachment stays selected through failed lookup, recovery and image decode failure', async () => {
+    const draw = async (api: ApiClient, local = false, asset = 'retry-photo') => {
+        await act(async () => root.render(<SourceTiles api={api} onPick={jest.fn()} items={[{
+            key: 'image', label: 'Photo', filled: true, content: null, references: local
+                ? [{ slot: 'image', origin: 'upload', key: 'missing-uri' }]
+                : [{ slot: 'image', origin: 'asset', asset_id: asset }],
+        }]} />));
+    };
+    const button = () => root.container.queryAll(n => n.props.accessibilityLabel === 'Photo' && n.props.accessibilityRole === 'button')[0];
+    const unavailable = () => {
+        expect(button().props.accessibilityState.selected).toBe(true);
+        expect(button().props.accessibilityHint).toContain(t('crunTemplates.previewUnavailable'));
+        expect(button().queryAll(n => n.children.includes(t('crunTemplates.previewUnavailable'))).length).toBeGreaterThan(0);
+        expect(button().queryAll(n => n.props.testID === 'icon:check')).toHaveLength(0);
+    };
+    await draw({ request: async () => { throw new Error('offline'); } } as unknown as ApiClient);
+    unavailable();
+    await draw({ request: async () => { throw new ApiError(403, 'held'); } } as unknown as ApiClient);
+    unavailable();
+    const limited = { request: jest.fn(async () => { throw new ApiError(429, 'rate_limited'); }) };
+    await draw(limited as unknown as ApiClient);
+    unavailable();
+    await draw(limited as unknown as ApiClient, false, 'during-cooldown');
+    expect(limited.request).toHaveBeenCalledTimes(1);
+    unavailable();
+    const api = { request: async () => ({ url: 'https://files.test/retry.jpg', mime_type: 'image/jpeg' }) } as unknown as ApiClient;
+    await draw(api);
+    const image = button().queryAll(n => n.props.source?.uri === 'https://files.test/retry.jpg')[0];
+    await act(async () => image.props.onLoad());
+    expect(button().props.accessibilityHint).toContain(t('attachFromDevice.previewReady'));
+    expect(button().props.accessibilityHint).toContain(t('create.composer.opensOptions'));
+    await act(async () => image.props.onError());
+    unavailable();
+    await draw(api, true);
+    unavailable();
 });
