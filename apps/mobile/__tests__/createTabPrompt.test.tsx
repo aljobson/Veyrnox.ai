@@ -123,7 +123,7 @@ describe('a picture and its model, over Video and back', () => {
     const second = { ...file, key: 'uploads/owner/second.jpg' };
     const pro: CatalogModel = { ...withPhoto, id: 'picture-pro', name: 'Picture Pro', credits: 20 };
     const picker = () => jest.mocked(SourcePicker).mock.calls.at(-1)![0];
-    const tile = () => inside('tab').queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityHint === t('create.composer.opensOptions') && n.props.accessibilityLabel === 'Image' && typeof n.props.onClick === 'function')[0];
+    const tile = () => inside('tab').queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityHint?.includes(t('create.composer.opensOptions')) && n.props.accessibilityLabel === 'Image' && typeof n.props.onClick === 'function')[0];
     const serve = (models: CatalogModel[]) => {
         jest.mocked(fetchCatalog).mockResolvedValue(models);
         jest.mocked(fetchCatalogCached).mockImplementation(async (onData?: any) => { const meta = { fromCache: false, stale: false, savedAt: Date.now(), ageMs: 0 }; onData?.(models, meta); return { value: models, meta }; });
@@ -164,6 +164,7 @@ describe('a picture and its model, over Video and back', () => {
         const look = () => ({ line: RN.StyleSheet.flatten(tile().props.style).borderColor, icon: tile().queryAll(n => String(n.props.testID).startsWith('icon:'))[0].props.testID });
         const photo = () => tile().queryAll(n => n.props.testID === 'source-tile-thumb' && n.props.source?.uri === 'file:///photo.jpg');
         expect(photo()).toHaveLength(1);
+        await act(async () => photo()[0].props.onLoad());
         const full = look(); expect(full.icon).toBe('icon:check');
         await attach([]);
         expect(photo()).toHaveLength(0);

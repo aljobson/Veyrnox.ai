@@ -211,7 +211,7 @@ export default function MusicCreate() {
         <ToggleChip icon={input.instrumental ? 'musicNote' : 'microphone'} setting={t('music.create.instrumental')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')}
             on={input.instrumental} disabled={!model?.controls.instrumental || voiceLocked} onChange={on => updateDirection({ ...direction, voice: on ? 'Instrumental' : '' }, on)} />
         {!input.instrumental && songLanguages.length > 0 ? <OptionChip icon="globe" setting={t('music.create.songLanguage')} value={selectedLanguage} onPress={() => setSheet('language')} /> : null}
-        {simple && suno && !describe.duration ? <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={t('music.create.suno.gender.auto')} disabled onPress={() => undefined} />
+        {simple && suno && !describe.duration ? <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={t('music.create.suno.gender.auto')} disabled disabledHint={t('music.create.suno.autoLength')} onPress={() => undefined} />
             : <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={`${input.duration}s`} spoken={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
         {versions.length > 1 ? <OptionChip icon="sparkle" setting={t('music.create.suno.model')} value={versionName(input.sunoModel)} onPress={() => setSheet('version')} /> : null}
         <OptionChip icon="sliders" setting={t('music.create.suno.style')} onPress={() => setSheet('style')} />

@@ -19,9 +19,7 @@ import { checkPicked, kindOfMime, pickedProblem, slotsFor, type PickedFile, type
 import { pickedImageFile } from '../lib/pickedImage';
 import { isConsentDeclined, uploadMessage, uploadSource } from '../lib/uploads';
 import { rememberUploadPreview } from './SourcePicker';
-import { Image } from 'expo-image';
-import { LibraryVideoPreview } from './library/LibraryVideoPreview';
-import { JobThumb, useAssetLinks } from './JobThumb';
+import { useReferencePreview, useAssetLinks, type AssetLinks } from './JobThumb';
 import { ds } from '../theme';
 
 type Source = 'photos' | 'files' | 'library';
@@ -37,15 +35,23 @@ interface SwitchOffer {
     readonly library: readonly LibraryPick[];
 }
 
+function PendingPreview({ links, jobId, uri, video }: { links: AssetLinks; jobId?: string; uri?: string; video: boolean }) {
+    const styles = useThemedStyles(sheets);
+    const preview = useReferencePreview(links, jobId, uri ?? null, video);
+    return <View accessible accessibilityLabel={preview.description} style={preview.unavailable ? styles.unavailable : styles.preview}>
+        {preview.media}
+    </View>;
+}
+
 function PendingMedia({ offer, api }: { offer: SwitchOffer; api: ApiClient }) {
     const links = useAssetLinks(api);
     const styles = useThemedStyles(sheets);
     return <View style={styles.row}>
-        {offer.library.map(item => <JobThumb key={item.jobId} links={links} jobId={item.jobId} size={88} playVideo />)}
-        {offer.files.map((file, index) => {
+        {offer.library.map(item => item.kind === 'audio' ? <Text key={item.jobId}>{item.name}</Text>
+            : <PendingPreview key={item.jobId} links={links} jobId={item.jobId} video={item.kind === 'video'} />)}
+        {offer.files.map(file => {
             const kind = kindOfMime(file.mimeType);
-            return kind === 'video' ? <View key={index} style={styles.preview}><LibraryVideoPreview url={file.uri} /></View>
-                : kind === 'image' ? <Image key={index} source={{ uri: file.uri }} contentFit="cover" cachePolicy="memory" style={styles.preview} /> : null;
+            return kind === 'image' || kind === 'video' ? <PendingPreview key={file.uri} links={links} uri={file.uri} video={kind === 'video'} /> : null;
         })}
     </View>;
 }
@@ -250,10 +256,15 @@ export function AttachFromDevice({ api, current, carry, settings, freeMap, refer
     const target = offer?.model;
     const imageOffer = !!target?.modality && kindOf(target.modality) === 'image';
     const checkingPrice = imageOffer && freeMap === null;
+    const count = imageOffer ? imageCount(target, settings?.opts.count ?? 1) : 1;
     const total = imageOffer && freeMap
         ? batchCost(estimateCredits(target, null, resolveTier(optionsFor(target), null)),
-            imageCount(target, settings?.opts.count ?? 1), freeLeftFor(freeMap, target.id))
+            count, freeLeftFor(freeMap, target.id))
         : null;
+    const price = total === null ? null : count > 1
+        ? total === 0 ? t('attachFromDevice.batchFree', { count }) : t('attachFromDevice.batchTotal', { count, total })
+        : total === 0 ? t('library.costFree') : t('app.create.cost', { count: String(total) });
+    const switchLabel = offer ? t('attachFromDevice.switchTo', { value1: offer.model.name }) : '';
     return (
         <View style={styles.box}>
             <Text variant="bodyStrong" tone="primary" style={styles.label}>{t('attachFromDevice.attachfromdevice')}</Text>
@@ -270,9 +281,10 @@ export function AttachFromDevice({ api, current, carry, settings, freeMap, refer
                 <View style={styles.offer} ref={notice} onLayout={revealNotice}>
                     <Text variant="body" accessibilityLiveRegion="polite">{t('attachFromDevice.modelTakesNoFiles', { value1: current.name, value2: offer.model.name })}</Text>
                     {checkingPrice ? <Text variant="footnote">{t('editorSpeech.quoting')}</Text> : null}
-                    {total !== null ? <Text variant="bodyStrong">{total === 0 ? t('library.costFree') : t('app.create.cost', { count: String(total) })}</Text> : null}
+                    {price ? <Text variant="bodyStrong">{price}</Text> : null}
                     {offer.model.id === 'seedance-2.0-reference' ? <Text variant="footnote" tone="tertiary">{t('app.create.referenceLikenessNotice')}</Text> : null}
-                    <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked || checkingPrice} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
+                    <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked || checkingPrice} onPress={() => void switchTo(offer)} label={switchLabel}
+                        accessibilityLabel={price ? `${switchLabel}, ${price}` : switchLabel} />
                     <PendingMedia offer={offer} api={api} />
                     <Button variant="tertiary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => { setOffer(null); setError(null); }} label={t('cinema.creatorWorkspace.cancel')} />
                 </View>
@@ -288,6 +300,7 @@ export function AttachFromDevice({ api, current, carry, settings, freeMap, refer
 const sheets = themedStyles((p) => ({
 
     grow: { flexGrow: 1, flexBasis: 132, minHeight: 48 },
+    unavailable: { maxWidth: 150 },
     preview: { width: 88, height: 88, borderRadius: ds.radius.sm, overflow: 'hidden' },
     box: { gap: ds.space.sm },
     label: { color: p.textPrimary, },

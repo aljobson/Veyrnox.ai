@@ -761,6 +761,8 @@ test('Suno Describe offers title and length for an instrumental only, and sends 
     // Suno sings by default: neither control applies.
     expect(field(t('music.create.songTitle'))).toBeUndefined();
     expect(lengthChip()[0].props).toMatchObject({ accessibilityLabel: `${SHEET.duration}: ${t('music.create.suno.gender.auto')}`, accessibilityState: expect.objectContaining({ disabled: true }) });
+    expect(lengthChip()[0].props.accessibilityHint).toBe(t('music.create.suno.autoLength'));
+    expect(lengthChip()[0].queryAll(n => n.props.testID === 'icon:caretDown')).toHaveLength(0);
     expect(text(t('music.create.suno.autoLength')).length).toBeGreaterThan(0);
     const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
     await act(async () => flow.edit({ instrumental: true }));
