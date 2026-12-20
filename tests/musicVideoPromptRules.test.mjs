@@ -21,7 +21,7 @@ const en = tOf(await appMessagesFor('en'));
 const styleOf = (id, templateId = null) => (templateId ? en(`app.music.video.template.${templateId}.look`) : en(`app.music.video.look.${id}.text`));
 const LINE = 'x'.repeat(120);
 
-test('A2: one shared limit each for the prompt (280) and the character (200), and no second copy', () => {
+test('A2: one shared limit each for the phone prompt (280) and the character (200), and no second copy', () => {
   assert.equal(board.PROMPT_MAX, 280);
   assert.equal(board.CHARACTER_MAX, 200);
   assert.equal(board.LOOK_MAX, 200);
