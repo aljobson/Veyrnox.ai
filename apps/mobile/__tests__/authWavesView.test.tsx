@@ -68,6 +68,31 @@ test('under Reduce Motion the waves fade in and change shape without travel', as
     expect(started()).toEqual([]);
 });
 
+// White words sit on the waves, so the back wave must be behind them from the first frame, before any entrance has run.
+const layerStyle = (name: string) => RN.StyleSheet.flatten(root.container.queryAll(n => n.props.testID === `auth-wave-${name}`)[0].props.style);
+const now = (value: unknown): number => (typeof value === 'number' ? value : (value as { __getValue(): number }).__getValue());
+const dropOf = (name: string) => now(layerStyle(name).transform[1].translateY);
+
+test('the back wave is in place before the entrance runs, and the waves in front drop in over it', async () => {
+    reduceMotion(false);
+    await show('signIn');
+    expect(now(RN.StyleSheet.flatten(band().props.style).opacity ?? 1)).toBe(1);
+    expect(dropOf('back')).toBe(0);
+    expect(now(layerStyle('back').opacity ?? 1)).toBe(1);
+    for (const layer of WAVE_LAYERS.slice(1)) expect(dropOf(layer.name)).toBeLessThan(0);
+});
+
+test('under Reduce Motion the back wave is there at once and only the waves in front fade in', async () => {
+    reduceMotion(true);
+    await show('signIn');
+    expect(now(RN.StyleSheet.flatten(band().props.style).opacity ?? 1)).toBe(1);
+    expect(now(layerStyle('back').opacity ?? 1)).toBe(1);
+    for (const layer of WAVE_LAYERS.slice(1)) {
+        expect(dropOf(layer.name)).toBe(0);
+        expect(now(layerStyle(layer.name).opacity)).toBe(0);
+    }
+});
+
 test('behind a splash the waves wait, then drop in when it starts to leave', async () => {
     reduceMotion(false);
     await show('signIn', false);

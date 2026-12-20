@@ -11,7 +11,7 @@ export const INTRO_MARK_MS = 360;
 export const INTRO_NAME_MS = 420;
 export const INTRO_HOLD_MS = 450;
 export const INTRO_WIPE_MS = 750;
-// If the screen underneath never reports ready, the cover leaves anyway: it must not block signing in.
+// If the screen underneath stays not ready for this long, the cover leaves anyway: it must not block signing in.
 export const INTRO_GIVE_UP_MS = 6000;
 const MARK_SIZE = 56;
 const NAME_SIZE = 34;
@@ -52,17 +52,17 @@ export function AuthIntro({ ready, onReveal, onDone }: AuthIntroProps) {
 
     const ended = useRef(false);
     useEffect(() => {
-        const giveUp = setTimeout(() => {
-            if (ended.current) return;
-            ended.current = true;
-            reveal.current();
-            done.current();
-        }, INTRO_GIVE_UP_MS);
-        return () => clearTimeout(giveUp);
-    }, []);
-
-    useEffect(() => {
-        if (!ready || reduced === null || ended.current) return;
+        if (ended.current) return;
+        if (!ready || reduced === null) {
+            // The give-up clock runs only while the intro is waiting, so it can never cut an exit that is playing.
+            const giveUp = setTimeout(() => {
+                if (ended.current) return;
+                ended.current = true;
+                reveal.current();
+                done.current();
+            }, INTRO_GIVE_UP_MS);
+            return () => clearTimeout(giveUp);
+        }
         let live = true;
         const finish = () => {
             if (!live || ended.current) return;

@@ -26,9 +26,10 @@ interface AuthWavesProps {
     start?: boolean;
 }
 
-// Decoration behind the heading of the sign-in and email screens. The layers drop in once, then slide to a second shape
-// when the screen changes between signing in and signing up. Only transforms and opacity animate, on the native driver.
-// Reduce Motion fades the waves in where they rest and changes shape without travel.
+// Decoration behind the heading of the sign-in and email screens. The back layer is in place from the first frame, because
+// white words sit on it; the layers in front drop in over it once, then all slide to a second shape when the screen
+// changes between signing in and signing up. Only transforms and opacity animate, on the native driver.
+// Reduce Motion fades the front layers in where they rest and changes shape without travel.
 export function AuthWaves({ shape, height: asked = WAVE_BAND_MIN, scrollY, start = true }: AuthWavesProps) {
     const { width } = useWindowDimensions();
     const { top } = useSafeAreaInsets();
@@ -76,17 +77,19 @@ export function AuthWaves({ shape, height: asked = WAVE_BAND_MIN, scrollY, start
                 pointerEvents="none"
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
-                style={[styles.band, { top: -OVERSCROLL, height: drawn, opacity: reduced === false ? 1 : enter, transform: [{ translateY: leave }] }]}
+                style={[styles.band, { top: -OVERSCROLL, height: drawn, transform: [{ translateY: leave }] }]}
             >
                 {layers.map((layer, i) => {
+                    const isBack = i === 0;
                     const from = i * ENTER_STAGGER;
-                    const drop = reduced === false
+                    const drop = !isBack && reduced === false
                         ? enter.interpolate({ inputRange: [from, from + ENTER_SPAN], outputRange: [-drawn, 0], extrapolate: 'clamp' })
                         : 0;
+                    const opacity = isBack || reduced === false ? 1 : enter;
                     const slide = morph.interpolate({ inputRange: [0, 1], outputRange: [0, layer.travel.x] });
                     const rise = morph.interpolate({ inputRange: [0, 1], outputRange: [0, layer.travel.y] });
                     return (
-                        <Animated.View key={layer.name} style={[styles.layer, { transform: [{ translateX: slide }, { translateY: Animated.add(rise, drop) }] }]}>
+                        <Animated.View key={layer.name} testID={`auth-wave-${layer.name}`} style={[styles.layer, { opacity, transform: [{ translateX: slide }, { translateY: Animated.add(rise, drop) }] }]}>
                             <Canvas style={{ width: canvasWidth, height: drawn }}>
                                 {/* The wave hangs below the status bar; this fills the strip above it in the same colour. */}
                                 <Rect x={0} y={0} width={canvasWidth} height={top + OVERSCROLL + 1} color={layer.color} />

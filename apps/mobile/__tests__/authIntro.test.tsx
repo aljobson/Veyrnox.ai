@@ -53,6 +53,20 @@ test('a screen that never becomes ready does not keep the cover up for ever', as
     expect(onDone).toHaveBeenCalledTimes(1);
 });
 
+test('a screen that becomes ready late still plays the whole exit', async () => {
+    setUp();
+    await show(false);
+    await wait(INTRO_GIVE_UP_MS - 300);
+    await show(true);
+    // Past the moment a clock started at mount would cut in, and still inside the hold however fast the test clock plays.
+    await wait(INTRO_HOLD_MS - 100);
+    expect(onReveal).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    await wait(ARRIVE_MS + INTRO_WIPE_MS + 100);
+    expect(onReveal).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+});
+
 test('a screen reader switched on while the cover is leaving ends it once', async () => {
     setUp();
     await show(true);
