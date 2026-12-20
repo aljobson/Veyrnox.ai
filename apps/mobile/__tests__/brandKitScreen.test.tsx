@@ -226,9 +226,10 @@ test('deleting a saved project asks for confirmation and removes only the picked
     expect(has('Untitled edit')).toBe(true);
     expect(has('Build a Smart Cut')).toBe(true);
 
-    // Confirm deletes only the picked project.
-    const confirm = alertButtons.find(b => b.text === t('projects.delete'))!;
-    expect(alertSpy.mock.calls[0][1]).toBe('Delete this project? This cannot be undone.');
+    // Confirm removes only the picked project from the Brand kit list.
+    expect(alertSpy.mock.calls[0][0]).toBe('Remove from Brand kit?');
+    expect(alertSpy.mock.calls[0][1]).toBe('This removes the project from your Brand kit list only. Nothing in your Library or edits is deleted.');
+    const confirm = alertButtons.find(b => b.text === 'Remove')!;
     await act(async () => { confirm.onPress?.(); });
 
     // Removing a project chip from Brand kit must NEVER delete the server project from Library or user edits.
