@@ -108,10 +108,10 @@ const performs = (mode, index) => mode === 'sing' || (mode === 'sing-story' && i
 
 /**
  * @param {string|null} [templateId] a known template's id (templates.mjs): its own framings replace the default ones
- * @param {number} [shotSeconds] the shot length of the chosen model (model.mjs)
+ * `shotSeconds` is the shot length of the chosen model (model.mjs).
  * @returns {string[]} one description per shot, in the reader's language so it can be edited
  */
-export function buildStoryboard(t, { lyrics, part, mode = 'story', templateId = null, shotSeconds }) {
+export function buildStoryboard(t, { lyrics, part, mode = 'story', templateId = null, shotSeconds = DEFAULT_SHOT_SECONDS }) {
   const shots = shotCount(part.lengthSeconds, shotSeconds);
   const kind = validMusicVideoMode(mode);
   const frame = templateById(templateId) ? `app.music.video.template.${templateId}.frame` : 'app.music.video.frame';
