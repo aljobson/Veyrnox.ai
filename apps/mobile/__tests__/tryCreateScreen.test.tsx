@@ -247,16 +247,29 @@ test('guest uses the faster measured video and its quote when Lite is absent', a
     expect(all().some(node => node.children.some(child => typeof child === 'string' && child.includes('Hailuo')))).toBe(true);
 });
 
-test('the first native video input mounts with the delayed story hint and keeps typed text', async () => {
+test.each(['story', 'none', 'rejection'])('video presents input, receipt and Create together after delayed %s', async outcome => {
     mockParams = { kind: 'video' };
     let resolve!: (value: Awaited<ReturnType<typeof intro.readIntro>>) => void;
-    const read = jest.spyOn(intro, 'readIntro').mockReturnValue(new Promise(done => { resolve = done; }));
+    let reject!: (error: Error) => void;
+    const read = jest.spyOn(intro, 'readIntro').mockReturnValue(new Promise((done, fail) => { resolve = done; reject = fail; }));
     try {
         await mount();
-        expect(field() === undefined).toBe(true);
-        await act(async () => resolve({ goal: 'video', choice: 'video', step: 3, exited: true, preset: 'story' }));
-        expect(field().props.placeholder).toBe(t('onboarding.intro.storyHint'));
-        await act(async () => field().props.onChangeText('My scene'));
+        expect(fetchAllCatalog).toHaveBeenCalled();
+        expect(field()).toBeUndefined();
+        expect(hasText(price(20))).toBe(false);
+        expect(labelled(t('tryCreate.generate'))).toBeUndefined();
+        await act(async () => {
+            if (outcome === 'rejection') reject(new Error('locked'));
+            else resolve(outcome === 'story' ? { goal: 'video', choice: 'video', step: 3, exited: true, preset: 'story' } : null);
+        });
+        expect(hasText(price(20))).toBe(true);
+        expect(labelled(t('tryCreate.generate'))).toBeDefined();
+        expect(field().props.placeholder).toBe(outcome === 'story' ? t('onboarding.intro.storyHint') : undefined);
+        await act(async () => { field().props.onFocus(event); });
+        await act(async () => { field().props.onChangeText('My scene'); });
+        expect(field().props.value).toBe('My scene');
+        await press(t('tryCreate.kind.image'));
+        await press(t('tryCreate.kind.video'));
         expect(field().props.value).toBe('My scene');
     } finally { read.mockRestore(); }
 });

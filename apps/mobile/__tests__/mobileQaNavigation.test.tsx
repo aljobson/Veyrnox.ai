@@ -254,3 +254,25 @@ test('signed-in launch through sign-in renders its redirect without release or b
 test('Preview signed-out content releases after mount', async () => {
     await act(async () => root.render(<Preview />)); expect(mockRelease).toHaveBeenCalledTimes(1);
 });
+
+jest.mock('../src/components/OnboardingOffer', () => ({
+    OnboardingOffer: (props: any) => require('react').createElement(require('react-native').View, { ...props, testID: 'legacy-offer' }),
+}));
+
+test('legacy finish recovers from a rejected write and allows a successful retry', async () => {
+    mockFirstRun = false;
+    mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ ...completed, completed: false, pending: false }));
+    await act(async () => { root.render(<Onboarding />); });
+    const browse = () => root.container.queryAll(n => n.props.accessibilityLabel === t('onboarding.result.browse'))[0];
+    await act(async () => { browse().props.onPress(); });
+    const offer = () => root.container.queryAll(n => n.props.testID === 'legacy-offer')[0];
+    jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('locked'));
+    await act(async () => { offer().props.close(); });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'alert' && n.children.includes(t('onboarding.intro.error')))).toHaveLength(1);
+    await act(async () => { browse().props.onPress(); });
+    await act(async () => { offer().props.close(); });
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/preview');
+    expect((await readPreAuthOnboarding()).completed).toBe(true);
+});

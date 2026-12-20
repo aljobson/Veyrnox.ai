@@ -107,35 +107,37 @@ function SignedOutCreate() {
                 contentContainerStyle={[styles.body, { paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter, paddingBottom: insets.bottom + ds.space.xxl }]}
             >
                 <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('preview.back')} containerStyle={styles.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/preview'))} />
-                {kind !== 'song' && sampleFor(kind, model?.name) ? <CreateArtwork kind={kind} /> : null}
-                <Text variant="title1" accessibilityRole="header">{t('create.receipt.title')}</Text>
-                <SegmentedControl<SignupKind>
-                    options={[{ value: 'song', label: t('create.firstGoal.audio') }, { value: 'image', label: t('tryCreate.kind.image') }, { value: 'video', label: t('tryCreate.kind.video') }]}
-                    value={kind}
-                    onChange={next => { edited.current = true; setKind(next); setKeptModel(null); }}
-                />
-                {candidates.length > 1 ? <Button variant="tertiary" label={t('paywallOffer.change')} accessibilityLabel={rawText([t('paywallOffer.change'), model?.name].filter(Boolean).join(' · '))} accessibilityState={{ expanded: changing }} onPress={() => setChanging(!changing)} /> : null}
-                {changing ? candidates.map(item => <Button key={item.id} variant="secondary"
-                    label={rawText(item.name + ' · ' + t('app.create.cost', { count: String(estimateCredits(item, item.durations[0] ?? null)) }))}
-                    onPress={() => { edited.current = true; setKeptModel(item.id); setChanging(false); }} />) : null}
-                {videoHelp ? <Text tone="secondary">{videoHelp.example}</Text> : null}
-                {/* iOS multiline inputs need the placeholder on their first native mount. */}
-                {videoHelp !== undefined && <TextField placeholder={videoHelp?.placeholder} style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => { edited.current = true; setTyped(own => ({ ...own, [kind]: next })); }} />}
-                {model && price !== null && !failed ? <PriceReceipt item={[model.name, kind === 'video' ? model.capabilities?.presentation?.fixedDurationLabel ?? (model.durations[0] ? rawText(plural('form.seconds', model.durations[0])) : null) : null].filter(Boolean).join(' · ')} credits={price} /> : <Card style={styles.receipt}>
-                    {failed ? (
-                        <>
-                            <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.error')}</Text>
-                            <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} />
-                        </>
-                    ) : !models ? (
-                        <LoadingSkeleton label={t('common.loading')} variant="list" />
-                    ) : (
-                        <><Text tone="secondary">{t('tryCreate.unavailable')}</Text>
-                            <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} /></>
-                    )}
-                </Card>}
-                <Button label={price === null ? t('tryCreate.generate') : t('paywallOffer.createPrice', { credits: price })} accessibilityLabel={price === null ? t('tryCreate.generate') : rawText(`${t('tryCreate.generate')}. ${costLine(price, 1, 0, price)}`)} disabled={!ready} loading={saving} onPress={() => void generate()} />
-                <Text variant="footnote" tone="secondary">{t('tryCreate.next')}</Text>
+                {videoHelp === undefined ? <LoadingSkeleton label={t('common.loading')} variant="list" /> : <>
+                    {kind !== 'song' && sampleFor(kind, model?.name) ? <CreateArtwork kind={kind} /> : null}
+                    <Text variant="title1" accessibilityRole="header">{t('create.receipt.title')}</Text>
+                    <SegmentedControl<SignupKind>
+                        options={[{ value: 'song', label: t('create.firstGoal.audio') }, { value: 'image', label: t('tryCreate.kind.image') }, { value: 'video', label: t('tryCreate.kind.video') }]}
+                        value={kind}
+                        onChange={next => { edited.current = true; setKind(next); setKeptModel(null); }}
+                    />
+                    {candidates.length > 1 ? <Button variant="tertiary" label={t('paywallOffer.change')} accessibilityLabel={rawText([t('paywallOffer.change'), model?.name].filter(Boolean).join(' · '))} accessibilityState={{ expanded: changing }} onPress={() => setChanging(!changing)} /> : null}
+                    {changing ? candidates.map(item => <Button key={item.id} variant="secondary"
+                        label={rawText(item.name + ' · ' + t('app.create.cost', { count: String(estimateCredits(item, item.durations[0] ?? null)) }))}
+                        onPress={() => { edited.current = true; setKeptModel(item.id); setChanging(false); }} />) : null}
+                    {videoHelp ? <Text tone="secondary">{videoHelp.example}</Text> : null}
+                    {/* iOS multiline inputs need the placeholder on their first native mount. */}
+                    <TextField placeholder={videoHelp?.placeholder} style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => { edited.current = true; setTyped(own => ({ ...own, [kind]: next })); }} />
+                    {model && price !== null && !failed ? <PriceReceipt item={[model.name, kind === 'video' ? model.capabilities?.presentation?.fixedDurationLabel ?? (model.durations[0] ? rawText(plural('form.seconds', model.durations[0])) : null) : null].filter(Boolean).join(' · ')} credits={price} /> : <Card style={styles.receipt}>
+                        {failed ? (
+                            <>
+                                <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.error')}</Text>
+                                <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} />
+                            </>
+                        ) : !models ? (
+                            <LoadingSkeleton label={t('common.loading')} variant="list" />
+                        ) : (
+                            <><Text tone="secondary">{t('tryCreate.unavailable')}</Text>
+                                <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} /></>
+                        )}
+                    </Card>}
+                    <Button label={price === null ? t('tryCreate.generate') : t('paywallOffer.createPrice', { credits: price })} accessibilityLabel={price === null ? t('tryCreate.generate') : rawText(`${t('tryCreate.generate')}. ${costLine(price, 1, 0, price)}`)} disabled={!ready} loading={saving} onPress={() => void generate()} />
+                    <Text variant="footnote" tone="secondary">{t('tryCreate.next')}</Text>
+                </>}
                 <Button variant="secondary" label={t('onboarding.preview')} accessibilityHint={rawText(t('preview.browseHint'))} disabled={saving} onPress={browse} />
                 {saveFailed ? <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.saveFailed')}</Text> : null}
             </ScrollView>

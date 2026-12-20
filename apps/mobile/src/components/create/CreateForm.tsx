@@ -1,4 +1,4 @@
-import { takeVideoHint } from '../../lib/introDraft';
+import { useVideoIntro } from './useVideoIntro';
 import { needsPlanForQuote } from '../../lib/paywallPrompt';
 import { offerAfterSave, refusedAfterSave } from './offerAfterSave';
 import { CreateComposer } from './CreateComposer';
@@ -107,8 +107,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const [cinema, setCinema] = useState<Cinema>(DEFAULT_CINEMA);
     const [characterOn, setCharacterOn] = useState(false);
     const [character, setCharacter] = useState<Picks>({});
-    const [intro, setIntro] = useState<ReturnType<typeof takeVideoHint>>();
-    useEffect(() => { setIntro(takeVideoHint(getCacheUser() ?? null, modelId)); }, [modelId, profileEpoch]);
+    const intro = useVideoIntro(getCacheUser() ?? null, modelId, profileEpoch);
     const [restored, setRestored] = useState(false);
     const [recoveredPrompt, setRecoveredPrompt] = useState<string | null>(null);
     const [note, setNote] = useState<string | null>(null);
