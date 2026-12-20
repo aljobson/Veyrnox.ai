@@ -65,11 +65,13 @@ export const PLAN_COUNT_ENV_VAR = 'PLAN_COUNT';
  * matching a held descriptive name (e.g. a renumbered copy of user_public_handles
  * at 0707/0708) is refused before any write and on every per-file recheck across
  * automatic (push), manual (workflow_dispatch --only), and CLI runs.
- * Lifting this hold requires a separate owner-approved PR after the
- * compatible API deployment ships.
+ * Hold lifted by owner approval (19 Dec 2026): 0711_user_public_handles and
+ * 0712_music_soundcloud_publishing are released to the apply workflow. The
+ * numeric floor is set past every current migration so no future file is held
+ * by number alone; re-add a floor in a reviewed PR if a new hold is needed.
  */
-export const DEPLOYMENT_HOLD_MIN_NUMBER = 711;
-export const DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES = Object.freeze(['user_public_handles']);
+export const DEPLOYMENT_HOLD_MIN_NUMBER = 10000;
+export const DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES = Object.freeze([]);
 const HELD_DESCRIPTIVE_NAME_SET = new Set(DEPLOYMENT_HOLD_DESCRIPTIVE_NAMES);
 
 function isHeldMigration(name) {
