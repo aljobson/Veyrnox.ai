@@ -1,5 +1,29 @@
 [
   {
+    "id": "onboarding.intro.pro",
+    "english": "Pro",
+    "translation": "Профессионал",
+    "ratio": 4.0
+  },
+  {
+    "id": "onboarding.intro.product",
+    "english": "Product demo",
+    "translation": "Демонстрация продукта",
+    "ratio": 1.75
+  },
+  {
+    "id": "onboarding.intro.how",
+    "english": "How-to",
+    "translation": "Инструкция",
+    "ratio": 1.67
+  },
+  {
+    "id": "onboarding.intro.productHint",
+    "english": "Show how to use…",
+    "translation": "Покажите, как пользоваться…",
+    "ratio": 1.69
+  },
+  {
     "id": "toolsDir.section.fileTools",
     "english": "File tools",
     "translation": "Инструменты для файлов",

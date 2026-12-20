@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { scheduleIntroFocus } from './introFocus';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { EASE_OUT } from '../lib/motionCurves';
@@ -16,6 +17,8 @@ interface Props {
     // 'tile' is a tall square for the picture-led grid; 'row' is a full-width line for text-heavy answers.
     layout: 'tile' | 'row';
     selected?: boolean;
+    restoreFocus?: boolean;
+    intro?: boolean;
     // A picture for the tile (a real template result); without one the tile shows the icon badge.
     imageUri?: string | null;
     // Position in the list, so the choices rise in one after another.
@@ -31,13 +34,18 @@ interface Props {
 // One answer in a first-run question, a single-choice radio: an accent-tinted icon badge (or a template picture) and the
 // label. It rises in on a short stagger, dips on press, and once chosen shows a filled accent border and a check mark, so
 // the choice is not told by colour alone. Reduce Motion shows it at once, with no dip or pop.
-export function OnboardingChoice({ label, icon, tone, layout, selected = false, imageUri, index, role = 'radio', disabled = false, onPress, onFocus, onBlur }: Props) {
+export function OnboardingChoice({ label, icon, tone, layout, intro, restoreFocus, selected = false, imageUri, index, role = 'radio', disabled = false, onPress, onFocus, onBlur }: Props) {
     const s = useThemedStyles(sheets);
     const motion = useReducedMotionResolved();
     // Until the system answers, hold the entrance rather than guess; once known, reduced means no movement.
     const reduced = motion !== false;
     const enter = useRef(new Animated.Value(0)).current;
     const press = useRef(new Animated.Value(1)).current;
+    const control = useRef<ComponentRef<typeof Pressable>>(null);
+    const restore = useRef(restoreFocus);
+    useEffect(() => {
+        if (restore.current) return scheduleIntroFocus(control);
+    }, []);
     const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
     useEffect(() => {
         if (motion === null) return;
@@ -59,9 +67,10 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
     return (
         <Animated.View style={[layout === 'tile' ? s.tileWrap : s.rowWrap, { opacity: enter, transform: [{ translateY: lift }, { scale: press }] }]}>
             <Pressable
+                ref={control}
                 accessibilityRole={role}
                 accessibilityLabel={rawText(label)}
-                accessibilityState={role === 'radio' ? { checked: selected } : { disabled }}
+                accessibilityState={role === 'radio' ? { checked: selected } : { disabled, selected }}
                 disabled={disabled}
                 onPress={onPress}
                 onFocus={onFocus}
@@ -69,7 +78,7 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
                 onPressIn={() => dip(ds.motion.pressScale)}
                 onPressOut={() => dip(1)}
                 testID={`onboarding-choice-${layout}`}
-                style={[touchTarget, layout === 'tile' ? s.tile : s.row, vividSurface, selected && s.on]}
+                style={[touchTarget, layout === 'tile' ? s.tile : s.row, vividSurface, selected && s.on, intro && selected && s.checked]}
             >
                 {photo ? (
                     <>
@@ -106,6 +115,7 @@ const sheets = themedStyles((p, _ramp, scheme) => ({
     rowWrap: { width: '100%' },
     tile: { minHeight: 160, overflow: 'hidden', borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderStrong, backgroundColor: p.bgElevated1, padding: ds.space.lg, justifyContent: 'space-between' },
     row: { minHeight: 64, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: ds.space.md, borderRadius: ds.radius.lg, borderWidth: 2, borderColor: p.borderStrong, backgroundColor: p.bgElevated1, paddingHorizontal: ds.space.lg, paddingVertical: ds.space.md },
+    checked: { borderColor: featureHue('mint', scheme).edge },
     on: { borderWidth: 3, borderColor: p.textPrimary },
     badge: { width: 40, height: 40, borderRadius: ds.radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2 },
     badgeBig: { width: 64, height: 64, alignSelf: 'flex-end', borderRadius: ds.radius.lg, borderColor: 'rgba(255,255,255,0.72)', backgroundColor: 'rgba(255,255,255,0.16)' },

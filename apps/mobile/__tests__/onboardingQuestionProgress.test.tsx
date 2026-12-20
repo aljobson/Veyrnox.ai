@@ -79,9 +79,9 @@ test('question 1 without progress keeps its old look', async () => {
     expect(root.container.queryAll(n => n.props.testID === 'onboarding-progress-on' || n.props.testID === 'onboarding-progress-off')).toHaveLength(0);
 });
 
-test('the pre-sign-in goal question is step 1 of the same three', () => {
+test('the opening choice is outside the question count', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'components', 'PreAuthOneQuestion.tsx'), 'utf8');
-    expect(src).toMatch(/<FirstRunQuestion[^>]*progress=\{\{ step: 1, total: TOTAL \}\}/);
+    expect(src).not.toMatch(/<FirstRunQuestion[^>]*progress=\{\{ step: 1, total: TOTAL \}\}/);
 });
 
 test.each(['light', 'dark', 'oled'] as const)('all six goal rows are visible by default with their own colour and distinct icons in %s', async theme => {

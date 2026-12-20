@@ -1,3 +1,4 @@
+import * as intro from '../src/lib/introDraft';
 import { act } from 'react';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -221,4 +222,54 @@ test('song uses the current Music Pro price and never puts typed words in the si
     expect(writeSignupDraft).toHaveBeenCalledWith({ kind: 'song', modelId: 'ace-step-1.5', prompt: 'Quiet piano' });
     expect(JSON.stringify(mockPush.mock.calls)).not.toContain('Quiet piano');
     expect(mockApiRequest).not.toHaveBeenCalled();
+});
+
+test('explicit Video survives late Image hydration without importing or rewriting its words', async () => {
+    mockParams = { kind: 'video' };
+    let resolve!: (draft: Awaited<ReturnType<typeof readSignupDraft>>) => void;
+    jest.mocked(readSignupDraft).mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    await mount();
+    expect(hasText(price(20))).toBe(true);
+    expect(field().props.value).toBe('');
+    await act(async () => { field().props.onChangeText('Video words'); });
+    await act(async () => { resolve({ kind: 'image', modelId: image.id, prompt: 'Old image' } as never); });
+    expect(field().props.value).toBe('Video words');
+    expect(hasText(price(20))).toBe(true);
+    expect(writeSignupDraft).not.toHaveBeenCalled();
+});
+
+test('guest uses the faster measured video and its quote when Lite is absent', async () => {
+    mockParams = { kind: 'video' };
+    const fast = { ...video, id: 'hailuo-02-kie', name: 'Hailuo', credits: 39 };
+    jest.mocked(fetchAllCatalog).mockResolvedValueOnce([{ ...video, id: 'wan-2.5-kie', credits: 5 }, fast]);
+    await mount();
+    expect(hasText(price(39))).toBe(true);
+    expect(all().some(node => node.children.some(child => typeof child === 'string' && child.includes('Hailuo')))).toBe(true);
+});
+
+test.each(['story', 'none', 'rejection'])('video presents input, receipt and Create together after delayed %s', async outcome => {
+    mockParams = { kind: 'video' };
+    let resolve!: (value: Awaited<ReturnType<typeof intro.readIntro>>) => void;
+    let reject!: (error: Error) => void;
+    const read = jest.spyOn(intro, 'readIntro').mockReturnValue(new Promise((done, fail) => { resolve = done; reject = fail; }));
+    try {
+        await mount();
+        expect(fetchAllCatalog).toHaveBeenCalled();
+        expect(field()).toBeUndefined();
+        expect(hasText(price(20))).toBe(false);
+        expect(labelled(t('tryCreate.generate'))).toBeUndefined();
+        await act(async () => {
+            if (outcome === 'rejection') reject(new Error('locked'));
+            else resolve(outcome === 'story' ? { goal: 'video', choice: 'video', step: 3, exited: true, preset: 'story' } : null);
+        });
+        expect(hasText(price(20))).toBe(true);
+        expect(labelled(t('tryCreate.generate'))).toBeDefined();
+        expect(field().props.placeholder).toBe(outcome === 'story' ? t('onboarding.intro.storyHint') : undefined);
+        await act(async () => { field().props.onFocus(event); });
+        await act(async () => { field().props.onChangeText('My scene'); });
+        expect(field().props.value).toBe('My scene');
+        await press(t('tryCreate.kind.image'));
+        await press(t('tryCreate.kind.video'));
+        expect(field().props.value).toBe('My scene');
+    } finally { read.mockRestore(); }
 });
