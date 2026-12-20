@@ -44,7 +44,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const form = useVideoForm(who, initialSong, asDraftSong, modelsEnabled);
     const { song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } = form;
     const availableModels = allMusicVideoModels(catalogModels);
-    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect, catalogModels) : availableModels[0];
+    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect, catalogModels) : MUSIC_VIDEO_MODEL;
     const selectedModelId = activeModel.id === MUSIC_VIDEO_MODEL.id ? null : activeModel.id;
     const offeredForShape = availableModels.filter(model => model.aspects.includes(part.aspect));
     const hiddenForShape = modelsEnabled ? availableModels.filter(model => !model.aspects.includes(part.aspect)) : [];
@@ -229,7 +229,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
                     </Pressable>;
                 })}
             </View> : (() => {
-                const defaultModel = MUSIC_VIDEO_MODELS[0];
+                const defaultModel = MUSIC_VIDEO_MODEL;
                 const shotCredits = musicVideoModelCredits(defaultModel, catalogModels);
                 const priceText = shotCredits !== null ? t('musicVideo.model.perShot', { price: credits(shotCredits) }) : null;
                 const shotText = t('app.music.video.model.shot', { seconds: number(defaultModel.shotSeconds), size: defaultModel.shotResolution });
