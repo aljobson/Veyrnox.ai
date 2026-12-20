@@ -1,3 +1,5 @@
+import { readIntro, videoHint } from '../lib/introDraft';
+import { toolModelForChoice } from '../lib/firstRunShowcaseClips';
 import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -36,6 +38,8 @@ function SignedOutCreate() {
     const [kind, setKind] = useState<SignupKind>(params.kind === 'song' ? 'song' : params.kind === 'video' ? 'video' : 'image');
     // Each kind keeps its own words; untouched, it shows the filled-in example.
     const [typed, setTyped] = useState<Partial<Record<SignupKind, string>>>({});
+    const [hint, setHint] = useState<ReturnType<typeof videoHint>>(null);
+    const edited = useRef(false);
     const [keptModel, setKeptModel] = useState<string | null>(null);
     const [models, setModels] = useState<readonly CatalogModel[] | null>(null);
     const [failed, setFailed] = useState(false);
@@ -50,24 +54,26 @@ function SignedOutCreate() {
     useEffect(() => { load(); }, [load]);
     useEffect(() => {
         let alive = true;
+        if (params.kind === 'video') void readIntro('guest').then(draft => {
+            if (alive && draft?.exited) setHint(videoHint(draft));
+        }).catch(() => undefined);
         // Coming back from sign-up (or a restart) shows the words that were kept.
         void readSignupDraft().then(kept => {
-            if (!alive || !kept) return;
+            if (!alive || !kept || edited.current || (params.kind && params.kind !== kept.kind)) return;
             setKind(kept.kind);
             setKeptModel(kept.modelId);
             setTyped(own => ({ [kept.kind]: kept.prompt, ...own }));
         });
         return () => { alive = false; };
-    }, []);
+    }, [params.kind]);
 
     // A kept model that has since been withdrawn gives way to the current starter; its name and price are on screen.
     const [changing, setChanging] = useState(false);
     const candidates = (models ?? []).filter(m => !m.gated && Number.isSafeInteger(m.credits) && m.credits >= 0 &&
         (kind === 'song' ? m.id === 'ace-step-1.5' : !!starterModel([m], kind)));
-    const preferred = kind === 'image' ? 'flux-2-pro' : 'veo-3.1-lite-kie';
-    const model = candidates.find(m => m.id === keptModel) ?? candidates.find(m => m.id === preferred)
-        ?? candidates.sort((a, b) => a.credits - b.credits)[0] ?? null;
-    const prompt = typed[kind] ?? (kind === 'song' ? '' : kind === 'video' ? t('create.firstGoal.example.video') : t('create.firstGoal.example.image'));
+    const model = candidates.find(m => m.id === keptModel) ?? (kind === 'song' ? candidates[0] : toolModelForChoice(kind, candidates));
+    const videoHelp = kind === 'video' && !keptModel ? hint : null;
+    const prompt = typed[kind] ?? ((params.kind === 'video' && kind === 'video') || kind === 'song' ? '' : kind === 'video' ? t('create.firstGoal.example.video') : t('create.firstGoal.example.image'));
     const max = kind === 'song' ? 500 : Math.min(model ? textInput(model)?.max ?? GENERATION_PROMPT_MAX : GENERATION_PROMPT_MAX, GENERATION_PROMPT_MAX);
     // The same figure the signed-in form opens with: the catalog price at the model's first length.
     const price = model ? estimateCredits(model, model.durations[0] ?? null) : null;
@@ -106,13 +112,14 @@ function SignedOutCreate() {
                 <SegmentedControl<SignupKind>
                     options={[{ value: 'song', label: t('create.firstGoal.audio') }, { value: 'image', label: t('tryCreate.kind.image') }, { value: 'video', label: t('tryCreate.kind.video') }]}
                     value={kind}
-                    onChange={next => { setKind(next); setKeptModel(null); }}
+                    onChange={next => { edited.current = true; setKind(next); setKeptModel(null); }}
                 />
                 {candidates.length > 1 ? <Button variant="tertiary" label={t('paywallOffer.change')} accessibilityLabel={rawText([t('paywallOffer.change'), model?.name].filter(Boolean).join(' · '))} accessibilityState={{ expanded: changing }} onPress={() => setChanging(!changing)} /> : null}
                 {changing ? candidates.map(item => <Button key={item.id} variant="secondary"
                     label={rawText(item.name + ' · ' + t('app.create.cost', { count: String(estimateCredits(item, item.durations[0] ?? null)) }))}
-                    onPress={() => { setKeptModel(item.id); setChanging(false); }} />) : null}
-                <TextField style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => setTyped(own => ({ ...own, [kind]: next }))} />
+                    onPress={() => { edited.current = true; setKeptModel(item.id); setChanging(false); }} />) : null}
+                {videoHelp ? <Text tone="secondary">{videoHelp.example}</Text> : null}
+                <TextField placeholder={videoHelp?.placeholder} style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => { edited.current = true; setTyped(own => ({ ...own, [kind]: next })); }} />
                 {model && price !== null && !failed ? <PriceReceipt item={[model.name, kind === 'video' ? model.capabilities?.presentation?.fixedDurationLabel ?? (model.durations[0] ? rawText(plural('form.seconds', model.durations[0])) : null) : null].filter(Boolean).join(' · ')} credits={price} /> : <Card style={styles.receipt}>
                     {failed ? (
                         <>
@@ -122,7 +129,8 @@ function SignedOutCreate() {
                     ) : !models ? (
                         <LoadingSkeleton label={t('common.loading')} variant="list" />
                     ) : (
-                        <Text tone="secondary">{t('tryCreate.unavailable')}</Text>
+                        <><Text tone="secondary">{t('tryCreate.unavailable')}</Text>
+                            <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} /></>
                     )}
                 </Card>}
                 <Button label={price === null ? t('tryCreate.generate') : t('paywallOffer.createPrice', { credits: price })} accessibilityLabel={price === null ? t('tryCreate.generate') : rawText(`${t('tryCreate.generate')}. ${costLine(price, 1, 0, price)}`)} disabled={!ready} loading={saving} onPress={() => void generate()} />

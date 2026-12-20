@@ -222,3 +222,17 @@ test('song uses the current Music Pro price and never puts typed words in the si
     expect(JSON.stringify(mockPush.mock.calls)).not.toContain('Quiet piano');
     expect(mockApiRequest).not.toHaveBeenCalled();
 });
+
+test('explicit Video survives late Image hydration without importing or rewriting its words', async () => {
+    mockParams = { kind: 'video' };
+    let resolve!: (draft: Awaited<ReturnType<typeof readSignupDraft>>) => void;
+    jest.mocked(readSignupDraft).mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    await mount();
+    expect(hasText(price(20))).toBe(true);
+    expect(field().props.value).toBe('');
+    await act(async () => { field().props.onChangeText('Video words'); });
+    await act(async () => { resolve({ kind: 'image', modelId: image.id, prompt: 'Old image' } as never); });
+    expect(field().props.value).toBe('Video words');
+    expect(hasText(price(20))).toBe(true);
+    expect(writeSignupDraft).not.toHaveBeenCalled();
+});

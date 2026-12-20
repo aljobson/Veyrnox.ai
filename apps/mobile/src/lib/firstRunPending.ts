@@ -1,3 +1,4 @@
+import { clearIntroSession } from './introDraft';
 import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { appStorage } from './appCache';
@@ -16,6 +17,9 @@ const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export function setFirstRunUser(id: string | null) {
     if (id === user) return;
+    if (user !== null) clearIntroSession('user.' + user);
+    else if (id !== null) clearIntroSession('guest');
+    introRoute = null;
     musicArrival = null;
     user = id;
     revision++;
@@ -65,3 +69,13 @@ export function takeFirstRunMusic(owner: string): boolean {
     return true;
 }
 export function discardFirstRunMusic() { musicArrival = null; }
+
+type IntroRoute = '/editor' | '/beats' | '/publish';
+let introRoute: { owner: string; route: IntroRoute } | null = null;
+export function rememberIntroRoute(owner: string, route: IntroRoute) { introRoute = { owner, route }; }
+export function takeIntroRoute(owner: string) {
+    if (introRoute?.owner !== owner) return null;
+    const route = introRoute.route;
+    introRoute = null;
+    return route;
+}

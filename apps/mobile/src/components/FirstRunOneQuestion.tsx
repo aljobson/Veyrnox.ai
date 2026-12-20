@@ -3,12 +3,15 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import type { ClientTask } from '../lib/api';
 import { captureEvent } from '../lib/analytics/events';
-import { goalOnlyOnboarding, needsOneQuestion, type FirstOnboarding, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
-import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding } from '../lib/firstProfileStore';
+import { defaultAspectFor, goalOnlyOnboarding, needsOneQuestion, type FirstOnboarding, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
+import { loadFirstOnboarding, writeFirstProfile, replayFirstOnboarding, writeFirstOnboardingOver } from '../lib/firstProfileStore';
 import { writeFirstGoal } from '../lib/firstGoalStore';
 import { useFirstRunUser } from '../lib/firstRunPending';
 import { firstRunExample } from '../lib/firstRunExamples';
-import { fetchCatalogCached } from '../lib/media';
+import { readIntro, storeIntro, prepareVideo, type IntroDraft } from '../lib/introDraft';
+import { t } from '../lib/i18n';
+import { toolModelForChoice } from '../lib/firstRunShowcaseClips';
+import { estimateCredits, fetchCatalogCached } from '../lib/media';
 import { starterModel } from '../lib/createOptions';
 import { markWelcomeSeen } from '../lib/markWelcomeSeen';
 import { noteOnboardingCompleted } from '../lib/celebrate';
@@ -33,6 +36,9 @@ export function FirstRunOneQuestion() {
     const [askingFor, setAskingFor] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
+    const [draft, setDraft] = useState<IntroDraft | null>(null);
+    const [error, setError] = useState<string>();
+
     function leave(asked = true) {
         if (leaving.current) return;
         leaving.current = true;
@@ -56,44 +62,79 @@ export function FirstRunOneQuestion() {
             known.current = profile;
             // Unread after a retry: this account may already have answered, so it is not asked now. The gate asks later.
             if (!profile || !needsOneQuestion(profile) || profile.completeRequested) leave(!!profile);
-            else { setAskingFor(loadKey); setBusy(false); }
+            else if (task.user) {
+                const local = await readIntro('user.' + task.user).catch(() => null);
+                if (!alive || !task.current()) return;
+                setDraft(local);
+                setError(undefined);
+                setAskingFor(loadKey);
+                setBusy(false);
+            }
         };
         void load(true);
-        return () => { alive = false; clearTimeout(retry); };
+        return () => { alive = false; loaded.current = null; clearTimeout(retry); };
     }, [api, generation, loadKey, user]);
 
-    async function answer(goal: OneQuestionGoal, choice?: OneQuestionChoice) {
+    function change(next: IntroDraft) {
         const task = loaded.current;
         if (!task?.user || !task.current() || finishing.current) return;
-        finishing.current = true; setBusy(true);
-        captureEvent('onboarding_step', { step: 'questions', action: goal === 'skipped' ? 'skip' : 'next' });
-        const pending = goalOnlyOnboarding(goal, known.current ?? {});
-        await writeFirstGoal(goal);
-        if (!task.current()) return;
-        await writeFirstOnboarding(task.user, pending, task);
-        if (!task.current()) return;
-        void replayFirstOnboarding(api, task, pending);
-        // Read before leaving, so nothing opens late over a screen the person has gone on to.
-        const kept = goal === 'image' || goal === 'video' ? await createDraftToKeep(task.user, api) : null;
-        if (!task.current()) return;
-        leave();
-        if (goal === 'audio') { services.current.router.push('/music/create'); return; }
-        if (goal === 'publish') { services.current.router.push('/publish'); return; }
-        if (goal === 'edit') { services.current.router.push(choice === 'edit-music' ? '/beats' : '/editor'); return; }
-        if (goal === 'skipped') return;
-        const models = await fetchCatalogCached(() => undefined).then(r => r.value).catch(() => null);
-        if (!task.current()) return;
-        // The example never replaces a saved draft: open that draft, or Create when no one form can show it.
-        if (kept) {
-            const own = models?.find(candidate => candidate.id === kept.modelId);
-            if (own) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: own.id } });
-            else services.current.router.push('/create');
-            return;
-        }
-        const preferred = goal === 'image' ? 'flux-2-pro' : 'veo-3.1-lite-kie';
-        const model = models ? models.find(m => m.id === preferred && starterModel([m], goal)) ?? starterModel(models, goal) : null;
-        if (model) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(pending.role, goal) } });
-        else services.current.router.push('/create');
+        setDraft(next);
+        setError(undefined);
+        void storeIntro('user.' + task.user, next).catch(() => { if (task.current()) setError(t('intro.error')); });
     }
-    return <FirstRunQuestion loading={askingFor !== loadKey} busy={busy} onAnswer={(goal, choice) => { void answer(goal, choice); }} />;
+    async function answer(goal: OneQuestionGoal, choice?: OneQuestionChoice, answers?: IntroDraft) {
+        const task = loaded.current;
+        if (!task?.user || !task.current() || finishing.current) return;
+        const valid = () => loaded.current === task && task.current();
+        finishing.current = true;
+        setBusy(true);
+        setError(undefined);
+        try {
+            let params: { modelId: string; prompt?: string; aspect?: string } | undefined;
+            let resume = false;
+            if (goal === 'image' || goal === 'video') {
+                const [kept, models] = await Promise.all([
+                    createDraftToKeep(task.user, api),
+                    fetchCatalogCached(() => undefined).then(r => r.value).catch(() => null),
+                ]);
+                if (!valid()) return;
+                const eligible = (models ?? []).filter(m => starterModel([m], goal) && estimateCredits(m, m.durations[0] ?? null) !== null);
+                const own = eligible.find(m => m.id === kept?.modelId);
+                resume = !!own;
+                const model = own ?? toolModelForChoice(goal, eligible);
+                if (!model) {
+                    setError(t('tryCreate.unavailable'));
+                    return;
+                }
+                params = { modelId: model.id };
+                if (!own) {
+                    if (goal === 'image') params.prompt = firstRunExample(answers?.role, goal);
+                    const aspect = defaultAspectFor(answers?.destination);
+                    if (aspect) params.aspect = aspect;
+                }
+            }
+            const profile = answers ? { role: answers.role ?? null, destination: answers.destination ?? null } : known.current ?? {};
+            const pending: FirstOnboarding = answers
+                ? { ...goalOnlyOnboarding(goal, profile), version: 1, completed: false, currentStep: 'recap', completeRequested: true }
+                : goalOnlyOnboarding(goal, profile);
+            // The v0 replay only sends goal. Use the existing v1 recap queue for all three answers.
+            if (!await writeFirstOnboardingOver(task.user, pending, task, known.current)) throw new Error('onboarding storage');
+            if (!valid()) return;
+            await Promise.all([writeFirstGoal(goal), answers && writeFirstProfile({ role: pending.role, destination: pending.destination }), storeIntro('user.' + task.user, null).catch(() => undefined)]);
+            if (!valid()) return;
+            captureEvent('onboarding_step', { step: 'questions', action: goal === 'skipped' ? 'skip' : 'next' });
+            void replayFirstOnboarding(api, task, pending);
+            if (goal === 'video' && answers && params && !resume) prepareVideo(task.user, params.modelId, answers);
+            leave();
+            if (params) services.current.router.push({ pathname: '/create/[modelId]', params });
+            else if (goal === 'audio') services.current.router.push('/music/create');
+            else if (goal === 'publish') services.current.router.push('/publish');
+            else if (goal === 'edit') services.current.router.push(choice === 'edit-music' ? '/beats' : '/editor');
+        } catch {
+            if (valid()) setError(t('intro.error'));
+        } finally {
+            if (valid() && !leaving.current) { finishing.current = false; setBusy(false); }
+        }
+    }
+    return <FirstRunQuestion loading={askingFor !== loadKey} busy={busy} draft={draft} error={error} onChange={change} onAnswer={answer} />;
 }

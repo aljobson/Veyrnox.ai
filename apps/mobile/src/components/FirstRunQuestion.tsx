@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { GoalImageExample } from './GoalImageExample';
+import { FIRST_RUN_CLOSING_SHOWCASE_CLIP } from '../lib/firstRunShowcaseClips';
+import { IntroSteps } from './IntroSteps';
+import type { IntroDraft } from '../lib/introDraft';
 import { ActivityIndicator, I18nManager, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
-import { FIRST_RUN_CLOSING_SHOWCASE_CLIP } from '../lib/firstRunShowcaseClips';
+
 import { t } from '../lib/i18n';
 import { rawText } from '../lib/i18n/translate';
 import { useAnnouncement } from '../lib/useAnnouncement';
@@ -25,36 +27,31 @@ const GOAL_CHOICE_HUE = { image: 'rose', video: 'iris', audio: 'sky', 'edit-vide
 export const GOAL_CHOICE_ICON = { image: 'image', video: 'video', audio: 'audio', 'edit-video': 'film', 'edit-music': 'waveform' } as const satisfies Record<OneQuestionChoice, MenuIcon>;
 const STEP = { make: () => t('create.firstRun.journey.make'), edit: () => t('create.firstRun.journey.edit'), share: () => t('create.firstRun.journey.share') };
 
-export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onBrowse, onExisting }: {
-    loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal, choice?: OneQuestionChoice) => void; onBrowse?: () => void; onExisting?: () => void;
+export function FirstRunQuestion({ loading = false, busy = false, draft, error, onChange, progress, onAnswer, onBrowse, onExisting }: {
+    draft?: IntroDraft | null; error?: string; onChange?(draft: IntroDraft): void; loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal, choice?: OneQuestionChoice, answers?: IntroDraft) => void; onBrowse?: () => void; onExisting?: () => void;
 }) {
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
-    useAnnouncement(loading ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
-    const [selection, select] = useState<{goal: OneQuestionGoal; choice: OneQuestionChoice | 'publish'} | null>(null);
-    const [focusedChoice, setFocusedChoice] = useState<OneQuestionChoice | null>(null);
-    if (!loading && selection) {
-        const { goal, choice } = selection;
-        return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-            <OnboardingQuestionProgress step={2} total={3} busy={busy} />
-            <ScrollView contentContainerStyle={styles.body}>
-                <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
-                <GoalPreviewStage firstRun hideCredits={choice === 'audio'} selectedChoice={choice === 'publish' ? null : choice} lockedClipId={choice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} />
-                {goal === 'image' ? <GoalImageExample /> : null}
-                <Text maxFontSizeMultiplier={0}>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
-                <Button label={LABEL[choice]()} disabled={busy} onPress={() => onAnswer(goal, choice === 'publish' ? undefined : choice)} />
-                <Button variant="tertiary" label={t('preview.back')} disabled={busy} onPress={() => select(null)} />
-            </ScrollView>
-        </View>;
-    }
+    const [local, setLocal] = useState<IntroDraft | null>(null);
+    const selection = draft === undefined ? local : draft;
+    const change = onChange ?? setLocal;
+    const select = (value: Pick<IntroDraft, 'goal' | 'choice'>) => change({ ...value, step: 1,
+        role: selection?.role, destination: selection?.destination, preset: selection?.choice === value.choice ? selection.preset : undefined });
+    const [focusedChoice, setFocusedChoice] = useState<IntroDraft['choice'] | null>(null);
+    useAnnouncement(loading || selection?.step ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
+    if (!loading && selection?.step) return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+        <IntroSteps draft={selection} busy={busy} error={error} change={change} skip={() => onAnswer('skipped')}
+            finish={() => onAnswer(selection.goal, selection.choice === 'publish' ? undefined : selection.choice, selection)} />
+    </View>;
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text maxFontSizeMultiplier={0} tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Restored from e321076f9: show real AI showcase examples on the first question screen. */}
-            <GoalPreviewStage firstRun selectedChoice={focusedChoice} />
+            {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+            <GoalPreviewStage firstRun selectedChoice={focusedChoice === 'publish' ? null : focusedChoice}
+                lockedClipId={focusedChoice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} hideCredits={focusedChoice === 'audio'} />
             <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text maxFontSizeMultiplier={0} tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>
@@ -68,9 +65,10 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
             </View>
             <View style={styles.list}>
                 {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={GOAL_CHOICE_HUE[choice.id]} index={index}
-                    layout="row" role="button" disabled={busy} onFocus={() => setFocusedChoice(choice.id)} onBlur={() => setFocusedChoice(current => (current === choice.id ? null : current))}
+                    layout="row" restoreFocus={selection?.choice === choice.id} role="button" disabled={busy} onFocus={() => setFocusedChoice(choice.id)} onBlur={() => setFocusedChoice(current => (current === choice.id ? null : current))}
                     onPress={() => select({ goal: choice.goal, choice: choice.id })} />)}
-                <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} layout="row" role="button" disabled={busy}
+                <OnboardingChoice label={LABEL.publish()} icon="shareNetwork" tone="sky" index={5} restoreFocus={selection?.choice === 'publish'} layout="row" role="button" disabled={busy}
+                    onFocus={() => setFocusedChoice('publish')} onBlur={() => setFocusedChoice(current => current === 'publish' ? null : current)}
                     onPress={() => select({ goal: 'publish', choice: 'publish' })} />
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />

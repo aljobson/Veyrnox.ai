@@ -116,7 +116,7 @@ export function nextShowcaseClipIndex(index: number, total: number = GOAL_SHOWCA
     return total > 0 ? (index + 1) % total : 0;
 }
 
-function toolModelForChoice(
+export function toolModelForChoice(
     choice: OneQuestionChoice,
     models: readonly CatalogModel[],
 ): CatalogModel | null {
