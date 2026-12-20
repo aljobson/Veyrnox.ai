@@ -203,8 +203,13 @@ export function musicVideoCatalogModels(catalog: readonly CatalogModel[] = []): 
     const known = new Map(MUSIC_VIDEO_MODELS.map(m => [m.id, m]));
     const byId = new Map(openVideo.map(m => [m.id, m]));
     const toOption = (m: CatalogModel): MusicVideoModelOption => {
+        const catalogPromptMax = textInput(m)?.max;
         const meta = known.get(m.id);
-        if (meta) return meta;
+        if (meta) {
+            return catalogPromptMax && catalogPromptMax !== meta.promptMax
+                ? Object.freeze({ ...meta, promptMax: catalogPromptMax })
+                : meta;
+        }
         const shotSeconds = typeof m.durations?.[0] === 'number' && m.durations[0] > 0 ? m.durations[0] : 5;
         return Object.freeze({
             id: m.id,
@@ -212,7 +217,7 @@ export function musicVideoCatalogModels(catalog: readonly CatalogModel[] = []): 
             endpoint: m.id,
             shotSeconds,
             shotResolution: '720p',
-            promptMax: PROMPT_MAX,
+            promptMax: catalogPromptMax ?? PROMPT_MAX,
             aspects: BOTH_SHAPES,
             offered: true,
         });
@@ -249,6 +254,18 @@ export function chosenModelId(id: unknown, catalog: readonly CatalogModel[] = []
 export function modelForShape(id: unknown, aspect: '9:16' | '16:9', catalog: readonly CatalogModel[] = []): MusicVideoModelOption {
     const model = musicVideoModel(id, catalog);
     return model?.aspects.includes(aspect) ? model : MUSIC_VIDEO_MODELS[0];
+}
+
+/** Per-model prompt limit matching Create a Video's `textInput(model).max` (never capped at legacy 280). */
+export function musicVideoPromptMax(
+    model: { readonly id: string; readonly promptMax?: number },
+    catalog: readonly CatalogModel[] = [],
+): number {
+    const found = catalog.find(item => !item.gated && item.id === model.id);
+    const catalogMax = found ? textInput(found)?.max : null;
+    if (typeof catalogMax === 'number' && catalogMax > 0) return catalogMax;
+    if (typeof model.promptMax === 'number' && model.promptMax > 0) return model.promptMax;
+    return PROMPT_MAX;
 }
 
 /** Live catalog price per shot when available; null when absent (prices never hardcoded on the client). */

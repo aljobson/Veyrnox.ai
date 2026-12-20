@@ -12,7 +12,7 @@ import { fetchAllCatalog, type CatalogModel } from '../../../lib/media';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
-import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoCatalogModels, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, SHOT_MAX, limitText, modelForShape, musicVideoCatalogModels, musicVideoModelCredits, musicVideoModelsEnabled, musicVideoPromptMax, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -45,6 +45,8 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const { song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } = form;
     const allModels = musicVideoCatalogModels(catalogModels);
     const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect, catalogModels) : MUSIC_VIDEO_MODELS[0];
+    const promptMax = musicVideoPromptMax(activeModel, catalogModels);
+    const activeModelCredits = musicVideoModelCredits(activeModel, catalogModels);
     const selectedModelId = activeModel.id === MUSIC_VIDEO_MODEL.id ? null : activeModel.id;
     const offeredForShape = allModels.filter(model => model.aspects.includes(part.aspect));
     const hiddenForShape = modelsEnabled ? allModels.filter(model => !model.aspects.includes(part.aspect)) : [];
@@ -85,7 +87,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
         : { text: t('app.music.video.problem.refused'), danger: true, testID: 'video-refused' };
     const problem =(p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
     // The prompt is optional: a style alone is enough to continue (A9), so an empty prompt is no problem on its own.
-    const lookProblem = look.trim() ? textProblem(look, PROMPT_MAX) : null;
+    const lookProblem = look.trim() ? textProblem(look, promptMax) : null;
     const hasWords = look.trim() !== '' || style !== '';
     const characterProblem = character ? textProblem(character, CHARACTER_MAX) : null;
     const requestLook = typeof request?.look === 'string' ? request.look : '';
@@ -158,7 +160,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     // Nothing can be priced without a song, so the button leads to it. A press that is still open keeps its own button.
     const needsSong = !song && action.kind === 'quote' && !press.held;
     const promptCount = [...look].length;
-    const limitNotice = shortened || promptCount >= PROMPT_MAX ? <Text variant="caption" tone="warning" accessibilityRole="alert" testID="video-limit">{t(shortened ? 'app.music.video.limit.shortened' : 'app.music.video.limit.reached', { max: number(PROMPT_MAX) })}</Text> : null;
+    const limitNotice = shortened || promptCount >= promptMax ? <Text variant="caption" tone="warning" accessibilityRole="alert" testID="video-limit">{t(shortened ? 'app.music.video.limit.shortened' : 'app.music.video.limit.reached', { max: number(promptMax) })}</Text> : null;
     const footer = <View style={s.tight}>
         {/* The counter can scroll behind the price on small phones. Keep the notice above that button while typing. */}
         {promptFocused ? limitNotice : null}
@@ -172,9 +174,9 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
         {tabs}
         <VideoPending press={press} />
         <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), (touched || look ? problem(lookProblem) : null)].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
-            placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={text => { const cut = limitText(text, PROMPT_MAX); setShortened(cut.cut); form.setLook(cut.text); }} onFocus={() => setPromptFocused(true)} onBlur={() => { setPromptFocused(false); setTouched(true); }}
+            placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={text => { const cut = limitText(text, promptMax); setShortened(cut.cut); form.setLook(cut.text); }} onFocus={() => setPromptFocused(true)} onBlur={() => { setPromptFocused(false); setTouched(true); }}
             notice={promptFocused ? null : limitNotice}
-            counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
+            counter={`${number(promptCount)}/${number(promptMax)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
             <OptionChip arrow={false} icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
             <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={activeModel.name} onPress={() => setSheet('model')} />
@@ -200,7 +202,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
             !complete && song ? { text: t('app.music.video.receipt.incomplete') } : null,
         ]} />
         {/* What is paid for, named before the price (S7). The price itself comes only from the server quote. */}
-        <Text variant="caption" tone="secondary" testID="video-receipt-settings">{t('app.music.video.receipt.settings', { model: activeModel.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: number(part.lengthSeconds) }), quality: part.resolution })}{part.resolution === '1080p' ? '\n' + t('app.music.video.quality.enlarged') : null}</Text>
+        <Text variant="caption" tone="secondary" testID="video-receipt-settings">{t('app.music.video.receipt.settings', { model: activeModel.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: number(part.lengthSeconds) }), quality: part.resolution })}{activeModelCredits !== null ? ` · ${t('musicVideo.model.perShot', { price: credits(activeModelCredits) })}` : ''}{part.resolution === '1080p' ? '\n' + t('app.music.video.quality.enlarged') : null}</Text>
         {/* On the website both notes are there at once: what is missing, and that the price comes first. */}
         {!quote && !quoting ? <Text variant="caption" tone="secondary">{t('app.music.video.receipt.before')}</Text> : null}
         <Button variant="tertiary" accessibilityRole="link" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
@@ -259,7 +261,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
             {song ? <PartPicker song={song} durationMs={song.durationMs} part={part} onPart={form.changePart} /> : <Text>{t('app.music.video.locked')}</Text>}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.step.look')} compactPrompt={look} visible={sheet === 'look'} onClose={() => setSheet(null)}
-            pinned={<VideoTextField pinned testID="video-look-pinned" label={t('app.music.video.look.label')} value={look} max={PROMPT_MAX} onChange={form.setLook}
+            pinned={<VideoTextField pinned testID="video-look-pinned" label={t('app.music.video.look.label')} value={look} max={promptMax} onChange={form.setLook}
                 problem={problem(lookProblem)} />}>
             <Text variant="bodyStrong">{t('app.music.video.mode.title')}</Text>
             <View style={s.row} accessibilityLabel={t('app.music.video.mode.title')}>
