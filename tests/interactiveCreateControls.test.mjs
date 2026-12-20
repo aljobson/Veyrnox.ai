@@ -68,6 +68,54 @@ test('an open chip marks one choice, gives every choice 48 px, and Escape puts f
   } finally { globalThis.document = before; }
 });
 
+test('Escape closes a Create menu before focus has entered it, innermost first', () => {
+  const listeners = {}, focused = [], panelListeners = [];
+  const saved = { document: globalThis.document, raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame };
+  let innerOpen = false, dialogOpen = false;
+  globalThis.document = {
+    addEventListener: (type, fn) => { listeners[type] = fn; }, removeEventListener: type => { delete listeners[type]; },
+    querySelector: selector => selector === 'dialog[open]' && dialogOpen ? {} : null,
+  };
+  // The frame that moves focus into the panel never runs, as when Escape is pressed on a busy page.
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const h = hookHarness();
+    const { CreateControlMenu } = h.load('app/veyrnox/_components/create/CreateControlMenu.js', { '../Icon': { Icon } });
+    const draw = () => nodes(h.render(CreateControlMenu, { label: 'Images', value: '×4', children: null }));
+    const trigger = list => list.find(n => n.props?.['aria-haspopup'] === 'dialog');
+    const press = over => {
+      const event = { key: 'Escape', defaultPrevented: false, stopped: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }, ...over };
+      listeners.keydown?.(event);
+      return { event, open: trigger(draw()).props['aria-expanded'] };
+    };
+    let list = draw();
+    trigger(list).ref.current = { focus: () => focused.push('trigger') };
+    list.find(n => n.props?.role === 'dialog').ref.current = {
+      addEventListener: type => panelListeners.push(type), removeEventListener() {},
+      querySelector: () => innerOpen ? {} : null,
+    };
+    trigger(list).props.onClick();
+    assert.equal(trigger(draw()).props['aria-expanded'], true);
+
+    innerOpen = true;
+    assert.equal(press().open, true, 'a menu open inside this one closes first');
+    innerOpen = false;
+    assert.equal(press({ defaultPrevented: true }).open, true, 'one press closes one menu');
+    dialogOpen = true;
+    assert.equal(press().open, true, 'a dialog over the page keeps its own Escape');
+    dialogOpen = false;
+    assert.equal(press({ key: 'a' }).open, true);
+    assert.deepEqual(focused, []);
+
+    const { event, open } = press();
+    assert.equal(open, false);
+    assert.deepEqual([event.defaultPrevented, event.stopped], [true, true]);
+    assert.deepEqual(focused, ['trigger']);
+    assert.equal(listeners.keydown, undefined, 'a closed menu stops listening');
+  } finally { globalThis.document = saved.document; globalThis.requestAnimationFrame = saved.raf; globalThis.cancelAnimationFrame = saved.caf; }
+});
+
 const waveform = over => {
   const { MusicPreviewWaveform } = load('app/veyrnox/_components/music/MusicPreviewWaveform.jsx', { '../../../../components/I18nProvider.jsx': i18n });
   return nodes(MusicPreviewWaveform({ peaks: [0.2, 0.8, 0.5, 1], progress: 0.5, label: 'Preview', title: 'Sunrise', seconds: 20, ...over }));

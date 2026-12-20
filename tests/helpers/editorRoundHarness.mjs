@@ -24,6 +24,7 @@ export function hookHarness({ browser, hydrate = false } = {}) {
             return [slots[index], set];
         },
         useSyncExternalStore(_subscribe, snapshot, serverSnapshot) { return hydrating && serverSnapshot ? serverSnapshot() : snapshot(); },
+        useId() { return `id-${cursor++}`; },
         useRef(current) { const index = cursor++; return slots[index] ||= { current }; },
         useMemo(fn, deps) {
             const index = cursor++, prev = slots[index];

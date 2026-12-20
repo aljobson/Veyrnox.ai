@@ -38,8 +38,14 @@ export function CreateControlMenu({ label, value, icon = 'sliders', children, as
       (first || within).focus({ preventScroll: true });
     });
     const away = event => { if (!root.current?.contains(event.target)) close(); };
+    // Focus enters the panel one frame after it opens, so Escape is heard on the whole page, not only in the panel.
+    // A menu open inside this one, or a dialog over the page, closes first.
+    const escape = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (panel.current?.querySelector('[data-create-chip-panel]:not([hidden])') || document.querySelector('dialog[open]')) return;
+      event.preventDefault(); event.stopPropagation(); close();
+    };
     const key = event => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
       if (event.key !== 'Tab') return;
       const choices = [...panel.current.querySelectorAll(focusable)].filter(node => node.getClientRects().length);
       const first = choices[0], last = choices.at(-1);
@@ -48,9 +54,10 @@ export function CreateControlMenu({ label, value, icon = 'sliders', children, as
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', escape);
     panel.current?.addEventListener('keydown', key);
     const currentPanel = panel.current;
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('pointerdown', away); currentPanel?.removeEventListener('keydown', key); };
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape); currentPanel?.removeEventListener('keydown', key); };
   }, [open, close]);
   return <div {...props} data-create-chip ref={root} data-assistant-target={assistantTarget} className={`relative min-w-0 scroll-mt-24 ${open ? 'z-[75]' : ''}`}>
     <button {...triggerProps} ref={trigger} type="button" disabled={disabled} aria-haspopup="dialog" aria-controls={id} aria-expanded={open} aria-label={`${label}: ${value ?? ''}`}
