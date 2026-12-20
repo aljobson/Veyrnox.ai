@@ -1,13 +1,14 @@
 import { speedRank } from './measuredModelSpeed.mjs';
-import { DEFAULT_CREATE_EXCLUDED_IDS } from './tools.js';
+import { DEFAULT_CREATE_EXCLUDED_IDS, PHOTO_EDIT_IDS } from './tools.js';
 
 export const CREATE_GOALS = [
   { id: 'image', label: 'Create an image' },
   { id: 'video', label: 'Create a video' },
 ];
 
-export function modelsForGoal(models, goal) {
-  const ownedByAnotherWorkflow = (model) => DEFAULT_CREATE_EXCLUDED_IDS.has(model.id);
+// With a photo attached the photo-edit models are choices as well: they are the image models that use it.
+export function modelsForGoal(models, goal, { withPhoto = false } = {}) {
+  const ownedByAnotherWorkflow = (model) => DEFAULT_CREATE_EXCLUDED_IDS.has(model.id) && !(withPhoto && PHOTO_EDIT_IDS.has(model.id));
   if (goal === 'all') return models.filter((model) => (model.kind === 'image' || model.kind === 'video') && !ownedByAnotherWorkflow(model));
   return models.filter((model) => model.kind === goal && !ownedByAnotherWorkflow(model));
 }

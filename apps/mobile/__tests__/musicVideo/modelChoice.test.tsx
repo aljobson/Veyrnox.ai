@@ -214,6 +214,61 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
     });
 
+    test('a choice made during song loading survives the response and updates the per-shot price', async () => {
+        const account = `mv-model-${n}`;
+        const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
+        let finish!: () => void;
+        const loading = new Promise<void>(resolve => { finish = resolve; });
+        const request = mockRequest.getMockImplementation()!;
+        mockRequest.mockImplementation(async (path: string, init: unknown) => {
+            if (path.startsWith('/api/v1/music/videos/song?')) await loading;
+            return request(path, init);
+        });
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+        const chip = () => nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel).includes(t('app.music.video.model.label')))[0];
+        await act(async () => { chip().props.onClick({ nativeEvent: {} }); });
+        const select = async (id: string) => {
+            await act(async () => { byTestId(`video-model-${id}`)[0].props.onClick({ nativeEvent: {} }); });
+        };
+        await select('veo-3.1-fast-kie');
+        await act(async () => { finish(); });
+        await flush();
+        expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Fast');
+        expect(textOf(chip())).toContain('45');
+        await select('veo-3.1-lite-kie');
+        expect(textOf(chip())).toContain('23');
+        expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState.checked).toBe(true);
+        expect(byTestId('video-model-veo-3.1-fast-kie')[0].props.accessibilityState.checked).toBe(false);
+    });
+
+    test.each(['9:16', '16:9'] as const)('only the chosen model and its catalog price are selected in %s', async aspect => {
+        const account = `mv-model-${n}`;
+        const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
+        const catalog = MUSIC_VIDEO_MODELS.map((model, index) => ({ id: model.id, credits: 101 + index, gated: false }));
+        mockCatalog = catalog;
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+        const chip = (label: string) => nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel).startsWith(label + ': '))[0];
+        const press = async (node: ReturnType<typeof chip>) => {
+            await act(async () => { node.props.onClick({ nativeEvent: {} }); });
+            await flush();
+        };
+        if (aspect === '16:9') {
+            await press(chip(t('app.music.video.part.shape')));
+            await press(nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === t('app.music.video.part.landscape'))[0]);
+        }
+        const modelChip = () => chip(t('app.music.video.model.label'));
+        await press(modelChip());
+        const offered = MUSIC_VIDEO_MODELS.filter(m => m.aspects.includes(aspect));
+        for (const model of [...offered.slice(1), MUSIC_VIDEO_MODEL]) {
+            await press(byTestId(`video-model-${model.id}`)[0]);
+            const selected = offered.filter(m => byTestId(`video-model-${m.id}`)[0].props.accessibilityState.checked);
+            expect(selected.map(m => m.id)).toEqual([model.id]);
+            expect(textOf(modelChip())).toContain(model.name);
+            expect(textOf(modelChip())).toContain(String(catalog.find(row => row.id === model.id)!.credits));
+            expect(textOf(byTestId('video-receipt-settings')[0])).toContain(model.name);
+        }
+    });
+
     test('switching from an 8s model (Veo 3.1 Lite) to a 5s model (Kling 2.6 Pro) refits shot count and storyboard', async () => {
         // Pure shot-length contract: 30s -> 4 shots at 8s, 6 shots at 5s.
         expect(MUSIC_VIDEO_MODELS.map(m => [m.id, m.shotSeconds])).toEqual([
