@@ -62,6 +62,8 @@ export function writeFirstOnboardingOver(owner: string, state: FirstOnboarding, 
         const raw = serializeFirstOnboarding(owner, state);
         saved = await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => true, () => false);
         if (!task.current()) { saved = false; return; }
+        // A rejected final save must not reappear as complete from the backup cache.
+        if (!saved) return;
         await appStorage.set(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
     };
     onboardingWrites = onboardingWrites.then(run, run);

@@ -1,5 +1,23 @@
 [
   {
+    "id": "onboarding.intro.pro",
+    "english": "Pro",
+    "translation": "पेशेवर",
+    "ratio": 2.0
+  },
+  {
+    "id": "onboarding.intro.how",
+    "english": "How-to",
+    "translation": "तरीका समझाएँ",
+    "ratio": 2.0
+  },
+  {
+    "id": "onboarding.intro.retry",
+    "english": "Retry preview",
+    "translation": "पूर्वावलोकन फिर आज़माएँ",
+    "ratio": 1.77
+  },
+  {
     "id": "crunTemplates.use",
     "english": "Use template",
     "translation": "टेम्पलेट इस्तेमाल करें",

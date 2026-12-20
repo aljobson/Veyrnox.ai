@@ -3,7 +3,7 @@ import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { firstRunDestination, isFirstRunPending, useFirstRunUser, useFirstRunPending, takeFirstRunMusic, discardFirstRunMusic } from '../lib/firstRunPending';
+import { takeIntroRoute, firstRunDestination, isFirstRunPending, useFirstRunUser, useFirstRunPending, takeFirstRunMusic, discardFirstRunMusic } from '../lib/firstRunPending';
 import { loadFirstOnboarding } from '../lib/firstProfileStore';
 import { markWelcomeSeen, persistWelcomeSeen } from '../lib/markWelcomeSeen';
 import { applyPendingPreAuthOnboarding } from '../lib/preAuthOnboarding';
@@ -44,6 +44,8 @@ export function FirstRunGate() {
                 if (!alive || !task.current()) return;
                 if (consentDestination) { router.replace(consentDestination); return; }
                 if (!firstRunEnabled() && !signupArrival(user)) {
+                    const route = takeIntroRoute(user);
+                    if (route) { router.replace(route); return; }
                     if (takeFirstRunMusic(user)) router.replace('/music/create');
                     else router.replace('/');
                     return;
@@ -55,6 +57,8 @@ export function FirstRunGate() {
             // A checked consent/welcome phase returns null on later foreground passes but remains pending until its
             // owning screen finishes. Do not let account onboarding replace that screen or one of its legal routes.
             if (isFirstRunPending()) return;
+            const route = takeIntroRoute(user);
+            if (route) { router.replace(route); return; }
             const kept = signupArrival(user);
             if (kept) {
                 discardFirstRunMusic();

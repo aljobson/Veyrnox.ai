@@ -141,11 +141,20 @@ function LegacyOnboarding() {
     };
 
     const [offer, setOffer] = useState<'sign-in' | 'preview' | null>(null);
+    const [saveFailed, setSaveFailed] = useState(false);
     const finish = async (destination: 'sign-in' | 'preview') => {
         if (leaving.current || !answers.role || !answers.goal || !answers.destination) return;
         leaving.current = true;
+        setSaveFailed(false);
+        try {
+            await completePreAuthOnboarding(answers, destination);
+        } catch {
+            leaving.current = false;
+            setOffer(null);
+            setSaveFailed(true);
+            return;
+        }
         setOffer(null);
-        await completePreAuthOnboarding(answers, destination);
         if (destination === 'preview') {
             captureEvent('guest_browse_started', { source: 'result' });
             router.replace('/preview');
@@ -209,7 +218,7 @@ function LegacyOnboarding() {
                     <Button variant="tertiary" label={t('onboarding.existing')} onPress={() => void signInExisting()} />
                 </ScrollView>
             ) : stage === 'result' ? (
-                <Result answers={answers} onBack={back} onEdit={edit} onFinish={setOffer} />
+                <Result saveFailed={saveFailed} answers={answers} onBack={back} onEdit={edit} onFinish={setOffer} />
             ) : (
                 <View style={styles.questionShell}>
                     <View style={styles.questionTop}>
@@ -244,7 +253,7 @@ function Choice({ icon, label, toneIndex, onPress, styles }: { icon: MenuIcon; l
     return <VividCard hue={VIVID_HUES[toneIndex % VIVID_HUES.length]} icon={icon} title={label} onPress={onPress} style={styles.choice} />;
 }
 
-function Result({ answers, onBack, onEdit, onFinish }: { answers: PreAuthAnswers; onBack: () => void; onEdit: (stage: QuestionStage) => void; onFinish: (destination: 'sign-in' | 'preview') => void }) {
+function Result({ saveFailed, answers, onBack, onEdit, onFinish }: { saveFailed: boolean; answers: PreAuthAnswers; onBack: () => void; onEdit: (stage: QuestionStage) => void; onFinish: (destination: 'sign-in' | 'preview') => void }) {
     const styles = useThemedStyles(sheets);
     const role = answers.role && answers.role !== 'skipped' ? ROLE_LABEL[answers.role]?.() : t('create.firstRun.role.beginner');
     const goal = answers.goal && answers.goal !== 'skipped' ? GOAL_LABEL[answers.goal]?.() : t('create.firstGoal.unsure');
@@ -257,6 +266,7 @@ function Result({ answers, onBack, onEdit, onFinish }: { answers: PreAuthAnswers
     return (
         <ScrollView contentContainerStyle={styles.result} showsVerticalScrollIndicator={false}>
             <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('onboarding.back')} onPress={onBack} containerStyle={styles.backButton} />
+            {saveFailed ? <Text tone="danger" accessibilityRole="alert">{t('onboarding.intro.error')}</Text> : null}
             <Text variant="caption" tone="accent">{t('onboarding.result.kicker')}</Text>
             <Text variant="title1" accessibilityRole="header">{t('onboarding.result.title')}</Text>
             <Text tone="secondary">{t('onboarding.result.body')}</Text>
