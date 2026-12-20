@@ -13,14 +13,13 @@ import type { CreativeSourceHandoff } from '../lib/creativeSourceHandoff';
 import { createHandoff, referenceKind, uniqueReferences, type FormSnapshot } from '../lib/createHandoff';
 import { useHandoffScope } from '../lib/useHandoffScope';
 import type { GenerationReference } from '../lib/sources';
-import { fetchCatalog, type CatalogModel } from '../lib/media';
+import { batchCost, freeLeftFor, imageCount, optionsFor, resolveTier } from '../lib/createOptions';
+import { estimateCredits, fetchCatalog, kindOf, type CatalogModel } from '../lib/media';
 import { checkPicked, kindOfMime, pickedProblem, slotsFor, type PickedFile, type SlotKind, type SlotName } from '../lib/sources';
 import { pickedImageFile } from '../lib/pickedImage';
 import { isConsentDeclined, uploadMessage, uploadSource } from '../lib/uploads';
 import { rememberUploadPreview } from './SourcePicker';
-import { Image } from 'expo-image';
-import { LibraryVideoPreview } from './library/LibraryVideoPreview';
-import { JobThumb, useAssetLinks } from './JobThumb';
+import { useReferencePreview, useAssetLinks, type AssetLinks } from './JobThumb';
 import { ds } from '../theme';
 
 type Source = 'photos' | 'files' | 'library';
@@ -36,15 +35,23 @@ interface SwitchOffer {
     readonly library: readonly LibraryPick[];
 }
 
+function PendingPreview({ links, jobId, uri, video }: { links: AssetLinks; jobId?: string; uri?: string; video: boolean }) {
+    const styles = useThemedStyles(sheets);
+    const preview = useReferencePreview(links, jobId, uri ?? null, video);
+    return <View accessible accessibilityLabel={preview.description} style={preview.unavailable ? styles.unavailable : styles.preview}>
+        {preview.media}
+    </View>;
+}
+
 function PendingMedia({ offer, api }: { offer: SwitchOffer; api: ApiClient }) {
     const links = useAssetLinks(api);
     const styles = useThemedStyles(sheets);
     return <View style={styles.row}>
-        {offer.library.map(item => <JobThumb key={item.jobId} links={links} jobId={item.jobId} size={88} playVideo />)}
-        {offer.files.map((file, index) => {
+        {offer.library.map(item => item.kind === 'audio' ? <Text key={item.jobId}>{item.name}</Text>
+            : <PendingPreview key={item.jobId} links={links} jobId={item.jobId} video={item.kind === 'video'} />)}
+        {offer.files.map(file => {
             const kind = kindOfMime(file.mimeType);
-            return kind === 'video' ? <View key={index} style={styles.preview}><LibraryVideoPreview url={file.uri} /></View>
-                : kind === 'image' ? <Image key={index} source={{ uri: file.uri }} contentFit="cover" cachePolicy="memory" style={styles.preview} /> : null;
+            return kind === 'image' || kind === 'video' ? <PendingPreview key={file.uri} links={links} uri={file.uri} video={kind === 'video'} /> : null;
         })}
     </View>;
 }
@@ -83,6 +90,7 @@ interface Props {
     readonly current: CatalogModel | null;
     // What the open form already holds (prompt, length, shape, template). It rides along to the reopened form, so
     // attaching files never throws away a template's prompt or the words already typed.
+    readonly freeMap?: Readonly<Record<string, number>> | null;
     readonly settings?: FormSnapshot;
     readonly references?: readonly GenerationReference[];
     readonly previous?: Partial<CreativeSourceHandoff>;
@@ -99,7 +107,7 @@ interface Props {
 }
 
 // Always shown: pick several pictures, videos and audio files, and files are placed on this form and the model never changes. Only with no open model does the app choose one.
-export function AttachFromDevice({ api, current, carry, settings, references = [], previous, onPlaced, blocked = false, onBusy, onOpen, scroll, onUnresolved }: Props) {
+export function AttachFromDevice({ api, current, carry, settings, freeMap, references = [], previous, onPlaced, blocked = false, onBusy, onOpen, scroll, onUnresolved }: Props) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const begin = useHandoffScope();
@@ -239,11 +247,24 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             return;
         }
         const moved = plan.assignments.filter(a => 'ref' in a.item && a.slot !== a.item.ref.slot).length;
-        const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length + moved, !!current && plan.model.id !== current.id);
+        const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length, !!current && plan.model.id !== current.id, moved);
         setOffer(null);
         if (onOpen) onOpen(route); else router.setParams(route.params);
     }
 
+    // acceptedSettings carries the supported count and resets the target tier.
+    const target = offer?.model;
+    const imageOffer = !!target?.modality && kindOf(target.modality) === 'image';
+    const checkingPrice = imageOffer && freeMap === null;
+    const count = imageOffer ? imageCount(target, settings?.opts.count ?? 1) : 1;
+    const total = imageOffer && freeMap
+        ? batchCost(estimateCredits(target, null, resolveTier(optionsFor(target), null)),
+            count, freeLeftFor(freeMap, target.id))
+        : null;
+    const price = total === null ? null : count > 1
+        ? total === 0 ? t('attachFromDevice.batchFree', { count }) : t('attachFromDevice.batchTotal', { count, total })
+        : total === 0 ? t('library.costFree') : t('app.create.cost', { count: String(total) });
+    const switchLabel = offer ? t('attachFromDevice.switchTo', { value1: offer.model.name }) : '';
     return (
         <View style={styles.box}>
             <Text variant="bodyStrong" tone="primary" style={styles.label}>{t('attachFromDevice.attachfromdevice')}</Text>
@@ -259,8 +280,11 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             {offer && current ? (
                 <View style={styles.offer} ref={notice} onLayout={revealNotice}>
                     <Text variant="body" accessibilityLiveRegion="polite">{t('attachFromDevice.modelTakesNoFiles', { value1: current.name, value2: offer.model.name })}</Text>
+                    {checkingPrice ? <Text variant="footnote">{t('editorSpeech.quoting')}</Text> : null}
+                    {price ? <Text variant="bodyStrong">{price}</Text> : null}
                     {offer.model.id === 'seedance-2.0-reference' ? <Text variant="footnote" tone="tertiary">{t('app.create.referenceLikenessNotice')}</Text> : null}
-                    <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
+                    <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked || checkingPrice} onPress={() => void switchTo(offer)} label={switchLabel}
+                        accessibilityLabel={price ? `${switchLabel}, ${price}` : switchLabel} />
                     <PendingMedia offer={offer} api={api} />
                     <Button variant="tertiary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => { setOffer(null); setError(null); }} label={t('cinema.creatorWorkspace.cancel')} />
                 </View>
@@ -276,6 +300,7 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
 const sheets = themedStyles((p) => ({
 
     grow: { flexGrow: 1, flexBasis: 132, minHeight: 48 },
+    unavailable: { maxWidth: 150 },
     preview: { width: 88, height: 88, borderRadius: ds.radius.sm, overflow: 'hidden' },
     box: { gap: ds.space.sm },
     label: { color: p.textPrimary, },
