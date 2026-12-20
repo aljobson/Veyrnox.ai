@@ -12,7 +12,7 @@ import { fetchAllCatalog, type CatalogModel } from '../../../lib/media';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
-import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoCatalogModels, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -41,12 +41,13 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const [catalogModels, setCatalogModels] = useState<readonly CatalogModel[]>([]);
     const router = useRouter();
     const { account, gateway } = who;
-    const form = useVideoForm(who, initialSong, asDraftSong, modelsEnabled);
+    const form = useVideoForm(who, initialSong, asDraftSong, modelsEnabled, catalogModels);
     const { song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } = form;
-    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect) : MUSIC_VIDEO_MODELS[0];
+    const allModels = musicVideoCatalogModels(catalogModels);
+    const activeModel = modelsEnabled ? modelForShape(modelId, part.aspect, catalogModels) : MUSIC_VIDEO_MODELS[0];
     const selectedModelId = activeModel.id === MUSIC_VIDEO_MODEL.id ? null : activeModel.id;
-    const offeredForShape = MUSIC_VIDEO_MODELS.filter(model => model.aspects.includes(part.aspect));
-    const hiddenForShape = modelsEnabled ? MUSIC_VIDEO_MODELS.filter(model => !model.aspects.includes(part.aspect)) : [];
+    const offeredForShape = allModels.filter(model => model.aspects.includes(part.aspect));
+    const hiddenForShape = modelsEnabled ? allModels.filter(model => !model.aspects.includes(part.aspect)) : [];
     useEffect(() => {
         let alive = true;
         void fetchAllCatalog().then(rows => { if (alive) setCatalogModels(rows); }).catch(() => undefined);
@@ -68,7 +69,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     // Never cuts_ms, captions or caption_style from a phone (ADR-0381), and never a price: the server sets it.
     // The prompt and the character go into every shot and the look holds the rest (A3); this is the exact text sent (A5).
     const style = styleDirection({ lookId, templateId }, englishText);
-    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId) : null;
+    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId, catalogModels) : null;
     const body = request ? JSON.stringify(request) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
@@ -90,7 +91,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const requestLook = typeof request?.look === 'string' ? request.look : '';
     const requestLookProblem = textProblem(requestLook, LOOK_MAX);
     // A shot that with the prompt and character would be too long is named, and by how much (never cut silently).
-    const overflow = song && board ? overflowingShots(board.shots, { prompt: look, character }) : [];
+    const overflow = song && board ? overflowingShots(board.shots, { prompt: look, character }, activeModel) : [];
     const overBy = new Map(overflow.map(o => [o.ordinal, o]));
     const shotProblem = (i: number) => {
         const over = overBy.get(i + 1);

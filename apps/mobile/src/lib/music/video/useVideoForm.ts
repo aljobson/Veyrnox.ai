@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { startingSong, refusedStartingSong } from '../../../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
 import { MUSIC_ASSET_PATH } from '../validate';
+import type { CatalogModel } from '../../media';
 import type { MusicSongRow } from '../types';
 import { getSong, listSongs } from '../client';
 import { asVideoError, readVideoSong } from './client';
@@ -17,7 +18,7 @@ const refit = (song: FormSong, part: Part, current: Board | null, lyricGuide = t
     refitStoryboard(current, buildStoryboard(plainT, { lyrics: lyricGuide ? song.lyrics : null, part: { ...part, durationMs: song.durationMs }, mode, templateId, shotSeconds }));
 
 /** The four steps of a new music video, kept per account so that leaving does not lose them. */
-export function useVideoForm({ account, gateway, api }: VideoAccount, initialSong: string | null, songOf: (song: MusicSongRow) => DraftSong | null, modelsEnabled = false) {
+export function useVideoForm({ account, gateway, api }: VideoAccount, initialSong: string | null, songOf: (song: MusicSongRow) => DraftSong | null, modelsEnabled = true, catalogModels: readonly CatalogModel[] = []) {
     const [initialSongList, setInitialSongList] = useState<{ songs: readonly MusicSongRow[]; error: VideoError | null } | null | undefined>(null);
     const [song, setSong] = useState<FormSong | null>(null);
     const [part, setPart] = useState<Part>(FIRST_PART);
@@ -42,6 +43,8 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     const formatTouched = useRef(false);
     const partNow = useRef(part);
     partNow.current = part;
+    const catalogNow = useRef(catalogModels);
+    catalogNow.current = catalogModels;
 
     // The server decides whether a song can be used and how long it is.
     const choose = useCallback(async (picked: DraftSong, automatic = false, personEdit = true) => {
@@ -66,8 +69,8 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             const nextLyricGuide = now.lyricGuide !== false;
             const nextMode = now.mvMode ?? 'story';
             const nextTemplate = templateById(now.templateId)?.id ?? null;
-            const nextModelId = chosenModelId(now.modelId);
-            const activeShotSeconds = (modelsEnabled ? modelForShape(nextModelId, nextPart.aspect) : MUSIC_VIDEO_MODEL).shotSeconds;
+            const nextModelId = chosenModelId(now.modelId, catalogNow.current);
+            const activeShotSeconds = (modelsEnabled ? modelForShape(nextModelId, nextPart.aspect, catalogNow.current) : MUSIC_VIDEO_MODEL).shotSeconds;
             edited.current = personEdit || typed !== null;
             setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(typed ?? now.look ?? '');
             setModelId(nextModelId);
@@ -126,7 +129,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     }, [account, song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId]);
 
     const shotSecondsFor = (id: string | null, aspect: Part['aspect']) =>
-        (modelsEnabled ? modelForShape(id, aspect) : MUSIC_VIDEO_MODEL).shotSeconds;
+        (modelsEnabled ? modelForShape(id, aspect, catalogModels) : MUSIC_VIDEO_MODEL).shotSeconds;
 
     const changePart = (patch: Partial<Part>) => {
         if (!song) {
@@ -143,7 +146,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         setPart(next); setBoard(current => refit(song, next, current, lyricGuide, mvMode, templateId, shotSecondsFor(modelId, next.aspect)));
     };
     const changeModel = (id: string) => {
-        const nextModelId = chosenModelId(id);
+        const nextModelId = chosenModelId(id, catalogModels);
         setModelId(nextModelId);
         if (song) setBoard(current => refit(song, part, current, lyricGuide, mvMode, templateId, shotSecondsFor(nextModelId, part.aspect)));
     };

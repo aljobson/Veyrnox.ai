@@ -10,9 +10,11 @@ import {
     MUSIC_VIDEO_MODEL,
     MUSIC_VIDEO_MODELS,
     MUSIC_VIDEO_MODELS_FLAG,
+    PROMPT_MAX,
     buildStoryboard,
     chosenModelId,
     modelForShape,
+    musicVideoCatalogModels,
     musicVideoModelCredits,
     musicVideoModelsEnabled,
     shotCount,
@@ -88,6 +90,7 @@ beforeEach(async () => {
         { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', modality: 'text-to-video', credits: 83, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', modality: 'text-to-video', credits: 28, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'magi-2', name: 'MAGI-2', modality: 'text-to-video', credits: 128, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'kling-3.0-pro-kie', name: 'Kling 3.0 Pro', modality: 'text-to-video', credits: 19, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
     ];
     resetCacheUser();
     await bindCacheUser(`mv-model-${++n}`);
@@ -105,24 +108,27 @@ afterEach(async () => {
 });
 
 describe('AI Music Video model choice (musicVideoModels)', () => {
-    test('flag is off by default and model registry exposes Lite and Fast with live catalog pricing', () => {
+    test('model picker is enabled by default, prompt limit is 20,000, and catalog exposes all Create a Video models fastest-first then cheapest-first', () => {
         expect(MUSIC_VIDEO_MODELS_FLAG).toBe('musicVideoModels');
-        expect(musicVideoModelsEnabled(undefined)).toBe(false);
+        expect(PROMPT_MAX).toBe(20_000);
+        expect(musicVideoModelsEnabled(undefined)).toBe(true);
         expect(musicVideoModelsEnabled('false')).toBe(false);
         expect(musicVideoModelsEnabled('true')).toBe(true);
 
-        expect(MUSIC_VIDEO_MODELS.map(m => [m.id, m.name])).toEqual([
-            ['veo-3.1-lite-kie', 'Veo 3.1 Lite'],
-            ['veo-3.1-fast-kie', 'Veo 3.1 Fast'],
-            ['kling-2.6-pro-kie', 'Kling 2.6 Pro'],
-            ['seedance-2.0-fast', 'Seedance 2.0 Fast'],
-            ['magi-2', 'MAGI-2'],
-            ['hailuo-02-kie', 'MiniMax Hailuo 02'],
-            ['wan-2.5-kie', 'Wan 2.5'],
+        // Fastest default first (Veo 3.1 Lite), then remaining Create a Video catalog models cheapest-first (Kling 3.0 Pro 19 < Seedance 28 < Veo Fast 45 < Kling 2.6 83 < MAGI-2 128).
+        const catalogList = musicVideoCatalogModels(mockCatalog as any);
+        expect(catalogList.map(m => m.id)).toEqual([
+            'veo-3.1-lite-kie',
+            'kling-3.0-pro-kie',
+            'seedance-2.0-fast',
+            'veo-3.1-fast-kie',
+            'kling-2.6-pro-kie',
+            'magi-2',
         ]);
-        expect(chosenModelId(MUSIC_VIDEO_MODEL.id)).toBeNull();
-        expect(chosenModelId('veo-3.1-fast-kie')).toBe('veo-3.1-fast-kie');
-        expect(chosenModelId('unknown-model')).toBeNull();
+        expect(chosenModelId(MUSIC_VIDEO_MODEL.id, mockCatalog as any)).toBeNull();
+        expect(chosenModelId('veo-3.1-fast-kie', mockCatalog as any)).toBe('veo-3.1-fast-kie');
+        expect(chosenModelId('kling-3.0-pro-kie', mockCatalog as any)).toBe('kling-3.0-pro-kie');
+        expect(chosenModelId('unknown-model', mockCatalog as any)).toBeNull();
 
         // Reads prices strictly from the live catalog (never hardcoded in source).
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[0], [])).toBeNull();
@@ -145,10 +151,10 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(videoRequestWithModel(baseInput, 'veo-3.1-fast-kie')).toHaveProperty('model', 'veo-3.1-fast-kie');
     });
 
-    test('with musicVideoModels off (default), only Veo 3.1 Lite (23 credits) is shown and requests omit model', async () => {
+    test('with modelsEnabled={false}, only Veo 3.1 Lite (23 credits) is shown and requests omit model', async () => {
         const account = `mv-model-${n}`;
         const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
-        await render(<VideoForm who={who} initialSong={null} />);
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled={false} />);
 
         // Type a prompt so auto-quote runs.
         const promptInput = nodes(p => typeof p.onChangeText === 'function')[0];
@@ -169,20 +175,27 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(byTestId('video-model-veo-3.1-fast-kie')).toHaveLength(0);
     });
 
-    test('with musicVideoModels on, user sees Lite (23) and Fast (45) and can switch between them', async () => {
+    test('by default, user sees all Create a Video models (including Kling 3.0 Pro cheaper option, Veo Fast, Kling 2.6) and can type prompts over 280 chars up to 20,000', async () => {
         const account = `mv-model-${n}`;
         const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
-        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+        await render(<VideoForm who={who} initialSong={null} />);
 
+        const longPrompt = 'Neon skyline '.repeat(40).trim(); // > 500 chars (exceeds old 280 cap)
         const promptInput = nodes(p => typeof p.onChangeText === 'function')[0];
-        await act(async () => { promptInput.props.onChangeText('Neon skyline'); });
+        await act(async () => { promptInput.props.onChangeText(longPrompt); });
         await waitForQuote();
+        expect(promptInput.props.value).toBe(longPrompt);
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
 
         // Open the Model sheet.
         const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
         await act(async () => { modelChip.props.onClick({ nativeEvent: {} }); });
         await flush();
+
+        // Additional Create a Video catalog model (cheaper Kling 3.0 Pro) is listed with its price.
+        const cheaperOption = byTestId('video-model-kling-3.0-pro-kie')[0];
+        expect(textOf(cheaperOption)).toContain('Kling 3.0 Pro');
+        expect(textOf(cheaperOption)).toContain('19');
 
         const liteOption = byTestId('video-model-veo-3.1-lite-kie')[0];
         const fastOption = byTestId('video-model-veo-3.1-fast-kie')[0];
