@@ -8,13 +8,15 @@ const source = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8
 const repoSource = (path: string) => readFileSync(join(__dirname, '..', '..', '..', path), 'utf8');
 
 describe('paywall UI wiring', () => {
-    test('uses a dismissible prompt; the hard gate is wired but ships off (ADR-0108 amendment 2)', () => {
+    test('wires the dismissible prompt and hard gate while keeping development and preview ungated', () => {
         const layout = source('src/app/(app)/_layout.tsx');
-        const eas = source('eas.json');
+        const { build } = JSON.parse(source('eas.json'));
         const prompt = source('src/components/PaywallPrompt.tsx');
         expect(layout).toContain('<PaywallPrompt />');
         expect(layout).toContain('<HardPaywallGate>');
-        expect(eas).not.toMatch(/EXPO_PUBLIC_HARD_PAYWALL_ENABLED"\s*:\s*"true"/);
+        for (const profile of [build.development, build.preview]) {
+            expect(profile.env?.EXPO_PUBLIC_HARD_PAYWALL_ENABLED ?? 'false').toBe('false');
+        }
         expect(prompt).toContain('listenForOffer(');
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('onRequestClose={close}');
         expect(prompt).toContain("if (operation.phase === 'store') return false");
