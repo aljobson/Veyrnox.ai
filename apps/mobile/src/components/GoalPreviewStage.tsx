@@ -37,8 +37,10 @@ export const FIRST_RUN_PREVIEW_ASPECT_RATIO = 1080 / 604;
 // cycling every 5s when nothing is selected; the remaining three (Edit the Sky, Music Video Duo,
 // Chanel Dance) appear on their selected screens in the flow. Outside first run (hard paywall),
 // Ellis remains the single paywall clip.
-export function GoalPreviewStage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null }: {
+export function GoalPreviewStage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null, hideCredits = false }: {
     presented?: boolean; firstRun?: boolean; models?: CatalogModel[]; initialClipId?: string; lockedClipId?: string; selectedChoice?: OneQuestionChoice | null;
+    /** Owner-approved screens show the clip title without its credit cost. */
+    hideCredits?: boolean;
 }) {
     const styles = useThemedStyles(sheets);
     const catalog = useExampleCatalog(firstRun);
@@ -65,7 +67,7 @@ export function GoalPreviewStage({ firstRun = false, models, presented = true, i
         : lockedClip && !lockedInMenu
             ? lockedClip
             : FIRST_RUN_MENU_SHOWCASE_CLIPS[effectiveMenuIndex] ?? FIRST_RUN_MENU_SHOWCASE_CLIPS[0];
-    const total = clipCreditsFor(activeClip, models ?? catalog, templateCredits);
+    const total = hideCredits ? null : clipCreditsFor(activeClip, models ?? catalog, templateCredits);
     const reduced = useReducedMotionResolved();
     const [reader, setReader] = useState<boolean | null>(null);
     const [active, setActive] = useState(AppState.currentState === 'active');

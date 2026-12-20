@@ -2,6 +2,7 @@ import { act } from 'react';
 import { AppState, AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
+import { FirstRunQuestion } from '../src/components/FirstRunQuestion';
 import { GoalImageExample } from '../src/components/GoalImageExample';
 import { chipScrollOffset, FIRST_RUN_PREVIEW_ASPECT_RATIO, GoalPreviewStage } from '../src/components/GoalPreviewStage';
 import { FIRST_RUN_CLOSING_SHOWCASE_CLIP, FIRST_RUN_MENU_SHOWCASE_CLIPS, FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
@@ -40,6 +41,7 @@ jest.mock('expo-video', () => ({
     VideoView: 'VideoView',
 }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 
 let mockCatalogModels: CatalogModel[] = [];
 let mockShowcaseCredits: Record<string, number> = {};
@@ -157,6 +159,31 @@ test('selectedChoice locks first-run preview to the matching menu clip without a
     expect(textOf(byTestId('goal-preview-caption')[0])).toContain('Flash Comic');
     act(() => { jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS * 2); });
     expect(mockPlayers).toHaveLength(1);
+});
+
+test('Create a Song shows its locked clip and the menu row without a credit cost, and the other screens keep theirs', async () => {
+    mockCatalogModels = [
+        { id: 'veo-3.1-lite-kie', name: 'Veo 3.1 Lite', modality: 'text-to-video', credits: 23, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'flux-2-pro', name: 'Flux 2 Pro', modality: 'text-to-image', credits: 8, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'ace-step-1.5', name: 'ACE-Step 1.5', modality: 'text-to-audio', credits: 18, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+    ];
+    const press = (label: string) => act(async () => {
+        root.container.queryAll(n => !!n.props.onClick && textOf(n).includes(label))[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 });
+    });
+    const caption = () => byTestId('goal-preview-caption')[0];
+    await act(async () => root.render(<FirstRunQuestion onAnswer={jest.fn()} />));
+    await press('Create a Song');
+    expect(nodes('VideoView')[0].props.player.source).toMatch(/showcase\/creator-community-nightlife-dj-set\.mp4$/);
+    expect(textOf(caption())).toBe('Nightlife DJ Set');
+    expect(caption().props.accessibilityLabel).toBe('Nightlife DJ Set');
+    expect(byTestId('goal-preview-chips')).toHaveLength(1);
+    // Browsing the row on this screen never brings a cost back.
+    act(() => { byTestId('goal-preview-clip-viral-flash-comic')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    expect(textOf(caption())).toBe('Flash Comic');
+
+    await press('Back');
+    await press('Create a video');
+    expect(textOf(caption())).toContain('46');
 });
 
 test('remaining three locked clips render on their selected screens in the 1080:604 cover frame without auto-cycling', async () => {
