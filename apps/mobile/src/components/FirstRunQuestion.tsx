@@ -39,7 +39,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
             <OnboardingQuestionProgress step={2} total={3} busy={busy} />
             <ScrollView contentContainerStyle={styles.body}>
                 <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header">{LABEL[choice]()}</Text>
-                <GoalPreviewStage firstRun selectedChoice={choice === 'publish' ? null : choice} lockedClipId={choice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} />
+                <GoalPreviewStage firstRun hideCredits={choice === 'audio'} selectedChoice={choice === 'publish' ? null : choice} lockedClipId={choice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} />
                 {goal === 'image' ? <GoalImageExample /> : null}
                 <Text maxFontSizeMultiplier={0}>{goal === 'publish' ? t('paywallOffer.publishSeparate') : goal === 'edit' ? t('create.firstGoal.edit') : onExisting ? t('tryCreate.next') : t('create.firstRun.journey.title')}</Text>
                 <Button label={LABEL[choice]()} disabled={busy} onPress={() => onAnswer(goal, choice === 'publish' ? undefined : choice)} />
