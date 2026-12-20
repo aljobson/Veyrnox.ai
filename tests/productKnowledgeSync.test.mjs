@@ -365,7 +365,7 @@ test('generated Vey knowledge matches the current product source', async () => {
 
 test('aligned popovers preserve their trigger and close labels in product knowledge', () => {
     for (const [route, labels] of [
-        ['/app/music/[[...path]]', ['Song', 'Length', 'Shape', 'More', 'Close']],
+        ['/app/music/[[...path]]', ['Song reference', 'Length', 'Shape', 'More', 'Close']],
         ['/app/text-to-speech', ['Generation model', 'Voice', 'More', 'Close']],
         ['/app/video-agent', ['Aspect ratio', 'More', 'Close']],
     ]) {

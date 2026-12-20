@@ -70,7 +70,7 @@ test('the template row sets the form and the beat choices, and a draft remembers
   assert.match(page, /onClick=\{\(\) => applyTemplate\(tpl\)\}/);
   assert.match(page, /cutsOn: tpl\.cuts, wordsOn: tpl\.captions !== null/);
   // A template keeps the typed prompt, the character and any edited shot: the refit reads the current board (A1).
-  assert.match(page, /refit\(song, part, current, lyricGuide, tpl\.mode, tpl\.id\)/);
+  assert.match(page, /refit\(song, part, current, lyricGuide, tpl\.mode, tpl\.id, modelId\)/);
   const draft = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoDraft.js', import.meta.url), 'utf8');
   assert.match(draft, /templateId: templateById\(d\.templateId\)\?\.id \?\? null,/);
 });

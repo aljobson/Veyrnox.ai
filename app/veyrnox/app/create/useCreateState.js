@@ -13,6 +13,7 @@ import { starterModel, modelsForGoal } from '../../_lib/starterModels';
 import { useTemplateOpening } from '../../_components/TemplateOpening';
 import { createPromptModelAvailable } from '../../_lib/templateDraft';
 import { swapSceneModel } from '../../_lib/swapSceneForm';
+import { plainPrompt } from '../../_lib/plainPrompt.mjs';
 import { DEFAULT_CINEMA, buildCinemaPrompt } from '../../_lib/cinema';
 import { LOCAL_ERRORS, isFileRefusal } from './createErrors';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
@@ -389,7 +390,7 @@ export function useCreateState() {
   // Character traits go first, the camera description last; each keeps the
   // result within the selected model's generation-prompt contract.
   function finalPrompt() {
-    let text = (templateData && prompt === templateData.prompt) || prompt === recoveredPrompt ? prompt : prompt.trim();
+    let text = (templateData && prompt === templateData.prompt) || prompt === recoveredPrompt ? prompt : plainPrompt(prompt);
     if (model?.kind === 'image' && characterOn) text = buildCharacterPrompt(text, character);
     if (takesCamera && cinemaOn) text = buildCinemaPrompt(text, cinema);
     if (templateData && model?.kind === 'video' && model.media?.image && templateImageCount > 0) {

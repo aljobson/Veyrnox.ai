@@ -60,7 +60,7 @@ test('with musicVideoBeats off the quote body is exactly today’s; on, it carri
   assert.match(form, /setPart\(next\); setBeat\(NO_BEATS\);/, 'a new part drops cuts and captions made for the old one');
   assert.match(form, /\{beats \? <VideoBeatPanel /);
   assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /beats=\{appRuntimeFlag\('musicVideoBeats'\)\}/);
-  assert.match(read('app/veyrnox/_components/music/video/MusicVideoLoader.jsx'), /<VideoNew initialSong=\{initialSong\} beats=\{beats\} speech=\{speech\} \/>/);
+  assert.match(read('app/veyrnox/_components/music/video/MusicVideoLoader.jsx'), /<VideoNew initialSong=\{initialSong\} beats=\{beats\} speech=\{speech\} models=\{models\} \/>/);
   // Captions have their own switch; timing is the server's paid speech analysis, so local inference is not needed.
   assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /speech=\{appRuntimeFlag\('musicVideoCaptions'\)\}/);
   assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /\{served \? <div>/, 'without the switch the lyrics half is not shown');

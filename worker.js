@@ -55,6 +55,7 @@ import { sweepCrunSunoMusic } from './lib/crunSunoSweep.js';
 import { cleanupMusicSecondTakes } from './lib/musicSecondTakeCopy.js';
 import { runCrunDispatch } from './lib/crunDispatch.js';
 import { runMusicVideoDispatch } from './lib/musicVideoDispatch.js';
+import { sweepMusicVideoKie } from './lib/musicVideoKie.js';
 import { runMusicVideoJoins } from './lib/musicVideoJoin.js';
 import { runMusicVideoLipSync, reapStagedLipSyncAudio } from './lib/musicVideoLipSync.js';
 import { sweepHiggsfield } from './lib/higgsfieldSweep.js';
@@ -150,6 +151,12 @@ export default {
             runMusicVideoJoins(env).catch(() => { console.error('[music-video-join] failed'); return { ok: false }; }),
             runMusicVideoLipSync(env).catch(() => { console.error('[music-video-finish] failed'); return { ok: false }; }),
             runMusicVideoDispatch(env).catch(() => { console.error('[music-video-dispatch] failed'); return { ok: false }; }),
+            // Kie calls back when a shot is ready; this settles the ones whose callback was lost. It never submits.
+            sweepMusicVideoKie({
+                cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
+                r2cfg: r2EnvFrom(env), apiKey: env.KIE_API_KEY,
+            }).then((out) => { if (out.checked) console.error('[music-video-kie]', JSON.stringify(out)); return out; })
+                .catch(() => { console.error('[music-video-kie] failed'); return { errors: 1 }; }),
             // ADR-0256 phase 5: off unless CRUN_ENABLED is "true". Not a recovery task: worker_task_health (0157) has no name for it.
             ...(env.CRUN_ENABLED === 'true' ? [sweepCrun({
                 cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },

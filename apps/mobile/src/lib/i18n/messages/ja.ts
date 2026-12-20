@@ -875,7 +875,7 @@ const ja = {
     'app.create.modelPicker.showAll': 'すべてのモデルを表示',
     'app.create.error.inputs_invalid:prompt_missing': 'まずプロンプトを入力してください。課金されていません。',
     'app.music.video.model.label': 'モデル',
-    'app.music.video.model.panel': 'すべてのショットはこのモデルで作られます。各ショットは最大8秒、720pです。現在、AIミュージックビデオの唯一のモデルです。',
+    'app.music.video.model.panel': 'すべてのショットはこのモデルで作られます。各ショットは最大8秒、720pです。',
     'app.music.video.quality.enlarged': '1080pは、720pのショットを拡大して仕上げた動画です。ショット自体は1080pでは作られません。',
     'app.music.video.part.needsSong': '長さを設定するには曲を選んでください。',
     'app.music.video.limit.shortened': '{max}文字に短縮しました。この欄の上限です。',
