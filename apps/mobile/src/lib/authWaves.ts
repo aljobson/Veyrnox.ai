@@ -34,7 +34,9 @@ export const WAVE_MARK_ACCENT = '#3EE6C4';
 const EDGE_GAP = 8;
 // Space to leave under the heading so the lowest wave edge finishes above whatever comes next.
 export const WAVE_EDGE_ROOM = EDGE_GAP + BACK.swing * 2;
-export const WAVE_BAND_MIN = 240;
+// Only for a heading that has not been measured yet, or is shorter than any the screens have: a taller minimum would
+// hang the lowest wave over whatever follows a short heading.
+export const WAVE_BAND_MIN = 160;
 const EDGE_STEP = 4;
 const TURN = Math.PI * 2;
 const FURTHEST_DRIFT = Math.max(...WAVE_LAYERS.map(layer => layer.drift));

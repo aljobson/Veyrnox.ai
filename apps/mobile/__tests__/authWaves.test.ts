@@ -39,7 +39,8 @@ test('the band always covers the whole heading, on the sign-in shape and the sig
 
 test('the lowest wave edge finishes inside the room left under the heading', () => {
     const back = WAVE_LAYERS[0];
-    for (const bottom of HEADINGS.filter(value => waveBandHeight(value) > WAVE_BAND_MIN)) {
+    // Every heading the screens have, down to one short line: a band taller than its heading hangs over what comes next.
+    for (const bottom of [...HEADINGS, 150, 176]) {
         const height = waveBandHeight(bottom);
         across(x => expect(waveEdge(back, x, WIDTH, height)).toBeLessThanOrEqual(bottom + WAVE_EDGE_ROOM + 1));
     }
