@@ -39,6 +39,15 @@ export const modelForShape = (id, aspect) => {
   return model?.aspects.includes(aspect) ? model : MUSIC_VIDEO_MODEL;
 };
 
+/**
+ * The most characters the prompt box takes for this model: the catalog's limit, the one Create a Video shows. The table's own
+ * number, which a test keeps equal, stands in when the catalog does not list the model.
+ */
+export const promptMaxOf = (model, catalog = []) => {
+  const listed = catalog.find((row) => row.id === model.id);
+  return listed?.takesPrompt && Number.isInteger(listed.promptMax) ? listed.promptMax : model.promptMax;
+};
+
 /** How many characters a look and a shot are over what the model takes in one shot, counted as the supplier's check counts them. */
 export const promptOver = (model, look, shot) => Math.max(0, `${look}\n${shot}`.length - model.promptMax);
 
