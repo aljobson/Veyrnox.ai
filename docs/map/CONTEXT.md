@@ -27,13 +27,13 @@ Taken from `CLAUDE.md`; each is confirmed against source when its card is filled
 | Creation | a `jobs` row |
 | Top-up | a `top_ups` row buying a `credit_packs` row |
 | Free, Subscription and Pack credits | three buckets on one `credit_balances` row, not three tables |
-| Frozen account | `users.frozen_at` plus the `account_actions` log |
+| Frozen account | `users.frozen_at`; its history is in `account_actions`, which also logs moderation and admin credit decisions |
 
 ## Slices
 
 | Slice | State |
 |---|---|
 | 1 catalog and stubs | written 2026-12-20 at `d1424384cf` |
-| 2 fill noun cards | not started |
+| 2 fill noun cards | money: 6 cards verified 2026-12-20 at `c283e0a0bc`; generation and identity: stubs |
 | 3 process cards | not started; `processes/` is created then |
 | 4 change-impact index | not started; `effects/` is created then |
