@@ -4,7 +4,8 @@ import {
 } from '../src/lib/authWaves';
 
 const WIDTH = 402;
-const HEADINGS = [120, 236, 410, 700];
+// From a one-line heading under a Back button, the shortest the screens have, up to one at the largest text size.
+const HEADINGS = [150, 176, 236, 410, 700];
 const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const lum = (c: number[]) => c.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a: string, b: string) => (Math.max(lum(channels(a)), lum(channels(b))) + 0.05) / (Math.min(lum(channels(a)), lum(channels(b))) + 0.05);
@@ -39,8 +40,8 @@ test('the band always covers the whole heading, on the sign-in shape and the sig
 
 test('the lowest wave edge finishes inside the room left under the heading', () => {
     const back = WAVE_LAYERS[0];
-    // Every heading the screens have, down to one short line: a band taller than its heading hangs over what comes next.
-    for (const bottom of [...HEADINGS, 150, 176]) {
+    // A band taller than its heading needs would hang over what comes next.
+    for (const bottom of HEADINGS) {
         const height = waveBandHeight(bottom);
         across(x => expect(waveEdge(back, x, WIDTH, height)).toBeLessThanOrEqual(bottom + WAVE_EDGE_ROOM + 1));
     }
