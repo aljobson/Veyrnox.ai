@@ -22,7 +22,7 @@ The user row cannot simply be removed: ledger rows and jobs point at it and must
 - `account_deletions` with `user_id` and a unique hashed token: packages/db/schema/supabase/0347_account_deletion.sql:42, packages/db/schema/supabase/0347_account_deletion.sql:48
 - One erasure per user: packages/db/schema/supabase/0347_account_deletion.sql:66
 - The refusal rules: packages/db/schema/supabase/0347_account_deletion.sql:73
-- Three functions, in order: `prepare_account_deletion` (packages/db/schema/supabase/0347_account_deletion.sql:139), `erase_account` (packages/db/schema/supabase/0347_account_deletion.sql:187), `complete_account_deletion` (packages/db/schema/supabase/0347_account_deletion.sql:324)
+- Three functions, in order (only `erase_account` was redefined, in 0649): `prepare_account_deletion` (packages/db/schema/supabase/0347_account_deletion.sql:139), `erase_account` (latest definition packages/db/schema/supabase/0649_music_account_erasure.sql:94; its first at packages/db/schema/supabase/0347_account_deletion.sql:187), `complete_account_deletion` (packages/db/schema/supabase/0347_account_deletion.sql:324)
 - Eleven refusal codes the app can show: `lib/accountDeletion.js:13`
 - Off unless `ACCOUNT_DELETION_ENABLED` is exactly `true`: `lib/accountDeletion.js:7`. The flag is not in `wrangler.jsonc`.
 - The sign-in record is hard-deleted from Supabase Auth between the last two steps: `lib/accountDeletion.js:24`, called at `app/api/v1/account/route.js:175`
@@ -47,7 +47,7 @@ The user row cannot simply be removed: ledger rows and jobs point at it and must
 | `app/api/v1/account/route.js:153` | erases |
 | `app/api/v1/account/route.js:182` | completes |
 
-Not checked: whether the three functions were redefined after migration 0347, what each refusal rule tests, and the live value of the switch.
+Redefinitions checked: `prepare_account_deletion` and `complete_account_deletion`, none after 0347; `erase_account`, redefined in 0649. Not checked: the body of `erase_account` after 0649, what each refusal rule tests, and the live value of the switch.
 
 ## See
 

@@ -19,8 +19,8 @@ Other tables need a foreign key target, and there is no foreign key across to th
 ## Shape
 
 - `id`, `auth_id` (unique text), `email`, `plan`: `packages/db/schema/0001_initial.sql:17`
-- Created by `provision_user`, together with a zero balance row: packages/db/schema/supabase/0071_signup_grant_on_email_confirmation.sql:34
-- Called from two triggers on the Auth table, on create and on email confirmation: packages/db/schema/supabase/0071_signup_grant_on_email_confirmation.sql:100, packages/db/schema/supabase/0071_signup_grant_on_email_confirmation.sql:121
+- Created by `provision_user`, which inserts the row and a zero balance row. Latest definition: packages/db/schema/supabase/0422_starter_credits_on_first_subscription.sql:85; its inserts: :97 and :103
+- Called from the two auth triggers, on create and on email confirmation. Latest handler definitions: packages/db/schema/supabase/0659_zero_grant_hard_paywall.sql:85 and :99. The triggers are created at packages/db/schema/supabase/0010_auth_users_signup_grant_trigger.sql:21 and packages/db/schema/supabase/0071_signup_grant_on_email_confirmation.sql:138
 - `frozen_at`: packages/db/schema/supabase/0059_chargeback_freeze.sql:38
 - `hold_until`: packages/db/schema/supabase/0272_content_appeals_and_strike_ladder.sql:27
 - `deleted_at`: packages/db/schema/supabase/0347_account_deletion.sql:40
@@ -47,7 +47,7 @@ Other tables need a foreign key target, and there is no foreign key across to th
 | `app/api/v1/account/route.js` | reads, and starts erasure |
 | database functions | read and update markers |
 
-Not checked: the RLS policy on this table, later versions of the provisioning triggers (0127, 0347, 0422), and which readers filter `deleted_at IS NULL`.
+Redefinitions checked: `provision_user` (latest 0422) and the auth handlers (latest 0659). Not checked: the RLS policy on this table, and which readers filter `deleted_at IS NULL`.
 
 ## See
 
