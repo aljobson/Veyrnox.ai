@@ -85,9 +85,9 @@ beforeEach(async () => {
     mockCatalog = [
         { id: 'veo-3.1-lite-kie', name: 'Veo 3.1 Lite', modality: 'text-to-video', credits: 23, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'veo-3.1-fast-kie', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 45, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', modality: 'text-to-video', credits: 36, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', modality: 'text-to-video', credits: 83, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', modality: 'text-to-video', credits: 28, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'magi-2', name: 'MAGI-2', modality: 'text-to-video', credits: 32, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'magi-2', name: 'MAGI-2', modality: 'text-to-video', credits: 128, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
     ];
     resetCacheUser();
     await bindCacheUser(`mv-model-${++n}`);
@@ -127,6 +127,8 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[1], [])).toBeNull();
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[0], mockCatalog as any)).toBe(23);
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[1], mockCatalog as any)).toBe(45);
+        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[2], mockCatalog as any)).toBe(83);
+        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[4], mockCatalog as any)).toBe(128);
 
         const baseInput = {
             versionId: ID(5),
@@ -251,6 +253,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(textOf(klingOption)).toContain('Kling 2.6 Pro');
         expect(textOf(klingOption)).toContain('5');
         expect(textOf(klingOption)).toContain('1080p');
+        expect(textOf(klingOption)).toContain('83');
 
         await act(async () => { klingOption.props.onClick({ nativeEvent: {} }); });
         await waitForQuote();
