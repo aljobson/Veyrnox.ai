@@ -1,5 +1,23 @@
 [
   {
+    "id": "onboarding.intro.pro",
+    "english": "Pro",
+    "translation": "Profissional",
+    "ratio": 4.0
+  },
+  {
+    "id": "onboarding.intro.product",
+    "english": "Product demo",
+    "translation": "Demonstração de produto",
+    "ratio": 1.92
+  },
+  {
+    "id": "onboarding.intro.retry",
+    "english": "Retry preview",
+    "translation": "Tentar prévia novamente",
+    "ratio": 1.77
+  },
+  {
     "id": "toolsDir.section.fileTools",
     "english": "File tools",
     "translation": "Ferramentas de arquivos",

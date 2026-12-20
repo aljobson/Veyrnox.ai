@@ -1,4 +1,4 @@
-import { rememberFirstRunMusic } from './firstRunPending';
+import { rememberIntroRoute, rememberFirstRunMusic } from './firstRunPending';
 import * as SecureStore from 'expo-secure-store';
 import type { ApiClient, ClientTask } from './api';
 import type { StoredFirstGoal } from './firstGoal';
@@ -19,6 +19,7 @@ export interface PreAuthAnswers {
 }
 
 export interface PreAuthOnboarding extends PreAuthAnswers {
+    readonly route?: '/editor' | '/beats' | '/publish';
     readonly reopened?: boolean;
     readonly completed: boolean;
     readonly pending: boolean;
@@ -45,6 +46,7 @@ export function parsePreAuthOnboarding(raw: string | null | undefined): PreAuthO
             role,
             goal,
             destination,
+            ...(value.route === '/editor' || value.route === '/beats' || value.route === '/publish' ? { route: value.route } : {}),
             ...(value.reopened === true && !value.completed ? { reopened: true } : {}),
             completed: value.completed === true,
             pending: value.pending === true,
@@ -92,8 +94,8 @@ export async function savePreAuthAnswers(answers: Partial<PreAuthAnswers>): Prom
     return next;
 }
 
-export async function completePreAuthOnboarding(answers: PreAuthAnswers, resume: 'sign-in' | 'preview'): Promise<void> {
-    await write({ ...answers, completed: true, pending: true, resume, owner: null });
+export async function completePreAuthOnboarding(answers: PreAuthAnswers, resume: 'sign-in' | 'preview', route?: PreAuthOnboarding['route']): Promise<void> {
+    if (!await write({ ...answers, completed: true, pending: true, resume, owner: null, route })) throw new Error('onboarding storage');
 }
 
 // A returning person may go straight to sign-in from the opening screen. Remember that choice without claiming any
@@ -143,6 +145,7 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
             // An account that could not be read is reconciled by the next successful load, before anything is sent.
             if (known) void replayFirstOnboarding(api, task, account);
         }
+        if (current.route) rememberIntroRoute(task.user, current.route);
         if (current.goal === 'audio') rememberFirstRunMusic(task.user);
         return retire();
     }
@@ -175,6 +178,7 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
         if (!await writeFirstOnboardingOver(task.user, account, task, known) || !task.current()) return false;
         void replayFirstOnboarding(api, task, account);
     }
+    if (current.route) rememberIntroRoute(task.user, current.route);
     if (current.goal === 'audio') rememberFirstRunMusic(task.user);
     return retire();
 }

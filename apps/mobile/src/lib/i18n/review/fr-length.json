@@ -1,5 +1,23 @@
 [
   {
+    "id": "onboarding.intro.pro",
+    "english": "Pro",
+    "translation": "Professionnel",
+    "ratio": 4.33
+  },
+  {
+    "id": "onboarding.intro.where",
+    "english": "Where will you share it?",
+    "translation": "Où allez-vous partager votre création ?",
+    "ratio": 1.63
+  },
+  {
+    "id": "onboarding.intro.pause",
+    "english": "Pause preview",
+    "translation": "Mettre l’aperçu en pause",
+    "ratio": 1.85
+  },
+  {
     "id": "toolsDir.section.fileTools",
     "english": "File tools",
     "translation": "Outils de fichiers",

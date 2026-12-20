@@ -12,7 +12,7 @@ import { Text } from './ui';
 
 // Before authentication we can explain the plan, but only the signed-in
 // store screen can quote a product, restore a purchase or take payment.
-export function OnboardingOffer({ close, signIn }: { close(): void; signIn(): void }) {
+export function OnboardingOffer({ close, signIn, error }: { error?: string; close(): void; signIn(): void }) {
     const safe = useSafeAreaInsets();
     const [shown, setShown] = useState(false);
     const [doc, setDoc] = useState<'terms' | 'privacy' | null>(null);
@@ -22,14 +22,16 @@ export function OnboardingOffer({ close, signIn }: { close(): void; signIn(): vo
     }
     const back = doc ? () => setDoc(null) : close;
     return <Modal visible onRequestClose={back} onShow={() => setShown(true)}>
-        {doc ? <LegalSheetContent doc={doc} onClose={back} /> :
-        <View style={{ flex: 1, backgroundColor: OFFER.canvas, paddingTop: safe.top + 8, paddingHorizontal: 20 }}
-            accessibilityViewIsModal onAccessibilityEscape={close}>
+        {doc ? <LegalSheetContent doc={doc} onClose={back} /> : null}
+        <View testID="onboarding-offer" accessibilityElementsHidden={!!doc} importantForAccessibility={doc ? 'no-hide-descendants' : 'auto'}
+            style={{ display: doc ? 'none' : 'flex', flex: 1, backgroundColor: OFFER.canvas, paddingTop: safe.top + 8, paddingHorizontal: 20 }}
+            accessibilityViewIsModal={!doc} onAccessibilityEscape={close}>
+            {error ? <Text accessibilityRole="alert" style={{ color: OFFER.fg }}>{error}</Text> : null}
             <OfferButton variant="link" label={t('credits.paywall.later')} onPress={close} />
             <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: safe.bottom + 20 }}>
                 <Text accessibilityRole="header" variant="title1" style={{ color: OFFER.fg }}>{t('paywallOffer.title')}</Text>
                 <Text style={{ color: OFFER.fg }}>{t('paywallOffer.body')}</Text>
-                <GoalPreviewStage firstRun presented={shown} />
+                <GoalPreviewStage firstRun presented={shown && !doc} />
                 <Text style={{ color: OFFER.fg }}><TrialPreviewBody
                     trial={[t('credits.trial.line'), t('credits.trial.grant')].join('. ')}
                     fallback={t('credits.hardPaywall.paidBody')} /></Text>
@@ -38,6 +40,6 @@ export function OnboardingOffer({ close, signIn }: { close(): void; signIn(): vo
                 <OfferButton variant="link" accessibilityRole="link" label={t('paywallOffer.terms')} onPress={() => setDoc('terms')} />
                 <OfferButton variant="link" accessibilityRole="link" label={t('chrome.privacyPolicy')} onPress={() => setDoc('privacy')} />
             </ScrollView>
-        </View>}
+        </View>
     </Modal>;
 }
