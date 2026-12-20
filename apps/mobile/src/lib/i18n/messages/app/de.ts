@@ -611,6 +611,7 @@ export default {
   "account.deleteSoon": "Das Löschen deines Kontos kommt in die App. Schreibe bis dahin von deiner Konto-Adresse an {email}, dann löschen wir es.",
   "account.hateorharassment": "Hass oder Belästigung",
   "account.help": "Hilfe und Inhaltsentscheidungen",
+  "account.rateApp": "Diese App bewerten",
   "account.helpSection": "Hilfe",
   "account.history": "Credit-Verlauf",
   "account.intimateimagesharedwithoutconsent": "Ohne Zustimmung geteiltes intimes Bild",

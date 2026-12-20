@@ -21,6 +21,7 @@ const allowed: Record<string, { call: string; reason: string }[]> = {
     'app/(app)/publish/connect.tsx': [{ call: 'openAuthSessionAsync', reason: 'Social providers require an external OAuth session.' }],
     'app/(app)/oauth-consent.tsx': [{ call: 'openURL(target)', reason: 'OAuth hands the authorization result back to the requesting app.' }],
     'app/(app)/account.tsx': [
+        { call: 'openURL(APP_STORE_REVIEW_URL)', reason: 'A review can only be written on the App Store page; the address is fixed and opens after a tap.' },
         { call: 'openURL(managementURL)', reason: 'Apple/Google subscription management belongs to the store.' },
         { call: 'openURL(`mailto:${SUPPORT_EMAIL}`)', reason: 'Contact support in the mail app; the scheme is fixed.' },
         { call: 'openSettings()', reason: 'Opens this app\'s own page in the phone settings so a denied notification permission can be changed; it is not a web page.' },

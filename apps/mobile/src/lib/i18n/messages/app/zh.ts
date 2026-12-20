@@ -604,6 +604,7 @@ export default {
   "account.deleteSoon": "应用内删除账户功能即将推出。在此之前，请使用你的账户邮箱发送邮件至 {email}，我们会为你删除账户。",
   "account.hateorharassment": "仇恨或骚扰",
   "account.help": "帮助与内容处理决定",
+  "account.rateApp": "给此应用评分",
   "account.helpSection": "帮助",
   "account.history": "积分记录",
   "account.intimateimagesharedwithoutconsent": "未经同意分享私密影像",

@@ -617,6 +617,7 @@ export default {
   "account.deleteSoon": "Pronto podrás eliminar tu cuenta desde la app. Hasta entonces, envía un correo a {email} desde la dirección de tu cuenta y la eliminaremos.",
   "account.hateorharassment": "Odio o acoso",
   "account.help": "Ayuda y decisiones sobre contenido",
+  "account.rateApp": "Valorar esta app",
   "account.helpSection": "Ayuda",
   "account.history": "Historial de créditos",
   "account.intimateimagesharedwithoutconsent": "Imagen íntima compartida sin consentimiento",
