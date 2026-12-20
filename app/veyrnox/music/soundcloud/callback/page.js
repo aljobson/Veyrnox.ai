@@ -24,7 +24,7 @@ export default function SoundcloudCallbackPage() {
     const path = returnPath(window.sessionStorage.getItem(SOUNDCLOUD_RETURN_KEY));
     window.sessionStorage.removeItem(SOUNDCLOUD_RETURN_KEY);
     const finish = async () => {
-      if (!code || !state) throw Object.assign(new Error('sign-in not finished'), { code: 'soundcloud_sign_in_expired' });
+      if (!code || !state) throw Object.assign(new Error('soundcloud_sign_in_expired'), { code: 'soundcloud_sign_in_expired' });
       await gatewayFetch('/music/soundcloud/callback', { method: 'POST', body: JSON.stringify({ code, state }) });
     };
     finish().then(() => window.location.replace(path)).catch(error => { setBack(path); setFailed(soundcloudErrorKey(error?.code)); });
