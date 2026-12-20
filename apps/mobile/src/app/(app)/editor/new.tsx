@@ -104,7 +104,7 @@ function NewEditor() {
                 <Choice icon="slate" title={t('editor.empty')} body={t('editor.emptyBody')} disabled={pending} onPress={() => { void create(); }} />
             </View> : null}
         </View>
-        {choosing && <LibraryChooser api={observedApi} kind="video" onClose={() => setChoosing(false)} onPick={item => { setChoosing(false); void create(item.jobId, item.name); }} />}
+        {choosing && <LibraryChooser editorSheet api={observedApi} kind="video" onClose={() => setChoosing(false)} onPick={item => { setChoosing(false); void create(item.jobId, item.name); }} />}
     </View>;
 }
 

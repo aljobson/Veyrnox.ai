@@ -943,7 +943,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             preparePicked={preparePicked} insert={placeVoiceover} onAdded={onVoiceoverAdded} onClose={() => { setVoiceoverAt(null); setTargetTrackId(null); }} /> : null}
         <AssetPackLibrarySheet key={`asset-pack-${projectId}`} visible={assetPackAt !== null && ready} playhead={timecode(assetPackAt ?? 0, timeline.fps)} onClose={() => { setAssetPackAt(null); setTargetTrackId(null); }} onAdd={addPackAsset} />
         <EditorSaveSheets sync={sync} /><EditorVersionsSheet sync={sync} api={api} projectId={projectId} />
-        {libraryKind ? <LibraryChooser api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryKind)} /> : null}
+        {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryKind)} /> : null}
         <Modal visible={renameOpen} transparent animationType="fade" onRequestClose={() => { if (!renameBusy) setRenameOpen(false); }} accessibilityViewIsModal>
             <View style={styles.noticeBackdrop}><View style={styles.renameCard}>
                 <Text accessibilityRole="header" style={styles.noticeTitle}>{t('projects.rename')}</Text>

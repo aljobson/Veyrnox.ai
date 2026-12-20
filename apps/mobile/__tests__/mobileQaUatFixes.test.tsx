@@ -116,6 +116,26 @@ test('UAT-P4-01: direct image template preserves banner info and SourceTiles ren
     rememberUploadPreview('uploads/dog.jpg', null);
 });
 
+test('PR-3321: single-file SourcePicker renders real portrait thumbnail for handed-off template upload key', async () => {
+    rememberUploadPreview('uploads/pumpkin-portrait.jpg', 'file:///tmp/pumpkin-portrait.jpg');
+    const mockApi = { request: jest.fn(async () => ({})) } as unknown as ApiClient;
+    await act(async () => root.render(
+        <SourcePicker
+            slot={{ slot: 'image', kind: 'image', label: 'Photo 1', required: true, maxFiles: 1, minSide: 256 }}
+            api={mockApi}
+            drawable={false}
+            replaceable
+            initialReady
+            initialUploadKey="uploads/pumpkin-portrait.jpg"
+            onChange={jest.fn()}
+            onBusy={jest.fn()}
+        />,
+    ));
+    expect(root.container.queryAll(n => n.props.source?.uri === 'file:///tmp/pumpkin-portrait.jpg')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.name === 'image')).toHaveLength(0);
+    rememberUploadPreview('uploads/pumpkin-portrait.jpg', null);
+});
+
 test('UAT-P4-02: swap preview parses video clip URL alongside poster', () => {
     const parsed = parseSwapPreview({
         template: { id: 'community-action-hero-strut', name: 'Action Hero Strut', clip: { video: '/showcase/hero.mp4', poster: '/showcase/hero.webp', aspectRatio: '600 / 1066' } },

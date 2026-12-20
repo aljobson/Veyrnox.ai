@@ -1,3 +1,4 @@
+import { LibraryVideoPreview } from './library/LibraryVideoPreview';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
 import { useEffect, useMemo, useState } from 'react';
@@ -20,6 +21,7 @@ export function useAssetLinks(api: ApiClient): AssetLinks {
 }
 
 interface Props {
+    readonly playVideo?: boolean;
     readonly links: AssetLinks;
     readonly jobId: string;
     readonly size?: number;
@@ -30,7 +32,7 @@ const is = (mime: string | undefined, prefix: string): boolean => typeof mime ==
 
 // The picture of one of the person's creations: the image itself, a frame from a video, or the waveform tile for audio.
 // Resolved only when the row is on screen, so a long list does not fetch every file.
-export function JobThumb({ links, jobId, size = 56, posterTimeSeconds }: Props) {
+export function JobThumb({ playVideo, links, jobId, size = 56, posterTimeSeconds }: Props) {
     const [link, setLink] = useState<AssetLink | undefined>(() => links.peek(jobId));
     const [poster, setPoster] = useState<VideoThumbnail | null>(null);
     // A video whose frame could not be made keeps the play glyph; it must not spin for ever.
@@ -60,6 +62,7 @@ export function JobThumb({ links, jobId, size = 56, posterTimeSeconds }: Props) 
                 : !link || (is(file?.mime, 'video/') && !poster && !posterTried) ? <ActivityIndicator testID="job-thumb-loading" color={colors.muted} />
                 : is(file?.mime, 'audio/') ? <SongCover />
                 : <Icon name={is(file?.mime, 'video/') ? 'playTriangle' : 'image'} size={20} tint={colors.muted} />}
+            {playVideo && file && is(file.mime, 'video/') ? <LibraryVideoPreview key={file.url} url={file.url} /> : null}
             {is(file?.mime, 'video/') ? <View style={styles.play}><Icon name="playTriangle" size={16} tint="#fff" /></View> : null}
         </View>
     );

@@ -181,16 +181,16 @@ test('a template that hides its prompt still offers attaching: a References chip
     expect(all().some(n => n.props.accessibilityLabel === t('mobile.prompt'))).toBe(false);
     expect(refsChip()).toHaveLength(1);
     await press(refsChip()[0]);
-    expect(byTestID('create-attach-panel')[0].props.accessibilityViewIsModal).toBe(true);
+    expect(byTestID('create-attach-panel')[0].props.accessibilityViewIsModal).toBe(false);
 });
 
-test('while the attach panel is open the header offers nothing to press', async () => {
+test('inline attachments preserve the Create header and back gesture', async () => {
     await open('edit');
     const screens = mockScreenOptions;
     expect(screens.at(-1)?.headerRight).toEqual(expect.any(Function));
     await press(button(label => label === t('create.workspace.references')));
-    expect(screens.at(-1)).toMatchObject({ headerBackVisible: false, gestureEnabled: false });
-    expect(screens.at(-1)?.headerRight?.()).toBeNull();
+    expect(screens.at(-1)).toMatchObject({ headerBackVisible: true, gestureEnabled: true });
+    expect(screens.at(-1)?.headerRight).toEqual(expect.any(Function));
     await press(byTestID('create-attach-panel')[0].queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('common.close'))[0]);
     expect(screens.at(-1)).toMatchObject({ headerBackVisible: true, gestureEnabled: true });
 });
