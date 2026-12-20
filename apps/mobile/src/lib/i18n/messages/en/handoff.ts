@@ -9,6 +9,8 @@ export default {
     "handoff.publishPending": "This creation has not finished successfully yet.",
     "handoff.publishUnsupported": "Only available images and videos can be published.",
     "handoff.promptUnavailable": "The original prompt isn't available on this phone.",
+    "handoff.attachedUnder": "References attached under {slots}.",
+    "handoff.noRoom": "Files left out of this creation: {count}. {model} can’t take that file type or has no space left for it.",
     "handoff.referencesAdjusted": "References moved or removed: {count}.",
     "handoff.switchedModel": "Switched to {model} because you added a file.",
     "handoff.filmAttached": "Result for this prompt",

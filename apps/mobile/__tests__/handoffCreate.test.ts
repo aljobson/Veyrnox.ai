@@ -30,6 +30,7 @@ test('P1: changing models carries template, workflow metadata, closest settings 
     const target = read(href);
     expect(target.references).toEqual([{ ...refs[0] }, { ...refs[1], slot: 'image' }]);
     expect(target.adjusted).toBe(2);
+    expect(target.removed).toBe(1);
     expect(target.settings).toMatchObject({ cameraOn: true, characterOn: false, opts: { aspect: '9:16', seed: '42', count: 1, voice: '' } });
     expect(nearestDuration(model, 8)).toBe(10);
     expect(acceptedSettings({ ...model, capabilities: { inputs: { aspect_ratio: { values: ['1:1', '16:9'] } } } }, snapshot).opts.aspect).toBe('1:1');

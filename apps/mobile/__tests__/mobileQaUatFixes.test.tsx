@@ -1,3 +1,4 @@
+import { acceptedReferences } from '../src/lib/createHandoff';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -89,6 +90,18 @@ beforeEach(() => {
 afterEach(async () => {
     jest.useRealTimers();
     await act(async () => root.unmount());
+});
+
+test('a moved end frame keeps its photo in the new image slot', async () => {
+    const model: CatalogModel = { id: 'edit', name: 'Edit', modality: 'image-to-image', credits: 12, gated: false,
+        durations: [], capabilities: { inputs: {}, media: { image: { required: true } } } };
+    rememberUploadPreview('uploads/frame.jpg', 'file:///tmp/frame.jpg');
+    const result = acceptedReferences(model, [{ slot: 'endImage', origin: 'upload', key: 'uploads/frame.jpg' }]);
+    expect(result).toMatchObject({ adjusted: 1, removed: 0, references: [{ slot: 'image' }] });
+    await act(async () => root.render(<SourceTiles onPick={jest.fn()} items={[
+        { key: 'image', label: 'Image', filled: true, references: result.references, content: null },
+    ]} />));
+    expect(root.container.queryAll(n => n.props.testID === 'source-tile-thumb' && n.props.source?.uri === 'file:///tmp/frame.jpg')).toHaveLength(1);
 });
 
 test('UAT-P4-01: direct image template preserves banner info and SourceTiles renders real uploaded & Library thumbnails', async () => {

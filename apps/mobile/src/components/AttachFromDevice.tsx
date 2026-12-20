@@ -13,7 +13,8 @@ import type { CreativeSourceHandoff } from '../lib/creativeSourceHandoff';
 import { createHandoff, referenceKind, uniqueReferences, type FormSnapshot } from '../lib/createHandoff';
 import { useHandoffScope } from '../lib/useHandoffScope';
 import type { GenerationReference } from '../lib/sources';
-import { fetchCatalog, type CatalogModel } from '../lib/media';
+import { batchCost, freeLeftFor, imageCount, optionsFor, resolveTier } from '../lib/createOptions';
+import { estimateCredits, fetchCatalog, kindOf, type CatalogModel } from '../lib/media';
 import { checkPicked, kindOfMime, pickedProblem, slotsFor, type PickedFile, type SlotKind, type SlotName } from '../lib/sources';
 import { pickedImageFile } from '../lib/pickedImage';
 import { isConsentDeclined, uploadMessage, uploadSource } from '../lib/uploads';
@@ -83,6 +84,7 @@ interface Props {
     readonly current: CatalogModel | null;
     // What the open form already holds (prompt, length, shape, template). It rides along to the reopened form, so
     // attaching files never throws away a template's prompt or the words already typed.
+    readonly freeMap?: Readonly<Record<string, number>> | null;
     readonly settings?: FormSnapshot;
     readonly references?: readonly GenerationReference[];
     readonly previous?: Partial<CreativeSourceHandoff>;
@@ -99,7 +101,7 @@ interface Props {
 }
 
 // Always shown: pick several pictures, videos and audio files, and files are placed on this form and the model never changes. Only with no open model does the app choose one.
-export function AttachFromDevice({ api, current, carry, settings, references = [], previous, onPlaced, blocked = false, onBusy, onOpen, scroll, onUnresolved }: Props) {
+export function AttachFromDevice({ api, current, carry, settings, freeMap, references = [], previous, onPlaced, blocked = false, onBusy, onOpen, scroll, onUnresolved }: Props) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const begin = useHandoffScope();
@@ -239,11 +241,19 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             return;
         }
         const moved = plan.assignments.filter(a => 'ref' in a.item && a.slot !== a.item.ref.slot).length;
-        const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length + moved, !!current && plan.model.id !== current.id);
+        const route = createHandoff(plan.model, carry ?? {}, settings, merged, { ...previous, rightsConfirmed: false }, plan.unused.length + problems.length, !!current && plan.model.id !== current.id, moved);
         setOffer(null);
         if (onOpen) onOpen(route); else router.setParams(route.params);
     }
 
+    // acceptedSettings carries the supported count and resets the target tier.
+    const target = offer?.model;
+    const imageOffer = !!target?.modality && kindOf(target.modality) === 'image';
+    const checkingPrice = imageOffer && freeMap === null;
+    const total = imageOffer && freeMap
+        ? batchCost(estimateCredits(target, null, resolveTier(optionsFor(target), null)),
+            imageCount(target, settings?.opts.count ?? 1), freeLeftFor(freeMap, target.id))
+        : null;
     return (
         <View style={styles.box}>
             <Text variant="bodyStrong" tone="primary" style={styles.label}>{t('attachFromDevice.attachfromdevice')}</Text>
@@ -259,8 +269,10 @@ export function AttachFromDevice({ api, current, carry, settings, references = [
             {offer && current ? (
                 <View style={styles.offer} ref={notice} onLayout={revealNotice}>
                     <Text variant="body" accessibilityLiveRegion="polite">{t('attachFromDevice.modelTakesNoFiles', { value1: current.name, value2: offer.model.name })}</Text>
+                    {checkingPrice ? <Text variant="footnote">{t('editorSpeech.quoting')}</Text> : null}
+                    {total !== null ? <Text variant="bodyStrong">{total === 0 ? t('library.costFree') : t('app.create.cost', { count: String(total) })}</Text> : null}
                     {offer.model.id === 'seedance-2.0-reference' ? <Text variant="footnote" tone="tertiary">{t('app.create.referenceLikenessNotice')}</Text> : null}
-                    <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
+                    <Button variant="secondary" accessibilityRole="button" disabled={busy !== null || blocked || checkingPrice} onPress={() => void switchTo(offer)} label={t('attachFromDevice.switchTo', { value1: offer.model.name })} />
                     <PendingMedia offer={offer} api={api} />
                     <Button variant="tertiary" accessibilityRole="button" disabled={busy !== null || blocked} onPress={() => { setOffer(null); setError(null); }} label={t('cinema.creatorWorkspace.cancel')} />
                 </View>

@@ -14,6 +14,7 @@ export interface LeftType {
 export interface CreativeSourceHandoff {
     readonly settings?: FormSnapshot;
     readonly left?: LeftType;
+    readonly removed?: number;
     readonly adjusted?: number;
     readonly recipe: string;
     readonly modelId: string;
@@ -79,6 +80,7 @@ export function readCreativeSourceHandoff(key: string | undefined, recipe: strin
     return {
         settings: item.settings,
         left: copyLeft(item.left),
+        removed: item.removed,
         adjusted: item.adjusted,
         recipe: item.recipe,
         modelId: item.modelId,

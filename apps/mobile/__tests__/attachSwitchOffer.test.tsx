@@ -111,3 +111,13 @@ test.each(['image', 'video'])('%s stays on the current form until the user accep
     expect(getUploadPreview('upload-1')).toBe(uri);
     rememberUploadPreview('upload-1', null);
 });
+
+test.each([[0, 48], [1, 36], [4, 0]])('image Switch totals four outputs with %i free', async (free, total) => {
+    const model = { id: 'edit', name: 'Edit', credits: 12, modality: 'image-to-image', durations: [], gated: false };
+    require('../src/lib/attachModel').planAttachments.mockReturnValue({ model, unused: [], assignments: [] });
+    await act(async () => root.render(<AttachFromDevice api={{} as any} current={noPictures as any}
+        settings={{ opts: { count: 4 } } as any} freeMap={{ edit: free }} onPlaced={jest.fn()} />));
+    await click(buttons()[0]!);
+    const cost = total ? t('app.create.cost', { count: String(total) }) : t('library.costFree');
+    expect(root.container.queryAll(n => n.children.includes(cost)).length).toBeGreaterThan(0);
+});

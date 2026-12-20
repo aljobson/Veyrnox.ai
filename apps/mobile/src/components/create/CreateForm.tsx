@@ -191,8 +191,15 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
                 // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
                 setOpts(value => ({ ...value, aspect: value.aspect ?? base.aspect, negative: value.negative || base.negative }));
-                setReferences(referencesFromHandoff(handedSources));
-                setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null);
+                const received = referencesFromHandoff(handedSources);
+                setReferences(received);
+                const destinations = slotsFor(found).filter(slot => received.some(ref => ref.slot === slot.slot)).map(slot => slot.label);
+                const removed = handedSources?.removed ?? 0;
+                const adjustment = [
+                    destinations.length ? t('handoff.attachedUnder', { slots: destinations.join(', ') }) : null,
+                    removed ? t('handoff.noRoom', { model: found.name, count: removed }) : null,
+                ].filter(Boolean).join(' ');
+                setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? adjustment : null);
                 if (handedSources?.settings) {
                     const saved = acceptedSettings(found, handedSources.settings);
                     setPrompt(typeof presetPrompt === 'string' ? presetPrompt : '');
@@ -433,7 +440,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                         /> : null}
             <AttachSheet scroll={scrollRef} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
                 <UploadLimitNote model={model} />
-                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={added => placeAttached(slots, added)} onOpen={openHere && (route => openHere(entryOf(route)))} />}
+                {!swapScene && !boundCount && <AttachMore freeMap={freeLoading ? null : freeMap} hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={added => placeAttached(slots, added)} onOpen={openHere && (route => openHere(entryOf(route)))} />}
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}

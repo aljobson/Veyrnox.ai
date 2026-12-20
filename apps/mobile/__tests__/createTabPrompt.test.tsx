@@ -40,7 +40,11 @@ jest.mock('../src/lib/creatorProfileStore', () => ({ ...jest.requireActual('../s
 jest.mock('../src/lib/montage', () => ({ fetchAgentListing: async () => null }));
 jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => 'skipped', writeFirstGoal: async () => undefined, homeStartRecorded: () => true }));
 jest.mock('../src/lib/firstGoalSync', () => ({ fetchRemoteFirstGoal: async () => ({ kind: 'unavailable' }), pushFirstGoal: jest.fn(async () => undefined) }));
-jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: jest.fn(() => null) }));
+jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('../src/components/SourcePicker', () => ({
+    SourcePicker: jest.fn(() => null),
+    getUploadPreview: (key: string) => key === 'uploads/owner/photo.jpg' ? 'file:///photo.jpg' : null,
+}));
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/create/CreateResult', () => ({ CreateResult: ({ batch }: any) => require('react').createElement(require('react-native').View, { testID: 'result', accessibilityValue: { text: batch.ids.join(',') } }) }));
@@ -135,13 +139,14 @@ describe('a picture and its model, over Video and back', () => {
         const before = price(); expect(before).toContain('20'); expect(tile().props.accessibilityState).toEqual({ selected: true });
         await press(control('Video'));
         expect(model()).toBe(`${t('create.model')}: Clip`); expect(tile()).toBeUndefined();
+        expect(all().some(n => n.children.includes(t('handoff.noRoom', { model: 'Clip', count: 1 })))).toBe(true);
         jest.mocked(SourcePicker).mockClear();
         await press(control('Image'));
         expect(model()).toBe(`${t('create.model')}: Picture Pro`); expect(words()).toBe('A red kite');
         expect(picker().references).toEqual([file]); expect(price()).toBe(before);
         expect(tile().props.accessibilityState).toEqual({ selected: true });
         // Nothing was lost, so nothing says so.
-        expect(all().some(n => n.children.includes(t('handoff.referencesAdjusted', { count: 1 })))).toBe(false);
+        expect(all().some(n => n.children.includes(t('handoff.noRoom', { model: 'Picture Pro', count: 1 })))).toBe(false);
         await press(control('Video')); await press(control('Image'));
         expect(picker().references).toEqual([file]); expect(model()).toBe(`${t('create.model')}: Picture Pro`);
     });
@@ -157,8 +162,11 @@ describe('a picture and its model, over Video and back', () => {
         await press(control('Video')); expect(picker().references).toEqual([file]);
         // The tile itself shows that a picture is in it: another icon and another line, the same words.
         const look = () => ({ line: RN.StyleSheet.flatten(tile().props.style).borderColor, icon: tile().queryAll(n => String(n.props.testID).startsWith('icon:'))[0].props.testID });
+        const photo = () => tile().queryAll(n => n.props.testID === 'source-tile-thumb' && n.props.source?.uri === 'file:///photo.jpg');
+        expect(photo()).toHaveLength(1);
         const full = look(); expect(full.icon).toBe('icon:check');
         await attach([]);
+        expect(photo()).toHaveLength(0);
         expect(look().icon).toBe('icon:paperclip'); expect(look().line).not.toBe(full.line);
         await press(control('Image')); expect(picker().references).toEqual([]); expect(tile().props.accessibilityState).toEqual({ selected: false });
     });

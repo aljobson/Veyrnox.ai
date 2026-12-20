@@ -356,6 +356,7 @@ export default function MusicCreate() {
                                 <MusicLyricsPanel value={input.lyrics} max={lyricsMax} onChange={lyrics => edit({ lyrics })} tools={lyricTools} saved={saved} />
                             </>}
                         {chips}
+                        {simple && suno && !describe.duration ? <Text variant="footnote" tone="secondary">{t('music.create.suno.autoLength')}</Text> : null}
                         {sung ? <MusicRightsTick checked={state.rights} onChange={rights => { setLyricNotice(null); edit({}, rights); }} /> : null}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
                         {pending && !ambiguous && !offer ? <MusicQuoteCard quote={pending.quote} /> : null}

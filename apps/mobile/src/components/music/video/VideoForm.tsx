@@ -4,7 +4,7 @@ import { ds } from '../../../theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Chip, Text, themedStyles, useThemedStyles } from '../../ui';
+import { Button, Chip, Icon, Text, themedStyles, useThemedStyles } from '../../ui';
 import { LoadingSkeleton } from '../../LoadingSkeleton';
 import { plural, t } from '../../../lib/i18n';
 import { english } from '../../../lib/i18n/binding';
@@ -179,7 +179,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
             counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
             <OptionChip arrow={false} icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
-            <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={modelLabel} onPress={() => setSheet('model')} />
+            <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={modelLabel} onPress={() => { form.keepSelection(); setSheet('model'); }} />
             <OptionChip arrow={false} icon="timer" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip arrow={false} icon="expand" setting={t('app.music.video.part.shape')} value={part.aspect} onPress={() => setSheet('format')} />
             <OptionChip arrow={false} icon="sparkle" setting={t('app.music.video.output.quality')} value={part.resolution} onPress={() => setSheet('format')} />
@@ -218,10 +218,11 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
                     const shotCredits = musicVideoModelCredits(model, catalogModels);
                     const priceText = shotCredits !== null ? t('musicVideo.model.perShot', { price: credits(shotCredits) }) : null;
                     const shotText = t('app.music.video.model.shot', { seconds: number(model.shotSeconds), size: model.shotResolution });
-                    return <Pressable key={model.id} testID={`video-model-${model.id}`} accessibilityRole="radio"
+                    return <Pressable key={`${part.aspect}:${model.id}`} testID={`video-model-${model.id}`} accessibilityRole="radio"
                         accessibilityLabel={[model.name, shotText, priceText].filter(Boolean).join(', ')} accessibilityState={{ checked }}
-                        onPress={() => form.changeModel(model.id)}
+                        onPress={() => { if (sheet === 'model') form.changeModel(model.id); }}
                         style={[ms.option, checked && ms.optionSelected]}>
+                        {checked ? <Icon name="check" tone="accent" size={20} /> : null}
                         <View style={ms.about}>
                             <Text variant="bodyStrong">{model.name}</Text>
                             <Text variant="footnote" tone="secondary">{shotText}</Text>

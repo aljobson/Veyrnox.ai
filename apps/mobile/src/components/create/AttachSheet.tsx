@@ -65,7 +65,7 @@ function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[
                         <View style={s.badge} pointerEvents="none">
                             <Icon name="check" size={16} tone="accent" />
                         </View>
-                    </> : <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{item.label}</Text></>}
+                    </> : ref.slot !== 'audio' ? <Text variant="caption">{t('crunTemplates.previewUnavailable')}</Text> : <><Icon name="check" size={22} tone="accent" /><Text variant="caption" numberOfLines={1}>{item.label}</Text></>}
                 </Pressable>;
             });
             if (item.maxFiles && item.maxFiles > refs.length) {

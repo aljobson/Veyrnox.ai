@@ -53,7 +53,8 @@ export function acceptedReferences(model: CatalogModel, refs: readonly Generatio
         if (slot.slot !== ref.slot) moved++;
         result.push({ ...ref, slot: slot.slot });
     }
-    return { references: result, adjusted: moved + uniqueReferences(refs).length - result.length };
+    const removed = uniqueReferences(refs).length - result.length;
+    return { references: result, adjusted: moved + removed, removed };
 }
 /** What stays behind when Image opens Video or the other way round: the model, and the files the other one does not take. */
 export function leaveType(from: CatalogModel, target: CatalogModel, refs: readonly GenerationReference[]): LeftType | undefined {
@@ -69,12 +70,12 @@ export function returnToType(catalog: readonly CatalogModel[], type: FormType, l
     return { model: chosen ?? starterModel(catalog, type), held: mine?.references ?? [] };
 }
 export function createHandoff(model: CatalogModel, carry: Readonly<Record<string, string>>, settings: FormSnapshot | undefined,
-    refs: readonly GenerationReference[], previous?: Partial<CreativeSourceHandoff>, skipped = 0, switched = false) {
+    refs: readonly GenerationReference[], previous?: Partial<CreativeSourceHandoff>, skipped = 0, switched = false, relocated = 0) {
     const accepted = acceptedReferences(model, refs);
     const recipe = carry.recipe || previous?.recipe || 'attach';
     const sourceHandoff = stageCreativeSourceHandoff({ ...previous, recipe, modelId: model.id, uploaded: {}, fromLibrary: {},
         references: accepted.references, settings: settings ? acceptedSettings(model, settings) : undefined,
-        adjusted: accepted.adjusted + skipped, followup: previous?.followup ?? (carry.followup === 'generated-sound' ? carry.followup : undefined) });
+        removed: accepted.removed + skipped, adjusted: accepted.adjusted + skipped + relocated, followup: previous?.followup ?? (carry.followup === 'generated-sound' ? carry.followup : undefined) });
     return { pathname: '/create/[modelId]' as const, params: { ...normalizeTemplateCarry(carry, carry.modelId || previous?.modelId || model.id), modelId: model.id, recipe, sourceHandoff, ...(switched ? { switched: '1' } : {}) } };
 }
 export const skillPromptHref = (skill: string, prompt: string, modelId?: string) => ({ pathname: '/chat/skills' as const, params: { skill, prompt, ...(modelId ? { modelId } : {}) } });

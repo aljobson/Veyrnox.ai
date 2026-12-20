@@ -1,3 +1,4 @@
+import { saveVideoDraft } from '../../src/lib/music/video/drafts';
 import { act, type ReactElement } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -212,6 +213,53 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: true });
         expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Lite');
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
+    });
+
+    test.each(['open', 'switch', 'rotate'])('late Fast draft keeps the visible Lite choice (%s)', async action => {
+        const account = `mv-model-${n}`;
+        saveVideoDraft(account, {
+            song: { versionId: ID(5), songId: ID(4), jobId: ID(6), title: 'Salt' },
+            part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' },
+            modelId: 'veo-3.1-fast-kie', lookId: null, look: '', mvMode: 'story', character: '', lyricGuide: true,
+            board: { shots: ['a', 'b'], edited: [false, false] },
+        });
+        let finish!: () => void;
+        const loading = new Promise<void>(resolve => { finish = resolve; });
+        const request = mockRequest.getMockImplementation()!;
+        mockRequest.mockImplementation(async (path: string, init: unknown) => {
+            if (path.startsWith('/api/v1/music/videos/song?')) await loading;
+            return request(path, init);
+        });
+        const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+        expect(mockRequest.mock.calls.some(([path]) => path.startsWith('/api/v1/music/videos/song?'))).toBe(true);
+        const chip = (label: string) => nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel).startsWith(t(label) + ': '))[0];
+        const press = async (node: ReturnType<typeof chip>) => { await act(async () => { node.props.onClick({ nativeEvent: {} }); }); };
+        const model = () => chip('app.music.video.model.label');
+        const checkLite = () => {
+            expect(textOf(model())).toContain('Lite');
+            expect(textOf(model())).toContain('23');
+            expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState.checked).toBe(true);
+            expect(byTestId('video-model-veo-3.1-fast-kie')[0].props.accessibilityState.checked).toBe(false);
+        };
+        if (action === 'rotate') {
+            await press(chip('app.music.video.part.shape'));
+            await press(nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === t('app.music.video.part.landscape'))[0]);
+            await act(async () => { finish(); });
+            await flush();
+            expect(textOf(chip('app.music.video.part.shape'))).toContain('16:9');
+        }
+        await press(model());
+        checkLite();
+        if (action === 'switch') {
+            await press(byTestId('video-model-veo-3.1-fast-kie')[0]);
+            expect(textOf(model())).toContain('45');
+            await press(byTestId('video-model-veo-3.1-lite-kie')[0]);
+        }
+        await act(async () => { finish(); });
+        await flush();
+        expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Lite');
+        checkLite();
     });
 
     test('a choice made during song loading survives the response and updates the per-shot price', async () => {

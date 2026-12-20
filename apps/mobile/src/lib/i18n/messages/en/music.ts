@@ -265,6 +265,7 @@ export default {
     "music.create.suno.gender.female": "Female",
     "music.create.suno.styleWeight": "Style weight",
     "music.create.suno.weirdness": "Weirdness",
+    "music.create.suno.autoLength": "Suno sets the length automatically in Describe mode. For manual length, choose Instrumental on a supported model.",
     "music.create.suno.duration": "Duration",
     "music.create.suno.variety": "Variety",
     "music.create.suno.variety.0": "Off",

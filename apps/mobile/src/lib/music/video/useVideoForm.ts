@@ -43,7 +43,13 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     const pendingModel = useRef<string | null>(null);
     const formatTouched = useRef(false);
     const partNow = useRef(part);
-    partNow.current = part;
+    // Opening the picker or changing shape commits the visible choice for a pending
+    // restore. An untouched form can still resume its saved model and shape.
+    const keepSelection = () => {
+        if (!modelsEnabled) return;
+        pendingModel.current ??= modelForShape(modelId, partNow.current.aspect).id;
+        formatTouched.current = true;
+    };
 
     // The server decides whether a song can be used and how long it is.
     const choose = useCallback(async (picked: DraftSong, automatic = false, personEdit = true) => {
@@ -73,6 +79,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             const nextModelId = chosenModelId(pickedModel ?? now.modelId);
             const activeShotSeconds = (modelsEnabled ? modelForShape(nextModelId, nextPart.aspect) : MUSIC_VIDEO_MODEL).shotSeconds;
             edited.current = personEdit || typed !== null || pickedModel !== null;
+            partNow.current = nextPart;
             setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(typed ?? now.look ?? '');
             setModelId(nextModelId);
             setMvMode(nextMode); setCharacter(now.character ?? ''); setLyricGuide(nextLyricGuide);
@@ -133,21 +140,24 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         (modelsEnabled ? modelForShape(id, aspect) : MUSIC_VIDEO_MODEL).shotSeconds;
 
     const changePart = (patch: Partial<Part>) => {
+        if (patch.aspect) keepSelection();
         if (!song) {
             // Shape and quality can be chosen before a song; they are kept when one is picked.
             formatTouched.current = true;
-            setPart(was => ({ ...was, ...patch }));
+            partNow.current = { ...partNow.current, ...patch };
+            setPart(partNow.current);
             return;
         }
-        const merged = { ...part, ...patch };
+        const merged = { ...partNow.current, ...patch };
         const bounds = partBounds(song.durationMs, merged.startMs, merged.lengthSeconds);
         if (!bounds) return;
         const next = { ...merged, startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds };
         if (next.startMs === part.startMs && next.lengthSeconds === part.lengthSeconds && next.aspect === part.aspect && next.resolution === part.resolution) return;
+        partNow.current = next;
         setPart(next); setBoard(current => refit(song, next, current, lyricGuide, mvMode, templateId, shotSecondsFor(modelId, next.aspect)));
     };
     const changeModel = (id: string) => {
-        if (!song || picking) pendingModel.current = id;
+        pendingModel.current = id;
         const nextModelId = chosenModelId(id);
         setModelId(nextModelId);
         if (song) setBoard(current => refit(song, part, current, lyricGuide, mvMode, templateId, shotSecondsFor(nextModelId, part.aspect)));
@@ -168,6 +178,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         setBoard(current => refit(song, part, current, lyricGuide, tpl.mode, tpl.id, shotSecondsFor(modelId, part.aspect)));
     };
     return {
+        keepSelection,
         initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId, picking, songError, choose, ready, draft, changePart: edit(changePart), setLook: (value: string) => { edited.current = true; if (!song) pendingPrompt.current = value; setLook(value); }, changeModel: edit(changeModel), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide), applyTemplate: edit(applyTemplate),
         retrySong: last && songError && ![404, 422].includes(songError.status ?? 0) && songError.code !== 'song_too_short' ? () => void choose(last) : undefined,
         markPressed: async (quoteId: string) => { const now = draft(); if (now) await markDraftPressed(account, now, quoteId); },
@@ -175,7 +186,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         chooseLook: edit((id: string) => { setTemplateId(null); setLookId(id); }),
         editShot: edit((index: number, text: string) => setBoard(current => (current
             ? { shots: current.shots.map((shot, i) => (i === index ? text : shot)), edited: current.edited.map((e, i) => (i === index ? true : e)) } : current))),
-        changeSong: () => { edited.current = false; setInitialSongList(undefined); asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
+        changeSong: () => { pendingModel.current = null; edited.current = false; setInitialSongList(undefined); asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
         resetBoard: edit(() => { if (song) setBoard(refit(song, part, null, lyricGuide, mvMode, templateId, shotSecondsFor(modelId, part.aspect))); }),
     };
 }
