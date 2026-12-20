@@ -875,7 +875,7 @@ const de = {
     'app.create.modelPicker.showAll': 'Alle Modelle anzeigen',
     'app.create.error.inputs_invalid:prompt_missing': 'Schreiben Sie zuerst einen Prompt. Es wurde nichts berechnet.',
     'app.music.video.model.label': 'Modell',
-    'app.music.video.model.panel': 'Jede Einstellung wird mit diesem Modell erstellt. Jede dauert bis zu 8 Sekunden in 720p. Es ist heute das einzige Modell für KI-Musikvideos.',
+    'app.music.video.model.panel': 'Jede Einstellung wird mit diesem Modell erstellt. Jede dauert bis zu 8 Sekunden in 720p.',
     'app.music.video.quality.enlarged': '1080p ist das fertige Video, vergrößert aus den 720p-Einstellungen. Die Einstellungen selbst entstehen nicht in 1080p.',
     'app.music.video.part.needsSong': 'Wähle einen Song, um die Länge festzulegen.',
     'app.music.video.limit.shortened': 'Auf {max} Zeichen gekürzt, das Maximum dieses Feldes.',

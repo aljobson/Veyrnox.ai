@@ -875,7 +875,7 @@ const es = {
     'app.create.modelPicker.showAll': 'Mostrar todos los modelos',
     'app.create.error.inputs_invalid:prompt_missing': 'Escriba primero un prompt. No se cobró nada.',
     'app.music.video.model.label': 'Modelo',
-    'app.music.video.model.panel': 'Cada plano se hace con este modelo. Cada plano dura hasta 8 segundos a 720p. Hoy es el único modelo para los vídeos musicales con IA.',
+    'app.music.video.model.panel': 'Cada plano se hace con este modelo. Cada plano dura hasta 8 segundos a 720p.',
     'app.music.video.quality.enlarged': '1080p es el vídeo final ampliado a partir de los planos de 720p. Los planos no se hacen en 1080p.',
     'app.music.video.part.needsSong': 'Elige una canción para ajustar la duración.',
     'app.music.video.limit.shortened': 'Acortado a {max} caracteres, lo máximo que admite este cuadro.',

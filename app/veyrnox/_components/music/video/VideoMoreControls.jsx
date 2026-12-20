@@ -6,7 +6,7 @@ import { SECONDARY, VideoTextField, useVideoText } from './VideoParts';
 import { VideoBeatPanel } from './VideoBeatPanel';
 
 const problemText = (t, problem) => problem ? t(`app.music.video.problem.${problem}`) : null;
-export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoice, applyTemplate, touched, setTouched, fresh, characterProblem, shotNotes, quote }) {
+export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoice, applyTemplate, touched, setTouched, shotSeconds, fresh, characterProblem, shotNotes, quote }) {
   const { t, number, credits } = useVideoText();
   const { song, part, lookId, look, mvMode, character, lyricGuide, board } = form;
   const modeIcons = { story: 'filmSlate', 'sing-story': 'sparkle', sing: 'user', scenery: 'compass' };
@@ -22,7 +22,7 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
         ))}
       </div>
 
-    {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} oneScreen song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={form.edit(setBeatChoice)} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
+    {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}:${shotSeconds}`} oneScreen song={song} part={part} shotSeconds={shotSeconds} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={form.edit(setBeatChoice)} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
     <div data-testid="music-video-templates" className="mb-4 rounded-2xl border border-vx-border bg-vx-base/45 p-4">
       <p className="text-sm font-bold text-vx-fg">{t('app.music.video.templates.title')}</p>
       <div role="group" aria-label={t('app.music.video.templates.title')} className="mt-3 grid gap-2 @lg:grid-cols-2">

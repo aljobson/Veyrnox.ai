@@ -70,9 +70,9 @@ test('the web form sends the song singer and rebuilds untouched boxes when the m
   const rules = readFileSync(new URL('../app/veyrnox/_lib/music/video/promptRules.mjs', import.meta.url), 'utf8');
   assert.match(source, /singer: song\.singer \?\? null/);
   assert.match(rules, /buildProductionLook\(\{ mode: mvMode, style, character, singer \}\)/);
-  assert.match(source, /buildStoryboard\(t, \{ lyrics: useLyrics \? nextSong\.lyrics : null, part: \{ \.\.\.nextPart, durationMs: nextSong\.durationMs \}, mode: nextMode, templateId: template \}\)/);
+  assert.match(source, /buildStoryboard\(t, \{ lyrics: useLyrics \? nextSong\.lyrics : null, part: \{ \.\.\.nextPart, durationMs: nextSong\.durationMs \}, mode: nextMode, templateId: template, shotSeconds: modelOf\(id, nextPart\.aspect\)\.shotSeconds \}\)/);
   assert.match(source, /singer: songSinger\(picked\.about\) \?\? picked\.singer \?\? null/);
-  assert.match(source, /const changeMode = \(value\) => \{ setMvMode\(value\); setBoard\(\(current\) => \(song && current \? refit\(song, part, current, lyricGuide, value, templateId\) : current\)\); \};/);
+  assert.match(source, /const changeMode = \(value\) => \{ setMvMode\(value\); setBoard\(\(current\) => \(song && current \? refit\(song, part, current, lyricGuide, value, templateId, modelId\) : current\)\); \};/);
   assert.match(source, /const chooseIdea = \(idea\) => \{ changeMode\(idea\.mode\);/);
   assert.doesNotMatch(source, /onClick=\{\(\) => form\.setMvMode\(/);
 });
