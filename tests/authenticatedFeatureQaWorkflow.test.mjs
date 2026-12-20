@@ -73,6 +73,12 @@ test('all six rollout flags are local to the synthetic runtime step and no real 
   assert.match(workflow, /QA_FIXTURE_BASE_URL: http:\/\/127\.0\.0\.1:3100/);
   assert.doesNotMatch(workflow, /secrets\.|QA_STORAGE_STATE|E2E_EMAIL|E2E_PASSWORD|API_KEY|BILLING_KEY|MANAGEMENT_KEY|SERVICE_ROLE|\.env|create-qa-state|wrangler|migrat|npm run deploy/);
 });
+test('Music Video parity is enabled for both the production build and its owned runtime', () => {
+  const flags = 'APP_RUNTIME_FLAGS: \'{"musicVideo":true,"musicVideoModels":true}\'';
+  assert.equal(workflow.split(flags).length - 1, 2);
+  assert.ok(workflow.match(/      - name: Build owned local application\n([^]*?)(?=\n      - name:|$)/)?.[1].includes(flags));
+  assert.ok(runtimeStep().includes(flags));
+});
 test('the server is an explicitly owned direct Next PID with EXIT cleanup and bounded loopback readiness', () => {
   const script = runtimeScript();
   assert.match(script, /set -euo pipefail/);

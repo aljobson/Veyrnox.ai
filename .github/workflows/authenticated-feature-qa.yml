@@ -41,6 +41,7 @@ jobs:
       - name: Build owned local application
         env:
           NEXT_PUBLIC_POSTHOG_KEY: phc_synthetic_privacy_qa
+          APP_RUNTIME_FLAGS: '{"musicVideo":true,"musicVideoModels":true}'
         run: npm run build -- --webpack
       - name: Exercise all isolated authenticated features
         env:
@@ -53,6 +54,7 @@ jobs:
           EDITOR_SHARED_TOOLS_ENABLED: 'true'
           EDITOR_TIMELINE_ENABLED: 'true'
           EDITOR_MULTITRACK_ENABLED: 'true'
+          APP_RUNTIME_FLAGS: '{"musicVideo":true,"musicVideoModels":true}'
         run: |
           set -euo pipefail
           mkdir -p test-results/authenticated-feature
