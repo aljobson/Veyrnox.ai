@@ -22,7 +22,7 @@ import { useOnlineStatus } from '../../_lib/useOnlineStatus';
 import { useCreateArrival } from './useCreateArrival';
 import { veyErrorSituation, signalVeyMood } from '../../../../lib/veyMood.js';
 import { templateSelectionMatches } from '../../../../lib/templateStartCheck';
-import { templateModelId, modelAspectRatios, clipCredits } from '../../_lib/tokens';
+import { templateModelId, modelAspectRatios } from '../../_lib/tokens';
 import { promptText, promptIsMissing } from '../../_lib/promptBox';
 import { templateModelSwapIssue } from '../../_lib/createModelChange.js';
 import { templateContract, fidelityBlocked, templatePhotosUnavailable, fidelityTemplateId, templateBoundPrompt } from '../../../../lib/templateClientContract';
@@ -36,7 +36,7 @@ import { outputDurationLabel } from '../../_lib/chatMedia';
 import { sourceList, generationSourceState, generationSlotKind, hasGenerationSource } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
-import { choseTextOnly, isTextOnlyModel, switchPrices } from '../../_lib/createSwitchPrice';
+import { activeTierOf, choseTextOnly, isTextOnlyModel, switchPrices, unitPrice } from '../../_lib/createSwitchPrice';
 import { useSourceFit } from '../../_lib/useSourceFit';
 import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlaceholder.js';
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
@@ -312,10 +312,9 @@ export function useCreateState() {
   useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
   const tierOptions = model?.resolutionTiers?.options || [];
-  const activeTier = tierOptions.find((o) => o.id === resolution) || tierOptions.find((o) => o.id === model?.resolutionTiers?.base) || null;
-  const tierUnit = model ? Math.max(model.credits, Math.ceil(model.credits * (activeTier?.multiplier ?? 1) - 1e-9)) : 0;
-  const unitCost = swap.scene ? swap.scene.credits : model ? (model.kind === 'video' ? clipCredits(tierUnit, Number(duration.replace('s', ''))) : tierUnit) : 0;
-  const { switchOfferCost, templatePriceModel } = switchPrices({ switchOffer, keptTemplate, templateModel: linkedTemplateModel, model, filesLeftOut, duration, unitCost });
+  const activeTier = activeTierOf(model, resolution);
+  const unitCost = swap.scene ? swap.scene.credits : unitPrice(model, activeTier, Number(duration.replace('s', '')));
+  const { switchOfferCost, templatePriceModel } = switchPrices({ switchOffer, keptTemplate, templateModel: linkedTemplateModel, model, filesLeftOut, duration, unitCost, resolution, count, freeMap });
   const videoBlocked = !!strictVideo && (!draftRecovery.transferCurrent() || !catalogLive || !matchesVideo(model, strictVideo)
     || (strictVideo.aspect && aspect !== strictVideo.aspect) || duration !== strictVideo.durationSeconds + 's'
     || unitCost !== strictVideo.videoFit.credits);

@@ -13,7 +13,8 @@ test('Create uses the shared one-screen shell and a single catalog-priced action
   assert.match(source, /price=\{[^\n]*catalogStatus === 'live'[^\n]*creditLabel\(payable\)/);
   assert.match(source, /const cost = quote\.total/);
   assert.match(source, /allocationSnapshot\(/);
-  const arithmetic = source.split('\n').filter(line => /Math\.ceil|credits \*/.test(line));
+  // The page and the Switch offer share one price rule, so it lives in the library and not twice in the page.
+  const arithmetic = (source + read('app/veyrnox/_lib/createSwitchPrice.js')).split('\n').filter(line => /Math\.ceil|credits \*/.test(line));
   assert.equal(arithmetic.length, 2, 'only the two existing resolution-tier expressions moved');
   for (const line of arithmetic) assert.match(line, /Math.max\(model.credits, Math.ceil\(model.credits \*/);
   for (const file of createSourceFiles().filter(file => file.includes('_components/create/'))) assert.doesNotMatch(read(file), /Math\.(ceil|round)|credits \*|app\/create/, file);
