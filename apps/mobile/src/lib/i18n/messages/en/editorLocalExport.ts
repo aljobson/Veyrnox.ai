@@ -1,6 +1,6 @@
 export default {
     'editorLocalExport.title': 'Export on this device',
-    'editorLocalExport.help': 'Creates a private MP4 on this device for supported projects up to 30 seconds. Saving or exporting an imported edit uses a one-time 5-credit manual-edit fee.',
+    'editorLocalExport.help': 'On-device export costs 0 credits. A separate one-time fee of 5 credits may apply when you save or export an imported edit. You get a private MP4 for supported projects up to 30 seconds.',
     'editorLocalExport.start': 'Export on this device',
     'editorLocalExport.quality': 'Quality',
     'editorLocalExport.quality.compact': 'Compact',

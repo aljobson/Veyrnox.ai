@@ -8,7 +8,7 @@ import { t } from './i18n';
 import { parseSmartCutAnalysis, type SpeechAnalysis } from './speechCut';
 export const SPEECH_PATH = '/api/v1/editor/speech-analyses';
 export const SPEECH_START_TIMEOUT_MS = 45_000;
-export const SPEECH_POLL_TIMEOUT_MS = 90_000;
+export const SPEECH_POLL_TIMEOUT_MS = 180_000;
 export type SpeechQuote = { credits: number; max_seconds: number; billing_block_seconds?: number; languages: string[]; source_types?: string[] };
 export type SpeechOutcome = { id: string; status: 'queued' | 'completed' | 'failed'; progress?: 'queued' | 'transcribing'; analysis?: SpeechAnalysis; refunded?: boolean; speech?: boolean; credits?: number; requested_language?: string };
 // Memory only. appCache's identity subscription invalidates results, keys and active requests together.
@@ -72,7 +72,7 @@ export async function startSpeech(api: ApiClient, input: { account: string; jobI
     }
 }
 export async function pollSpeech(api: ApiClient, key: string, account: string, signal: AbortSignal, progress: (value: 'queued' | 'transcribing' | 'retrying') => void,
-    options: { retryMissing?: boolean } = {}): Promise<SpeechOutcome> {
+    options: { retryMissing?: boolean; control?: { wake?: () => void } } = {}): Promise<SpeechOutcome> {
     const controller = new AbortController(), combined = AbortSignal.any([signal, controller.signal]);
     active.add(controller);
     let timer: ReturnType<typeof setTimeout>;
@@ -81,6 +81,20 @@ export async function pollSpeech(api: ApiClient, key: string, account: string, s
     });
     const abort = new Promise<never>((_, reject) => combined.addEventListener('abort', () => reject(new ApiError(0, 'cancelled')), { once: true }));
     void abort.catch(() => {}); // Account changes may stop before the first awaited iteration.
+    // A manual check can only shorten the sleep before the next owner-only GET.
+    // Never overlap reads or reset the deadline.
+    const pause = async (ms: number) => {
+        let timerId: ReturnType<typeof setTimeout> | undefined;
+        const wait = new Promise<void>(resolve => {
+            timerId = setTimeout(resolve, ms);
+            if (options.control) options.control.wake = resolve;
+        });
+        try { await Promise.race([wait, stopped, abort]); }
+        finally {
+            clearTimeout(timerId);
+            if (options.control) delete options.control.wake;
+        }
+    };
     try {
         let delay = 1000;
         while (!combined.aborted && getCacheUser() === account) {
@@ -97,9 +111,7 @@ export async function pollSpeech(api: ApiClient, key: string, account: string, s
                     && (error.status === 0 || error.status >= 500 || (options.retryMissing === true && error.code === 'request_not_found'));
                 if (!retryable) throw error;
                 progress('retrying');
-                let retryTimer: ReturnType<typeof setTimeout> | undefined;
-                try { await Promise.race([new Promise(resolve => { retryTimer = setTimeout(resolve, delay); }), stopped, abort]); }
-                finally { if (retryTimer) clearTimeout(retryTimer); }
+                await pause(delay);
                 delay = Math.min(10000, delay * 1.6);
                 continue;
             }
@@ -108,9 +120,7 @@ export async function pollSpeech(api: ApiClient, key: string, account: string, s
             if (results.size > 50) results.delete(results.keys().next().value!);
             if (value.status !== 'queued') return value;
             progress(value.progress === 'transcribing' ? 'transcribing' : 'queued');
-            let pauseTimer: ReturnType<typeof setTimeout> | undefined;
-            try { await Promise.race([new Promise(resolve => { pauseTimer = setTimeout(resolve, delay); }), stopped, abort]); }
-            finally { if (pauseTimer) clearTimeout(pauseTimer); }
+            await pause(delay);
             delay = Math.min(10000, delay * 1.6);
         }
         throw new ApiError(0, 'cancelled');

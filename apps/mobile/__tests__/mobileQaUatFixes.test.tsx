@@ -19,7 +19,7 @@ import { MusicAddTrackTray } from '../src/components/beats/MusicAddTrackSheet';
 import { CreateTypeTabs } from '../src/components/create/CreateTypeTabs';
 import { headerCreditsOptions, HeaderCredits } from '../src/components/HeaderChips';
 import { bestCutVideoMime } from '../src/components/editor/BestCutSheet';
-import { BestCutProgressCard, bestCutRingAngles } from '../src/components/editor/BestCutProgressCard';
+import { BestCutProgressCard } from '../src/components/editor/BestCutProgressCard';
 import { ChatComposerDeck } from '../src/components/chat/ChatComposerDeck';
 import { bestCutProgressFraction, speechUploadContentType } from '../src/lib/bestCutFlow';
 import { bestCutProjectClips } from '../src/lib/bestCutProjectClips';
@@ -274,7 +274,7 @@ test('MOB-BESTCUT-DEVICE-01: iPhone Camera Roll .mov metadata normalizes cleanly
     expect(validateAgentTimeline(bestCutBefore(clips.map(c => c.media)))).toBeNull();
 });
 
-test('MOB-BESTCUT-PROGRESS-UX-01: progress fraction advances smoothly and BestCutProgressCard removes spinner collision with live timer and rotating tips', async () => {
+test('MOB-BESTCUT-PROGRESS-UX-01: BestCutProgressCard ignores estimated fractions and shows elapsed time and rotating tips', async () => {
     const uploadStart = bestCutProgressFraction(1, 0, 'uploading', 0);
     const uploadHalf = bestCutProgressFraction(1, 0, 'uploading', 0.5);
     const preflight = bestCutProgressFraction(1, 0, 'preflight');
@@ -307,54 +307,16 @@ test('MOB-BESTCUT-PROGRESS-UX-01: progress fraction advances smoothly and BestCu
             onCancel={jest.fn()}
         />,
     ));
-    // Zero colliding ActivityIndicator over percentage
-    expect(root.container.queryAll(n => String(n.type) === 'ActivityIndicator' || (n.type as unknown) === RN.ActivityIndicator)).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.testID === 'best-cut-spinner').length).toBeGreaterThan(0);
     expect(root.container.queryAll(n => n.props.testID === 'mock-best-cut-preview')).toHaveLength(1);
-    expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-percent')[0])).toBe('42%');
+    expect(root.container.queryAll(n => n.props.testID === 'best-cut-progress-percent')).toHaveLength(0);
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-stage')[0])).toBe(t('bestCut.stageCreating'));
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-elapsed')[0])).toBe('0:00 elapsed');
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-tip')[0])).toContain(t('bestCut.tip1'));
 
     await act(async () => { jest.advanceTimersByTime(6000); });
-    const laterPercent = parseInt(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-percent')[0]), 10);
-    expect(laterPercent).toBeGreaterThan(42);
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-elapsed')[0])).toBe('0:06 elapsed');
     expect(textOf(root.container.queryAll(n => n.props.testID === 'best-cut-progress-tip')[0])).toContain(t('bestCut.tip2'));
-});
-
-test('QA-FIX-01: BestCutProgressCard rightArc and leftArc rotation transforms align cleanly at 0%, 25%, 50%, 75%, and 100%', async () => {
-    const mockApi = { request: jest.fn(), getBalance: jest.fn() } as unknown as ApiClient;
-    const cases: readonly [number, number, number][] = [
-        [0, -135, -135],
-        [0.25, -45, -135],
-        [0.5, 45, -135],
-        [0.75, 45, -45],
-        [1, 45, 45],
-    ];
-    for (const [fraction, expectedRight, expectedLeft] of cases) {
-        expect(bestCutRingAngles(fraction)).toEqual({ rightDegrees: expectedRight, leftDegrees: expectedLeft });
-        const cardRoot = createRoot();
-        try {
-            await act(async () => cardRoot.render(
-                <BestCutProgressCard
-                    progress={{ phase: fraction === 1 ? 'complete' : 'transcribing', index: 0, fraction, refunded: 0 }}
-                    api={mockApi}
-                    frameStore={createFrameStore()}
-                    localMediaUris={{}}
-                    notifyWhenReady={false}
-                    onEnableNotifications={jest.fn()}
-                    onPauseAddNotes={jest.fn()}
-                    onCancel={jest.fn()}
-                />,
-            ));
-            const rightArc = cardRoot.container.queryAll(n => n.props.testID === 'best-cut-ring-right-arc')[0];
-            const leftArc = cardRoot.container.queryAll(n => n.props.testID === 'best-cut-ring-left-arc')[0];
-            expect(RN.StyleSheet.flatten(rightArc.props.style).transform).toEqual([{ rotate: `${expectedRight}deg` }]);
-            expect(RN.StyleSheet.flatten(leftArc.props.style).transform).toEqual([{ rotate: `${expectedLeft}deg` }]);
-        } finally {
-            await act(async () => cardRoot.unmount());
-        }
-    }
 });
 
 test('QA-FIX-02: ChatComposerDeck tightens icon-only button chrome and compact chips so Prompt writer fits cleanly on 402pt width', async () => {
