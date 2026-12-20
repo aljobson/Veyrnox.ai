@@ -39,6 +39,8 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     const edit = <A extends unknown[], R>(action: (...args: A) => R) => (...args: A): R => { edited.current = true; return action(...args); };
     // Shape and quality chosen before a song is picked: a song picked later keeps them (S4).
     const pendingPrompt = useRef<string | null>(null);
+    // Keep the raw id until the song arrives. Explicit Lite and no choice both serialize as null.
+    const pendingModel = useRef<string | null>(null);
     const formatTouched = useRef(false);
     const partNow = useRef(part);
     partNow.current = part;
@@ -66,9 +68,11 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             const nextLyricGuide = now.lyricGuide !== false;
             const nextMode = now.mvMode ?? 'story';
             const nextTemplate = templateById(now.templateId)?.id ?? null;
-            const nextModelId = chosenModelId(now.modelId);
+            const pickedModel = pendingModel.current;
+            pendingModel.current = null;
+            const nextModelId = chosenModelId(pickedModel ?? now.modelId);
             const activeShotSeconds = (modelsEnabled ? modelForShape(nextModelId, nextPart.aspect) : MUSIC_VIDEO_MODEL).shotSeconds;
-            edited.current = personEdit || typed !== null;
+            edited.current = personEdit || typed !== null || pickedModel !== null;
             setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(typed ?? now.look ?? '');
             setModelId(nextModelId);
             setMvMode(nextMode); setCharacter(now.character ?? ''); setLyricGuide(nextLyricGuide);
@@ -143,6 +147,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         setPart(next); setBoard(current => refit(song, next, current, lyricGuide, mvMode, templateId, shotSecondsFor(modelId, next.aspect)));
     };
     const changeModel = (id: string) => {
+        if (!song || picking) pendingModel.current = id;
         const nextModelId = chosenModelId(id);
         setModelId(nextModelId);
         if (song) setBoard(current => refit(song, part, current, lyricGuide, mvMode, templateId, shotSecondsFor(nextModelId, part.aspect)));

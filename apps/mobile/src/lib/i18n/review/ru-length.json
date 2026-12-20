@@ -240,6 +240,12 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.stillWorking",
+    "english": "Still working",
+    "translation": "Обработка продолжается",
+    "ratio": 1.69
+  },
+  {
     "id": "bestCut.tryAnyway",
     "english": "Try Anyway",
     "translation": "Всё равно попробовать",
