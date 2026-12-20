@@ -1,10 +1,13 @@
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
-import { AuthWaves, AuthWaveStrip, WAVE_ENTER_MS, WAVE_MORPH_MS } from '../src/components/AuthWaves';
+import { AuthWaves, AuthWaveStatusBar, AuthWaveStrip, WAVE_ENTER_MS, WAVE_MORPH_MS } from '../src/components/AuthWaves';
 import { WAVE_LAYERS } from '../src/lib/authWaves';
 import { ds } from '../src/theme';
 
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
+jest.mock('expo-status-bar', () => ({ StatusBar: 'ExpoStatusBar' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 54, right: 0, bottom: 21, left: 0 }) }));
 
 let root: Root;
@@ -114,4 +117,15 @@ test('the status strip is as tall as the safe area and lets touches through', as
     await act(async () => root.render(<AuthWaveStrip />));
     const strip = root.container.queryAll(n => RN.StyleSheet.flatten(n.props.style)?.height === 54)[0];
     expect(strip.props.pointerEvents).toBe('none');
+});
+
+test('the clock is white only while the screen is in front, not under a screen opened on top of it', async () => {
+    const bars = () => root.container.queryAll(n => (n.type as unknown) === 'ExpoStatusBar');
+    mockFocused = true;
+    await act(async () => root.render(<AuthWaveStatusBar />));
+    expect(bars().map(n => n.props.style)).toEqual(['light']);
+    mockFocused = false;
+    await act(async () => root.render(<AuthWaveStatusBar />));
+    expect(bars()).toEqual([]);
+    mockFocused = true;
 });

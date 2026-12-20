@@ -33,6 +33,7 @@ jest.mock('../src/auth/AuthProvider', () => ({
     useAuth: () => ({ status: 'signedOut', appleNativeAvailable: mockNative, signInWithApple: mockApple, signInWithOAuth: mockOAuth, signInWithEmail: jest.fn(), signUpWithEmail: jest.fn() }),
 }));
 jest.mock('expo-router', () => ({
+    useIsFocused: () => true,
     Link: ({ children }: any) => children,
     Redirect: () => null,
     useLocalSearchParams: () => ({ from: mockFrom }),

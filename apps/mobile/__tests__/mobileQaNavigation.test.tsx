@@ -20,6 +20,7 @@ let mockStatus = 'signedOut';
 let mockFirstRun = true;
 const mockRelease = jest.fn();
 jest.mock('expo-router', () => ({
+    useIsFocused: () => true,
     useRouter: () => mockRouter,
     useCanGoBack: () => mockRouter.canGoBack(),
     useLocalSearchParams: () => ({ from: mockFrom }),

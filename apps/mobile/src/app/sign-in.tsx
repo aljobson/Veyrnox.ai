@@ -1,11 +1,10 @@
 import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { useCallback, useEffect, useContext, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
-import { AuthWaves, AuthWaveStrip } from '../components/AuthWaves';
+import { AuthWaveStatusBar, AuthWaveStrip, AuthWaves } from '../components/AuthWaves';
 import { AuthIntro, claimAuthIntro } from '../components/AuthIntro';
 import { Logo } from '../components/Logo';
 import { SignedInRedirect } from '../components/SignedInRedirect';
@@ -118,7 +117,7 @@ export default function SignIn() {
     return (
         // The ScrollView starts below the status bar, so scrolled content never draws under the clock.
         <View style={[styles.frame, { paddingTop: insets.top }]}>
-            <StatusBar style="light" />
+            <AuthWaveStatusBar />
             <AuthWaves shape={creating ? 'signUp' : 'signIn'} scrollY={scrollY} start={revealed && headBottom > 0}
                 height={headBottom ? waveBandHeight(scrollTop - insets.top + headBottom - WAVE_EDGE_ROOM) : undefined} />
             <Animated.ScrollView

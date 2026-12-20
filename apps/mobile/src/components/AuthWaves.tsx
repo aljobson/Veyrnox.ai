@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Canvas, Path, Rect } from '@shopify/react-native-skia';
 import { ds } from '../theme';
 import { EASE_IN_OUT, EASE_OUT } from '../lib/motionCurves';
@@ -100,6 +102,12 @@ export function AuthWaves({ shape, height: asked = WAVE_BAND_MIN, scrollY, start
                 })}
             </Animated.View>
     );
+}
+
+// The clock is white over the waves. Only while the screen is in front: it stays mounted under whatever opens on top of
+// it, and a white clock left behind would sit on that screen's pale background.
+export function AuthWaveStatusBar() {
+    return useIsFocused() ? <StatusBar style="light" /> : null;
 }
 
 // Drawn over the page, after the scroll view: the clock is white on these screens, so it always needs this colour behind it.

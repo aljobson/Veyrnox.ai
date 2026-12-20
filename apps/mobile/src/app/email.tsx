@@ -4,13 +4,12 @@ import { SignedInRedirect } from '../components/SignedInRedirect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { TurnstileView } from '../auth/TurnstileView';
 import { useAuth } from '../auth/AuthProvider';
 import { AuthError, resendSignupEmail } from '../lib/auth/supabaseAuth';
 import { emailAuthMessage, validateEmailForm } from '../lib/auth/emailForm';
 import type { TurnstileMessage } from '../lib/auth/turnstile';
-import { AuthWaves, AuthWaveStrip } from '../components/AuthWaves';
+import { AuthWaveStatusBar, AuthWaveStrip, AuthWaves } from '../components/AuthWaves';
 import { WAVE_EDGE_ROOM, WAVE_INK, WAVE_INK_MUTED, waveBandHeight } from '../lib/authWaves';
 import { Button, Text, TextField, AuthProviderButton, SegmentedControl, Icon, themedStyles, useThemedStyles } from '../components/ui';
 import { ds } from '../theme';
@@ -238,7 +237,7 @@ export default function EmailAuth() {
     const ready = !authBusy && captcha !== null;
     return (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <StatusBar style="light" />
+            <AuthWaveStatusBar />
             <ScrollView
                 contentContainerStyle={[styles.body, {
                     paddingTop: insets.top + ds.space.lg,
