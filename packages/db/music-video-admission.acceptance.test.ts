@@ -184,8 +184,9 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('refuses expired, changed-price, frozen, ineligible and third-open presses without writes', async () => {
     const f = await fixture(); const q = ok(await quote(f));
     const expired = (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,created_at,expires_at)
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,created_at,expires_at)
       SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,
       now()-interval '6 minutes',now()-interval '1 minute' FROM public.music_video_quotes WHERE id=$1 RETURNING id`, [q.quote_id])).id;
     await refused(f, { quote_id: expired }, 'QUOTE_EXPIRED');
     for (const model of ['veo-3.1-lite-kie', 'editor-server-render']) {
@@ -218,8 +219,9 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('expired quotes inside the ten-minute window still consume all twenty slots', async () => {
     const f = await fixture(); const q = ok(await quote(f));
     await c.query(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,created_at,expires_at)
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,created_at,expires_at)
       SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,
       now()-interval '6 minutes',now()-interval '1 minute' FROM public.music_video_quotes CROSS JOIN generate_series(1,19) WHERE id=$1`, [q.quote_id]);
     const r = await quote(f); assert.equal(r.code, 'RATE_LIMITED'); assert.equal(r.retry_after_seconds, 240);
     assert.equal((await one('SELECT count(*)::int n FROM public.music_video_quotes WHERE user_id=$1', [f.id])).n, 20);
@@ -304,8 +306,10 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const source = await fixture(); const u = await user(); const q = ok(await quote(source));
     // Seed incidental rows independently of owned Music content, which still blocks self-service erasure.
     const copied = (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits) SELECT $1,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, q.quote_id])).id;
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price)
+      SELECT $1,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price
+      FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, q.quote_id])).id;
     const shot = ok(await rpc('ledger_debit', [u.id, randomUUID(), 5, 'debit:generation', 'veo-3.1-lite-kie', { prompt: 'erase me' }])).job_id;
     const join = ok(await rpc('ledger_debit', [u.id, randomUUID(), 67, 'debit:editor_render', 'editor-server-render', {}])).job_id;
     const request = (await one(`INSERT INTO public.music_video_requests(user_id,quote_id,idempotency_key,join_job_id)

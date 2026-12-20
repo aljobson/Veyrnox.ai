@@ -105,8 +105,10 @@ describe('music video cuts and captions (0666)', { skip: !local && 'MUSIC_VIDEO_
     await assert.rejects(c.query('UPDATE public.music_video_quotes SET cuts_ms=$2 WHERE id=$1', [q.quote_id, cuts]), /MUSIC_VIDEO_QUOTE_IMMUTABLE/);
     await c.query('ROLLBACK TO SAVEPOINT s');
     await assert.rejects(c.query(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,resolution,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,cuts_ms) SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,resolution,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,ARRAY[1000,9000] FROM public.music_video_quotes WHERE id=$1`, [q.quote_id]), /music_video_quotes_cuts_check/);
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,cuts_ms)
+      SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,resolution,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,ARRAY[1000,9000]
+      FROM public.music_video_quotes WHERE id=$1`, [q.quote_id]), /music_video_quotes_cuts_check/);
     await c.query('ROLLBACK TO SAVEPOINT s');
   });
 

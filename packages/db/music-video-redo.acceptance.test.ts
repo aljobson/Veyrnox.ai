@@ -191,12 +191,14 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     const q = ok(await redoQuote(f, [2, 1], { '1': 'new shot', look: 'red' }));
     assert.deepEqual(await one('SELECT look,shot_prompts,redo_ordinals FROM public.music_video_quotes WHERE id=$1', [q.quote_id]), { look: 'red', shot_prompts: ['new shot', 'shot 1'], redo_ordinals: [1, 2] });
   });
-  it('whitespace-only text is refused at submit and charges nothing, in normal and redo quotes', async () => {
+  it('whitespace-only text is refused before charging, in normal and redo quotes', async () => {
     const f = await settled();
-    const normal = async (look: string, first: string) => ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 9, '9:16', look, JSON.stringify([first, 'shot 2'])]));
+    const normal = (look: string, first: string) => rpc('music_video_quote', [f.auth, f.version, 60000, 0, 9, '9:16', look, JSON.stringify([first, 'shot 2'])]);
     for (const blank of [' ', '\n', ' \n ']) {
-      await refused(f, await normal('blue', blank), 'PROMPT_REQUIRED'); await refused(f, await normal(blank, 'shot 1'), 'LOOK_REQUIRED');
-      await refused(f, ok(await redoQuote(f, [1], { '1': blank })), 'PROMPT_REQUIRED'); await refused(f, ok(await redoQuote(f, [1], { look: blank })), 'LOOK_REQUIRED');
+      assert.equal((await normal('blue', blank)).code, 'INVALID_INPUTS');
+      assert.equal((await normal(blank, 'shot 1')).code, 'INVALID_INPUTS');
+      assert.equal((await redoQuote(f, [1], { '1': blank })).code, 'PROMPT_REQUIRED');
+      assert.equal((await redoQuote(f, [1], { look: blank })).code, 'LOOK_REQUIRED');
     }
   });
   it('every unusable shot is required and reused shots are checked again before charging', async () => {
@@ -292,11 +294,15 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     assert.equal((await one('SELECT count(*)::int n FROM public.music_video_reused_shots WHERE job_id=$1', [f.shot_job_ids[0]])).n, 2);
     for (const id of f.shot_job_ids) assert.equal(await refundCount(id), 0);
   });
-  it('catalog, song, account, capacity, spend, rate and open-request limits apply atomically', async () => {
+  it('redo prices stay frozen while song, account, capacity, spend, rate and open-request limits apply atomically', async () => {
     const f = await settled(), q = ok(await redoQuote(f, [1]));
+    for (const sql of [
+      "UPDATE public.model_catalog SET credits_5s=credits_5s+1 WHERE id='veo-3.1-lite-kie'",
+      "UPDATE public.model_catalog SET editor_render_rates=jsonb_set(editor_render_rates,'{flat_credits}','11') WHERE id='editor-server-render'",
+    ]) {
+      await c.query('SAVEPOINT frozen_price'); await c.query(sql); ok(await submit(f, q)); await c.query('ROLLBACK TO frozen_price');
+    }
     for (const [sql, args, code] of [
-      ["UPDATE public.model_catalog SET credits_5s=credits_5s+1 WHERE id='veo-3.1-lite-kie'", [], 'PRICE_CHANGED'],
-      ["UPDATE public.model_catalog SET editor_render_rates=jsonb_set(editor_render_rates,'{flat_credits}','11') WHERE id='editor-server-render'", [], 'PRICE_CHANGED'],
       ["UPDATE public.music_songs SET status='trashed' WHERE id=$1", [f.song], 'SONG_NOT_ELIGIBLE'],
       ['SELECT public.freeze_account($1,$2,NULL)', [f.id, 'test'], 'ACCOUNT_FROZEN'],
       ['UPDATE public.provider_spend_policy SET max_job_microusd=1', [], 'PROVIDER_SPEND_LIMIT'],
@@ -337,9 +343,11 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
       const q = (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-        shot_model_id,shot_credits,join_credits,total_credits,redo_of_request_id)
+        shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,redo_of_request_id)
         SELECT $1,song_version_id,song_duration_ms,start_ms,8,aspect,look,'["incidental"]',shot_model_id,shot_credits,join_credits,
-        CASE WHEN $3::uuid IS NULL THEN shot_credits+join_credits ELSE join_credits END,$3 FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, source.q.quote_id, parent])).id;
+        CASE WHEN $3::uuid IS NULL THEN shot_credits+join_credits ELSE join_credits END,
+        contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,$3
+        FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, source.q.quote_id, parent])).id;
       const join = ok(await rpc('ledger_debit', [u.id, randomUUID(), 10, 'debit:editor_render', 'editor-server-render', {}])).job_id;
       const r = (await one('INSERT INTO public.music_video_requests(user_id,quote_id,idempotency_key,join_job_id) VALUES($1,$2,$3,$4) RETURNING id', [u.id, q, randomUUID(), join])).id;
       if (!shot) { shot = ok(await rpc('ledger_debit', [u.id, randomUUID(), 5, 'debit:generation', 'veo-3.1-lite-kie', { prompt: 'incidental' }])).job_id;

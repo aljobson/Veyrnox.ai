@@ -272,8 +272,9 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
   it('purges only expired unreferenced quotes older than the rate window, respecting its limit', async () => {
     const f = await press(8);
     const clone = async (age: number, expiry: number) => (await one(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,created_at,expires_at)
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,created_at,expires_at)
       SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,
       now()-make_interval(mins=>$2),now()+make_interval(mins=>$3) FROM public.music_video_quotes WHERE id=$1 RETURNING id`, [f.q.quote_id, age, expiry])).id;
     const old = await clone(11, -1), old2 = await clone(12, -2), recent = await clone(6, -1), fresh = await clone(11, 1);
     // Reference an already expired quote without mutating the immutable quote.
