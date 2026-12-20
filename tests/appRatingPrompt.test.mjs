@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ratingPromptUrl } from '../lib/appRating.js';
 import { accountRated, markAccountRated } from '../app/veyrnox/_lib/appRated.js';
-import { createRatingAsk } from '../app/veyrnox/_lib/appRatingAsk.mjs';
+import { BUSY, createRatingAsk } from '../app/veyrnox/_lib/appRatingAsk.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { LOCALES } from '../lib/i18n/locales.mjs';
 
@@ -76,8 +76,8 @@ test('the question is its own dialog, outside the win card and the celebrations'
   for (const file of ['YourWinsCard.jsx', 'YourWinsCelebration.jsx', 'ReadyCelebration.jsx']) assert.doesNotMatch(read(`app/veyrnox/_components/${file}`), /AppRating|rate\.|apps\.apple/, file);
   const prompt = read('app/veyrnox/_components/AppRatingPrompt.jsx');
   assert.match(prompt, /<Modal /);
-  assert.match(prompt, /\[data-ready-card\]/);
-  assert.match(prompt, /dialog\[open\]/);
+  assert.match(prompt, /!document\.querySelector\(BUSY\)/);
+  for (const part of ['[data-ready-card]', 'dialog[open]', '[role="dialog"]']) assert.ok(BUSY.includes(part), part);
 });
 
 test('the words exist in all eleven languages', async () => {
