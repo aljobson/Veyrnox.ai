@@ -12,6 +12,11 @@ export function refusedSources(error, { sources, modelId, frame }) {
     && error.sent.sources === sources && error.sent.modelId === modelId && error.sent.frame === frame;
 }
 
+/** True while the open model cannot run what is on the form. The restriction is shown with its own way on, so nothing may say the inputs are ready. */
+export function inputsRefused({ templateBlocked, sourceBlocked, unsupportedSource, animationMismatch, sourceFit }) {
+  return Boolean(templateBlocked || sourceBlocked || unsupportedSource || animationMismatch || sourceFit?.blocked);
+}
+
 function promptInputName(model) {
   if (model?.takesTopic) return 'topic';
   if (model?.isSpeech) return 'script';

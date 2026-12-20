@@ -6451,6 +6451,8 @@ export default {
   "brand.asset.field.url": "Ссылка на лицензию материала {number} (https)",
   "brand.asset.removeLabel": "Убрать {name} из набора",
   "brand.asset.remove": "Убрать",
+  "brand.project.removeTitle": "Убрать из бренд-кита?",
+  "brand.project.removeHelp": "Проект будет убран только из списка бренд-кита. Ничего в Библиотеке или ваших правках не удалится.",
   "brand.asset.add": "Добавить из этого рабочего пространства",
   "brand.asset.addLabel": "Добавить {name} в набор",
   "brand.asset.full": "Набор вмещает не более 24 материалов. Сначала уберите один.",

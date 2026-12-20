@@ -1,10 +1,9 @@
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 
 /**
- * Explain why a linked template cannot safely move to another Create model.
- * Linked templates stay on the model whose reference was reviewed. A different
- * provider can reinterpret the same prompt so heavily that a successful job no
- * longer resembles the preview; that is a fresh custom run, not a template run.
+ * What to tell a person before they move a linked template to another Create model. It is a note, never a lock: every
+ * model can be chosen, and a run on another model is sent without the template. A prompt over the new model's limit is
+ * still held at Create, where it can be shortened.
  */
 export function templateModelSwapIssue({ template, templateModel, targetModel, prompt }) {
   if (!template || !templateModel || !targetModel || templateModel.id === targetModel.id) return null;
@@ -18,5 +17,5 @@ export function templateModelSwapIssue({ template, templateModel, targetModel, p
     return { code: 'audio-purpose' };
   }
 
-  return { code: 'template-model' };
+  return null;
 }
