@@ -164,11 +164,13 @@ test('the Wins page draws the chosen period with the same chart', () => {
         react: React, 'react/jsx-runtime': jsx, '../../../../../components/I18nProvider': i18n, '../../../../../lib/i18n/translate.mjs': { pluralKey },
         '../../../_components/NavBar': { AppNav: () => null }, '../../../_components/Main': real['../../_components/Main'],
         '../../../_components/YourWinsCelebration': { YourWinsCelebration: () => null }, '../../../_components/WinsMixChart': chart(),
+        '../../../_components/wins/WinsHero': { WinsHero: ({ value, period }) => createElement('i', null, `hero ${period} ${value.creations.total}`) }, '../../../_components/wins/WinsHighlights': { WinsHighlights: () => null },
+        '../../../_components/wins/WinsTimeline': { WinsTimeline: () => null }, '../../../_components/wins/WinsModels': { WinsModels: () => null }, '../../../_components/wins/WinsPanels': { WinsEditing: () => null, WinsSocial: () => null },
         '../../../_lib/yourWins': { useYourWins: options => { asked.push(options); return { owner: 'a', data: winsData, loading: false }; } },
     });
     const out = html(Page);
     assert.deepEqual(asked, [{ detail: true }]);
-    assert.match(out, />1</); assert.match(out, /100%/); assert.match(out, /Video made/);
+    assert.match(out, /hero All time 12/); assert.match(out, />12</); assert.match(out, /58\.3%/);
 });
 test('every language has the new chart words and none is left in English', async () => {
     const keys = ['wins.mix', 'wins.mixDetail', 'wins.mixHint', 'wins.mixEmpty', 'wins.mixUnavailable', 'wins.totalUnavailable'];

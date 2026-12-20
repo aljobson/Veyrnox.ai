@@ -67,7 +67,7 @@ test('the detail view reads the detail figures in the same shape and falls back 
     const detail = () => new Request('https://v.test/api/v1/wins?view=detail', { headers: { 'x-veyrnox-auth-id': auth } });
     const plain = await (await GET(req())).json(); calls.length = 0;
     result({ ...fixture(), as_of: 'x', daily: [], activity_streak: {}, milestones: [...fixture().milestones, milestone('first_edited_export')] });
-    assert.deepEqual(await (await GET(detail())).json(), plain);
+    assert.deepEqual(await (await GET(detail())).json(), { ...plain, daily: [] });
     assert.deepEqual(calls.map(c => c.name), ['read_your_wins_detail']);
     calls.length = 0; missing.push('read_your_wins_detail'); result(fixture());
     assert.deepEqual(await (await GET(detail())).json(), plain);
@@ -187,6 +187,7 @@ test('web page distinguishes initial loading from an unavailable response',()=>{
         '../../../_components/Main':{Main:({children})=>createElement('main',null,children)},
         '../../../_components/YourWinsCelebration':{YourWinsCelebration:()=>null},
         '../../../_components/WinsMixChart':{WinsMixChart:()=>null},
+        ...Object.fromEntries(['WinsHero','WinsHighlights','WinsTimeline','WinsModels','WinsPanels'].map(name=>[`../../../_components/wins/${name}`,{}])),
         '../../../_lib/yourWins':{useYourWins:()=>({owner:auth,data:null,loading})},
     }).default;
     assert.match(renderToStaticMarkup(createElement(Page)),/Loading…/);

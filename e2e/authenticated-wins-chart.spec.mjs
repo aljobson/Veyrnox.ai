@@ -28,6 +28,7 @@ async function reveal(page) {
 for (const path of SCREENS) test(`${path} shows the ring with exact figures by pointer and keyboard`, async ({ page, isMobile }) => {
   const reads = await open(page, path);
   if (path === '/app/account/wins') {
+    await page.getByRole('button', { name: 'This week' }).click();
     await expect(chart(page)).toContainText('No finished creations in this period yet.');
     await expect(chart(page).getByRole('link', { name: 'Create', exact: true })).toHaveAttribute('href', '/app/create');
     await page.getByRole('button', { name: 'All time' }).click();
@@ -71,6 +72,7 @@ for (const path of SCREENS) test(`${path} shows the ring with exact figures by p
 test('at 320px Create is a full touch target, and a missing total never reads as zero', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await open(page, '/app/account/wins', { ...WINS, all: period({ total: 0, by_type: { image: 6, video: 4, audio: 0, other: 0 } }) });
+  await page.getByRole('button', { name: 'This week' }).click();
   const create = await chart(page).getByRole('link', { name: 'Create', exact: true }).boundingBox();
   expect(Math.min(create.height, create.width)).toBeGreaterThanOrEqual(48);
   await page.getByRole('button', { name: 'All time' }).click();
