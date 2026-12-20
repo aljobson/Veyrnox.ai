@@ -632,6 +632,7 @@ export default {
   "account.deleteSoon": "アプリからのアカウント削除は準備中です。それまでは、アカウントのメールアドレスから{email}にご連絡いただければ削除します。",
   "account.hateorharassment": "ヘイトや嫌がらせ",
   "account.help": "ヘルプとコンテンツに関する判断",
+  "account.rateApp": "このアプリを評価",
   "account.helpSection": "ヘルプ",
   "account.history": "クレジット履歴",
   "account.intimateimagesharedwithoutconsent": "同意なく共有された私的な性的画像",

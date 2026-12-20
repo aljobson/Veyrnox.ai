@@ -638,6 +638,7 @@ export default {
   "account.deleteSoon": "ऐप से खाता मिटाने की सुविधा जल्द आएगी। तब तक अपने खाते के ईमेल पते से {email} पर लिखें, हम इसे मिटा देंगे।",
   "account.hateorharassment": "नफ़रत या उत्पीड़न",
   "account.help": "सहायता और कंटेंट संबंधी फ़ैसले",
+  "account.rateApp": "इस ऐप को रेटिंग दें",
   "account.helpSection": "सहायता",
   "account.history": "क्रेडिट इतिहास",
   "account.intimateimagesharedwithoutconsent": "बिना सहमति के साझा की गई अंतरंग इमेज",
