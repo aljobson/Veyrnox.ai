@@ -6539,6 +6539,7 @@ export default {
   "handoff.publishUnsupported": "Публиковать можно только доступные изображения и видео.",
   "handoff.promptUnavailable": "Исходный запрос недоступен на этом телефоне.",
   "handoff.attachedUnder": "Референсы добавлены в раздел «{slots}».",
+  "handoff.reattach": "Недоступно файлов: {count}. Прикрепите их заново.",
   "handoff.noRoom": "В эту работу не вошло файлов: {count}. Модель {model} не поддерживает этот тип файлов или достигнут лимит вложений.",
   "handoff.referencesAdjusted": "Перемещено или удалено референсов: {count}.",
   "handoff.filmAttached": "Результат для этого запроса",

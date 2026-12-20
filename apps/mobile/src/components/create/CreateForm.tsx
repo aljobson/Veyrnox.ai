@@ -197,6 +197,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 const removed = handedSources?.removed ?? 0;
                 const adjustment = [
                     destinations.length ? t('handoff.attachedUnder', { slots: destinations.join(', ') }) : null,
+                    handedSources?.unavailable ? t('handoff.reattach', { count: handedSources.unavailable }) : null,
                     removed ? t('handoff.noRoom', { model: found.name, count: removed }) : null,
                 ].filter(Boolean).join(' ');
                 setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : handedSources?.adjusted ? adjustment : null);

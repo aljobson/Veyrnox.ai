@@ -31,6 +31,7 @@ test('P1: changing models carries template, workflow metadata, closest settings 
     expect(target.references).toEqual([{ ...refs[0] }, { ...refs[1], slot: 'image' }]);
     expect(target.adjusted).toBe(2);
     expect(target.removed).toBe(1);
+    expect(target.unavailable).toBe(0);
     expect(target.settings).toMatchObject({ cameraOn: true, characterOn: false, opts: { aspect: '9:16', seed: '42', count: 1, voice: '' } });
     expect(nearestDuration(model, 8)).toBe(10);
     expect(acceptedSettings({ ...model, capabilities: { inputs: { aspect_ratio: { values: ['1:1', '16:9'] } } } }, snapshot).opts.aspect).toBe('1:1');
@@ -79,7 +80,17 @@ test('P3: Retry uses the request saved for that job, with available references b
     await submit();
     const href = await submittedHref(api, 'job-1', model.id, () => true);
     expect(href?.params).toMatchObject({ prompt: 'A bird', duration: '8', aspect: '9:16', tid: 'paper' });
-    expect(read(href as ReturnType<typeof createHandoff>).references).toEqual([refs[0]]);
+    const restored = read(href as ReturnType<typeof createHandoff>);
+    expect(restored.references).toEqual([refs[0]]);
+    expect(restored).toMatchObject({ removed: 0, unavailable: 2 });
+    expect(JSON.stringify(restored)).not.toContain('upload-1');
+});
+
+test('failed Library lookup on the same model requires reattachment, not a type or space warning', async () => {
+    await rememberSubmitted('lost', { modelId: model.id, prompt: 'Bird', durationSeconds: 8, confirmedCredits: 3, references: [refs[0]] }, carry, snapshot);
+    const href = await submittedHref({ ...api, request: jest.fn().mockRejectedValue(new Error('offline')) }, 'lost', model.id, () => true);
+    expect(read(href as ReturnType<typeof createHandoff>)).toMatchObject({ removed: 0, unavailable: 1, adjusted: 1 });
+
 });
 test('P4: Make another restores the same handoff; older jobs explicitly report the missing prompt', async () => {
     await submit();

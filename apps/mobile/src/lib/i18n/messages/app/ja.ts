@@ -6293,6 +6293,7 @@ export default {
   "handoff.publishUnsupported": "利用可能な画像と動画のみ公開できます。",
   "handoff.promptUnavailable": "この端末では元のプロンプトを利用できません。",
   "handoff.attachedUnder": "{slots} に参照ファイルを添付しました。",
+  "handoff.reattach": "利用できないファイルが{count}件あります。もう一度添付してください。",
   "handoff.noRoom": "今回の作成から除外したファイル数：{count}。{model} がこの形式に対応していないか、添付数の上限に達しました。",
   "handoff.referencesAdjusted": "移動または削除された参照素材：{count}。",
   "handoff.filmAttached": "このプロンプトの生成結果",

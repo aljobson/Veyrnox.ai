@@ -6376,6 +6376,7 @@ export default {
   "handoff.publishUnsupported": "केवल उपलब्ध तस्वीरें और वीडियो प्रकाशित किए जा सकते हैं।",
   "handoff.promptUnavailable": "इस फ़ोन पर मूल प्रॉम्प्ट उपलब्ध नहीं है।",
   "handoff.attachedUnder": "रेफ़रेंस {slots} में जोड़े गए हैं।",
+  "handoff.reattach": "अनुपलब्ध फ़ाइलें: {count}। उन्हें फिर से जोड़ें।",
   "handoff.noRoom": "इस रचना में शामिल नहीं की गई फ़ाइलें: {count}। {model} इस फ़ाइल प्रकार को स्वीकार नहीं करता या अटैचमेंट की सीमा पूरी हो गई है।",
   "handoff.referencesAdjusted": "स्थानांतरित या हटाए गए संदर्भ: {count}।",
   "handoff.filmAttached": "इस प्रॉम्प्ट का परिणाम",

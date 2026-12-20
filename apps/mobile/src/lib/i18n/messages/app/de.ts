@@ -6377,6 +6377,7 @@ export default {
   "handoff.publishUnsupported": "Nur verfügbare Bilder und Videos können veröffentlicht werden.",
   "handoff.promptUnavailable": "Der ursprüngliche Prompt ist auf diesem Telefon nicht verfügbar.",
   "handoff.attachedUnder": "Referenzen unter {slots} angehängt.",
+  "handoff.reattach": "Nicht verfügbare Dateien: {count}. Füge sie erneut hinzu.",
   "handoff.noRoom": "Ausgelassene Dateien für diese Erstellung: {count}. {model} unterstützt den Dateityp nicht oder hat keinen Platz mehr.",
   "handoff.referencesAdjusted": "Verschobene oder entfernte Referenzen: {count}.",
   "handoff.filmAttached": "Ergebnis für diesen Prompt",

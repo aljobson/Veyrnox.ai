@@ -6703,6 +6703,7 @@ export default {
   "handoff.publishUnsupported": "يمكن نشر الصور والفيديوهات المتاحة فقط.",
   "handoff.promptUnavailable": "النص الأصلي غير متاح على هذا الهاتف.",
   "handoff.attachedUnder": "أُرفقت المراجع ضمن {slots}.",
+  "handoff.reattach": "ملفات غير متاحة: {count}. أرفقها من جديد.",
   "handoff.noRoom": "عدد الملفات المستبعدة من هذا الإنشاء: {count}. لا يدعم {model} هذا النوع من الملفات أو بلغ الحد الأقصى للمرفقات.",
   "handoff.referencesAdjusted": "المراجع المنقولة أو المحذوفة: {count}.",
   "handoff.filmAttached": "نتيجة هذا النص",

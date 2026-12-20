@@ -6293,6 +6293,7 @@ export default {
   "handoff.publishUnsupported": "사용 가능한 이미지와 동영상만 게시할 수 있습니다.",
   "handoff.promptUnavailable": "이 휴대전화에서는 원래 프롬프트를 사용할 수 없습니다.",
   "handoff.attachedUnder": "{slots}에 참조 파일을 첨부했습니다.",
+  "handoff.reattach": "사용할 수 없는 파일 수: {count}. 다시 첨부하세요.",
   "handoff.noRoom": "이번 생성에서 제외된 파일 수: {count}. {model}에서 지원하지 않는 형식이거나 첨부 한도에 도달했습니다.",
   "handoff.referencesAdjusted": "이동 또는 삭제된 참조 자료: {count}.",
   "handoff.filmAttached": "이 프롬프트의 결과",

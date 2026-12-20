@@ -179,7 +179,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
             counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
             <OptionChip arrow={false} icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
-            <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={modelLabel} onPress={() => { form.keepSelection(); setSheet('model'); }} />
+            <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={modelLabel} onPress={() => setSheet('model')} />
             <OptionChip arrow={false} icon="timer" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip arrow={false} icon="expand" setting={t('app.music.video.part.shape')} value={part.aspect} onPress={() => setSheet('format')} />
             <OptionChip arrow={false} icon="sparkle" setting={t('app.music.video.output.quality')} value={part.resolution} onPress={() => setSheet('format')} />

@@ -6293,6 +6293,7 @@ export default {
   "handoff.publishUnsupported": "只能发布可用的图片和视频。",
   "handoff.promptUnavailable": "此手机上没有原始提示词。",
   "handoff.attachedUnder": "参考文件已附加到{slots}。",
+  "handoff.reattach": "有 {count} 个文件不可用。请重新添加。",
   "handoff.noRoom": "本次创作未使用的文件数：{count}。{model} 不支持该文件类型或已达到附件上限。",
   "handoff.referencesAdjusted": "已移动或移除的参考素材：{count}。",
   "handoff.filmAttached": "此提示词的生成结果",

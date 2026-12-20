@@ -6460,6 +6460,7 @@ export default {
   "handoff.publishUnsupported": "Solo se pueden publicar imágenes y vídeos disponibles.",
   "handoff.promptUnavailable": "El texto original no está disponible en este teléfono.",
   "handoff.attachedUnder": "Referencias adjuntas en {slots}.",
+  "handoff.reattach": "Archivos no disponibles: {count}. Vuelve a adjuntarlos.",
   "handoff.noRoom": "Archivos excluidos de esta creación: {count}. {model} no admite ese tipo de archivo o ya no tiene espacio.",
   "handoff.referencesAdjusted": "Referencias movidas o eliminadas: {count}.",
   "handoff.filmAttached": "Resultado de este texto",
