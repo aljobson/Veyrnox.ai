@@ -32,6 +32,7 @@ function harness() {
     '../../../_lib/music/video/storyboard.mjs': storyboard,
     '../../../_lib/music/video/promptRules.mjs': promptRules,
     '../../../_lib/music/video/model.mjs': model,
+    '../../../_lib/useCatalog': { useCatalog: () => ({ models: [] }) },
     '../../../_lib/plainPrompt.mjs': plain,
     '../../../../../lib/i18n/messages/app/en/music-video.mjs': { __esModule: true, default: englishMusicVideo },
     '../../../_lib/gateway': { gatewayFetch(path, options) { assert.equal(path, '/music/videos/quote'); return new Promise((resolve, reject) => calls.push({ body: options.body, resolve, reject })); } },
