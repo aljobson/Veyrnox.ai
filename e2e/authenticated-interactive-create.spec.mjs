@@ -56,7 +56,7 @@ test('Speech sliders follow the keyboard, reset once, close on Escape and never 
   expect(paidCalls(fixture)).toEqual([]);
 });
 
-test('Create shows the total and one signed change while settings move, and sends nothing', async ({ page }) => {
+test('Create shows only the total, and one change line under it while settings move, and sends nothing', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const fixture = await installProductFixtures(page);
   await fixture.open('/app/create?model=flux-2-pro');
@@ -65,7 +65,8 @@ test('Create shows the total and one signed change while settings move, and send
   await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await prompt.fill('Synthetic harbour at dawn');
   await expect(create).toContainText('2 credits');
-  await expect(create.locator('[data-price-change]')).toHaveCount(0);
+  const change = page.locator('[data-price-change]');
+  await expect(change).toHaveCount(0);
 
   const count = page.locator('[data-assistant-target="create.count"]');
   const pick = async number => {
@@ -76,7 +77,8 @@ test('Create shows the total and one signed change while settings move, and send
   };
   await pick(4);
   await expect(create).toContainText('8 credits');
-  await expect(create.locator('[data-price-change]')).toHaveText('+6');
+  await expect(change).toHaveText('6 more than before');
+  await expect(create).not.toContainText('more than before');
   await expect(page.getByRole('status').filter({ hasText: 'Price changed by +6. Now 8 credits' })).toHaveCount(1);
   await count.locator('button').first().click();
   const chosen = count.locator('[data-chip-option][aria-pressed="true"]');
@@ -88,7 +90,7 @@ test('Create shows the total and one signed change while settings move, and send
   await pick(1);
   await expect(create).toContainText('2 credits');
   // The note goes away by itself, so an old change never stays beside a newer total.
-  await expect(create.locator('[data-price-change]')).toHaveCount(0, { timeout: 10_000 });
+  await expect(change).toHaveCount(0, { timeout: 10_000 });
   await tall(create);
   expect(await fitsWidth(page)).toBe(true);
   expect(paidCalls(fixture)).toEqual([]);

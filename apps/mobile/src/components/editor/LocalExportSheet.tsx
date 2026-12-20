@@ -117,7 +117,7 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
         setError('interrupted'); setProgress(null); setPhase('error'); showFailure(editorExportFailureDetail(stage, { code: 'interrupted' })); };
     const [artifact, setArtifact] = useState<ExportArtifact | null>(null), [output, setOutput] = useState<Output>('video');
     const [quality, setQuality] = useState<LocalExportQuality>('standard'), [codec, setCodec] = useState<LocalExportCodec>('h264');
-    const [chosenResolution, setResolution] = useState<LocalExportResolution>('1080p');
+    const [chosenResolution, setResolution] = useState<LocalExportResolution>('720p');
     const stillsOnPhone = useMemo(() => cloudExportRefusesStills(timeline), [timeline]);
     const resolution: LocalExportResolution = stillsOnPhone ? '720p' : chosenResolution;
     const [frameRate, setFrameRate] = useState<LocalExportFrameRate>([24, 25, 30, 60].includes(timeline.fps) ? timeline.fps as LocalExportFrameRate : 30);

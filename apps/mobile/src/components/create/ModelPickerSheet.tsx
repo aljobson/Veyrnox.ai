@@ -6,6 +6,7 @@ import { plural, t } from '../../lib/i18n';
 import { TIERS, filterByTier, freeLeftFor, withPremium, type Tier } from '../../lib/createOptions';
 import type { FreeLeft } from '../../lib/freeAllowance';
 import { estimateCredits, type CatalogModel } from '../../lib/media';
+import { slotsFor, type SlotKind } from '../../lib/sources';
 import { fetchPremiumModels } from '../../lib/premiumModels';
 import { MIN_TARGET, selectedState } from '../../lib/a11y';
 import { useAnnouncement } from '../../lib/useAnnouncement';
@@ -16,6 +17,7 @@ interface ModelPickerSheetProps {
     readonly models: readonly CatalogModel[];
     readonly currentId: string;
     readonly freeLeft: FreeLeft;
+    readonly attachedKinds?: readonly SlotKind[];
     readonly onPick: (id: string) => void;
     readonly onClose: () => void;
 }
@@ -31,7 +33,7 @@ function findModels(models: readonly CatalogModel[], query: string): readonly Ca
 // "Change model" on the Create form: a native page sheet (swipe down to close) listing the models of the same kind,
 // each with its catalog price for the shortest run ("from N credits") and today's free runs where there are some.
 // The form's Generate button still shows the exact cost for the chosen length and settings.
-export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft, onPick, onClose }: ModelPickerSheetProps) {
+export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft, attachedKinds = [], onPick, onClose }: ModelPickerSheetProps) {
     const styles = useThemedStyles(sheets);
     // Price range chips, like the web picker: thirds of the catalog prices, shown only when there are three prices to split.
     const [tier, setTier] = useState<Tier | null>(null);
@@ -83,6 +85,10 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
                         const current = m.id === currentId;
                         const free = freeLeftFor(freeLeft, m.id);
                         const closed = m.gated && !current;
+                        const hasAttachedImage = attachedKinds.includes('image');
+                        const noRefImageNote = !closed && hasAttachedImage && !slotsFor(m).some((slot) => slot.kind === 'image')
+                            ? 'Text-only · attached image won\'t be used'
+                            : null;
                         const from = plural('create.from', estimateCredits(m, m.durations[0] ?? null));
                         return (
                             <Pressable key={m.id} accessibilityRole="button" disabled={closed} accessibilityState={{ ...selectedState(current), disabled: closed }}
@@ -92,6 +98,7 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
                                 <View style={styles.rowText}>
                                     <Text variant="bodyStrong" tone="primary">{m.name}</Text>
                                     <Text variant="footnote" tone="secondary">{from}</Text>
+                                    {noRefImageNote ? <Text variant="footnote" tone="secondary">{noRefImageNote}</Text> : null}
                                     {closed ? <Text variant="footnote" tone="secondary">{t('projectHome.premiumClosed')}</Text> : null}
                                     {free > 0 ? <Text variant="footnote" tone="accent">{plural('create.freeLeft', free)}</Text> : null}
                                 </View>

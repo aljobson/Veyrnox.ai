@@ -284,7 +284,7 @@ test('production gates protect new work while the Music workflow stays visible',
 test('the clean composer keeps history reachable and reveals hidden scene errors', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
-  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\) \|\| overflow\.length\)/);
+  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\) \|\| \(overflow\.length && !promptOverflow\)\)/);
   assert.match(source, /if \(hiddenProblem\) setMoreOpen\(true\)/);
   // A refused look opens the More panel to show the style choices.
   assert.match(source, /if \(fresh.at !== 'unknown'\) setMoreOpen\(true\)/);

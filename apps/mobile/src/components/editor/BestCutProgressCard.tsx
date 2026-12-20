@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button, Icon, Text } from '../ui';
 import { studioColors as colors } from '../../theme';
 import type { ApiClient } from '../../lib/api';
@@ -31,61 +31,30 @@ function formatElapsed(seconds: number): string {
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 }
 
-export function bestCutRingAngles(fraction: number): { rightDegrees: number; leftDegrees: number } {
-    const clamped = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
-    return {
-        rightDegrees: Math.min(180, clamped * 360) - 135,
-        leftDegrees: Math.max(0, clamped * 360 - 180) - 135,
-    };
-}
-
 export function BestCutProgressCard({
     progress, timeline, api, frameStore, localMediaUris,
     notifyWhenReady, onEnableNotifications, onPauseAddNotes, onCancel,
 }: Props) {
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
-    const [displayFraction, setDisplayFraction] = useState(() => Math.max(0, Math.min(1, progress.fraction)));
-    const phaseRef = useRef(progress.phase);
-    phaseRef.current = progress.phase;
-
+    const [checkedAt, setCheckedAt] = useState<number | null>(null);
     useEffect(() => {
-        const next = Math.max(0, Math.min(1, progress.fraction));
-        setDisplayFraction(current => Math.max(current, next));
-    }, [progress.fraction]);
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setElapsedSeconds(prev => prev + 1);
-            setDisplayFraction(current => {
-                // Smoothly creep during active server stages without ever claiming 100% early.
-                const ceiling = phaseRef.current === 'uploading' ? 0.28 : phaseRef.current === 'preflight' ? 0.36 : 0.94;
-                if (current >= ceiling) return current;
-                const step = Math.max(0.008, (ceiling - current) * 0.06);
-                return Math.min(ceiling, current + step);
-            });
-        }, 1000);
+        const start = Date.now();
+        const timer = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
         return () => clearInterval(timer);
     }, []);
 
-    const percent = Math.max(0, Math.min(99, Math.round(displayFraction * 100)));
-    const { rightDegrees, leftDegrees } = bestCutRingAngles(displayFraction);
-    const stageKey = percent >= 85
-        ? 'bestCut.stageFinishing'
-        : progress.phase === 'transcribing'
-            ? 'bestCut.stageCreating'
-            : 'bestCut.stagePreparing';
+    // Speech reports stages only. The local fraction is an estimate, not server progress.
+    const stage = progress.stage ? t(`editorSpeech.${progress.stage}`)
+        : progress.phase === 'uploading' ? t('editorServerExport.uploading')
+        : progress.phase === 'ready' ? t('bestCut.stagePreparing')
+        : progress.phase === 'transcribing' ? t('bestCut.stageCreating')
+        : t(`bestCut.${progress.phase}`);
     const tipIndex = Math.floor(elapsedSeconds / 6) % TIP_KEYS.length;
 
     return (
         <View testID="best-cut-progress-card" style={styles.card}>
             <View style={styles.ringWrap}>
                 <View style={styles.ringTrack} />
-                <View style={[styles.halfClip, styles.rightClip]}>
-                    <View testID="best-cut-ring-right-arc" style={[styles.halfArc, styles.rightArc, { transform: [{ rotate: `${rightDegrees}deg` }] }]} />
-                </View>
-                <View style={[styles.halfClip, styles.leftClip]}>
-                    <View testID="best-cut-ring-left-arc" style={[styles.halfArc, styles.leftArc, { transform: [{ rotate: `${leftDegrees}deg` }] }]} />
-                </View>
                 <View style={styles.innerCircle}>
                     {timeline?.video.length ? (
                         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -103,20 +72,27 @@ export function BestCutProgressCard({
                     ) : null}
                     <View style={styles.scrim} />
                     <View style={styles.centerOverlay}>
-                        <Icon name="waveform" size={36} tint={colors.text} />
-                        <Text testID="best-cut-progress-percent" style={styles.percentText}>{percent}%</Text>
+                        <ActivityIndicator testID="best-cut-spinner" size="large" color={colors.accent} />
                     </View>
                 </View>
             </View>
 
             <View style={styles.stageBlock}>
-                <Text testID="best-cut-progress-stage" variant="title2" style={styles.stageTitle}>{t(stageKey)}</Text>
+                <Text testID="best-cut-progress-stage" variant="title2" style={styles.stageTitle}>{stage}</Text>
                 <Text testID="best-cut-progress-elapsed" variant="caption" tone="secondary" style={styles.elapsedText}>
                     {t('bestCut.elapsed', { time: formatElapsed(elapsedSeconds) })}
                 </Text>
-                <Text accessibilityLiveRegion="polite" variant="caption" tone="secondary" style={styles.detailText}>
-                    {t(`bestCut.${progress.phase}`, { n: progress.index + 1, percent })}
-                </Text>
+                {elapsedSeconds >= 45 ? <>
+                    <Text accessibilityLiveRegion="polite" variant="caption" tone="secondary" style={styles.detailText}>
+                        {t('bestCut.stillWorking')}
+                    </Text>
+                    <Button variant="secondary" label={t('editorSpeech.checkStatus')} onPress={() => {
+                        progress.checkStatus?.();
+                        setCheckedAt(elapsedSeconds);
+                    }} />
+                    {checkedAt !== null && elapsedSeconds - checkedAt < 3 ?
+                        <Text accessibilityLiveRegion="polite" variant="caption">{stage} · {formatElapsed(elapsedSeconds)}</Text> : null}
+                </> : null}
             </View>
 
             <View style={styles.backgroundNote}>
@@ -174,34 +150,6 @@ const styles = StyleSheet.create({
         borderWidth: RING_STROKE,
         borderColor: colors.accentSoft,
     },
-    halfClip: {
-        position: 'absolute',
-        top: 0,
-        width: RING_SIZE / 2,
-        height: RING_SIZE,
-        overflow: 'hidden',
-    },
-    rightClip: { right: 0 },
-    leftClip: { left: 0 },
-    halfArc: {
-        position: 'absolute',
-        top: 0,
-        width: RING_SIZE,
-        height: RING_SIZE,
-        borderRadius: RING_SIZE / 2,
-        borderWidth: RING_STROKE,
-        borderColor: 'transparent',
-    },
-    rightArc: {
-        right: 0,
-        borderTopColor: colors.accent,
-        borderRightColor: colors.accent,
-    },
-    leftArc: {
-        left: 0,
-        borderBottomColor: colors.accent,
-        borderLeftColor: colors.accent,
-    },
     innerCircle: {
         width: INNER_SIZE,
         height: INNER_SIZE,
@@ -223,13 +171,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-    },
-    percentText: {
-        color: colors.text,
-        fontSize: 40,
-        lineHeight: 44,
-        fontWeight: '900',
-        fontVariant: ['tabular-nums'],
     },
     stageBlock: {
         alignItems: 'center',

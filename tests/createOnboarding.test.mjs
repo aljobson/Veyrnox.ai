@@ -135,7 +135,7 @@ test('goal picker is free, filters the shortlist and selects its starter', () =>
   const page = resolveI18nSource(readCreateSource());
   const picker = read('app/veyrnox/_components/CreateGoalPicker.js');
   assert.match(page, /<CreateGoalPicker goal=\{goal\} onChange=\{pickGoal\} \/>/);
-  assert.match(page, /const goalModels = modelsForGoal\(models, goal\);/);
+  assert.match(page, /const goalModels = modelsForGoal\(models, goal, \{ withPhoto: /, "the goal filters the list, and an attached photo adds the models that take one");
   assert.match(page, /const next = starterModel\(models, nextGoal\);/);
   assert.doesNotMatch(picker, /gatewayFetch|onSubmit|goal.help/, 'the browsing switch has no charge action or help paragraph');
   assert.doesNotMatch(page, /chat\?skill=model-picker/);

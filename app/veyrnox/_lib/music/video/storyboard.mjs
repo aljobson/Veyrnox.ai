@@ -3,11 +3,11 @@ import { templateById } from './templates.mjs';
 
 // The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. No model is called here.
 // The server bounds are LOOK_MAX and SHOT_MAX (equal to lib/musicVideoInput.js). The prompt and the character are
-// written into every shot that is sent (promptRules.mjs), so they are limited here, once, for the app and the site.
+// written into every shot that is sent (promptRules.mjs).
 export const LOOK_MAX = 200;
 export const SHOT_MAX = 800;
-// The prompt box. The longest default shot with a full prompt and character still fits SHOT_MAX in every language, so this
-// needs no server change. A higher value would: a test fails when the composed shot no longer fits.
+// The phone app's prompt box only. The site's box takes the chosen model's own limit, as Create a Video does (promptMaxOf in
+// model.mjs). With a prompt this long the longest default shot and a full character still fit SHOT_MAX in every language.
 export const PROMPT_MAX = 280;
 export const CHARACTER_MAX = 200;
 export const MIN_SECONDS = 5;
