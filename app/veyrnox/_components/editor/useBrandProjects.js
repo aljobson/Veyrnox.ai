@@ -18,7 +18,6 @@ export function useBrandProjects(workspaceId) {
   }, [workspaceId]);
   const current = rows.workspaceId === workspaceId ? rows : { projects: [], hidden: [] };
   return {
-    hidden: current.hidden,
     visible: current.projects.filter(project => !current.hidden.includes(project.id)),
     hide: projectId => setRows({ ...current, workspaceId, hidden: hideBrandProject(getStoredUserId(), workspaceId, projectId, current.hidden) }),
   };
