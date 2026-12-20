@@ -15,6 +15,7 @@ test('the secret gate scans full history and verifies deleted-credential detecti
     assert.match(source, /persist-credentials: false/);
     assert.match(source, /sha256sum --check/);
     assert.match(source, /scripts\/test-secret-scanner\.mjs/);
-    assert.match(source, /--redact=100 --log-opts=--all/);
+    assert.match(source, /--redact=100 --log-opts=HEAD/);
+    assert.doesNotMatch(source, /--log-opts=--all/);
     assert.doesNotMatch(source, /secrets\./);
 });
