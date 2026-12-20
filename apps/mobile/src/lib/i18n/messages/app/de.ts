@@ -6289,6 +6289,8 @@ export default {
   "brand.asset.field.url": "Lizenzlink der Datei {number} (https)",
   "brand.asset.removeLabel": "{name} aus dem Kit entfernen",
   "brand.asset.remove": "Entfernen",
+  "brand.project.removeLabel": "{name} aus der Markenkit-Liste entfernen",
+  "brand.project.restore": "Ausgeblendete Projekte einblenden",
   "brand.project.removeTitle": "Aus dem Marken-Kit entfernen?",
   "brand.project.removeHelp": "Dadurch wird das Projekt nur aus deiner Marken-Kit-Liste entfernt. In deiner Bibliothek oder deinen Bearbeitungen wird nichts gelöscht.",
   "brand.asset.add": "Aus diesem Arbeitsbereich hinzufügen",

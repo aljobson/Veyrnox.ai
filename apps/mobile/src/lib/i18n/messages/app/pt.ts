@@ -6370,6 +6370,8 @@ export default {
   "brand.asset.field.url": "Ligação da licença do recurso {number} (https)",
   "brand.asset.removeLabel": "Remover {name} do kit",
   "brand.asset.remove": "Remover",
+  "brand.project.removeLabel": "Remover {name} da lista do kit de marca",
+  "brand.project.restore": "Restaurar projetos ocultos",
   "brand.project.removeTitle": "Remover do kit de marca?",
   "brand.project.removeHelp": "Isto remove o projeto apenas da lista do seu kit de marca. Nada na sua Biblioteca ou nas suas edições será eliminado.",
   "brand.asset.add": "Adicionar deste espaço de trabalho",

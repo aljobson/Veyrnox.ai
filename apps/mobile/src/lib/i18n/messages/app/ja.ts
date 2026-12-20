@@ -6205,6 +6205,8 @@ export default {
   "brand.asset.field.url": "素材{number}のライセンスリンク（https）",
   "brand.asset.removeLabel": "キットから{name}を外す",
   "brand.asset.remove": "外す",
+  "brand.project.removeLabel": "ブランドキットの一覧から{name}を外す",
+  "brand.project.restore": "非表示のプロジェクトを再表示",
   "brand.project.removeTitle": "ブランドキットから外しますか？",
   "brand.project.removeHelp": "ブランドキットのリストからこのプロジェクトを外すだけです。ライブラリや編集内容は削除されません。",
   "brand.asset.add": "このワークスペースから追加",
