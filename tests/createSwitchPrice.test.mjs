@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choseTextOnly, isTextOnlyModel, modelPriceAt, movedFromTemplate } from '../app/veyrnox/_lib/createSwitchPrice.js';
+import { choseTextOnly, isTextOnlyModel, modelPriceAt, movedFromTemplate, switchPrices } from '../app/veyrnox/_lib/createSwitchPrice.js';
 
 const image = (id, credits, media) => ({ id, kind: 'image', credits, media });
 const clip = (id, credits, durations) => ({ id, kind: 'video', credits, durations });
@@ -30,4 +30,22 @@ test('a photo template goes on without its photo only after a switch by hand to 
   assert.equal(choseTextOnly({}, false, image('a', 5)), false, 'the catalog is not live');
   assert.equal(choseTextOnly({}, true, image('a', 5, { image: {} })), false);
   assert.equal(choseTextOnly({}, true, clip('k', 135, [5])), false);
+});
+test('the Switch price is the whole batch after free jobs and the output tier, not one image', () => {
+  const tiers = { resolutionTiers: { base: '1440p', options: [{ id: '1440p', multiplier: 1 }, { id: '4k', multiplier: 2 }] } };
+  const offer = { model: { ...image('m', 12), ...tiers } };
+  const price = extra => switchPrices({ switchOffer: offer, duration: '5s', resolution: '', count: 1, freeMap: {}, ...extra }).switchOfferCost;
+  for (const [count, free, resolution, want] of [
+    [1, 0, '', 12], [4, 0, '', 48], [1, 1, '', 0], [4, 1, '', 36], [4, 3, '', 12], [4, 4, '', 0], [4, 9, '', 0],
+    [1, 0, '4k', 24], [4, 0, '4k', 96], [4, 2, '4k', 48], [4, 0, '1440p', 48], [4, 0, '720p', 48],
+  ]) assert.equal(price({ count, resolution, freeMap: { m: free } }), want, `x${count}, ${free} free, ${resolution || 'base'}`);
+  assert.equal(price({ count: 4, freeMap: { other: 4 } }), 48, 'free jobs of another model do not count');
+  assert.equal(price({ switchOffer: null }), 0);
+});
+test('a video Switch price stays one clip at the length the form keeps', () => {
+  const price = (model, duration, extra) => switchPrices({ switchOffer: { model }, duration, resolution: '', count: 4, freeMap: {}, ...extra }).switchOfferCost;
+  assert.equal(price(clip('k', 135, [5, 10]), '10s'), 270);
+  assert.equal(price(clip('k', 135, [5]), '10s'), 135);
+  assert.equal(price(clip('k', 135, [5, 10]), '10s', { freeMap: { k: 1 } }), 0);
+  assert.equal(price({ ...clip('k', 135, [5, 10]), resolutionTiers: { base: '720p', options: [{ id: '720p', multiplier: 1 }, { id: '1080p', multiplier: 1.5 }] } }, '10s', { resolution: '1080p' }), 406, 'the tier rounds up before the length');
 });
