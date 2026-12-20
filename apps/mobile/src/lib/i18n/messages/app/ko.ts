@@ -6237,6 +6237,8 @@ export default {
   "brand.asset.field.url": "자료 {number} 라이선스 링크(https)",
   "brand.asset.removeLabel": "키트에서 {name} 제거",
   "brand.asset.remove": "제거",
+  "brand.project.removeLabel": "브랜드 키트 목록에서 {name} 빼기",
+  "brand.project.restore": "숨긴 프로젝트 다시 표시",
   "brand.project.removeTitle": "브랜드 키트에서 제거할까요?",
   "brand.project.removeHelp": "이 작업은 브랜드 키트 목록에서 프로젝트만 제거합니다. 라이브러리나 편집 내용은 삭제되지 않습니다.",
   "brand.asset.add": "이 작업 공간에서 추가",

@@ -6647,6 +6647,8 @@ export default {
   "brand.asset.field.url": "رابط ترخيص الأصل {number} (https)",
   "brand.asset.removeLabel": "إزالة {name} من المجموعة",
   "brand.asset.remove": "إزالة",
+  "brand.project.removeLabel": "إزالة {name} من قائمة أدوات العلامة التجارية",
+  "brand.project.restore": "استعادة المشاريع المخفية",
   "brand.project.removeTitle": "إزالة من مجموعة العلامة التجارية؟",
   "brand.project.removeHelp": "يؤدي هذا إلى إزالة المشروع من قائمة مجموعة علامتك التجارية فقط. لن يُحذف أي شيء من مكتبتك أو تعديلاتك.",
   "brand.asset.add": "إضافة من مساحة العمل هذه",
