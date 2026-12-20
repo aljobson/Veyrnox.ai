@@ -73,6 +73,20 @@ test('a Kling template on Create a Video: switching model works, and the price c
   await expect(create(page)).toHaveText(/^Create · [\d,]+ credits$/);
   await page.getByTestId('create-template-price').scrollIntoViewIfNeeded();
   await shot(page, 'video-3-veo');
+  // The unchanged template prompt cannot run here, so the page says only that and never calls the inputs ready.
+  await expect(page.getByText("so this model can't run it")).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Use the swap screen' })).toBeVisible();
+  await expect(page.getByText('Inputs ready')).toHaveCount(0);
+  await expect(page.getByText('Add required media')).toHaveCount(0);
+  await expect(create(page)).toBeDisabled();
+  await page.getByText("so this model can't run it").scrollIntoViewIfNeeded();
+  await shot(page, 'video-4-restriction-only');
+  const price = await amount(page);
+  await page.getByTestId('template-prompt-ready').getByRole('button').click();
+  await page.locator('textarea[data-assistant-target="create.prompt"]').fill('A red car on a coast road at dusk');
+  await expect(page.getByText("so this model can't run it")).toHaveCount(0);
+  await expect(page.getByText('Inputs ready')).toBeVisible();
+  expect(await amount(page)).toBe(price);
   expect(sent(fixture)).toEqual([]);
 });
 
