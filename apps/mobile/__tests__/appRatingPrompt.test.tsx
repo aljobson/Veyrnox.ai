@@ -219,12 +219,13 @@ describe('AppRatingPromptHost and winsMilestone wiring', () => {
             write: async () => undefined,
             emit: event => { emitted.push(event); return true; },
         });
+        const milestone = 'creations_10';
         const winsData: YourWins = {
             ok: true,
             week_start: '2026-12-14',
             week: { creations: { total: 10, by_type: { image: 10, video: 0, audio: 0, other: 0 } }, video_seconds: 0, credits_used: 10, posts: 0, views: null },
             all: { creations: { total: 10, by_type: { image: 10, video: 0, audio: 0, other: 0 } }, video_seconds: 0, credits_used: 10, posts: 0, views: null },
-            milestones: [{ key: 'creations_10', reached_at: '2026-12-20T10:00:00Z', progress: 10, target: 10 }],
+            milestones: [{ key: milestone, reached_at: '2026-12-20T10:00:00Z', progress: 10, target: 10 }],
         };
 
         const root = createRoot();
