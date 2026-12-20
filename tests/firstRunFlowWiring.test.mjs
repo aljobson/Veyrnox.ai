@@ -219,6 +219,16 @@ test('the preview cycles through all five choices and stays held until both poin
   } finally { h.h.dispose(); }
 });
 
+test('the Create a Song preview shows its locked clip and no credit cost', () => {
+  const h = oneQuestionHarness();
+  try {
+    nodes(h.render()).find(n => n.props?.['data-testid'] === 'first-run-goal-audio').props.onPointerEnter();
+    const stage = nodes(h.render()).find(n => n.props?.['data-testid'] === 'first-run-motion-preview');
+    assert.equal(nodes(stage).find(n => n.type === 'video').props.src, '/showcase/creator-community-nightlife-dj-set.mp4');
+    assert.doesNotMatch(JSON.stringify(stage, (key, value) => (key === 'ref' ? undefined : value)), /credit|cost|price/i);
+  } finally { h.h.dispose(); }
+});
+
 test('the persistent preview switch stops cycling and autoplay, resumes, and never overrides reduced motion', async () => {
   for (const reducedMotion of [false, true]) {
     const h = oneQuestionHarness({ reducedMotion });
