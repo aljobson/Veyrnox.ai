@@ -17,7 +17,7 @@ A walkable index of this repository's nouns. The repository stays the source of 
 | If you are asking | Go to |
 |---|---|
 | credits, ledger, packs, subscriptions, refunds, frozen accounts | [objects/money](objects/money/_index.md) |
-| jobs, model catalog, supplier routes, provider webhooks, stored files | [objects/generation](objects/generation/_index.md) |
+| jobs, model catalog, supplier routes, supplier adapters, provider webhooks, stored files | [objects/generation](objects/generation/_index.md) |
 | sign-in, sessions, the `/api/v1` gate, admin access, account deletion | [objects/identity](objects/identity/_index.md) |
 | what a product word means | [../../CONTEXT.md](../../CONTEXT.md) |
 | the rules a change must keep | [../../CLAUDE.md](../../CLAUDE.md) |
