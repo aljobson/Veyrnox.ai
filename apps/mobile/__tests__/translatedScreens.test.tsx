@@ -45,6 +45,7 @@ jest.mock('../src/lib/i18n', () => {
 jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: jest.fn() }));
 jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn() }));
 jest.mock('expo-router', () => ({
+    useIsFocused: () => true,
     Link: ({ children }: any) => children, Stack: { Screen: () => null }, Redirect: () => null,
     useRouter: () => mockRouter, useCanGoBack: () => false, useLocalSearchParams: () => ({}), usePathname: () => '/',
     useFocusEffect: (fn: any) => require('react').useEffect(fn, [fn]),
