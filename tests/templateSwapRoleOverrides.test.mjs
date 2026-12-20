@@ -14,7 +14,7 @@ const clip = id => ({ ...source, role: 'the cat', key: `template-swap-clips/${id
 
 test('every reviewed role is a usable, distinct-from-default role for a live one-photo id', () => {
   const entries = Object.entries(TEMPLATE_SWAP_ROLE_OVERRIDES);
-  assert.equal(entries.length, 69);
+  assert.equal(entries.length, 68);
   for (const [id, role] of entries) {
     assert.ok(TEMPLATE_SWAP_CLIPS.includes(id), `${id} is in the live registry`);
     const safe = normaliseSwapRole(role);

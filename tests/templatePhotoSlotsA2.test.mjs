@@ -118,5 +118,5 @@ test('actual web Create preparation accepts only exactly N filled slots for ever
       else await assert.rejects(run({ ...inputs }), { code: 'template_references_invalid' });
     }
   }
-  assert.equal(tested, 161, 'single-photo bound contracts after one Kling prompt no longer fits the reference-priority line; the 20 withdrawn Veyrnox originals are excluded');
+  assert.equal(tested, 160, 'single-photo bound contracts after one Kling prompt no longer fits the reference-priority line; the 20 withdrawn Veyrnox originals are excluded');
 });

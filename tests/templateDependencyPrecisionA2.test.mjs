@@ -60,7 +60,7 @@ for (const [text, video, audio] of [
   assert.equal(templateVideoDependency(text), video);
   assert.equal(templateAudioDependency(text), audio);
 });
-for (const id of ['fat-parkour', 'urban-broomstick-flight', 'identity-locked-performance', 'unforgettable', 'freestyle', 'the-lost-chase', 'burning-bridges', 'wheelie-rider', 'playing-chess-with-tesla', 'fly-over-the-teslas', 'community-parking-lot-recast', 'community-fairy-tale-walk', 'community-nightclub-duo-recast', 'community-boutique-hoodie-reveal', 'community-elevator-entrance-interaction', 'community-brand-billboard-swap', 'seedance-burning-stage', 'seedance-rooftop-shepherd', 'seedance-hotel-lobby', 'live-stage-performance']) test(`reviewed preserved external audio: ${id}`, () => {
+for (const id of ['fat-parkour', 'urban-broomstick-flight', 'identity-locked-performance', 'unforgettable', 'freestyle', 'the-lost-chase', 'burning-bridges', 'wheelie-rider', 'playing-chess-with-tesla', 'fly-over-the-teslas', 'community-parking-lot-recast', 'community-fairy-tale-walk', 'community-boutique-hoodie-reveal', 'community-elevator-entrance-interaction', 'community-brand-billboard-swap', 'seedance-burning-stage', 'seedance-rooftop-shepherd', 'seedance-hotel-lobby', 'live-stage-performance']) test(`reviewed preserved external audio: ${id}`, () => {
   const text = source(id);
   assert.equal(templateAudioDependency(text), true);
   for (const e of templateAudioEvidence(text)) assert.equal(text.slice(e.offset, e.offset + e.phrase.length), e.phrase);

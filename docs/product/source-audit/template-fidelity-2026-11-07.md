@@ -3,13 +3,13 @@
 Offline structural audit, contract version 1. Reproduce with `node scripts/audit-template-fidelity.mjs`; regenerate with `--write`.
 
 - like-for-like-safe: 220
-- bound: 161
-- blocked-needs-video: 392
+- bound: 160
+- blocked-needs-video: 390
 - unsupported: 111
 
 Original source hashes remain unchanged. Every runnable photo-driven video contract prepends the shared reference-priority instruction while preserving the complete source prompt after it; contracts that cannot fit the instruction inside the target model's prompt limit are classified unsupported. Only recognized image tokens change in bound source text; final prompt hashes and occurrence maps are recorded in `lib/templateFidelityContracts.json`. Bound templates use Seedance reference with 1–9 ordered photos, fixed generated audio, and catalog pricing. No external source audio can be supplied by an active template route.
 
-A2-3 routes all 161 bound templates by the contract model on feed, card, detail and Create. Web and mobile show exactly N required, ordered photo slots; only complete valid photo selections carry template_id. The web handoff holds up to nine photos in memory only; the mobile handoff uses the existing short-lived, owner-scoped memory store. Unsupported templates remain admitted with the notice. Source-video dependencies are blocked, including harmless prompt edits; independent custom text is admitted.
+A2-3 routes all 160 bound templates by the contract model on feed, card, detail and Create. Web and mobile show exactly N required, ordered photo slots; only complete valid photo selections carry template_id. The web handoff holds up to nine photos in memory only; the mobile handoff uses the existing short-lived, owner-scoped memory store. Unsupported templates remain admitted with the notice. Source-video dependencies are blocked, including harmless prompt edits; independent custom text is admitted.
 
 Structurally validated, not output-verified. No paid provider call, migration, flag or price configuration change. TemplateRecipe and detail markup remain unchanged for non-bound, non-blocked recipes; bound detail model links/names and obsolete crop hints follow the effective model; prose-only video-blocked recipes now show the existing source-video note. The same reference-priority instruction is applied by both Create and inline template generation for any selected image-to-video model, including Kling, Seedance and Veo.
 
@@ -17,12 +17,12 @@ Owner decision, 7 November 2026: higher Seedance-reference quotes for token-bear
 
 ## All-class reason counts (overlapping)
 
-- reference-video-required: 392
+- reference-video-required: 390
 - multi-photo-needs-people-model: 180
 - unsupported-aspect: 8
-- source-audio-not-audited: 71
-- reference-priority-over-prompt-limit: 190
-- prompt-limit: 183
+- source-audio-not-audited: 70
+- reference-priority-over-prompt-limit: 189
+- prompt-limit: 182
 - unmapped-image-reference: 27
 - unmapped-placeholder: 122
 - too-many-image-slots: 2
@@ -345,7 +345,6 @@ These include reasons secondary to a video block. Source-audio dependencies in t
 - community-city-night-trio: reference-video-required, unmapped-placeholder, prompt-limit, reference-priority-over-prompt-limit
 - community-sportbike-rider-swap: reference-video-required, unmapped-placeholder, prompt-limit, reference-priority-over-prompt-limit
 - community-street-character-swap: reference-video-required
-- community-nightclub-duo-recast: reference-video-required, source-audio-not-audited, prompt-limit, reference-priority-over-prompt-limit
 - community-white-outfit-swirl: reference-video-required, unmapped-placeholder
 - community-animated-duo-toast: multi-photo-needs-people-model
 - community-convertible-driver-swap: reference-video-required
@@ -368,7 +367,6 @@ These include reasons secondary to a video block. Source-audio dependencies in t
 - community-clubside-observation: multi-photo-needs-people-model, prompt-limit, reference-priority-over-prompt-limit
 - community-formal-groove: reference-video-required, unmapped-placeholder
 - community-balcony-trio-dance: multi-photo-needs-people-model
-- community-nightclub-sway: reference-video-required
 - community-zombie-dance: reference-video-required, unmapped-placeholder
 - community-puppy-city-stroll: reference-video-required
 - community-kitchen-trombone-duo: reference-video-required, unmapped-placeholder

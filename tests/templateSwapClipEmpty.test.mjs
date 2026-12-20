@@ -7,7 +7,7 @@ import { templateContract } from '../lib/templateContract.js';
 import { swapNeedsSourceVideo } from '../lib/templateSwapGuard.js';
 import { checkTemplateRequest } from '../lib/templateFidelity.js';
 test('ships ids and a pin; the old var is not set and every swap without the clip path remains blocked', () => {
- assert.ok(Object.isFrozen(TEMPLATE_SWAP_CLIPS)); assert.equal(TEMPLATE_SWAP_CLIPS.length, 286); // 276 + the ten bound-source clips (ADR-0351 amendment 19)
+ assert.ok(Object.isFrozen(TEMPLATE_SWAP_CLIPS)); assert.equal(TEMPLATE_SWAP_CLIPS.length, 283); // 276 + the ten bound-source clips (ADR-0351 amendment 19) - three owner-withdrawn nightclub clips
  // ADR-0351 amendment 13: the 74 two-photo and 47 three-or-more-photo ids are out of the registry (one element cannot carry a second person).
  for (const out of ['basketball-3', 'community-billboard-product-swap', 'community-stadium-ball-control']) assert.equal(TEMPLATE_SWAP_CLIPS.includes(out), false, out);
  // ADR-0351 amendment 17: 13 hidden (no face, an object or an animal, or no clear lead); their clips stay in the manifest.
@@ -29,7 +29,7 @@ test('ships ids and a pin; the old var is not set and every swap without the cli
   if (!c || c.class === 'blocked-needs-video' || !swapNeedsSourceVideo(c.sourcePrompt)) continue;
   count++; assert.equal(checkTemplateRequest({ template_id: id, model_id: 'kling-o1-reference', inputs: {} }).error, 'template_blocked');
  }
- assert.equal(count, 132); // 127 until the guard learned three more swap wordings (18 Nov 2026)
+ assert.equal(count, 131); // 127 until the guard learned three more swap wordings (18 Nov 2026)
 });
 test('fidelity dependency graph never imports new swap clip modules', () => {
  const seen = new Set();

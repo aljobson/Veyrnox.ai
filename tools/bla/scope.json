@@ -908,7 +908,7 @@
       "path": "app/veyrnox/_lib/templateSwapClips.js",
       "rule": "plaintext-b64-or-hex",
       "blaVersion": "3.0.1",
-      "sha256": "5ee2b4e94e468a7218c03c1687324aff726b36c67c877fabc046182dfa3f9c3a",
+      "sha256": "a391e329c32f91b8a0b89c1184a0b406e51159ba63fe391bd4d1a81a1e4e11f0",
       "count": 1,
       "rationale": "Public template/media asset SHA-256 digest constants, not secrets.",
       "owner": "veyrnox-web-backend-builder",

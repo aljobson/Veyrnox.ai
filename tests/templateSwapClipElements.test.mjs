@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { templateSwapPrompt } from '../lib/templateSwapClipPrompt.mjs';
 import { normaliseSwapRole, templateSwapRoles } from '../lib/templateSwapClipRoles.mjs';
 import { templateContract } from '../lib/templateContract.js';
+import { OWNER_WITHDRAWN_TEMPLATE_IDS } from '../app/veyrnox/_lib/brokenTemplateIds.js';
 import { swapCandidates } from '../scripts/import-template-swap-clips.mjs';
 import { validTemplateSwapSource, templateSwapCapability, checkTemplateSwapImages } from '../lib/templateSwapClipGeneration.js';
 import { capabilityFor, declaredInputs, checkInputs, shapePayload, publicCapabilities } from '../lib/modelCapabilities.js';
@@ -31,7 +32,7 @@ test('roles follow the lowest numbered slot, exposing all alternatives and objec
   assert.equal(templateSwapRoles('Replace the car with @image1.').object_role_suspected, true);
   assert.equal(normaliseSwapRole("  The   Girl's Hat "), "the girl's hat");
   const candidates = await swapCandidates();
-  assert.equal(candidates.length, 524); // 519 in the frozen plan; +5 edit-the-video templates the guard now reads as swaps (18 Nov 2026)
+  assert.equal(candidates.length, 524 - 3); // less the three owner-withdrawn nightclub templates; 519 in the frozen plan; +5 edit-the-video templates the guard now reads as swaps (18 Nov 2026)
   for (const c of candidates) {
     const result = templateSwapRoles(c.sourcePrompt);
     assert.equal(normaliseSwapRole(result.role), result.role, c.id);
@@ -79,7 +80,8 @@ test('all 411 v3 reviewed ids support one role, including 15 five-plus-slot clip
   assert.equal(ids.length, 411);
   assert.equal(ids.includes('brixton'), false);
   let many = 0, noncontiguous = 0;
-  for (const id of ids) {
+  // The frozen review still names templates the owner has since withdrawn from the catalog.
+  for (const id of ids.filter(value => !OWNER_WITHDRAWN_TEMPLATE_IDS.includes(value))) {
     const prompt = templateContract(id).sourcePrompt, slots = imageSlots(prompt);
     if (slots.length >= 5) many++;
     if (slots.length === 1 && slots[0] === 2) noncontiguous++;

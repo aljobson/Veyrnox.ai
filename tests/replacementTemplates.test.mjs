@@ -104,8 +104,8 @@ test('all old records, recipes, visual signatures and hidden rows remain unchang
   assert.deepEqual(REMOVED_PROMPT_GAP_TEMPLATE_IDS, baseline.hidden);
   assert.equal(REMOVED_PROMPT_GAP_TEMPLATE_IDS.length, 70);
   assert.equal(SOURCE_TEMPLATES.length, 841 + 46 + 30 + 59);
-  assert.equal(PRESETS.length, 749 + 46 + 30 + 59);
-  assert.equal(ALL_TEMPLATES.length, 749 + 46 + 30 + 59);
+  assert.equal(PRESETS.length, 749 + 46 + 30 + 59 - 3);
+  assert.equal(ALL_TEMPLATES.length, 749 + 46 + 30 + 59 - 3);
   const deltas = { REALISTIC: 4, CINEMATIC: 2, UGC: 2, CARTOONS: 1, VFX: 1, MOVIES: 1, FASHION: 1, PRODUCTS: 1, FANTASY: 1 };
   const expansion = { MOVIES: 6, CINEMATIC: 15, REALISTIC: 23, FASHION: 1, CARTOONS: 1 };
   // The 2026-11-15 single-photo import (scripts/import-higgsfield-photo-30.mjs), by category.

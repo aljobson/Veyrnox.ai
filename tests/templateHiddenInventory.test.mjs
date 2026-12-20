@@ -15,17 +15,18 @@ import { templateContract } from '../lib/templateContract.js';
 // (bound 136 -> 137, kling_i2v_photo 85 -> 86, kind none 1376 -> 1377).
 // 21 Nov 2026 (owner): five clip-dependent prompts left the gallery: listed 25 -> 20, hidden +5.
 // 21 Nov 2026 (owner, ADR-0351 amendment 20): 51 tested swap templates joined the gallery: listed 20 -> 71, hidden -51.
+// 19 Dec 2026 (owner): three nightclub templates left the catalog: addressable and hidden -3.
 const report = hiddenTemplateReport();
 test('hidden and Seedance-origin inventory counts come from the current modules', () => {
   assert.deepEqual(report.totals, {
-    addressable: 884, listed: 61, hidden: 823,
-    hiddenClasses: { 'blocked-needs-video': 367, unsupported: 111, 'like-for-like-safe': 215, bound: 130 },
-    hiddenRouteFits: { o1_clip: 473, none_unsupported: 90, seedance_long_photo: 48, text_only_other_model: 112, kling_i2v_photo: 100 },
-    hiddenKinds: { video_swap: 300, none: 350, motion: 67, swap: 106 },
+    addressable: 881, listed: 61, hidden: 820,
+    hiddenClasses: { 'blocked-needs-video': 365, unsupported: 111, 'like-for-like-safe': 215, bound: 129 },
+    hiddenRouteFits: { o1_clip: 470, none_unsupported: 90, seedance_long_photo: 48, text_only_other_model: 112, kling_i2v_photo: 100 },
+    hiddenKinds: { video_swap: 300, none: 350, motion: 65, swap: 105 },
     seedanceOrigins: { Syntx: 121, Higgsfield: 79 }, seedanceStates: { withdrawn_or_absent: 6, hidden: 194 },
     seedanceHiddenRouteFits: { none_unsupported: 32, seedance_long_photo: 23, o1_clip: 53, text_only_other_model: 84, kling_i2v_photo: 2 }, boundOverBudget: 52, seedanceLabels: 238,
   });
-  assert.equal(report.becomesRunnableAfterClipApproval.length, 473);
+  assert.equal(report.becomesRunnableAfterClipApproval.length, 470);
   assert.equal(report.overBudget.some(r => r.id === 'community-supercar-midnight-refuel'), false);
   const withdrawn = templateContract('community-supercar-midnight-refuel');
   assert.equal(withdrawn.sourcePrompt.length, 2460);
