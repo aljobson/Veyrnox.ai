@@ -1,8 +1,15 @@
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import { ToolsDirectory } from './ToolsDirectory';
+import { tOr } from '../../../../lib/i18n/translate.mjs';
+import { getT } from '../../../../lib/i18n/server';
 
 const SOURCES = new Set(['image', 'video', 'audio']);
+
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: tOr(t, 'app.meta.tools.title', 'Tools'), alternates: { canonical: '/app/tools' } };
+}
 
 export default async function AppToolsPage({ searchParams }) {
   const params = await searchParams;
