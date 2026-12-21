@@ -10,12 +10,11 @@ const page = readCreateSource();
 const catalog = readFileSync(new URL('../app/veyrnox/_lib/useCatalog.js', import.meta.url), 'utf8');
 const errors = readFileSync(new URL('../app/veyrnox/_lib/createErrors.js', import.meta.url), 'utf8');
 
-test('Auto Short is hidden from the picker unless localStorage.veyrnox_auto_short is "1"', () => {
-    assert.match(page, /const AUTO_SHORT_FLAG = 'veyrnox_auto_short';/);
-    assert.match(page, /localStorage\.getItem\(name\) === '1'/);
+test('Auto Short is offered in the picker to everyone, with no localStorage gate (UAT 2026-12-21 C-13)', () => {
+    assert.doesNotMatch(page, /veyrnox_auto_short|AUTO_SHORT_FLAG|autoShortOn/);
     // The Clip Editor edits Library files, so Create never offers it, flag or not.
     // Nor the video agent, which is bought from a plan on its own page (found on staging 2026-10-09: it was in the picker).
-    assert.match(page, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m, autoShortOn\)\);/);
+    assert.match(page, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m\)\);/);
     assert.match(catalog, /takesPlan: !!m\.capabilities\?\.inputs\?\.plan_id/);
     assert.match(catalog, /isEdit: !!m\.capabilities\?\.inputs\?\.clips/);
     // The catalog marks it by its capability, not by a hard-coded id.
@@ -23,13 +22,10 @@ test('Auto Short is hidden from the picker unless localStorage.veyrnox_auto_shor
     // Exercise the API capability mapping as well as the shared picker rule.
     for (const input of ['clips', 'plan_id', 'topic']) {
         const [model] = fromApi([{ id: input, capabilities: { inputs: { [input]: {} } } }]);
-        assert.equal(createPromptModelAvailable(model), false, `${input} is hidden by default`);
-        assert.equal(createPromptModelAvailable(model, false), false, `${input} is hidden with the flag off`);
-        assert.equal(createPromptModelAvailable(model, true), input === 'topic', 'only topic models can opt in');
+        assert.equal(createPromptModelAvailable(model), input === 'topic', `${input}: only topic rows are offered`);
     }
     const [ordinary] = fromApi([{ id: 'ordinary', capabilities: { inputs: { prompt: {} } } }]);
-    assert.equal(createPromptModelAvailable(ordinary, false), true);
-    assert.equal(createPromptModelAvailable(ordinary, true), true);
+    assert.equal(createPromptModelAvailable(ordinary), true);
 });
 
 test('an Auto Short sends only its topic, with no camera, aspect or length controls', () => {

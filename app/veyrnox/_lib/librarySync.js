@@ -31,12 +31,15 @@ const WRITE_TIMEOUT_MS = 10000;
 // favourites read must not, or a draft restored from this tab would be saved as if made from the newer one.
 // The server answers 404 not_found while its switch is off. The browser cannot know that beforehand, so it asks once and
 // then remembers for the rest of this page load, instead of failing the same request on every Library and Create visit.
+// The app template also says so up front (data-library-sync="off", UAT G-4), so a page load with the switch off asks nothing.
 let serverOff = false;
 export const resetLibrarySyncOff = () => { serverOff = false; };
+const pageSaysOff = () => typeof document !== 'undefined' && !!document.querySelector?.('[data-library-sync="off"]');
+const switchedOff = () => serverOff || pageSaysOff();
 const isOff = error => error?.status === 404 && error?.code === 'not_found';
 const offError = () => Object.assign(new Error('not_found'), { status: 404, code: 'not_found' });
 async function getAccount(fetcher, init) {
-  if (serverOff) throw offError();
+  if (switchedOff()) throw offError();
   try {
     return await fetcher('/library-sync', init);
   } catch (error) {
@@ -74,7 +77,7 @@ async function writeDraft(method, draft, fetcher, session, id, retried = false) 
   const known = seen && seen.owner === id ? seen : null;
   if (known?.unread) return false;
   const body = { ...(draft ? { draft } : {}), ...(known ? { base: known.revision } : {}) };
-  if (serverOff) return false;
+  if (switchedOff()) return false;
   try {
     const reply = await fetcher('/library-sync/draft', { method, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
       ...(Object.keys(body).length ? { headers: JSON_HEADERS, body: JSON.stringify(body) } : {}) });
@@ -144,7 +147,7 @@ export async function fetchLibrarySyncForHandover(fetcher = gatewayFetch, sessio
 
 /** Best effort and safe to repeat. Resolves true when the server holds the change. */
 export async function pushFavourite(jobId, starred, fetcher = gatewayFetch, session = getSession) {
-  if (!session()) return false;
+  if (!session() || switchedOff()) return false;
   try {
     await fetcher('/library-sync/favourites', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ job_id: jobId, starred }) });
     return true;

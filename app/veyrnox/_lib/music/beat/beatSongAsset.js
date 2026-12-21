@@ -4,6 +4,7 @@ import { AUDIO_RATE, reservationPool } from './beatAudioRules.mjs';
 import { extractStem, ZIP_LIMIT } from './beatZip.mjs';
 import { assetSigningPath } from './beatAssetAvailability.mjs';
 import { fetchAudioAsset, readBounded } from './beatAudioFetch.mjs';
+import { fetchMediaBytes } from '../../mediaFetch.js';
 export { decodes } from './beatAudioFetch.mjs';
 const requests = new Set();
 const zipScans = reservationPool(1, 240000000);
@@ -26,7 +27,7 @@ export async function loadSong(base, stored = null) {
         if (!signed?.url) throw new Error('This song version is no longer available');
         if (base.source === 'stem') return await decodeStem(signed, base, stored, signal);
         return await fetchAudioAsset(signed.url, base, stored, {
-          fetchAudio: (url, options) => fetch(url, { ...options, signal }),
+          fetchAudio: (url, options) => fetchMediaBytes(url, { ...options, signal }),
           decode: (bytes) => { signal.throwIfAborted(); return offline().decodeAudioData(bytes); },
         });
       } catch (error) {
@@ -44,7 +45,7 @@ async function decodeStem(signed, base, stored, signal) {
   if (!Number.isSafeInteger(bound) || bound <= 0 || bound > ZIP_LIMIT) throw Object.assign(new Error('Stem archive exceeds 120 MB'), { permanent: true });
   const release = await zipScans.acquire(bound * 2);
   try {
-    const response = await fetch(signed.url, { signal, credentials: 'omit' });
+    const response = await fetchMediaBytes(signed.url, { signal, credentials: 'omit' });
     if (!response.ok) { await response.body?.cancel(); throw new Error('Could not load this stem archive. Try again.'); }
     const archive = await readBounded(response, bound);
     const audio = await extractStem(archive, base.ref.part);

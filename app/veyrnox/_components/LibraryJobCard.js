@@ -2,8 +2,11 @@ import { Seedance25Actions } from './Seedance25Actions';
 import { VideoShapeBadge, videoShapeLabel } from './VideoShapeBadge';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { DeleteCreation } from './DeleteCreation';
+import { canDeleteCreation } from '../_lib/deleteCreation.mjs';
+import { readGenerationReplay } from '../_lib/generationReplay.mjs';
+import { replayHref } from '../_lib/libraryRetry.mjs';
 import { AskAboutThis } from './AskAboutThis';
 import { AssetRetention } from './AssetRetention';
 import { DownloadAsset } from './DownloadAsset';
@@ -85,10 +88,19 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
 
   const isAudio = !!row.mime_type?.startsWith('audio/');
   const title = row.name || row.prompt || row.song_title || modelName || row.job_id.slice(0, 8);
+  // Add to edit is named "Add to edit <title>" (aria-labelledby: itself, then the hidden title), so each card's button is distinct.
+  const addId = useId();
   const shape = videoShapeLabel(row, t);
   // How long the file is kept sits in the menu until it is urgent, or there is no file to show.
   const retention = assetRetention(row);
   const retentionOnCard = !!retention && (retention.urgent || !row.asset_url);
+  // A failed card gets its own menu (UAT C-10): try again where this browser kept the prompt,
+  // and delete once the refund has settled. The saved prompt is read after mount, never on the server.
+  const [retryHref, setRetryHref] = useState(null);
+  useEffect(() => {
+    setRetryHref(row.state === 'failed' && !row.music_video ? replayHref(row.job_id, readGenerationReplay(row.job_id)) : null);
+  }, [row.job_id, row.state, row.music_video]);
+  const failedDelete = row.state === 'failed' && !!onDeleted && canDeleteCreation(row);
 
   return (
     // Not overflow-hidden: the menu opens past the card's edge, so the picture rounds its own corners.
@@ -128,11 +140,12 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           </div>
         )}
         {selectable && (
-          <button onClick={onToggle} aria-pressed={selected} data-testid="library-add-to-edit" aria-label={t("app.library.addToEdit")} type="button"
+          <button onClick={onToggle} aria-pressed={selected} data-testid="library-add-to-edit" id={addId} aria-label={t("app.library.addToEdit")} aria-labelledby={`${addId} ${addId}-name`} type="button"
             className="absolute top-0 end-0 grid size-11 place-items-center">
             <span aria-hidden="true" className={`grid size-7 place-items-center rounded-full border-2 text-sm font-bold ${
               selected ? 'bg-vx-accent border-vx-accent text-vx-accent-ink' : 'bg-black/50 border-white/70 text-transparent'
             }`}><Icon name="check" size={16} /></span>
+            <span id={`${addId}-name`} hidden>{title}</span>
           </button>
         )}
       </div>
@@ -181,8 +194,13 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
               <AskAboutThis row={row} className={MENU_ITEM} />
               {row.mime_type?.startsWith('video/') && <Seedance25Actions models={models} assetId={row.job_id} />}
               <ReportAsset row={row} className={MENU_ITEM} />
-              {onDeleted ? <DeleteCreation row={row} onDeleted={onDeleted} bare /> : null}
+              {onDeleted ? <DeleteCreation row={row} name={title} onDeleted={onDeleted} bare /> : null}
               {retention && !retentionOnCard ? <p className="mt-1 border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{retention.text}</p> : null}
+            </LibraryCardMenu>
+          ) : row.state === 'failed' && (retryHref || failedDelete) ? (
+            <LibraryCardMenu name={title}>
+              {retryHref ? <Link href={retryHref} data-testid="library-retry" className={MENU_ITEM}>{t('recovery.retry')}</Link> : null}
+              {failedDelete ? <DeleteCreation row={row} name={title} onDeleted={onDeleted} bare /> : null}
             </LibraryCardMenu>
           ) : null}
         </div>
