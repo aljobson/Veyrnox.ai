@@ -34,6 +34,9 @@ export default {
     'menu.models': 'Models',
     'menu.cinema': 'AI Social Streaming',
     'menu.help': 'Help',
+    'menu.rateApp': 'Rate the app',
+    'menu.requestFeature': 'Request a feature',
+    'menu.featurePrompt': 'What would you like to do in the app?',
     'menu.sectionOpen': '{name}, expanded',
     'menu.sectionClosed': '{name}, collapsed',
 } as const;

@@ -40,7 +40,7 @@ describe('mobile feature registry', () => {
         expect(new Set(MOBILE_FEATURES.map((feature) => feature.id)).size).toBe(MOBILE_FEATURES.length);
         expect(menuFeatures('tools').map((feature) => feature.id)).toEqual(['create', 'tools', 'features', 'beats', 'smartCut', 'editor', 'publish', 'cinema']);
         expect(menuFeatures('assets').map((feature) => feature.id)).toEqual(['library', 'brandKit', 'credits', 'chat']);
-        expect(menuFeatures('footer').map((feature) => feature.id)).toEqual(['help']);
+        expect(menuFeatures('footer').map((feature) => feature.id)).toEqual(['help', 'rate', 'requestFeature']);
         expect(audioFeatureIds('studios')).toEqual(['music', 'speech', 'dialogue']);
         expect(audioFeatureIds('performance')).toEqual(['lipSync', 'dubbing', 'talkingPhoto', 'singingPhoto']);
         expect(featureHref('editor')).toBe('/editor');
