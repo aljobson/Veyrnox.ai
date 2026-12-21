@@ -7,11 +7,13 @@ import { createOwnerProofOverlay, mergeOwnerProofModels } from '../lib/ownerProo
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) { return next(s === 'next/server' ? 'next/server.js' : s,c); }`));
 const req = (aal = 'aal2') => new Request('https://veyrnox.test/api/v1/owner-proof', { headers: { 'x-veyrnox-auth-id': 'owner', 'x-veyrnox-auth-aal': aal, 'x-owner-proof': 'true' } });
 const on = { APP_RUNTIME_FLAGS: '{"ownerProof":true}' };
-test('eligibility is exact, freshly read, scoped to five offers and fail-closed', async () => {
+test('eligibility is exact, freshly read, scoped to three offers and fail-closed', async () => {
+    // 0724 (UAT C-3): Veo 3.1 and Veo 3.1 Fast are off sale, so owner proof cannot open them either.
+    assert.deepEqual([...OWNER_PROOF_OFFERS], ['seedance-2.5-edit', 'seedance-2.5-extend', 'veo-3.1-lite-kie']);
     let calls = 0, admin = true;
     const read = async (table, options) => { calls++; assert.equal(table, 'users'); assert.equal(options.filter, 'auth_id=eq.owner'); return [{ is_admin: admin }]; };
     for (const modelId of OWNER_PROOF_OFFERS) assert.equal(await ownerProofEligible(req(), {}, { modelId, read, env: on }), true);
-    assert.equal(calls, 5);
+    assert.equal(calls, 3);
     admin = false;
     assert.equal(await ownerProofEligible(req(), {}, { read, env: on }), false);
     for (const value of [[], null, [{ is_admin: 'true' }], [{ is_admin: true }, { is_admin: true }]])
@@ -59,7 +61,7 @@ test('discovery refusal is no-store and exposes no model data', async t => {
     } finally { if (previous === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = previous; }
 });
 
-test('private discovery returns only five public projections and leaves public catalog bytes unchanged', async t => {
+test('private discovery returns only three public projections and leaves public catalog bytes unchanged', async t => {
     const { GET } = await import('../app/api/v1/owner-proof/route.js');
     const { GET: publicGET } = await import('../app/api/catalog/route.js');
     const previous = { ...process.env };
@@ -83,9 +85,9 @@ test('private discovery returns only five public projections and leaves public c
         assert.fail(u.pathname);
     });
     const privateResponse=await GET(req());assert.equal(privateResponse.status,200);assert.match(privateResponse.headers.get('cache-control'),/no-store/);
-    const body=await privateResponse.json();assert.equal(body.models.length,5);
+    const body=await privateResponse.json();assert.equal(body.models.length,3);
     assert.doesNotMatch(JSON.stringify(body),/provider_endpoint|provider_cost|is_admin|img_urls|parity_record|signed-source/);
-    assert.equal(body.models.filter(m=>m.capabilities.media.image?.maxFiles===1).length,3);
+    assert.equal(body.models.filter(m=>m.capabilities.media.image?.maxFiles===1).length,1);
     assert.ok(body.models.every(m=>m.gated===false));
     const publicRequest=new Request('https://veyrnox.test/api/catalog');
     const on=await publicGET(publicRequest), onBytes=await on.text();
