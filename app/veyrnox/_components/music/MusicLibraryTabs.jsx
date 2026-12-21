@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio, useMusicAudioSrc } from '../../_lib/useMusicAudioSrc';
 import { recordMusicListen } from './musicListen';
+import { fetchMediaBytes } from '../../_lib/mediaFetch';
 import { SongCover } from '../MediaTape';
 import { Icon } from '../Icon';
 
@@ -55,7 +56,7 @@ export function MusicWaveform({ src, label }) {
     let live = true;
     const Context = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!Context) return undefined;
-    fetch(url)
+    fetchMediaBytes(url)
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error('fetch'))))
       .then((bytes) => new Context(1, 1, 8000).decodeAudioData(bytes))
       .then((buffer) => { if (live) setPeaks(peaksFrom(buffer)); })

@@ -175,10 +175,10 @@ export default function VideoAgent() {
         )}>
           <div className="rounded-2xl border border-vx-border bg-vx-panel p-4">
             <label htmlFor="brief" className="text-xs font-semibold text-vx-fg-muted">{t('app.videoAgent.brief')}</label>
-            <PromptBox enhance autoSize id="brief" data-testid="agent-brief" rows={3} maxLength={MAX_BRIEF} value={brief} disabled={approving || generating}
+            <PromptBox enhance autoSize id="brief" aria-label={t('app.videoAgent.brief')} data-testid="agent-brief" rows={3} maxLength={MAX_BRIEF} value={brief} disabled={approving || generating}
               onChange={e => editDraft(setBrief, e.target.value)} placeholder={t('app.videoAgent.briefPlaceholder')} />
             <label htmlFor="narration-text" className="mt-2 block text-sm font-bold">{t('app.videoAgent.narration')}</label>
-            <PromptBox autoSize id="narration-text" data-testid="agent-narration" rows={2} maxLength={MAX_NARRATION_LENGTH} value={narrationText}
+            <PromptBox autoSize id="narration-text" aria-label={t('app.videoAgent.narration')} data-testid="agent-narration" rows={2} maxLength={MAX_NARRATION_LENGTH} value={narrationText}
               disabled={approving || generating} onChange={e => editDraft(setNarrationText, e.target.value)} aria-describedby="narration-help" placeholder={t('app.videoAgent.narrationPlaceholder')} />
             <p id="narration-help" data-testid="agent-narration-help" className="mt-2 text-xs text-vx-fg-muted">{t('app.videoAgent.narrationHelpShort')}</p>
             {!narration.ok && <p role="alert" className="mt-2 text-xs text-vx-danger">{t('app.videoAgent.narrationLimit')}</p>}
@@ -216,7 +216,7 @@ export default function VideoAgent() {
                 <button type="button" disabled={balanceLoading || busy} data-testid="agent-retry-balance" onClick={refreshBalance} className="min-h-11 text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-40">{t("app.videoAgent.retryBalance")}</button>
               </div>}
               {balanceState === 'insufficient' && <div className="text-xs">
-                <p data-testid="agent-shortfall" className="text-vx-fg">{t('app.b90.need', { have: number(balance), cost: number(plan.credits), short: number(plan.credits - balance) })}</p>
+                <p id="agent-shortfall" data-testid="agent-shortfall" className="text-vx-fg">{t('app.b90.need', { have: number(balance), cost: number(plan.credits), short: number(plan.credits - balance) })}</p>
                 <Link href="/app/credits" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-vx-accent">{t("app.videoAgent.compare")}</Link>
               </div>}
               <p className="text-xs text-vx-fg-muted">{t("app.videoAgent.refund")}</p>
@@ -226,7 +226,7 @@ export default function VideoAgent() {
 
 
           {plan && !stalePlan && !expired
-            ? <PricedCreateButton testId="agent-approve" label={t('app.b90.create')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || balanceLoading || balance == null || stalePlan || !narration.ok} onPress={guard({ kind: 'agent', price: plan.credits, balance }, onApprove)} />
+            ? <PricedCreateButton testId="agent-approve" label={t('app.b90.create')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || balanceLoading || balance == null || balanceState === 'insufficient' || stalePlan || !narration.ok} describedBy={balanceState === 'insufficient' ? 'agent-shortfall' : undefined} onPress={guard({ kind: 'agent', price: plan.credits, balance }, onApprove)} />
             : <PricedCreateButton testId="agent-plan" nonPayment label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyText={busy ? t('app.videoAgent.planning') : undefined} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onPress={onPlan} />}
         </CreatePageLayout>
       </Main>
