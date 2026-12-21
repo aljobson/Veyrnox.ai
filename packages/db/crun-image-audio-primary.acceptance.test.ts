@@ -74,3 +74,107 @@ describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL
     assert.deepEqual(shared, PROMPT_ROUTES);
   });
 });
+
+// 0727: Hailuo 02 and Wan 2.5 Crun first (Wan at 180) and their Music Video shots on Crun. Kept in this file because it
+// already runs on the fully replayed database (ledger-tests.yml, rebuild_check), which a new file would not.
+describe('CRUN Hailuo 02 and Wan 2.5 first (0727)', { skip: !process.env.DATABASE_URL }, () => {
+  let pool: pg.Pool;
+  const one = async (sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows[0];
+
+  before(async () => {
+    assert.doesNotMatch(process.env.DATABASE_URL!, /supabase\.(co|com)/, 'use an isolated test database');
+    const { default: pg } = await import('pg');
+    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  });
+  after(async () => { if (pool) await pool.end(); });
+
+  const catalog = async (db: pg.Pool | pg.PoolClient = pool) => (await db.query(`SELECT id, provider, provider_endpoint, credits_5s,
+      provider_cost_per_unit::float AS cost, billing_seconds FROM public.model_catalog
+    WHERE id IN ('hailuo-02-kie','wan-2.5-kie') ORDER BY id`)).rows;
+  const routes = async (db: pg.Pool | pg.PoolClient = pool) => (await db.query(`SELECT model_id, priority, supplier, endpoint, state,
+      cost_per_unit::float AS cost, parity_record IS NOT NULL AS proved
+    FROM public.model_routes WHERE model_id IN ('hailuo-02-kie','wan-2.5-kie') AND state='active' ORDER BY model_id, priority`)).rows;
+  const shots = async (db: pg.Pool | pg.PoolClient = pool) => (await db.query(`SELECT model, supplier, endpoint, seconds, clip, cap
+    FROM private.mv716_models() WHERE model IN ('hailuo-02-kie','wan-2.5-kie') ORDER BY model`)).rows;
+
+  it('serves both from Crun at 47 and 180 with kie second', async () => {
+    assert.deepEqual(await catalog(), [
+      { id: 'hailuo-02-kie', provider: 'crun', provider_endpoint: 'crun:minimax/hailuo-02', credits_5s: 47, cost: 0.1456, billing_seconds: 6 },
+      { id: 'wan-2.5-kie', provider: 'crun', provider_endpoint: 'crun:wan/2-5-preview-t2v', credits_5s: 180, cost: 0.5825, billing_seconds: 5 },
+    ]);
+    assert.deepEqual(await routes(), [
+      { model_id: 'hailuo-02-kie', priority: 1, supplier: 'crun', endpoint: 'crun:minimax/hailuo-02', state: 'active', cost: 0.1456, proved: true },
+      { model_id: 'hailuo-02-kie', priority: 2, supplier: 'kie', endpoint: 'market:hailuo/02-text-to-video-standard', state: 'active', cost: 0.15, proved: true },
+      { model_id: 'wan-2.5-kie', priority: 1, supplier: 'crun', endpoint: 'crun:wan/2-5-preview-t2v', state: 'active', cost: 0.5825, proved: true },
+      { model_id: 'wan-2.5-kie', priority: 2, supplier: 'kie', endpoint: 'market:wan/2-5-text-to-video', state: 'active', cost: 0.3, proved: true },
+    ]);
+  });
+
+  it('sells the Music Video shots on Crun with unchanged terms and prices them from the catalog', async () => {
+    assert.deepEqual(await shots(), [
+      { model: 'hailuo-02-kie', supplier: 'crun', endpoint: 'crun:minimax/hailuo-02', seconds: 6, clip: '768p', cap: 1500 },
+      { model: 'wan-2.5-kie', supplier: 'crun', endpoint: 'crun:wan/2-5-preview-t2v', seconds: 5, clip: '720p', cap: 800 },
+    ]);
+    for (const [model, unit] of [['hailuo-02-kie', 47], ['wan-2.5-kie', 180]] as const) {
+      const price = await one('SELECT unit FROM private.mv716_price($1, $2, 30, NULL, NULL)', [model, '720p']);
+      assert.equal(price?.unit, unit, model);
+    }
+  });
+
+  it('builds the Crun bodies the Worker rebuilds, and refuses what that builder would change', async () => {
+    const payload = async (m: string, a: string, l: string, t: string) =>
+      (await one('SELECT private.mv716_payload($1,$2,$3,$4) AS p', [m, a, l, t])).p;
+    assert.deepEqual(await payload('hailuo-02-kie', '16:9', 'neon', 'city'),
+      { model: 'minimax/hailuo-02', input: { prompt: 'neon\ncity', duration: 6, resolution: '768P', prompt_optimizer: false } });
+    assert.deepEqual(await payload('wan-2.5-kie', '9:16', 'neon', 'city'),
+      { model: 'wan/2-5-preview-t2v', input: { prompt: 'neon\ncity', duration: 5, resolution: '720P', aspect_ratio: '9:16', prompt_extend: false, shot_type: 'single' } });
+    assert.equal(await payload('hailuo-02-kie', '9:16', 'neon', 'city'), null);
+    assert.equal(await payload('wan-2.5-kie', '16:9', ' neon', 'city'), null);
+    assert.equal(await payload('hailuo-02-kie', '16:9', 'neon', 'city '), null);
+    assert.equal(await payload('wan-2.5-kie', '16:9', 'neon', 'x'.repeat(796)), null); // 801 > 800
+  });
+
+  it('keeps orders queued on kie valid and claimable, and refuses an unsubmitted kie quote', async () => {
+    assert.deepEqual(
+      (await one("SELECT private.mv727_kie_payload('wan-2.5-kie','9:16','neon','city') AS p")).p,
+      { model: 'wan/2-5-text-to-video', input: { prompt: 'neon\ncity', duration: '5', aspect_ratio: '9:16', resolution: '720p', nsfw_checker: true } });
+    assert.deepEqual(
+      (await one("SELECT private.mv727_kie_payload('hailuo-02-kie','16:9','neon','city') AS p")).p,
+      { model: 'hailuo/02-text-to-video-standard', input: { prompt: 'neon\ncity', duration: '6', nsfw_checker: true } });
+    const checks = await one(`SELECT
+        private.mv716_tuple('hailuo-02-kie','kie','market:hailuo/02-text-to-video-standard',6,'768p','assembly','16:9') AS kie_hailuo,
+        private.mv716_tuple('wan-2.5-kie','kie','market:wan/2-5-text-to-video',5,'720p','assembly','9:16') AS kie_wan,
+        private.mv716_tuple('wan-2.5-kie','crun','crun:wan/2-5-preview-t2v',5,'720p','assembly','9:16') AS crun_wan,
+        private.mv716_tuple('hailuo-02-kie','crun','crun:minimax/hailuo-02',6,'768p','assembly','9:16') AS crun_hailuo_portrait,
+        private.mv716_tuple('wan-2.5-kie','kie','crun:wan/2-5-preview-t2v',5,'720p','assembly','9:16') AS mixed,
+        private.mv716_endpoint('market:wan/2-5-text-to-video') AS kie_endpoint,
+        private.mv716_endpoint('crun:minimax/hailuo-02') AS crun_endpoint,
+        private.mv716_endpoint('market:veo3') AS other`);
+    assert.deepEqual(checks, { kie_hailuo: true, kie_wan: true, crun_wan: true, crun_hailuo_portrait: false, mixed: false,
+      kie_endpoint: true, crun_endpoint: true, other: false });
+    const src = async (fn: string) => (await one('SELECT prosrc FROM pg_catalog.pg_proc WHERE oid = to_regprocedure($1)', [fn])).prosrc as string;
+    assert.match(await src('private.mv716_claim(text)'), /CASE WHEN q\.supplier='kie' THEN private\.mv727_kie_payload\(/);
+    assert.match(await src('public.music_video_submit(text,uuid,text)'),
+      /IF NOT EXISTS\(SELECT FROM private\.mv716_models\(\) m WHERE \(m\.model,m\.supplier,m\.endpoint\)=\(q\.shot_model_id,q\.supplier,q\.shot_endpoint\)\) THEN RETURN jsonb_build_object\('ok',false,'code','PRICE_CHANGED'\)/);
+  });
+
+  it('replays without changing anything', async () => {
+    const sql = (await readFile(new URL('./schema/supabase/0727_crun_hailuo_wan_first.sql', import.meta.url), 'utf8'))
+      .replace(/^(BEGIN|COMMIT);$/gm, '');
+    const client = await pool.connect();
+    try {
+      const state = async () => [await catalog(client), await routes(client), await shots(client)];
+      const beforeRows = await state();
+      await client.query('BEGIN');
+      try {
+        await client.query(sql);
+        await client.query(sql);
+        assert.deepEqual(await state(), beforeRows);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    } finally {
+      client.release();
+    }
+  });
+});

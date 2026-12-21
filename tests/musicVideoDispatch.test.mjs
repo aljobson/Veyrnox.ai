@@ -179,6 +179,36 @@ test('held claims, malformed payloads and adapter contract drift never reach the
     }
 });
 
+// 0727: the Hailuo and Wan shots are built by the database (private.mv716_payload) exactly as lib/crunVideoTwins.js builds them.
+const HAILUO = { ...claim, endpoint: 'crun:minimax/hailuo-02',
+    payload: { model: 'minimax/hailuo-02', input: { prompt: 'neon\ncity', duration: 6, resolution: '768P', prompt_optimizer: false } } };
+const WAN = { ...claim, endpoint: 'crun:wan/2-5-preview-t2v',
+    payload: { model: 'wan/2-5-preview-t2v', input: { prompt: 'neon\ncity', duration: 5, resolution: '720P', aspect_ratio: '9:16', prompt_extend: false, shot_type: 'single' } } };
+
+test('0727: a Crun Hailuo shot goes out with its prompt only and a Crun Wan shot with its shape', async () => {
+    const hailuo = await harness({ ok: true, providerJobId: 'task' }, { claim: HAILUO });
+    assert.deepEqual(hailuo.boundaries.map(([job]) => job), [{ job_id: claim.job_id, provider_endpoint: 'crun:minimax/hailuo-02', inputs: { prompt: 'neon\ncity' } }]);
+    const wan = await harness({ ok: true, providerJobId: 'task' }, { claim: WAN });
+    assert.deepEqual(wan.boundaries.map(([job]) => job), [{ job_id: claim.job_id, provider_endpoint: 'crun:wan/2-5-preview-t2v', inputs: { prompt: 'neon\ncity', aspect_ratio: '9:16' } }]);
+    for (const out of [hailuo, wan]) assert.equal(out.evidence[0].p_outcome, 'ACCEPTED');
+    assert.deepEqual(buildRequest({ model: 'minimax/hailuo-02' }, { prompt: 'neon\ncity' }).body, HAILUO.payload);
+    assert.deepEqual(buildRequest({ model: 'wan/2-5-preview-t2v' }, { prompt: 'neon\ncity', aspect_ratio: '9:16' }).body, WAN.payload);
+});
+
+test('0727: a Hailuo shot with a shape, a Wan shot without one, or either one drifted is refused before any call', async () => {
+    const input = (base, change) => ({ ...base, payload: { ...base.payload, input: { ...base.payload.input, ...change } } });
+    for (const changed of [
+        input(HAILUO, { aspect_ratio: '16:9' }), input(HAILUO, { duration: '6' }), input(HAILUO, { prompt_optimizer: true }),
+        input(HAILUO, { prompt: ' neon' }), input(WAN, { aspect_ratio: undefined }), input(WAN, { aspect_ratio: '1:1' }),
+        input(WAN, { resolution: '720p' }), input(WAN, { nsfw_checker: true }),
+        { ...WAN, endpoint: 'crun:minimax/hailuo-02' }, { ...HAILUO, endpoint: 'market:hailuo/02-text-to-video-standard' },
+    ]) {
+        const out = await harness(null, { claim: changed });
+        assert.equal(out.boundaries.length, 0, JSON.stringify(changed.payload));
+        assert.equal(out.evidence[0]?.p_failure_code, 'dispatch_payload_invalid');
+    }
+});
+
 test('loop has both twenty-claim and time limits', async () => {
     const out = await harness({ ok: true, providerJobId: 'task' }, { rpc: async name => name === 'claim_music_video_dispatch' ? claim : { ok: true } });
     assert.equal(out.boundaries.length, 20);

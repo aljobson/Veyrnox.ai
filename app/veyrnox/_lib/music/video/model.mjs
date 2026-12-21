@@ -22,8 +22,8 @@ export const MUSIC_VIDEO_SHOT_MODELS = Object.freeze([
   define('kling-2.6-pro-kie', 'Kling 2.6 Pro', 'crun:kling/v2-6', 5, '1080p', 2500),
   define('seedance-2.0-fast', 'Seedance 2.0 Fast', 'crun:bytedance/seedance2-0-fast-t2v', 5, '720p', 30000),
   define('magi-2', 'MAGI-2', 'crun:sandai/magi-2-t2v', 5, '1080p', 15000),
-  define('hailuo-02-kie', 'MiniMax Hailuo 02', 'market:hailuo/02-text-to-video-standard', 6, '768p', 1500, { aspects: LANDSCAPE_ONLY }),
-  define('wan-2.5-kie', 'Wan 2.5', 'market:wan/2-5-text-to-video', 5, '720p', 800),
+  define('hailuo-02-kie', 'MiniMax Hailuo 02', 'crun:minimax/hailuo-02', 6, '768p', 1500, { aspects: LANDSCAPE_ONLY }),
+  define('wan-2.5-kie', 'Wan 2.5', 'crun:wan/2-5-preview-t2v', 5, '720p', 800),
   define('veo-3.1-kie', 'Veo 3.1', 'crun:google/veo3-1-t2v', 8, '720p', 3500, { offered: false }),
 ]);
 /** The models a person can choose. The first is the default: the fastest one measured, and the cheapest. Choosing needs the musicVideoModels switch. */

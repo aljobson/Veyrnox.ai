@@ -40,24 +40,31 @@ test('S2: each model has its own shot length, size and shapes', () => {
 
 test('the length and the size are the ones the supplier is asked for, in every shape the model is listed with', () => {
   for (const model of MUSIC_VIDEO_MODELS.filter((m) => m.endpoint.startsWith('crun:'))) for (const aspect_ratio of model.aspects) {
-    const built = buildRequest({ model: model.endpoint.slice(5) }, { prompt: 'A street', aspect_ratio });
+    // Hailuo has no shape field (it always makes 16:9), so its order names none (lib/musicVideoDispatch.js NO_SHAPE).
+    const shapeless = model.id === 'hailuo-02-kie';
+    const built = buildRequest({ model: model.endpoint.slice(5) }, shapeless ? { prompt: 'A street' } : { prompt: 'A street', aspect_ratio });
     assert.equal(built.ok, true, model.id);
     const { input } = built.body;
     assert.equal(input.duration, model.shotSeconds, model.id);
-    assert.equal(input.aspect_ratio, aspect_ratio, model.id);
-    // Kling names its 1080p tier "pro" and has no resolution field.
+    assert.equal(input.aspect_ratio, shapeless ? undefined : aspect_ratio, model.id);
+    // Kling names its 1080p tier "pro" and has no resolution field. Hailuo and Wan write the size in capitals (768P, 720P).
     if (input.mode) assert.deepEqual([input.mode, model.shotResolution], ['pro', '1080p']);
-    else assert.equal(input.resolution, model.shotResolution, model.id);
+    else assert.equal(input.resolution.toLowerCase(), model.shotResolution, model.id);
   }
 });
 
-test('kie is asked for the same length and size; Hailuo takes neither a shape nor a size', () => {
-  const input = (id, inputs) => buildKie(parseKie(musicVideoModel(id).endpoint), { prompt: 'A street', ...inputs }).body?.input;
+test('0727: Hailuo and Wan shots are made on Crun; orders queued on kie before it are still asked for the same length and size', () => {
+  assert.equal(musicVideoModel('hailuo-02-kie').endpoint, 'crun:minimax/hailuo-02');
+  assert.equal(musicVideoModel('wan-2.5-kie').endpoint, 'crun:wan/2-5-preview-t2v');
+  const input = (endpoint, inputs) => buildKie(parseKie(endpoint), { prompt: 'A street', ...inputs }).body?.input;
   for (const aspect_ratio of musicVideoModel('wan-2.5-kie').aspects) {
-    assert.deepEqual(input('wan-2.5-kie', { aspect_ratio }), { prompt: 'A street', duration: '5', aspect_ratio, resolution: '720p', nsfw_checker: true });
+    assert.deepEqual(input('market:wan/2-5-text-to-video', { aspect_ratio }), { prompt: 'A street', duration: '5', aspect_ratio, resolution: '720p', nsfw_checker: true });
   }
-  assert.deepEqual(input('hailuo-02-kie'), { prompt: 'A street', duration: '6', nsfw_checker: true });
-  assert.equal(input('hailuo-02-kie', { aspect_ratio: '16:9' }), undefined);
+  assert.deepEqual(input('market:hailuo/02-text-to-video-standard'), { prompt: 'A street', duration: '6', nsfw_checker: true });
+  assert.equal(input('market:hailuo/02-text-to-video-standard', { aspect_ratio: '16:9' }), undefined);
+  for (const [id, endpoint] of [['hailuo-02-kie', 'market:hailuo/02-text-to-video-standard'], ['wan-2.5-kie', 'market:wan/2-5-text-to-video']]) {
+    assert.ok(kieSource.includes(`['${id}', { endpoint: '${endpoint}'`), id);
+  }
 });
 
 test('a look and a shot at their full length fit every model that is offered, except Wan', () => {
