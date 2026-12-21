@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newestMeasuredVideo, measureFinishedVideo, createMeasuredVideoCache } from '../lib/videoShapeQueries.mjs';
+import { readFileSync } from 'node:fs';
+import { newestMeasuredVideo, measureFinishedVideo, createMeasuredVideoCache, SMART_CUT_RESULT_MODEL } from '../lib/videoShapeQueries.mjs';
 const job = { job_id: 'j', state: 'succeeded', has_asset: true, video_width: 1080, video_height: 1920, shape_ambiguous: false };
 test('newest measured skips held and ambiguous and follows cursors without retrying old Workers', async () => {
     let calls = 0;
@@ -44,4 +45,15 @@ test('completion refresh retains the two-page cap, and request failures are cach
     const failed = async () => { calls++; throw new Error('offline'); };
     assert.equal(await cached(failed, 'b'), null); assert.equal(await cached(failed, 'b'), null);
     assert.equal(calls, 5);
+});
+
+test('C-11: a finished Smart Cut ends Creating for Smart Cut until a newer clip starts the next batch', async () => {
+    const edit = { ...job, job_id: 'cut', model_id: SMART_CUT_RESULT_MODEL, video_width: 1920, video_height: 1080 };
+    const clip = { ...job, job_id: 'clip', model_id: 'kling-3.0-pro' };
+    let calls = 0;
+    assert.equal(await newestMeasuredVideo(async () => { calls++; return { jobs: [edit, clip], next: { before: 't', before_id: 'x' } }; }), null);
+    assert.equal(calls, 1, 'stops at the Smart Cut');
+    assert.equal(await newestMeasuredVideo(async () => ({ jobs: [clip, edit] })), clip, 'a newer clip is compared again');
+    assert.equal(await newestMeasuredVideo(async () => ({ jobs: [{ ...edit, state: 'failed' }, clip] })), clip, 'a failed Smart Cut did not finish the batch');
+    assert.match(readFileSync(new URL('../lib/clipEdit.js', import.meta.url), 'utf8'), new RegExp(`export const CLIP_EDIT_MODEL = '${SMART_CUT_RESULT_MODEL}';`));
 });

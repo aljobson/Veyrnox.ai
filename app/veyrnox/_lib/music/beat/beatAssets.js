@@ -5,6 +5,7 @@ import { AUDIO_RATE, MB, admitDecode, checkDecoded, validAsset } from './beatAud
 import { createWebSoundRenderer } from './beatSoundWeb.mjs';
 import { offline, decodes, loadSong, cancelSongLoads } from './beatSongAsset.js';
 import { clearTransientFailures, permanentAssetFailure } from './beatAssetFailures.mjs';
+import { fetchMediaBytes } from '../../mediaFetch.js';
 export const yieldAudio = () => new Promise((resolve) => setTimeout(resolve, 0));
 const cache = new Map(), pending = new Map(), states = new Map(), listeners = new Set();
 const keyGenerations = new Map(), heldSources = new Map();
@@ -93,7 +94,7 @@ async function takeBuffer(asset) {
     const row = cloudRow(asset.ref), config = cloudTakes;
     if (!row) throw new Error('This take was deleted');
     const signed = await config.load(row);
-    const response = await fetch(signed.url, { signal: config.signal, credentials: 'omit' });
+    const response = await fetchMediaBytes(signed.url, { signal: config.signal, credentials: 'omit' });
     if (!response.ok) { await response.body?.cancel(); throw new Error('Could not load the account take. Retry.'); }
     const reader = response.body.getReader(), chunks = []; let length = 0;
     try {

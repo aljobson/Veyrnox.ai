@@ -66,7 +66,7 @@ test('Studio latency calibration measures returned clicks without claiming take 
 test('Studio clip settings render bounded reversible tuned fades to a local PCM WAV', async () => {
   const source = await readFile(clipEditorUrl, 'utf8');
   assert.match(source, /MAX_PREVIEW_SECONDS = 60/);
-  assert.match(source, /fetch\(sourceUrl, \{ credentials: 'same-origin' \}\)/);
+  assert.match(source, /fetchMediaBytes\(sourceUrl, \{ credentials: 'same-origin' \}\)/);
   assert.match(source, /2 \*\* \(\(bounded\(semitones/);
   assert.match(source, /reverse \? endFrame - 1 - index \* pitchRate/);
   assert.match(source, /curve === 'exponential'/);

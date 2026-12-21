@@ -101,7 +101,7 @@ export function MusicStudioWorkspace({ id }) {
               </div>
             </div>
           </div>
-          <MusicPrivateAudio ref={audioRef} src={song.audio_url} loop={loop} muted={effectsActive ? false : muted} volume={effectsActive ? 1 : volume} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)} onEnded={() => setPlaying(false)} className="sr-only" />
+          <MusicPrivateAudio ref={audioRef} crossOrigin="anonymous" src={song.audio_url} loop={loop} muted={effectsActive ? false : muted} volume={effectsActive ? 1 : volume} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)} onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)} onEnded={() => setPlaying(false)} className="sr-only" />
           <MusicStudioEffects sourceAudioRef={audioRef} playheadSeconds={current} duration={duration} manualVolume={volume} muted={muted} onActiveChange={setEffectsActive} />
           <MusicStudioClipEditor sourceAudioRef={audioRef} sourceTitle={song.title} duration={duration} />
           <MusicStudioRecorder tempo={tempo} signature={signature} sourceAudioRef={audioRef} />

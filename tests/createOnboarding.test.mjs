@@ -116,19 +116,16 @@ test('bare Create starts from the start image model while deep links remain auth
   assert.match(page, /const requested = internalModelId\(params\.get\('model'\)\) \|\| replay\?\.model_id \|\| \(preset && templateModelId\(preset\)\);/);
   assert.match(page, /const arrival = preset \? templateArrival\(preset, arrivalModels \|\| \[\], params, storedDraft\) : null;/);
   assert.match(page, /const wanted = arrival \? arrival\.modelId : requested;/);
-  assert.match(page, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m, autoShortOn\)\);/);
+  assert.match(page, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m\)\);/);
   assert.match(page, /if \(wanted\) \{[\s\S]*setModelId\(wanted\);[\s\S]*setGoal\(catalogModels\.find\(\(m\) => m\.id === wanted\)\?\.kind \|\| 'all'\);[\s\S]*\}/);
   assert.doesNotMatch(page, /DEFAULT_MODEL = 'wan-2\.5-kie'/);
   // Exercise the API capability mapping as well as the shared picker rule.
   for (const input of ['clips', 'plan_id', 'topic']) {
       const [model] = fromApi([{ id: input, capabilities: { inputs: { [input]: {} } } }]);
-      assert.equal(createPromptModelAvailable(model), false, `${input} is hidden by default`);
-      assert.equal(createPromptModelAvailable(model, false), false, `${input} is hidden with the flag off`);
-      assert.equal(createPromptModelAvailable(model, true), input === 'topic', 'only topic models can opt in');
+      assert.equal(createPromptModelAvailable(model), input === 'topic', `${input}: only topic rows are offered`);
   }
   const [ordinary] = fromApi([{ id: 'ordinary', capabilities: { inputs: { prompt: {} } } }]);
-  assert.equal(createPromptModelAvailable(ordinary, false), true);
-  assert.equal(createPromptModelAvailable(ordinary, true), true);
+  assert.equal(createPromptModelAvailable(ordinary), true);
 });
 
 test('goal picker is free, filters the shortlist and selects its starter', () => {
