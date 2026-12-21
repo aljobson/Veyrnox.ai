@@ -89,6 +89,7 @@ beforeEach(async () => {
         { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', modality: 'text-to-video', credits: 83, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', modality: 'text-to-video', credits: 28, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
         { id: 'magi-2', name: 'MAGI-2', modality: 'text-to-video', credits: 128, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
+        { id: 'veo-3.1-kie', name: 'Veo 3.1', modality: 'text-to-video', credits: 338, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
     ];
     resetCacheUser();
     await bindCacheUser(`mv-model-${++n}`);
@@ -120,6 +121,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             ['magi-2', 'MAGI-2'],
             ['hailuo-02-kie', 'MiniMax Hailuo 02'],
             ['wan-2.5-kie', 'Wan 2.5'],
+            ['veo-3.1-kie', 'Veo 3.1'],
         ]);
         expect(chosenModelId(MUSIC_VIDEO_MODEL.id)).toBeNull();
         expect(chosenModelId('veo-3.1-fast-kie')).toBe('veo-3.1-fast-kie');
@@ -132,6 +134,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[1], mockCatalog as any)).toBe(45);
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[2], mockCatalog as any)).toBe(83);
         expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[4], mockCatalog as any)).toBe(128);
+        expect(musicVideoModelCredits(MUSIC_VIDEO_MODELS[7], mockCatalog as any)).toBe(338);
 
         const baseInput = {
             versionId: ID(5),
@@ -337,6 +340,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             ['magi-2', 5],
             ['hailuo-02-kie', 6],
             ['wan-2.5-kie', 5],
+            ['veo-3.1-kie', 8],
         ]);
         expect(shotCount(30, 8)).toBe(4);
         expect(shotCount(30, 5)).toBe(6);

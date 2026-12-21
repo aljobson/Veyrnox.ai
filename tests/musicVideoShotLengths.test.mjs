@@ -47,11 +47,12 @@ test('cuts are checked against the model: a segment longer than its shot is refu
   assert.equal(validCuts([7000], 14, 5), false);
 });
 
-test('a model that is not offered is refused in every shape, and Hailuo in portrait', () => {
+test('every model is offered, Veo 3.1 in both shapes, and Hailuo is refused in portrait', () => {
   const asked = (model, aspect) => parseMusicVideoQuote(body(model, 15, shotCount(15, model.shotSeconds), { aspect }));
   const refused = { ok: false, error: 'invalid_request' };
-  assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.filter((m) => !m.offered).map((m) => m.id), ['veo-3.1-kie']);
-  for (const aspect of ['9:16', '16:9']) assert.deepEqual(asked(MUSIC_VIDEO_SHOT_MODELS.find((m) => !m.offered), aspect), refused);
+  assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.filter((m) => !m.offered).map((m) => m.id), []);
+  const veo = MUSIC_VIDEO_MODELS.find((m) => m.id === 'veo-3.1-kie');
+  for (const aspect of ['9:16', '16:9']) assert.equal(asked(veo, aspect).ok, true, aspect);
   const hailuo = MUSIC_VIDEO_MODELS.find((m) => m.id === 'hailuo-02-kie');
   assert.deepEqual(asked(hailuo, '9:16'), refused);
   assert.equal(asked(hailuo, '16:9').ok, true);
