@@ -29,8 +29,8 @@ test('premium quote and submit boundaries both require a current active paid per
   assert.doesNotMatch(sql, /GRANT EXECUTE[\s\S]*TO authenticated/);
 });
 
-test('the authenticated entitlement route reads subscription state server-side', async () => {
+test('the authenticated entitlement route no longer gates Music Pro on a subscription', async () => {
   const route = await readFile(entitlementRouteUrl, 'utf8');
-  assert.match(route, /read_own_credit_subscription/);
-  assert.match(route, /subscription: subscription\?\.ok \? subscription\.subscription : null/);
+  assert.doesNotMatch(route, /read_own_credit_subscription/);
+  assert.doesNotMatch(route, /subscription:/);
 });
