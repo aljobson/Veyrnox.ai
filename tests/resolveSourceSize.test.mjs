@@ -91,3 +91,86 @@ test('a 200 response uses Content-Length and enforces the same per-file bound', 
         }
     } finally { globalThis.fetch = original; }
 });
+
+// C-2: a JPEG whose frame header sits behind more than DIMENSION_BYTES of
+// metadata (a C2PA manifest is split into many APP11 segments).
+function bigJpeg(metadataBytes, width = 1024, height = 768) {
+    const segments = [];
+    for (let left = metadataBytes; left > 0;) {
+        const body = Math.min(left, 65533);
+        const seg = new Uint8Array(4 + body);
+        seg.set([0xff, 0xeb, ((body + 2) >> 8) & 0xff, (body + 2) & 0xff]);
+        segments.push(seg);
+        left -= body;
+    }
+    const sof = new Uint8Array([0xff, 0xc0, 0, 17, 8, height >> 8, height & 0xff, width >> 8, width & 0xff, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    const parts = [new Uint8Array([0xff, 0xd8]), ...segments, sof, new Uint8Array(4096)];
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+}
+
+function serveRanges(file) {
+    const realFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (_url, init) => {
+        const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range);
+        const start = Number(from); const end = Math.min(Number(to), file.length - 1);
+        requests.push([start, end]);
+        return new Response(file.slice(start, end + 1), { status: 206, headers: { 'content-range': `bytes ${start}-${end}/${file.length}` } });
+    };
+    return { requests, restore: () => { globalThis.fetch = realFetch; } };
+}
+
+const JPEG_KEY = uploadKeyFor(AUTH, 'image/jpeg', UUID).key;
+
+test('C-2: a JPEG frame header past the first 128 KB is found by following segment lengths', async () => {
+    const { DIMENSION_BYTES, JPEG_DIMENSION_MAX_BYTES } = await import('../lib/uploadSource.js');
+    const file = bigJpeg(300 * 1024);
+    const { requests, restore } = serveRanges(file);
+    try {
+        const out = await resolveUploadedSource(AUTH, JPEG_KEY, CFG);
+        assert.equal(out.ok, true, out.error);
+        assert.deepEqual(out.dimensions, { width: 1024, height: 768 });
+        assert.deepEqual(requests[0], [0, DIMENSION_BYTES - 1]);
+        assert.ok(requests.length >= 2 && requests.length <= 4, `${requests.length} reads`);
+        for (let i = 1; i < requests.length; i += 1) assert.equal(requests[i][0], requests[i - 1][1] + 1, 'contiguous reads');
+        assert.ok(requests.at(-1)[1] < JPEG_DIMENSION_MAX_BYTES);
+    } finally { restore(); }
+});
+
+test('C-2: a JPEG frame header beyond about 1 MiB is still refused, without reading past the cap', async () => {
+    const { JPEG_DIMENSION_MAX_BYTES } = await import('../lib/uploadSource.js');
+    const file = bigJpeg(JPEG_DIMENSION_MAX_BYTES + 64 * 1024);
+    const { requests, restore } = serveRanges(file);
+    try {
+        const out = await resolveUploadedSource(AUTH, JPEG_KEY, CFG);
+        assert.equal(out.error, 'upload_unreadable');
+        assert.ok(requests.every(([, end]) => end < JPEG_DIMENSION_MAX_BYTES), 'no byte past the cap is requested');
+    } finally { restore(); }
+});
+
+test('C-2: a small JPEG and a broken follow-up read keep the old answers', async () => {
+    const small = bigJpeg(1000);
+    let served = serveRanges(small);
+    try {
+        const out = await resolveUploadedSource(AUTH, JPEG_KEY, CFG);
+        assert.equal(out.ok, true);
+        assert.equal(served.requests.length, 1, 'one read when the frame is in the first window');
+    } finally { served.restore(); }
+
+    const file = bigJpeg(300 * 1024);
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async (_url, init) => {
+        calls += 1;
+        if (calls > 1) return new Response(new Uint8Array(10), { status: 200 });
+        const end = Number(/-(\d+)$/.exec(init.headers.Range)[1]);
+        return new Response(file.slice(0, end + 1), { status: 206, headers: { 'content-range': `bytes 0-${end}/${file.length}` } });
+    };
+    try {
+        assert.equal((await resolveUploadedSource(AUTH, JPEG_KEY, CFG)).error, 'upload_unreadable', 'a non-206 follow-up is not trusted');
+        assert.equal(calls, 2);
+    } finally { globalThis.fetch = realFetch; }
+});

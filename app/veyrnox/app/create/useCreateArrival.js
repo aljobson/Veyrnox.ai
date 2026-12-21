@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
+import { musicArrivalHref } from '../../../../lib/musicOnlyModels.js';
 import { templateModelId } from '../../_lib/tokens';
 import { takeStudioDraft, takeVideoDraft } from '../../_lib/landingDraft';
 import { templateArrival, resolveTemplateDraft } from '../../_lib/templateDraft';
@@ -52,6 +53,9 @@ export function useCreateArrival({
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(readyArrival?.search ?? window.location.search);
     const strict = params.has('videoFit');
+    // Song models live in Music; Create would only get a 409 for them.
+    const musicHref = strict ? null : musicArrivalHref(params.get('model'));
+    if (musicHref) { window.location.replace(musicHref); return; }
     if (strict && arrivalApplied.current) return;
     if (strict) incomingDraft.current = true;
     if (params.has('swap')) { incomingDraft.current = true; return; }

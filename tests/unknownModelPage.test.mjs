@@ -20,6 +20,18 @@ test('an unknown model address is refused; a known one, its public id and an old
   assert.equal(await isUnknownModelPage('/models/nano-banana-pro-grsai', cfg, read), false);
 });
 
+test('an active tool row without a model page answers a real 404 (UAT B-1)', async () => {
+  _resetUnknownModelPage();
+  const rows = { 'video-agent': 'video-agent:v1', 'clip-edit': 'clip-edit:v1', 'auto-short-32s': 'auto-short:v1', sana: 'fal-ai/sana' };
+  const read = async (table, { columns, filter }) => {
+    assert.match(columns, /provider_endpoint/);
+    const id = /id=eq\.([^&]+)/.exec(filter)[1];
+    return rows[id] ? [{ id, provider_endpoint: rows[id], gated_flag: false }] : [];
+  };
+  for (const id of ['video-agent', 'clip-edit', 'auto-short-32s']) assert.equal(await isUnknownModelPage(`/models/${id}`, cfg, read), true, id);
+  assert.equal(await isUnknownModelPage('/models/sana', cfg, read), false);
+});
+
 test('malformed ids need no lookup; other paths, no config and a failed read let the page decide', async () => {
   _resetUnknownModelPage();
   const never = async () => { throw new Error('no read expected'); };
