@@ -122,10 +122,16 @@ test('MusicPromptBox renders Title above the description with a real label, coun
   assert.doesNotMatch(markup(MusicPromptBox({ value: '', onChange() {}, max: 500 })), /music-song-title/, 'other prompt boxes are unchanged');
 });
 
-test('Describe requests keep the provider contract: vocals stay simple, instrumental titles stay custom', () => {
-  const vocals = sunoForm.sunoDescribeQuoteRequest({ model: premium, prompt: 'Harbour song', instrumental: false, title: 'Harbour Lights', durationSeconds: 120 });
-  assert.equal(vocals.title, undefined, 'the simple-vocal provider path takes no title');
-  assert.equal(parseCrunMusicQuote(vocals).providerMode, 'simple');
+test('Describe requests keep the typed title: vocals stay simple, instrumental titles stay custom (UAT 2026-12-21 C-4)', () => {
+  const vocals = sunoForm.sunoDescribeQuoteRequest({ model: premium, prompt: 'Harbour song', instrumental: false, title: ' Harbour Lights ', durationSeconds: 120 });
+  assert.equal(vocals.title, 'Harbour Lights', 'the typed title names the vocal song');
+  assert.equal(vocals.duration_seconds, undefined, 'vocals still take no duration');
+  const vocalParsed = parseCrunMusicQuote(vocals);
+  assert.equal(vocalParsed.ok, true);
+  assert.equal(vocalParsed.title, 'Harbour Lights', 'the title reaches the quote (p_title) and the saved song');
+  assert.equal(vocalParsed.providerMode, 'simple', 'Suno still gets the simple brief, never the title (0697)');
+  const untitled = sunoForm.sunoDescribeQuoteRequest({ model: premium, prompt: 'Harbour song', instrumental: false, title: '   ', durationSeconds: 120 });
+  assert.equal('title' in untitled, false, 'a blank title sends nothing');
   const instrumental = sunoForm.sunoDescribeQuoteRequest({ model: premium, prompt: 'Harbour song', instrumental: true, title: ' Night Drive ', durationSeconds: 120 });
   const parsed = parseCrunMusicQuote(instrumental);
   assert.equal(parsed.ok, true); assert.equal(parsed.title, 'Night Drive'); assert.equal(parsed.providerMode, 'custom');
