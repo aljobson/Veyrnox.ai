@@ -172,3 +172,22 @@ test('playlist seeks respect crop bounds and keep paused transport paused', asyn
     expect(s.playback.snapshot()).toMatchObject({ start: 2, end: 7, player: { state: 'paused' } });
     s.playback.dispose();
 });
+
+test('repeat survives a native paused status before finish but respects an explicit pause', async () => {
+    const s = setup();
+    await s.playback.start(0);
+    s.playback.toggleRepeat();
+    const finish = () => {
+        s.ports[0].emit({ currentTime: 30, playing: false });
+        s.ports[0].emit({ currentTime: 30, playing: false, didJustFinish: true });
+    };
+    finish();
+    await flush();
+    expect(s.ports[0].play).toHaveBeenCalledTimes(2);
+    expect(s.ports[0].seekTo).toHaveBeenLastCalledWith(0);
+    s.playback.pause();
+    finish();
+    await flush();
+    expect(s.ports[0].play).toHaveBeenCalledTimes(2);
+    s.playback.dispose();
+});

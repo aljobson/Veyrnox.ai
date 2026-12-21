@@ -4,7 +4,7 @@ import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 import { VeyLoader } from '../VeyLoader';
 import { useMusicPlayer } from '../../lib/music/useMusicPlayer';
 import type { PlaybackInput, PlayerState } from '../../lib/music/player';
-import { t, rawText } from '../../lib/i18n';
+import { t, rawText, plural } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 
@@ -56,7 +56,7 @@ export function MusicTransport({ state, start, end, compact, name, seek, onToggl
     const duration = Math.max(0, Math.floor((end ?? state.duration) - start));
     const elapsed = Number.isFinite(state.position) ? Math.max(0, Math.floor(state.position - start)) : 0;
     const position = duration ? Math.min(elapsed, duration) : elapsed;
-    const progress = duration ? t('music.progress', { position, duration }) : t('music.progressUnknown', { position });
+    const progress = duration ? t('music.progress', { position, duration }) : plural('form.seconds', position);
     return <View style={s.group}>
         <View style={s.controls}>
             {queue ? <Button variant="tertiary" style={s.step} icon="arrowLeft" iconOnly label={t('musicPlaylists.previous')}

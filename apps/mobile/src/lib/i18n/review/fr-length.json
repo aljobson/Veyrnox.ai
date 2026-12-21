@@ -5994,12 +5994,6 @@
     "ratio": 1.64
   },
   {
-    "id": "musicPlaylists.next",
-    "english": "Next song",
-    "translation": "Morceau suivant",
-    "ratio": 1.67
-  },
-  {
     "id": "musicPlaylists.add",
     "english": "Add songs",
     "translation": "Ajouter des morceaux",

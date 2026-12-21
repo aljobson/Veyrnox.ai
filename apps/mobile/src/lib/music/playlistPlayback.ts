@@ -18,7 +18,10 @@ export function createPlaylistPlayback(o: {
         return current === 'active' || (explicit && (current == null || current === 'unknown'));
     };
     const player = o.makePlayer(value => {
-        const justEnded = value.state === 'ended' && state.player.state === 'playing';
+        // iOS can report playing=false immediately before didJustFinish. Explicit
+        // pauses invalidate the token, so only an active song may restart.
+        const justEnded = value.state === 'ended' && (state.player.state === 'playing'
+            || (state.repeat && state.player.state === 'paused' && loadedIndex === state.index));
         emit({ player: value });
         if (justEnded && loadedToken === token && playingIntent && startable(false) && !advancing && !disposed) {
             advancing = true; const ticket = token;

@@ -3906,12 +3906,6 @@
     "ratio": 2.13
   },
   {
-    "id": "musicPlaylists.next",
-    "english": "Next song",
-    "translation": "Следующая песня",
-    "ratio": 1.67
-  },
-  {
     "id": "musicPlaylists.up",
     "english": "Move {title} up",
     "translation": "Переместить {title} вверх",
