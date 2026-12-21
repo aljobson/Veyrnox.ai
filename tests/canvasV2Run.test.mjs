@@ -39,8 +39,8 @@ test('a video price follows the clip length the model sells', () => {
 });
 
 test('the request confirms the shown price and caps the charge at it', () => {
-  const body = canvasV2GenerationBody({ model: catalog[4], prompt: '  a run  ', settings: { duration: 10, aspect: '16:9' }, idempotencyKey: 'key-12345678', price: 20 });
-  assert.deepEqual(body, { model_id: 'clip', idempotency_key: 'key-12345678', inputs: { prompt: 'a run', duration_seconds: 10 }, confirmed_credits: 20, max_charge_credits: 20 });
+  const body = canvasV2GenerationBody({ model: catalog[4], prompt: '  a run  ', settings: { duration: 10, aspect: '16:9' }, idempotencyKey: 'idem-test-2', price: 20 });
+  assert.deepEqual(body, { model_id: 'clip', idempotency_key: 'idem-test-2', inputs: { prompt: 'a run', duration_seconds: 10 }, confirmed_credits: 20, max_charge_credits: 20 });
 });
 
 test('one Create sends exactly one request and returns the queued job', async () => {
@@ -77,7 +77,7 @@ test('the shown clip length is what the model makes, not its billing unit', () =
   assert.equal(canvasV2ClipSeconds(lite, { duration: 8 }), 8);
   assert.equal(canvasV2ClipSeconds(lite, { duration: 30 }), 8);
   assert.equal(canvasV2Price(lite, { duration: 8 }), 23, 'price stays one unit');
-  assert.equal(canvasV2GenerationBody({ model: lite, prompt: 'run', settings: { duration: 8 }, idempotencyKey: 'key-12345678', price: 23 }).inputs.duration_seconds, 5, 'the request keeps the billing unit the gateway takes');
+  assert.equal(canvasV2GenerationBody({ model: lite, prompt: 'run', settings: { duration: 8 }, idempotencyKey: 'idem-test-2', price: 23 }).inputs.duration_seconds, 5, 'the request keeps the billing unit the gateway takes');
   const mapped = model('mapped', 'video', 10, { durations: [5, 10], presentation: { durationByOption: { 5: '6s', 10: '12' } } });
   assert.equal(canvasV2ClipSeconds(mapped, { duration: 10 }), 12);
   assert.equal(canvasV2ClipSeconds(catalog[4], { duration: 10 }), 10, 'no label: the sold length');

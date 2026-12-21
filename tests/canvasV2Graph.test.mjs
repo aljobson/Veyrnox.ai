@@ -65,11 +65,11 @@ test('loading drops unsafe media, foreign URLs, bad ids and edges into prompt no
 
 test('a mid-flight pricing or submitting state reloads as idle, so nothing resubmits on load', () => {
   const parsed = parseCanvasV2({ version: 2, kind: 'blank', viewport: {}, nodes: [
-    { id: 'image-1', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'submitting', idempotencyKey: 'abcdefgh1234' } },
+    { id: 'image-1', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'submitting', idempotencyKey: 'idem-test-1' } },
     { id: 'image-2', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'running', jobId: 'job_1' } },
   ], edges: [] });
   assert.equal(parsed.nodes[0].run.state, 'idle');
-  assert.equal(parsed.nodes[0].run.idempotencyKey, 'abcdefgh1234');
+  assert.equal(parsed.nodes[0].run.idempotencyKey, 'idem-test-1');
   assert.deepEqual(parsed.nodes[1].run, { state: 'running', jobId: 'job_1' });
 });
 
