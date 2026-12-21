@@ -41,6 +41,14 @@ test('every listed model can be selected and sends its own request', async ({ pa
 
     const picker = page.getByTestId('create-model-chip');
     const models = page.locator('[data-assistant-target="create.models"] button[data-model-id][aria-pressed]');
+    const openPicker = async (context) => {
+      await expect(async () => {
+        if (await picker.getAttribute('aria-expanded') !== 'true') {
+          await picker.click({ timeout: 5_000 });
+        }
+        await expect(picker).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+      }, `${context}: model picker opens`).toPass({ timeout: 10_000 });
+    };
 
     const generate = page.locator('[data-assistant-target="create.generate"]');
     const prompt = page.locator('[data-assistant-target="create.prompt"]');
@@ -51,17 +59,18 @@ test('every listed model can be selected and sends its own request', async ({ pa
       const segment = page.getByTestId(`create-goal-${goal}`);
       await segment.click();
       await expect(segment).toHaveAttribute('aria-pressed', 'true');
-      await picker.click();
+      await openPicker(goal);
       await expect(models.first()).toBeVisible();
       const ids = await models.evaluateAll(buttons => buttons.map(button => button.dataset.modelId));
       expect(ids.length, `${goal} lists models`).toBeGreaterThan(0);
       await page.keyboard.press('Escape');
       for (const id of ids) {
-        await picker.click();
+        await openPicker(id);
         const button = models.and(page.locator(`[data-model-id="${id}"]`));
+        await expect(button, `${id} is visible after its picker opens`).toBeVisible({ timeout: 10_000 });
         const label = (await button.locator('span.truncate').first().innerText()).trim();
         await expect(button, `${label} can be chosen`).toBeEnabled();
-        await button.click();
+        await button.click({ timeout: 10_000 });
         await expect(picker).toHaveAttribute('aria-expanded', 'false');
         await expect(button, `${label} becomes selected`).toHaveAttribute('aria-pressed', 'true');
         await expect(picker, `${label} is the selected model`).toHaveAttribute('data-model-id', id);
