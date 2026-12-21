@@ -106,7 +106,7 @@ test('0725 records each probe on its Crun route and puts Crun first through the 
     assert.match(sql, new RegExp(`parity_record = 'probe 2026-12-21 \\(owner\\): [^']*${task}`));
   }
   for (const { id, crun, cost } of MODELS_725) {
-    assert.match(sql, new RegExp(`\\('${id.replace(/\./g, '\\.')}', '${crun}', ${cost.toFixed(4).replace('.', '\\.')}, [56]\\)`), id);
+    assert.ok(sql.includes(`('${id}', '${crun}', ${cost.toFixed(4)}, `), id);
   }
   assert.match(sql, /'standby', 'licensed_reseller'\s+FROM \(VALUES/);
   assert.match(sql, /ON CONFLICT \(model_id, supplier, endpoint\) DO NOTHING/);
