@@ -169,11 +169,11 @@ export function sunoDescribePromptState({ basePrompt, direction, promptMax, lang
   return { effectivePromptMax, directedPrompt, promptTooLongForLanguage };
 }
 
-/** Describe vocals stay on the provider's brief path; title/duration require custom instrumental mode. */
+/** Describe vocals stay on the provider's brief path; their title only names the saved song (0697). Duration requires custom instrumental mode. */
 export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds, songLanguage = 'auto' }) {
   const request = sunoSimpleQuoteRequest({ model, prompt, instrumental, songLanguage });
-  if (!instrumental) return request;
   if (model.controls?.title && title.trim()) request.title = title.trim();
+  if (!instrumental) return request;
   if (model.controls?.duration_seconds) {
     request.duration_seconds = sunoDuration(model, durationSeconds);
     // An explicit 60-second duration otherwise looks like the legacy simple

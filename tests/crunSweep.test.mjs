@@ -103,9 +103,13 @@ test('Crun is registered but dark: no key without CRUN_ENABLED, with the flag th
 });
 
 test('every Crun endpoint has a capability record and the gateway check accepts a plain prompt', () => {
-  for (const ep of ['crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v', 'crun:bytedance/seedance2-0-fast-t2v']) {
+  for (const ep of ['crun:google/veo3-1-lite-t2v', 'crun:bytedance/seedance2-0-fast-t2v']) {
     assert.equal(capabilityFor(ep)?.provider, 'crun', ep);
     assert.equal(providerFor('crun').check(capabilityFor(ep), { provider_endpoint: ep }, { prompt: 'a boat' }).ok, true, ep);
+  }
+  // Retired by Crun (migration 0724): the endpoints still parse for old jobs, but the check refuses every new request.
+  for (const ep of ['crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v']) {
+    assert.equal(providerFor('crun').check(capabilityFor(ep), { provider_endpoint: ep }, { prompt: 'a boat' }).error, 'model_not_found', ep);
   }
   assert.equal(providerFor('crun').check({}, { provider_endpoint: 'crun:google/unknown' }, { prompt: 'x' }).error, 'provider_unsupported');
   assert.equal(capabilityFor('crun:suno/music-generate')?.kind, 'audio');
