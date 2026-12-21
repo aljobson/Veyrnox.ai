@@ -47,6 +47,9 @@ const MODELS = {
     // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
     // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
     'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
+    // HappyWan text to video (Alibaba, docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20). Its API takes
+    // 2-45 s; the adapter pins one 5 s unit, like the other video rows, until a catalog price is chosen. Audio defaults on.
+    'happywan-t2v': { seconds: new Set([5]), resolutions: new Set(['720P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audio: true },
 };
 for (const model of ['google/veo3-1-lite', 'google/veo3-1-fast', 'google/veo3-1']) {
     MODELS[`${model}-i2v`] = MODELS[`${model}-t2v`];
@@ -581,7 +584,7 @@ export async function submitTask(job, cfg) {
                 ...(isVeoI2v(requestBody.model) && classified.class === 'rejected' ? { errorCode: safe.errorCode } : {}) };
         }
         return { ok: false, outcome: classified.class === 'unknown' ? 'unknown' : 'rejected',
-            ...safe, error, scope: classified.class };
+            ...safe, error, scope: classified.class, httpStatus: res.status };
     } finally {
         clearTimeout(timer);
     }
