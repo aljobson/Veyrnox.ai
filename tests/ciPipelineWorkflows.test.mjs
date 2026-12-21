@@ -60,7 +60,9 @@ test('the comment command agent remains serialized and explicitly documents its 
 
 test('diff jobs fetch enough history while security history scanning remains complete', () => {
   assert.match(job(readWorkflow('mobile-ci.yml'), 'changes'), /fetch-depth: 0/);
-  assert.match(job(readWorkflow('ledger-tests.yml'), 'changes'), /fetch-depth: 2/);
+  const ledgerChanges = job(readWorkflow('ledger-tests.yml'), 'changes');
+  assert.match(ledgerChanges, /fetch-depth: 0/);
+  assert.match(ledgerChanges, /Cannot diff .* running acceptance \(fail closed\)/);
   assert.match(job(readWorkflow('secret-scan.yml'), 'history'), /fetch-depth: 0/);
 });
 
