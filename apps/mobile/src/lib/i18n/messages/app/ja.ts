@@ -7190,6 +7190,7 @@ export default {
     "musicPlaylists.unpin": "固定を解除",
     "musicPlaylists.startRefused": "再生を開始できませんでした。アプリに戻って、もう一度再生をタップしてください。",
     "musicPlaylists.playAll": "すべて再生",
+    "musicPlaylists.repeat": "リピート",
     "musicPlaylists.previous": "前の曲",
     "musicPlaylists.next": "次の曲",
     "musicPlaylists.skipped": "{title}を再生できませんでした。この曲をスキップしました。",
