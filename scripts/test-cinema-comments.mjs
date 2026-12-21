@@ -261,7 +261,7 @@ try {
   );
   assert.equal(
     (await manage(admin, { ...decision, id: freshComment.id })).error,
-    'account_not_active',
+    'comment_not_found',
   );
   // Fresh MFA must still be fresh after a contended per-administrator lock.
   const adminLocker = new pg.Client({ connectionString: url }),
