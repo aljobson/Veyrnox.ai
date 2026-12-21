@@ -47,12 +47,17 @@ test('cuts are checked against the model: a segment longer than its shot is refu
   assert.equal(validCuts([7000], 14, 5), false);
 });
 
-test('every model is offered, Veo 3.1 in both shapes, and Hailuo is refused in portrait', () => {
+test('only the off-sale Veo models are withheld, Veo 3.1 Lite takes both shapes, and Hailuo is refused in portrait', () => {
   const asked = (model, aspect) => parseMusicVideoQuote(body(model, 15, shotCount(15, model.shotSeconds), { aspect }));
   const refused = { ok: false, error: 'invalid_request' };
-  assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.filter((m) => !m.offered).map((m) => m.id), []);
-  const veo = MUSIC_VIDEO_MODELS.find((m) => m.id === 'veo-3.1-kie');
-  for (const aspect of ['9:16', '16:9']) assert.equal(asked(veo, aspect).ok, true, aspect);
+  // 0724 (UAT C-3): the supplier retired Veo 3.1 and Veo 3.1 Fast; the quote refuses them before any charge.
+  assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.filter((m) => !m.offered).map((m) => m.id), ['veo-3.1-fast-kie', 'veo-3.1-kie']);
+  for (const id of ['veo-3.1-fast-kie', 'veo-3.1-kie']) {
+    const gone = MUSIC_VIDEO_SHOT_MODELS.find((m) => m.id === id);
+    for (const aspect of ['9:16', '16:9']) assert.deepEqual(asked(gone, aspect), refused, `${id} ${aspect}`);
+  }
+  const lite = MUSIC_VIDEO_MODELS.find((m) => m.id === 'veo-3.1-lite-kie');
+  for (const aspect of ['9:16', '16:9']) assert.equal(asked(lite, aspect).ok, true, aspect);
   const hailuo = MUSIC_VIDEO_MODELS.find((m) => m.id === 'hailuo-02-kie');
   assert.deepEqual(asked(hailuo, '9:16'), refused);
   assert.equal(asked(hailuo, '16:9').ok, true);
