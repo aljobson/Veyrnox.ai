@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { tOr, pluralKey } from '../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
@@ -8,7 +8,7 @@ import { PromptCount, PromptOver, promptUse } from './PromptCount';
 import { deviceStorage } from '../../../lib/firstRunHandover.js';
 import { takeStudioDraft } from '../_lib/landingDraft';
 import { CREATE_GOALS } from '../_lib/starterModels';
-import { canTakeSignedOutLandingDraft, signedOutModel, signedOutQuote, startSignUp } from '../_lib/signedOutCreate.mjs';
+import { canTakeSignedOutLandingDraft, signedOutCandidates, signedOutModel, signedOutQuote, startSignUp } from '../_lib/signedOutCreate.mjs';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { useCatalog } from '../_lib/useCatalog';
 import { useOnlineStatus } from '../_lib/useOnlineStatus';
@@ -29,6 +29,8 @@ export function SignedOutCreate({ wanted, children }) {
   const [selection, setSelection] = useState({ wanted, picked: wanted });
   const [typed, setTyped] = useState(null);
   const [unkept, setUnkept] = useState(null);
+  const [changing, setChanging] = useState(false);
+  const changeButton = useRef(null);
 
   // A new model link supersedes a manual kind choice without resetting the person's words.
   const picked = selection.wanted === wanted ? selection.picked : wanted;
@@ -50,11 +52,19 @@ export function SignedOutCreate({ wanted, children }) {
   if (live && picked && !model) return children;
   const { used, max, over: tooLong } = promptUse(prompt, model);
   const quote = model ? signedOutQuote(model) : null;
+  // Fastest first (the default); a cheaper model is one press away and keeps the words.
+  const candidates = live ? signedOutCandidates(models, shownKind) : [];
   const number = value => Number(value).toLocaleString(localeTag(locale));
 
   function chooseKind(next) {
     setKind(next);
     setSelection({ wanted, picked: '' });
+    setChanging(false);
+  }
+  function chooseModel(id) {
+    setSelection({ wanted, picked: id });
+    setChanging(false);
+    changeButton.current?.focus();
   }
   function generate(event) {
     event.preventDefault();
@@ -90,6 +100,24 @@ export function SignedOutCreate({ wanted, children }) {
           </div>
           <div>
           {model && <CreateReceipt item={[model.name, quote.seconds && outputDurationLabel(model, quote.seconds)].filter(Boolean).join(' · ')} price={t('app.create.cost', { count: number(quote.credits) })} />}
+          {candidates.length > 1 && <div className="mt-3">
+            <button type="button" ref={changeButton} data-testid="signed-out-model-change" aria-expanded={changing} aria-controls="signed-out-models" onClick={() => setChanging(open => !open)}
+              className={`min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg hover:border-vx-fg-muted ${focus}`}>
+              {t('app.create.signedOut.changeModel')}
+            </button>
+            {changing && <div id="signed-out-models" role="group" aria-label={t('app.create.signedOut.models')} className="mt-2 grid gap-2">
+              {candidates.map((option, index) => (
+                <button key={option.id} type="button" data-testid={`signed-out-model-${option.id}`} aria-pressed={option.id === model?.id} onClick={() => chooseModel(option.id)}
+                  className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-start text-sm ${focus} ${option.id === model?.id ? 'border-vx-accent bg-vx-accent/[0.07] text-vx-fg' : 'border-vx-border text-vx-fg-body hover:border-vx-fg-muted'}`}>
+                  <span className="min-w-0 break-words font-bold">
+                    <span>{option.name}</span>
+                    {index === 0 && <span className="ms-2 text-xs font-semibold text-vx-fg-muted">{t('app.create.signedOut.fastest')}</span>}
+                  </span>
+                  <span className="shrink-0 font-vx-mono font-bold text-vx-money vx-num">{t('app.create.cost', { count: number(signedOutQuote(option).credits) })}</span>
+                </button>
+              ))}
+            </div>}
+          </div>}
           <div role="status">
             {!live && <p className="mt-3 text-sm text-vx-fg-muted">{t(loading ? 'app.create.pricingLoading' : 'app.create.pricesUnavailable')}</p>}
             {!online && <p className="mt-3 text-sm text-vx-fg-body">{t('app.create.offline')}</p>}

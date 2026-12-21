@@ -1,6 +1,6 @@
 // ADR-0380 phase 2: the decisions behind signed-out Create, kept pure so they can be tested. The price comes from the
 // public catalog with the same clip rule the signed-in button uses; nothing here sends or generates anything.
-import { modelsForGoal, starterModel } from './starterModels.js';
+import { modelsForGoal, promptModels, starterModel } from './starterModels.js';
 import { clipCredits } from './tokens.js';
 import { writeFirstRunHandover } from '../../../lib/firstRunHandover.js';
 import { safeAuthReturnPath } from '../../lib/authReturn.js';
@@ -20,11 +20,16 @@ export function canTakeSignedOutLandingDraft({ live, model, wanted, typed }) {
   return !!(live && wanted && model?.id === wanted && typed === null);
 }
 
-/** The named model when this screen can offer it, else (with no name) the cheapest prompt-only one of `kind`. */
+/** The named model when this screen can offer it, else (with no name) the fastest prompt-only one of `kind`. */
 export function signedOutModel(models, { kind, wanted }) {
   if (!wanted) return starterModel(models, kind);
   const model = modelsForGoal(models, 'all').find(candidate => candidate.id === wanted);
   return model ? starterModel([model], model.kind) : null;
+}
+
+/** The models a visitor can switch between for `kind`: prompt-only, not gated, fastest (the default) first. */
+export function signedOutCandidates(models, kind) {
+  return promptModels(models, kind);
 }
 
 export function signedOutQuote(model) {

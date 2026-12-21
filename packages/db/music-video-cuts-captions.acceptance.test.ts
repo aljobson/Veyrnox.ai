@@ -1,7 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { buildMusicVideoTimeline } from '../../lib/musicVideoTimeline.js';
 import { validProjectDocument } from '../../lib/projectDocument.js';
 import { translateEditorRender } from '../../lib/editorServerRenderTranslate.js';
@@ -52,8 +51,8 @@ describe('music video cuts and captions (0666)', { skip: !local && 'MUSIC_VIDEO_
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 2, options: '-c statement_timeout=15000 -c lock_timeout=5000' });
     c = await pool.connect();
-    for (let replay = 0; replay < 2; replay++)
-      await c.query(await readFile(new URL('./schema/supabase/0666_music_video_cuts_and_captions.sql', import.meta.url), 'utf8'));
+    // CI clones this database only after replaying the complete migration chain. Reapplying
+    // historical migrations here would overwrite the current schema before its drift guards run.
   });
   beforeEach(async () => {
     await c.query('BEGIN');
@@ -106,8 +105,10 @@ describe('music video cuts and captions (0666)', { skip: !local && 'MUSIC_VIDEO_
     await assert.rejects(c.query('UPDATE public.music_video_quotes SET cuts_ms=$2 WHERE id=$1', [q.quote_id, cuts]), /MUSIC_VIDEO_QUOTE_IMMUTABLE/);
     await c.query('ROLLBACK TO SAVEPOINT s');
     await assert.rejects(c.query(`INSERT INTO public.music_video_quotes(user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,resolution,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,cuts_ms) SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,resolution,look,shot_prompts,
-      shot_model_id,shot_credits,join_credits,total_credits,ARRAY[1000,9000] FROM public.music_video_quotes WHERE id=$1`, [q.quote_id]), /music_video_quotes_cuts_check/);
+      shot_model_id,shot_credits,join_credits,total_credits,contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,cuts_ms)
+      SELECT user_id,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,resolution,look,shot_prompts,shot_model_id,shot_credits,join_credits,total_credits,
+      contract_version,shot_seconds,supplier,shot_endpoint,clip_size,finishing,assembly_price,finish_price,ARRAY[1000,9000]
+      FROM public.music_video_quotes WHERE id=$1`, [q.quote_id]), /music_video_quotes_cuts_check/);
     await c.query('ROLLBACK TO SAVEPOINT s');
   });
 
