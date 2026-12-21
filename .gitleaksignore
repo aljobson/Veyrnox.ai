@@ -423,3 +423,5 @@ e1b43e4150445d5055a1d765bac2746f937fcad9:docs/security-diffs/diff-2026-09-10.md:
 e4d8efc123bf1fa8abfc64df38adc117207d4c7c:docs/SecurityAdvisor-TIP-integration.md:generic-api-key:309
 f5200c1a844cc8625f64a9d518b0e1dab7b88d30:docs/verified-evidence.json:generic-api-key:26
 f5200c1a844cc8625f64a9d518b0e1dab7b88d30:docs/verified-evidence.json:generic-api-key:36
+# Test milestone key 'creations_10' in the app-rating prompt test on branch feat/mobile-app-rating-prompt, not a credential.
+71c85da8b87092219fd703fb1df59a5e1b648bda:apps/mobile/__tests__/appRatingPrompt.test.tsx:generic-api-key:227

@@ -21,13 +21,13 @@ describe('grouped menu', () => {
             ['tools', ['create', 'tools', 'features', 'beats', 'smartCut', 'editor', 'publish', 'cinema']],
             ['assets', ['library', 'brandKit', 'credits', 'chat']],
         ]);
-        expect(MENU_FOOTER.map((i) => i.key)).toEqual(['help']);
+        expect(MENU_FOOTER.map((i) => i.key)).toEqual(['help', 'rate', 'requestFeature']);
     });
 
     test('each drawer item opens its mobile screen', () => {
         expect(Object.fromEntries(ALL_ITEMS.map((i) => [i.key, i.href]))).toEqual({
             create: '/create', tools: '/create/tools', features: '/features', beats: '/beats', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
-            library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help',
+            library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help', rate: '/rate', requestFeature: '/request-feature',
         });
     });
 
