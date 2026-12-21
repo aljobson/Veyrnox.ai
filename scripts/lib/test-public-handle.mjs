@@ -17,3 +17,21 @@ export async function activateTestPublicHandle(client, authId, surface) {
   }
   return claimed.handle;
 }
+
+export async function eraseTestAccount(client, authId) {
+  const prepared = (await client.query(
+    'SELECT public.prepare_account_deletion($1) AS result',
+    [authId],
+  )).rows[0]?.result;
+  if (!prepared?.eligible || typeof prepared.confirmation_token !== 'string') {
+    throw new Error(`test account erasure was not eligible: ${JSON.stringify(prepared)}`);
+  }
+  const erased = (await client.query(
+    'SELECT public.erase_account($1,$2) AS result',
+    [authId, prepared.confirmation_token],
+  )).rows[0]?.result;
+  if (!erased?.ok) {
+    throw new Error(`test account erasure failed: ${JSON.stringify(erased)}`);
+  }
+  return erased;
+}

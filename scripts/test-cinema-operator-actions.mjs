@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)
     || !/(?:rebuild_check|[^/]+_test)$/.test(new URL(url).pathname)) throw Error('isolated local test database required');
@@ -99,7 +99,7 @@ try {
   const frozenOperator = await person(true), deletedOperator = await person(true);
   await q("SELECT public.freeze_account(id, 'Operator fixture', NULL) FROM public.users WHERE auth_id=$1", [frozenOperator]);
   assert.equal((await begin(frozenOperator, 'reverse_unlocks', film)).error, 'not_authorized');
-  await q('DELETE FROM auth.users WHERE id=$1', [deletedOperator]);
+  await eraseTestAccount(c, deletedOperator);
   assert.equal((await begin(deletedOperator, 'reverse_unlocks', film)).error, 'not_authorized');
 
   // Permission changes take effect even on replay.

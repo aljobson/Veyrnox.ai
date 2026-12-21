@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
@@ -101,7 +101,7 @@ try {
 
   // A tombstoned account keeps no blocks, its own or against it.
   await rpc('block_cinema_user', bob.auth, alice.username);
-  await q('UPDATE public.users SET deleted_at = now() WHERE id=$1', [bob.id]);
+  await eraseTestAccount(c, bob.auth);
   assert.equal((await q('SELECT count(*)::int AS n FROM public.user_blocks WHERE blocker_id=$1 OR blocked_id=$1', [bob.id]))[0].n, 0);
   assert.equal((await rpc('block_cinema_user', alice.auth, bob.username)).error, 'user_not_found');
 

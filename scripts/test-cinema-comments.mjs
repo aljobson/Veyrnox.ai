@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (
   !url ||
@@ -253,7 +253,7 @@ try {
     (await manage(fresh, { ...decision, id: freshComment.id })).error,
     'self_review_forbidden',
   );
-  await q('DELETE FROM auth.users WHERE id=$1', [fresh]);
+  await eraseTestAccount(c, fresh);
   assert.equal(
     (await mutate(fresh, { action: 'withdraw', comment_id: freshComment.id }))
       .error,

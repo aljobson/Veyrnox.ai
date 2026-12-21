@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c = new pg.Client({ connectionString: url });
@@ -114,7 +114,7 @@ try {
   assert.equal((await unlock(carol, film)).error, 'account_frozen');
   assert.deepEqual(await balance(carol), { balance: 50, free_balance: 50 });
   const gone = await person();
-  await q('DELETE FROM auth.users WHERE id=$1', [gone]);
+  await eraseTestAccount(c, gone);
   assert.equal((await unlock(gone, film)).error, 'not_authenticated');
 
   // Concurrent unlocks of one title by one viewer debit exactly once.

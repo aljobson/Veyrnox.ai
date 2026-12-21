@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
-import { activateTestPublicHandle } from "./lib/test-public-handle.mjs";
+import { activateTestPublicHandle, eraseTestAccount } from "./lib/test-public-handle.mjs";
 const url = process.env.DATABASE_URL;
 if (
   !url ||
@@ -342,7 +342,7 @@ try {
     (await read(null, episode)).polls.some((p) => p.id === future.id),
     false,
   );
-  await q("DELETE FROM auth.users WHERE id=$1", [other]);
+  await eraseTestAccount(c, other);
   assert.equal(
     (await choice(other, secondPoll.id, secondOptions[0].id)).error,
     "profile_required",

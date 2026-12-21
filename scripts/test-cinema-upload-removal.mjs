@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
-import {activateTestPublicHandle} from './lib/test-public-handle.mjs';
+import {activateTestPublicHandle, eraseTestAccount} from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname))throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
@@ -67,7 +67,7 @@ try {
  assert.equal((await reserve(actors[1],(await draft(actors[1])).id)).error,'upload_capacity_reached');
  await q('SELECT public.refresh_recovery_health()');const health=await val('SELECT public.recovery_status() AS value');assert.equal(JSON.stringify(health).includes(uid),false);
  for(const role of ['anon','authenticated'])for(const sql of ['SELECT public.request_cinema_upload_removal(null,null,null,null)','SELECT public.claim_cinema_upload_removals(null)','SELECT public.finish_cinema_upload_removal(null,null)']){await q('BEGIN');await q(`SET LOCAL ROLE ${role}`);await assert.rejects(c.query(sql),e=>e.code==='42501');await q('ROLLBACK');}
- await q('DELETE FROM auth.users WHERE id=$1',[actors[0]]);assert.equal((await request(actors[0],content.id,replacement.id)).error,'upload_not_allowed');
+ await eraseTestAccount(c,actors[0]);assert.equal((await request(actors[0],content.id,replacement.id)).error,'upload_not_allowed');
  assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'),balances);
  console.log('Cinema removal: owner/status/Auth denial, exact-ID replay, grant withdrawal, provider-first completion, stale-tab/replacement safety, bounded concurrent claims, expiry, daily caps, private drafts and unchanged credits passed.');
 }finally{await c.end();}

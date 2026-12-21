@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated database required');
 const c = new pg.Client({ connectionString: url }); await c.connect();
@@ -53,7 +53,7 @@ try {
   await q("UPDATE public.cinema_memberships SET account_status='suspended' WHERE user_id=$1", [voter.id]);
   assert.equal((await page('voting')).titles.find(t => t.id === episode).competitions[0].qualified_votes, 0);
   await q("UPDATE public.cinema_memberships SET account_status='active' WHERE user_id=$1", [voter.id]);
-  await q('DELETE FROM auth.users WHERE id=$1', [voter.auth]);
+  await eraseTestAccount(c, voter.auth);
   assert.equal((await page('voting')).titles.find(t => t.id === episode).competitions[0].qualified_votes, 0, 'current Auth is required for counted ballots');
   // Ties retain database microseconds and a UUID tie-breaker, without repeated rows.
   all = (await page()).titles; const ids = []; let at = null, id = null;

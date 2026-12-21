@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
-import { activateTestPublicHandle } from "./lib/test-public-handle.mjs";
+import { activateTestPublicHandle, eraseTestAccount } from "./lib/test-public-handle.mjs";
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost", "postgres"].includes(new URL(url).hostname))
   throw Error("owned local database required");
@@ -122,7 +122,7 @@ try {
   // Account deletion tombstone drops the rows.
   await save(viewer, film, 12);
   assert.equal(await value("SELECT count(*)::int AS value FROM public.cinema_watch_resume WHERE user_id=$1", [viewer.id]), 3);
-  await q("UPDATE public.users SET deleted_at=now() WHERE id=$1", [viewer.id]);
+  await eraseTestAccount(c, viewer.auth);
   assert.equal(await value("SELECT count(*)::int AS value FROM public.cinema_watch_resume WHERE user_id=$1", [viewer.id]), 0);
   console.log("cinema watch resume: ok");
 } finally {

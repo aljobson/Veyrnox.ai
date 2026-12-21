@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
@@ -68,7 +68,7 @@ try {
   assert.deepEqual(await balances(),before);
   // Auth deletion revokes access immediately, but the support deletion workflow
   // removes the Cinema profile separately (public users retain financial records).
-  await q('DELETE FROM auth.users WHERE id=$1',[actors[0]]);
+  await eraseTestAccount(c,actors[0]);
   assert.equal((await list(actors[0])).error,'creator_required');
   assert.equal((await save(actors[0],key)).error,'creator_required');
   await q('DELETE FROM public.cinema_profiles WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',[actors[0]]);
