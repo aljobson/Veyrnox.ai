@@ -213,5 +213,8 @@ test('the switch reaches the form, which falls back to the default while it is o
   const page = read('app/veyrnox/_components/music/video/VideoNew.jsx');
   assert.match(page, /const modelOf = useCallback\(\(id, aspect\) => \(models \? modelForShape\(id, aspect\) : MUSIC_VIDEO_MODEL\), \[models\]\);/);
   assert.match(page, /model: model\.id, beat: beatBody/);
-  assert.doesNotMatch(read('wrangler.jsonc'), /musicVideoModels/, 'off everywhere until the migration and the owner say so');
+  // On in production and staging since 2026-12-21: 0716 and 0720 are live and the owner approved it.
+  const flags = [...read('wrangler.jsonc').matchAll(/"APP_RUNTIME_FLAGS": "(.*)"/g)].map(m => JSON.parse(m[1].replace(/\\"/g, '"')));
+  assert.equal(flags.length, 2);
+  for (const f of flags) assert.equal(f.musicVideoModels, true);
 });
