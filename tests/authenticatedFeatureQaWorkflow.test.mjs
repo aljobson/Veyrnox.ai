@@ -104,7 +104,7 @@ test('all rollout flags are local to the synthetic runtime step', () => {
 test('Music Video parity is enabled for the shared build and both owned runtimes', () => {
   const flags = [
     'APP_RUNTIME_FLAGS: \'{"musicVideo":true,"musicVideoModels":true}\'',
-    'MUSIC_RUNTIME_FLAGS: \'{"ui":true,"library":true}\'',
+    'MUSIC_RUNTIME_FLAGS: \'{"ui":true,"schema":true,"library":true}\'',
   ];
   for (const flag of flags) {
     assert.equal(workflow.split(flag).length - 1, 2);
