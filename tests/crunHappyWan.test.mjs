@@ -32,11 +32,21 @@ test('the endpoint parses as a Crun video model', () => {
   assert.equal(endpointKind(`crun:${MODEL}`), 'video');
 });
 
-test('0717 stages one inactive offer at 97 credits, inside the 50% floor, with no route', () => {
+test('0717 stages one inactive offer at 105 credits, inside the 50% floor, with no route', () => {
   const sql = readFileSync('packages/db/schema/supabase/0717_crun_happywan_staged.sql', 'utf8');
-  assert.match(sql, /'happywan', 'HappyWan', 'crun', 'crun:happywan-t2v', 'text-to-video', 97, 0\.3125, 'per_generation', NULL, false, false\)/);
+  assert.match(sql, /'happywan', 'HappyWan', 'crun', 'crun:happywan-t2v', 'text-to-video', 105, 0\.3398, 'per_generation', NULL, false, false\)/);
   assert.match(sql, /ON CONFLICT \(id\) DO NOTHING/);
   assert.doesNotMatch(sql, /model_routes\s*\(|UPDATE\s+public\./i);
-  assert.ok(0.3125 / 97 <= 0.003245);
-  assert.equal(Math.ceil(Math.round(0.3125 * 206 * 10) / 10 * 1.5), 97);
+  assert.ok(0.3398 / 105 <= 0.003245);
+  assert.equal(Math.ceil(Math.round(0.3398 * 206 * 10) / 10 * 1.5), 105);
+});
+
+test('0718 turns HappyWan on at 105 credits with one active Crun route', () => {
+  const sql = readFileSync('packages/db/schema/supabase/0718_crun_happywan_live.sql', 'utf8');
+  assert.match(sql, /SET active = true/);
+  assert.match(sql, /credits_5s = 105 AND provider_cost_per_unit = 0\.3398/);
+  assert.match(sql, /'crun:happywan-t2v'/);
+  assert.match(sql, /GET DIAGNOSTICS affected = ROW_COUNT/);
+  assert.match(sql, /state, provenance, parity_record/);
+  assert.match(sql, /54306b7b-3ab1-4933-b16e-8b05a9a69bea/);
 });

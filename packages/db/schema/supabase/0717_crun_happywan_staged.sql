@@ -1,21 +1,22 @@
 -- 0717 — HappyWan text to video (Alibaba, via Crun) staged INACTIVE: no route row, so nothing can buy it (ADR-0256).
 -- `crun:happywan-t2v`, sold as one 5 s unit at 720P with sound (audio pinned on in the adapter).
 --
--- Source (docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20; crun.ai/models, read 2026-12-20):
---   list price from $0.0625/s at 720P, so 5 s = $0.3125 supplier cost (the higher of the two quoted figures, so the
---   50% floor holds at list). Price set by the owner 2026-12-20: 97 credits, the 50% minimum on Crun list price.
--- Cost per credit: $0.3125 / 97 = $0.00322, under the $0.003245 floor (ADR-0386, ceil(round(cost x 206, 1) x 1.5)).
--- NOT established: a billed run (cost, length, audio, output host on the R2 copy allowlist), output quality.
--- Safe to apply before or after the Worker deploy while inactive. Idempotent; an existing row is never overwritten.
--- Activation is a later migration: the route row and active = true, after the owner's paid probe
---   (node scripts/probe-crun.mjs happywan).
+-- Evidence (owner's paid probe, 2026-12-21, Crun prod key, scripts/probe-crun.mjs happywan, model happywan-t2v, 5 s 720P):
+--   task 54306b7b-3ab1-4933-b16e-8b05a9a69bea: success after 172 s; Crun log (crun.ai/logs) Success, 70 Crun credits, 168 s.
+--   Output static.mediaoss.bar (already on the R2 copy allowlist), video/mp4 4,748,482 bytes.
+-- Cost at the owner's top-up rate of 206 Crun credits per $1: 70 / 206 = $0.3398 (provider_cost_per_unit).
+-- Price: owner decision 2026-12-21, 105 credits = the 50% minimum on the measured charge: ceil(round(0.3398 x 206, 1) x 1.5)
+--   = ceil(70.0 x 1.5) = 105. The 97 staged on 2026-12-20 was priced off list ($0.3125) and gave only a 39% margin on the
+--   measured 70-credit charge; this replaces it. Floor (cost x 1,000,000 <= credits x 3245): 339,800 <= 340,725.
+-- NOT established: a second charge (one sample), aspect ratios other than 16:9, output quality beyond the probe.
+-- Idempotent. Activation is 0718 (route row and active = true).
 
 BEGIN;
 
 INSERT INTO public.model_catalog
   (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, billing_seconds, gated_flag, active)
 VALUES
-  ('happywan', 'HappyWan', 'crun', 'crun:happywan-t2v', 'text-to-video', 97, 0.3125, 'per_generation', NULL, false, false)
+  ('happywan', 'HappyWan', 'crun', 'crun:happywan-t2v', 'text-to-video', 105, 0.3398, 'per_generation', NULL, false, false)
 ON CONFLICT (id) DO NOTHING;
 
 DO $$
@@ -24,10 +25,10 @@ BEGIN
     SELECT count(*) INTO n FROM public.model_catalog c
      WHERE c.id = 'happywan' AND c.provider = 'crun' AND c.provider_endpoint = 'crun:happywan-t2v'
        AND c.modality = 'text-to-video' AND c.cost_unit = 'per_generation' AND NOT c.gated_flag AND NOT c.active
-       AND c.credits_5s = 97 AND c.provider_cost_per_unit = 0.3125
-       AND round(c.provider_cost_per_unit * 100000) <= c.credits_5s * 3245;
+       AND c.credits_5s = 105 AND c.provider_cost_per_unit = 0.3398
+       AND round(c.provider_cost_per_unit * 1000000) <= c.credits_5s * 3245;
     IF n <> 1 THEN
-        RAISE EXCEPTION 'Expected the staged, inactive HappyWan row at 97 credits inside the floor, found % rows', n;
+        RAISE EXCEPTION 'Expected the staged, inactive HappyWan row at 105 credits inside the floor, found % rows', n;
     END IF;
 END $$;
 
