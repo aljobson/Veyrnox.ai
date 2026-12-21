@@ -73,6 +73,7 @@
     // Owner-requested private master saves; ADR-0085 amendment, no new migration.
     "FILM_LIBRARY_SAVE_ENABLED": "true",
     "APP_ENV": "production",
+    "CANVAS_V2_ENABLED": "true",
     // ADR-0256: supplier routes, phase 0 and 1a. Shadow logs the route chooseRoute would pick next to the real dispatch; enabled records
     // attempt 1 of each accepted job in job_attempts (migration 0370). Neither changes where a job goes; both fail soft. Tables are applied in production.
     "SUPPLIER_ROUTES_SHADOW": "true",
