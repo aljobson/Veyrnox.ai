@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 // nothing is generated or charged, and the quote is a synthetic one made from the catalog's prices.
 const models = JSON.parse(readFileSync(new URL('../tests/fixtures/createPickerCatalog.json', import.meta.url), 'utf8'));
 const SONG = { id: '00000000-0000-4000-8000-000000000031', version_id: '00000000-0000-4000-8000-000000000032', title: 'Harbour Lights', audio_url: '/api/v1/jobs/00000000-0000-4000-8000-000000000033/asset', job_id: '00000000-0000-4000-8000-000000000033', created_at: '2026-12-19T00:00:00.000Z' };
-const OFFERED = [['Veo 3.1 Lite', 3500, 23], ['Veo 3.1 Fast', 3500, 45], ['Veo 3.1', 3500, 338], ['Kling 2.6 Pro', 2500, 83], ['Seedance 2.0 Fast', 30000, 101], ['MAGI-2', 15000, 128], ['MiniMax Hailuo 02', 1500, 47], ['Wan 2.5', 800, 93]];
+// Veo 3.1 and Veo 3.1 Fast are off sale (0724, UAT C-3), so they are not choices.
+const OFFERED = [['Veo 3.1 Lite', 3500, 23], ['Kling 2.6 Pro', 2500, 83], ['Seedance 2.0 Fast', 30000, 101], ['MAGI-2', 15000, 128], ['MiniMax Hailuo 02', 1500, 47], ['Wan 2.5', 800, 93]];
 const credits = Object.fromEntries(OFFERED.map(([name, , price]) => [name, price]));
 const byModel = { undefined: 'Veo 3.1 Lite', 'veo-3.1-lite-kie': 'Veo 3.1 Lite', 'veo-3.1-fast-kie': 'Veo 3.1 Fast', 'veo-3.1-kie': 'Veo 3.1', 'kling-2.6-pro-kie': 'Kling 2.6 Pro', 'seedance-2.0-fast': 'Seedance 2.0 Fast', 'magi-2': 'MAGI-2', 'hailuo-02-kie': 'MiniMax Hailuo 02', 'wan-2.5-kie': 'Wan 2.5' };
 

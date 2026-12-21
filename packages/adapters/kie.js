@@ -93,6 +93,8 @@ export function buildRequest(target, inputs) {
     if (target.kind === 'veo') {
         if (aspect && !VEO_ASPECTS.has(aspect)) return { ok: false, error: 'inputs_invalid:aspect_ratio' };
         if (inputs.duration_seconds && inputs.duration_seconds !== 5) return { ok: false, error: 'duration_not_supported' };
+        // kie's Veo is sold at 720p only: a 1080p or 4k Lite job (priced higher on Crun) must never fall back here.
+        if (inputs.resolution !== undefined && inputs.resolution !== '720p') return { ok: false, error: 'resolution_not_supported' };
         // One priced unit = kie's per-video price: an 8-second 720p clip with
         // audio (kie.ai/pricing). Duration and resolution are pinned so the
         // request always matches what the catalog row is costed at.
