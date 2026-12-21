@@ -73,7 +73,6 @@
     // Owner-requested private master saves; ADR-0085 amendment, no new migration.
     "FILM_LIBRARY_SAVE_ENABLED": "true",
     "APP_ENV": "production",
-    "CANVAS_V2_ENABLED": "true",
     // ADR-0256: supplier routes, phase 0 and 1a. Shadow logs the route chooseRoute would pick next to the real dispatch; enabled records
     // attempt 1 of each accepted job in job_attempts (migration 0370). Neither changes where a job goes; both fail soft. Tables are applied in production.
     "SUPPLIER_ROUTES_SHADOW": "true",
@@ -151,7 +150,7 @@
     // chatCrun: ADR-0385, CRUN answers chat first and OpenRouter if CRUN gives no text; on 2026-11-30 at the owner's word.
     // musicVideo: ADR-0381, the paid song-to-video workflow; on 2026-12-03 after the privacy disclosure launch gate was completed.
     // Remove that key to stop new quotes and purchases; already-paid videos remain reachable.
-    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"musicVideoModels\":true,\"montageLiveness\":true,\"accountHandles\":\"on\"}",
+    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"musicVideoModels\":true,\"montageLiveness\":true,\"accountHandles\":\"on\",\"canvasV2\":true}",
     // docs/editor/CAPTIONS.md: the Clip Editor's captions step. On 2026-10-08 at the owner's request: 0225 is applied on production, both
     // paths passed on staging. The edit sheet still hides it behind localStorage.veyrnox_editor_captions. Rollback: set "false" and deploy.
     "CLIP_EDIT_CAPTIONS_ENABLED": "true",

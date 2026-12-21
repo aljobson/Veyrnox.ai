@@ -15,6 +15,8 @@ test('Canvas V2 ships off: only CANVAS_V2_ENABLED=true turns it on, and the page
   assert.equal(canvasV2Enabled({ CANVAS_V2_ENABLED: 'TRUE' }), false);
   assert.equal(canvasV2Enabled({ CANVAS_V2_ENABLED: '1' }), false);
   assert.equal(canvasV2Enabled({ CANVAS_V2_ENABLED: 'true' }), true);
+  assert.equal(canvasV2Enabled({ APP_RUNTIME_FLAGS: '{"canvasV2":true}' }), true);
+  assert.equal(canvasV2Enabled({ APP_RUNTIME_FLAGS: '{"canvasV2":"true"}' }), false);
   const page = read('app/veyrnox/app/canvas/page.js');
   assert.match(page, /if \(canvasV2Enabled\(\)\) return [^\n]*<CanvasV2Workspace requestedStarter=\{requestedStarter\}/);
   assert.match(page, /\n  return <div className="min-h-dvh bg-vx-base text-vx-fg"><AppNav active="canvas"\/><Main><CanvasWorkspace requestedStarter=\{requestedStarter\}\/><\/Main><\/div>;/);
