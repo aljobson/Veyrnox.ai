@@ -14,8 +14,7 @@ const scalar = async (sql, args = []) => (await q(sql, args))[0]?.result;
 const createSql = 'SELECT public.create_cinema_profile($1,$2,$3) AS result';
 const own = (auth) => scalar('SELECT public.read_own_cinema_profile($1) AS result', [auth]);
 const pub = (username) => scalar('SELECT public.read_public_cinema_profile($1) AS result', [username]);
-const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
-const profile = (name) => ({ username: `u_${name}_${suffix}`, display_name: name, bio: 'Profile text' });
+const profile = (name, username) => ({ username, display_name: name, bio: 'Profile text' });
 const actors = Array.from({ length: 5 }, () => randomUUID());
 async function denied(sql, args = []) {
     await c.query('SAVEPOINT denied');
@@ -46,7 +45,16 @@ try {
     const before = await q('SELECT user_id,balance,free_balance FROM public.credit_balances WHERE user_id=ANY($1::uuid[]) ORDER BY user_id', [ids]);
     assert.ok(before.every((x) => x.balance === 0 && x.free_balance === 0));
     const ledgerBefore = await scalar('SELECT count(*)::int AS result FROM public.ledger_entries WHERE user_id=ANY($1::uuid[])', [ids]);
-    const pa = profile('alice'), pb = profile('bob'), key = randomUUID();
+    const handles = [];
+    for (const auth of actors) {
+        const claimed = await scalar('SELECT public.claim_own_generated_handle($1) AS result', [auth]);
+        assert.equal(claimed.ok, true, JSON.stringify(claimed));
+        const consent = await scalar('SELECT public.grant_handle_public_consent($1,$2,$3) AS result',
+            [auth, 'cinema', claimed.handle]);
+        assert.equal(consent.ok, true, JSON.stringify(consent));
+        handles.push(claimed.handle);
+    }
+    const pa = profile('alice', handles[0]), pb = profile('bob', handles[1]), key = randomUUID();
     const made = await scalar(createSql, [actors[0], key, pa]);
     assert.ok(made.profile_id);
     assert.equal(made.idempotent, false);
@@ -64,13 +72,13 @@ try {
     assert.ok(!Object.values(await pub(pa.username)).includes(actors[0]));
     assert.ok(!ids.includes(made.profile_id));
     for (const field of ['user_id','auth_id','id','role','account_status','is_admin']) {
-        assert.equal((await scalar(createSql, [actors[2], randomUUID(), { ...profile('mallory'), [field]: actors[0] }])).error, 'invalid_profile');
+        assert.equal((await scalar(createSql, [actors[2], randomUUID(), { ...profile('mallory', handles[2]), [field]: actors[0] }])).error, 'invalid_profile');
     }
     for (const payload of [null, [], 1, { ...pa, username: 'UPPER' }, { ...pa, bio: null }, { ...pa, display_name: '' }, { ...pa, bio: 'x'.repeat(501) }]) {
         assert.equal((await scalar(createSql, [actors[2], randomUUID(), payload])).error, 'invalid_profile');
     }
-    assert.equal((await scalar(createSql, [randomUUID(), randomUUID(), profile('unknown')])).error, 'user_not_provisioned');
-    assert.equal((await scalar(createSql, [actors[2], randomUUID(), pa])).error, 'username_unavailable');
+    assert.equal((await scalar(createSql, [randomUUID(), randomUUID(), profile('unknown', handles[2])])).error, 'user_not_provisioned');
+    await assert.rejects(scalar(createSql, [actors[2], randomUUID(), pa]), /HANDLE_OWNERSHIP_VIOLATION/);
     assert.equal(await own(actors[2]), null);
     // A replay must not reset an operator-owned role or moderation decision.
     await c.query("UPDATE public.cinema_memberships SET role='moderator',account_status='suspended' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)", [actors[0]]);
@@ -78,13 +86,14 @@ try {
     assert.equal((await own(actors[0])).role, 'moderator');
     assert.equal((await own(actors[0])).account_status, 'suspended');
     assert.equal(await pub(pa.username), null);
-    const replayKey = randomUUID(), pc = profile('carol');
+    const replayKey = randomUUID(), pc = profile('carol', handles[2]);
     const replayResults = await concurrent([[actors[2], replayKey, pc], [actors[2], replayKey, pc]]);
     assert.equal(new Set(replayResults.map((r) => r.profile_id)).size, 1);
     assert.deepEqual(replayResults.map((r) => r.idempotent).sort(), [false, true]);
-    const race = await concurrent([[actors[3], randomUUID(), profile('shared')], [actors[4], randomUUID(), profile('shared')]]);
-    assert.equal(race.filter((r) => r.profile_id).length, 1);
-    assert.equal(race.filter((r) => r.error === 'username_unavailable').length, 1);
+    const race = await concurrent([[actors[3], randomUUID(), profile('shared', handles[3])],
+        [actors[4], randomUUID(), profile('shared', handles[4])]]);
+    assert.equal(race.filter((r) => r.profile_id).length, 2);
+    assert.equal(new Set(race.map((r) => r.profile_id)).size, 2);
     const functions = ['create_cinema_profile(text,uuid,jsonb)', 'read_own_cinema_profile(text)', 'read_public_cinema_profile(text)'];
     const tables = ['cinema_profiles','cinema_memberships'];
     for (const fn of functions) {

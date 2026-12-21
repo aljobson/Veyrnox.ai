@@ -15,9 +15,14 @@ describe('Music actor identities and blocks (0570)', { skip: !DATABASE_URL && 'D
     async function signup() {
         const auth = randomUUID();
         await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
-        return { auth, user: await value('SELECT id FROM public.users WHERE auth_id=$1', [auth]) };
+        const user = await value('SELECT id FROM public.users WHERE auth_id=$1', [auth]);
+        const claimed = await call('claim_own_generated_handle', auth);
+        assert.equal(claimed.ok, true, JSON.stringify(claimed));
+        const consent = await call('grant_handle_public_consent', auth, 'music_creator', claimed.handle);
+        assert.equal(consent.ok, true, JSON.stringify(consent));
+        return { auth, user, handle: claimed.handle };
     }
-    async function publish(u, handle = `c_${u.user.replaceAll('-', '')}`.slice(0, 29), display = 'Creator') {
+    async function publish(u, handle = u.handle, display = 'Creator') {
         const song = randomUUID(), version = randomUUID(), job = randomUUID(), asset = randomUUID(), key = randomUUID();
         const reserve = await call('music_reserve_mixdown', u.auth, song, version, job, asset, key, 'Pop ambient track', 1920044, 'a'.repeat(64), 10, '[]', false, false);
         assert.equal(reserve.ok, true, JSON.stringify(reserve));
@@ -121,16 +126,16 @@ describe('Music actor identities and blocks (0570)', { skip: !DATABASE_URL && 'D
             await second.end(); await first.end();
         }
     });
-    it('mints one opaque id across creator/commenter names and repeated publication writes', async () => {
+    it('mints one opaque id across creator/commenter display names and repeated publication writes', async () => {
         const id = await actor(creator), listenerId = await actor(listener);
         assert.equal((await call('music_comments_read_for_viewer', track.slug, alice.auth, null)).comments[0].author_id, listenerId, 'non-creator commenter has an opaque id');
-        const update = await call('music_publish_song', creator.auth, track.song, track.version, 'renamed_creator', 'New name', true, false, 'test-music-blocks', randomUUID());
-        assert.equal(update.ok, true); track.handle = 'renamed_creator';
+        const update = await call('music_publish_song', creator.auth, track.song, track.version, creator.handle, 'New name', true, false, 'test-music-blocks', randomUUID());
+        assert.equal(update.ok, true);
         assert.equal(await actor(creator), id);
         assert.equal((await call('music_resolve_publication', track.slug)).track.creator_id, id);
         const profile = await call('music_read_public_profile', track.handle);
         assert.equal(profile.profile.creator_id, id); assert.ok(profile.tracks.every(t => t.creator_id === id));
-        await publish(listener, 'listener_now_creator', 'New listener name');
+        await publish(listener, listener.handle, 'New listener name');
         assert.equal(await actor(listener), listenerId);
         const anonymous = await call('music_comments_read', track.slug, null, null);
         assert.ok(anonymous.comments.every(c => !Object.hasOwn(c, 'author_id')));

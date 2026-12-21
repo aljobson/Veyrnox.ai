@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
@@ -22,7 +23,7 @@ const refusedAs = async (role, sql, args = []) => {
 async function person(label) {
   const a = randomUUID();
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [a, `${a}@example.invalid`]);
-  await rpc('create_cinema_profile', a, randomUUID(), { username: `b_${a.replaceAll('-', '').slice(0, 20)}`, display_name: label });
+  await rpc('create_cinema_profile', a, randomUUID(), { username: await activateTestPublicHandle(c, a, 'cinema'), display_name: label });
   const row = (await q('SELECT u.id, p.username FROM public.users u JOIN public.cinema_profiles p ON p.user_id=u.id WHERE u.auth_id=$1', [a]))[0];
   return { auth: a, id: row.id, username: row.username };
 }
@@ -100,7 +101,7 @@ try {
 
   // A tombstoned account keeps no blocks, its own or against it.
   await rpc('block_cinema_user', bob.auth, alice.username);
-  await q('UPDATE public.users SET deleted_at = now() WHERE id=$1', [bob.id]);
+  await eraseTestAccount(c, bob.auth);
   assert.equal((await q('SELECT count(*)::int AS n FROM public.user_blocks WHERE blocker_id=$1 OR blocked_id=$1', [bob.id]))[0].n, 0);
   assert.equal((await rpc('block_cinema_user', alice.auth, bob.username)).error, 'user_not_found');
 

@@ -31,6 +31,10 @@ try {
       ('${viewer}','${viewer}','album-viewer@example.test',false),
       ('${viewer2}','${viewer2}','album-viewer-2@example.test',false),
       ('${admin}','${admin}','album-admin@example.test',true);
+    INSERT INTO private.handle_registry(handle,kind,owner_user_id) VALUES ('album_owner','canonical','${owner}');
+    UPDATE public.users SET handle='album_owner',handle_set_at=now() WHERE id='${owner}';
+    INSERT INTO private.handle_surface_consents(user_id,surface,handle,consented_at)
+      VALUES ('${owner}','music_creator_profiles','album_owner',now());
     INSERT INTO public.music_actors(user_id,public_id) VALUES ('${owner}','${actor}');
     INSERT INTO public.music_creator_profiles(user_id,handle,display_name) VALUES ('${owner}','album_owner','Album Owner');
     INSERT INTO public.music_workspaces(id,user_id,name,is_default,idempotency_key) VALUES

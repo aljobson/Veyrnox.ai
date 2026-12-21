@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {activateTestPublicHandle} from './lib/test-public-handle.mjs';
 
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
@@ -18,7 +19,7 @@ try {
   const migration=await readFile(new URL('../packages/db/schema/supabase/0164_cinema_proxy_transfers.sql',import.meta.url),'utf8');
   await q('BEGIN');await c.query(migration);await c.query(migration);await q('ROLLBACK');
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);
-  await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:`p_${actor.replaceAll('-','').slice(0,20)}`,display_name:'Proxy test'}]);
+  await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:await activateTestPublicHandle(c,actor,'cinema'),display_name:'Proxy test'}]);
   await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)",[actor]);
 
   const content=(await draft()).id,row=await reserve(content),uid=randomUUID().replaceAll('-','');

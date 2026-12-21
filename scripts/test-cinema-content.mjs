@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
-const actors=Array.from({length:3},()=>randomUUID());
+const actors=Array.from({length:4},()=>randomUUID());
 const q=async(sql,args=[]) => (await c.query(sql,args)).rows;
 const value=async(sql,args=[]) => (await q(sql,args))[0]?.value;
 const draft=(patch={})=>({content_type:'SERIES',parent_id:null,position:null,title:'Private story',synopsis:'A new story',language:'en',ai_disclosures:[],...patch});
@@ -18,7 +19,7 @@ try {
   const migration=await readFile(new URL('../packages/db/schema/supabase/0134_cinema_content_drafts.sql',import.meta.url),'utf8');await c.query('BEGIN');await c.query(migration);await c.query(migration);await c.query('ROLLBACK'); // idempotency proof, rolled back so later migrations' function bodies stay in force
   for(const actor of actors) {
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);
-    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:`d_${actor.replaceAll('-','').slice(0,20)}`,display_name:'Draft author'}]);
+    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:await activateTestPublicHandle(c,actor,'cinema'),display_name:'Draft author'}]);
   }
   const balances=()=>q('SELECT u.auth_id,b.balance,b.free_balance FROM public.users u JOIN public.credit_balances b ON b.user_id=u.id WHERE u.auth_id=ANY($1::text[]) ORDER BY u.auth_id',[actors]);
   const before=await balances();
@@ -65,11 +66,13 @@ try {
   // Service callers can only use the narrow RPC, with ownership still checked.
   await q('BEGIN');await q('SET LOCAL ROLE service_role');assert.equal((await list(actors[1],a.id)).error,'content_not_found');await q('ROLLBACK');
   assert.deepEqual(await balances(),before);
-  // Auth deletion revokes access immediately, but the support deletion workflow
-  // removes the Cinema profile separately (public users retain financial records).
-  await q('DELETE FROM auth.users WHERE id=$1',[actors[0]]);
-  assert.equal((await list(actors[0])).error,'creator_required');
-  assert.equal((await save(actors[0],key)).error,'creator_required');
+  // Auth deletion revokes access immediately. Use a content-free account because
+  // the account-deletion contract correctly blocks owners with Cinema content.
+  await eraseTestAccount(c,actors[3]);
+  assert.equal((await list(actors[3])).error,'creator_required');
+  assert.equal((await save(actors[3],key)).error,'creator_required');
+  // Support can remove a live Cinema profile separately while public users retain
+  // their financial records; the profile cascade removes that owner's drafts.
   await q('DELETE FROM public.cinema_profiles WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',[actors[0]]);
   assert.equal(await value('SELECT count(*)::int AS value FROM public.cinema_content WHERE id=ANY($1::uuid[])',[[a.id,b.id,e.id]]),0);
   console.log('Cinema draft checks passed: hierarchy, isolation, roles/status, replay, concurrent edits/creates, quotas, RLS/grants, deletion and unchanged credits.');
