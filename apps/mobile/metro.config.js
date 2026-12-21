@@ -9,6 +9,7 @@ config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
 // Pure shared document validation; do not expose the web app's node_modules/React.
 config.watchFolders = [...new Set([...(config.watchFolders || []),
     path.resolve(__dirname, '../../app/veyrnox/_lib'), path.resolve(__dirname, '../../lib'),
+    path.resolve(__dirname, '../../public/showcase'),
 ])];
 
 // Only explicitly flagged native EAS release artifacts contain RNPurchases.

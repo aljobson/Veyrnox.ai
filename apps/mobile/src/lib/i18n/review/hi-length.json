@@ -2982,6 +2982,36 @@
     "ratio": 1.89
   },
   {
+    "id": "canvas.fit",
+    "english": "Fit to view",
+    "translation": "स्क्रीन में फ़िट करें",
+    "ratio": 1.91
+  },
+  {
+    "id": "canvas.undoLayout",
+    "english": "Undo layout",
+    "translation": "लेआउट पूर्ववत करें",
+    "ratio": 1.64
+  },
+  {
+    "id": "canvas.loading",
+    "english": "Loading preview…",
+    "translation": "पूर्वावलोकन लोड हो रहा है…",
+    "ratio": 1.63
+  },
+  {
+    "id": "canvas.drag",
+    "english": "· Drag title to move",
+    "translation": "· स्थान बदलने के लिए शीर्षक खींचें",
+    "ratio": 1.7
+  },
+  {
+    "id": "canvas.seconds",
+    "english": "s",
+    "translation": "से",
+    "ratio": 2
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "जोड़ें",

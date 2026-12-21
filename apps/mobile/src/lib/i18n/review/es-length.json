@@ -5352,6 +5352,24 @@
     "ratio": 1.64
   },
   {
+    "id": "canvas.clip",
+    "english": "Clip",
+    "translation": "Recortar",
+    "ratio": 2
+  },
+  {
+    "id": "canvas.fit",
+    "english": "Fit to view",
+    "translation": "Ajustar a la vista",
+    "ratio": 1.64
+  },
+  {
+    "id": "canvas.seconds",
+    "english": "s",
+    "translation": "seg",
+    "ratio": 3
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",

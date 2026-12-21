@@ -2898,6 +2898,12 @@
     "ratio": 2.75
   },
   {
+    "id": "canvas.undoBlank",
+    "english": "Undo start blank",
+    "translation": "تراجع عن البدء بلوحة فارغة",
+    "ratio": 1.63
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "إضافة",

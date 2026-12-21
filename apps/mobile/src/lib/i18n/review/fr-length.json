@@ -8082,6 +8082,84 @@
     "ratio": 1.64
   },
   {
+    "id": "canvas.editText",
+    "english": "Edit text",
+    "translation": "Modifier le texte",
+    "ratio": 1.89
+  },
+  {
+    "id": "canvas.clip",
+    "english": "Clip",
+    "translation": "Découper",
+    "ratio": 2
+  },
+  {
+    "id": "canvas.gestures",
+    "english": "Pinch to zoom · Drag a title to move",
+    "translation": "Pincez pour zoomer et faites glisser le titre pour déplacer",
+    "ratio": 1.64
+  },
+  {
+    "id": "canvas.addNode",
+    "english": "Add node",
+    "translation": "Ajouter un nœud",
+    "ratio": 1.88
+  },
+  {
+    "id": "canvas.fromAssets",
+    "english": "From assets",
+    "translation": "Depuis les ressources",
+    "ratio": 1.91
+  },
+  {
+    "id": "canvas.layout",
+    "english": "Auto layout",
+    "translation": "Disposition automatique",
+    "ratio": 2.09
+  },
+  {
+    "id": "canvas.undoLayout",
+    "english": "Undo layout",
+    "translation": "Annuler la disposition",
+    "ratio": 2
+  },
+  {
+    "id": "canvas.undoBlank",
+    "english": "Undo start blank",
+    "translation": "Annuler le nouveau canevas",
+    "ratio": 1.63
+  },
+  {
+    "id": "canvas.addComment",
+    "english": "Add a comment",
+    "translation": "Ajouter un commentaire",
+    "ratio": 1.69
+  },
+  {
+    "id": "canvas.save",
+    "english": "Save to assets",
+    "translation": "Enregistrer dans les ressources",
+    "ratio": 2.21
+  },
+  {
+    "id": "canvas.play",
+    "english": "Tap Play to preview",
+    "translation": "Touchez Lecture pour voir l’aperçu",
+    "ratio": 1.79
+  },
+  {
+    "id": "canvas.drag",
+    "english": "· Drag title to move",
+    "translation": "· Faites glisser le titre pour déplacer",
+    "ratio": 1.95
+  },
+  {
+    "id": "canvas.seconds",
+    "english": "s",
+    "translation": "sec",
+    "ratio": 3
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

@@ -33,7 +33,7 @@ jobs:
         env:
           NEXT_PUBLIC_POSTHOG_KEY: phc_synthetic_privacy_qa
           APP_RUNTIME_FLAGS: '{"musicVideo":true,"musicVideoModels":true}'
-          MUSIC_RUNTIME_FLAGS: '{"ui":true}'
+          MUSIC_RUNTIME_FLAGS: '{"ui":true,"library":true}'
         run: npm run build -- --webpack
       - name: Pack owned application build
         run: tar --exclude='.next/cache' -czf "$RUNNER_TEMP/authenticated-feature-next.tgz" .next
@@ -90,7 +90,7 @@ jobs:
           EDITOR_TIMELINE_ENABLED: 'true'
           EDITOR_MULTITRACK_ENABLED: 'true'
           APP_RUNTIME_FLAGS: '{"musicVideo":true,"musicVideoModels":true}'
-          MUSIC_RUNTIME_FLAGS: '{"ui":true}'
+          MUSIC_RUNTIME_FLAGS: '{"ui":true,"library":true}'
         run: |
           set -euo pipefail
           mkdir -p "test-results/authenticated-feature-${{ matrix.shard }}"
