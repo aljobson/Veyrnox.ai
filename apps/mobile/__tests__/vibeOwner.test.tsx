@@ -1,3 +1,4 @@
+import { WelcomeFlow } from '../src/lib/WelcomeFlow';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -7,22 +8,9 @@ import type { CreatorAnswers } from '../src/lib/creatorAnswers';
 import { bindCacheUser, getCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { loadVibe, runVibeIntent, storeVibe } from '../src/lib/creatorProfileStore';
 import { t } from '../src/lib/i18n';
-import { GateStateContext } from '../src/lib/GateStateContext';
-import { afterWelcomeHref } from '../src/lib/hardPaywall';
-let mockFrom: string | undefined;
-let mockWelcomeFlag = 'false';
-let mockSheetFlag = 'false';
-// Expo can inline public environment values before Jest runs.
-jest.mock('../src/lib/hardPaywall', () => {
-    const actual = jest.requireActual('../src/lib/hardPaywall');
-    return { ...actual, hardPaywallEnabled: () => actual.hardPaywallEnabled(mockWelcomeFlag) };
-});
-jest.mock('../src/billing/paywallGate', () => {
-    const actual = jest.requireActual('../src/billing/paywallGate');
-    return { ...actual, paywallsEnabled: () => actual.paywallsEnabled(mockSheetFlag) };
-});
 const mockDisk = new Map<string, string>();
 let mockGeneration = 0;
+let mockParams: { from?: string } = {};
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
 const mockApi = { request: jest.fn(), getBalance: async () => ({ balance: 100 }) };
 const mockTask = (): SessionTask => { const gen = mockGeneration, user = getCacheUser() ?? null; return { gen, user, current: () => gen === mockGeneration && user === (getCacheUser() ?? null), tokens: async () => null }; };
@@ -30,7 +18,7 @@ const mockFocus = new Set<() => void>();
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: mockGeneration, beginSessionTask: mockTask, getAccessToken: mockTask, canReloadSession: () => true }) }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(async (key: string) => mockDisk.get(key) ?? null), setItemAsync: jest.fn(async (key: string, value: string) => { mockDisk.set(key, value); }), deleteItemAsync: jest.fn(async (key: string) => { mockDisk.delete(key); }) }));
 jest.mock('../src/lib/creatorProfile', () => ({ ...jest.requireActual('../src/lib/creatorProfile'), CREATOR_PROFILE_ENABLED: true }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => mockRouter, useLocalSearchParams: () => ({ from: mockFrom }), useFocusEffect: (cb: any) => require('react').useEffect(() => { mockFocus.add(cb); const cleanup = cb(); return () => { mockFocus.delete(cb); cleanup?.(); }; }, [cb]) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => mockRouter, useLocalSearchParams: () => mockParams, useFocusEffect: (cb: any) => require('react').useEffect(() => { mockFocus.add(cb); const cleanup = cb(); return () => { mockFocus.delete(cb); cleanup?.(); }; }, [cb]) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../src/components/ui', () => {
     const component = (name: string) => ({ children, ...props }: any) => require('react').createElement(name, props, children);
@@ -87,33 +75,17 @@ test('same-account generation change cancels a late completion', async () => {
     expect(mockRouter.back).not.toHaveBeenCalled(); expect(noteOnboardingCompleted).not.toHaveBeenCalled();
 });
 
-describe('Welcome exit', () => {
-    afterEach(() => { mockFrom = undefined; mockWelcomeFlag = mockSheetFlag = 'false'; });
-
-    test.each([
-        ['true', 'true', 'locked', { pathname: '/paywall', params: { offering: 'generation' } }],
-        ['true', 'false', 'locked', '/credits'],
-        ['true', 'false', 'open', '/'],
-        ['true', 'true', 'open', '/'],
-        ['false', 'true', 'locked', '/'],
-    ] as const)('welcome flag %s, store sheet %s, access %s', async (flag, rc, state, expected) => {
-        mockWelcomeFlag = flag; mockSheetFlag = rc;
-        mockFrom = 'welcome';
+test('Welcome Vibe finishes before the deferred tool opens', async () => {
+    mockParams = { from: 'welcome' };
+    const finishVibe = jest.fn(() => '/editor' as const);
+    try {
         mockApi.request.mockResolvedValue({ status: 'skipped' });
-        await act(async () => { root.render(<GateStateContext.Provider value={state}><Vibe /></GateStateContext.Provider>); await tick(); });
-        expect(mockRouter.replace).toHaveBeenCalledTimes(1);
-        expect(mockRouter.replace).toHaveBeenCalledWith(expected);
-        expect(mockRouter.back).not.toHaveBeenCalled();
-    });
-
-    test('waits for the welcome balance, then lets a credited account through', async () => {
-        mockWelcomeFlag = 'true';
-        mockFrom = afterWelcomeHref(true, true).split('from=')[1];
-        mockApi.request.mockResolvedValue({ status: 'skipped' });
-        await act(async () => { root.render(<GateStateContext.Provider value="checking"><Vibe /></GateStateContext.Provider>); await tick(); });
-        expect(mockRouter.replace).not.toHaveBeenCalled();
-        await act(async () => root.render(<GateStateContext.Provider value="open"><Vibe /></GateStateContext.Provider>));
+        await act(async () => {
+            root.render(<WelcomeFlow.Provider value={{ deferTool: jest.fn(), finishVibe }}><Vibe /></WelcomeFlow.Provider>);
+            await tick();
+        });
+        expect(finishVibe).toHaveBeenCalledTimes(1);
         expect(mockRouter.replace).toHaveBeenCalledWith('/');
-        expect(mockApi.request).toHaveBeenCalledTimes(1);
-    });
+        expect(mockRouter.push).toHaveBeenCalledWith('/editor');
+    } finally { mockParams = {}; }
 });
