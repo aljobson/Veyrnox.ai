@@ -10,7 +10,7 @@ test('read-only existing layer remove/mute/add never write localStorage; stale a
   const h = harness(), saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); let writes = 0;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => JSON.stringify([layer]), setItem: () => { writes++; } } });
   t.after(() => { h.close(); if (saved) Object.defineProperty(globalThis, 'localStorage', saved); else delete globalThis.localStorage; });
-  const { useBeatLoopLayers } = h.load('useBeatLoopLayers', { '../../../_lib/gateway': {}, '../../../_lib/music/beat/magicBar.mjs': magic }, 'js');
+  const { useBeatLoopLayers } = h.load('useBeatLoopLayers', { '../../../_lib/gateway': {}, '../../../_lib/mediaFetch': {}, '../../../_lib/music/beat/magicBar.mjs': magic }, 'js');
   const current = { current: v5BeatFixture() }; let loops;
   h.render(() => { loops = useBeatLoopLayers(current.current.id, false, current); }); await h.settle();
   for (const act of [() => loops.remove(layer.songId), () => loops.toggleMute(layer.songId), () => loops.add(layer)]) { act(); await h.settle(); }

@@ -8,6 +8,12 @@ import { createMeasuredVideoCache, measureFinishedVideo } from '../../../lib/vid
 import { videoShapeLabel } from './VideoShapeBadge';
 const request = (path, options) => gatewayFetch(path.replace('/api/v1', ''), options);
 
+// QA-3 (UAT 2026-12-21 C-11): "Creating for Smart Cut" is only true after Smart Cut was opened in this browser tab and
+// before it was submitted. useSmartCutIntent sets this sessionStorage mark and EditSheet removes it on submit, so a
+// user who never started a Smart Cut sees no hint, whatever the shape of their newest video.
+export const SMART_CUT_SESSION_KEY = 'veyrnox_smart_cut_session';
+const smartCutStarted = () => { try { return globalThis.sessionStorage?.getItem(SMART_CUT_SESSION_KEY) === '1'; } catch { return false; } };
+
 const ShapeSession = createContext(['', () => {}]);
 export function SmartCutShapeSession({ children }) {
   const state = useState('');
@@ -22,8 +28,10 @@ function ShapeHint({ completedJobKey, video, options = [], value, onChange, acto
   const account = useSyncExternalStore(onSessionChange, getStoredUserId, () => null);
   const [cachedVideo] = useState(createMeasuredVideoCache);
   const [snapshot, setSnapshot] = useState(null);
+  // Read once per Create mount: the server and the first paint render nothing either way, as no video is known yet.
+  const [started] = useState(smartCutStarted);
   const previous = snapshot?.account === account ? snapshot.item : null;
-  const enabled = video && options.length > 0 && !jobs;
+  const enabled = video && options.length > 0 && !jobs && started;
   useEffect(() => {
     let live = true;
     if (enabled && account) cachedVideo(request, account, completedJobKey, () => getStoredUserId() === account).then(item => { if (live) setSnapshot({ account, item }); }).catch(() => {});

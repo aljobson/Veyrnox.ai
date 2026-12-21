@@ -104,14 +104,15 @@ function agent(balance, loading = false) {
   });
   return renderToStaticMarkup(React.createElement(Page));
 }
-test('Video Agent offers a read-only balance retry and never enables paid approval until balance is confirmed', () => {
+test('Video Agent offers a read-only balance retry and disables paid approval until the balance can cover it', () => {
   const approval = html => html.match(/<button[^>]*data-testid="agent-approve"[^>]*>/)?.[0];
   assert.match(approval(agent(null)), /\sdisabled=/);
   assert.match(agent(null), />Retry balance</);
   assert.doesNotMatch(agent(null), /You need 165 more/);
   assert.match(approval(agent(200, true)), /\sdisabled=/);
   assert.doesNotMatch(approval(agent(200)), /\sdisabled=/);
-  assert.doesNotMatch(approval(agent(164)), /\sdisabled=/);
+  assert.match(approval(agent(164)), /\sdisabled=/);
+  assert.match(approval(agent(164)), /aria-describedby="agent-shortfall"/);
   const source = read('app/veyrnox/app/video-agent/page.js');
   assert.match(source, /catch\s*\{\s*if \(request === balanceRequest\.current\) setBalance\(null\)/);
   assert.match(source, /onClick=\{refreshBalance\}/);

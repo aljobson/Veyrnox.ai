@@ -34,8 +34,10 @@ test('editing the brief or aspect drops the plan, so a stale plan can never be a
     assert.match(page, /setValue\(value\); setPlan\(null\);/);
 });
 
-test('Approve is disabled when the plan has expired or the balance is unknown', () => {
-    assert.match(page, /disabled=\{busy \|\| expired \|\| balanceLoading \|\| balance == null \|\| stalePlan \|\| !narration\.ok\}/);
+test('Approve is disabled when the plan has expired, the balance is unknown or too low', () => {
+    // UAT C-9: too low a balance disables Create, and the shortfall line under the plan says why.
+    assert.match(page, /disabled=\{busy \|\| expired \|\| balanceLoading \|\| balance == null \|\| balanceState === 'insufficient' \|\| stalePlan \|\| !narration\.ok\} describedBy=\{balanceState === 'insufficient' \? 'agent-shortfall' : undefined\}/);
+    assert.match(page, /<p id="agent-shortfall" data-testid="agent-shortfall"/);
     assert.match(page, /if \(inFlight\.current \|\| !plan \|\| expired \|\| cannotAfford \|\| stalePlan \|\| !narration\.ok \|\| plan\.draftVersion !== draftVersion\.current\) return;/);
 });
 
@@ -75,4 +77,15 @@ test('pickResumable takes the newest matching job and ignores other models and b
     assert.equal(pickResumable([{ model_id: 'video-agent' }, null, { job_id: '', model_id: 'video-agent' }], 'video-agent'), null);
     assert.equal(pickResumable(undefined, 'video-agent'), null);
     assert.equal(pickResumable([{ job_id: 'x', model_id: 'video-agent', credits: 'abc' }], 'video-agent').credits, 0);
+});
+
+test('G-7: the Brief and Narration boxes carry their visible label as their accessible name', () => {
+    // The <label htmlFor> stays; the aria-label repeats the same translated words on the textarea itself, so the
+    // name survives any tool or wrapper that does not follow label[for] (UAT 2026-12-21 read both as empty textboxes).
+    assert.match(page, /<label htmlFor="brief"[^>]*>\{t\('app\.videoAgent\.brief'\)\}<\/label>/);
+    assert.match(page, /<PromptBox enhance autoSize id="brief" aria-label=\{t\('app\.videoAgent\.brief'\)\}/);
+    assert.match(page, /<label htmlFor="narration-text"[^>]*>\{t\('app\.videoAgent\.narration'\)\}<\/label>/);
+    assert.match(page, /<PromptBox autoSize id="narration-text" aria-label=\{t\('app\.videoAgent\.narration'\)\}/);
+    const box = readFileSync(new URL('../app/veyrnox/_components/PromptBox.js', import.meta.url), 'utf8');
+    assert.match(box, /<textarea dir="auto" \{\.\.\.rest\}/, 'PromptBox hands id and aria-label to the textarea');
 });

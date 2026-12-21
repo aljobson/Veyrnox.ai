@@ -4,6 +4,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 const EDITOR_FLAG = 'veyrnox_editor';
 const EDITOR_FLAG_EVENT = 'veyrnox:editor-preview';
+// Same key as SMART_CUT_SESSION_KEY in _components/SmartCutShapeHint.js: Create's "Creating for Smart Cut" hint reads
+// it, so the hint shows only after Smart Cut was opened in this tab; EditSheet removes it on submit (QA-3, UAT C-11).
+export const SMART_CUT_SESSION_KEY = 'veyrnox_smart_cut_session';
+export function markSmartCutSession() { try { window.sessionStorage.setItem(SMART_CUT_SESSION_KEY, '1'); } catch { /* no hint without storage */ } }
 const editorFlag = () => { try { return window.localStorage.getItem(EDITOR_FLAG) === '1'; } catch { return false; } };
 const off = () => false;
 const subscribe = (onChange) => {
@@ -22,7 +26,7 @@ export function useSmartCutIntent(onOpen, { editorKey = EDITOR_FLAG, getEditorFl
     const readIntent = () => {
       const active = window.location.hash === '#smart-cut';
       setSmartCutIntent(active);
-      if (active) onOpen();
+      if (active) { markSmartCutSession(); onOpen(); }
     };
     readIntent();
     window.addEventListener('hashchange', readIntent);
