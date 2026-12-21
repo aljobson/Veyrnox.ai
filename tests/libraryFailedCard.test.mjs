@@ -51,7 +51,10 @@ test('G-2: Delete is named by the card title, not the job id', () => {
 
 test('G-6: each Add to edit button carries its card title', () => {
   const card = read('app/veyrnox/_components/LibraryJobCard.js');
-  assert.match(card, /data-testid="library-add-to-edit" aria-label=\{`\$\{t\("app\.library\.addToEdit"\)\}: \$\{title\}`\}/);
+  // The literal aria-label stays (the product index reads it); aria-labelledby adds the card title to the name.
+  assert.match(card, /data-testid="library-add-to-edit" id=\{addId\} aria-label=\{t\("app\.library\.addToEdit"\)\} aria-labelledby=\{`\$\{addId\} \$\{addId\}-name`\}/);
+  assert.match(card, /<span id=\{`\$\{addId\}-name`\} hidden>\{title\}<\/span>\s*<\/button>/);
+  assert.match(card, /const addId = useId\(\);/);
 });
 
 test('C-10: the failed delete text exists in every language', async () => {
