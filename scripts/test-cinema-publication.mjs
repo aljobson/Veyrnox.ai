@@ -44,6 +44,7 @@ try {
   await c.query('BEGIN'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK');
 
   const creator = await person('creator'), admin = await person('administrator'), viewer = await person(), stranger = await person('creator');
+  const creatorHandle = await value('SELECT handle AS value FROM public.users WHERE auth_id=$1', [creator]);
   const viewerId = await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [viewer]);
   assert.equal((await value("SELECT public.ledger_grant($1,20,'grant:test-publication') AS value", [viewerId])).ok, true);
   const series = await save(creator, draft());
@@ -121,7 +122,7 @@ try {
   for (const id of [series, season, ...eps]) assert.equal(await status(id), 'PUBLISHED/PUBLIC');
   const list = await catalogue();
   const entry = list.find((t) => t.id === series);
-  assert.deepEqual([entry.title, entry.episode_count, entry.username.startsWith('p_'), entry.duration_seconds], ['Published story', 7, true, null]);
+  assert.deepEqual([entry.title, entry.episode_count, entry.username, entry.duration_seconds], ['Published story', 7, creatorHandle, null]);
   assert.equal(list.some((t) => t.id === film), false, 'the film is still a draft');
   assert.deepEqual(entry.categories, ['drama', 'thriller']);
   assert.equal((await catalogue(50, null, 'thriller')).some((t) => t.id === series), true);
