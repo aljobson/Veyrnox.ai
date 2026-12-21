@@ -203,7 +203,9 @@ test('Describe requests respect the unchanged Suno contract, including its custo
   const model = { id: 'ace-step-1.5', ...crunEntitlement({ id: 'ace-step-1.5' }) };
   const vocals = sunoDescribeQuoteRequest({ model, prompt: 'Harbour song', instrumental: false, title: 'Local working title', durationSeconds: 120 });
   assert.equal(parseCrunMusicQuote(vocals).ok, true); assert.equal(vocals.instrumental, false);
-  assert.equal(vocals.title, undefined); assert.equal(vocals.duration_seconds, undefined);
+  // UAT 2026-12-21 C-4: the typed title names the vocal song; Suno still gets the simple brief.
+  assert.equal(vocals.title, 'Local working title'); assert.equal(parseCrunMusicQuote(vocals).providerMode, 'simple');
+  assert.equal(vocals.duration_seconds, undefined);
   for (const durationSeconds of [60, 120, 180]) {
     const request = sunoDescribeQuoteRequest({ model, prompt: 'Harbour song', instrumental: true, title: '', durationSeconds });
     const parsed = parseCrunMusicQuote(request); assert.equal(parsed.ok, true); assert.equal(parsed.providerMode, 'custom'); assert.equal(parsed.durationSeconds, durationSeconds);
