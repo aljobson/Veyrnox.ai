@@ -521,7 +521,7 @@ test('HTTP 505 is a route refusal only when the reply itself says 505', async (t
 
   let sent = 0, answer;
   t.mock.method(globalThis, 'fetch', async () => { sent += 1; return answer(); });
-  for (const provider_endpoint of ['crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v']) {
+  for (const provider_endpoint of ['crun:google/veo3-1-lite-t2v', 'crun:bytedance/seedance2-0-fast-t2v']) {
     answer = reply(505, { code: 505, message: 'vendor text' });
     const refused = await submitTask(job({ provider_endpoint }), { apiKey: 'key' });
     assert.deepEqual([refused.ok, refused.outcome, refused.scope, refused.errorCode],
@@ -530,5 +530,5 @@ test('HTTP 505 is a route refusal only when the reply itself says 505', async (t
     answer = () => new Response('<html>505 HTTP Version Not Supported</html>', { status: 505 });
     assert.equal((await submitTask(job({ provider_endpoint }), { apiKey: 'key' })).outcome, 'unknown');
   }
-  assert.equal(sent, 6, 'one request for each order');
+  assert.equal(sent, 4, 'one request for each order');
 });

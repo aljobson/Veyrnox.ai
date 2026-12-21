@@ -142,16 +142,14 @@ test('derived beat data does not overwrite a preselected draft until the person 
   assert.deepEqual(page.saves[0][1].cutsMs, [2000]);
 });
 
-const KLING = 'kling-2.6-pro-kie', FAST = 'veo-3.1-fast-kie';
+const KLING = 'kling-2.6-pro-kie';
 test('a model with another shot length refills the shots, keeps the edited one and chooses the cuts again', async t => {
   const page = await mount(t, { models: true });
   page.form.changePart({ lengthSeconds: 15 }); let form = page.render();
   assert.equal(form.board.shots.length, 2);
   form.editShot(0, 'My own first shot'); form = page.render();
   form.setBeat({ cutsMs: [7500], captions: null, captionStyle: null }); form = page.render();
-  form.chooseModel(FAST); form = page.render();
-  assert.equal(form.modelId, FAST);
-  assert.deepEqual([form.board.shots.length, form.beat.cutsMs], [2, [7500]], 'the same shot length changes nothing');
+  // Veo 3.1 Fast, the other 8-second model, is off sale (0724, UAT C-3), so the same-length case is not shown here.
   form.chooseModel(KLING); form = page.render();
   assert.equal(form.board.shots.length, 3);
   assert.equal(form.board.shots[0], 'My own first shot');

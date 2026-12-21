@@ -314,6 +314,17 @@ test('only draft, quote and generation routes opt into the expanded body ceiling
   for (const source of files) assert.match(source, /readMusicJson\(request, MUSIC_CRUN_JSON_MAX_BYTES\)/);
 });
 
+test('a vocal title names the song and stays on the simple path; vocal advanced controls still need lyrics (UAT 2026-12-21 C-4)', () => {
+  const vocal = { provider_contract: MUSIC_CRUN_CONTRACT, model_id: 'ace-step-1.5', prompt: 'Harbour song', instrumental: false };
+  const titled = parseCrunMusicQuote({ ...vocal, title: ' Harbour Lights ' });
+  assert.equal(titled.ok, true);
+  assert.equal(titled.title, 'Harbour Lights');
+  assert.equal(titled.providerMode, 'simple');
+  assert.deepEqual(parseCrunMusicQuote({ ...vocal, title: 'Harbour Lights', variety: 25 }), { ok: false, error: 'lyrics_required' });
+  const instrumental = parseCrunMusicQuote({ ...vocal, instrumental: true, title: 'Night Drive' });
+  assert.equal(instrumental.providerMode, 'custom', 'an instrumental title still selects custom mode');
+});
+
 test('control characters are refused in every free-text field, tabs and newlines stay allowed', () => {
   const simple = { provider_contract: MUSIC_CRUN_CONTRACT, model_id: 'ace-step', instrumental: true };
   assert.deepEqual(parseCrunMusicQuote({ ...simple, prompt: 'a\u0000b' }), { ok: false, error: 'prompt_invalid' });

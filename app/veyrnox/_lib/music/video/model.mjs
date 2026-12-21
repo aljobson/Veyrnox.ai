@@ -12,18 +12,19 @@ const define = (id, name, endpoint, shotSeconds, shotResolution, promptMax, { as
 
 /**
  * Every text-to-video model. All of them are offered (owner decision, 21 Dec 2026: nothing in Create is unavailable);
- * `offered: false` remains for a model that cannot be bought for a music video. Hailuo has no shape input and always
+ * `offered: false` marks a model that cannot be bought for a music video: Veo 3.1 and Veo 3.1 Fast are off sale
+ * (0724, UAT C-3). Hailuo has no shape input and always
  * makes 16:9. Wan takes fewer characters than a full look and a full shot hold, so the form and the server check the two together.
  */
 export const MUSIC_VIDEO_SHOT_MODELS = Object.freeze([
   define('veo-3.1-lite-kie', 'Veo 3.1 Lite', 'crun:google/veo3-1-lite-t2v', 8, '720p', 3500),
-  define('veo-3.1-fast-kie', 'Veo 3.1 Fast', 'crun:google/veo3-1-fast-t2v', 8, '720p', 3500),
+  define('veo-3.1-fast-kie', 'Veo 3.1 Fast', 'crun:google/veo3-1-fast-t2v', 8, '720p', 3500, { offered: false }),
   define('kling-2.6-pro-kie', 'Kling 2.6 Pro', 'crun:kling/v2-6', 5, '1080p', 2500),
   define('seedance-2.0-fast', 'Seedance 2.0 Fast', 'crun:bytedance/seedance2-0-fast-t2v', 5, '720p', 30000),
   define('magi-2', 'MAGI-2', 'crun:sandai/magi-2-t2v', 5, '1080p', 15000),
   define('hailuo-02-kie', 'MiniMax Hailuo 02', 'market:hailuo/02-text-to-video-standard', 6, '768p', 1500, { aspects: LANDSCAPE_ONLY }),
   define('wan-2.5-kie', 'Wan 2.5', 'market:wan/2-5-text-to-video', 5, '720p', 800),
-  define('veo-3.1-kie', 'Veo 3.1', 'crun:google/veo3-1-t2v', 8, '720p', 3500),
+  define('veo-3.1-kie', 'Veo 3.1', 'crun:google/veo3-1-t2v', 8, '720p', 3500, { offered: false }),
 ]);
 /** The models a person can choose. The first is the default: the fastest one measured, and the cheapest. Choosing needs the musicVideoModels switch. */
 export const MUSIC_VIDEO_MODELS = Object.freeze(MUSIC_VIDEO_SHOT_MODELS.filter((model) => model.offered));

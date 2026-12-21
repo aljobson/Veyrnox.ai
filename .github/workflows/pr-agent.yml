@@ -8,7 +8,7 @@ name: pr-agent
 on:
   pull_request:
     types: [opened, reopened, ready_for_review]
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers] guarded command-only integration; never checks out or runs PR code
     types: [created]
 
 permissions: {}

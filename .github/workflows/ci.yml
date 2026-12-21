@@ -43,7 +43,7 @@ jobs:
           import { createHash } from 'node:crypto';
           import assert from 'node:assert/strict';
 
-          const pin = '6fdf6ef4b14d3d4fd845147abf04fd0a907d9acf9773d623fb37bbf999a064ad';
+          const pin = 'ba4c8adac0c1411ba19ae54f5430599799924739d2a789d2f185dc7fb6b69c9d';
           const scopeFile = 'tools/bla/scope.json';
           const pins = new Map([
             ['.github/workflows/ci.yml', /^          const pin = '([a-f0-9]{64})';$/gm],
@@ -148,22 +148,14 @@ jobs:
           }
           NODE
 
-  build-test:
+  quality:
     needs: bla-policy
-    if: ${{ !cancelled() }}
-    # This job installs Ubuntu media packages. Pin the image so an
-    # ubuntu-latest migration cannot strand the required gate on a new mirror.
+    if: ${{ needs.bla-policy.result == 'success' }}
     runs-on: ubuntu-24.04
-    # Installing ffmpeg can stall on the hosted runner's Ubuntu mirror. Keep
-    # enough headroom for that external download plus the actual test/build.
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - name: Require successful BLA policy verification
-        if: needs.bla-policy.result != 'success'
-        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
           fetch-depth: 2
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -212,6 +204,44 @@ jobs:
       - name: Client credential boundaries
         run: npm run test:security
 
+      # tsx strips types without checking them, so packages/catalog and
+      # packages/db were never type-checked anywhere. That is how a Modality
+      # union that its own rows violated sat in the file CLAUDE.md calls
+      # normative for pricing. Uses the repo's pinned typescript (a root
+      # devDependency since #330), so this checks the version that ships.
+      - name: Type check
+        run: |
+          # Source only. The acceptance tests import `pg`, which
+          # ledger-tests.yml installs ad-hoc; type-checking them belongs there.
+          npx tsc --noEmit --skipLibCheck --allowImportingTsExtensions \
+            --target es2022 --module esnext --moduleResolution bundler \
+            --strict false \
+            $(ls packages/catalog/*.ts packages/db/*.ts | grep -v '\.test\.ts$')
+
+      # High and critical advisories fail; the exceptions, each with its
+      # reason, are the ALLOWED list in the script.
+      - name: Audit (high and above)
+        run: node scripts/check-audit.mjs
+
+  unit-tests:
+    needs: bla-policy
+    if: ${{ needs.bla-policy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
       - name: Install media regression tools
         run: |
           MEDIA_TOOLS="$RUNNER_TEMP/media-tools"
@@ -228,40 +258,61 @@ jobs:
           export PATH="$MEDIA_BIN:$PATH"
           ffmpeg -version
           ffprobe -version
+      - name: Unit tests (shard ${{ matrix.shard }}/2)
+        run: node --test --test-shard=${{ matrix.shard }}/2 "tests/**/*.test.{js,mjs}"
 
-      - name: Unit tests
-        run: npm test
-
+  signed-callback-tests:
+    needs: bla-policy
+    if: ${{ needs.bla-policy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/fal-signed-retry-runtime/package-lock.json
       - name: Signed callback retry Workers runtime tests
         run: |
           npm ci --prefix tests/fal-signed-retry-runtime --ignore-scripts --no-audit --no-fund
           node scripts/check-audit.mjs --prefix tests/fal-signed-retry-runtime
           npm test --prefix tests/fal-signed-retry-runtime
 
-      # tsx strips types without checking them, so packages/catalog and
-      # packages/db were never type-checked anywhere. That is how a Modality
-      # union that its own rows violated sat in the file CLAUDE.md calls
-      # normative for pricing. Uses the repo's pinned typescript (a root
-      # devDependency since #330), so this checks the version that ships.
-      - name: Type check
-        run: |
-          # Source only. The acceptance tests import `pg`, which
-          # ledger-tests.yml installs ad-hoc; type-checking them belongs there.
-          npx tsc --noEmit --skipLibCheck --allowImportingTsExtensions \
-            --target es2022 --module esnext --moduleResolution bundler \
-            --strict false \
-            $(ls packages/catalog/*.ts packages/db/*.ts | grep -v '\.test\.ts$')
-
+  application-build:
+    needs: bla-policy
+    if: ${{ needs.bla-policy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
       - name: Build
         run: npm run build
-
       - name: Bundle fal dispatch consumer
         run: npx wrangler deploy --config wrangler.fal-dispatch.jsonc --env staging --dry-run
 
-      # High and critical advisories fail; the exceptions, each with its
-      # reason, are the ALLOWED list in the script.
-      - name: Audit (high and above)
-        run: node scripts/check-audit.mjs
+  # Keep the repository's existing required check name while the long lanes
+  # above run in parallel.
+  build-test:
+    needs: [quality, unit-tests, signed-callback-tests, application-build]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every build-test lane to pass
+        if: >-
+          needs.quality.result != 'success' ||
+          needs.unit-tests.result != 'success' ||
+          needs.signed-callback-tests.result != 'success' ||
+          needs.application-build.result != 'success'
+        run: exit 1
+      - run: echo 'All build-test lanes passed.'
 
   # CI used to build the Worker nowhere, so a next/adapter mismatch that made
   # every page 500 (2026-10-19) was green. This builds the Worker, runs it in
@@ -277,8 +328,6 @@ jobs:
         if: needs.bla-policy.result != 'success'
         run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
