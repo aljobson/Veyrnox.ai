@@ -59,6 +59,8 @@ test('positive generation capabilities use 30,000 or an explicit verified provid
     ['crun:google/nano-banana-pro-edit', 20000], // Same model with documented reference images.
     ['crun:bytedance/seedream-4', 5000], // Crun's documented limit.
     ['crun:sandai/magi-2-t2v', 15000], // Crun's documented limit.
+    ['crun:minimax/hailuo-02', 1500], // Crun's documented limit (0725).
+    ['crun:wan/2-5-preview-t2v', 1500], // Crun's documented limit (0725); the kie route's 800 still applies.
     ...['crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v', 'veo:veo3_lite', 'veo:veo3_fast', 'veo:veo3', 'fal-ai/veo3.1', 'fal-ai/veo3.1/fast']
       .map(endpoint => [endpoint, VEO_3_1_PROMPT_MAX]), // Google reads 1,024 tokens; see VEO_3_1_PROMPT_MAX.
     ['fal-ai/ace-step-1.5', 512], // fal's published limits from here down.
