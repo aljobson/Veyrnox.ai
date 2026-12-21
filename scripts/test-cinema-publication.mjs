@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c = new pg.Client({ connectionString: url });
@@ -31,7 +32,7 @@ async function person(role = null) {
   const actor = randomUUID();
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [actor, `${actor}@example.invalid`]);
   if (role) {
-    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [actor, randomUUID(), { username: `p_${actor.replaceAll('-', '').slice(0, 20)}`, display_name: role }]);
+    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [actor, randomUUID(), { username: await activateTestPublicHandle(c, actor, 'cinema'), display_name: role }]);
     await q('UPDATE public.cinema_memberships SET role=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)', [actor, role]);
   }
   return actor;

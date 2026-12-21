@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (
   !url ||
@@ -49,7 +50,7 @@ async function person(role = 'viewer') {
   await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [
     a,
     randomUUID(),
-    { username: `c_${a.replaceAll('-', '').slice(0, 20)}`, display_name: role },
+    { username: await activateTestPublicHandle(c, a, 'cinema'), display_name: role },
   ]);
   await q(
     'UPDATE public.cinema_memberships SET role=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',

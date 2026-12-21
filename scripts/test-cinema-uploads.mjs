@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {activateTestPublicHandle} from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname))throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
@@ -20,7 +21,7 @@ try {
  // Applying 0137 twice proves it is idempotent. Roll it back: 0139 redefines these functions,
  // and the assertions below must exercise the bodies a full replay leaves behind, not 0137's.
  const migration=await readFile(new URL('../packages/db/schema/supabase/0137_cinema_stream_uploads.sql',import.meta.url),'utf8');await q('BEGIN');await c.query(migration);await c.query(migration);await q('ROLLBACK');
- for(const actor of actors){await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:`u_${actor.replaceAll('-','').slice(0,20)}`,display_name:'Upload test'}]);await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)",[actor]);}
+ for(const actor of actors){await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:await activateTestPublicHandle(c,actor,'cinema'),display_name:'Upload test'}]);await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)",[actor]);}
  const balances=await q('SELECT * FROM public.credit_balances ORDER BY user_id');
  const d=await draft(actors[0]),series=await draft(actors[0],'SERIES'),key=randomUUID();
  assert.equal((await reserve(actors[0],series.id)).error,'upload_not_allowed');assert.equal((await reserve(actors[1],d.id)).error,'upload_not_allowed');

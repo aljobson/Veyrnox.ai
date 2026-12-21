@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated database required');
 const c = new pg.Client({ connectionString: url }); await c.connect();
@@ -12,7 +13,7 @@ const page = (mode = 'all', limit = 24, before = null, beforeId = null, category
   value('SELECT public.list_cinema_discovery($1,$2,$3,$4,$5) AS value', [mode, limit, before, beforeId, category]);
 async function person(role) {
   const auth = randomUUID(); await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
-  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [auth, randomUUID(), { username: `d_${auth.replaceAll('-', '').slice(0, 20)}`, display_name: role }]);
+  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [auth, randomUUID(), { username: await activateTestPublicHandle(c, auth, 'cinema'), display_name: role }]);
   await q('UPDATE public.cinema_memberships SET role=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)', [auth, role]);
   const id = await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [auth]); return { auth, id };
 }

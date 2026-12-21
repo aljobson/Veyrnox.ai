@@ -172,12 +172,12 @@ try {
     assert.equal((await prepare(m.friend)).eligible, true);
 
     // A writer that got past the look-up cannot add words after the erasure.
-    for (const sql of [
-        `INSERT INTO public.music_collaboration_profiles (user_id, handle, display_name) VALUES ($1, 'late_writer', 'Real Name')`,
-        `INSERT INTO public.music_lyric_drafts (user_id, model_id, lyrics) VALUES ($1, 'ace-step', 'late')`,
-        `INSERT INTO public.music_workspaces (user_id, name) VALUES ($1, 'late')`,
+    for (const [sql, code] of [
+        [`INSERT INTO public.music_collaboration_profiles (user_id, handle, display_name) VALUES ($1, 'late_writer', 'Real Name')`, 'P0001'],
+        [`INSERT INTO public.music_lyric_drafts (user_id, model_id, lyrics) VALUES ($1, 'ace-step', 'late')`, '23514'],
+        [`INSERT INTO public.music_workspaces (user_id, name) VALUES ($1, 'late')`, '23514'],
     ]) {
-        await rolledBack(() => assert.rejects(c.query(sql, [id]), { code: '23514' }));
+        await rolledBack(() => assert.rejects(c.query(sql, [id]), { code }));
     }
 
     // 3. An open report on their song, album or comment stops deletion, and nothing else.

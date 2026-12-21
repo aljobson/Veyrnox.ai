@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
@@ -18,7 +19,7 @@ try {
   const migration=await readFile(new URL('../packages/db/schema/supabase/0134_cinema_content_drafts.sql',import.meta.url),'utf8');await c.query('BEGIN');await c.query(migration);await c.query(migration);await c.query('ROLLBACK'); // idempotency proof, rolled back so later migrations' function bodies stay in force
   for(const actor of actors) {
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);
-    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:`d_${actor.replaceAll('-','').slice(0,20)}`,display_name:'Draft author'}]);
+    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:await activateTestPublicHandle(c,actor,'cinema'),display_name:'Draft author'}]);
   }
   const balances=()=>q('SELECT u.auth_id,b.balance,b.free_balance FROM public.users u JOIN public.credit_balances b ON b.user_id=u.id WHERE u.auth_id=ANY($1::text[]) ORDER BY u.auth_id',[actors]);
   const before=await balances();

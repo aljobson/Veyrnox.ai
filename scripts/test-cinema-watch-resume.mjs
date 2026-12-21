@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import { activateTestPublicHandle } from "./lib/test-public-handle.mjs";
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost", "postgres"].includes(new URL(url).hostname))
   throw Error("owned local database required");
@@ -14,7 +15,7 @@ async function person(role) {
   const auth = randomUUID();
   await q("INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())", [auth, `${auth}@example.invalid`]);
   await value("SELECT public.create_cinema_profile($1,$2,$3) AS value", [
-    auth, randomUUID(), { username: `s_${auth.replaceAll("-", "").slice(0, 20)}`, display_name: role },
+    auth, randomUUID(), { username: await activateTestPublicHandle(c, auth, "cinema"), display_name: role },
   ]);
   const id = await value("SELECT id AS value FROM public.users WHERE auth_id=$1", [auth]);
   await q("UPDATE public.cinema_memberships SET role=$2 WHERE user_id=$1", [id, role]);
