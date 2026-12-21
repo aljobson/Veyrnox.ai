@@ -78,3 +78,15 @@ test('the watcher retries retryable responses but not an authorization failure',
  }}),/unreadable \(401\)/);
  assert.equal(authCalls,1);
 });
+
+test('Crun music dispatch counts open the incident and older snapshots stay valid', () => {
+ const clean={unhealthy_tasks:[],reap_exhausted:0,reap_overdue:0,stale_jobs:0,stale_top_up_returns:0,unreviewed_flagged_orders:0,unreviewed_order_collisions:0};
+ const crun={crun_dispatch_unknown:0,crun_dispatch_overdue:0,crun_dispatch_accepted_unobservable:0,crun_dispatch_authoritative_pending:0};
+ assert.deepEqual(assessRecovery(clean),[]);
+ assert.deepEqual(assessRecovery({...clean,...crun}),[]);
+ for(const key of Object.keys(crun)) assert.deepEqual(assessRecovery({...clean,...crun,[key]:1}),[`${key}: 1`]);
+ // Production 21 Dec: a lost Crun reply also ages into stale_jobs; both lines name the cause.
+ assert.deepEqual(assessRecovery({...clean,...crun,stale_jobs:3,crun_dispatch_unknown:1}),['stale_jobs: 3','crun_dispatch_unknown: 1']);
+ assert.throws(()=>assessRecovery({...clean,crun_dispatch_unknown:0}),/invalid crun_dispatch_overdue/);
+ assert.throws(()=>assessRecovery({...clean,...crun,crun_dispatch_unknown:-1}),/invalid crun_dispatch_unknown/);
+});
