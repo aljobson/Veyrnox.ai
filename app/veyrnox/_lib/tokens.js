@@ -424,3 +424,12 @@ export function isShelfModel(capabilities) {
   const inputs = (capabilities && capabilities.inputs) || {};
   return !(capabilities && (capabilities.edit || capabilities.outputStems)) && !inputs.clips && !inputs.topic && !inputs.plan_id;
 }
+
+// A public catalog row with a /models/<id> page: a shelf model, or an ungated
+// file tool that outputs stems. middleware.js answers the rest with a real 404
+// through lib/modelDetailPages.js, which tests/modelDetailPages.test.mjs keeps in step.
+export function hasModelDetailPage(model) {
+  const caps = (model && model.capabilities) || {};
+  return isShelfModel(caps) || !!(!model.gated && caps.outputStems && !caps.edit
+    && !caps.inputs?.clips && !caps.inputs?.topic && !caps.inputs?.plan_id);
+}

@@ -14,6 +14,12 @@
       "follow": false
     }
   },
+  "app/veyrnox/app/audio/layout.js": {
+    "title": "Audio",
+    "alternates": {
+      "canonical": "/app/audio"
+    }
+  },
   "app/veyrnox/app/chat/layout.js": {
     "title": "LLM Chat",
     "description": "Chat with leading AI models. Every reply shows its price in Credits before you send, and failed replies are refunded.",
@@ -84,6 +90,9 @@
       "follow": false
     }
   },
+  "app/veyrnox/app/features/layout.js": {
+    "title": "Creative workflows"
+  },
   "app/veyrnox/app/film-studio/page.js": {
     "title": "Film Studio",
     "description": "Plan a film in seven stages, from your story to consistent, generation-ready shot prompts.",
@@ -151,6 +160,12 @@
     "description": "Manage your Veyrnox.ai Publish plan and billing.",
     "robots": {
       "index": false
+    }
+  },
+  "app/veyrnox/app/tools/page.js": {
+    "title": "Tools",
+    "alternates": {
+      "canonical": "/app/tools"
     }
   },
   "app/veyrnox/app/video-agent/layout.js": {
