@@ -49,6 +49,8 @@ const MOBILE_FEATURE_DEFINITIONS = [
     { id: 'credits', titleKey: 'srch.s.credits', href: '/credits', icon: 'coins', keywords: 'balance buy top up packs', menu: { section: 'assets', order: 2, labelKey: 'menu.credits' }, webRoutes: ['/app/credits'] },
     { id: 'chat', titleKey: 'menu.chat', href: '/chat', icon: 'chat', keywords: 'assistant talk ai personas', menu: { section: 'assets', order: 3, labelKey: 'menu.chat' }, webRoutes: ['/app/chat'] },
     { id: 'help', titleKey: 'srch.s.help', href: '/help', icon: 'help', keywords: 'support contact question', menu: { section: 'footer', order: 0, labelKey: 'menu.help' } },
+    { id: 'rate', titleKey: 'menu.rateApp', href: '/rate', icon: 'star', keywords: 'rating review store', menu: { section: 'footer', order: 1 } },
+    { id: 'requestFeature', titleKey: 'menu.requestFeature', href: '/request-feature', icon: 'lightbulb', keywords: 'suggest idea feedback', menu: { section: 'footer', order: 2 } },
 
     { id: 'film', titleKey: 'srch.s.film', href: '/film', icon: 'film', keywords: 'film studio shots script references assets prompts movie', availability: 'film-build', webRoutes: ['/app/film-studio', '/app/canvas'] },
     { id: 'mcp', titleKey: 'srch.s.mcp', href: '/mcp', icon: 'cpu', keywords: 'connector assistant oauth endpoint integrations', webRoutes: ['/mcp'] },

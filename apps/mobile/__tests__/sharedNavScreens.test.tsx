@@ -47,7 +47,7 @@ async function openDrawer() {
 test('the drawer with the switch off is today’s', async () => {
     await openDrawer();
     expect(labels('button')).toEqual(expect.arrayContaining(toolNames));
-    expect(destinations()).toEqual(['Home', 'Create', 'Tools', 'Creative tools', 'Music Studio', 'Smart Cut', 'Editor', 'Publish', 'AI Social Streaming', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
+    expect(destinations()).toEqual(['Home', 'Create', 'Tools', 'Creative tools', 'Music Studio', 'Smart Cut', 'Editor', 'Publish', 'AI Social Streaming', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help', 'Rate the app', 'Request a feature']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['Tools, expanded', 'Assets, expanded']);
 });
 
@@ -55,7 +55,7 @@ test('the drawer with the switch on has the main five without a heading, then Mo
     process.env[KEY] = 'true';
     await openDrawer();
     expect(labels('button')).toEqual(expect.arrayContaining(toolNames));
-    expect(destinations()).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help']);
+    expect(destinations()).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help', 'Rate the app', 'Request a feature']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['More, expanded']);
 });
 
