@@ -17,7 +17,7 @@ export function PrivatePreview({ id, title }: { id: string; title: string }) {
         void getSong(api, id).then(songPlayback).then(value => { if (live) set(value); }, () => { if (live) set(null); });
         return () => { live = false; };
     }, [api, id, attempt]);
-    return input ? <MusicPlayer input={input} name={title} compact autoPlay /> :
+    return input ? <MusicPlayer input={input} title={title} name={title} compact autoPlay /> :
         input === null ? <>
             <Text accessibilityRole="alert">{t('musicDiscover.home.audioOffline')}</Text>
             <Button label={t('music.retry')} onPress={() => { set(undefined); retry(n => n + 1); }} />

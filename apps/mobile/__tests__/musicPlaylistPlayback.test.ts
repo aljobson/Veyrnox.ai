@@ -141,3 +141,80 @@ test('inactive during resume URL renewal cancels playback', async () => {
         expect(s.ports[1].play).not.toHaveBeenCalled();
     } finally { s.playback.dispose(); clock.mockRestore(); }
 });
+
+test('repeat replays the current song until disabled and never overrides a manual next', async () => {
+    const s = setup();
+    await s.playback.start(0);
+    s.playback.toggleRepeat();
+    s.ports[0].emit({ didJustFinish: true });
+    await flush();
+    expect(s.playback.snapshot().index).toBe(0);
+    expect(s.ports[0].play).toHaveBeenCalledTimes(2);
+    expect(s.request).toHaveBeenCalledTimes(1);
+    await s.playback.next();
+    expect(s.playback.snapshot().index).toBe(1);
+    s.playback.toggleRepeat();
+    s.ports[1].emit({ didJustFinish: true });
+    await flush();
+    expect(s.ports[1].play).toHaveBeenCalledTimes(1);
+    s.playback.dispose();
+});
+
+test('playlist seeks respect crop bounds and keep paused transport paused', async () => {
+    const s = setup();
+    s.request.mockResolvedValue({ ...song, id: songId, provenance: { crop: { start_seconds: 2, end_seconds: 7 } } });
+    await s.playback.start(0);
+    s.playback.pause();
+    await s.playback.seek(12);
+    expect(s.ports[0].seekTo).toHaveBeenLastCalledWith(7);
+    await s.playback.seek(-3);
+    expect(s.ports[0].seekTo).toHaveBeenLastCalledWith(2);
+    expect(s.playback.snapshot()).toMatchObject({ start: 2, end: 7, player: { state: 'paused' } });
+    s.playback.dispose();
+});
+
+test('repeat survives a native paused status before finish but respects an explicit pause', async () => {
+    const s = setup();
+    await s.playback.start(0);
+    s.playback.toggleRepeat();
+    const finish = () => {
+        s.ports[0].emit({ currentTime: 30, playing: false });
+        s.ports[0].emit({ currentTime: 30, playing: false, didJustFinish: true });
+    };
+    finish();
+    await flush();
+    expect(s.ports[0].play).toHaveBeenCalledTimes(2);
+    expect(s.ports[0].seekTo).toHaveBeenLastCalledWith(0);
+    s.playback.pause();
+    finish();
+    await flush();
+    expect(s.ports[0].play).toHaveBeenCalledTimes(2);
+    s.playback.dispose();
+});
+
+test('a 7–33s crop loops across duplicate native end statuses during the seek back', async () => {
+    const s = setup();
+    s.request.mockResolvedValue({ ...song, id: songId, provenance: { crop: { start_seconds: 7, end_seconds: 33 } } });
+    await s.playback.start(0);
+    s.playback.toggleRepeat();
+    const port = s.ports[0];
+    await s.playback.seek(-3);
+    expect(port.seekTo).toHaveBeenLastCalledWith(7);
+    await s.playback.seek(43);
+    expect(port.seekTo).toHaveBeenLastCalledWith(33);
+    for (const count of [2, 3]) {
+        const seek = deferred<void>();
+        port.seekTo.mockImplementationOnce(() => seek.promise);
+        port.emit({ currentTime: 33.03, duration: 44 });
+        await flush();
+        expect(port.seekTo).toHaveBeenLastCalledWith(7);
+        port.emit({ currentTime: 33.03, duration: 44, playing: false });
+        port.emit({ currentTime: 7, duration: 44, playing: false });
+        seek.resolve();
+        await flush();
+        expect(port.play).toHaveBeenCalledTimes(count);
+        expect(s.playback.snapshot()).toMatchObject({ index: 0, repeat: true, player: { state: 'playing', position: 7 } });
+    }
+    expect(s.getAsset).toHaveBeenCalledTimes(1);
+    s.playback.dispose();
+});

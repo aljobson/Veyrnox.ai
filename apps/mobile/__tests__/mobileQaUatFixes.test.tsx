@@ -199,7 +199,7 @@ test('MOB-04-01: LibraryVideoPreview stays transparent until onFirstFrameRender 
     expect(RN.StyleSheet.flatten(wrapper().props.style).opacity).toBeUndefined();
 });
 
-test('UAT-P4-05: UploadLimitNote matches 8-file model capacity and MusicPlayer singularizes 1 second', async () => {
+test('UAT-P4-05: UploadLimitNote matches 8-file model capacity and MusicPlayer shows elapsed time and announces 1 second', async () => {
     const model8: CatalogModel = {
         id: 'nano-banana-pro-edit-lite', name: 'Nano Banana Pro Edit Lite', modality: 'image-to-image', credits: 12, gated: false, durations: [],
         capabilities: { media: { image: { required: false, maxFiles: 8 } } },
@@ -208,8 +208,9 @@ test('UAT-P4-05: UploadLimitNote matches 8-file model capacity and MusicPlayer s
     expect(textOf(root.container)).toContain('Up to 8 files');
 
     await act(async () => root.render(<MusicPlayer input={{ songId: 'song-1', jobId: 'job-1', start: 0 }} />));
-    expect(textOf(root.container)).toContain('1 second');
-    expect(textOf(root.container)).not.toContain('1 seconds');
+    expect(textOf(root.container)).toContain('0:01');
+    const progress = root.container.queryAll(n => n.props.accessibilityRole === 'progressbar')[0];
+    expect(progress.props.accessibilityLabel).toBe('1 second');
 });
 
 test('MOB-12-03: Beats Add a track submenu wraps labels cleanly while keeping full VoiceOver label', async () => {

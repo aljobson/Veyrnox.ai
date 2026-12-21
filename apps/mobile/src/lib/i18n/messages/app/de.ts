@@ -7278,6 +7278,7 @@ export default {
     "musicPlaylists.unpin": "Wiedergabeliste lösen",
     "musicPlaylists.startRefused": "Die Wiedergabe konnte nicht starten. Kehre zur App zurück und tippe erneut auf Abspielen.",
     "musicPlaylists.playAll": "Alle abspielen",
+    "musicPlaylists.repeat": "Wiederholen",
     "musicPlaylists.previous": "Vorheriger Song",
     "musicPlaylists.next": "Nächster Song",
     "musicPlaylists.skipped": "{title} konnte nicht abgespielt werden. Song übersprungen.",

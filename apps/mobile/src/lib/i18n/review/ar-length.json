@@ -2130,12 +2130,6 @@
     "ratio": 1.63
   },
   {
-    "id": "musicPlaylists.next",
-    "english": "Next song",
-    "translation": "الأغنية التالية",
-    "ratio": 1.67
-  },
-  {
     "id": "musicPublic.unfollow",
     "english": "Unfollow",
     "translation": "إلغاء المتابعة",
