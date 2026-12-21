@@ -340,6 +340,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             ['magi-2', 5],
             ['hailuo-02-kie', 6],
             ['wan-2.5-kie', 5],
+            ['veo-3.1-kie', 8],
         ]);
         expect(shotCount(30, 8)).toBe(4);
         expect(shotCount(30, 5)).toBe(6);
