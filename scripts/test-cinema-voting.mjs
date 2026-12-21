@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (
   !url ||
@@ -44,7 +45,7 @@ async function person(role = 'viewer') {
     auth,
     randomUUID(),
     {
-      username: `v_${auth.replaceAll('-', '').slice(0, 20)}`,
+      username: await activateTestPublicHandle(c, auth, 'cinema'),
       display_name: role,
     },
   ]);
@@ -317,7 +318,7 @@ try {
     'competition_closed',
   );
   const live = await manage(admin, competition('Revocation'));
-  await q('DELETE FROM auth.users WHERE id=$1', [other]);
+  await eraseTestAccount(c, other);
   assert.equal((await vote(other, film, live.id)).error, 'profile_required');
   // A request waiting on the per-voter lock cannot use its old transaction time
   // to vote after the competition deadline.

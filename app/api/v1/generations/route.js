@@ -1,3 +1,4 @@
+import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
 import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
 import { DEFAULT_MOTION_PROMPT } from '../../../../lib/additionalModelCapabilities.js';
@@ -74,7 +75,6 @@ const MODEL_ID_RE = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 // Music generations have their own quote, candidate and durable dispatch
 // lifecycle. Letting these ids enter the generic gateway can debit a user and
 // submit to Suno without creating the delivery records the Music worker owns.
-const MUSIC_ONLY_MODEL_IDS = new Set(['ace-step', 'ace-step-1.5']);
 
 const MAX_REQUEST_BYTES = 512 * 1024;
 const UNIT_SECONDS = 5;

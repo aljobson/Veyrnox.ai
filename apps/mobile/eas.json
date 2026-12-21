@@ -36,6 +36,7 @@
         "EXPO_PUBLIC_YOUR_WINS_ENABLED": "false",
         "EXPO_PUBLIC_FIRST_RUN_ENABLED": "true",
         "EXPO_PUBLIC_FIRST_RUN_SINCE": "2026-12-06",
+        "EXPO_PUBLIC_MUSIC_VIDEO_MODELS": "true",
         "RCT_NEW_ARCH_ENABLED": "1"
       }
     },
@@ -46,6 +47,7 @@
       "environment": "production",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_HARD_PAYWALL_ENABLED": "true",
         "EXPO_PUBLIC_EDITOR_ENABLED": "true",
         "EXPO_PUBLIC_FULL_EDITOR_ENABLED": "true",
         "EXPO_PUBLIC_EDITOR_SERVER_EXPORT_ENABLED": "true",
@@ -61,6 +63,7 @@
         "EXPO_PUBLIC_BEST_CUT_ENABLED": "true",
         "EXPO_PUBLIC_FIRST_RUN_ENABLED": "true",
         "EXPO_PUBLIC_FIRST_RUN_SINCE": "2026-12-06",
+        "EXPO_PUBLIC_MUSIC_VIDEO_MODELS": "true",
         "RCT_NEW_ARCH_ENABLED": "1"
       }
     },

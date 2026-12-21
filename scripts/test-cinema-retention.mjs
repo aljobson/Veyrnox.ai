@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import { activateTestPublicHandle } from "./lib/test-public-handle.mjs";
 const url = process.env.DATABASE_URL;
 if (
   !url ||
@@ -22,7 +23,7 @@ async function person(role) {
     auth,
     randomUUID(),
     {
-      username: `s_${auth.replaceAll("-", "").slice(0, 20)}`,
+      username: await activateTestPublicHandle(c, auth, "cinema"),
       display_name: role,
     },
   ]);

@@ -28,6 +28,7 @@ const allowed: Record<string, { call: string; reason: string }[]> = {
     'app/(app)/notification-primer.tsx': [{ call: 'openSettings()', reason: 'A denied notification permission can only be changed on this app\'s native settings page.' }],
     'app/(app)/credits.tsx': [{ call: 'openBrowserAsync(billing.managementURLasstring)', reason: 'Apple/Google subscription management belongs to the store.' }],
     'app/(app)/paywall.tsx': [{ call: 'openBrowserAsync(managementURL)', reason: 'Apple/Google subscription management belongs to the store.' }],
+    'app/(app)/request-feature.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`)', reason: 'User chooses mail after a failed submission. Fixed support address and scheme, encoded subject and body.' }],
     'app/(app)/help.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}`)', reason: 'Contact support in the mail app; the scheme is fixed.' }],
     'app/(app)/privacy-export.tsx': [{ call: 'openURL(`mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(MAIL_SUBJECT)}`)', reason: 'Ask privacy in the mail app; the scheme is fixed and the subject is constant text.' }],
     'app/(app)/about.tsx': [{ call: 'openURL(`mailto:${LEGAL_EMAIL}`)', reason: 'Contact legal in the mail app; the scheme is fixed.' }],

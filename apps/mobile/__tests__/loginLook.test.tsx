@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories are hoisted, so they cannot use imports. */
-// The owner's login screen: pale tiles, a cream consent box with its links inside the sentence, and one pale colour per button.
+// The owner's login screen: bright tiles, a yellow consent box with its links inside the sentence, and one colour per button.
 // These checks use the real shared controls, so a change in any of them that would alter the look fails here.
 import { act } from 'react';
 import * as RN from 'react-native';
@@ -33,6 +33,7 @@ jest.mock('../src/auth/AuthProvider', () => ({
     useAuth: () => ({ status: 'signedOut', appleNativeAvailable: mockNative, signInWithApple: mockApple, signInWithOAuth: mockOAuth, signInWithEmail: jest.fn(), signUpWithEmail: jest.fn() }),
 }));
 jest.mock('expo-router', () => ({
+    useIsFocused: () => true,
     Link: ({ children }: any) => children,
     Redirect: () => null,
     useLocalSearchParams: () => ({ from: mockFrom }),
@@ -118,13 +119,13 @@ describe('consent', () => {
         expect(mockApple).toHaveBeenCalledTimes(1);
     });
 
-    test('the box is cream, and a stronger yellow with an edge when ticked', async () => {
+    test('the box is yellow, and a stronger yellow with an edge when ticked', async () => {
         await show();
-        expect(upper(flat(checkbox()).backgroundColor)).toBe('#FFF2C7');
+        expect(upper(flat(checkbox()).backgroundColor)).toBe('#FFE066');
         await tap(checkbox());
         expect(checkbox().props.accessibilityState.checked).toBe(true);
-        expect(upper(flat(checkbox()).backgroundColor)).toBe('#FFD65A');
-        expect(upper(flat(checkbox()).borderColor)).toBe('#E4A900');
+        expect(upper(flat(checkbox()).backgroundColor)).toBe('#FFC61A');
+        expect(upper(flat(checkbox()).borderColor)).toBe('#D99A00');
     });
 
     test('Terms and Privacy Policy are underlined links inside the sentence, not buttons below it', async () => {
@@ -187,9 +188,9 @@ describe('consent', () => {
 describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
     beforeEach(() => { mockScheme = scheme; });
 
-    test.each([undefined, 'existing', 'onboarding', 'preview'])('from=%s shows the same pale tiles with dark text', async from => {
+    test.each([undefined, 'existing', 'onboarding', 'preview'])('from=%s shows the same bright tiles with dark text', async from => {
         await show(from);
-        for (const [key, fill] of [['signIn.photo', '#FFE0F0'], ['signIn.video', '#DDF5FF'], ['signIn.idea', '#DDF9F1']] as const) {
+        for (const [key, fill] of [['signIn.photo', '#FF8FC4'], ['signIn.video', '#6FCBFF'], ['signIn.idea', '#5FE3BB']] as const) {
             const tile = labelled(t(key));
             expect(upper(flat(tile).backgroundColor)).toBe(fill);
             expect(tile.queryAll(n => flat(n).position === 'absolute')).toHaveLength(0);
@@ -206,10 +207,11 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
         const shown = all(n => n.props.accessibilityRole === 'button').map(spoken).filter(title => (titles as readonly string[]).includes(title));
         expect(shown).toEqual(titles);
         for (const [title, fill, edge] of [
-            [t('authGate.continueWithGoogle'), '#E2F4FF', '#8AD4F5'],
-            [t('passkey.signIn'), '#E9DEFF', '#C5A8FF'],
-            [t('signIn.email'), '#DDF9F1', '#93DFC9'],
+            [t('authGate.continueWithGoogle'), '#B5E1FF', '#4DB8F0'],
+            [t('passkey.signIn'), '#CDB0FF', '#9B6BFF'],
+            [t('signIn.email'), '#9EEFD5', '#3CC9A3'],
         ]) {
+            if (!checkbox().props.accessibilityState.checked) await tap(checkbox());
             const control = button(title);
             expect(upper(flat(control).backgroundColor)).toBe(fill);
             expect(upper(flat(control).borderColor)).toBe(edge);
@@ -222,7 +224,7 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
         }
         // Google's own mark, untinted.
         const mark = button(t('authGate.continueWithGoogle')).queryAll(n => n.props.testID === 'icon:googleG')[0];
-        expect(flat(mark.parent!)).toMatchObject({ width: 24, height: 24, borderRadius: 999 });
+        expect(flat(mark.parent!)).toMatchObject({ width: 30, height: 30, borderRadius: 999 });
         expect(upper(flat(mark.parent!).backgroundColor)).toBe('#FFFFFF');
     });
 
@@ -232,13 +234,21 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
         expect(labelled(t('signIn.photo'))).toBeUndefined();
     });
 
-    test('buttons that are off are dimmed and still readable on the card', async () => {
+    test('a button that is off softens its fill and dims its words, and its logo stays at full strength', async () => {
         await show();
-        const card = theme.tokensForScheme(scheme).bgElevated1;
-        for (const title of [t('authGate.continueWithGoogle'), t('passkey.signIn'), t('signIn.email')]) {
+        for (const [title, fill, edge] of [
+            [t('authGate.continueWithGoogle'), '#CAE9FF', '#7FCCF4'],
+            [t('passkey.signIn'), '#DBC6FF', '#B794FF'],
+            [t('signIn.email'), '#B9F3E1', '#73D8BD'],
+        ]) {
             const off = flat(button(title));
-            expect(off.opacity).toBeLessThan(1);
-            expect(contrast(over('#17171A', card, off.opacity), over(off.backgroundColor, card, off.opacity))).toBeGreaterThanOrEqual(4.5);
+            // The button itself is not faded, so nothing inside it is: only the words are.
+            expect(off.opacity).toBe(1);
+            expect(upper(off.backgroundColor)).toBe(fill);
+            expect(upper(off.borderColor)).toBe(edge);
+            const words = flat(button(title).queryAll(n => n.children.includes(title))[0]);
+            expect(words.opacity).toBeLessThan(1);
+            expect(contrast(over('#17171A', fill, words.opacity), channels(fill))).toBeGreaterThanOrEqual(4.5);
         }
     });
 

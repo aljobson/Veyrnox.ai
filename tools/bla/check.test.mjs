@@ -1636,7 +1636,7 @@ test('PASS 9 sensitive paths stay out of projection with missing, empty, reduced
 test('PASS 9 file-backed approvals bind all records despite copied reviewer strings', () => {
   const reviewed = JSON.parse(readFileSync(new URL('./scope.json', import.meta.url), 'utf8'));
   assert.equal(reviewed.reviewedFindings.length, 74);
-  assert.equal(sha256(JSON.stringify(reviewed.reviewedFindings)), '92a0c9aee429118deb6018ef33b7dd0137914e978267e021b39aa0a0ff1031eb');
+  assert.equal(sha256(JSON.stringify(reviewed.reviewedFindings)), '5c588ff5c107ca3022ad2ed337a21802e5aeb870cc752b7817c1c58708ea2396');
   withTempGitRepo({ 'app/control.js': 'export const ok = true;' }, (repoRoot) => {
     const scopePath = path.join(repoRoot, 'scope.json');
     const run = (scope) => {
@@ -1673,12 +1673,16 @@ const originalScope = JSON.parse(readFileSync(new URL('./scope.json', import.met
 const originalPin = sha256(JSON.stringify(originalScope.reviewedFindings));
 
 test('policy gates each install and preserves clean isolated scan before tests', () => {
-  const guard = workflow.slice(workflow.indexOf('  bla-policy:'), workflow.indexOf('  build-test:'));
+  const guard = workflow.slice(workflow.indexOf('  bla-policy:'), workflow.indexOf('  quality:'));
   for (const line of ['fetch-depth: 0', 'persist-credentials: false', 'submodules: false', 'contents: read']) {
     assert.ok(guard.includes(line));
   }
   assert.doesNotMatch(guard, /npm ci|secrets\.|PR_NUMBER|3263/);
-  for (const name of ['build-test', 'worker-smoke', 'bla-web']) {
+  for (const name of ['quality', 'unit-tests', 'signed-callback-tests', 'application-build']) {
+    const job = workflow.split('  ' + name + ':\n')[1].split(/\n  [\w-]+:\n/)[0];
+    assert.match(job, /needs: bla-policy[\s\S]*needs\.bla-policy\.result == 'success'[\s\S]*npm ci/);
+  }
+  for (const name of ['worker-smoke', 'bla-web']) {
     const job = workflow.split('  ' + name + ':\n')[1].split(/\n  [\w-]+:\n/)[0];
     assert.match(job, /needs: bla-policy[\s\S]*!cancelled\(\)[\s\S]*needs.bla-policy.result != 'success'\s+run: exit 1[\s\S]*npm ci/);
   }

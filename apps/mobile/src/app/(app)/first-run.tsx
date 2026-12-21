@@ -1,3 +1,4 @@
+import { useWelcomeFlow } from '../../lib/WelcomeFlow';
 import { firstRunEnabled } from '../../lib/signupDraft';
 import { FirstRunOneQuestion } from '../../components/FirstRunOneQuestion';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -78,6 +79,8 @@ const DESTINATION_HUE: Record<(typeof FIRST_DESTINATIONS)[number], FeatureHue> =
 
 function LegacyFirstRun() {
     const router = useRouter();
+    const welcome = useWelcomeFlow();
+    const openTool = welcome && CREATOR_PROFILE_ENABLED ? welcome.deferTool : router.push;
     const styles = useThemedStyles(sheets);
     const { api, beginSessionTask } = useAuth();
     const [step, setStep] = useState(0);
@@ -175,16 +178,20 @@ function LegacyFirstRun() {
             void replayFirstOnboarding(api, task, pending);
         }
         if (!task.current()) return;
-        leave();
-        if (!goal) return;
+        if (!goal) return leave();
         const target = firstGoalTarget(goal);
-        if (target.kind === 'tab') { router.push(target.href); return; }
-        if (target.kind !== 'create') return;
+        if (target.kind !== 'create') {
+            leave();
+            if (target.kind === 'tab') openTool(target.href);
+            return;
+        }
         // Creation goal: open that kind's starter form with an example for this person's role.
         const models = await fetchCatalogCached(() => undefined).then((r) => r.value).catch(() => null);
         const model = models ? starterModel(models, target.goal) : null;
-        if (model) router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(answers.current.role, target.goal) } });
-    }, [api, beginSessionTask, leave, router]);
+        if (!task.current()) return;
+        leave();
+        if (model) openTool({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(answers.current.role, target.goal) } });
+    }, [api, beginSessionTask, leave, openTool]);
 
     // A real answer already given is not replaced by a skip or "not sure" when someone goes Back, so what the recap shows,
     // what is stored here and what the account holds stay the same.

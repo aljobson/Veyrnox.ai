@@ -1,3 +1,4 @@
+import { afterWelcomeHref, hardPaywallEnabled, hardPaywallState, isHardPaywallExempt } from '../src/lib/hardPaywall';
 import { requestOffer } from '../src/lib/paywallPrompt';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 declare const __dirname: string;
@@ -8,19 +9,31 @@ const source = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8
 const repoSource = (path: string) => readFileSync(join(__dirname, '..', '..', '..', path), 'utf8');
 
 describe('paywall UI wiring', () => {
-    test('uses a dismissible prompt; the hard gate is wired but ships off (ADR-0108 amendment 2)', () => {
+    test('ships the production welcome flag with a dismissible prompt', () => {
         const layout = source('src/app/(app)/_layout.tsx');
-        const eas = source('eas.json');
+        const eas = JSON.parse(source('eas.json'));
         const prompt = source('src/components/PaywallPrompt.tsx');
         expect(layout).toContain('<PaywallPrompt />');
         expect(layout).toContain('<HardPaywallGate>');
-        expect(eas).not.toMatch(/EXPO_PUBLIC_HARD_PAYWALL_ENABLED"\s*:\s*"true"/);
+        expect(eas.build.production.env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED).toBe('true');
         expect(prompt).toContain('listenForOffer(');
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('onRequestClose={close}');
         expect(prompt).toContain("if (operation.phase === 'store') return false");
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('variant="tertiary" label={t(\'credits.paywall.allOptions\')}');
         expect(prompt).toContain("router.push('/credits')");
         expect(source('src/components/paywall/PaywallSheet.tsx')).toContain('subscriptionsOpen && !billing.generationActive');
+    });
+
+    test('production first run routes through Vibe and leaves sign-up credits spendable on exit', () => {
+        const env = JSON.parse(source('eas.json')).build.production.env;
+        const enabled = hardPaywallEnabled(env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED);
+        const route = afterWelcomeHref(enabled, env.EXPO_PUBLIC_CREATOR_PROFILE_ENABLED === 'true');
+        expect(route).toBe('/vibe?from=welcome');
+        expect(isHardPaywallExempt(route.split('?')[0])).toBe(true);
+        expect(isHardPaywallExempt('/')).toBe(false);
+        const account = { enabled, paidAccess: false, accessResolved: true, billingStatus: 'ready' as const };
+        expect(hardPaywallState({ ...account, balance: 10 })).toBe('open');
+        expect(hardPaywallState({ ...account, balance: 0 })).toBe('locked');
     });
 
     test('QA-008: a failed offerings load can be retried from the provider', () => {

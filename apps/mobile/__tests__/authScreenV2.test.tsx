@@ -22,10 +22,15 @@ jest.mock('../src/auth/AuthProvider', () => ({
         signUpWithEmail: mockEmail,
     }),
 }));
-jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, Redirect: () => null, useLocalSearchParams: () => ({ from: mockFrom }), useCanGoBack: () => false, useRouter: () => ({ canGoBack: () => false, replace: mockReplace, push: mockPush, back: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+    useIsFocused: () => true, Link: ({ children }: any) => children, Redirect: () => null, useLocalSearchParams: () => ({ from: mockFrom }), useCanGoBack: () => false, useRouter: () => ({ canGoBack: () => false, replace: mockReplace, push: mockPush, back: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 59, bottom: 21, left: 59 }) }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
 jest.mock('../src/components/BrandIntro', () => ({ BrandIntro: () => null }));
+// This suite checks auth behavior. The decorative sign-in animations have focused coverage of their own;
+// mounting them here leaves a parallel Jest worker alive after every assertion has passed.
+jest.mock('../src/components/AuthIntro', () => ({ AuthIntro: () => null, claimAuthIntro: () => false }));
+jest.mock('../src/components/AuthWaves', () => ({ AuthWaveStatusBar: () => null, AuthWaves: () => null, AuthWaveStrip: () => null }));
 jest.mock('../src/auth/TurnstileView', () => ({
     TurnstileView: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'captcha' }),
 }));

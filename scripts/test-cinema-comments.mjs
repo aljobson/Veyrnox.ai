@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (
   !url ||
@@ -49,7 +50,7 @@ async function person(role = 'viewer') {
   await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [
     a,
     randomUUID(),
-    { username: `c_${a.replaceAll('-', '').slice(0, 20)}`, display_name: role },
+    { username: await activateTestPublicHandle(c, a, 'cinema'), display_name: role },
   ]);
   await q(
     'UPDATE public.cinema_memberships SET role=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',
@@ -252,7 +253,7 @@ try {
     (await manage(fresh, { ...decision, id: freshComment.id })).error,
     'self_review_forbidden',
   );
-  await q('DELETE FROM auth.users WHERE id=$1', [fresh]);
+  await eraseTestAccount(c, fresh);
   assert.equal(
     (await mutate(fresh, { action: 'withdraw', comment_id: freshComment.id }))
       .error,
@@ -260,7 +261,7 @@ try {
   );
   assert.equal(
     (await manage(admin, { ...decision, id: freshComment.id })).error,
-    'account_not_active',
+    'comment_not_found',
   );
   // Fresh MFA must still be fresh after a contended per-administrator lock.
   const adminLocker = new pg.Client({ connectionString: url }),

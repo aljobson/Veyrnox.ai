@@ -1,3 +1,4 @@
+import { useWelcomeFlow } from '../../lib/WelcomeFlow';
 import { rawText } from '../../lib/i18n/translate';
 import { captureEvent } from '../../lib/analytics/events';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +33,13 @@ export default function Vibe() {
     const [identity, setIdentity] = useState({ owner, generation });
     const { retake, from } = useLocalSearchParams<{ retake?: string; from?: string }>();
     // Arrived by replace from the first-run Welcome: there is nothing to go back to, so leave for the app (and the paywall).
-    const leave = () => { if (from === 'welcome') router.replace('/'); else router.back(); };
+    const welcome = useWelcomeFlow();
+    const leave = () => {
+        if (from !== 'welcome') return router.back();
+        const tool = welcome?.finishVibe();
+        router.replace('/');
+        if (tool) router.push(tool);
+    };
     const back = () => {
         if (from === 'welcome' || !router.canGoBack()) router.replace('/');
         else router.back();
@@ -60,7 +67,7 @@ export default function Vibe() {
         setLanguageNote(false);
         const ok = next === getLocale()
             ? await saveLanguage(next)
-            : await changeLanguage(next, '/vibe', { signedIn: true, canReloadSession }, { onChosen: code => saveAccountLanguage(api, code) });
+            : await changeLanguage(next, from === 'welcome' ? '/vibe?from=welcome' : '/vibe', { signedIn: true, canReloadSession }, { onChosen: code => saveAccountLanguage(api, code) });
         if (!ok) { setLanguageNote(true); return; }
         if (next === getLocale()) void saveAccountLanguage(api, next);
         if (next === getLocale()) setLanguage('done');

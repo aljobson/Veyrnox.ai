@@ -1,15 +1,19 @@
 import { useReleaseLaunchSplash } from '../lib/launchSplash';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useContext, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
-import { MascotWordmark } from '../components/MascotWordmark';
+import { AuthWaveStatusBar, AuthWaveStrip, AuthWaves } from '../components/AuthWaves';
+import { AuthIntro, claimAuthIntro } from '../components/AuthIntro';
+import { Logo } from '../components/Logo';
 import { SignedInRedirect } from '../components/SignedInRedirect';
-import { Button, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
+import { Button, Icon, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
+import { FontStatus } from '../components/ui/FontStatus';
 import { ConsentRow } from '../components/ui/ConsentRow';
 import { DEV_MOCK } from '../lib/config';
-import { ds, colors, loginLook } from '../theme';
+import { ds, colors, fonts, loginLook } from '../theme';
+import { WAVE_EDGE_ROOM, WAVE_INK, WAVE_INK_MUTED, WAVE_MARK_ACCENT, waveBandHeight } from '../lib/authWaves';
 import { t } from '../lib/i18n';
 import { playSelection } from '../lib/haptics';
 import { captureEvent } from '../lib/analytics/events';
@@ -18,9 +22,14 @@ import { reopenPreAuthOnboarding } from '../lib/preAuthOnboarding';
 import { captureIssue } from '../lib/crash';
 
 // Decoration only: the words beside it say the same, so a screen reader skips it. It keeps its size beside large text.
-function Emoji({ children, small }: { children: string; small?: boolean }) {
-    return <Text variant={small ? 'title3' : 'title2'} tone="primary" accessible={false} accessibilityElementsHidden importantForAccessibility="no" accessibilityRole="none" maxFontSizeMultiplier={1.2}>{children}</Text>;
+function Emoji({ children }: { children: string }) {
+    return <Text variant="title2" tone="primary" accessible={false} accessibilityElementsHidden importantForAccessibility="no" accessibilityRole="none" maxFontSizeMultiplier={1.2}>{children}</Text>;
 }
+
+// The mark and name on the waves: white, with the brand's aqua, in both modes.
+const WAVE_LOGO = { ...colors, text: WAVE_INK, accent: WAVE_MARK_ACCENT };
+
+const HEADER_LOGO_SIZE = 60;
 
 export default function SignIn() {
     const { appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, status } = useAuth();
@@ -46,6 +55,15 @@ export default function SignIn() {
     const [error, setError] = useState<string | null>(null);
     const [agreed, setAgreed] = useState(false);
     const blocked = busy || !agreed;
+    // The waves sit behind the heading and leave with it when the page scrolls. Their height follows the measured heading.
+    const scrollY = useRef(new Animated.Value(0)).current;
+    const [scrollTop, setScrollTop] = useState(0);
+    const [headBottom, setHeadBottom] = useState(0);
+    // The intro shows the name in the brand face, so it waits for that face. If it never loads, the intro gives up by itself.
+    const brandFontReady = useContext(FontStatus).has(fonts.displayBlack);
+    const [playIntro] = useState(() => from === undefined && claimAuthIntro());
+    const [revealed, setRevealed] = useState(!playIntro);
+    const [introDone, setIntroDone] = useState(!playIntro);
     useAnnouncement(agreed ? t('signIn.ready') : null, { everywhere: true });
     useEffect(() => { if (status === 'signedOut') captureEvent('sign_in_started', { source: entrySource }); }, [entrySource, status]);
     const goBack = useCallback(async () => {
@@ -99,14 +117,14 @@ export default function SignIn() {
     return (
         // The ScrollView starts below the status bar, so scrolled content never draws under the clock.
         <View style={[styles.frame, { paddingTop: insets.top }]}>
-            {showBack ? (
-                <View style={{ paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter }}>
-                    <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('preview.back')}
-                        onPress={() => void goBack()} containerStyle={styles.backButton} />
-                </View>
-            ) : null}
-            <ScrollView
+            <AuthWaveStatusBar />
+            <AuthWaves shape={creating ? 'signUp' : 'signIn'} scrollY={scrollY} start={revealed && headBottom > 0}
+                height={headBottom ? waveBandHeight(scrollTop - insets.top + headBottom - WAVE_EDGE_ROOM) : undefined} />
+            <Animated.ScrollView
                 style={styles.scroll}
+                onLayout={event => setScrollTop(event.nativeEvent.layout.y)}
+                onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+                scrollEventThrottle={16}
                 contentContainerStyle={[styles.screen, {
                     paddingTop: ds.space.lg,
                     paddingRight: insets.right + ds.space.gutter,
@@ -116,13 +134,24 @@ export default function SignIn() {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
             >
-                <View style={styles.hero}>
-                    {!creating ? <Text variant="caption" tone="accent">{t('signIn.kicker')}</Text> : null}
-                    <MascotWordmark fontSize={32} />
-                    <Text variant="display">{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
-                    <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
-                    {/* The owner chose this screen by picture on 2026-12-12: pale tiles with emoji, cream consent box, pale buttons.
-                        Keep it unless the owner approves a new picture. loginLook.test.tsx pins it. */}
+                <View style={styles.head} onLayout={event => setHeadBottom(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}>
+                    {/* Back scrolls away with the heading: its white words must stay on the waves. */}
+                    {showBack ? (
+                        <Button variant="tertiary" size="sm" label={t('preview.back')}
+                            onPress={() => void goBack()} containerStyle={styles.backButton}>
+                            <Icon name="arrowLeft" size={20} tint={WAVE_INK} />
+                            <Text variant="bodyStrong" style={styles.onWave}>{t('preview.back')}</Text>
+                        </Button>
+                    ) : null}
+                    {/* The logo leads the heading and is larger than the words around it, so the waves do not outweigh it. */}
+                    <Logo size={HEADER_LOGO_SIZE} palette={WAVE_LOGO} />
+                    {!creating ? <Text variant="caption" style={styles.onWave}>{t('signIn.kicker')}</Text> : null}
+                    <Text variant="display" style={styles.onWave}>{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
+                    <Text style={styles.onWaveMuted}>{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
+                </View>
+                {/* The owner chose this screen by picture on 2026-12-12: tiles with emoji, a consent box, one colour per button.
+                    On 2026-12-20 the owner replaced the heading with the waves and asked for stronger colours below it.
+                    Keep it unless the owner asks for a change. loginLook.test.tsx pins it. */}
                     {!creating ? (
                         <View style={styles.promiseRow} accessibilityLabel={t('signIn.promiseLabel')}>
                             <View accessible accessibilityLabel={t('signIn.photo')} style={[styles.promiseTile, styles.promisePhoto]}>
@@ -139,7 +168,6 @@ export default function SignIn() {
                             </View>
                         </View>
                     ) : null}
-                </View>
                 {!compact ? (
                     <Link href="/preview" asChild>
                         <Button variant="secondary" label={t('preview.browse')} accessibilityRole="link" accessibilityHint={t('preview.browseHint')} />
@@ -163,13 +191,13 @@ export default function SignIn() {
                     <AuthProviderButton provider="google" look="login" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
                     <Button variant="secondary" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')}
                         accessibilityHint={agreed ? undefined : t('signIn.tickFirst')} style={styles.passkey} disabledStyle={styles.passkeyOff}>
-                        <Emoji small>🔑</Emoji>
-                        <Text variant="bodyStrong" style={styles.passkeyText}>{t('passkey.signIn')}</Text>
+                        <Emoji>🔑</Emoji>
+                        <Text variant="bodyStrong" style={[styles.passkeyText, blocked && styles.passkeyWordsOff]}>{t('passkey.signIn')}</Text>
                     </Button>
                     <AuthProviderButton
                         provider="email"
                         look="login"
-                        mark={<Emoji small>✉️</Emoji>}
+                        mark={<Emoji>✉️</Emoji>}
                         consent={agreed}
                         busy={busy}
                         onPress={() => {
@@ -193,7 +221,9 @@ export default function SignIn() {
                         {error}
                     </Text>
                 ) : null}
-            </ScrollView>
+            </Animated.ScrollView>
+            <AuthWaveStrip />
+            {introDone ? null : <AuthIntro ready={status === 'signedOut' && brandFontReady} onReveal={() => setRevealed(true)} onDone={() => setIntroDone(true)} />}
         </View>
     );
 }
@@ -203,8 +233,10 @@ const sheets = themedStyles((p) => ({
     scroll: { flex: 1 },
     backButton: { alignSelf: 'flex-start' },
     screen: { flexGrow: 1, gap: ds.space.lg },
-    hero: { gap: ds.space.sm },
-    promiseRow: { flexDirection: 'row', gap: ds.space.sm, marginTop: ds.space.sm },
+    head: { gap: ds.space.sm, paddingBottom: WAVE_EDGE_ROOM },
+    onWave: { color: WAVE_INK },
+    onWaveMuted: { color: WAVE_INK_MUTED },
+    promiseRow: { flexDirection: 'row', gap: ds.space.sm },
     promiseTile: { flex: 1, minWidth: 0, minHeight: 92, justifyContent: 'space-between', gap: ds.space.sm, padding: ds.space.sm, borderRadius: ds.radius.lg },
     promisePhoto: { backgroundColor: loginLook.tiles.photo },
     promiseVideo: { backgroundColor: loginLook.tiles.video },
@@ -212,6 +244,7 @@ const sheets = themedStyles((p) => ({
     promiseText: { color: loginLook.ink, fontWeight: '700' },
     passkey: { borderWidth: 1, backgroundColor: loginLook.passkey.fill, borderColor: loginLook.passkey.edge },
     passkeyText: { color: loginLook.ink, textAlign: 'center' },
-    passkeyOff: { opacity: loginLook.offOpacity },
+    passkeyOff: { opacity: 1, backgroundColor: loginLook.passkey.offFill, borderColor: loginLook.passkey.offEdge },
+    passkeyWordsOff: { opacity: loginLook.offWordsOpacity },
     authCard: { gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.xl, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
 }));

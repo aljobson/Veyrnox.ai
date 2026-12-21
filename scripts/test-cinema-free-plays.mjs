@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c = new pg.Client({ connectionString: url });
@@ -62,7 +63,7 @@ try {
     "UPDATE public.cinema_prices SET value=51 WHERE key='free_episodes'", "INSERT INTO public.cinema_prices(key,value) VALUES('rent_price',1)"]) await assert.rejects(q(sql), /check/i, sql);
 
   const creator = await person();
-  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [creator, randomUUID(), { username: `f_${creator.replaceAll('-', '').slice(0, 20)}`, display_name: 'Creator' }]);
+  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [creator, randomUUID(), { username: await activateTestPublicHandle(c, creator, 'cinema'), display_name: 'Creator' }]);
   await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)", [creator]);
   const series = await save(creator, draft());
   const season = await save(creator, draft({ content_type: 'SEASON', parent_id: series, position: 1 }));

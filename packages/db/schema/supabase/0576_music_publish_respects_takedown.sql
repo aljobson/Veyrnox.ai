@@ -102,5 +102,20 @@ RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
         WHERE u.auth_id=p_auth_id AND p.song_id=p_song_id ORDER BY (p.status='blocked') DESC, p.created_at DESC LIMIT 1),'null'::jsonb));
 $$;
 
+-- 0722 moves profile reads behind a consent-filtered private view. Keep this
+-- historical migration replayable without restoring the unfiltered table read.
+DO $migration$
+DECLARE
+    v_def TEXT;
+    v_patched TEXT;
+BEGIN
+    IF to_regclass('private.ah722_music_creator_profiles') IS NULL THEN RETURN; END IF;
+    SELECT pg_get_functiondef('public.music_read_song_publication(text,uuid)'::regprocedure) INTO v_def;
+    v_patched := replace(v_def, 'JOIN public.music_creator_profiles cp',
+        'JOIN private.ah722_music_creator_profiles cp');
+    IF v_patched = v_def THEN RAISE EXCEPTION '0576: expected profile read join'; END IF;
+    EXECUTE v_patched;
+END $migration$;
+
 REVOKE ALL ON FUNCTION public.music_read_song_publication(TEXT,UUID) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.music_read_song_publication(TEXT,UUID) TO service_role;

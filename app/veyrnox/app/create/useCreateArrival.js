@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
+import { musicArrivalHref } from '../../../../lib/musicOnlyModels.js';
 import { templateModelId } from '../../_lib/tokens';
 import { takeStudioDraft, takeVideoDraft } from '../../_lib/landingDraft';
 import { templateArrival, resolveTemplateDraft } from '../../_lib/templateDraft';
@@ -52,6 +53,9 @@ export function useCreateArrival({
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(readyArrival?.search ?? window.location.search);
     const strict = params.has('videoFit');
+    // Song models live in Music; Create would only get a 409 for them.
+    const musicHref = strict ? null : musicArrivalHref(params.get('model'));
+    if (musicHref) { window.location.replace(musicHref); return; }
     if (strict && arrivalApplied.current) return;
     if (strict) incomingDraft.current = true;
     if (params.has('swap')) { incomingDraft.current = true; return; }
@@ -190,6 +194,10 @@ export function useCreateArrival({
     // A ?model= arrival and this check can run in the same commit, before the arrival's model reaches state:
     // a listed arriving model is about to be selected, so wait for it instead of replacing it with a starter.
     if (urlModel.current && urlModel.current !== modelId && models.some((m) => m.id === urlModel.current)) return;
+    // UAT C-7: a restored draft can replace an unlisted or hidden ?model= before this check runs
+    // (/app/create?model=clip-edit opened the last draft's Nano Banana with no word). Say so here too.
+    const shown = urlModel.current && urlModel.current !== modelId ? models.find((m) => m.id === modelId) : null;
+    if (shown) { setMissingModel({ id: urlModel.current.slice(0, 64), name: shown.name, fallbackId: shown.id }); urlModel.current = ''; return; }
     if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) { if (modelId === urlModel.current) urlModel.current = ''; return; }
     const first = starterModel(models, goal) || starterModel(models, 'all') || models[0];
     if (modelId && modelId === urlModel.current) setMissingModel({ id: modelId.slice(0, 64), name: first.name, fallbackId: first.id });

@@ -97,10 +97,11 @@ export function sunoCustomQuoteRequest({ model, draft, controls, songLanguage = 
   };
 }
 
-/** A missing or paused model is not a plan problem: subscribing would not unblock it. */
+/** A missing or paused model is not a plan problem; only a model that still says it needs a plan asks for one. */
 export function sunoCustomBlockReason(model) {
   if (!model || model.service_available === false) return 'custom_unavailable';
-  return model.available === false ? 'plan_required' : '';
+  if (model.available !== false) return '';
+  return model.requires_paid_plan === true ? 'plan_required' : 'custom_unavailable';
 }
 
 /** The one field the person still has to fill before Review price, or '' when the form is complete. */
@@ -168,11 +169,11 @@ export function sunoDescribePromptState({ basePrompt, direction, promptMax, lang
   return { effectivePromptMax, directedPrompt, promptTooLongForLanguage };
 }
 
-/** Describe vocals stay on the provider's brief path; title/duration require custom instrumental mode. */
+/** Describe vocals stay on the provider's brief path; their title only names the saved song (0697). Duration requires custom instrumental mode. */
 export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds, songLanguage = 'auto' }) {
   const request = sunoSimpleQuoteRequest({ model, prompt, instrumental, songLanguage });
-  if (!instrumental) return request;
   if (model.controls?.title && title.trim()) request.title = title.trim();
+  if (!instrumental) return request;
   if (model.controls?.duration_seconds) {
     request.duration_seconds = sunoDuration(model, durationSeconds);
     // An explicit 60-second duration otherwise looks like the legacy simple

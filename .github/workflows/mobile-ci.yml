@@ -21,8 +21,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: mobile-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: mobile-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -36,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The version-bump guard compares the PR base and head with a
+          # triple-dot diff, which requires their merge base to be present.
           fetch-depth: 0
       # A push already passed the push paths filter above.
       - id: diff
@@ -82,11 +84,11 @@ jobs:
       - name: Native export tests
         run: apps/mobile/modules/editor-media/ios-tests/run.sh
 
-  mobile:
+  mobile-quality:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -124,13 +126,76 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Unit tests
-        run: npx jest --ci
+  mobile-tests:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Unit tests (shard ${{ matrix.shard }}/2)
+        run: npx jest --ci --shard=${{ matrix.shard }}/2
 
+  mobile-bundle:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
       # Catches a bundling error (a missing module, a bad import) that tsc and jest cannot see.
-      - name: Bundle iOS and Android
+      - name: Bundle ${{ matrix.platform }}
         env:
           CI: "1"
-        run: |
-          npx expo export --platform ios --output-dir "$RUNNER_TEMP/export-ios"
-          npx expo export --platform android --output-dir "$RUNNER_TEMP/export-android"
+        run: npx expo export --platform ${{ matrix.platform }} --output-dir "$RUNNER_TEMP/export-${{ matrix.platform }}"
+
+  # Keep the existing required check name while typecheck, Jest shards and
+  # platform bundles run in parallel. Irrelevant PRs still report success.
+  mobile:
+    needs: [changes, mobile-quality, mobile-tests, mobile-bundle]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every relevant mobile lane to pass
+        if: >-
+          needs.changes.result != 'success' ||
+          (needs.changes.outputs.relevant == 'true' &&
+           (needs.mobile-quality.result != 'success' ||
+            needs.mobile-tests.result != 'success' ||
+            needs.mobile-bundle.result != 'success'))
+        run: exit 1
+      - run: echo 'All relevant mobile lanes passed or no mobile files changed.'

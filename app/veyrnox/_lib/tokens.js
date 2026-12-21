@@ -26,11 +26,11 @@ export const MODELS = [
   { id: 'kling-avatar-v2',    name: 'Kling AI Avatar',     credits: 98,  tag: 'New',                            kind: 'video', durations: [5], media: { image: { required: true }, audio: { required: true, maxSeconds: 10 } } },
   { id: 'latentsync', staged: true, name: 'LatentSync',     credits: 12,  tag: 'New',                            kind: 'video', durations: [5], media: { video: { required: true, maxSeconds: 40 }, audio: { required: true, maxSeconds: 40 } } },
   { id: 'hailuo-02-kie',      name: 'MiniMax Hailuo 02',   credits: 47,                                         kind: 'video', durations: [5], presentation: { durationByOption: { 5: '6' } } },
-  { id: 'veo-3.1-kie',        name: 'Veo 3.1',             credits: 338,  tag: 'Premium',    premium: true, gated: true, kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
-  { id: 'veo-3.1-fast-kie',   name: 'Veo 3.1 Fast',        credits: 45,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
+  { id: 'veo-3.1-kie', staged: true, name: 'Veo 3.1',             credits: 338,  tag: 'Premium',    kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
+  { id: 'veo-3.1-fast-kie', staged: true, name: 'Veo 3.1 Fast',        credits: 45,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'veo-3.1-lite-kie',   name: 'Veo 3.1 Lite',        credits: 23,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 9,   tag: 'New',                            kind: 'image', durations: [5] },
-  { id: 'nano-banana-pro-edit', name: 'Nano Banana Pro Edit', credits: 47,                                      kind: 'image', durations: [5] },
+  { id: 'nano-banana-pro-edit', staged: true, name: 'Nano Banana Pro Edit', credits: 47,                                      kind: 'image', durations: [5] },
   { id: 'nano-banana-kie',    name: 'Nano Banana',         credits: 5,                                         kind: 'image', durations: [5] },
   { id: 'flux-2-pro',         name: 'Flux.2 [pro]',        credits: 8,                                          kind: 'image', durations: [5] },
   { id: 'seedream-4',         name: 'Seedream 4',          credits: 5,                                          kind: 'image', durations: [5] },
@@ -301,7 +301,7 @@ export const FAQ = [
   { q: 'What is Veyrnox.ai?',
     a: 'Veyrnox.ai is a credit-metered AI image, video and audio generation gateway. One balance across the whole catalog, price visible on the button, refund on failure.' },
   { q: 'Which models can I run?',
-    a: 'Image, video, audio and speech models, all on one balance. Premium models are gated. The live list, with every price, is on Pricing.',
+    a: 'Image, video, audio and speech models, all on one balance. The live list, with every price, is on Pricing.',
     link: { label: 'Pricing', href: '/pricing' } },
   { q: 'How do credits work?',
     a: 'Every generation names its cost on the button before you press it. Credits debit at submit. If the job fails at any point the credits return to your balance automatically.' },
@@ -411,16 +411,23 @@ export function distinctShelfNames(rows) {
 // Three kinds of row are held back:
 //   - edit tools (Clip Editor) — they act on Library files, not on a prompt,
 //     so they belong in the Library, not on a shelf of models.
-//   - topic rows (Auto Short) — gated behind localStorage.veyrnox_auto_short
-//     in app/create until launch (CLAUDE.md "Delivery").
+//   - topic rows (Auto Short) — Create offers them (UAT 2026-12-21 C-13), but
+//     they have no /models page (B-1), so a shelf entry would link nowhere.
 //   - plan rows (the video agent, ADR-0074) — bought from an approved plan on
 //     its own page (app/video-agent), never from a prompt in the picker.
 //
 // Takes a capability record: `capabilityFor(row.provider_endpoint)` on the
 // server, or the `capabilities` GET /api/catalog attaches to each row.
-// When Auto Short launches, its gate in app/veyrnox/app/create/page.js and the
-// `topic` clause below come out in the same commit.
 export function isShelfModel(capabilities) {
   const inputs = (capabilities && capabilities.inputs) || {};
   return !(capabilities && (capabilities.edit || capabilities.outputStems)) && !inputs.clips && !inputs.topic && !inputs.plan_id;
+}
+
+// A public catalog row with a /models/<id> page: a shelf model, or an ungated
+// file tool that outputs stems. middleware.js answers the rest with a real 404
+// through lib/modelDetailPages.js, which tests/modelDetailPages.test.mjs keeps in step.
+export function hasModelDetailPage(model) {
+  const caps = (model && model.capabilities) || {};
+  return isShelfModel(caps) || !!(!model.gated && caps.outputStems && !caps.edit
+    && !caps.inputs?.clips && !caps.inputs?.topic && !caps.inputs?.plan_id);
 }

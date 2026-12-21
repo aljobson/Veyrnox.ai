@@ -1,0 +1,192 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CANVAS_V2_LIMITS,
+  addCanvasV2Node,
+  autoLayoutCanvasV2,
+  canvasV2Inputs,
+  canvasV2PromptFor,
+  canvasV2StorageKey,
+  connectCanvasV2,
+  disconnectCanvasV2,
+  emptyCanvasV2,
+  fitCanvasV2,
+  parseCanvasV2,
+  parseWorkspaceAny,
+  removeCanvasV2Node,
+  serializeCanvasV2,
+  updateCanvasV2Node,
+  upgradeV1Canvas,
+  visibleCanvasV2Nodes,
+  zoomCanvasV2,
+} from '../app/veyrnox/_lib/canvasV2Graph.mjs';
+import { CANVAS_V2_EXAMPLE_ASSETS, FOREST_RELAY_MEDIA_CLEARED, forestRelayExample } from '../app/veyrnox/_lib/canvasV2Examples.mjs';
+import { canvasWorkspaceFromStarter, serializeCanvasWorkspace } from '../app/veyrnox/_lib/canvasWorkspace.js';
+
+const NOW = 1_700_000_000_000;
+const titles = { board: 'Forest Relay', characterSheet: '01 Character Sheet', sceneA: '02 Scene A', sceneB: '03 Scene B', film: '04 Film' };
+
+test('V2 storage is per account and separate from the V1 key', () => {
+  assert.equal(canvasV2StorageKey('alice'), 'veyrnox:canvas:v2:alice');
+  assert.equal(canvasV2StorageKey(null), 'veyrnox:canvas:v2:guest');
+});
+
+test('a saved V2 canvas round-trips and bad input never throws', () => {
+  const example = forestRelayExample(titles, NOW);
+  assert.deepEqual(parseCanvasV2(serializeCanvasV2(example), { allowList: CANVAS_V2_EXAMPLE_ASSETS, now: NOW }), example);
+  assert.equal(parseCanvasV2('{bad'), null);
+  assert.equal(parseCanvasV2(JSON.stringify({ version: 1 })), null);
+  assert.equal(parseCanvasV2(null), null);
+});
+
+test('loading drops unsafe media, foreign URLs, bad ids and edges into prompt nodes', () => {
+  const parsed = parseCanvasV2({
+    version: 2, kind: 'blank', viewport: { x: 0, y: 0, zoom: 99 },
+    nodes: [
+      { id: 'prompt-1', type: 'prompt', title: 'P', body: 'b', x: 0, y: 0 },
+      { id: 'image-1', type: 'image', title: 'I', body: '', x: 1, y: 1, media: { kind: 'image', staticSrc: 'https://evil.example/x.jpg' } },
+      { id: 'image-2', type: 'image', title: 'I2', body: '', x: 1, y: 1, media: { kind: 'image', staticSrc: '/showcase/not-listed.jpg' } },
+      { id: 'Bad Id', type: 'image', title: '', body: '', x: 0, y: 0 },
+      { id: 'video-1', type: 'video', title: 'V', body: '', x: 0, y: 0, run: { state: 'queued' } },
+    ],
+    edges: [
+      { id: 'edge-1', from: 'image-1', to: 'prompt-1' },
+      { id: 'edge-2', from: 'prompt-1', to: 'image-1' },
+      { id: 'edge-3', from: 'image-1', to: 'prompt-1' },
+    ],
+  }, { now: NOW });
+  assert.equal(parsed.viewport.zoom, 1.8);
+  assert.deepEqual(parsed.nodes.map(node => node.id), ['prompt-1', 'image-1', 'image-2', 'video-1']);
+  assert.equal(parsed.nodes[1].media, undefined);
+  assert.equal(parsed.nodes[2].media, undefined);
+  assert.deepEqual(parsed.nodes[3].run, { state: 'idle' }, 'a queued run without a job id is not resumable');
+  assert.deepEqual(parsed.edges, [{ id: 'edge-2', from: 'prompt-1', to: 'image-1' }]);
+});
+
+test('a mid-flight pricing or submitting state reloads as idle, so nothing resubmits on load', () => {
+  const parsed = parseCanvasV2({ version: 2, kind: 'blank', viewport: {}, nodes: [
+    { id: 'image-1', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'submitting', idempotencyKey: 'idem-test-1' } },
+    { id: 'image-2', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'running', jobId: 'job_1' } },
+  ], edges: [] });
+  assert.equal(parsed.nodes[0].run.state, 'idle');
+  assert.equal(parsed.nodes[0].run.idempotencyKey, 'idem-test-1');
+  assert.deepEqual(parsed.nodes[1].run, { state: 'running', jobId: 'job_1' });
+});
+
+test('node patches keep job media but reject untrusted static download URLs', () => {
+  let workspace = addCanvasV2Node(emptyCanvasV2('blank', NOW), 'image', {}, NOW);
+  const id = workspace.nodes[0].id;
+  workspace = updateCanvasV2Node(workspace, id, { media: { kind: 'image', jobId: 'job_1' } }, NOW);
+  assert.deepEqual(workspace.nodes[0].media, { kind: 'image', jobId: 'job_1' });
+  workspace = updateCanvasV2Node(workspace, id, { media: { kind: 'image', staticSrc: 'https://evil.example/file.jpg' } }, NOW);
+  assert.equal(workspace.nodes[0].media, undefined);
+  const allowed = CANVAS_V2_EXAMPLE_ASSETS[0];
+  workspace = updateCanvasV2Node(workspace, id, { media: { kind: 'image', staticSrc: allowed } }, NOW, CANVAS_V2_EXAMPLE_ASSETS);
+  assert.deepEqual(workspace.nodes[0].media, { kind: 'image', staticSrc: allowed });
+});
+
+test('a V1 canvas upgrades once to V2 with from/to edges; V2 wins when both exist', () => {
+  const v1 = serializeCanvasWorkspace(canvasWorkspaceFromStarter('film'));
+  const upgraded = upgradeV1Canvas(v1, { now: NOW });
+  assert.equal(upgraded.version, 2);
+  assert.equal(upgraded.kind, 'film');
+  assert.equal(upgraded.nodes.length, 4);
+  assert.ok(upgraded.edges.length > 0);
+  for (const edge of upgraded.edges) assert.ok(edge.from && edge.to && !('source' in edge));
+  const example = serializeCanvasV2(forestRelayExample(titles, NOW));
+  assert.equal(parseWorkspaceAny(example, v1, { allowList: CANVAS_V2_EXAMPLE_ASSETS }).kind, 'example');
+  assert.equal(parseWorkspaceAny(null, v1).kind, 'film');
+  assert.equal(parseWorkspaceAny(null, null), null);
+});
+
+test('connections go into generation nodes only, with no duplicates or loops', () => {
+  let ws = emptyCanvasV2('blank', NOW);
+  ws = addCanvasV2Node(ws, 'prompt', { title: 'P', body: 'A fox' }, NOW);
+  ws = addCanvasV2Node(ws, 'image', { title: 'I' }, NOW);
+  ws = addCanvasV2Node(ws, 'video', { title: 'V' }, NOW);
+  const [prompt, image, video] = ws.nodes.map(node => node.id);
+  ws = connectCanvasV2(ws, prompt, image, NOW);
+  ws = connectCanvasV2(ws, image, video, NOW);
+  assert.equal(ws.edges.length, 2);
+  assert.equal(connectCanvasV2(ws, prompt, image, NOW), ws, 'duplicate');
+  assert.equal(connectCanvasV2(ws, video, image, NOW), ws, 'loop');
+  assert.equal(connectCanvasV2(ws, image, prompt, NOW), ws, 'into a prompt');
+  assert.deepEqual(canvasV2Inputs(ws, image).map(node => node.id), [prompt]);
+  ws = updateCanvasV2Node(ws, image, { body: 'at dawn' }, NOW);
+  assert.equal(canvasV2PromptFor(ws, image), 'A fox\n\nat dawn');
+  const removed = removeCanvasV2Node(ws, image, NOW);
+  assert.equal(removed.edges.length, 0);
+  assert.equal(disconnectCanvasV2(ws, ws.edges[0].id, NOW).edges.length, 1);
+  assert.equal(ws.nodes.length, 3, 'the original is unchanged');
+});
+
+test('the node limit holds and new nodes never stack on top of each other', () => {
+  let ws = emptyCanvasV2('blank', NOW);
+  for (let i = 0; i < CANVAS_V2_LIMITS.nodes + 5; i += 1) ws = addCanvasV2Node(ws, 'image', {}, NOW);
+  assert.equal(ws.nodes.length, CANVAS_V2_LIMITS.nodes);
+  assert.equal(new Set(ws.nodes.map(node => `${node.x},${node.y}`)).size, ws.nodes.length);
+});
+
+test('auto layout puts inputs left of what they feed, and fit and zoom keep the view sensible', () => {
+  const example = forestRelayExample(titles, NOW);
+  const shuffled = { ...example, nodes: example.nodes.map(node => ({ ...node, x: 9000, y: 9000 })) };
+  const laid = autoLayoutCanvasV2(shuffled, NOW);
+  const at = id => laid.nodes.find(node => node.id === id);
+  assert.ok(at('character-sheet').x < at('scene-a').x);
+  assert.ok(at('scene-a').x < at('multi-shot-film').x);
+  assert.equal(at('scene-a').x, at('scene-b').x);
+  const fit = fitCanvasV2(example.nodes, 1280, 720);
+  assert.ok(fit.zoom > 0.04 && fit.zoom <= 1);
+  assert.equal(visibleCanvasV2Nodes(example.nodes, fit, 1280, 720).length, 4);
+  assert.equal(visibleCanvasV2Nodes(example.nodes, { x: -100000, y: 0, zoom: 1 }, 1280, 720).length, 0);
+  const zoomed = zoomCanvasV2({ x: 0, y: 0, zoom: 1 }, 2, { x: 100, y: 100 });
+  assert.equal(zoomed.zoom, 1.8);
+  assert.equal(zoomCanvasV2({ x: 0, y: 0, zoom: 1 }, 0.0001).zoom, 0.04);
+});
+
+test('Forest Relay is the original 4-node example: real media on every node, no spend, assets not yet cleared', () => {
+  const example = forestRelayExample(titles, NOW);
+  assert.equal(example.kind, 'example');
+  assert.deepEqual(example.nodes.map(node => [node.id, node.type, node.x, node.y]), [
+    ['character-sheet', 'image', 0, 128], ['scene-a', 'image', 384, 0], ['scene-b', 'image', 384, 256], ['multi-shot-film', 'video', 768, 128],
+  ]);
+  for (const node of example.nodes) {
+    assert.ok(node.media?.staticSrc, `${node.id} has a preview`);
+    assert.equal(node.run, undefined, 'nothing is queued or charged on load');
+  }
+  assert.deepEqual(example.edges.filter(edge => edge.to === 'multi-shot-film').map(edge => edge.from), ['character-sheet', 'scene-a', 'scene-b']);
+  assert.match(example.nodes[3].body, /^Core task · Create an 8-second chase/);
+  assert.equal(example.nodes[3].settings.duration, 8, 'card 04 asks for the 8 s clip Veo Lite makes');
+  assert.doesNotMatch(example.nodes[3].body, /\b(1[0-9]|[2-9][0-9])\s?s\b|30-second/, 'no beat past 8 s');
+  assert.doesNotMatch(JSON.stringify(example), /tunee/i);
+  assert.equal(FOREST_RELAY_MEDIA_CLEARED, false, 'flip only after the owner confirms provenance (ARCHITECTURE §6.4)');
+});
+
+test('selecting a card pans the least distance to keep it clear of the docked composer, header and dock', async () => {
+  const { canvasV2FreeArea, revealCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const desktop = { width: 1180, height: 836 };
+  assert.deepEqual(canvasV2FreeArea(desktop), { left: 8, top: 132, right: 740, bottom: 748 });
+  const phone = { width: 390, height: 780 };
+  assert.deepEqual(canvasV2FreeArea(phone), { left: 8, top: 184, right: 382, bottom: 403 });
+  const view = { x: 0, y: 0, zoom: 1 };
+  const inside = revealCanvasV2Node(view, { x: 100, y: 200 }, desktop);
+  assert.equal(inside, view, 'a card already in view does not move the board');
+  assert.deepEqual(revealCanvasV2Node(view, { x: 800, y: 200 }, desktop), { x: -348, y: 0, zoom: 1 }, 'right edge lands on the panel edge');
+  assert.deepEqual(revealCanvasV2Node(view, { x: 100, y: 20 }, desktop), { x: 0, y: 112, zoom: 1 }, 'never under the header');
+  const small = { x: 0, y: 0, zoom: 0.5 };
+  assert.deepEqual(revealCanvasV2Node(small, { x: 600, y: 700 }, phone), { x: -62, y: -71, zoom: 0.5 });
+});
+
+test('a new card never lands on top of another card', async () => {
+  const { openCanvasV2Spot, CANVAS_V2_NODE } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const empty = { nodes: [] };
+  assert.deepEqual(openCanvasV2Spot(empty, { x: 10, y: 20 }), { x: 10, y: 20 });
+  const one = { nodes: [{ id: 'a', x: 0, y: 0 }] };
+  assert.deepEqual(openCanvasV2Spot(one, { x: 900, y: 0 }), { x: 900, y: 0 }, 'a clear spot stays put');
+  const moved = openCanvasV2Spot(one, { x: 20, y: 30 });
+  const clear = (a, b) => Math.abs(a.x - b.x) >= CANVAS_V2_NODE.width + 16 || Math.abs(a.y - b.y) >= CANVAS_V2_NODE.height + 16;
+  assert.ok(clear(moved, one.nodes[0]), 'an occupied spot moves clear');
+  const crowded = { nodes: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, x: (i % 6) * 100, y: Math.floor(i / 6) * 100 })) };
+  const far = openCanvasV2Spot(crowded, { x: 0, y: 0 });
+  assert.ok(crowded.nodes.every(node => clear(far, node)), 'still finds open space on a crowded board');
+});

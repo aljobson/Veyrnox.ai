@@ -38,7 +38,10 @@ export const CRUN_API_BASE = 'https://api.crun.ai';
 // Model id -> what the model accepts. Seconds are the clip lengths that map
 // onto one priced unit; resolutions are what the catalog row is priced at.
 const MODELS = {
-    'google/veo3-1-lite-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
+    // Lite takes Crun's `resolution` field: 720p (the catalog price), 1080p or 4k, billed by Crun at 15, 22.5 and 75
+    // credits (owner-approved paid runs, 21 Dec 2026: 1920x1080 and 3840x2160). The higher tiers are sold through the
+    // capability record's resolution tiers (lib/additionalModelCapabilities.js); the first entry is the default.
+    'google/veo3-1-lite-t2v': { seconds: new Set([8]), resolutions: new Set(['720p', '1080p', '4k']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-fast-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
@@ -47,10 +50,14 @@ const MODELS = {
     // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
     // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
     'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
+    // HappyWan text to video (Alibaba, docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20). Its API takes
+    // 2-45 s; the adapter pins one 5 s unit, like the other video rows, until a catalog price is chosen. Audio defaults on.
+    'happywan-t2v': { seconds: new Set([5]), resolutions: new Set(['720P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audio: true },
 };
-for (const model of ['google/veo3-1-lite', 'google/veo3-1-fast', 'google/veo3-1']) {
-    MODELS[`${model}-i2v`] = MODELS[`${model}-t2v`];
-}
+// Crun retired Veo 3.1 and Veo 3.1 Fast (CreateTask answers 422; migration 0724 takes them out of the catalog). Their
+// endpoints still parse so jobs and music video orders already on them can be read; no new request is built for them.
+const RETIRED_MODELS = new Set(['google/veo3-1-fast-t2v', 'google/veo3-1-t2v']);
+MODELS['google/veo3-1-lite-i2v'] = MODELS['google/veo3-1-lite-t2v'];
 const SUNO_MODEL = 'suno/music-generate';
 const SUNO_SOUNDS_MODEL = 'suno/sounds-generate';
 const SUNO_VERSIONS = new Set(['v6', 'v6_mini', 'v6_wild']);
@@ -158,6 +165,7 @@ export function buildRequest(target, inputs) {
     if (kling) return buildKlingRequest(target, kling, inputs);
     const spec = MODELS[target.model];
     if (!spec) return { ok: false, error: 'provider_unsupported' };
+    if (RETIRED_MODELS.has(target.model)) return { ok: false, error: 'model_not_found' };
     const prompt = typeof inputs.prompt === 'string' ? inputs.prompt : '';
     if (!prompt.trim()) return { ok: false, error: 'prompt_required' };
     // One priced unit per request: the catalog row is costed at this length, so it is pinned and the page's
@@ -181,9 +189,15 @@ export function buildRequest(target, inputs) {
             prompt, duration: 8, resolution: '720p', aspect_ratio: aspect, img_urls: [...images],
         } } };
     }
+    // Only a model sold at more than one resolution reads the caller's tier; the others keep their one priced resolution.
+    let resolution = [...spec.resolutions][0];
+    if (spec.resolutions.size > 1 && inputs.resolution !== undefined) {
+        if (!spec.resolutions.has(inputs.resolution)) return { ok: false, error: 'resolution_not_supported' };
+        resolution = inputs.resolution;
+    }
     return {
         ok: true,
-        body: { model: target.model, input: { prompt, duration: seconds, resolution: [...spec.resolutions][0], aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}), ...(spec.audioField ? { [spec.audioField]: true } : {}) } },
+        body: { model: target.model, input: { prompt, duration: seconds, resolution, aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}), ...(spec.audioField ? { [spec.audioField]: true } : {}) } },
     };
 }
 
@@ -581,7 +595,7 @@ export async function submitTask(job, cfg) {
                 ...(isVeoI2v(requestBody.model) && classified.class === 'rejected' ? { errorCode: safe.errorCode } : {}) };
         }
         return { ok: false, outcome: classified.class === 'unknown' ? 'unknown' : 'rejected',
-            ...safe, error, scope: classified.class };
+            ...safe, error, scope: classified.class, httpStatus: res.status };
     } finally {
         clearTimeout(timer);
     }

@@ -39,7 +39,8 @@ export function MusicCreateAction({ request, ready, review, context, custom, mis
   const showSaveNow = onSaveNow && custom?.dirty && !pendingConfirmation;
   const chosen = entitlements?.models?.find(item => item.id === request?.model_id) ?? model;
   const planRequired = signedIn && !pendingConfirmation && chosen?.requires_paid_plan && chosen.available === false && chosen.service_available !== false;
-  const waiting = signedIn && !pendingConfirmation && !planRequired && ready && !quote;
+  // A used request has no quote by design; it is created, not waiting for a price (UAT 2026-12-21 C-5).
+  const waiting = signedIn && !pendingConfirmation && !planRequired && ready && !alreadyUsed && !quote;
   const failed = waiting && attempted && !busy;
   const disabled = Boolean(busy) || (pendingConfirmation ? !accountMatches : !planRequired && signedIn && (!ready || alreadyUsed || !entitlements?.available));
   const paid = guard({ kind: 'song', keepIdea, planRequired, insufficient, price: quote?.total_credits, balance: quote?.balance }, press);

@@ -7,7 +7,8 @@ import { capabilityFor } from '../lib/modelCapabilities.js';
 import { routePromptMax } from '../lib/promptRouteLimits.js';
 
 // AI Music Video takes the same prompt length as Create a Video for the same model. There is no flat limit.
-const expected = { 'veo-3.1-lite-kie': 3500, 'veo-3.1-fast-kie': 3500, 'kling-2.6-pro-kie': 2500, 'seedance-2.0-fast': 30000, 'magi-2': 15000, 'hailuo-02-kie': 1500, 'wan-2.5-kie': 800 };
+// Veo 3.1 and Veo 3.1 Fast are off sale (0724, UAT C-3), so they are not offered.
+const expected = { 'veo-3.1-lite-kie': 3500, 'kling-2.6-pro-kie': 2500, 'seedance-2.0-fast': 30000, 'magi-2': 15000, 'hailuo-02-kie': 1500, 'wan-2.5-kie': 800 };
 /** The limit Create a Video is offered: the lowest of the model's routes, or its one route's own limit. */
 const createLimit = (model) => routePromptMax(model.id) ?? capabilityFor(model.endpoint)?.inputs?.prompt?.max;
 

@@ -40,18 +40,10 @@ const job = (userId, state, inputs = { prompt: 'a private prompt' }) =>
 await c.query('BEGIN');
 try {
     const migration = await readFile(new URL('../packages/db/schema/supabase/0347_account_deletion.sql', import.meta.url), 'utf8');
-    await c.query('SAVEPOINT again'); await c.query(migration); await c.query(migration); await c.query('RELEASE SAVEPOINT again');
-    // 0347's idempotency replay restores its historical erase_account and blockers. Reapply the
-    // current definitions so the rest of this full-schema test exercises production.
-    const current = (await readFile(new URL('../packages/db/schema/supabase/0649_music_account_erasure.sql', import.meta.url), 'utf8'))
-        .replace(/^(BEGIN|COMMIT);$/gm, '');
-    await c.query(current); await c.query(current);
-    const current0711 = (await readFile(new URL('../packages/db/schema/supabase/0711_user_public_handles.sql', import.meta.url), 'utf8'))
-        .replace(/^(BEGIN|COMMIT);$/gm, '');
-    await c.query(current0711); await c.query(current0711);
-    const current0712 = (await readFile(new URL('../packages/db/schema/supabase/0712_music_soundcloud_publishing.sql', import.meta.url), 'utf8'))
-        .replace(/^(BEGIN|COMMIT);$/gm, '');
-    await c.query(current0712); await c.query(current0712);
+    await c.query('SAVEPOINT again'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK TO SAVEPOINT again');
+    // The replay above proves 0347 remains idempotent without leaving its historical function
+    // bodies behind. Assertions below exercise the fully replayed production schema, including
+    // the activated handle-erasure transaction installed after the prepared 0711 stage.
 
     // 1. Nobody else's account, nobody's guess.
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
