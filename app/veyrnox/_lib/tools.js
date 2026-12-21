@@ -6,6 +6,7 @@
 // Video or Audio Performance.
 
 import { translator } from '../../../lib/i18n/translate.mjs';
+import { internalModelId } from '../../../lib/publicModelIds.js';
 
 export const TOOL_TASKS = [
   { key: 'upscale', label: 'Upscale', blurb: 'A larger, sharper copy of your image.', ids: ['topaz-upscale', 'upscale-2x-clean'] },
@@ -48,13 +49,16 @@ export const DIRECT_TOOLS = Object.freeze([
   { id: 'video-enhancer', titleKey: 'tools.guided.videoEnhancer.title', blurbKey: 'tools.guided.videoEnhancer.blurb', needsKey: 'tools.guided.videoEnhancer.needs', href: '/app/editor', priceKey: 'tools.guided.openEditor' },
 ]);
 
+// Public pages carry supplier-neutral ids (lib/publicModelIds.js); the lists here hold catalog ids.
+const catalogId = (model) => internalModelId(model.id);
+
 export function guidedToolById(id) {
   return GUIDED_TOOLS.find((tool) => tool.id === id) || null;
 }
 
 export function guidedTools(models) {
   const available = GUIDED_TOOLS.flatMap((tool) => {
-    const model = tool.modelIds.map((id) => models.find((item) => item.id === id && !item.gated)).find(Boolean);
+    const model = tool.modelIds.map((id) => models.find((item) => catalogId(item) === id && !item.gated)).find(Boolean);
     return model ? [{ ...tool, modelId: model.id, credits: model.credits, href: `/app/create?model=${encodeURIComponent(model.id)}&tool=${encodeURIComponent(tool.id)}` }] : [];
   });
   return [...available, ...DIRECT_TOOLS];
@@ -102,9 +106,9 @@ export function toolNeeds(model, t = ENGLISH) {
  */
 export function toolGroups(models) {
   const excluded = new Set(TOOL_DIRECTORY_EXCLUDED_IDS);
-  const tools = models.filter((model) => isTool(model) && !excluded.has(model.id));
+  const tools = models.filter((model) => isTool(model) && !excluded.has(catalogId(model)));
   const taskOf = (id) => TOOL_TASKS.find((t) => t.ids.includes(id));
-  const groups = TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, tools: tools.filter((m) => t.ids.includes(m.id)) }));
-  groups.push({ ...OTHER, tools: tools.filter((m) => !taskOf(m.id)) });
+  const groups = TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, tools: tools.filter((m) => t.ids.includes(catalogId(m))) }));
+  groups.push({ ...OTHER, tools: tools.filter((m) => !taskOf(catalogId(m))) });
   return groups.filter((g) => g.tools.length > 0);
 }
