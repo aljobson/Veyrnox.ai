@@ -106,6 +106,9 @@ async function exercise(populated) {
    console.log('PASS concurrent last exits, recreate refused, rotation and legacy erasure');
   }
   const user=await signup();
+  await q('update public.users set deleted_at=now() where id=$1',user.id);
+  assert.equal((await one(claim,user.auth)).code,'NOT_FOUND');
+  await q('update public.users set deleted_at=null where id=$1',user.id);
   await assert.rejects(q("update public.users set handle='forged' where id=$1",user.id),/OWNERSHIP/);
   await q('begin isolation level repeatable read');
   await assert.rejects(q(claim,user.auth),/FRESH_SNAPSHOT/);
@@ -116,6 +119,8 @@ async function exercise(populated) {
   const second=other.query(claim,[user.auth]);
   await waitForBlock(); await q('commit');
   assert.equal((await second).rows[0].result.handle,h);
+  await assert.rejects(q('update public.users set deleted_at=now() where id=$1',user.id),/HANDLE_ERASURE_REQUIRED/);
+  console.log('PASS bare tombstone, direct deletion denied after claim');
   assert.equal((await one(grant,user.auth,'stale')).code,'HANDLE_MISMATCH');
   await assert.rejects(q(profile,user.id,h),/CONSENT_REQUIRED/);
   assert.equal((await one(grant,user.auth,h)).ok,true);

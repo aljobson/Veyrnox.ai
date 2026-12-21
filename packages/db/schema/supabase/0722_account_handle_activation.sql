@@ -61,7 +61,7 @@ BEGIN
  UNION ALL SELECT normalized||':'||category FROM private.reserved_handles
  )
  SELECT encode(sha256(convert_to(string_agg(item,E'\n' ORDER BY item COLLATE "C"),'UTF8')),'hex') INTO fingerprint FROM entries;
- IF fingerprint IS DISTINCT FROM (CASE WHEN phase_now='prepared' THEN 'fd671a82695042f20cbb76b0364f9fe22150460775efa8d50960a0796141564c' ELSE '7dabfe26fb379cf0de1bbeb1f59e05a1d6bdcb4ddeb536fb7370908b71ff25f0' END)
+ IF fingerprint IS DISTINCT FROM (CASE WHEN phase_now='prepared' THEN 'fd671a82695042f20cbb76b0364f9fe22150460775efa8d50960a0796141564c' ELSE '64b2618d918b98b6b3bcbed704b30730ac85863735e8c5ee6a8c73ecfc57f16b' END)
  THEN RAISE EXCEPTION '0722 definition drift %',fingerprint; END IF;
  IF (SELECT count(*) FROM private.retired_handle_keys WHERE is_active)<>1
  OR (SELECT max(key_version)<>count(*) FROM private.retired_handle_keys)
@@ -124,6 +124,21 @@ BEGIN
   IF NEW.handle IS NULL AND NEW.handle_set_at IS NULL AND NEW.handle_public_consent_at IS NULL THEN RETURN NEW; END IF;
  ELSIF TG_OP='UPDATE' THEN
   IF NEW.id<>OLD.id THEN RAISE EXCEPTION 'HANDLE_OWNERSHIP_VIOLATION'; END IF;
+  -- Existing non-handle workflows can mark a bare account deleted. They
+  -- cannot change identity, clear ownership, resurrect an erased user or
+  -- bypass the authorization consumed by the real erasure transaction.
+  IF NEW.deleted_at IS DISTINCT FROM OLD.deleted_at
+   AND NEW.auth_id=OLD.auth_id AND OLD.auth_id NOT LIKE 'erased:%' AND NEW.email=OLD.email
+   AND OLD.handle IS NULL AND OLD.handle_set_at IS NULL AND OLD.handle_public_consent_at IS NULL
+   AND NEW.handle IS NULL AND NEW.handle_set_at IS NULL AND NEW.handle_public_consent_at IS NULL
+   AND NOT EXISTS(SELECT FROM private.handle_registry WHERE owner_user_id=OLD.id)
+   AND NOT EXISTS(SELECT FROM private.handle_legacy_bindings WHERE user_id=OLD.id)
+   AND NOT EXISTS(SELECT FROM private.handle_surface_consents WHERE user_id=OLD.id)
+   AND NOT EXISTS(SELECT FROM private.handle_erasure_authorizations WHERE user_id=OLD.id)
+   AND NOT EXISTS(SELECT FROM public.cinema_profiles WHERE user_id=OLD.id)
+   AND NOT EXISTS(SELECT FROM public.music_creator_profiles WHERE user_id=OLD.id)
+   AND NOT EXISTS(SELECT FROM public.music_collaboration_profiles WHERE user_id=OLD.id)
+   THEN RETURN NEW; END IF;
   IF OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN
    UPDATE private.handle_erasure_authorizations SET users_consumed=true
     WHERE user_id=OLD.id AND txid=pg_current_xact_id() AND NOT users_consumed AND allow_users_handle_clear
@@ -515,7 +530,7 @@ BEGIN
  UNION ALL SELECT normalized||':'||category FROM private.reserved_handles
  )
  SELECT encode(sha256(convert_to(string_agg(item,E'\n' ORDER BY item COLLATE "C"),'UTF8')),'hex') INTO fingerprint FROM entries;
- IF fingerprint IS DISTINCT FROM (CASE WHEN phase_now='prepared' THEN 'fd671a82695042f20cbb76b0364f9fe22150460775efa8d50960a0796141564c' ELSE '7dabfe26fb379cf0de1bbeb1f59e05a1d6bdcb4ddeb536fb7370908b71ff25f0' END)
+ IF fingerprint IS DISTINCT FROM (CASE WHEN phase_now='prepared' THEN 'fd671a82695042f20cbb76b0364f9fe22150460775efa8d50960a0796141564c' ELSE '64b2618d918b98b6b3bcbed704b30730ac85863735e8c5ee6a8c73ecfc57f16b' END)
  THEN RAISE EXCEPTION '0722 definition drift %',fingerprint; END IF;
  IF (SELECT count(*) FROM private.retired_handle_keys WHERE is_active)<>1
  OR (SELECT max(key_version)<>count(*) FROM private.retired_handle_keys)

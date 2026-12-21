@@ -61,7 +61,7 @@ BEGIN
  UNION ALL SELECT normalized||':'||category FROM private.reserved_handles
  )
  SELECT encode(sha256(convert_to(string_agg(item,E'\n' ORDER BY item COLLATE "C"),'UTF8')),'hex') INTO fingerprint FROM entries;
- IF fingerprint IS DISTINCT FROM (CASE WHEN phase_now='prepared' THEN 'fd671a82695042f20cbb76b0364f9fe22150460775efa8d50960a0796141564c' ELSE '7dabfe26fb379cf0de1bbeb1f59e05a1d6bdcb4ddeb536fb7370908b71ff25f0' END)
+ IF fingerprint IS DISTINCT FROM (CASE WHEN phase_now='prepared' THEN 'fd671a82695042f20cbb76b0364f9fe22150460775efa8d50960a0796141564c' ELSE '64b2618d918b98b6b3bcbed704b30730ac85863735e8c5ee6a8c73ecfc57f16b' END)
  THEN RAISE EXCEPTION '0722 definition drift %',fingerprint; END IF;
  IF (SELECT count(*) FROM private.retired_handle_keys WHERE is_active)<>1
  OR (SELECT max(key_version)<>count(*) FROM private.retired_handle_keys)
