@@ -1,3 +1,4 @@
+import { WelcomeFlow } from '../src/lib/WelcomeFlow';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -9,6 +10,7 @@ import { loadVibe, runVibeIntent, storeVibe } from '../src/lib/creatorProfileSto
 import { t } from '../src/lib/i18n';
 const mockDisk = new Map<string, string>();
 let mockGeneration = 0;
+let mockParams: { from?: string } = {};
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
 const mockApi = { request: jest.fn(), getBalance: async () => ({ balance: 100 }) };
 const mockTask = (): SessionTask => { const gen = mockGeneration, user = getCacheUser() ?? null; return { gen, user, current: () => gen === mockGeneration && user === (getCacheUser() ?? null), tokens: async () => null }; };
@@ -16,7 +18,7 @@ const mockFocus = new Set<() => void>();
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: mockGeneration, beginSessionTask: mockTask, getAccessToken: mockTask, canReloadSession: () => true }) }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(async (key: string) => mockDisk.get(key) ?? null), setItemAsync: jest.fn(async (key: string, value: string) => { mockDisk.set(key, value); }), deleteItemAsync: jest.fn(async (key: string) => { mockDisk.delete(key); }) }));
 jest.mock('../src/lib/creatorProfile', () => ({ ...jest.requireActual('../src/lib/creatorProfile'), CREATOR_PROFILE_ENABLED: true }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => mockRouter, useLocalSearchParams: () => ({}), useFocusEffect: (cb: any) => require('react').useEffect(() => { mockFocus.add(cb); const cleanup = cb(); return () => { mockFocus.delete(cb); cleanup?.(); }; }, [cb]) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => mockRouter, useLocalSearchParams: () => mockParams, useFocusEffect: (cb: any) => require('react').useEffect(() => { mockFocus.add(cb); const cleanup = cb(); return () => { mockFocus.delete(cb); cleanup?.(); }; }, [cb]) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../src/components/ui', () => {
     const component = (name: string) => ({ children, ...props }: any) => require('react').createElement(name, props, children);
@@ -71,4 +73,19 @@ test('same-account generation change cancels a late completion', async () => {
     await act(async () => { mockGeneration++; root.render(<Vibe />); });
     await act(async () => { gate.resolve({ status: 'skipped' }); await tick(); });
     expect(mockRouter.back).not.toHaveBeenCalled(); expect(noteOnboardingCompleted).not.toHaveBeenCalled();
+});
+
+test('Welcome Vibe finishes before the deferred tool opens', async () => {
+    mockParams = { from: 'welcome' };
+    const finishVibe = jest.fn(() => '/editor' as const);
+    try {
+        mockApi.request.mockResolvedValue({ status: 'skipped' });
+        await act(async () => {
+            root.render(<WelcomeFlow.Provider value={{ deferTool: jest.fn(), finishVibe }}><Vibe /></WelcomeFlow.Provider>);
+            await tick();
+        });
+        expect(finishVibe).toHaveBeenCalledTimes(1);
+        expect(mockRouter.replace).toHaveBeenCalledWith('/');
+        expect(mockRouter.push).toHaveBeenCalledWith('/editor');
+    } finally { mockParams = {}; }
 });

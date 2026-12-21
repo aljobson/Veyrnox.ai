@@ -5,7 +5,7 @@ import { GoalImageExample } from './GoalImageExample';
 import { creationExamples } from '../lib/creditOffers';
 import { GoalPreviewStage } from './GoalPreviewStage';
 import { listenForOffer, setOfferAccess } from '../lib/paywallPrompt';
-import { usePathname, useRouter } from 'expo-router';
+import { type Href, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, AppState, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
@@ -16,7 +16,9 @@ import { renewalTerms } from '../lib/billing';
 import { acceptOffer } from '../billing/acceptedOffer';
 import { chooseOnCadence, initialSelection, offerFingerprint, subscriptionDays, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
+import { WelcomeFlow } from '../lib/WelcomeFlow';
+import { useFirstRunPending } from '../lib/firstRunPending';
+import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
 import { readFirstGoal } from '../lib/firstGoalStore';
@@ -100,33 +102,63 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
         setOfferAccess(generationAccess);
         return () => setOfferAccess(false);
     }, [generationAccess]);
-    const [dismissed, setDismissed] = useState(true);
+    const pending = useFirstRunPending();
+    const enabled = hardPaywallEnabled();
+    const [presentation, setPresentation] = useState<'initial' | 'welcome' | 'manual' | null>(enabled ? 'initial' : null);
+    const dismissed = presentation === null;
+    // The signed-in stack remounts on every session generation.
+    const welcome = useMemo(() => {
+        if (!enabled) return null;
+        let tool: Href | undefined;
+        return {
+            deferTool(href: Href) { tool = href; },
+            finishVibe() {
+                const next = tool;
+                tool = undefined;
+                setPresentation('welcome');
+                return next;
+            },
+        };
+    }, [enabled]);
     const [requested, setRequested] = useState<CopyKind | null | undefined>(undefined);
     const [explicitPlan, setExplicitPlan] = useState(false);
-    const { generation } = useAuth();
+    const { generation, status } = useAuth();
     useEffect(() => {
-        setDismissed(true);
+        setPresentation(enabled ? 'initial' : null);
         setExplicitPlan(false); setRequested(null);
         return listenForOffer('plan', kind => {
             setRequested(kind === 'song' ? 'audio' : copyKindForGoal(kind === 'studio' ? null : kind));
             setExplicitPlan(true);
-            setDismissed(false);
+            setPresentation('manual');
         });
-    }, [generation]);
+    }, [generation, enabled]);
     const { balance, retry } = useGateBalance(pathname);
     const state = hardPaywallState({ enabled: true, paidAccess: generationAccess, accessResolved: billing.generationAccessResolved ?? billing.accessResolved, billingStatus: billing.status, balance });
     useLayoutEffect(() => {
         setHardPaywallLocked(state !== 'open');
         return () => setHardPaywallLocked(true);
     }, [state, generation, generationAccess, balance]);
-    useEffect(() => onLockedAttempt(() => { setRequested(null); setExplicitPlan(false); setDismissed(false); }), []);
+    useEffect(() => onLockedAttempt(() => { setRequested(null); setExplicitPlan(false); setPresentation('manual'); }), []);
+    // A welcome offer is independent of spending permission. Never turn a
+    // positive balance into a lock, or a later spend into a launch offer.
+    const automatic = presentation === 'initial' || presentation === 'welcome';
+    const paid = billing.paidAccess || generationAccess || billing.publishActive;
+    const resolved = billing.accessResolved && (billing.generationAccessResolved ?? true)
+        && (billing.publishAccessResolved ?? true);
     useEffect(() => {
         if (state === 'open') {
-            setDismissed(true);
+            setPresentation(current => current === 'welcome' && !generationAccess ? current : null);
             setExplicitPlan(false);
         }
     }, [state, generationAccess]);
-    const show = ((explicitPlan && !generationAccess) || state !== 'open') && !dismissed && !isHardPaywallExempt(pathname);
+    useEffect(() => {
+        if (automatic && paid) setPresentation(null);
+    }, [automatic, paid]);
+    const autoShow = status === 'signedIn' && !pending && resolved && !paid
+        && (state === 'locked' || (presentation === 'welcome' && state === 'open'));
+    const show = !dismissed && !isHardPaywallExempt(pathname) && (automatic
+        ? autoShow
+        : (explicitPlan && !generationAccess) || state !== 'open');
     useEffect(() => { if (show) captureEvent('paywall_viewed', { mode: 'hard' }); }, [show]);
     const origin = useRef<(() => void) | undefined>(undefined);
     // Only a verified entitlement opening the gate can replace the invoking
@@ -159,20 +191,22 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     function leaveForLink() {
         navigating.current = true;
         origin.current = undefined;
-        setDismissed(true);
+        setPresentation(null);
         offerNavigated();
     }
     const [presented, setPresented] = useState(false);
     useLayoutEffect(() => { if (!show) setPresented(false); }, [show]);
     return <>
         {confirmed && generationAccess && !show ? <PlanConfirmation /> : null}
-        <GenerationAccessContext.Provider value={billing}>{children}</GenerationAccessContext.Provider>
+        <GenerationAccessContext.Provider value={billing}>
+            <WelcomeFlow.Provider value={welcome}>{children}</WelcomeFlow.Provider>
+        </GenerationAccessContext.Provider>
         <Modal visible={show} onDismiss={() => {
             if (navigating.current) return;
             restore();
             offerDismissed();
-        }} onShow={() => { navigating.current = false; setPresented(true); }} animationType="slide" onRequestClose={() => setDismissed(true)}>
-            {show ? <LockedScreen onNavigate={leaveForLink} presented={presented} requested={requested} checking={state === 'checking'} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /> : null}
+        }} onShow={() => { navigating.current = false; setPresented(true); }} animationType="slide" onRequestClose={() => setPresentation(null)}>
+            {show ? <LockedScreen onNavigate={leaveForLink} presented={presented} requested={requested} checking={state === 'checking'} unknown={state === 'unknown'} onRetry={retry} onClose={() => setPresentation(null)} /> : null}
         </Modal>
     </>;
 }

@@ -1,7 +1,7 @@
 import { ApiError } from './api';
 import type { BillingStatus } from '../billing/BillingProvider';
 
-// Legacy welcome routing only. Signed-in paid actions are checked independently.
+// Welcome routing and automatic offers. Signed-in paid actions are checked independently.
 // Off unless EXPO_PUBLIC_HARD_PAYWALL_ENABLED is exactly "true".
 export const hardPaywallEnabled = (value: string | undefined = process.env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED): boolean => value === 'true';
 
