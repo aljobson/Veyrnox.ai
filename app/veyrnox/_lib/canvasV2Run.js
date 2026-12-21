@@ -14,6 +14,19 @@ export function canvasV2Seconds(model, settings = {}) {
   return !lengths.length || lengths.includes(wanted) ? wanted : lengths[0];
 }
 
+/**
+ * The clip length a person gets, in seconds. Some models sell their clip as a different pricing unit (Veo Lite makes
+ * 8 s and bills one 5 s unit, lib/veoLiteDuration.js), so the shown length reads the model's own label, never the unit.
+ */
+export function canvasV2ClipSeconds(model, settings = {}) {
+  const sold = canvasV2Seconds(model, settings);
+  if (sold === undefined) return undefined;
+  const presentation = model.presentation || {};
+  const label = presentation.durationByOption?.[String(sold)] ?? presentation.fixedDurationLabel;
+  const match = /^\s*(\d+)\s*s?\s*$/i.exec(String(label ?? ''));
+  return match ? Number(match[1]) : sold;
+}
+
 /** What one Create costs for this model and node. Display and confirmation only: the server sets the charge. */
 export function canvasV2Price(model, settings = {}) {
   if (!model) return null;

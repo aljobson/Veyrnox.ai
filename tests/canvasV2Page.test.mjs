@@ -69,3 +69,14 @@ test('the composer is docked clear of the dock and the action bar stays on scree
   assert.match(workspace, /label: titles\.board \}/);
   assert.doesNotMatch(workspace, /titles\.title\b/);
 });
+
+test('card 04 title, plan and length agree with the 8 s model in every language', async () => {
+  const locales = ['en', 'es', 'zh', 'hi', 'ar', 'fr', 'pt', 'de', 'ja', 'ko', 'ru'];
+  for (const locale of locales) {
+    const { default: messages } = await import(`../lib/i18n/messages/app/${locale}/canvas-v2.mjs`);
+    const title = messages['app.canvasV2.example.film'];
+    assert.doesNotMatch(title, /30/, `${locale} film title drops 30 s`);
+    assert.match(title, /8/, `${locale} film title says 8 s`);
+  }
+  assert.match(sources['CanvasV2Composer.js'], /canvasV2ClipSeconds\(chosen\.model, node\.settings\)/, 'the length note uses the real clip length');
+});

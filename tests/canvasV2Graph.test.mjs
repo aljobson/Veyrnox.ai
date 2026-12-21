@@ -143,7 +143,9 @@ test('Forest Relay is the original 4-node example: real media on every node, no 
     assert.equal(node.run, undefined, 'nothing is queued or charged on load');
   }
   assert.deepEqual(example.edges.filter(edge => edge.to === 'multi-shot-film').map(edge => edge.from), ['character-sheet', 'scene-a', 'scene-b']);
-  assert.match(example.nodes[3].body, /^Core task · Create a 30-second chase/);
+  assert.match(example.nodes[3].body, /^Core task · Create an 8-second chase/);
+  assert.equal(example.nodes[3].settings.duration, 8, 'card 04 asks for the 8 s clip Veo Lite makes');
+  assert.doesNotMatch(example.nodes[3].body, /\b(1[0-9]|[2-9][0-9])\s?s\b|30-second/, 'no beat past 8 s');
   assert.doesNotMatch(JSON.stringify(example), /tunee/i);
   assert.equal(FOREST_RELAY_MEDIA_CLEARED, false, 'flip only after the owner confirms provenance (ARCHITECTURE §6.4)');
 });

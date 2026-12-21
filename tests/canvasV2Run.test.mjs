@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canvasV2Choices,
+  canvasV2ClipSeconds,
   canvasV2GenerationBody,
   canvasV2JobState,
   canvasV2PollDelay,
@@ -68,4 +69,17 @@ test('polling backs off from 2 s to at most 15 s and maps job states', () => {
   assert.ok(canvasV2PollDelay(2) > canvasV2PollDelay(1));
   assert.equal(canvasV2PollDelay(50), 15000);
   assert.deepEqual(['succeeded', 'failed', 'running', 'queued', 'weird'].map(state => canvasV2JobState({ state })), ['done', 'failed', 'running', 'queued', 'queued']);
+});
+
+test('the shown clip length is what the model makes, not its billing unit', () => {
+  // Veo Lite as the app reads it: one fixed 8 s clip sold as one 5 s pricing unit (lib/veoLiteDuration.js).
+  const lite = model('veo-3.1-lite-kie', 'video', 23, { name: 'Veo 3.1 Lite (8s)', durations: [5], presentation: { fixedDurationLabel: '8s' } });
+  assert.equal(canvasV2ClipSeconds(lite, { duration: 8 }), 8);
+  assert.equal(canvasV2ClipSeconds(lite, { duration: 30 }), 8);
+  assert.equal(canvasV2Price(lite, { duration: 8 }), 23, 'price stays one unit');
+  assert.equal(canvasV2GenerationBody({ model: lite, prompt: 'run', settings: { duration: 8 }, idempotencyKey: 'key-12345678', price: 23 }).inputs.duration_seconds, 5, 'the request keeps the billing unit the gateway takes');
+  const mapped = model('mapped', 'video', 10, { durations: [5, 10], presentation: { durationByOption: { 5: '6s', 10: '12' } } });
+  assert.equal(canvasV2ClipSeconds(mapped, { duration: 10 }), 12);
+  assert.equal(canvasV2ClipSeconds(catalog[4], { duration: 10 }), 10, 'no label: the sold length');
+  assert.equal(canvasV2ClipSeconds(catalog[0], {}), undefined, 'images have no length');
 });

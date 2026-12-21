@@ -1,7 +1,7 @@
 'use client';
 import { useI18n } from '../../../../components/I18nProvider';
 import { CANVAS_V2_GENERATION_TYPES, CANVAS_V2_LIMITS } from '../../_lib/canvasV2Graph.mjs';
-import { canvasV2Choices, canvasV2Seconds } from '../../_lib/canvasV2Run.js';
+import { canvasV2Choices, canvasV2ClipSeconds } from '../../_lib/canvasV2Run.js';
 import { useCanvasV2MediaSource } from './CanvasV2Media';
 
 /** An input chip with its real preview: the picture or poster for media, the opening words for text. */
@@ -29,7 +29,7 @@ export function CanvasV2Composer({ node, inputs, models, live, onChange, onCreat
   const generates = CANVAS_V2_GENERATION_TYPES.includes(node.type);
   const { options, chosen, fastest, cheaper } = generates ? canvasV2Choices(models, node) : { options: [] };
   const busy = RUNNING.has(node.run?.state);
-  const seconds = chosen ? canvasV2Seconds(chosen.model, node.settings) : undefined;
+  const seconds = chosen ? canvasV2ClipSeconds(chosen.model, node.settings) : undefined;
   const mediaInputs = inputs.filter(input => input.media);
   const blocked = !live ? t('app.canvasV2.catalogStale') : !options.length ? t('app.canvasV2.noModels') : !node.body.trim() && !inputs.some(input => input.type === 'prompt' && input.body.trim()) ? t('app.canvasV2.emptyPrompt') : '';
 
