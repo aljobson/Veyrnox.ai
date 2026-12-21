@@ -53,6 +53,15 @@ export function assessRecovery(value) {
             if (value[key] > 0) issues.push(`${key}: ${value[key]}`);
         }
     }
+    // Snapshot fields since 0592. A lost Crun reply otherwise surfaces only as
+    // stale_jobs three hours later, without naming the music dispatch.
+    const crunCounts = ['crun_dispatch_unknown', 'crun_dispatch_overdue', 'crun_dispatch_accepted_unobservable', 'crun_dispatch_authoritative_pending'];
+    if (crunCounts.some(key => Object.hasOwn(value, key))) {
+        for (const key of crunCounts) {
+            if (!Number.isSafeInteger(value[key]) || value[key] < 0) throw Error(`invalid ${key}`);
+            if (value[key] > 0) issues.push(`${key}: ${value[key]}`);
+        }
+    }
     const scanCounts = ['content_scan_overdue', 'content_scan_backlogged', 'content_scan_exhausted'];
     if (scanCounts.some(key => Object.hasOwn(value, key))) {
         for (const key of scanCounts) {

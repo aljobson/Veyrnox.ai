@@ -88,7 +88,11 @@ Counts that open the issue when above zero: `reap_exhausted`, `reap_overdue`,
 `stale_jobs`, `stale_top_up_returns`, `unreviewed_flagged_orders`,
 `unreviewed_order_collisions`, the five `cinema_*` counts below,
 `fal_dispatch_unknown` and `fal_dispatch_overdue` (dispatch started but unresolved
-for over two minutes, or ready for over ten), and `content_scan_overdue`,
+for over two minutes, or ready for over ten), the four `crun_dispatch_*` counts
+(migration 0592: `crun_dispatch_unknown`, a song whose supplier reply was lost
+over ten minutes ago; `crun_dispatch_overdue`, `crun_dispatch_accepted_unobservable`
+and `crun_dispatch_authoritative_pending`; follow
+`docs/runbooks/crun-suno-music-activation.md`), and `content_scan_overdue`,
 `content_scan_backlogged` and `content_scan_exhausted` (migration 0289: no
 successful scan run for twenty minutes, work queued over thirty minutes, or more
 than twenty provider-unavailable scans in a day). A `content_scan` finding is
