@@ -97,6 +97,11 @@ export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl,
   );
   const rewindButton = skipButton(-1);
   const forwardButton = skipButton(1);
+  // Repeat is drawn once per width so it is always on screen and in the Tab order: beside Close on a phone, first in the transport from sm up.
+  const repeatButton = (where) => (
+    <RoundButton label={text.repeat} onClick={repeat} pressed={state.loop} disabled={!audio}
+      className={`${where} h-9 w-9 ${state.loop ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}><Icon name="repeat" /></RoundButton>
+  );
   const muteButton = (
     <RoundButton label={silent ? text.unmute : text.mute} onClick={mute} pressed={silent} disabled={!audio}
       className="h-9 w-9 text-vx-fg-muted hover:text-vx-fg">
@@ -131,15 +136,14 @@ export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl,
         ? <img src={coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-14" />
         : <div aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-vx-accent/45 to-vx-panel-raised sm:h-14 sm:w-14"><Icon name="note" className="h-6 w-6" /></div>}
       <div className="min-w-0 flex-1">
-        {/* Small screens: title and close on the first line, the transport centred under them. */}
+        {/* Small screens: title, Repeat and Close on the first line, the transport centred under them. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="order-1 min-w-0 flex-1" aria-live="polite">
             <p className="truncate text-sm font-bold sm:text-base">{title}</p>
             {subtitle ? <p className="truncate text-xs text-vx-fg-muted sm:text-sm">{subtitle}</p> : null}
           </div>
           <div className="order-3 flex w-full shrink-0 items-center justify-center gap-1 sm:order-2 sm:w-auto sm:gap-2">
-            <RoundButton label={text.repeat} onClick={repeat} pressed={state.loop} disabled={!audio}
-              className={`hidden h-9 w-9 sm:grid ${state.loop ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}><Icon name="repeat" /></RoundButton>
+            {repeatButton('hidden sm:grid')}
             {onPrevious ? <RoundButton label={text.previous} onClick={onPrevious} disabled={!hasPrevious} className="h-9 w-9 hover:text-vx-accent"><Icon name="previous" /></RoundButton> : null}
             {rewindButton}
             {playButton(true)}
@@ -147,6 +151,7 @@ export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl,
             {onNext ? <RoundButton label={text.next} onClick={onNext} disabled={!hasNext} className="h-9 w-9 hover:text-vx-accent"><Icon name="next" /></RoundButton> : null}
           </div>
           <div className="order-2 flex min-w-0 shrink-0 items-center justify-end gap-1 sm:order-3 sm:flex-1 sm:gap-2">
+            {repeatButton('sm:hidden')}
             <span className="hidden sm:inline-flex">{muteButton}</span>
             {onClose ? <RoundButton label={text.close} onClick={onClose} className="h-9 w-9 text-vx-fg-muted hover:text-vx-fg"><Icon name="close" className="h-4 w-4" /></RoundButton> : null}
           </div>
