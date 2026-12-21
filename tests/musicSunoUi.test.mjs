@@ -249,7 +249,8 @@ test('Chat action builds simple and custom requests and gates only the shared sl
 for (const [name, premium, expected] of [
   ['an unlisted model is unavailable', null, 'custom_unavailable'],
   ['a paused supplier is unavailable even without a plan', { available: false, service_available: false }, 'custom_unavailable'],
-  ['a working model without a plan asks for the plan', { available: false }, 'plan_required'],
+  ['a model locked without a plan requirement is unavailable, not a plan prompt', { available: false, requires_paid_plan: false }, 'custom_unavailable'],
+  ['a model that still says it needs a plan asks for the plan', { available: false, requires_paid_plan: true }, 'plan_required'],
 ]) test(`Custom song block reason: ${name}`, () => {
   const fixture = chatHookFixture({ premium });
   fixture.render('harbour pop').setCustom(true);

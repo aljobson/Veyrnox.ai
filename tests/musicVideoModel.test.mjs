@@ -33,7 +33,7 @@ test('S2: each model has its own shot length, size and shapes', () => {
     ['magi-2', 5, '1080p', '9:16 16:9', true],
     ['hailuo-02-kie', 6, '768p', '16:9', true],
     ['wan-2.5-kie', 5, '720p', '9:16 16:9', true],
-    ['veo-3.1-kie', 8, '720p', '9:16 16:9', false],
+    ['veo-3.1-kie', 8, '720p', '9:16 16:9', true],
   ]);
   assert.deepEqual(MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS.filter((m) => m.offered));
 });
@@ -89,7 +89,8 @@ test('the default is the cheapest model offered, so a dearer one is always the p
 test('only a listed model that is not the default is kept and sent', () => {
   assert.equal(musicVideoModel('kling-2.6'), null);
   assert.equal(chosenModelId('veo-3.1-fast-kie'), 'veo-3.1-fast-kie');
-  for (const id of [MUSIC_VIDEO_MODEL.id, 'veo-3.1-kie', '', null, undefined]) assert.equal(chosenModelId(id), null, String(id));
+  assert.equal(chosenModelId('veo-3.1-kie'), 'veo-3.1-kie', 'Veo 3.1 is a choice (owner decision, 21 Dec 2026)');
+  for (const id of [MUSIC_VIDEO_MODEL.id, '', null, undefined]) assert.equal(chosenModelId(id), null, String(id));
 });
 
 test('S5: resolutions are 720p and 1080p, and anything else reads as 720p', () => {
