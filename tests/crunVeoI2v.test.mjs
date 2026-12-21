@@ -21,13 +21,15 @@ const AUTH = '11111111-1111-4111-8111-111111111111';
 const JOB = '22222222-2222-4222-8222-222222222222';
 const SOURCE = `uploads/${AUTH}/33333333-3333-4333-8333-333333333333.png`;
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZQAAAABJRU5ErkJggg==', 'base64');
-const variants = [['lite-', 'veo-3.1-lite-kie', 'veoI2vLite'], ['fast-', 'veo-3.1-fast-kie', 'veoI2vFast'], ['', 'veo-3.1-kie', 'veoI2v31']];
+// Veo 3.1 and Veo 3.1 Fast were retired by Crun and taken out of the catalog (migration 0724): Lite is the only image-to-video offer.
+const variants = [['lite-', 'veo-3.1-lite-kie', 'veoI2vLite']];
+const RETIRED = [['fast-', 'veo-3.1-fast-kie', 'veoI2vFast'], ['', 'veo-3.1-kie', 'veoI2v31']];
 const marker = model => `[veo-i2v:${model}:signed-source:v1]`;
-function fixture({ variant = 0, flags, breaker = null, parity, provider = 'crun', admission = true, routeState = 'active', readFailure = false, mime = 'image/png', replayFailure = null, rejection = null, admin = false, aal = 'aal1' } = {}) {
-    const [part, id, flag] = variants[variant];
+function fixture({ variant = 0, retired = null, active = true, flags, breaker = null, parity, provider = 'crun', admission = true, routeState = 'active', readFailure = false, mime = 'image/png', replayFailure = null, rejection = null, admin = false, aal = 'aal1' } = {}) {
+    const [part, id, flag] = retired === null ? variants[variant] : RETIRED[retired];
     process.env.APP_RUNTIME_FLAGS = JSON.stringify(flags ?? { [flag]: true });
     const apiModel = `google/veo3-1-${part}i2v`;
-    const row = { id, name: 'Veo', provider, provider_endpoint: provider === 'crun' ? `crun:google/veo3-1-${part}t2v` : 'veo:veo3_fast', modality: 'text-to-video', credits_5s: 9, active: true, gated_flag: false };
+    const row = { id, name: 'Veo', provider, provider_endpoint: provider === 'crun' ? `crun:google/veo3-1-${part}t2v` : 'veo:veo3_fast', modality: 'text-to-video', credits_5s: 9, active, gated_flag: false };
     const route = { model_id: id, offer: row, id: 'route-1', supplier: provider, endpoint: row.provider_endpoint, state: routeState, priority: 0, provenance: 'licensed_reseller', parity_record: parity ?? marker(apiModel), breaker_opened_at: breaker };
     const calls = [], real = globalThis.fetch;
     let savedJob = null;
@@ -62,7 +64,7 @@ for (const [part] of variants) test(`adapter ${part || '31'} preserves text byte
     assert.equal(endpointKind(`crun:${i2v}`), 'video');
     for (const inputs of [{ image_url: ['https://a/x', 'https://a/y'] }, { image_url: 'http://a/x' }, { reference_urls: ['https://a/x'] }, { image_url: 'https://a/x', resolution: '1080p' }, { image_url: 'https://a/x', duration_seconds: 4 }, { image_url: 'https://a/x', aspect_ratio: 'auto' }, { image_url: 'https://a/x', video_url: 'https://a/v' }]) assert.equal(buildRequest({ model }, { prompt: 'x', ...inputs }).ok, false);
 });
-for (let variant = 0; variant < 3; variant++) test(`gateway variant ${variant}: owned signed source reaches i2v at unchanged price`, async () => {
+for (let variant = 0; variant < variants.length; variant++) test(`gateway variant ${variant}: owned signed source reaches i2v at unchanged price`, async () => {
     const f = fixture({ variant });
     try {
         const response = await f.post({ seed: 42 });
@@ -88,8 +90,6 @@ for (const [name, options, inputs, extra, expected] of [
     ['provider read fails', { readFailure: true }, {}, {}, 'image_generation_unavailable'],
     ['not Crun', { provider: 'kie' }, {}, {}, 'image_generation_unavailable'],
     ['inactive route', { routeState: 'standby' }, {}, {}, 'image_generation_unavailable'],
-    ['Lite does not enable Fast', { variant: 1, flags: { veoI2vLite: true } }, {}, {}, 'source_slot_invalid'],
-    ['Lite does not enable 31', { variant: 2, flags: { veoI2vLite: true } }, {}, {}, 'source_slot_invalid'],
     ['two images', {}, {}, { source_key: undefined, source_keys: [SOURCE, SOURCE] }, 'source_count_exceeded'],
     ['reference URLs', {}, { reference_urls: ['https://a/x'] }, {}, 'inputs_key_not_allowed:reference_urls'],
     ['insecure URL', {}, { image_url: 'http://a/x' }, {}, 'inputs_invalid:image_url'],
@@ -255,9 +255,10 @@ test('all Veo variants use two batched eligibility reads, reuse and expire the f
     assert.ok(variants.every(([, id]) => routeQuery.filter.includes(id)));
     assert.match(routeQuery.columns, /model_catalog/);
     await readPublicCatalog(options); assert.equal(eligibilityReads().length, 4, 'settled snapshots are reused');
-    process.env.APP_RUNTIME_FLAGS = JSON.stringify({ ...flags, veoI2vFast: false });
-    assert.equal((await readPublicCatalog(options))[1].capabilities.media.image, undefined);
-    assert.equal(eligibilityReads().length, 6, 'flag changes select a different snapshot');
+    process.env.APP_RUNTIME_FLAGS = JSON.stringify({ ...flags, veoI2vLite: false });
+    assert.equal((await readPublicCatalog(options))[0].capabilities.media.image, undefined);
+    assert.equal(eligibilityReads().length, 4, 'with no image-to-video offer enabled nothing is read');
+    process.env.APP_RUNTIME_FLAGS = JSON.stringify(flags);
     for (const table of ['model_routes', 'provider_spend_provider_policy']) {
         failedTable = table; now += 21000;
         assert.ok((await readPublicCatalog(options)).every(row => !row.capabilities.media.image));
@@ -329,7 +330,7 @@ test('catalog eligibility has a local deadline and late success cannot publish a
         assert.equal(routeReads, 1, 'late success must not replace the settled empty snapshot');
     } finally { f.restore(); }
 });
-for (let variant = 0; variant < 3; variant++) {
+for (let variant = 0; variant < variants.length; variant++) {
     test(`Veo variant ${variant} defaults only an empty image prompt and preserves its replay`, async () => {
         for (const prompt of ['', '   ', undefined]) {
             const f = fixture({ variant });
@@ -362,15 +363,15 @@ for (let variant = 0; variant < 3; variant++) {
 }
 
 // 0724 (UAT C-3): Veo 3.1 Fast and Veo 3.1 are off sale; owner proof no longer bypasses parity for them.
-for(const variant of [1,2])
- test(`owner proof Veo ${variant}: off sale, so the owner is refused like anyone else, before any charge`,async()=>{
-  const f=fixture({variant,flags:{ownerProof:true},parity:'text-only proof',admin:true,aal:'aal2'});
+for(const retired of [0,1])
+ test(`owner proof Veo ${RETIRED[retired][1]}: off sale, so the owner is refused like anyone else, before any charge`,async()=>{
+  const f=fixture({retired,flags:{ownerProof:true},parity:'text-only proof',admin:true,aal:'aal2'});
   try {
    assert.ok((await f.post()).status>=400);
    assert.equal(debits(f).length,0);assert.equal(creates(f).length,0);
   } finally {f.restore();}
  });
-for(let variant=0;variant<3;variant++) {
+for(let variant=0;variant<variants.length;variant++) {
  if(variant===0) test(`owner proof Veo ${variant}: flag and parity bypass, billed signed image, public catalog byte-identical`,async()=>{
   const f=fixture({variant,flags:{ownerProof:true},parity:'text-only proof',admin:true,aal:'aal2'});
   try {
@@ -408,4 +409,19 @@ test('owner proof Veo keeps one-image, duration, resolution, ownership and raw-s
   }
   assert.equal(debits(f).length,0);assert.equal(creates(f).length,0);
  } finally {f.restore();}
+});
+
+for (const [index, [part, id]] of RETIRED.entries()) test(`retired ${id} is refused with model_not_found before any debit or supplier call, with or without an image`, async () => {
+    const model = `google/veo3-1-${part}t2v`;
+    assert.equal(buildRequest({ model }, { prompt: 'x' }).error, 'model_not_found');
+    assert.equal(buildRequest({ model }, { prompt: 'x', image_url: 'https://a.test/start.png' }).error, 'model_not_found');
+    for (const extra of [{}, { source_key: undefined }]) {
+        const f = fixture({ retired: index, active: false, flags: { veoI2vLite: true, veoI2vFast: true, veoI2v31: true } });
+        try {
+            const response = await f.post({}, extra);
+            assert.equal(response.status, 404);
+            assert.equal((await response.json()).error, 'model_not_found');
+            assert.equal(debits(f).length, 0); assert.equal(creates(f).length, 0);
+        } finally { f.restore(); }
+    }
 });

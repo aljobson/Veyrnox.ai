@@ -169,7 +169,7 @@ for (const [provider, submit] of Object.entries(ADAPTERS)) {
 
 // Crun models whose replies are redacted return a plain string with no typed code, so each case needs its own proof.
 const REDACTED_CRUN = {
-  'google/veo3-1-fast-i2v': { prompt: 'PRIVATE PROMPT', image_url: 'https://media.test/private.png' },
+  'google/veo3-1-lite-i2v': { prompt: 'PRIVATE PROMPT', image_url: 'https://media.test/private.png' },
   'qwen3-tts/speech-synthesis': { prompt: 'PRIVATE PROMPT' },
   'bytedance/seedance2-0-r2v': { prompt: 'PRIVATE PROMPT', image_url: 'https://media.test/private.png' },
 };

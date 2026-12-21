@@ -11,8 +11,6 @@ const SUMMARY = {
   'kling-avatar-v2': 'Talking avatar from a portrait and supplied audio.',
   latentsync: 'Synchronise a source video to supplied audio.',
   'hailuo-02-kie': 'Affordable, expressive image-to-video.',
-  'veo-3.1-kie': 'Premium cinematic video for high-stakes shots.',
-  'veo-3.1-fast-kie': 'Faster cinematic video with strong prompt following.',
   'veo-3.1-lite-kie': 'Lower-cost Veo video for quick concepts.',
   'nano-banana-pro-grsai': 'Detailed image generation for fast iteration.',
   'nano-banana-pro-edit': 'Edit an existing image with written instructions.',
