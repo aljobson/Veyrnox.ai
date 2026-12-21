@@ -27,6 +27,10 @@ on:
 # request run never holds a token that can write issues.
 permissions: {}
 
+concurrency:
+  group: migration-ledger-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ledger:
     runs-on: ubuntu-latest
