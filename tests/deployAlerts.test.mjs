@@ -5,12 +5,14 @@ import { readFileSync } from 'node:fs';
 const deploy = readFileSync(new URL('../.github/workflows/deploy-production.yml', import.meta.url), 'utf8');
 const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
 
-test('the production gate waits longer than the CI build-test budget', () => {
-    const buildMinutes = Number(ci.match(/build-test:\n[\s\S]*?timeout-minutes: (\d+)/)?.[1]);
+test('the production gate waits longer than every parallel CI lane', () => {
+    const laneMinutes = [...ci.matchAll(/^  (?:quality|unit-tests|signed-callback-tests|application-build):\n[\s\S]*?^    timeout-minutes: (\d+)/gm)]
+        .map(match => Number(match[1]));
     const gateMinutes = Number(deploy.match(/ci-green:\n[\s\S]*?timeout-minutes: (\d+)/)?.[1]);
     const polls = Number(deploy.match(/for _ in \$\(seq 1 (\d+)\)/)?.[1]);
-    assert.equal(buildMinutes, 30, 'CI needs headroom for slow Ubuntu package mirrors');
+    assert.equal(Math.max(...laneMinutes), 30, 'the sharded media tests retain mirror headroom');
     assert.equal(gateMinutes, 45, 'the deployment gate needs slack beyond CI');
+    assert.ok(gateMinutes > Math.max(...laneMinutes));
     assert.equal(polls * 30 / 60, gateMinutes, 'the polling window matches the job timeout');
 });
 
