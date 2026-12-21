@@ -184,27 +184,11 @@ test('Create with unavailable live catalog remains non-billable and retains its 
   expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
 });
 
-test('AI music validates declared duration before a synthetic refusal and preserves the musical brief', async ({ page }) => {
-  const fixture = await installProductFixtures(page, { routes: ({ url, method, json }) =>
-    url.pathname === '/api/v1/generations' && method === 'POST' ? json({ error: 'inputs_invalid:prompt' }, 422) : false });
-  const response = await fixture.open('/app/create?model=ace-step');
-  expect(response.status()).toBe(200);
-  const prompt = page.locator('[data-assistant-target="create.prompt"]');
-  const generate = page.locator('[data-assistant-target="create.generate"]');
-  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
-  await expect(prompt).toHaveValue(''); await expect(generate).toBeDisabled();
-  await prompt.fill('Synthetic instrumental piano, no vocals');
-  await page.locator('[data-assistant-target="create.more"] > button').click();
-  const duration = page.getByRole('spinbutton', { name: 'Audio duration in seconds', exact: true });
-  await expect(duration).toHaveValue('60'); await duration.fill('61');
-  await expect(generate).toBeDisabled(); await expect(page.getByText('Use a whole number from 5 to 60.', { exact: true }).first()).toBeVisible();
+test('A Create link for a song-only model opens Music Create instead of a 409 refusal', async ({ page }) => {
+  const fixture = await installProductFixtures(page);
+  await fixture.open('/app/create?model=ace-step');
+  await expect(page).toHaveURL(/\/app\/music\/create(?:$|[?#])/);
   expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
-  await duration.fill('12'); await duration.press('Escape'); await generate.click();
-  await expect(page.getByRole('alert').filter({ hasText: "This prompt does not meet this model's requirements." })).toBeVisible();
-  await expect(prompt).toHaveValue('Synthetic instrumental piano, no vocals');
-  const calls = fixture.requests.filter(row => row.path === '/api/v1/generations');
-  expect(calls).toHaveLength(1); expect(calls[0].body.model_id).toBe('ace-step');
-  expect(calls[0].body.inputs).toEqual({ prompt: 'Synthetic instrumental piano, no vocals', duration: 12 });
 });
 
 test('AI speech requires user words and retains them after a synthetic uncertain submission without retrying', async ({ page }) => {
