@@ -191,3 +191,30 @@ test('repeat survives a native paused status before finish but respects an expli
     expect(s.ports[0].play).toHaveBeenCalledTimes(2);
     s.playback.dispose();
 });
+
+test('a 7–33s crop loops across duplicate native end statuses during the seek back', async () => {
+    const s = setup();
+    s.request.mockResolvedValue({ ...song, id: songId, provenance: { crop: { start_seconds: 7, end_seconds: 33 } } });
+    await s.playback.start(0);
+    s.playback.toggleRepeat();
+    const port = s.ports[0];
+    await s.playback.seek(-3);
+    expect(port.seekTo).toHaveBeenLastCalledWith(7);
+    await s.playback.seek(43);
+    expect(port.seekTo).toHaveBeenLastCalledWith(33);
+    for (const count of [2, 3]) {
+        const seek = deferred<void>();
+        port.seekTo.mockImplementationOnce(() => seek.promise);
+        port.emit({ currentTime: 33.03, duration: 44 });
+        await flush();
+        expect(port.seekTo).toHaveBeenLastCalledWith(7);
+        port.emit({ currentTime: 33.03, duration: 44, playing: false });
+        port.emit({ currentTime: 7, duration: 44, playing: false });
+        seek.resolve();
+        await flush();
+        expect(port.play).toHaveBeenCalledTimes(count);
+        expect(s.playback.snapshot()).toMatchObject({ index: 0, repeat: true, player: { state: 'playing', position: 7 } });
+    }
+    expect(s.getAsset).toHaveBeenCalledTimes(1);
+    s.playback.dispose();
+});
