@@ -7,12 +7,11 @@ import { CostFilter, Dots, ModelPicker } from './ModelPicker';
 import { tierLabel, tierOf } from '../../_lib/chatModels';
 import { PersonaPicker } from './PersonaPicker';
 import { Icon } from '../Icon';
+import { FEATURE_BOARD } from '../../_lib/feedbackLinks.mjs';
 
 function credits(t, locale, n) { return t(pluralKey(t, locale, 'app.chat.settings.credits', n), { count: locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale)) }); }
 // About three words for every four tokens, rounded to ten, from the model's own reply cap.
 const words = (tokens) => Math.round(((tokens || 1024) * 0.75) / 10) * 10;
-// The public feature board. Never the dashboard address: that one is the owner's.
-const FEATURE_BOARD = 'https://veyrnoxai.featurebase.app';
 const SECTIONS = ['persona', 'filter', 'model', 'prompt', 'about'];
 
 function Section({ id, title, open, onToggle, children }) {

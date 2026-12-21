@@ -10,12 +10,13 @@ import { ToolIcon } from './ToolIcon';
 import { AllToolsView } from './AllToolsView';
 import { useOddlingsPublic } from './OddlingsPublicFlag';
 import { navHref, SUPPORT_EMAIL } from '../_lib/tokens';
+import { feedbackLinks } from '../_lib/feedbackLinks.mjs';
 import { WEB_MENU_TOOL_KEY_SET, WEB_MENU_TOOL_KEYS, buildAllToolsSections } from '../_lib/toolIcons.mjs';
 import { LanguageMenu } from './LanguageMenu';
 import { useI18n } from '../../../components/I18nProvider';
 
 // A visible menu keeps every destination reachable on a narrow screen.
-export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, languageMenu = false }) {
+export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, languageMenu = false, feedback = false }) {
   const pathname = usePathname() || '/';
   // A route listed twice (Models is primary and in More) appears once.
   const items = useMemo(() => [...new Map(allItems.map((it) => [it.href, it])).values()], [allItems]);
@@ -256,6 +257,21 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
                 ) : (
                   <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{renderLinks(toolItems.length > 0 ? otherItems : items)}</ul>
                 )}
+                {/* Signed in: rate the app (only with a configured store listing) and request a feature. */}
+                {feedback && feedbackLinks().map((l) => (
+                  <a
+                    key={l.key}
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={closeMenu}
+                    data-menu-feedback={l.key}
+                    className="vx-side-row mt-2 flex items-center gap-2 rounded-xl border border-transparent px-3 py-3 text-[15px] font-bold text-vx-fg-body"
+                  >
+                    <Icon name="arrowUpRight" size={16} className="rtl:-scale-x-100" />
+                    {l.key === 'rate' ? t('public.account.rateApp') : t('public.account.requestFeature')}<span className="sr-only"> {t('public.account.newTab')}</span>
+                  </a>
+                ))}
                 {/* No support button floats over the page, so the menu carries
                     the support address (as do the footer and the help panel). */}
                 <a
