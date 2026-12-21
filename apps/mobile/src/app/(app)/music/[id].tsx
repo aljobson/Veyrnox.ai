@@ -88,7 +88,7 @@ export default function SongDetail() {
             <Text variant="callout">{t('music.trashBanner')}</Text>
             {lifecycle ? <Button icon="undo" label={t('music.restore')} disabled={busy} onPress={() => void mutate('restore')} /> : null}
         </View> : song ? <>
-            {!busy && playback ? <MusicPlayer input={playback} /> : !busy ? <MusicNotice message={t('music.player.error')} /> : null}
+            {!busy && playback ? <MusicPlayer input={playback} title={song.title} /> : !busy ? <MusicNotice message={t('music.player.error')} /> : null}
             {playback && queue?.ownedEnabled ? <Button variant="secondary" icon="playlist" label={t('music.queue.add')}
                 onPress={() => queue.addOwned({ jobId: song.job_id, songId: song.id, title: song.title, source: 'music' })} /> : null}
             {!busy ? <MusicSecondTake key={song.id} song={song} /> : null}

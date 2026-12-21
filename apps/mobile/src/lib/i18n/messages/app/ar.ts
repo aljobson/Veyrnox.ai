@@ -7620,6 +7620,7 @@ export default {
     "musicPlaylists.unpin": "إلغاء تثبيت القائمة",
     "musicPlaylists.startRefused": "تعذّر بدء التشغيل. عُد إلى التطبيق واضغط على تشغيل مرة أخرى.",
     "musicPlaylists.playAll": "تشغيل الكل",
+    "musicPlaylists.repeat": "تكرار",
     "musicPlaylists.previous": "الأغنية السابقة",
     "musicPlaylists.next": "الأغنية التالية",
     "musicPlaylists.skipped": "تعذر تشغيل {title}. تم تخطي الأغنية.",

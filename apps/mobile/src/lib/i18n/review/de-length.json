@@ -4056,6 +4056,12 @@
     "ratio": 1.75
   },
   {
+    "id": "musicPlaylists.repeat",
+    "english": "Repeat",
+    "translation": "Wiederholen",
+    "ratio": 1.83
+  },
+  {
     "id": "musicPlaylists.saved",
     "english": "Playlist saved.",
     "translation": "Wiedergabeliste gespeichert.",

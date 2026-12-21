@@ -99,7 +99,7 @@ test('browser errors keep source-map locations without messages or source contex
 });
 
 test('replay stays off on authentication, account, admin and payment routes', () => {
-    for (const path of ['/auth', '/auth/callback', '/app/account', '/app/account/security', '/app/admin', '/app/credits', '/social/connect/callback/youtube']) {
+    for (const path of ['/auth', '/auth/callback', '/app/account', '/app/account/security', '/app/admin', '/app/credits', '/social/connect/callback/youtube', '/music/soundcloud/callback']) {
         assert.equal(replayAllowedOnPath(path), false, path);
     }
     for (const path of ['/', '/pricing', '/app', '/app/create', '/app/chat', '/social-cinema/watch/title']) {

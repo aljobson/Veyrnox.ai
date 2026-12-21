@@ -94,7 +94,13 @@ export function createMusicPlayer(o: Options) {
                 }
                 if (status.isLoaded) ready(true);
                 if (status.didJustFinish || (input?.end !== undefined && status.currentTime >= input.end)) {
-                    wanted = false; p.pause(); emit({ state: 'ended', position: input?.end ?? status.currentTime }); return;
+                    // Pausing at a crop boundary can report that same end again
+                    // while replay seeks back. Don't cancel the pending play.
+                    if (state.state === 'ended') return;
+                    wanted = false;
+                    emit({ state: 'ended', position: input?.end ?? status.currentTime });
+                    p.pause();
+                    return;
                 }
                 emit({ position: status.currentTime, duration: knownDuration(status.duration),
                     ...(state.state === 'loading' || state.state === 'idle' || state.state === 'ended' || state.state === 'background' ? {} : { state: status.playing ? 'playing' : 'paused' }) });

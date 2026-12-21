@@ -7365,6 +7365,7 @@ export default {
     "musicPlaylists.unpin": "Désépingler la playlist",
     "musicPlaylists.startRefused": "La lecture n’a pas pu démarrer. Revenez dans l’app et appuyez à nouveau sur Lecture.",
     "musicPlaylists.playAll": "Tout écouter",
+    "musicPlaylists.repeat": "Répéter",
     "musicPlaylists.previous": "Morceau précédent",
     "musicPlaylists.next": "Morceau suivant",
     "musicPlaylists.skipped": "Lecture de {title} impossible. Morceau ignoré.",

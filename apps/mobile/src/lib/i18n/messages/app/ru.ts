@@ -7448,6 +7448,7 @@ export default {
     "musicPlaylists.unpin": "Открепить плейлист",
     "musicPlaylists.startRefused": "Не удалось начать воспроизведение. Вернитесь в приложение и снова нажмите «Воспроизвести».",
     "musicPlaylists.playAll": "Воспроизвести всё",
+    "musicPlaylists.repeat": "Повтор",
     "musicPlaylists.previous": "Предыдущая песня",
     "musicPlaylists.next": "Следующая песня",
     "musicPlaylists.skipped": "Не удалось воспроизвести {title}. Песня пропущена.",
