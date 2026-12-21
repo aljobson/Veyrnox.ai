@@ -1,7 +1,7 @@
 // Catalog lists shared by public pages and background work, without page copy or templates.
 import { readPublicCatalog } from '../../../lib/publicCatalog.js';
 import { publicModelId } from '../../../lib/publicModelIds.js';
-import { MODELS, distinctShelfNames, isShelfModel, kindOf, shelfName } from './tokens.js';
+import { MODELS, distinctShelfNames, hasModelDetailPage, isShelfModel, kindOf, shelfName } from './tokens.js';
 
 // Catalog ids are lowercase slugs such as `wan-2.5-kie`.
 export const MODEL_ID_RE = /^[a-z0-9][a-z0-9.-]{0,63}$/;
@@ -50,11 +50,7 @@ export async function listModels(options) {
 // File transformations have reference pages too, without adding editor-only
 // products to the prompt-generation directory or exposing unreleased tools.
 export async function listModelsForDetails(options) {
-  return namedModels((await readPublicCatalog(options)).filter((model) => {
-    const caps = model.capabilities || {};
-    return isShelfModel(caps) || (!model.gated && caps.outputStems && !caps.edit
-      && !caps.inputs?.clips && !caps.inputs?.topic && !caps.inputs?.plan_id);
-  }));
+  return namedModels((await readPublicCatalog(options)).filter(hasModelDetailPage));
 }
 
 export async function findModel(id, options) {

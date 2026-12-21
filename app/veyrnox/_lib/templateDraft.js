@@ -3,6 +3,7 @@ import { templateModelId } from './tokens.js';
 import { ratioOf } from '../../../lib/aspectShapes.mjs';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
+import { isMusicOnlyModel } from '../../../lib/musicOnlyModels.js';
 
 // The longest prompt POST /api/v1/generations accepts (app/api/v1/generations/route.js).
 export const TEMPLATE_PROMPT_MAX = GENERATION_PROMPT_MAX;
@@ -12,8 +13,9 @@ const previewRatio = (preset) => { const text = preset.clip?.aspectRatio ?? pres
 const supportedDuration = (value) => value === 5 || value === 10;
 
 // Shared with Create's model list; topic starts remain behind its local flag.
+// Song models live in Music; the generations route refuses them.
 export const createPromptModelAvailable = (model, autoShortOn = false) => Boolean(model
-  && !model.isEdit && !model.takesPlan && (autoShortOn || !model.takesTopic));
+  && !isMusicOnlyModel(model.id) && !model.isEdit && !model.takesPlan && (autoShortOn || !model.takesTopic));
 
 export const templateModelEligible = (model, templateModel) => Boolean(
   model?.modality && templateModel?.modality && model.modality === templateModel.modality
