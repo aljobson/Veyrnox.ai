@@ -213,14 +213,22 @@ test('the installed framework still reads request headers the way the list assum
     assert.match(names, /PRERENDER_REVALIDATE_HEADER = "x-prerender-revalidate";/, changed);
 
     // Before it looks for a matching middleware, the routing layer hands a
-    // request on for one reason only, and reads only these two headers to decide.
+    // request on for one reason only. The helper it delegates to reads only
+    // these two headers to decide.
     const routing = read('core/routing/middleware.js');
     const start = routing.indexOf('export async function handleMiddleware');
     const end = routing.indexOf('localizePath(internalEvent)');
     assert.ok(start > 0 && end > start, changed);
     const head = routing.slice(start, end);
     assert.equal(head.match(/\breturn\b/g)?.length, 1, changed);
-    assert.deepEqual([...head.matchAll(/headers\[([^\]]+)\]/g)].map((m) => m[1]).sort(), ['ISR_HEADER', 'PRERENDER_REVALIDATE_HEADER'], changed);
+    assert.match(head, /if \(isISRRevalidationRequest\(headers\)\)\s*return internalEvent;/, changed);
+
+    const util = read('core/routing/util.js');
+    const helperStart = util.indexOf('export function isISRRevalidationRequest');
+    const helperEnd = util.indexOf('\n}', helperStart);
+    assert.ok(helperStart > 0 && helperEnd > helperStart, changed);
+    const helper = util.slice(helperStart, helperEnd);
+    assert.deepEqual([...helper.matchAll(/headers\[([^\]]+)\]/g)].map((m) => m[1]).sort(), ['ISR_HEADER', 'PRERENDER_REVALIDATE_HEADER'], changed);
 
     // The names it removes from a client's request by itself, and the geolocation names it sets.
     const handler = read('core/routingHandler.js');
