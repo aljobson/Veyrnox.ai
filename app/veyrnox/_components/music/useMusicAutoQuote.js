@@ -44,7 +44,12 @@ export function useMusicAutoQuote({ request, ready, custom, review, context }) {
     if (decision === 'wait') return;
     pressing.current = true;
     try {
-      if (decision === 'confirm') return await confirmQuote(context);
+      if (decision === 'confirm') {
+        const created = await confirmQuote(context);
+        // The quote is spent: mark this exact request used, so the button reads it as created, not as a failed price check (UAT 2026-12-21 C-5).
+        if (created) setHistory(current => ({ ...current, usedKey: requestKey }));
+        return created;
+      }
       setHistory(current => ({ ...current, attemptedKey: requestKey }));
       const next = await review();
       if (next) setNotice({ quoteId: next.quote_id, text: 'priceUpdated' });
