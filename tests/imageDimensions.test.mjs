@@ -69,3 +69,14 @@ test('returns null rather than guessing', () => {
     assert.equal(imageDimensions(new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0])), null, 'an MP4');
     assert.equal(imageDimensions(png(0, 10)), null);
 });
+
+test('C-2: jpegWalk says where a cut-off walk should read on', async () => {
+    const { jpegWalk } = await import('../lib/uploadSource.js');
+    const full = jpeg(640, 480, 60000);
+    assert.deepEqual(jpegWalk(full), { dimensions: { width: 640, height: 480 }, next: null });
+    const cut = jpegWalk(full.subarray(0, 1000));
+    assert.equal(cut.dimensions, null);
+    assert.ok(cut.next > 1000 && cut.next < full.length, 'the next segment header is past the bytes read');
+    assert.deepEqual(jpegWalk(full.subarray(0, cut.next + 10)).dimensions, { width: 640, height: 480 });
+    assert.deepEqual(jpegWalk(new Uint8Array([0xff, 0xd8, 0xff, 0xd0, 0, 0, 0, 0, 0, 0, 0, 0])), { dimensions: null, next: null }, 'a refused marker gives no read-on offset');
+});
