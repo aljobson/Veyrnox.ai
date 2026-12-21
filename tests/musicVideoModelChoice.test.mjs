@@ -56,7 +56,8 @@ test('the server reads only listed models, by either of their ids', () => {
   assert.equal(parseMusicVideoQuote({ ...base, model: FAST }).modelId, FAST);
   assert.equal(parseMusicVideoQuote({ ...base, model: 'veo-3.1-fast-a1' }).modelId, FAST);
   assert.deepEqual(parseMusicVideoQuote({ ...base, model: LITE }), parseMusicVideoQuote(base));
-  for (const bad of ['veo-3.1-kie', 'google/veo3-1-fast-t2v', '', null, 1, ['x'], {}]) {
+  assert.equal(parseMusicVideoQuote({ ...base, model: 'veo-3.1-kie' }).modelId, 'veo-3.1-kie');
+  for (const bad of ['google/veo3-1-fast-t2v', '', null, 1, ['x'], {}]) {
     assert.deepEqual(parseMusicVideoQuote({ ...base, model: bad }), INVALID, JSON.stringify(bad));
   }
 });
@@ -129,9 +130,12 @@ async function dispatch(endpoint, payloadModel, input) {
 }
 test('each listed model is dispatched to its own endpoint; a mismatch or an unlisted one is never sent', async () => {
   for (const { endpoint } of CRUN_MODELS) assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [endpoint], recorded: ['ACCEPTED'] });
-  for (const [endpoint, name] of [['crun:google/veo3-1-fast-t2v', 'google/veo3-1-lite-t2v'], ['crun:google/veo3-1-lite-t2v', 'google/veo3-1-fast-t2v'], ['crun:google/veo3-1-t2v', 'google/veo3-1-t2v']]) {
+  assert.ok(CRUN_MODELS.some(({ endpoint }) => endpoint === 'crun:google/veo3-1-t2v'), 'Veo 3.1 is listed and dispatched');
+  for (const [endpoint, name] of [['crun:google/veo3-1-fast-t2v', 'google/veo3-1-lite-t2v'], ['crun:google/veo3-1-lite-t2v', 'google/veo3-1-fast-t2v'], ['crun:google/veo3-1-t2v', 'google/veo3-1-fast-t2v']]) {
     assert.deepEqual(await dispatch(endpoint, name), { sent: [], recorded: ['REJECTED'] }, endpoint);
   }
+  // An endpoint no music video model lists is never sent, even with a well-formed payload.
+  assert.deepEqual(await dispatch('crun:google/veo3-t2v', 'google/veo3-t2v', VEO), { sent: [], recorded: ['REJECTED'] }, 'unlisted endpoint');
 });
 
 test('a payload that is not exactly the model’s own is never sent: another length, size, shape or sound, or a field too many or too few', async () => {
@@ -168,7 +172,7 @@ test('the draft keeps the chosen model, a change of model is a new form, and an 
 function picker(props, onButton) {
   const code = ts.transpileModule(read('app/veyrnox/_components/music/video/VideoModelChoice.jsx'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const mocks = {
-    '../../../_lib/useCatalog': { useCatalog: () => ({ models: [{ id: LITE, credits: 23 }, { id: FAST, credits: 45 }, { id: 'kling-2.6-pro-kie', credits: 83 }] }) },
+    '../../../_lib/useCatalog': { useCatalog: () => ({ models: [{ id: LITE, credits: 23 }, { id: FAST, credits: 45 }, { id: 'kling-2.6-pro-kie', credits: 83 }, { id: 'veo-3.1-kie', credits: 338 }] }) },
     '../../../_lib/music/video/model.mjs': model,
     './VideoParts': { Money: 'b', useVideoText: () => ({ number: String, t: (key, values) => (values?.price ? `${values.price} per shot` : values ? `${key}(${Object.values(values).join('|')})` : key), credits: (n) => `${n} Credits` }) },
   };
@@ -182,13 +186,14 @@ test('with the choice on every model shows its price and can be picked; off, the
   const picked = [];
   const on = picker({ choice: true, value: LITE, aspect: '9:16', onChoose: (id) => picked.push(id) }, (buttons) => buttons[1].props.onClick());
   assert.deepEqual(picked, [FAST]);
-  const rows = on.split('<button').slice(1).map((row) => `${/aria-pressed="(\w+)"/.exec(row)[1]} ${row.slice(row.indexOf('>') + 1).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`);
-  assert.equal(rows.length, 6);
+  const rows = on.split('<button').slice(1).map((row) => `${/aria-pressed="(\w+)"/.exec(row)[1]} ${row.slice(row.indexOf('>') + 1, row.indexOf('</button>')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`);
+  assert.equal(model.MUSIC_VIDEO_MODELS.length, 8, 'eight models, Veo 3.1 included');
+  assert.equal(rows.length, 7, 'Hailuo makes only 16:9, so it is named below the seven 9:16 choices');
   assert.equal(rows[0], 'true Veo 3.1 Lite app.music.video.model.shot(8|720p) 23 Credits per shot');
   assert.equal(rows[1], 'false Veo 3.1 Fast app.music.video.model.shot(8|720p) 45 Credits per shot');
   assert.equal(rows[2], 'false Kling 2.6 Pro app.music.video.model.shot(5|1080p) 83 Credits per shot');
   assert.match(rows[5], /^false Wan 2\.5 app\.music\.video\.model\.shot\(5\|720p\)/);
-  assert.doesNotMatch(on, /Veo 3\.1</, 'Veo 3.1 stays gated');
+  assert.equal(rows[6], 'false Veo 3.1 app.music.video.model.shot(8|720p) 338 Credits per shot', 'Veo 3.1 is a choice');
   const off = picker({ choice: false, value: LITE, aspect: '9:16' });
   assert.match(off, /Veo 3\.1 Lite<.*<b>23 Credits per shot/);
   assert.doesNotMatch(off, /Fast|<button/);

@@ -42,13 +42,13 @@ try {
     assert.equal((await grant(a.id, 'pass-key-2', 3)).code, 'PASS_ALREADY_ACTIVE');
     assert.deepEqual(await money(a.id), before, 'no credits, ledger row or subscription');
 
-    // The real Custom path: refused without the pass, quoted and charged its normal price with it.
+    // The real Custom path: Music Pro needs no plan since 0721, so it is quoted and charged its normal price with or without the pass.
     const draft = async ({ id }) => (await c.query(`INSERT INTO public.music_lyric_drafts(user_id,provider_contract,model_id,lyrics,styles,title)
         VALUES($1,'crun-suno-v1','ace-step-1.5','[Verse] harbour','indie','T') RETURNING id,revision`, [id])).rows[0];
     const quote = async (u) => { const d = await draft(u); return one(`SELECT public.music_create_custom_quote($1,'crun-suno-v1',$2,$3,false,true,180,'v6','auto',50,0.5,25,NULL) r`, [u.auth, d.id, d.revision]); };
     await c.query('SAVEPOINT song');
     assert.equal((await one("SELECT public.ledger_grant($1,100,'grant:test_music_plan_pass',$2) r", [a.id, randomUUID()])).ok, true);
-    assert.equal((await quote(b)).code, 'PLAN_UNAVAILABLE');
+    assert.equal((await quote(b)).ok, true, 'no plan is needed for Music Pro (0721)');
     const q = await quote(a);
     assert.deepEqual([q.ok, q.total_credits], [true, 18]);
     const submit = () => one('SELECT public.music_submit_pair($1,$2::uuid,$3) r', [a.auth, q.quote_id, 'pass.submit.0001']);
@@ -58,7 +58,7 @@ try {
     assert.equal(await one("SELECT sum(delta)::int r FROM public.ledger_entries WHERE user_id=$1 AND delta<0", [a.id]), -18);
     await c.query('ROLLBACK TO SAVEPOINT song');
 
-    // A quote made under a pass cannot be spent after the pass is revoked.
+    // Revoking a pass ends the pass; a Music Pro quote made under it stays spendable (0721).
     await c.query('SAVEPOINT revoked');
     await one("SELECT public.ledger_grant($1,100,'grant:test_music_plan_pass',$2) r", [a.id, randomUUID()]);
     const stale = await quote(a);
@@ -69,7 +69,7 @@ try {
     assert.equal(ended.ok, true);
     assert.deepEqual(await revoke('pass-key-1'), ended, 'a replay returns the same answer');
     assert.deepEqual([await gate(a), await shown(a)], [false, false]);
-    assert.equal((await one('SELECT public.music_submit_pair($1,$2::uuid,$3) r', [a.auth, stale.quote_id, 'pass.submit.0002'])).code, 'PLAN_UNAVAILABLE');
+    assert.equal((await one('SELECT public.music_submit_pair($1,$2::uuid,$3) r', [a.auth, stale.quote_id, 'pass.submit.0002'])).ok, true);
     assert.equal((await grant(a.id, 'pass-key-1', 3)).revoked, true, 'a replayed key never revives a revoked pass');
     assert.equal(await gate(a), false);
     assert.equal((await grant(a.id, 'pass-key-3', 1)).ok, true);
