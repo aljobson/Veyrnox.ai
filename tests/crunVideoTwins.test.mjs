@@ -200,4 +200,19 @@ test('0727 copies the 0716 submit and claim bodies with only the two named chang
   assert.equal(
     body(sql727, 'private.mv716_claim').replace(/d\.payload=CASE WHEN[\s\S]*? END\)/, compare),
     body(v716, 'private.mv716_claim'));
+  // mv716_price: only the redo unit changes (PASS 1/2, Security L-1 / QA L-2).
+  const price = (text) => {
+    const start = text.indexOf('CREATE OR REPLACE FUNCTION private.mv716_price(');
+    return text.slice(start, text.indexOf('\n$fn$;', start));
+  };
+  const redo = /  -- 0727: a redo keeps[\s\S]*?\n  unit:=CASE WHEN oldq\.supplier IS DISTINCT FROM spec\.supplier THEN GREATEST\(oldq\.shot_credits,unit\) ELSE oldq\.shot_credits END;/;
+  assert.match(price(sql727), redo);
+  assert.equal(price(sql727).replace(redo, '  unit:=oldq.shot_credits;'), price(v716));
+  assert.ok(sql727.indexOf('FUNCTION private.mv716_price(') > sql727.indexOf('FUNCTION private.mv716_models()'));
+  assert.match(sql727, /'private\.mv716_price\(text,text,integer,uuid,uuid\)'/);
+});
+
+test('0727 is applied only after the landing film is rendered again with Wan at 180', () => {
+  assert.match(sql727, /ORDER: deploy the Worker with this PR FIRST, then apply this migration, and only after the landing film has been\n-- rendered again on the Mac with Wan at 180/);
+  assert.match(readFileSync('app/veyrnox/_lib/film.js', 'utf8'), /RENDER PENDING \(0727\)/);
 });

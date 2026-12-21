@@ -26,10 +26,13 @@
 --     shot is still claimed and sent by the Worker's kie lane (lib/musicVideoKie.js keeps both models);
 --   * music_video_submit() refuses (PRICE_CHANGED) a quote whose terms are no longer sold, so an unsubmitted kie quote
 --     (they expire after minutes) asks the customer to quote again instead of queueing a shot nobody claims.
--- A redo of an order bought before this migration keeps that order's shot price (0716 redo rule) and now runs on Crun:
--- for Wan that is 93 credits a shot against Crun's $0.5825 (at most 6 shots). Left as is; see the PR.
+-- A redo keeps its source order's shot price (0716 redo rule) only when the source was sold on today's supplier. A redo
+-- of an order bought on kie before this migration runs on Crun, so mv716_price() charges at least today's price
+-- (GREATEST of the two): Wan 180, not 93; Hailuo stays 47. The redo's quote stores Crun and that price, so a redo of a
+-- redo cannot carry 93 either. The customer sees the price in the quote before paying.
 --
--- ORDER: deploy the Worker with this PR FIRST, then apply this migration. The Worker must know crun:minimax/hailuo-02 and
+-- ORDER: deploy the Worker with this PR FIRST, then apply this migration, and only after the landing film has been
+-- rendered again on the Mac with Wan at 180 (app/veyrnox/_lib/film.js, RENDER PENDING). The Worker must know crun:minimax/hailuo-02 and
 -- crun:wan/2-5-preview-t2v (packages/adapters/crun.js, lib/musicVideoDispatch.js) before the catalog and Music Video
 -- rows point at them; the new Worker still serves the kie routes, so it is safe on the old schema. The margin-floor
 -- trigger checks the catalog row when the reorder copies Crun's cost onto it, so the Wan price rises to 180 first.
@@ -259,6 +262,47 @@ END
 $fn$;
 REVOKE ALL ON FUNCTION private.mv727_kie_payload(text,text,text,text) FROM PUBLIC,anon,authenticated,service_role;
 
+-- 0716 body, unchanged except the redo price when the source order was sold on another supplier.
+CREATE OR REPLACE FUNCTION private.mv716_price(m text,res text,span integer,owner_id uuid,src uuid)
+RETURNS TABLE(unit integer,assembly integer,finish integer) LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE spec record; render public.model_catalog%ROWTYPE; billing numeric; oldq public.music_video_quotes%ROWTYPE; req public.music_video_requests%ROWTYPE;
+BEGIN
+ SELECT * INTO spec FROM private.mv716_models() WHERE model=m;
+ IF NOT FOUND THEN RETURN; END IF;
+ PERFORM id FROM public.model_catalog WHERE id IN (m,'editor-server-render',CASE WHEN spec.mode='lip_sync' THEN 'latentsync' END) ORDER BY id FOR SHARE;
+ SELECT credits_5s INTO unit FROM public.model_catalog WHERE id=m AND active AND provider=spec.supplier AND provider_endpoint=spec.endpoint AND cost_unit=spec.basis AND credits_5s>0;
+ IF NOT FOUND THEN RETURN; END IF;
+ SELECT * INTO render FROM public.model_catalog WHERE id='editor-server-render' AND active AND provider='concat-render' AND provider_endpoint='concat-render:v1' AND cost_unit='per_second' AND credits_5s>0;
+ IF NOT FOUND OR jsonb_typeof(render.editor_render_rates->res->'billing_seconds') IS DISTINCT FROM 'number'
+ OR (render.editor_render_rates->res->>'billing_seconds')::numeric<=0 THEN RETURN; END IF;
+ IF jsonb_typeof(render.editor_render_rates->(CASE WHEN spec.mode='lip_sync' THEN '720p' ELSE res END)->'billing_seconds') IS DISTINCT FROM 'number' THEN RETURN; END IF;
+ billing:=(render.editor_render_rates->(CASE WHEN spec.mode='lip_sync' THEN '720p' ELSE res END)->>'billing_seconds')::numeric;
+ IF billing IS NULL OR billing<=0 OR ceil(render.credits_5s::numeric*span/billing)>2147483647 THEN RETURN; END IF;
+ assembly:=private.editor_render_credits(render.credits_5s,span,billing);
+ finish:=CASE WHEN spec.mode='lip_sync' THEN private.music_video_lip_sync_price() ELSE 0 END;
+ IF assembly IS NULL OR assembly<=0 OR finish IS NULL THEN RETURN; END IF;
+ IF src IS NOT NULL THEN
+  SELECT * INTO req FROM public.music_video_requests WHERE id=src AND user_id=owner_id FOR SHARE;
+  SELECT * INTO oldq FROM public.music_video_quotes WHERE id=req.quote_id AND user_id=owner_id AND shot_model_id=m AND resolution=res AND length_seconds=span FOR SHARE;
+  IF NOT FOUND THEN RETURN; END IF;
+  -- 0727: a redo keeps its source order's shot price only on the supplier that order was sold on. A source quote from
+  -- another supplier (a kie Hailuo or Wan order from before 0727) pays at least today's price, and the redo's own quote
+  -- then carries that price and today's supplier, so a redo of a redo cannot bring the old price back.
+  unit:=CASE WHEN oldq.supplier IS DISTINCT FROM spec.supplier THEN GREATEST(oldq.shot_credits,unit) ELSE oldq.shot_credits END;
+  SELECT j.credits INTO assembly FROM public.jobs j WHERE j.id=req.join_job_id AND j.user_id=owner_id AND j.model_id='editor-server-render'
+   AND j.credits=(SELECT -sum(delta) FROM public.ledger_entries WHERE job_id=j.id AND user_id=owner_id AND delta<0);
+  IF spec.mode='lip_sync' THEN
+   SELECT j.credits INTO finish FROM public.jobs j WHERE j.id=req.lip_sync_job_id AND j.user_id=owner_id AND j.model_id='latentsync'
+    AND j.credits=(SELECT -sum(delta) FROM public.ledger_entries WHERE job_id=j.id AND user_id=owner_id AND delta<0);
+  END IF;
+  IF assembly IS NULL OR finish IS NULL OR assembly::bigint+finish<>oldq.join_credits
+   OR (oldq.contract_version=1 AND (assembly,finish) IS DISTINCT FROM (oldq.assembly_price,oldq.finish_price)) THEN RETURN; END IF;
+ END IF;
+ IF assembly::bigint+finish<=2147483647 THEN RETURN NEXT; END IF;
+END
+$fn$;
+REVOKE ALL ON FUNCTION private.mv716_price(text,text,integer,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 -- 0716 body, unchanged except the guard after the contract check.
 CREATE OR REPLACE FUNCTION public.music_video_submit(p_auth_id text, p_quote_id uuid, p_idempotency_key text)
  RETURNS jsonb
@@ -450,7 +494,8 @@ BEGIN
     FOREACH fn IN ARRAY ARRAY['private.mv716_models()', 'private.mv727_kie_shots()',
         'private.mv716_tuple(text,text,text,integer,text,text,text)', 'private.mv716_endpoint(text)',
         'private.mv716_payload(text,text,text,text)', 'private.mv727_kie_payload(text,text,text,text)',
-        'private.mv716_claim(text)', 'public.music_video_submit(text,uuid,text)'] LOOP
+        'private.mv716_price(text,text,integer,uuid,uuid)', 'private.mv716_claim(text)',
+        'public.music_video_submit(text,uuid,text)'] LOOP
         IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure(fn)
                    AND (NOT p.prosecdef OR p.proconfig IS DISTINCT FROM ARRAY['search_path=""']
                         OR pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE')
