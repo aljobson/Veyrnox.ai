@@ -18,7 +18,7 @@ export function CreateMoreWays({ templates = false, faceless }: { templates?: bo
     }, []);
     return <ScrollView testID="create-more-ways" horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={rawText(t('create.startFrom'))}
         style={{ flexGrow: 0 }} contentContainerStyle={{ gap: ds.space.sm, paddingVertical: ds.space.sm }}>
-        {process.env.EXPO_PUBLIC_CANVAS_V2 === '1' && <OptionChip arrow={false} icon="gridFour" setting={rawText('Canvas')} onPress={() => router.push('/canvas')} />}
+        {process.env.EXPO_PUBLIC_CANVAS_V2 === '1' && <OptionChip arrow={false} icon="gridFour" setting={rawText(t('editor.shape'))} onPress={() => router.push('/canvas')} />}
         {templates ? <OptionChip arrow={false} icon="layout" setting={t('label.Templates')} onPress={() => router.push('/create/presets')} /> : null}
         <OptionChip arrow={false} icon="waveform" setting={t('beat.title')} onPress={() => router.push('/beats')} />
         <OptionChip arrow={false} icon="vinylRecord" setting={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed')} />

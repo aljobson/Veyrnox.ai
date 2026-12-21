@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n';
 import { Canvas, Path, Points } from '@shopify/react-native-skia';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet, type GestureResponderEvent } from 'react-native';
@@ -20,7 +21,11 @@ type Props = {
 function touches(e: GestureResponderEvent) {
     const [a, b] = e.nativeEvent.touches;
     if (!b) return { x: a.pageX, y: a.pageY, d: 0 };
-    return { x: (a.pageX + b.pageX) / 2, y: (a.pageY + b.pageY) / 2, d: Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY) };
+    return {
+        x: (a.pageX + b.pageX) / 2,
+        y: (a.pageY + b.pageY) / 2,
+        d: Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY),
+    };
 }
 export function Stage(props: Props) {
     const { b, v, w, h, active, selected, select, play } = props;
@@ -55,7 +60,8 @@ export function Stage(props: Props) {
             {...responder.panHandlers}
         >
             <Pressable
-                accessibilityLabel="Clear selection"
+                accessibilityRole="button"
+                accessibilityLabel={t('beatLabs.control.takeClear')}
                 onPress={() => {
                     const now = Date.now();
                     select();
@@ -105,7 +111,7 @@ export function Stage(props: Props) {
                     <View key={n.id} style={{ position: 'absolute', left: x, top: y, width: 288 * z, height: 248 * z }}>
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={n.title + ' · Drag title to move'}
+                            accessibilityLabel={n.title + ' ' + t('canvas.drag')}
                             accessibilityState={{ selected: n.id === selected }}
                             onPressIn={() => {
                                 handle.current = n;
@@ -140,7 +146,7 @@ export function Stage(props: Props) {
                             {!playing && (
                                 <Pressable
                                     accessibilityRole="button"
-                                    accessibilityLabel={'Select ' + n.title}
+                                    accessibilityLabel={t('publishUploads.select') + ' ' + n.title}
                                     onPressIn={() => {
                                         handle.current = undefined;
                                     }}
@@ -153,11 +159,19 @@ export function Stage(props: Props) {
                                 />
                             )}
                             {!playing && n.media && n.media.kind !== 'image' && (
-                                <Key label={'Play ' + n.title} compact icon="play" onPress={() => play(n)} />
+                                <Key
+                                    label={t('cinemaBrowse.play') + ' ' + n.title}
+                                    compact
+                                    icon="play"
+                                    onPress={() => play(n)}
+                                />
                             )}
                         </View>
                         <Text style={[ui.hint, { fontSize: Math.max(10, 13 * z) }]} numberOfLines={1}>
-                            {n.run?.state ?? (n.media?.durationSec ? n.media.durationSec + ' s' : (n.media?.kind ?? n.type))}
+                            {n.run?.state ??
+                                (n.media?.durationSec
+                                    ? n.media.durationSec + ' ' + t('canvas.seconds')
+                                    : (n.media?.kind ?? n.type))}
                         </Text>
                     </View>
                 );

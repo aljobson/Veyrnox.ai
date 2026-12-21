@@ -5172,6 +5172,42 @@
     "ratio": 1.73
   },
   {
+    "id": "canvas.clip",
+    "english": "Clip",
+    "translation": "Recortar",
+    "ratio": 2
+  },
+  {
+    "id": "canvas.view",
+    "english": "View",
+    "translation": "Visualização",
+    "ratio": 3
+  },
+  {
+    "id": "canvas.layout",
+    "english": "Auto layout",
+    "translation": "Organizar automaticamente",
+    "ratio": 2.27
+  },
+  {
+    "id": "canvas.undoLayout",
+    "english": "Undo layout",
+    "translation": "Desfazer organização",
+    "ratio": 1.82
+  },
+  {
+    "id": "canvas.play",
+    "english": "Tap Play to preview",
+    "translation": "Toque em reproduzir para visualizar",
+    "ratio": 1.84
+  },
+  {
+    "id": "canvas.seconds",
+    "english": "s",
+    "translation": "seg",
+    "ratio": 3
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Adicionar",

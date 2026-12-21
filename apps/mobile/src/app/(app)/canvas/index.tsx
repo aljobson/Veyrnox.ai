@@ -1,6 +1,17 @@
+import { t } from '../../../lib/i18n';
 import { Redirect, Stack, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+    AppState,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    Text,
+    TextInput,
+    View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/AuthProvider';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
@@ -22,7 +33,7 @@ import { useBoard } from '../../../components/canvas/useBoard';
 export default function CanvasScreen() {
     const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);
     if (process.env.EXPO_PUBLIC_CANVAS_V2 !== '1') return <Redirect href="/create" />;
-    return owner ? <Workspace key={owner} owner={owner} /> : <Text>Opening Canvas…</Text>;
+    return owner ? <Workspace key={owner} owner={owner} /> : <Text>{t('canvas.opening')}</Text>;
 }
 
 type Panel = 'Add node' | 'Expand' | 'Assets' | 'Comment' | 'Compose' | 'View' | 'Options';
@@ -66,8 +77,8 @@ function Workspace({ owner }: { owner: string }) {
     if (!doc)
         return (
             <View style={{ flex: 1, backgroundColor: '#202227', justifyContent: 'center' }}>
-                <Text style={ui.text}>{error || 'Opening Canvas…'}</Text>
-                {!!error && <Key label="Retry" onPress={retry} />}
+                <Text style={ui.text}>{error || t('canvas.opening')}</Text>
+                {!!error && <Key label={t('beat.retry')} onPress={retry} />}
             </View>
         );
     const b = doc.board,
@@ -77,27 +88,34 @@ function Workspace({ owner }: { owner: string }) {
     const v = camera ?? fit(b.nodes, w, h);
     const linked =
         !!n &&
-        b.edges.some((e) => e.from === n.id && b.nodes.some((t) => t.id === e.to && t.run?.idempotencyKey && !t.run.jobId));
+        b.edges.some(
+            (e) => e.from === n.id && b.nodes.some((t) => t.id === e.to && t.run?.idempotencyKey && !t.run.jobId),
+        );
     const running = !!n?.run && ['queued', 'running'].includes(n.run.state);
-    function choose(t?: Tile) {
+    function choose(tile?: Tile) {
         play(undefined);
-        if (connecting && t) {
-            const next = link(b, connecting, t.id);
-            if (next && !(t.run?.idempotencyKey && !t.run.jobId)) void edit(() => next);
+        if (connecting && tile) {
+            const next = link(b, connecting, tile.id);
+            if (next && !(tile.run?.idempotencyKey && !tile.run.jobId)) void edit(() => next);
             else say('This connection is unavailable. Check for loops, duplicate inputs or pending requests.');
             connect(undefined);
             return;
         }
         connect(undefined);
-        select(t?.id);
-        if (t) pan(fit([t], w, h));
+        select(tile?.id);
+        if (tile) pan(fit([tile], w, h));
     }
     function add(type: Tile['type'], title: string, asset?: Tile) {
         if (b.nodes.length >= 80) {
             say('Canvas holds up to 80 nodes.');
             return;
         }
-        const next = addCanvasV2Node(b, type, { title, body: '', media: asset?.media, allowList: CANVAS_V2_EXAMPLE_ASSETS });
+        const next = addCanvasV2Node(b, type, {
+            title,
+            body: '',
+            media: asset?.media,
+            allowList: CANVAS_V2_EXAMPLE_ASSETS,
+        });
         const last = next.nodes[next.nodes.length - 1];
         void edit(() => next);
         remember(undefined);
@@ -141,20 +159,18 @@ function Workspace({ owner }: { owner: string }) {
             <Stack.Screen options={{ headerShown: false, gestureEnabled: !locked }} />
             <View style={[ui.row, { paddingHorizontal: 12, paddingVertical: 8 }]}>
                 <Key
-                    label="Back"
+                    label={t('public.vey.back')}
                     icon="arrowLeft"
                     compact
                     onPress={() => (router.canGoBack() ? router.back() : router.replace('/create'))}
                 />
                 <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={ui.title}>
-                        {b.title || 'Canvas'}
+                        {b.title || t('editor.shape')}
                     </Text>
-                    <Text style={ui.hint}>
-                        {b.kind === 'example' ? 'Example · Playback costs 0 credits' : 'Canvas · On this device'}
-                    </Text>
+                    <Text style={ui.hint}>{b.kind === 'example' ? t('canvas.example') : t('canvas.local')}</Text>
                 </View>
-                <Key label="Assets" icon="folder" onPress={() => open('Assets')} />
+                <Key label={t('film.assets')} icon="folder" onPress={() => open('Assets')} />
             </View>
             <View
                 style={{ flex: 1 }}
@@ -184,33 +200,37 @@ function Workspace({ owner }: { owner: string }) {
                 )}
                 {n && !connecting && (
                     <View style={[ui.bar, { position: 'absolute', left: 10, right: 10, top: 6 }]}>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={{ gap: 4 }}
+                        >
                             {n.type !== 'reference' && (
                                 <Key
                                     primary
-                                    label={n.type === 'prompt' ? 'Edit text' : 'Compose'}
+                                    label={n.type === 'prompt' ? t('canvas.editText') : t('canvas.compose')}
                                     disabled={running || linked}
                                     onPress={() => open('Compose')}
                                 />
                             )}
                             <Key
-                                label="Clip"
+                                label={t('canvas.clip')}
                                 disabled={!job || kind !== 'video'}
                                 onPress={() => router.push({ pathname: '/editor/new', params: { jobId: job } })}
                             />
                             <Key
-                                label="Send to chat"
+                                label={t('canvas.send')}
                                 disabled={!job || kind !== 'image'}
                                 onPress={() => router.push({ pathname: '/chat/new', params: { asset: job } })}
                             />
-                            <Key label="Expand" disabled={!n.media} onPress={() => open('Expand')} />
-                            <Key label="More" onPress={() => open('Options')} />
+                            <Key label={t('toolDirectory.expand')} disabled={!n.media} onPress={() => open('Expand')} />
+                            <Key label={t('explore.more')} onPress={() => open('Options')} />
                         </ScrollView>
                     </View>
                 )}
                 {!!error && (
                     <View style={{ position: 'absolute', bottom: 56, left: 20 }}>
-                        <Key label="Retry save" onPress={() => void edit((d) => ({ ...d }))} />
+                        <Key label={t('beat.midiRecord.recovery.retry')} onPress={() => void edit((d) => ({ ...d }))} />
                     </View>
                 )}
                 <View
@@ -231,23 +251,29 @@ function Workspace({ owner }: { owner: string }) {
                         {error ||
                             message ||
                             (connecting
-                                ? 'Tap a target node, or tap the grid to cancel'
+                                ? t('canvas.target')
                                 : n?.comment ||
                                   (!n
-                                      ? 'Pinch to zoom · Drag a title to move'
+                                      ? t('canvas.gestures')
                                       : n.media?.staticSrc
-                                        ? 'Study · Use a Library creation for editing and sharing'
-                                        : 'Tap the grid to deselect'))}
+                                        ? t('canvas.study')
+                                        : t('canvas.deselect')))}
                     </Text>
                 </View>
             </View>
             <View style={[ui.bar, { marginHorizontal: 10, justifyContent: 'space-around' }]}>
-                <Key label="View" icon="layout" compact onPress={() => open('View')} />
-                <Key label="Fit to view" icon="expand" compact onPress={fitAll} />
-                <Key label="Zoom out" icon="minus" compact onPress={() => zoom(0.8)} />
+                <Key label={t('canvas.view')} icon="layout" compact onPress={() => open('View')} />
+                <Key label={t('canvas.fit')} icon="expand" compact onPress={fitAll} />
+                <Key label={t('beat.zoom.out')} icon="minus" compact onPress={() => zoom(0.8)} />
                 <Text style={ui.text}>{Math.round(v.zoom * 100)}%</Text>
-                <Key label="Zoom in" icon="plus" compact onPress={() => zoom(1.25)} />
-                <Key primary label="Add node" icon="plus" compact={w < 370} onPress={() => open('Add node')} />
+                <Key label={t('beat.zoom.in')} icon="plus" compact onPress={() => zoom(1.25)} />
+                <Key
+                    primary
+                    label={t('canvas.addNode')}
+                    icon="plus"
+                    compact={w < 370}
+                    onPress={() => open('Add node')}
+                />
             </View>
             <Modal
                 transparent
@@ -261,7 +287,13 @@ function Workspace({ owner }: { owner: string }) {
                     style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006', paddingTop: safe.top }}
                     behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 >
-                    <Pressable accessibilityLabel="Dismiss" disabled={locked} style={{ flex: 1 }} onPress={close} />
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('cinema.progress.dismiss')}
+                        disabled={locked}
+                        style={{ flex: 1 }}
+                        onPress={close}
+                    />
                     <View
                         style={{
                             backgroundColor: '#111216',
@@ -272,27 +304,49 @@ function Workspace({ owner }: { owner: string }) {
                             paddingBottom: safe.bottom + 12,
                             maxHeight: '92%',
                             height:
-                                panel === 'Expand' || panel === 'Assets' ? '88%' : panel === 'Compose' ? '66%' : undefined,
+                                panel === 'Expand' || panel === 'Assets'
+                                    ? '88%'
+                                    : panel === 'Compose'
+                                      ? '66%'
+                                      : undefined,
                         }}
                     >
                         <View style={ui.row}>
-                            <Text style={[ui.title, { flex: 1 }]}>{panel}</Text>
-                            <Key label="Close" disabled={locked} icon="close" compact onPress={close} />
+                            <Text style={[ui.title, { flex: 1 }]}>
+                                {panel &&
+                                    {
+                                        'Add node': t('canvas.addNode'),
+                                        Expand: t('toolDirectory.expand'),
+                                        Assets: t('film.assets'),
+                                        Comment: t('canvas.comment'),
+                                        Compose: t('canvas.compose'),
+                                        View: t('canvas.view'),
+                                        Options: t('commerce.options'),
+                                    }[panel]}
+                            </Text>
+                            <Key label={t('chat.make.close')} disabled={locked} icon="close" compact onPress={close} />
                         </View>
                         {panel === 'Add node' && (
                             <View style={[ui.row, { flexWrap: 'wrap' }]}>
                                 {(['prompt', 'image', 'video', 'audio'] as const).map((type) => {
-                                    const title = { prompt: 'Text', image: 'Image', video: 'Video', audio: 'Audio' }[type];
+                                    const title = {
+                                        prompt: t('editor.text'),
+                                        image: t('model.media.image'),
+                                        video: t('model.media.video'),
+                                        audio: t('model.media.audio'),
+                                    }[type];
                                     return <Key key={type} label={title} onPress={() => add(type, title)} />;
                                 })}
-                                <Key label="From assets" onPress={() => open('Assets')} />
+                                <Key label={t('canvas.fromAssets')} onPress={() => open('Assets')} />
                             </View>
                         )}
-                        {panel === 'Assets' && <Assets saved={doc.saved} choose={(t) => add('reference', t.title, t)} />}
+                        {panel === 'Assets' && (
+                            <Assets saved={doc.saved} choose={(t) => add('reference', t.title, t)} />
+                        )}
                         {panel === 'View' && (
                             <ScrollView contentContainerStyle={{ gap: 8 }}>
                                 <Key
-                                    label="Auto layout"
+                                    label={t('canvas.layout')}
                                     onPress={() => {
                                         remember(b.nodes);
                                         void edit(arrange);
@@ -302,7 +356,7 @@ function Workspace({ owner }: { owner: string }) {
                                 />
                                 {undo && (
                                     <Key
-                                        label="Undo layout"
+                                        label={t('canvas.undoLayout')}
                                         onPress={() => {
                                             void edit((d) => ({
                                                 ...d,
@@ -318,7 +372,7 @@ function Workspace({ owner }: { owner: string }) {
                                     />
                                 )}
                                 <Key
-                                    label="Fit to view"
+                                    label={t('canvas.fit')}
                                     onPress={() => {
                                         fitAll();
                                         close();
@@ -333,7 +387,7 @@ function Workspace({ owner }: { owner: string }) {
                                 />
                                 {b.kind === 'example' && (
                                     <Key
-                                        label="Start blank"
+                                        label={t('canvas.blank')}
                                         disabled={b.nodes.some(
                                             (t) => t.run?.idempotencyKey && !['failed', 'done'].includes(t.run.state),
                                         )}
@@ -348,7 +402,7 @@ function Workspace({ owner }: { owner: string }) {
                                 )}
                                 {previous && !b.nodes.length && (
                                     <Key
-                                        label="Undo start blank"
+                                        label={t('canvas.undoBlank')}
                                         onPress={() => {
                                             void edit(() => previous);
                                             fitAll();
@@ -358,7 +412,7 @@ function Workspace({ owner }: { owner: string }) {
                                 )}
                                 {!b.nodes.length && (
                                     <Key
-                                        label="Restore example"
+                                        label={t('canvas.restore')}
                                         onPress={() => {
                                             void edit(() => example());
                                             fitAll();
@@ -378,9 +432,9 @@ function Workspace({ owner }: { owner: string }) {
                                 autoFocus
                                 multiline
                                 maxLength={2000}
-                                placeholder="Add a comment"
+                                placeholder={t('canvas.addComment')}
                                 placeholderTextColor="#B6BBC5"
-                                accessibilityLabel="Comment"
+                                accessibilityLabel={t('canvas.comment')}
                                 value={n.comment}
                                 style={ui.input}
                                 onChangeText={(comment) => void patch(n.id, { comment })}
@@ -406,16 +460,16 @@ function Workspace({ owner }: { owner: string }) {
                         {panel === 'Options' && n && (
                             <ScrollView contentContainerStyle={{ gap: 8 }}>
                                 <Key
-                                    label="Upscale"
+                                    label={t('toolDirectory.upscale')}
                                     disabled={!job || kind === 'audio'}
                                     onPress={() => {
                                         close();
                                         upscale();
                                     }}
                                 />
-                                <Key label="Comment" onPress={() => open('Comment')} />
+                                <Key label={t('canvas.comment')} onPress={() => open('Comment')} />
                                 <Key
-                                    label="Save to assets"
+                                    label={t('canvas.save')}
                                     disabled={!n.media || doc.saved.length >= 80}
                                     onPress={() => {
                                         const id =
@@ -443,7 +497,7 @@ function Workspace({ owner }: { owner: string }) {
                                     }}
                                 />
                                 <Key
-                                    label="Download"
+                                    label={t('app.music.songTool.export')}
                                     disabled={!job}
                                     onPress={() => {
                                         close();
@@ -451,7 +505,7 @@ function Workspace({ owner }: { owner: string }) {
                                     }}
                                 />
                                 <Key
-                                    label="Connect"
+                                    label={t('connect.button')}
                                     onPress={() => {
                                         close();
                                         pan(undefined);
@@ -459,7 +513,7 @@ function Workspace({ owner }: { owner: string }) {
                                     }}
                                 />
                                 <Key
-                                    label="Remove node"
+                                    label={t('canvas.remove')}
                                     disabled={running || linked || !!(n.run?.idempotencyKey && !n.run.jobId)}
                                     onPress={() => {
                                         void edit((d) => removeCanvasV2Node(d, n.id));
@@ -467,10 +521,7 @@ function Workspace({ owner }: { owner: string }) {
                                         close();
                                     }}
                                 />
-                                <Text style={ui.hint}>
-                                    Use a finished Library image for chat, a Library video for Clip, or either for Upscale.
-                                    Download requires a Library file.
-                                </Text>
+                                <Text style={ui.hint}>{t('canvas.actions')}</Text>
                             </ScrollView>
                         )}
                     </View>

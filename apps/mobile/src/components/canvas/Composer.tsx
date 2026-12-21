@@ -1,3 +1,5 @@
+import { t } from '../../lib/i18n';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -28,6 +30,7 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
     const [models, setModels] = useState<CatalogModel[]>(),
         [revision, refresh] = useState(0),
         [message, say] = useState('');
+    useAnnouncement(message || null, { everywhere: true });
     const [busy, setBusy] = useState(false),
         [agreed, agree] = useState(false);
     const sending = useRef(false);
@@ -54,7 +57,9 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
     const choice = node.model ? choices.find((c) => c.model.id === node.model) : choices[0];
     const cheaper =
         choice &&
-        choices.filter((c) => c.price < choice.price && c.seconds === choice.seconds).sort((a, b) => a.price - b.price)[0];
+        choices
+            .filter((c) => c.price < choice.price && c.seconds === choice.seconds)
+            .sort((a, b) => a.price - b.price)[0];
     const max = choice ? (textInput(choice.model)?.max ?? 0) : 12000;
     const retry = node.run?.idempotencyKey && !node.run.jobId ? node.run.idempotencyKey : undefined;
     const locked = busy || !!retry;
@@ -127,7 +132,7 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
         <>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 12 }}>
                 <TextInput
-                    accessibilityLabel="Node title"
+                    accessibilityLabel={t('canvas.title')}
                     value={node.title}
                     onChangeText={(title) => void patch({ title })}
                     maxLength={120}
@@ -140,15 +145,15 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                         </View>
                         <Text style={[ui.hint, { flex: 1 }]}>
                             {n.title}
-                            {n.type === 'prompt' ? ' · Text' : ''}
+                            {n.type === 'prompt' ? ' · ' + t('editor.text') : ''}
                         </Text>
-                        <Key label="Disconnect" disabled={locked} onPress={() => unlink(n.id)} />
+                        <Key label={t('accounts.disconnectAction')} disabled={locked} onPress={() => unlink(n.id)} />
                     </View>
                 ))}
                 <TextInput
-                    accessibilityLabel="Describe what to create"
+                    accessibilityLabel={t('explore.promptPlaceholder')}
                     editable={!locked}
-                    placeholder="Describe what to create"
+                    placeholder={t('explore.promptPlaceholder')}
                     placeholderTextColor="#B6BBC5"
                     multiline
                     maxLength={12000}
@@ -162,26 +167,30 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                             {prompt.length} / {max}
                         </Text>
                         {!models || loading ? (
-                            <Text style={ui.hint}>Checking prices…</Text>
+                            <Text style={ui.hint}>{t('canvas.checking')}</Text>
                         ) : !models.length ? (
-                            <Key label="Prices unavailable · Retry" onPress={reload} />
+                            <Key label={t('canvas.prices')} onPress={reload} />
                         ) : (
                             <>
                                 {!choice && (
                                     <Text style={ui.hint}>
                                         {files.some((n) => !n.media?.jobId)
-                                            ? 'Example and unfinished inputs cannot be sent. Disconnect them or link a finished Library asset.'
-                                            : 'No matching model selected. Check inputs and duration.'}
+                                            ? t('canvas.invalidInputs')
+                                            : t('canvas.noModel')}
                                     </Text>
                                 )}
-                                {node.settings?.duration === 30 && (
-                                    <Text style={ui.hint}>
-                                        30 s with sound is a storyboard target. Add a new Video node for a shorter shot.
-                                    </Text>
-                                )}
+                                {node.settings?.duration === 30 && <Text style={ui.hint}>{t('canvas.duration')}</Text>}
                                 {cheaper && (
                                     <Key
-                                        label={'Switch to ' + cheaper.model.name + ' · ' + cheaper.price + ' credits'}
+                                        label={
+                                            t('canvas.switchTo') +
+                                            ' ' +
+                                            cheaper.model.name +
+                                            ' · ' +
+                                            cheaper.price +
+                                            ' ' +
+                                            t('canvas.credits')
+                                        }
                                         disabled={locked}
                                         onPress={() => void patch({ model: cheaper.model.id })}
                                     />
@@ -192,12 +201,15 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                                         selected={choice === c}
                                         disabled={locked}
                                         label={
-                                            (c === choices[0] && Number.isFinite(c.rank) ? 'Fast · ' : '') +
+                                            (c === choices[0] && Number.isFinite(c.rank)
+                                                ? t('facelessReel.pacing.fast.label') + ' · '
+                                                : '') +
                                             c.model.name +
-                                            (c.seconds ? ' · ' + c.seconds + ' s' : '') +
+                                            (c.seconds ? ' · ' + c.seconds + ' ' + t('canvas.seconds') : '') +
                                             ' · ' +
                                             c.price +
-                                            ' credits'
+                                            ' ' +
+                                            t('canvas.credits')
                                         }
                                         onPress={() => void patch({ model: c.model.id })}
                                     />
@@ -205,7 +217,7 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                                 {!!files.length && !!choice && (
                                     <Key
                                         selected={agreed}
-                                        label={agreed ? 'Rights confirmed' : 'I have rights to use these files'}
+                                        label={agreed ? t('canvas.rights') : t('canvas.agree')}
                                         onPress={() => agree(!agreed)}
                                     />
                                 )}
@@ -217,32 +229,30 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
             {node.type !== 'prompt' && (
                 <Text style={ui.hint}>
                     {offline
-                        ? 'Offline · Connect to create'
+                        ? t('canvas.offline')
                         : retry
-                          ? 'Check Library first. Retry uses the same request.'
+                          ? t('canvas.retryHint')
                           : choice && balance !== null && balance < choice.price
-                            ? 'Not enough credits'
-                            : 'Only this node will run. Check Library for charges if creation fails.'}
+                            ? t('canvas.insufficient')
+                            : t('canvas.charge')}
                 </Text>
             )}
-            {!!message && (
-                <Text accessibilityRole="alert" style={[ui.hint, { color: mint }]}>
-                    {message}
-                </Text>
-            )}
+            {!!message && <Text style={[ui.hint, { color: mint }]}>{message}</Text>}
             {node.type === 'prompt' ? (
-                <Key primary label="Done" onPress={close} />
+                <Key primary label={t('job.succeeded')} onPress={close} />
             ) : (
                 <View style={[ui.row, { justifyContent: 'space-between' }]}>
-                    <Text style={ui.hint}>{balance ?? '…'} credits left</Text>
+                    <Text style={ui.hint}>
+                        {balance ?? '…'} {t('canvas.left')}
+                    </Text>
                     <Key
                         primary
                         disabled={!ready}
                         label={
                             busy
-                                ? 'Submitting…'
-                                : (retry ? 'Retry' : 'Create') +
-                                  (choice && !loading ? ' · ' + choice.price + ' credits' : '')
+                                ? t('dialogue.submitting')
+                                : (retry ? t('beat.retry') : t('label.Create')) +
+                                  (choice && !loading ? ' · ' + choice.price + ' ' + t('canvas.credits') : '')
                         }
                         onPress={create}
                     />

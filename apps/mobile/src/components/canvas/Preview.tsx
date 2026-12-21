@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
@@ -45,7 +46,7 @@ function Sound({ url }: { url: string }) {
         <View style={{ alignItems: 'center', gap: 12 }}>
             <Key
                 icon={s.playing ? 'pauseCircle' : 'play'}
-                label={s.playing ? 'Pause' : 'Play'}
+                label={s.playing ? t('cinema.pause') : t('cinemaBrowse.play')}
                 onPress={() => {
                     if (s.playing) p.pause();
                     else {
@@ -79,7 +80,7 @@ function Frame({ id, url }: { id: string; url: string }) {
     return frame ? (
         <Image source={frame} cachePolicy="memory" contentFit="contain" style={StyleSheet.absoluteFill} />
     ) : (
-        <Text style={ui.hint}>{frame === null ? 'Tap Play to preview' : 'Loading frame…'}</Text>
+        <Text style={ui.hint}>{frame === null ? t('canvas.play') : t('canvas.frame')}</Text>
     );
 }
 function Movie({ url, fail, active }: { url: string; fail: () => void; active: boolean }) {
@@ -112,25 +113,31 @@ export function Preview({ node, active = false }: { node: Tile; active?: boolean
     if (!m)
         return (
             <Text numberOfLines={4} style={[ui.hint, { padding: 14 }]}>
-                {node.body || 'Describe what to create'}
+                {node.body || t('explore.promptPlaceholder')}
             </Text>
         );
     if (broken || url === '')
         return (
             <Key
-                label="Preview unavailable · Retry"
+                label={t('canvas.unavailable')}
                 onPress={() => {
                     setBroken(false);
                     retry((a) => a + 1);
                 }}
             />
         );
-    if (!url) return <Text style={ui.hint}>Loading preview…</Text>;
+    if (!url) return <Text style={ui.hint}>{t('canvas.loading')}</Text>;
     const poster = resource(m.poster);
-    if (m.kind === 'audio') return active ? <Sound url={url} /> : <Text style={ui.text}>Audio · Tap to play</Text>;
+    if (m.kind === 'audio') return active ? <Sound url={url} /> : <Text style={ui.text}>{t('canvas.audio')}</Text>;
     if (m.kind === 'video' && !active && !poster && m.jobId) return <Frame key={m.jobId} id={m.jobId} url={url} />;
-    if (m.kind === 'video' && (active || !poster)) return <Movie active={active} url={url} fail={() => setBroken(true)} />;
+    if (m.kind === 'video' && (active || !poster))
+        return <Movie active={active} url={url} fail={() => setBroken(true)} />;
     return (
-        <Image source={poster || url} contentFit="contain" style={StyleSheet.absoluteFill} onError={() => setBroken(true)} />
+        <Image
+            source={poster || url}
+            contentFit="contain"
+            style={StyleSheet.absoluteFill}
+            onError={() => setBroken(true)}
+        />
     );
 }

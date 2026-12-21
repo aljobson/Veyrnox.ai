@@ -1,9 +1,12 @@
 import { Asset } from 'expo-asset';
 import { forestRelayExample } from './canvasV2Examples.mjs';
 
+// Shared example project name, kept verbatim across platforms.
+const forestRelayTitle = 'Forest Relay';
+
 export function example() {
     const b = forestRelayExample({
-        title: 'Forest Relay',
+        title: forestRelayTitle,
         characterSheet: '01 Character Sheet',
         sceneA: '02 Scene A',
         sceneB: '03 Scene B',

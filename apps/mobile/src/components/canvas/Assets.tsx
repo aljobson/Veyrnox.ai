@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View, ScrollView } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
@@ -42,12 +43,12 @@ export function Assets({ saved, choose }: { saved: Tile[]; choose: (n: Tile) => 
         <ScrollView>
             {[saved, items].map((group, i) => (
                 <View key={i}>
-                    <Text style={ui.hint}>{i ? note : 'Saved on this device'}</Text>
+                    <Text style={ui.hint}>{i ? note : t('canvas.saved')}</Text>
                     {group.map((n) => (
                         <Pressable
                             key={n.id}
                             accessibilityRole="button"
-                            accessibilityLabel={'Add ' + n.title}
+                            accessibilityLabel={t('app.create.addFiles.add') + ' ' + n.title}
                             style={[ui.row, { paddingVertical: 6 }]}
                             onPress={() => choose(n)}
                         >

@@ -4,6 +4,7 @@
  */
 
 export const STATIC_ROUTE_CRAWL_EXCLUSIONS: Readonly<Record<string, string>> = {
+    canvas: 'Requires EXPO_PUBLIC_CANVAS_V2=1. The default signed-in sweep redirects to Create without it.',
     'try-create': 'Requires EXPO_PUBLIC_FIRST_RUN_ENABLED=true and a signed-out app; the route sweep is authenticated.',
     '+native-intent': 'Expo Router system hook, not a user-visible screen.',
     '+not-found': 'Expo Router fallback, exercised only by unmatched-route tests.',
