@@ -82,7 +82,7 @@ test('transport labels and order: Rewind 10 seconds, Play/Pause, Forward 10 seco
   assert.ok(order.every((index) => index > 0), 'inline bar draws all four parts');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'inline order');
   const full = bar.slice(bar.indexOf('data-vx-audio-bar="bar"'));
-  const queue = ["{repeatButton('hidden sm:grid')}", 'text.previous', '{rewindButton}', '{playButton(true)}', '{forwardButton}', 'text.next', '{progress}'].map((part) => full.indexOf(part));
+  const queue = ['{repeatButton(false)}', 'text.previous', '{rewindButton}', '{playButton(true)}', '{forwardButton}', 'text.next', '{progress}'].map((part) => full.indexOf(part));
   assert.ok(queue.every((index) => index > 0), 'queue bar draws every control');
   assert.deepEqual([...queue].sort((a, b) => a - b), queue, 'queue order');
 });
