@@ -25,7 +25,7 @@ test('empty requests are disabled, failed sends retain text and offer email, ret
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(field().props.value ?? field().props.text).toBe('  Tags & folders  ');
     await act(async () => click(button(t('help.emailsupport', { value1: SUPPORT_EMAIL }))));
-    expect(mail).toHaveBeenCalledWith(expect.stringContaining('body=Tags%20%26%20folders'));
+    expect(mail).toHaveBeenCalledWith('mailto:' + SUPPORT_EMAIL + '?subject=Request%20a%20feature&body=Tags%20%26%20folders');
     await act(async () => click(send()));
     expect(mockRequest).toHaveBeenCalledTimes(2);
     expect(mockRequest.mock.calls[1]).toEqual(mockRequest.mock.calls[0]);
