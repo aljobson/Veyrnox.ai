@@ -8,9 +8,9 @@ import { isShelfModel, MODELS, distinctShelfNames } from '../app/veyrnox/_lib/to
 import { capabilityFor, publicCapabilities } from '../lib/modelCapabilities.js';
 
 // Audit 2026-09-23, finding 12: the landing page advertised "Auto Short" at
-// 110 credits while app/create kept it behind localStorage.veyrnox_auto_short.
-// A visitor read about a product and could not find it anywhere in the app.
-// The public surfaces now list only what the picker will sell to everyone.
+// 110 credits while app/create kept it behind a browser flag. The public
+// surfaces list only prompt models the picker sells to everyone; Auto Short is
+// now in the picker too (C-13) but stays off the shelf, as it has no model page.
 
 test('a gated topic row is not on the shelf', () => {
     assert.equal(isShelfModel(capabilityFor('auto-short:v1')), false);
@@ -63,21 +63,17 @@ test('every public surface uses the one predicate', () => {
     assert.match(pricing, /data\.models\.filter\(\(m\) => isShelfModel\(m\.capabilities\)\)/);
 });
 
-test('the picker still gates Auto Short, so the shelf must keep hiding it', () => {
-    // If this gate is ever removed without the `topic` clause in isShelfModel,
-    // the two sides disagree again — in the other direction.
-    assert.match(create, /AUTO_SHORT_FLAG = 'veyrnox_auto_short'/);
-    assert.match(create, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m, autoShortOn\)\);/);
-    // Exercise the API capability mapping as well as the shared picker rule.
+test('Create offers Auto Short to everyone, while the public shelf still lists only prompt models (UAT 2026-12-21 C-13)', () => {
+    // The owner launched every Create model, so the localStorage gate is gone. The shelf, search, pricing and
+    // /models keep their topic clause: /models/auto-short-32s is a 404 (B-1), and listing it would link there.
+    assert.doesNotMatch(create, /veyrnox_auto_short|AUTO_SHORT_FLAG|autoShortOn/);
+    assert.match(create, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m\)\);/);
     for (const input of ['clips', 'plan_id', 'topic']) {
         const [model] = fromApi([{ id: input, capabilities: { inputs: { [input]: {} } } }]);
-        assert.equal(createPromptModelAvailable(model), false, `${input} is hidden by default`);
-        assert.equal(createPromptModelAvailable(model, false), false, `${input} is hidden with the flag off`);
-        assert.equal(createPromptModelAvailable(model, true), input === 'topic', 'only topic models can opt in');
+        assert.equal(createPromptModelAvailable(model), input === 'topic', `${input}: only topic rows are offered`);
     }
     const [ordinary] = fromApi([{ id: 'ordinary', capabilities: { inputs: { prompt: {} } } }]);
-    assert.equal(createPromptModelAvailable(ordinary, false), true);
-    assert.equal(createPromptModelAvailable(ordinary, true), true);
+    assert.equal(createPromptModelAvailable(ordinary), true);
 });
 
 test('the video agent stays off every shelf: it is bought from a plan on its own page, not from the picker', () => {

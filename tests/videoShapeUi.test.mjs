@@ -14,6 +14,9 @@ import english from '../lib/i18n/messages/app/en.mjs';
 import { patchSmartCutMetadataState } from '../app/veyrnox/_lib/smartCut.js';
 import { jobsPagePath } from '../lib/jobListCursor.js';
 const require = createRequire(import.meta.url);
+// QA-3 (UAT C-11): Create's "Creating for Smart Cut" hint needs Smart Cut opened in this tab. The hint tests start there.
+const sessionStore = new Map([['veyrnox_smart_cut_session', '1']]);
+globalThis.sessionStorage = { getItem: key => sessionStore.get(key) ?? null, setItem: (key, value) => sessionStore.set(key, String(value)), removeItem: key => sessionStore.delete(key) };
 // translate.mjs is an ES module and this loader is CommonJS, so the plural lookup is mirrored here.
 const PLURAL_MOCK = { pluralKey: (t, locale, key, count) => (typeof t.messages[`${key}.${new Intl.PluralRules(locale).select(count)}`] === 'string' ? `${key}.${new Intl.PluralRules(locale).select(count)}` : `${key}.other`) };
 function load(path, mocks) {
@@ -378,4 +381,37 @@ test('the picture check button reads "stretch" for one stretch and "stretches" f
     const german = translator('de', (await import('../lib/i18n/messages/app/de.mjs')).default);
     assert.equal(german(pluralKey(german, 'de', 'app.smartCut.picture.apply', 1), { count: 1 }), '1 Abschnitt herausschneiden');
     assert.equal(german(pluralKey(german, 'de', 'app.smartCut.picture.apply', 3), { count: 3 }), '3 Abschnitte herausschneiden');
+});
+
+test('QA-3: Create shows no Smart Cut hint and reads no jobs unless Smart Cut was opened in this tab', async () => {
+    sessionStore.delete('veyrnox_smart_cut_session');
+    try {
+        const h = hooks(() => ['', () => {}]);
+        let calls = 0;
+        const { SmartCutShapeHint } = load('app/veyrnox/_components/SmartCutShapeHint.js', {
+            react: h.react, '../../lib/authClient.js': { getSession: () => null, getStoredUserId: () => 'owner', onSessionChange: () => () => {} },
+            '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
+            '../../../lib/videoShape.mjs': shapes, '../../../lib/videoShapeQueries.mjs': queries,
+            './VideoShapeBadge': { videoShapeLabel: item => shapes.itemShape(item) },
+            '../_lib/gateway': { gatewayFetch: async () => { calls++; return { jobs: [{ job_id: 'old', state: 'succeeded', has_asset: true, video_width: 1080, video_height: 1920 }] }; } },
+        });
+        const render = () => h.render(() => {
+            const element = SmartCutShapeHint({ actor: 'owner', video: true, options: ['16:9', '9:16'], value: '16:9', onChange: () => {} });
+            return element.type(element.props);
+        });
+        assert.equal(render(), null); await h.flush();
+        assert.equal(render(), null, 'a Portrait newest video alone does not mean the user is creating for Smart Cut');
+        assert.equal(calls, 0);
+    } finally { sessionStore.set('veyrnox_smart_cut_session', '1'); }
+});
+
+test('QA-3: opening Smart Cut marks this tab and a submitted Smart Cut clears the mark, under one key', () => {
+    const hint = readFileSync(new URL('../app/veyrnox/_components/SmartCutShapeHint.js', import.meta.url), 'utf8');
+    const intent = readFileSync(new URL('../app/veyrnox/_lib/useSmartCutIntent.js', import.meta.url), 'utf8');
+    const sheet = readFileSync(new URL('../app/veyrnox/_components/EditSheet.js', import.meta.url), 'utf8');
+    for (const source of [hint, intent]) assert.match(source, /SMART_CUT_SESSION_KEY = 'veyrnox_smart_cut_session'/);
+    assert.match(hint, /sessionStorage\?\.getItem\(SMART_CUT_SESSION_KEY\) === '1'/);
+    assert.match(intent, /if \(active\) \{ markSmartCutSession\(\); onOpen\(\); \}/);
+    assert.match(intent, /window\.sessionStorage\.setItem\(SMART_CUT_SESSION_KEY, '1'\)/);
+    assert.match(sheet, /if \(smartCut\) \{[\s\S]{0,400}window\.sessionStorage\.removeItem\('veyrnox_smart_cut_session'\)/);
 });
