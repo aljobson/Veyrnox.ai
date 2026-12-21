@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { getFreshAccessToken, getStoredSession, onSessionChange, signOut } from '../../lib/authClient';
 import { ConfirmDialog } from './ConfirmDialog';
 import { accountLabel } from '../_lib/account.js';
+import { feedbackLinks } from '../_lib/feedbackLinks.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 
 // The sidebar and the studio menu already list every destination; the account
@@ -126,6 +127,20 @@ export function NavAuthButtons({ account: given }) {
               >
                 {t.label(l.label)}
               </Link>
+            ))}
+            {/* Rate the app (only with a configured store listing) and the public feature board. */}
+            {feedbackLinks().map((l) => (
+              <a
+                key={l.key}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-menu-feedback={l.key}
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-11 items-center rounded-lg px-3 py-2 text-sm text-vx-fg-body hover:bg-vx-fg/[0.05] hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent"
+              >
+                {l.key === 'rate' ? t('public.account.rateApp') : t('public.account.requestFeature')}<span className="sr-only"> {t('public.account.newTab')}</span>
+              </a>
             ))}
             <button
               type="button"
