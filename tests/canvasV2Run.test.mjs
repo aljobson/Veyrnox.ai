@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  canvasV2AttemptKey,
   canvasV2Choices,
   canvasV2ClipSeconds,
   canvasV2GenerationBody,
@@ -50,6 +51,17 @@ test('one Create sends exactly one request and returns the queued job', async ()
   assert.deepEqual(run, { state: 'queued', jobId: 'job_9', idempotencyKey: 'key-abcdefgh', confirmedCredits: 6 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], '/generations');
+});
+
+test('a retry reuses the key after every ambiguous send result', () => {
+  let minted = 0;
+  const fresh = () => { minted += 1; return 'fresh-key'; };
+  for (const error of ['send_failed', 'no_job']) {
+    assert.equal(canvasV2AttemptKey({ state: 'failed', error, idempotencyKey: 'original-key' }, fresh), 'original-key');
+  }
+  assert.equal(minted, 0, 'an uncertain retry never mints a second chargeable request');
+  assert.equal(canvasV2AttemptKey({ state: 'idle', error: 'price_changed' }, fresh), 'fresh-key');
+  assert.equal(minted, 1);
 });
 
 test('a moved price comes back as the new price with nothing charged; unclear failures keep the key', async () => {

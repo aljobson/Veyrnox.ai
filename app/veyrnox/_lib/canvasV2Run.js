@@ -58,6 +58,13 @@ export function canvasV2GenerationBody({ model, prompt, settings = {}, idempoten
 }
 
 const PRICE_CODES = new Set(['price_changed', 'credit_confirmation_mismatch']);
+const UNCERTAIN_FAILURES = new Set(['send_failed', 'no_job']);
+
+/** An ambiguous reply may already have reached the ledger, so its retry must replay the same request. */
+export function canvasV2AttemptKey(run, createKey) {
+  if (run?.state === 'failed' && UNCERTAIN_FAILURES.has(run.error) && run.idempotencyKey) return run.idempotencyKey;
+  return createKey();
+}
 
 /**
  * Sends one generation. Returns a run patch for the node; it never throws. A retry after an unclear failure keeps the

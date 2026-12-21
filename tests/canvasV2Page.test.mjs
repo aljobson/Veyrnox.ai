@@ -50,6 +50,8 @@ test('every card, starter and input chip draws a real preview, never a bare icon
   assert.match(sources['CanvasV2Starters.js'], /<GraphPreview workspace=\{starter\.workspace\} \/>/);
   assert.match(sources['CanvasV2Composer.js'], /function InputChip[\s\S]*<img src=\{thumb\}[\s\S]*<video src=\{source\.url\}[\s\S]*node\.body\.slice\(0, 80\)/);
   assert.doesNotMatch(all, /staticSrc\.split|\.split\('\/'\)\.pop\(\)/, 'no file names as labels');
+  assert.match(sources['CanvasV2Media.js'], /onError=\{source\.invalidate\}/, 'an expired signed URL becomes an explicit retry state');
+  assert.match(sources['CanvasV2ActionBar.js'], /allowedStaticSrc\(node\.media\?\.staticSrc, CANVAS_V2_EXAMPLE_ASSETS\)/, 'downloads re-check the example allow-list at render time');
 });
 
 test('the composer defaults to the fastest model and always shows the price', () => {

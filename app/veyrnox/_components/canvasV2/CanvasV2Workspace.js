@@ -10,7 +10,7 @@ import {
   fitCanvasV2, parseWorkspaceAny, removeCanvasV2Node, revealCanvasV2Node, serializeCanvasV2, updateCanvasV2Node, upgradeV1Canvas, zoomCanvasV2,
 } from '../../_lib/canvasV2Graph.mjs';
 import { CANVAS_V2_EXAMPLE_ASSETS, FOREST_RELAY_KEYS, forestRelayExample } from '../../_lib/canvasV2Examples.mjs';
-import { submitCanvasV2Run } from '../../_lib/canvasV2Run.js';
+import { canvasV2AttemptKey, submitCanvasV2Run } from '../../_lib/canvasV2Run.js';
 import { CanvasV2Board } from './CanvasV2Board';
 import { CanvasV2Dock } from './CanvasV2Dock';
 import { CanvasV2ActionBar } from './CanvasV2ActionBar';
@@ -122,7 +122,7 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
   const create = async (node, choice) => {
     if (!choice || inFlight.current.has(node.id)) return;
     inFlight.current.add(node.id);
-    const key = node.run?.error === 'send_failed' && node.run.idempotencyKey ? node.run.idempotencyKey : makeIdempotencyKey();
+    const key = canvasV2AttemptKey(node.run, makeIdempotencyKey);
     setComposerNotice({ id: node.id, text: '' });
     patchNode(node.id, { model: choice.model.id, run: { state: 'submitting', idempotencyKey: key } });
     const run = await submitCanvasV2Run({ fetcher: gatewayFetch, model: choice.model, prompt: canvasV2PromptFor(workspace, node.id), settings: node.settings, price: choice.price, idempotencyKey: key });
@@ -181,7 +181,7 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
       overlay={rect => <div className="pointer-events-none absolute flex -translate-y-full" style={{ left: free.left, width: Math.max(0, free.right - free.left), top: Math.max(64, rect.top - 8) }}>
         <span aria-hidden="true" style={{ flex: `0 1 ${Math.max(0, rect.left - free.left)}px` }} />
         <div className="pointer-events-auto min-w-0 max-w-full flex-none" onWheel={event => event.stopPropagation()}>
-          <CanvasV2ActionBar node={selected} onExpand={() => setExpanded(selected)} onComment={() => setCommenting(selected)} onNotice={setNotice}
+          <CanvasV2ActionBar node={selected} onExpand={() => setExpanded(selected.id)} onComment={() => setCommenting(selected.id)} onNotice={setNotice}
             onRemove={() => { commit(current => removeCanvasV2Node(current, selected.id)); setSelectedId(null); }} />
         </div>
       </div>} />
@@ -210,8 +210,8 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
       showEdges={showEdges} setShowEdges={setShowEdges} onAutoLayout={() => { commit(autoLayoutCanvasV2); fitPending.current = true; }}
       onFit={() => setViewport(fitCanvasV2(workspace.nodes, size.width, size.height))} onZoom={zoomBy} onCenter={center} onAdd={add} />
 
-    {expanded && <CanvasV2Expanded node={expanded} onClose={() => setExpanded(null)} />}
-    {commenting && <CanvasV2CommentDialog node={commenting} onClose={() => setCommenting(null)}
-      onSave={comment => { patchNode(commenting.id, { comment }); setCommenting(null); }} />}
+    {expanded && workspace.nodes.find(node => node.id === expanded) && <CanvasV2Expanded node={workspace.nodes.find(node => node.id === expanded)} onClose={() => setExpanded(null)} />}
+    {commenting && workspace.nodes.find(node => node.id === commenting) && <CanvasV2CommentDialog node={workspace.nodes.find(node => node.id === commenting)} onClose={() => setCommenting(null)}
+      onSave={comment => { patchNode(commenting, { comment }); setCommenting(null); }} />}
   </div>;
 }

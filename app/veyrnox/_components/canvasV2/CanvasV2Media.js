@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
 import { gatewayFetch } from '../../_lib/gateway';
+import { allowedStaticSrc } from '../../_lib/canvasV2Graph.mjs';
+import { CANVAS_V2_EXAMPLE_ASSETS } from '../../_lib/canvasV2Examples.mjs';
 import { VxAudio } from '../AudioBar';
 
 // A job's file is read through /jobs/:id/asset each visit; the signed link is never written to the saved canvas.
@@ -16,15 +18,21 @@ function useJobAsset(jobId) {
     return () => { live = false; };
   }, [jobId, state.tries]);
   const current = state.jobId === jobId ? state : { url: null, mime: null, failed: false };
-  return { ...current, retry: () => setState(previous => ({ ...previous, failed: false, tries: previous.tries + 1 })) };
+  return {
+    ...current,
+    invalidate: () => setState(previous => ({ ...previous, url: null, mime: null, failed: true })),
+    retry: () => setState(previous => ({ ...previous, url: null, mime: null, failed: false, tries: previous.tries + 1 })),
+  };
 }
 
 /** The media a node shows: an allow-listed example file, or the node's own finished job. */
 export function useCanvasV2MediaSource(media) {
-  const job = useJobAsset(media?.staticSrc ? null : media?.jobId);
-  if (media?.staticSrc) return { url: media.staticSrc, poster: media.poster, kind: media.kind, ready: true };
+  const staticSrc = allowedStaticSrc(media?.staticSrc, CANVAS_V2_EXAMPLE_ASSETS) ? media.staticSrc : null;
+  const poster = allowedStaticSrc(media?.poster, CANVAS_V2_EXAMPLE_ASSETS) ? media.poster : null;
+  const job = useJobAsset(staticSrc ? null : media?.jobId);
+  if (staticSrc) return { url: staticSrc, poster, kind: media.kind, ready: true };
   const kind = job.mime?.startsWith('video/') ? 'video' : job.mime?.startsWith('audio/') ? 'audio' : media?.kind;
-  return { url: job.url, poster: null, kind, ready: Boolean(job.url), failed: job.failed, retry: job.retry };
+  return { url: job.url, poster: null, kind, ready: Boolean(job.url), failed: job.failed, invalidate: job.invalidate, retry: job.retry };
 }
 
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
@@ -48,6 +56,7 @@ export function CanvasV2Media({ media, title, large = false }) {
     return <div className="relative">
       <video src={source.url} poster={source.poster || undefined} controls playsInline preload="metadata" aria-label={title}
         onLoadedMetadata={event => setSeconds(event.currentTarget.duration)}
+        onError={source.invalidate}
         onPlay={event => document.querySelectorAll('[data-canvas-v2-board] video').forEach(other => { if (other !== event.currentTarget) other.pause(); })}
         className={`${frame} rounded-xl bg-black object-contain`} />
       {Number.isFinite(seconds) && <span className="pointer-events-none absolute end-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">{clock(seconds)}</span>}
@@ -55,8 +64,8 @@ export function CanvasV2Media({ media, title, large = false }) {
   }
   if (source.kind === 'audio') {
     return <div className="w-full rounded-xl bg-[#111216] p-3">
-      <VxAudio src={source.url} preload="metadata" title={title} className="w-full" />
+      <VxAudio src={source.url} preload="metadata" title={title} onError={source.invalidate} className="w-full" />
     </div>;
   }
-  return <img src={source.url} alt={title} loading="lazy" draggable={false} className={`${frame} rounded-xl bg-black object-cover`} />;
+  return <img src={source.url} alt={title} loading="lazy" draggable={false} onError={source.invalidate} className={`${frame} rounded-xl bg-black object-cover`} />;
 }

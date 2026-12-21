@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
 import { gatewayFetch } from '../../_lib/gateway';
+import { allowedStaticSrc } from '../../_lib/canvasV2Graph.mjs';
+import { CANVAS_V2_EXAMPLE_ASSETS } from '../../_lib/canvasV2Examples.mjs';
 
 const item = 'inline-flex min-h-11 shrink-0 min-w-11 items-center justify-center whitespace-nowrap rounded-xl px-3 text-xs font-bold text-[#F7F8FA] hover:bg-[#202227] focus-visible:outline-2 focus-visible:outline-vx-accent aria-disabled:cursor-not-allowed aria-disabled:text-[#6B7080]';
 
@@ -20,7 +22,7 @@ export function CanvasV2ActionBar({ node, onExpand, onComment, onRemove, onNotic
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const jobId = node.media?.jobId;
-  const staticSrc = node.media?.staticSrc;
+  const staticSrc = allowedStaticSrc(node.media?.staticSrc, CANVAS_V2_EXAMPLE_ASSETS) ? node.media.staticSrc : null;
   const hasMedia = Boolean(jobId || staticSrc);
   const needs = t('app.canvasV2.action.needsResult');
   const exampleOnly = t('app.canvasV2.action.exampleOnly');

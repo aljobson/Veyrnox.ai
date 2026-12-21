@@ -73,6 +73,18 @@ test('a mid-flight pricing or submitting state reloads as idle, so nothing resub
   assert.deepEqual(parsed.nodes[1].run, { state: 'running', jobId: 'job_1' });
 });
 
+test('node patches keep job media but reject untrusted static download URLs', () => {
+  let workspace = addCanvasV2Node(emptyCanvasV2('blank', NOW), 'image', {}, NOW);
+  const id = workspace.nodes[0].id;
+  workspace = updateCanvasV2Node(workspace, id, { media: { kind: 'image', jobId: 'job_1' } }, NOW);
+  assert.deepEqual(workspace.nodes[0].media, { kind: 'image', jobId: 'job_1' });
+  workspace = updateCanvasV2Node(workspace, id, { media: { kind: 'image', staticSrc: 'https://evil.example/file.jpg' } }, NOW);
+  assert.equal(workspace.nodes[0].media, undefined);
+  const allowed = CANVAS_V2_EXAMPLE_ASSETS[0];
+  workspace = updateCanvasV2Node(workspace, id, { media: { kind: 'image', staticSrc: allowed } }, NOW, CANVAS_V2_EXAMPLE_ASSETS);
+  assert.deepEqual(workspace.nodes[0].media, { kind: 'image', staticSrc: allowed });
+});
+
 test('a V1 canvas upgrades once to V2 with from/to edges; V2 wins when both exist', () => {
   const v1 = serializeCanvasWorkspace(canvasWorkspaceFromStarter('film'));
   const upgraded = upgradeV1Canvas(v1, { now: NOW });

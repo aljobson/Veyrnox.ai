@@ -199,7 +199,7 @@ export function addCanvasV2Node(workspace, type, input = {}, now = Date.now()) {
   return node ? touch(workspace, { nodes: [...workspace.nodes, node] }, now) : workspace;
 }
 
-export function updateCanvasV2Node(workspace, id, patch, now = Date.now()) {
+export function updateCanvasV2Node(workspace, id, patch, now = Date.now(), allowList = []) {
   let changed = false;
   const nodes = workspace.nodes.map(node => {
     if (node.id !== id) return node;
@@ -209,6 +209,11 @@ export function updateCanvasV2Node(workspace, id, patch, now = Date.now()) {
     if (typeof patch.comment === 'string') { if (patch.comment.trim()) next.comment = clip(patch.comment, CANVAS_V2_LIMITS.comment); else delete next.comment; }
     if (Number.isFinite(patch.x)) next.x = coord(patch.x);
     if (Number.isFinite(patch.y)) next.y = coord(patch.y);
+    if (Object.hasOwn(patch, 'media')) {
+      const media = cleanMedia(patch.media, allowList);
+      if (media) next.media = media;
+      else delete next.media;
+    }
     changed = true;
     return next;
   });
