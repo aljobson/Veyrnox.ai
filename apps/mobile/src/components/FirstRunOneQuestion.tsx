@@ -1,3 +1,4 @@
+import { useWelcomeFlow } from '../lib/WelcomeFlow';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -24,6 +25,8 @@ const RETRY_MS = 1000;
 
 export function FirstRunOneQuestion() {
     const router = useRouter();
+    const welcome = useWelcomeFlow();
+    const openTool = welcome && CREATOR_PROFILE_ENABLED ? welcome.deferTool : router.push;
     const { api, generation, beginSessionTask } = useAuth();
     const user = useFirstRunUser();
     const services = useRef({ router, beginSessionTask });
@@ -126,10 +129,10 @@ export function FirstRunOneQuestion() {
             void replayFirstOnboarding(api, task, pending);
             if (goal === 'video' && answers && params && !resume) prepareVideo(task.user, params.modelId, answers);
             leave();
-            if (params) services.current.router.push({ pathname: '/create/[modelId]', params });
-            else if (goal === 'audio') services.current.router.push('/music/create');
-            else if (goal === 'publish') services.current.router.push('/publish');
-            else if (goal === 'edit') services.current.router.push(choice === 'edit-music' ? '/beats' : '/editor');
+            if (params) openTool({ pathname: '/create/[modelId]', params });
+            else if (goal === 'audio') openTool('/music/create');
+            else if (goal === 'publish') openTool('/publish');
+            else if (goal === 'edit') openTool(choice === 'edit-music' ? '/beats' : '/editor');
         } catch {
             if (valid()) setError(t('onboarding.intro.error'));
         } finally {

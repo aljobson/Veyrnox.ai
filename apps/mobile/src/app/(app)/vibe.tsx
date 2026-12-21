@@ -1,11 +1,9 @@
-import { GateStateContext } from '../../lib/GateStateContext';
-import { paywallsEnabled } from '../../billing/paywallGate';
-import { hardPaywallEnabled } from '../../lib/hardPaywall';
+import { useWelcomeFlow } from '../../lib/WelcomeFlow';
 import { rawText } from '../../lib/i18n/translate';
 import { captureEvent } from '../../lib/analytics/events';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { VeyCharacter } from '../../components/VeyCharacter';
@@ -34,19 +32,14 @@ export default function Vibe() {
     const opRef = useRef(0);
     const [identity, setIdentity] = useState({ owner, generation });
     const { retake, from } = useLocalSearchParams<{ retake?: string; from?: string }>();
-    const gate = useContext(GateStateContext);
-    const welcomeOffer = from === 'welcome' && hardPaywallEnabled();
-    const [finished, setFinished] = useState<number | null>(null);
-    const left = useRef(false);
-    useEffect(() => {
-        if (finished === null || finished !== opRef.current || left.current) return;
-        if (welcomeOffer && gate === 'checking') return;
-        left.current = true;
+    // Arrived by replace from the first-run Welcome: there is nothing to go back to, so leave for the app (and the paywall).
+    const welcome = useWelcomeFlow();
+    const leave = () => {
         if (from !== 'welcome') return router.back();
-        if (!welcomeOffer || gate !== 'locked') return router.replace('/');
-        // The dashboard sheet needs a generation offering. Other builds sell plans in Credits.
-        router.replace(paywallsEnabled() ? { pathname: '/paywall', params: { offering: 'generation' } } : '/credits');
-    }, [finished, from, gate, router, welcomeOffer]);
+        const tool = welcome?.finishVibe();
+        router.replace('/');
+        if (tool) router.push(tool);
+    };
     const back = () => {
         if (from === 'welcome' || !router.canGoBack()) router.replace('/');
         else router.back();
@@ -74,7 +67,7 @@ export default function Vibe() {
         setLanguageNote(false);
         const ok = next === getLocale()
             ? await saveLanguage(next)
-            : await changeLanguage(next, welcomeOffer ? '/vibe?from=welcome' : '/vibe', { signedIn: true, canReloadSession }, { onChosen: code => saveAccountLanguage(api, code) });
+            : await changeLanguage(next, from === 'welcome' ? '/vibe?from=welcome' : '/vibe', { signedIn: true, canReloadSession }, { onChosen: code => saveAccountLanguage(api, code) });
         if (!ok) { setLanguageNote(true); return; }
         if (next === getLocale()) void saveAccountLanguage(api, next);
         if (next === getLocale()) setLanguage('done');
@@ -93,7 +86,7 @@ export default function Vibe() {
         }
         setBusy(false);
         noteOnboardingCompleted();
-        setFinished(op);
+        leave();
     }
 
     // The intro is gone: once the language is settled the check completes itself and the person moves on.
