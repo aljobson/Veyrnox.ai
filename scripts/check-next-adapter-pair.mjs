@@ -31,6 +31,8 @@ export const KNOWN_PAIRS = {
     '1.20.19': ['16.4'],
     // PR #3241's worker-smoke completed successfully with Next 16.5.1.
     '1.20.20': ['16.5'],
+    // PR #3358's worker-smoke completed successfully with Next 16.5.2.
+    '1.21.0': ['16.5'],
 };
 
 export function checkPair(nextVersion, adapterVersion, table = KNOWN_PAIRS) {
