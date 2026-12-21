@@ -24,7 +24,7 @@ const fixture = paid => ({
 });
 
 // Frozen pre-longSongs response, including property order for serialized compatibility.
-const previousEntitlements = paid => ({
+const previousEntitlements = () => ({
   available: true, mode: 'simple', output_count: 1, concurrency_limit: 4,
   balance: 23, free_credits: 4, free_expires_at: '2026-11-20T00:00:00Z',
   models: [{
@@ -36,10 +36,11 @@ const previousEntitlements = paid => ({
       lyrics: true, styles: true, instrumental: 'optional',
     },
     id: 'ace-step-1.5', name: 'ACE-Step 1.5', credits_per_candidate: 3, total_credits: 3,
-    instrumental_only: false, requires_paid_plan: true, available: paid,
+    // Music Pro needs no paid plan: a plan never changes the projection.
+    instrumental_only: false, requires_paid_plan: false, available: true,
   }],
   custom_drafts: {
-    available: true, autosave: true, generation_supported: paid,
+    available: true, autosave: true, generation_supported: true,
     lyrics_max: 3000, styles_max: 500, title_max: 80,
   },
   policy: { version: 'music-prompt-v3', pre_debit: true },

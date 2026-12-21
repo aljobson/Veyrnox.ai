@@ -55,6 +55,12 @@ describe('EAS build profiles always bundle the JavaScript', () => {
         expect(eas.build.production.env.EXPO_PUBLIC_EDITOR_SERVER_EXPORT_ENABLED).toBe('true');
     });
 
+    // Owner decision 21 Dec 2026: every AI Music Video model is choosable, so the picker is on for store builds.
+    test('AI Music Video model picker is on for preview and production builds', () => {
+        expect(eas.build.preview.env.EXPO_PUBLIC_MUSIC_VIDEO_MODELS).toBe('true');
+        expect(eas.build.production.env.EXPO_PUBLIC_MUSIC_VIDEO_MODELS).toBe('true');
+    });
+
     test('store submissions name the App Store Connect app', () => {
         expect(eas.submit.production.ios.ascAppId).toBe('6824181474');
     });
