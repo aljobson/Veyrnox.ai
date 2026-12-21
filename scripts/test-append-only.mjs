@@ -14,7 +14,8 @@ try {
     await c.query('BEGIN'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK');
 
     // Tables with a row trigger that refuses UPDATE and DELETE (append-only),
-    // minus project_assets, whose row trigger guards a state machine instead.
+    // minus tables whose row triggers instead guard a state machine or mutable
+    // profile-handle ownership.
     const { rows } = await c.query(`
         SELECT DISTINCT t.tgrelid::regclass::text AS tbl,
                EXISTS (SELECT 1 FROM pg_trigger s WHERE s.tgrelid = t.tgrelid AND (s.tgtype & 32) <> 0) AS has_truncate
@@ -23,7 +24,7 @@ try {
         JOIN pg_namespace n ON n.oid = r.relnamespace
         WHERE n.nspname = 'public' AND NOT t.tgisinternal
           AND (t.tgtype & 1) = 1 AND (t.tgtype & 2) = 2 AND (t.tgtype & 8) <> 0 AND (t.tgtype & 16) <> 0
-          AND r.relname <> 'project_assets'
+          AND r.relname NOT IN ('project_assets', 'cinema_profiles', 'music_creator_profiles', 'music_collaboration_profiles')
         ORDER BY 1`);
     assert.ok(rows.length >= 15, `expected the 15 append-only tables, found ${rows.length}`);
     assert.deepEqual(rows.filter((r) => !r.has_truncate).map((r) => r.tbl), [], 'append-only tables without a TRUNCATE guard');

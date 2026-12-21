@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {activateTestPublicHandle, eraseTestAccount} from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname))throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
 const q=async(sql,args=[]) =>(await c.query(sql,args)).rows;
 const val=async(sql,args=[]) =>(await q(sql,args))[0]?.value;
-const actors=[randomUUID(),randomUUID()],users=[];
+const actors=[randomUUID(),randomUUID(),randomUUID()],users=[];
 const draft=actor=>val('SELECT public.save_cinema_draft($1,$2,null,0,$3) AS value',[actor,randomUUID(),{content_type:'SHORT',parent_id:null,position:null,title:'Removal test',synopsis:'Keep this description',language:'en',ai_disclosures:[]}]);
 const reserve=(actor,content,key=randomUUID())=>val('SELECT public.reserve_cinema_proxy_upload($1,$2,$3,100,$4) AS value',[actor,content,key,'a'.repeat(64)]);
 const read=(actor,id)=>val('SELECT public.read_cinema_upload($1,$2) AS value',[actor,id]);
@@ -19,7 +20,7 @@ try {
  // Applying 0139 twice proves it is idempotent. Roll it back so the assertions exercise what a
  // full replay leaves behind, even once a later migration redefines these functions.
  const migration=await readFile(new URL('../packages/db/schema/supabase/0139_cinema_upload_removal.sql',import.meta.url),'utf8');await q('BEGIN');await c.query(migration);await c.query(migration);await q('ROLLBACK');
- for(const actor of actors){await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:`r_${actor.replaceAll('-','').slice(0,20)}`,display_name:'Removal test'}]);users.push(await val('SELECT id AS value FROM public.users WHERE auth_id=$1',[actor]));await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=$1",[users.at(-1)]);}
+ for(const actor of actors){await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:await activateTestPublicHandle(c,actor,'cinema'),display_name:'Removal test'}]);users.push(await val('SELECT id AS value FROM public.users WHERE auth_id=$1',[actor]));await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=$1",[users.at(-1)]);}
  const balances=await q('SELECT * FROM public.credit_balances ORDER BY user_id');
  const content=await draft(actors[0]),startKey=randomUUID(),row=await reserve(actors[0],content.id,startKey),uid=randomUUID().replaceAll('-','');
  assert.equal((await request(actors[0],content.id,row.id)).error,'upload_needs_reconciliation');
@@ -66,7 +67,7 @@ try {
  assert.equal((await reserve(actors[1],(await draft(actors[1])).id)).error,'upload_capacity_reached');
  await q('SELECT public.refresh_recovery_health()');const health=await val('SELECT public.recovery_status() AS value');assert.equal(JSON.stringify(health).includes(uid),false);
  for(const role of ['anon','authenticated'])for(const sql of ['SELECT public.request_cinema_upload_removal(null,null,null,null)','SELECT public.claim_cinema_upload_removals(null)','SELECT public.finish_cinema_upload_removal(null,null)']){await q('BEGIN');await q(`SET LOCAL ROLE ${role}`);await assert.rejects(c.query(sql),e=>e.code==='42501');await q('ROLLBACK');}
- await q('DELETE FROM auth.users WHERE id=$1',[actors[0]]);assert.equal((await request(actors[0],content.id,replacement.id)).error,'upload_not_allowed');
+ await eraseTestAccount(c,actors[2]);assert.equal((await request(actors[2],content.id,replacement.id)).error,'upload_not_allowed');
  assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'),balances);
  console.log('Cinema removal: owner/status/Auth denial, exact-ID replay, grant withdrawal, provider-first completion, stale-tab/replacement safety, bounded concurrent claims, expiry, daily caps, private drafts and unchanged credits passed.');
 }finally{await c.end();}
