@@ -140,10 +140,11 @@ async function dispatch(endpoint, payloadModel, input) {
 }
 test('each listed model is dispatched to its own endpoint; a mismatch or an unlisted one is never sent', async () => {
   for (const { endpoint } of CRUN_MODELS) assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [endpoint], recorded: ['ACCEPTED'] });
-  // Off sale, so not offered, but a paid order already queued for either is still sent (lib/musicVideoDispatch.js).
+  // Removed: not offered, and Crun refuses both (422), so a paid order already queued for either is refused before any
+  // supplier call and recorded REJECTED, which ends the order with its refund (lib/musicVideoDispatch.js).
   assert.ok(!CRUN_MODELS.some(({ endpoint }) => ['crun:google/veo3-1-t2v', 'crun:google/veo3-1-fast-t2v'].includes(endpoint)));
   for (const endpoint of ['crun:google/veo3-1-t2v', 'crun:google/veo3-1-fast-t2v']) {
-    assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [endpoint], recorded: ['ACCEPTED'] }, endpoint);
+    assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [], recorded: ['REJECTED'] }, endpoint);
   }
   for (const [endpoint, name] of [['crun:google/veo3-1-fast-t2v', 'google/veo3-1-lite-t2v'], ['crun:google/veo3-1-lite-t2v', 'google/veo3-1-fast-t2v'], ['crun:google/veo3-1-t2v', 'google/veo3-1-fast-t2v']]) {
     assert.deepEqual(await dispatch(endpoint, name), { sent: [], recorded: ['REJECTED'] }, endpoint);
