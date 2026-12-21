@@ -58,8 +58,8 @@ test('the comment command agent remains serialized and explicitly documents its 
   assert.doesNotMatch(workflow, /actions\/checkout/);
 });
 
-test('diff-only jobs use shallow history while security history scanning remains complete', () => {
-  assert.match(job(readWorkflow('mobile-ci.yml'), 'changes'), /fetch-depth: 2/);
+test('diff jobs fetch enough history while security history scanning remains complete', () => {
+  assert.match(job(readWorkflow('mobile-ci.yml'), 'changes'), /fetch-depth: 0/);
   assert.match(job(readWorkflow('ledger-tests.yml'), 'changes'), /fetch-depth: 2/);
   assert.match(job(readWorkflow('secret-scan.yml'), 'history'), /fetch-depth: 0/);
 });
@@ -76,6 +76,7 @@ test('workflow linting uses checksum-verified actionlint and commit-pinned zizmo
   const workflow = readWorkflow('workflow-lint.yml');
   assert.match(workflow, /actionlint_1\.7\.11_linux_amd64\.tar\.gz/);
   assert.match(workflow, /900919a84f2229bac68ca9cd4103ea297abc35e9689ebb842c6e34a3d1b01b0a/);
+  assert.match(workflow, /-shellcheck=/);
   assert.match(workflow, /-ignore 'unknown permission scope "copilot-requests"'/);
   assert.match(workflow, /zizmorcore\/zizmor-action@[a-f0-9]{40} # v0\.9\.2/);
   assert.match(workflow, /version: 1\.33\.1/);

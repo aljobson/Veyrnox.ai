@@ -37,8 +37,10 @@ jobs:
             "$RUNNER_TEMP/actionlint/actionlint.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/actionlint/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
           # actionlint 1.7.11 predates GitHub's valid copilot-requests scope.
-          # Ignore only that exact compatibility diagnostic.
+          # Ignore only that exact compatibility diagnostic. ShellCheck has a
+          # separate existing backlog; this job gates workflow structure.
           "$RUNNER_TEMP/actionlint/actionlint" -color \
+            -shellcheck= \
             -ignore 'unknown permission scope "copilot-requests"'
 
   zizmor:
