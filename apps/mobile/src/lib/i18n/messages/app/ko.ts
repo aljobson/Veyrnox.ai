@@ -7190,6 +7190,7 @@ export default {
     "musicPlaylists.unpin": "고정 해제",
     "musicPlaylists.startRefused": "재생을 시작할 수 없습니다. 앱으로 돌아와 재생을 다시 누르세요.",
     "musicPlaylists.playAll": "모두 재생",
+    "musicPlaylists.repeat": "반복",
     "musicPlaylists.previous": "이전 곡",
     "musicPlaylists.next": "다음 곡",
     "musicPlaylists.skipped": "{title}을(를) 재생하지 못해 건너뛰었습니다.",

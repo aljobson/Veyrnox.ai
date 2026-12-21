@@ -7190,6 +7190,7 @@ export default {
     "musicPlaylists.unpin": "取消置顶",
     "musicPlaylists.startRefused": "无法开始播放。请返回应用并再次点按播放。",
     "musicPlaylists.playAll": "播放全部",
+    "musicPlaylists.repeat": "重复",
     "musicPlaylists.previous": "上一首",
     "musicPlaylists.next": "下一首",
     "musicPlaylists.skipped": "无法播放{title}，已跳过此歌曲。",

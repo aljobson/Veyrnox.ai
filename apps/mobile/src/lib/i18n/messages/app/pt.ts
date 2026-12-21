@@ -7363,6 +7363,7 @@ export default {
     "musicPlaylists.unpin": "Desafixar lista",
     "musicPlaylists.startRefused": "Não foi possível iniciar a reprodução. Volte ao app e toque em Reproduzir novamente.",
     "musicPlaylists.playAll": "Reproduzir tudo",
+    "musicPlaylists.repeat": "Repetir",
     "musicPlaylists.previous": "Música anterior",
     "musicPlaylists.next": "Próxima música",
     "musicPlaylists.skipped": "Não foi possível reproduzir {title}. Música ignorada.",

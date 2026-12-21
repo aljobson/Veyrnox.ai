@@ -7277,6 +7277,7 @@ export default {
     "musicPlaylists.unpin": "प्लेलिस्ट अनपिन करें",
     "musicPlaylists.startRefused": "प्लेबैक शुरू नहीं हो सका। ऐप में लौटें और फिर से चलाएँ पर टैप करें।",
     "musicPlaylists.playAll": "सभी चलाएँ",
+    "musicPlaylists.repeat": "दोहराएँ",
     "musicPlaylists.previous": "पिछला गाना",
     "musicPlaylists.next": "अगला गाना",
     "musicPlaylists.skipped": "{title} नहीं चल सका। यह गाना छोड़ दिया गया।",
