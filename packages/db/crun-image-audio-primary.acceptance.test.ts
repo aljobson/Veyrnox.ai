@@ -89,7 +89,7 @@ describe('CRUN Hailuo 02 and Wan 2.5 first (0727)', { skip: !process.env.DATABAS
   after(async () => { if (pool) await pool.end(); });
 
   const catalog = async (db: pg.Pool | pg.PoolClient = pool) => (await db.query(`SELECT id, provider, provider_endpoint, credits_5s,
-      provider_cost_per_unit::float AS cost, billing_seconds FROM public.model_catalog
+      provider_cost_per_unit::float AS cost, billing_seconds::float AS billing_seconds FROM public.model_catalog
     WHERE id IN ('hailuo-02-kie','wan-2.5-kie') ORDER BY id`)).rows;
   const routes = async (db: pg.Pool | pg.PoolClient = pool) => (await db.query(`SELECT model_id, priority, supplier, endpoint, state,
       cost_per_unit::float AS cost, parity_record IS NOT NULL AS proved
