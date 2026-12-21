@@ -15,7 +15,7 @@ test('the switch exists and is off until somebody turns it on', () => {
   assert.ok(MUSIC_RUNTIME_FLAG_NAMES.includes('soundcloudPublish'));
   assert.equal(musicRuntimeFlag('soundcloudPublish', {}), false);
   assert.equal(musicRuntimeFlag('soundcloudPublish', { MUSIC_RUNTIME_FLAGS: '{"soundcloudPublish":true}' }), true);
-  assert.doesNotMatch(read('wrangler.jsonc'), /soundcloudPublish|SOUNDCLOUD/);
+  assert.match(read('wrangler.jsonc'), /"MUSIC_RUNTIME_FLAGS": "[^\n]*\\"soundcloudPublish\\":true/);
 });
 
 test('the menu item and the dialog follow the switch', () => {
