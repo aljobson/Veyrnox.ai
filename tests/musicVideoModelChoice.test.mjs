@@ -118,6 +118,9 @@ const PAYLOADS = {
   'kling/v2-6': { ...PROMPT, mode: 'pro', duration: 5, audio: false },
   'bytedance/seedance2-0-fast-t2v': { ...PROMPT, duration: 5, resolution: '720p', audio: true },
   'sandai/magi-2-t2v': { ...PROMPT, duration: 5, resolution: '1080p', generate_audio: true },
+  // 0727: Hailuo 02 takes no shape on Crun (16:9 only, checked when the order is quoted).
+  'minimax/hailuo-02': { prompt: PROMPT.prompt, duration: 6, resolution: '768P', prompt_optimizer: false },
+  'wan/2-5-preview-t2v': { ...PROMPT, duration: 5, resolution: '720P', prompt_extend: false, shot_type: 'single' },
 };
 // Kie models go through their own claim: tests/musicVideoKie.test.mjs.
 const CRUN_MODELS = model.MUSIC_VIDEO_MODELS.filter(({ endpoint }) => endpoint.startsWith('crun:'));
