@@ -56,7 +56,8 @@ test('the server reads only listed models, by either of their ids', () => {
   assert.equal(parseMusicVideoQuote({ ...base, model: FAST }).modelId, FAST);
   assert.equal(parseMusicVideoQuote({ ...base, model: 'veo-3.1-fast-a1' }).modelId, FAST);
   assert.deepEqual(parseMusicVideoQuote({ ...base, model: LITE }), parseMusicVideoQuote(base));
-  for (const bad of ['veo-3.1-kie', 'google/veo3-1-fast-t2v', '', null, 1, ['x'], {}]) {
+  assert.equal(parseMusicVideoQuote({ ...base, model: 'veo-3.1-kie' }).modelId, 'veo-3.1-kie');
+  for (const bad of ['google/veo3-1-fast-t2v', '', null, 1, ['x'], {}]) {
     assert.deepEqual(parseMusicVideoQuote({ ...base, model: bad }), INVALID, JSON.stringify(bad));
   }
 });
@@ -168,7 +169,7 @@ test('the draft keeps the chosen model, a change of model is a new form, and an 
 function picker(props, onButton) {
   const code = ts.transpileModule(read('app/veyrnox/_components/music/video/VideoModelChoice.jsx'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const mocks = {
-    '../../../_lib/useCatalog': { useCatalog: () => ({ models: [{ id: LITE, credits: 23 }, { id: FAST, credits: 45 }, { id: 'kling-2.6-pro-kie', credits: 83 }] }) },
+    '../../../_lib/useCatalog': { useCatalog: () => ({ models: [{ id: LITE, credits: 23 }, { id: FAST, credits: 45 }, { id: 'kling-2.6-pro-kie', credits: 83 }, { id: 'veo-3.1-kie', credits: 338 }] }) },
     '../../../_lib/music/video/model.mjs': model,
     './VideoParts': { Money: 'b', useVideoText: () => ({ number: String, t: (key, values) => (values?.price ? `${values.price} per shot` : values ? `${key}(${Object.values(values).join('|')})` : key), credits: (n) => `${n} Credits` }) },
   };
@@ -183,12 +184,12 @@ test('with the choice on every model shows its price and can be picked; off, the
   const on = picker({ choice: true, value: LITE, aspect: '9:16', onChoose: (id) => picked.push(id) }, (buttons) => buttons[1].props.onClick());
   assert.deepEqual(picked, [FAST]);
   const rows = on.split('<button').slice(1).map((row) => `${/aria-pressed="(\w+)"/.exec(row)[1]} ${row.slice(row.indexOf('>') + 1).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`);
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, 7);
   assert.equal(rows[0], 'true Veo 3.1 Lite app.music.video.model.shot(8|720p) 23 Credits per shot');
   assert.equal(rows[1], 'false Veo 3.1 Fast app.music.video.model.shot(8|720p) 45 Credits per shot');
   assert.equal(rows[2], 'false Kling 2.6 Pro app.music.video.model.shot(5|1080p) 83 Credits per shot');
   assert.match(rows[5], /^false Wan 2\.5 app\.music\.video\.model\.shot\(5\|720p\)/);
-  assert.doesNotMatch(on, /Veo 3\.1</, 'Veo 3.1 stays gated');
+  assert.equal(rows[6], 'false Veo 3.1 app.music.video.model.shot(8|720p) 338 Credits per shot', 'Veo 3.1 is a choice');
   const off = picker({ choice: false, value: LITE, aspect: '9:16' });
   assert.match(off, /Veo 3\.1 Lite<.*<b>23 Credits per shot/);
   assert.doesNotMatch(off, /Fast|<button/);

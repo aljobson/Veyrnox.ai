@@ -77,7 +77,7 @@ test('one Music runtime binding opens the production-safe surface and legacy fla
   assert.equal(musicGenerationEnabled({ MUSIC_RUNTIME_FLAGS: '{invalid' }), false);
 });
 
-test('music entitlements expose verified single-track models and fail closed on paid access', () => {
+test('music entitlements expose verified single-track models and need no paid plan', () => {
   const result = musicEntitlementProjection({
     models: [
       { id: 'ace-step', name: 'ACE-Step', modality: 'text-to-audio', credits: 5, gated: false, capabilities: { inputs: { prompt: { type: 'string' }, seed: { type: 'number' } } } },
@@ -87,8 +87,6 @@ test('music entitlements expose verified single-track models and fail closed on 
     ],
     credits: { balance: 23, free_credits: 4, free_expires_at: '2026-11-11T00:00:00Z' },
     generationEnabled: false,
-    subscription: { status: 'active', current_period_end: '2026-11-09T00:00:00Z' },
-    now: Date.parse('2026-11-10T00:00:00Z'),
   });
   // Veyrnox Music (ace-step) is no longer offered; Music Pro is the only listed model.
   assert.deepEqual(result.models, [{
@@ -110,8 +108,8 @@ test('music entitlements expose verified single-track models and fail closed on 
       styles: true,
       instrumental: 'optional',
     },
-    requires_paid_plan: true,
-    available: false,
+    requires_paid_plan: false,
+    available: true,
   }]);
   assert.equal(result.available, false);
   assert.equal(result.output_count, 1);
@@ -122,7 +120,7 @@ test('music entitlements expose verified single-track models and fail closed on 
   assert.deepEqual(result.custom_drafts, {
     available: true,
     autosave: true,
-    generation_supported: false,
+    generation_supported: true,
     lyrics_max: MUSIC_LYRICS_MAX,
     styles_max: MUSIC_STYLES_MAX,
     title_max: 80,
@@ -132,8 +130,7 @@ test('music entitlements expose verified single-track models and fail closed on 
     models: [{ id: 'ace-step-1.5', name: 'ACE-Step 1.5', modality: 'text-to-audio', credits: 3, gated: false }],
     credits: { balance: 7 },
     generationEnabled: true,
-    subscription: { status: 'active', current_period_end: '2026-12-01T00:00:00Z' },
-    now: Date.parse('2026-11-10T00:00:00Z'),
+    subscription: null,
   });
   assert.equal(paid.models[0].available, true);
   assert.equal(paid.available, true);

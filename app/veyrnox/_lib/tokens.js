@@ -26,7 +26,7 @@ export const MODELS = [
   { id: 'kling-avatar-v2',    name: 'Kling AI Avatar',     credits: 98,  tag: 'New',                            kind: 'video', durations: [5], media: { image: { required: true }, audio: { required: true, maxSeconds: 10 } } },
   { id: 'latentsync', staged: true, name: 'LatentSync',     credits: 12,  tag: 'New',                            kind: 'video', durations: [5], media: { video: { required: true, maxSeconds: 40 }, audio: { required: true, maxSeconds: 40 } } },
   { id: 'hailuo-02-kie',      name: 'MiniMax Hailuo 02',   credits: 47,                                         kind: 'video', durations: [5], presentation: { durationByOption: { 5: '6' } } },
-  { id: 'veo-3.1-kie',        name: 'Veo 3.1',             credits: 338,  tag: 'Premium',    premium: true, gated: true, kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
+  { id: 'veo-3.1-kie',        name: 'Veo 3.1',             credits: 338,  tag: 'Premium',    kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'veo-3.1-fast-kie',   name: 'Veo 3.1 Fast',        credits: 45,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'veo-3.1-lite-kie',   name: 'Veo 3.1 Lite',        credits: 23,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 9,   tag: 'New',                            kind: 'image', durations: [5] },

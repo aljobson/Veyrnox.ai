@@ -16,7 +16,7 @@ export function MusicCreateControlsRow({ instrumental, locked, onInstrumental, d
 export function MusicModelChoices({ models, selected, onSelect, custom = false }) {
   const { t, locale } = useI18n();
   return <div role="group" aria-label={t('app.music.suno.model')} className="space-y-2">{models.map(item => {
-    const reason = item.available === false ? 'plan_required' : custom && !item.generation_modes?.includes('custom') ? 'custom_unavailable' : null;
+    const reason = item.available === false ? (item.requires_paid_plan === true ? 'plan_required' : 'custom_unavailable') : custom && !item.generation_modes?.includes('custom') ? 'custom_unavailable' : null;
     return <button key={item.id} type="button" aria-pressed={selected === item.id} disabled={Boolean(reason)} onClick={() => onSelect(item.id)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-vx-border px-3 py-2 text-start aria-pressed:border-vx-accent">
       <span className={reason ? 'opacity-40' : undefined}>
         {item.name}

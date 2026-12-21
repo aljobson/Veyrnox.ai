@@ -272,16 +272,17 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     }
   });
 
-  it('the paid-plan gate remains enforced at quote and submit', async () => {
+  it('Music Pro needs no paid plan at quote or submit (0721)', async () => {
     const unpaid = await user(false);
-    assert.deepEqual(await quote(unpaid.authId, 135), { ok: false, code: 'PLAN_UNAVAILABLE' });
+    const fresh = await quote(unpaid.authId, 135);
+    assert.equal(fresh.ok, true, JSON.stringify(fresh));
+    await assertPrice(fresh, 135, 36);
+    await assertPair(await submit(unpaid.authId, fresh.quote_id), 36, 135);
     const owner = await user();
     const q = await quote(owner.authId, 135);
     assert.equal(q.ok, true);
     await client.query("UPDATE public.credit_subscriptions SET current_period_end=now()-interval '1 second' WHERE user_id=$1", [owner.id]);
-    const beforeCounts = await counts(owner.id);
-    assert.deepEqual(await submit(owner.authId, q.quote_id), { ok: false, code: 'PLAN_UNAVAILABLE' });
-    assert.deepEqual(await counts(owner.id), beforeCounts);
+    await assertPair(await submit(owner.authId, q.quote_id), 36, 135);
   });
 
   it('preserves the ledger balance invariant', async () => {

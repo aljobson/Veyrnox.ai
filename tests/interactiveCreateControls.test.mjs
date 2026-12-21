@@ -195,10 +195,10 @@ test('shared chips are 48 px, a pressed one is checked and outlined, and an unus
     '../../../../components/I18nProvider': i18n, '../../../../lib/i18n/translate.mjs': { pluralKey: (_t, _l, key) => key },
   });
   const list = html(React.createElement(MusicModelChoices, { custom: true, selected: 'a', onSelect() {}, models: [
-    { id: 'a', name: 'A', generation_modes: ['custom'] }, { id: 'b', name: 'B', generation_modes: ['simple'] }, { id: 'c', name: 'C', available: false },
+    { id: 'a', name: 'A', generation_modes: ['custom'] }, { id: 'b', name: 'B', generation_modes: ['simple'] }, { id: 'c', name: 'C', available: false, requires_paid_plan: true }, { id: 'd', name: 'D', available: false, requires_paid_plan: false },
   ] }));
   assert.equal(list.match(/data-icon="check"/g).length, 1);
-  assert.match(list, /disabled=""[^>]*>.*B.*hint\.custom_unavailable/); assert.match(list, /C.*hint\.plan_required/);
+  assert.match(list, /disabled=""[^>]*>.*B.*hint\.custom_unavailable/); assert.match(list, /C.*hint\.plan_required/); assert.match(list, /D<.*?hint\.custom_unavailable/);
 });
 
 test('a floating control panel is moved back onto the page in both reading directions', () => {
