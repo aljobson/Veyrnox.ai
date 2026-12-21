@@ -43,6 +43,7 @@ import area_cache from './en/cache';
 import area_calendar from './en/calendar';
 import area_cam from './en/cam';
 import area_cameraPanel from './en/cameraPanel';
+import area_canvas from './en/canvas';
 import area_catalog from './en/catalog';
 import area_char from './en/char';
 import area_chat from './en/chat';
@@ -318,6 +319,7 @@ const catalog = {
     ...area_calendar,
     ...area_cam,
     ...area_cameraPanel,
+    ...area_canvas,
     ...area_catalog,
     ...area_char,
     ...area_chat,

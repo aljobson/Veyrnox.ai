@@ -174,6 +174,7 @@ export const WEB_INVENTORY_EXCLUSIONS: readonly WebInventoryExclusion[] = [
     { webHref: '/legal/refund', reason: 'Public legal document.' },
     { webHref: '/legal/terms', reason: 'Public legal document.' },
     { webHref: '/s/[slug]', reason: 'Public short-link recipient flow.' },
+    { webHref: '/music/soundcloud/callback', reason: 'SoundCloud OAuth callback handled by the provider/system browser.' },
     { webHref: '/social/connect/callback/[network]', reason: 'Provider callback handled by the system browser.' },
     { webHref: '/social/review/[token]', reason: 'Token-entry public review flow, not a signed-in destination.' },
     { webHref: '/social/team/invite/[token]', reason: 'Token-entry invitation flow, not a signed-in destination.' },
