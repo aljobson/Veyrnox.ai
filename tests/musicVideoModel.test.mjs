@@ -27,13 +27,13 @@ const MAGI = 'magi-2', MAGI_CREDITS = 128;
 test('S2: each model has its own shot length, size and shapes', () => {
   assert.deepEqual(MUSIC_VIDEO_SHOT_MODELS.map((m) => [m.id, m.shotSeconds, m.shotResolution, m.aspects.join(' '), m.offered]), [
     ['veo-3.1-lite-kie', 8, '720p', '9:16 16:9', true],
-    ['veo-3.1-fast-kie', 8, '720p', '9:16 16:9', true],
+    ['veo-3.1-fast-kie', 8, '720p', '9:16 16:9', false],
     ['kling-2.6-pro-kie', 5, '1080p', '9:16 16:9', true],
     ['seedance-2.0-fast', 5, '720p', '9:16 16:9', true],
     ['magi-2', 5, '1080p', '9:16 16:9', true],
     ['hailuo-02-kie', 6, '768p', '16:9', true],
     ['wan-2.5-kie', 5, '720p', '9:16 16:9', true],
-    ['veo-3.1-kie', 8, '720p', '9:16 16:9', true],
+    ['veo-3.1-kie', 8, '720p', '9:16 16:9', false],
   ]);
   assert.deepEqual(MUSIC_VIDEO_MODELS, MUSIC_VIDEO_SHOT_MODELS.filter((m) => m.offered));
 });
@@ -88,8 +88,11 @@ test('the default is the cheapest model offered, so a dearer one is always the p
 
 test('only a listed model that is not the default is kept and sent', () => {
   assert.equal(musicVideoModel('kling-2.6'), null);
-  assert.equal(chosenModelId('veo-3.1-fast-kie'), 'veo-3.1-fast-kie');
-  assert.equal(chosenModelId('veo-3.1-kie'), 'veo-3.1-kie', 'Veo 3.1 is a choice (owner decision, 21 Dec 2026)');
+  assert.equal(chosenModelId('kling-2.6-pro-kie'), 'kling-2.6-pro-kie');
+  // 0724 (UAT C-3): Veo 3.1 and Veo 3.1 Fast are off sale, so a saved choice of either falls back to the default.
+  assert.equal(chosenModelId('veo-3.1-fast-kie'), null);
+  assert.equal(chosenModelId('veo-3.1-kie'), null);
+  assert.equal(MUSIC_VIDEO_MODEL.id, 'veo-3.1-lite-kie', 'Veo 3.1 Lite stays the default');
   for (const id of [MUSIC_VIDEO_MODEL.id, '', null, undefined]) assert.equal(chosenModelId(id), null, String(id));
 });
 

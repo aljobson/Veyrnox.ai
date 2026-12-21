@@ -55,7 +55,6 @@ const fallbackById = new Map(MODELS.map((model) => [model.id, model]));
 export const FEATURED_MODEL_IDS = [
   'wan-2.5-kie',
   'kling-3.0-i2v',
-  'veo-3.1-fast-kie',
   'nano-banana-pro-grsai',
   'flux-2-pro',
   'ace-step-1.5',

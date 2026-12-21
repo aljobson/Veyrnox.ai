@@ -361,8 +361,17 @@ for (let variant = 0; variant < 3; variant++) {
     });
 }
 
+// 0724 (UAT C-3): Veo 3.1 Fast and Veo 3.1 are off sale; owner proof no longer bypasses parity for them.
+for(const variant of [1,2])
+ test(`owner proof Veo ${variant}: off sale, so the owner is refused like anyone else, before any charge`,async()=>{
+  const f=fixture({variant,flags:{ownerProof:true},parity:'text-only proof',admin:true,aal:'aal2'});
+  try {
+   assert.ok((await f.post()).status>=400);
+   assert.equal(debits(f).length,0);assert.equal(creates(f).length,0);
+  } finally {f.restore();}
+ });
 for(let variant=0;variant<3;variant++) {
- test(`owner proof Veo ${variant}: flag and parity bypass, billed signed image, public catalog byte-identical`,async()=>{
+ if(variant===0) test(`owner proof Veo ${variant}: flag and parity bypass, billed signed image, public catalog byte-identical`,async()=>{
   const f=fixture({variant,flags:{ownerProof:true},parity:'text-only proof',admin:true,aal:'aal2'});
   try {
    const options={cfg:{supabaseUrl:'https://db.test',serviceRoleKey:'test'},selectRows:f.read,waitUntil:null};
