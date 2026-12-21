@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c = new pg.Client({ connectionString: url });
@@ -42,7 +43,7 @@ try {
 
   // A creator with a published series (season 1: 7 episodes, season 2: 22), a film and a short.
   const creator = await person(), alice = await person(), bob = await person(), carol = await person();
-  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [creator, randomUUID(), { username: `u_${creator.replaceAll('-', '').slice(0, 20)}`, display_name: 'Creator' }]);
+  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [creator, randomUUID(), { username: await activateTestPublicHandle(c, creator, 'cinema'), display_name: 'Creator' }]);
   await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)", [creator]);
   const series = await save(creator, draft());
   const season1 = await save(creator, draft({ content_type: 'SEASON', parent_id: series, position: 1 }));
@@ -103,7 +104,7 @@ try {
   assert.equal((await unlock(alice, s2[0], 'bad wording!')).error, 'consent_required');
   assert.equal((await unlock('invalid', s2[0])).error, 'not_authenticated');
   assert.equal((await unlock(randomUUID(), s2[0])).error, 'not_authenticated');
-  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [bob, randomUUID(), { username: `u_${bob.replaceAll('-', '').slice(0, 20)}`, display_name: 'Bob' }]);
+  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [bob, randomUUID(), { username: await activateTestPublicHandle(c, bob, 'cinema'), display_name: 'Bob' }]);
   for (const status of ['restricted', 'suspended', 'banned']) {
     await q('UPDATE public.cinema_memberships SET account_status=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)', [bob, status]);
     assert.equal((await unlock(bob, film)).error, 'account_not_active');
@@ -113,7 +114,7 @@ try {
   assert.equal((await unlock(carol, film)).error, 'account_frozen');
   assert.deepEqual(await balance(carol), { balance: 50, free_balance: 50 });
   const gone = await person();
-  await q('DELETE FROM auth.users WHERE id=$1', [gone]);
+  await eraseTestAccount(c, gone);
   assert.equal((await unlock(gone, film)).error, 'not_authenticated');
 
   // Concurrent unlocks of one title by one viewer debit exactly once.
