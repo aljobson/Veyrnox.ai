@@ -272,20 +272,81 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     }
   });
 
-  it('Music Pro needs no paid plan at quote or submit (0721)', async () => {
+  it('preserves the ledger balance invariant', async () => {
+    assert.deepEqual(await rows('SELECT * FROM public.reconcile_balances()'), []);
+  });
+});
+
+// 0721 removed the paid-plan refusal from the current Music Pro RPCs. The suite above
+// reinstalls the historical 0563/0567 bodies, which still carry that refusal, so the
+// 0721 contract is proven here in its own rolled-back transaction on the current schema.
+describe('Music Pro needs no paid plan on the current schema (0721)', { skip: !DATABASE_URL && 'DATABASE_URL not set', concurrency: false }, () => {
+  let client;
+  const one = async (sql: string, params: unknown[] = []) => (await client.query(sql, params)).rows[0];
+
+  before(async () => {
+    const pg = (await import('pg')).default;
+    client = new pg.Client({ connectionString: DATABASE_URL });
+    await client.connect();
+    await client.query('BEGIN');
+  });
+
+  after(async () => {
+    if (client) {
+      try { await client.query('ROLLBACK'); } finally { await client.end(); }
+    }
+  });
+
+  async function user(paid: boolean) {
+    const authId = randomUUID();
+    const { id } = await one('SELECT public.signup_grant($1,$2) AS id', [authId, `${authId}@test.veyrnox.ai`]);
+    assert.equal((await one("SELECT public.ledger_grant($1,200,'grant:test_music_long_song',$2) AS r", [id, randomUUID()])).r.ok, true);
+    if (paid) {
+      const inserted = await client.query(`INSERT INTO public.credit_subscriptions
+        (user_id,plan_id,idempotency_key,price_usd_cents,credits,consent_version,status,current_period_end)
+        SELECT $1,id,$2,price_usd_cents,credits,'test-long-song','active',now()+interval '1 day'
+        FROM public.credit_subscription_plans WHERE active ORDER BY id LIMIT 1`, [id, randomUUID()]);
+      assert.equal(inserted.rowCount, 1, 'a migrated paid plan must exist');
+    }
+    assert.equal((await one('SELECT private.music_paid_plan_active($1) AS r', [id])).r, paid);
+    return { authId, id };
+  }
+
+  const quote = async (authId: string, model = 'ace-step-1.5', duration = 135) => (await one(
+    'SELECT public.music_create_quote($1,$2,$3,$4,NULL::integer,NULL::integer,NULL::text,$5::integer) AS r',
+    [authId, 'warm harbour piano', 'Harbour', model, duration])).r;
+  const submit = async (authId: string, quoteId: string) => (await one(
+    'SELECT public.music_submit_pair($1,$2::uuid,$3) AS r', [authId, quoteId, `long.${randomUUID()}`])).r;
+
+  async function assertCharged(q, made) {
+    assert.equal(q.ok, true, JSON.stringify(q));
+    assert.equal(made.ok, true, JSON.stringify(made));
+    assert.equal(made.balance_after, q.balance_after);
+    const debits = await client.query('SELECT delta FROM public.ledger_entries WHERE job_id=ANY($1::uuid[]) AND delta<0', [made.job_ids]);
+    assert.equal(debits.rows.reduce((sum, row) => sum - row.delta, 0), q.total_credits, 'charged exactly the quoted price');
+  }
+
+  it('quotes and submits Music Pro for an account with no plan', async () => {
     const unpaid = await user(false);
-    const fresh = await quote(unpaid.authId, 135);
-    assert.equal(fresh.ok, true, JSON.stringify(fresh));
-    await assertPrice(fresh, 135, 36);
-    await assertPair(await submit(unpaid.authId, fresh.quote_id), 36, 135);
-    const owner = await user();
-    const q = await quote(owner.authId, 135);
-    assert.equal(q.ok, true);
+    const q = await quote(unpaid.authId);
+    await assertCharged(q, await submit(unpaid.authId, q.quote_id));
+  });
+
+  it('a quote made under a plan stays spendable after the plan ends', async () => {
+    const owner = await user(true);
+    const q = await quote(owner.authId);
+    assert.equal(q.ok, true, JSON.stringify(q));
     await client.query("UPDATE public.credit_subscriptions SET current_period_end=now()-interval '1 second' WHERE user_id=$1", [owner.id]);
-    await assertPair(await submit(owner.authId, q.quote_id), 36, 135);
+    assert.equal((await one('SELECT private.music_paid_plan_active($1) AS r', [owner.id])).r, false);
+    await assertCharged(q, await submit(owner.authId, q.quote_id));
+  });
+
+  it('beat loops keep their paid-plan check', async () => {
+    const unpaid = await user(false);
+    assert.deepEqual(await quote(unpaid.authId, 'ace-step-loop', 60), { ok: false, code: 'PLAN_UNAVAILABLE' });
   });
 
   it('preserves the ledger balance invariant', async () => {
-    assert.deepEqual(await rows('SELECT * FROM public.reconcile_balances()'), []);
+    assert.deepEqual((await client.query('SELECT * FROM public.reconcile_balances()')).rows, []);
   });
 });
