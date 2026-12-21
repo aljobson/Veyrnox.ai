@@ -1,3 +1,4 @@
+import { APP_CATALOGS } from '../src/lib/i18n';
 import { arrange, fit, link, offers, pinch, type Board, type Tile } from '../src/lib/canvasV2';
 import type { CatalogModel } from '../src/lib/media';
 import { forestRelayExample, CANVAS_V2_EXAMPLE_ASSETS } from '../src/lib/canvasV2Examples.mjs';
@@ -55,11 +56,14 @@ it('fits the board with padding and pinches around the midpoint', () => {
 });
 
 it('restores four Forest Relay nodes, their five edges and only approved local paths', () => {
-    const b = forestRelayExample({ title: 'Forest Relay' });
+    const b = forestRelayExample({ board: 'Forest Relay', film: '04 8s Multi-Shot Action Video' });
     expect(b.nodes.map((n) => n.id)).toEqual(['character-sheet', 'scene-a', 'scene-b', 'multi-shot-film']);
     expect(b.edges).toHaveLength(5);
     expect(b.nodes.every((n) => CANVAS_V2_EXAMPLE_ASSETS.includes(n.media!.staticSrc!))).toBe(true);
-    expect(b.nodes[3].settings).toEqual({ aspect: '16:9', duration: 30, audio: true });
+    expect(b.nodes[3].settings).toEqual({ aspect: '16:9', duration: 8, audio: true });
+    expect(b.title).toBe('Forest Relay');
+    expect(b.nodes[3].title).toBe('04 8s Multi-Shot Action Video');
+    expect(b.nodes[3].body.match(/\d+–\d+ s/g)).toEqual(['0–2 s', '2–4 s', '4–6 s', '6–8 s']);
     const raw = {
         ...b,
         nodes: [
@@ -78,4 +82,23 @@ it('restores four Forest Relay nodes, their five edges and only approved local p
     const restored = parseCanvasV2(JSON.stringify(raw), { allowList: CANVAS_V2_EXAMPLE_ASSETS })!;
     expect(restored.nodes[0].media).toEqual({ kind: 'image', jobId: 'owned' });
     expect(restored.nodes[0].run).toEqual({ state: 'idle', idempotencyKey: 'same-request', confirmedCredits: 12 });
+});
+
+it('labels all four cards with the eight-second target in each translation', () => {
+    const catalogs = Object.values(APP_CATALOGS) as Record<string, string>[];
+    expect(catalogs).toHaveLength(10);
+    for (const catalog of catalogs) {
+        expect(catalog['canvas.characterSheet']).toMatch(/^01 /);
+        expect(catalog['canvas.sceneA']).toMatch(/^02 /);
+        expect(catalog['canvas.sceneB']).toMatch(/^03 /);
+        expect(catalog['canvas.film']).toMatch(/^04 .*8/);
+    }
+});
+
+it('matches the output length while quoting the catalog unit', () => {
+    const lite = { ...fast, capabilities: { ...fast.capabilities, presentation: { fixedDurationLabel: '8s' } } };
+    const mapped = { ...slow, capabilities: { ...slow.capabilities, presentation: { durationByOption: { '5': '8' } } } };
+    const choices = offers([lite, slow, mapped], 'video', [], {}, 8);
+    expect(choices.map(c => [c.clipSeconds, c.seconds, c.price])).toEqual(expect.arrayContaining([[8, 5, 45], [8, 5, 23], [5, 5, 23]]));
+    expect(offers([lite], 'video', [], {}, 5)[0].clipSeconds).toBe(8);
 });

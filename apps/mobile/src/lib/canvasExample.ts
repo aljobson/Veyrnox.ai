@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Asset } from 'expo-asset';
 import { forestRelayExample } from './canvasV2Examples.mjs';
 
@@ -6,11 +7,11 @@ const forestRelayTitle = 'Forest Relay';
 
 export function example() {
     const b = forestRelayExample({
-        title: forestRelayTitle,
-        characterSheet: '01 Character Sheet',
-        sceneA: '02 Scene A',
-        sceneB: '03 Scene B',
-        film: '04 30s Multi-Shot Action Video',
+        board: forestRelayTitle,
+        characterSheet: t('canvas.characterSheet'),
+        sceneA: t('canvas.sceneA'),
+        sceneB: t('canvas.sceneB'),
+        film: t('canvas.film'),
     });
     // Five-second study, not the target running time in the storyboard.
     const film = b.nodes.find((n) => n.id === 'multi-shot-film');

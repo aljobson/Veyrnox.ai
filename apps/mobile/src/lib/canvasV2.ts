@@ -43,6 +43,14 @@ export function link(b: Board, from: string, to: string) {
     const next = connectCanvasV2(b, from, to);
     return next === b ? null : next;
 }
+// Keep the catalog unit for pricing and submission. Match board settings by actual clip length.
+function clipLength(model: CatalogModel, sold: number) {
+    const p = model.capabilities?.presentation;
+    const label = p?.durationByOption?.[String(sold)] ?? p?.fixedDurationLabel;
+    const match = /^\s*(\d+)\s*s?\s*$/i.exec(String(label ?? ''));
+    return match ? Number(match[1]) : sold;
+}
+
 export function offers(models: CatalogModel[], type: Tile['type'], inputs: Tile[], left: FreeLeft, duration?: number) {
     const eligible = models.flatMap((model) => {
         if (
@@ -53,7 +61,8 @@ export function offers(models: CatalogModel[], type: Tile['type'], inputs: Tile[
             optionsFor(model).voice
         )
             return [];
-        if (duration && !model.durations.includes(duration)) return [];
+        const wanted = duration ?? 5;
+        const sold = !model.durations.length || model.durations.includes(wanted) ? wanted : model.durations[0];
         const slots = slotsFor(model).sort((a, b) => Number(b.required) - Number(a.required));
         const assets: { slot: string; assetId: string }[] = [];
         for (const input of inputs) {
@@ -66,11 +75,11 @@ export function offers(models: CatalogModel[], type: Tile['type'], inputs: Tile[
             assets.push({ slot: slot.slot, assetId: m.jobId });
         }
         if (slots.some((s) => s.required && !assets.some((a) => a.slot === s.slot))) return [];
-        const seconds =
-            type === 'video' ? (duration ?? (model.durations.includes(5) ? 5 : (model.durations[0] ?? 5))) : null;
+        const seconds = type === 'video' ? sold : null;
+        const clipSeconds = seconds === null ? null : clipLength(model, seconds);
         const unit = estimateCredits(model, seconds);
         if (!Number.isSafeInteger(unit) || unit < 0) return [];
-        return [{ model, assets, seconds, unit, price: freeLeftFor(left, model.id) > 0 ? 0 : unit }];
+        return [{ model, assets, seconds, clipSeconds, unit, price: freeLeftFor(left, model.id) > 0 ? 0 : unit }];
     });
     const rank = speedRank(eligible.map((o) => o.model));
     return eligible

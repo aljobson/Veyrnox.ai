@@ -22,7 +22,7 @@ export const CANVAS_V2_EXAMPLE_ASSETS = Object.freeze([...new Set(Object.values(
 
 /** i18n keys for the four node titles and the example badge. */
 export const FOREST_RELAY_KEYS = Object.freeze({
-  title: 'app.canvasV2.example.title',
+  board: 'app.canvasV2.example.title',
   badge: 'app.canvasV2.example.badge',
   characterSheet: 'app.canvasV2.example.characterSheet',
   sceneA: 'app.canvasV2.example.sceneA',
@@ -37,15 +37,13 @@ export const FOREST_RELAY_PROMPTS = Object.freeze({
   sceneA: 'Wide fern tunnel at dusk, courier entering left, amber spores marking a broken timber path.',
   sceneB: 'Open rain basin, suspended reed bridge, courier left of a dark seed cradle, same costume.',
   film: [
-    'Core task · Create a 30-second chase through a rain forest built from cut paper and translucent ink. A courier must restart a fading grove before the last light goes out.',
+    'Core task · Create an 8-second chase through a rain forest built from cut paper and translucent ink. A courier must restart a fading grove before the last light goes out.',
     'Materials · @01 fixes the courier and case. @02 sets the fern path. @03 fixes the bridge and cradle.',
     'Plot outline',
-    '00–05 s · Start low beside the left knee. The case pulses twice. The courier breaks into a run.',
-    '05–10 s · Track right under the ferns. A plank snaps behind the trailing foot.',
-    '10–15 s · Overhead view. Jump the break, catch a reed and swing across the basin.',
-    '15–20 s · Match the landing on the bridge. Water rises through the weave.',
-    '20–25 s · Push in on both hands twisting the case open. Drop the seed into the cradle.',
-    '25–30 s · Pull wide as concentric amber lights cross the grove. Hold the last frame for one second.',
+    '0–2 s · Start low beside the left knee. The case pulses twice. The courier breaks into a run under the ferns.',
+    '2–4 s · A plank snaps behind the trailing foot. Jump the break and catch a reed across the basin.',
+    '4–6 s · Land on the bridge as water rises through the weave. Twist the case open and drop the seed into the cradle.',
+    '6–8 s · Pull wide as concentric amber lights cross the grove. Hold the last frame.',
     'Audio style · Original brushed percussion, wet footsteps, silence during the jump, one soft chord at the bloom. No dialogue.',
     'Camera and continuity · Keep movement left to right until landing. Preserve the brace side, case size and indigo silhouette. No lettering, logos, extra limbs or camera shake.',
   ].join('\n'),
@@ -59,12 +57,12 @@ export function forestRelayExample(titles = {}, now = Date.now()) {
   const node = (id, type, key, x, y, extra = {}) => ({ id, type, title: titles[key] || '', body: FOREST_RELAY_PROMPTS[key], x, y, media: FOREST_RELAY_MEDIA[key], ...extra });
   const draft = {
     ...emptyCanvasV2('example', now),
-    title: titles.title || '',
+    title: titles.board || '',
     nodes: [
       node('character-sheet', 'image', 'characterSheet', 0, 128),
       node('scene-a', 'image', 'sceneA', 384, 0),
       node('scene-b', 'image', 'sceneB', 384, 256),
-      node('multi-shot-film', 'video', 'film', 768, 128, { settings: { aspect: '16:9', duration: 30, audio: true } }),
+      node('multi-shot-film', 'video', 'film', 768, 128, { settings: { aspect: '16:9', duration: 8, audio: true } }),
     ],
     edges: [
       { id: 'edge-1', from: 'character-sheet', to: 'scene-a' },

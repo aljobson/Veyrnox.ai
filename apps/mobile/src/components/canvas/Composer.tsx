@@ -53,18 +53,21 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
     const prompt = [...inputs.filter((n) => n.type === 'prompt').map((n) => n.body.trim()), node.body.trim()]
         .filter(Boolean)
         .join('\n\n');
-    const choices = offers(models ?? [], node.type, files, left, node.settings?.duration);
+    // Show prompt-only quotes for the example without silently dropping references at submission.
+    const exampleInputs = files.some(n => n.media?.staticSrc && !n.media.jobId);
+    const choices = offers(models ?? [], node.type, exampleInputs ? [] : files, left, node.settings?.duration);
     const choice = node.model ? choices.find((c) => c.model.id === node.model) : choices[0];
     const cheaper =
         choice &&
         choices
-            .filter((c) => c.price < choice.price && c.seconds === choice.seconds)
+            .filter((c) => c.price < choice.price)
             .sort((a, b) => a.price - b.price)[0];
     const max = choice ? (textInput(choice.model)?.max ?? 0) : 12000;
     const retry = node.run?.idempotencyKey && !node.run.jobId ? node.run.idempotencyKey : undefined;
     const locked = busy || !!retry;
     const ready =
         !offline &&
+        !exampleInputs &&
         !!choice &&
         !loading &&
         !busy &&
@@ -91,7 +94,7 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
         const run = { state: 'submitting' as const, idempotencyKey: key, confirmedCredits: price };
         try {
             // Persist before sending. A lost reply can only be replayed with this same key.
-            await patch({ model: model.id, run, settings: seconds ? { duration: seconds } : undefined });
+            await patch({ model: model.id, run, settings: choice.clipSeconds ? { ...node.settings, duration: choice.clipSeconds } : undefined });
             if (!task.current()) return;
             const result = await mediaApi(api).createGeneration({
                 modelId: model.id,
@@ -172,20 +175,20 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                             <Key label={t('canvas.prices')} onPress={reload} />
                         ) : (
                             <>
-                                {!choice && (
+                                {(!choice || exampleInputs) && (
                                     <Text style={ui.hint}>
                                         {files.some((n) => !n.media?.jobId)
                                             ? t('canvas.invalidInputs')
                                             : t('canvas.noModel')}
                                     </Text>
                                 )}
-                                {node.settings?.duration === 30 && <Text style={ui.hint}>{t('canvas.duration')}</Text>}
                                 {cheaper && (
                                     <Key
                                         label={
                                             t('canvas.switchTo') +
                                             ' ' +
                                             cheaper.model.name +
+                                            (cheaper.clipSeconds ? ' · ' + cheaper.clipSeconds + ' ' + t('canvas.seconds') : '') +
                                             ' · ' +
                                             cheaper.price +
                                             ' ' +
@@ -205,7 +208,7 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                                                 ? t('facelessReel.pacing.fast.label') + ' · '
                                                 : '') +
                                             c.model.name +
-                                            (c.seconds ? ' · ' + c.seconds + ' ' + t('canvas.seconds') : '') +
+                                            (c.clipSeconds ? ' · ' + c.clipSeconds + ' ' + t('canvas.seconds') : '') +
                                             ' · ' +
                                             c.price +
                                             ' ' +
@@ -214,7 +217,7 @@ export function Composer({ node, inputs, patch, balance, unlink, close, lock }: 
                                         onPress={() => void patch({ model: c.model.id })}
                                     />
                                 ))}
-                                {!!files.length && !!choice && (
+                                {!!files.length && !exampleInputs && !!choice && (
                                     <Key
                                         selected={agreed}
                                         label={agreed ? t('canvas.rights') : t('canvas.agree')}

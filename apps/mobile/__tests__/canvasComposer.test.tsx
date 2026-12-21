@@ -10,7 +10,7 @@ const mockModel = (id: string, credits: number) => ({
     gated: false,
     durations: [5],
     modality: 'text-to-video',
-    capabilities: { inputs: { prompt: {} } },
+    capabilities: { presentation: { fixedDurationLabel: id.startsWith('veo') ? '8s' : '5s' }, inputs: { prompt: {} } },
 });
 jest.mock('../src/lib/media', () => ({
     ...jest.requireActual('../src/lib/media'),
@@ -44,8 +44,9 @@ it('opens on Fast, switches the live total without spending, and sends just once
         root.container.queryAll((n) => n.props.accessibilityLabel === label && !!n.props.onClick)[0];
     const event = { nativeEvent: {}, target: 1, currentTarget: 1 };
     await act(async () => root.render(<Fixture />));
+    expect(root.container.queryAll(n => /veo-3.1-lite-kie · 8 s · 45 credits/.test(n.props.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
     expect(button('Create · 45 credits')).toBeDefined();
-    await act(async () => button('Switch to wan-2.5-kie · 23 credits').props.onClick(event));
+    await act(async () => button('Switch to wan-2.5-kie · 5 s · 23 credits').props.onClick(event));
     expect(mockPost).not.toHaveBeenCalled();
     mockPost.mockResolvedValue({ job_id: 'one-job' });
     const submit = button('Create · 23 credits').props.onClick;
@@ -54,6 +55,7 @@ it('opens on Fast, switches the live total without spending, and sends just once
         submit(event);
     });
     expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost.mock.calls[0][0].durationSeconds).toBe(5);
     expect(mockPost).toHaveBeenCalledWith(
         expect.objectContaining({
             confirmedCredits: 23,

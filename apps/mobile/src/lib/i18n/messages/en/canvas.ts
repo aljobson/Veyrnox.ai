@@ -32,7 +32,10 @@ export default {
     'canvas.invalidInputs':
         'Example and unfinished inputs cannot be sent. Disconnect them or link a finished Library asset.',
     'canvas.noModel': 'No matching model selected. Check inputs and duration.',
-    'canvas.duration': '30 s with sound is a storyboard target. Add a new Video node for a shorter shot.',
+    'canvas.characterSheet': '01 Character Sheet',
+    'canvas.sceneA': '02 Scene A',
+    'canvas.sceneB': '03 Scene B',
+    'canvas.film': '04 8s Multi-Shot Action Video',
     'canvas.switchTo': 'Switch to',
     'canvas.credits': 'credits',
     'canvas.rights': 'Rights confirmed',
