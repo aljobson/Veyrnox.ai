@@ -58,9 +58,6 @@ import { buildCharacterPrompt } from '../../_lib/character';
 import { withTemplateReferencePriority } from '../../../../lib/templateReferencePriority.js';
 import { useCreateSubmit } from './useCreateSubmit';
 import { hasCreateArtwork } from '../../_components/CreateArtwork';
-// Auto Short stays hidden until launch unless this browser opts in
-// (CLAUDE.md "Delivery": new user paths behind localStorage.veyrnox_*).
-const AUTO_SHORT_FLAG = 'veyrnox_auto_short';
 const CREATE_CONTROL_TARGETS = Object.freeze({
   prompt: '[data-assistant-target="create.prompt"]',
   models: '[data-assistant-target="create.models"]',
@@ -74,12 +71,8 @@ const CREATE_CONTROL_TARGETS = Object.freeze({
   resolution: '[data-assistant-target="create.resolution"]',
   count: '[data-assistant-target="create.count"]',
 });
-function readFlag(name) {
-  try { return window.localStorage.getItem(name) === '1'; } catch { return false; }
-}
-// Off on the server and first paint, then whatever this browser has stored.
+// False on the server and first paint, true once the page has hydrated.
 const never = () => () => {};
-const autoShortFlag = () => readFlag(AUTO_SHORT_FLAG);
 const off = () => false;
 const ready = () => true;
 export function useCreateState() {
@@ -94,7 +87,6 @@ export function useCreateState() {
   const { models: publicModels, live: catalogLive, loading: catalogLoading, reload: reloadCatalog } = useCatalog();
   const catalogModels = useOwnerProofCatalog(publicModels);
   const freeMap = useFreeAllowance(); // ADR-0069: free jobs left today per model; empty while the feature is off
-  const autoShortOn = useSyncExternalStore(never, autoShortFlag, off);
   // Keep starter text read-only until hydration.
   const hydrated = useSyncExternalStore(never, ready, off);
   const [modelId, setModelId] = useState(() => starterModel(catalogModels, 'image')?.id || '');
@@ -106,11 +98,11 @@ export function useCreateState() {
   const [swap, setSwap] = useState({ id: null, scene: null, loading: false });
   const swapId = swap.id;
   const models = useMemo(() => {
-    const models = catalogModels.filter((m) => createPromptModelAvailable(m, autoShortOn));
+    const models = catalogModels.filter((m) => createPromptModelAvailable(m));
     if (swapId === null) return models;
     const sceneModel = catalogModels.find(m => m.id === swap.scene?.swapOffer);
     return sceneModel ? [swapSceneModel(sceneModel, swap.scene)] : [];
-  }, [catalogModels, autoShortOn, swapId, swap.scene]);
+  }, [catalogModels, swapId, swap.scene]);
   // Bumped at the moment the model or account changes, so a conversion started before cannot land after.
   const sourceEpoch = useRef(0);
   const chooseModel = (id) => { sourceEpoch.current += 1; setModelId(id); };

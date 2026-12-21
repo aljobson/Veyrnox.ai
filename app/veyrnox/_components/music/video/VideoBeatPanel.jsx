@@ -9,6 +9,7 @@ import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
 import { lyricLines, shotCount } from '../../../_lib/music/video/storyboard.mjs';
 import { lyricTimingOffer, partWords } from '../../../_lib/music/video/lyricTiming.mjs';
 import { SPEECH_PATH, pollSpeech, startSpeech } from '../../../_lib/speechCutClient.js';
+import { fetchMediaBytes } from '../../../_lib/mediaFetch.js';
 import { Icon } from '../../Icon';
 import { useVideoText } from './VideoParts';
 
@@ -21,7 +22,7 @@ async function partAudio(audioUrl, startMs, lengthSeconds, sampleRate) {
   const path = privateMusicAssetPath(audioUrl);
   const url = path ? (await gatewayFetch(path))?.url : audioUrl;
   if (typeof url !== 'string') throw new Error('no audio');
-  const response = await fetch(url);
+  const response = await fetchMediaBytes(url);
   if (!response.ok) throw new Error('no audio');
   const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   const decoded = await new Offline(1, 1, sampleRate).decodeAudioData(await response.arrayBuffer());

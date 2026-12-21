@@ -207,6 +207,8 @@ export function EditSheet({ clips, audios, balance, credits5s: initialCredits5s,
       if (smartCut) {
         try { removeSmartCutSetupDraft(window.localStorage, getStoredUserId() || 'guest'); }
         catch { /* A completed paid job must still hand off if browser storage is blocked. */ }
+        // Ends "Creating for Smart Cut" on Create (SMART_CUT_SESSION_KEY in SmartCutShapeHint.js, QA-3).
+        try { window.sessionStorage.removeItem('veyrnox_smart_cut_session'); } catch { /* nothing was stored */ }
       }
       onSubmitted({ job_id: r.job_id, idempotent: r.idempotent, credits: cost, balance_after: r.balance_after, name: t(pluralKey(t, locale, 'app.editor.sheet.job', items.length), { count: number(items.length) }) });
     } catch (e) {

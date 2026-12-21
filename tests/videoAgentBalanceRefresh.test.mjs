@@ -94,7 +94,11 @@ test('Video Agent refreshes on focus and visible return, blocking approval until
     assert.equal(page.reads.length, 3);
     page.reads[2].resolve({ balance: 100 }); await tick();
     assert.equal(page.balance(), 100);
-    assert.equal(approve(page.render()).props.disabled, false, 'a newly insufficient balance opens the sheet');
+    // UAT C-9: a press that cannot be paid for is disabled, and the shortfall line says why.
+    const short = approve(page.render());
+    assert.equal(short.props.disabled, true, 'a newly insufficient balance disables Create');
+    assert.equal(short.props.describedBy, 'agent-shortfall');
+    assert.equal(find(page.render(), node => node.props?.id === 'agent-shortfall')?.props['data-testid'], 'agent-shortfall');
   } finally { page.restore(); }
 });
 
@@ -107,7 +111,7 @@ test('an older overlapping balance response cannot overwrite a newer insufficien
     page.reads[0].resolve({ balance: 800 }); await tick();
     assert.equal(page.balance(), 100);
     assert.equal(page.loading(), false);
-    assert.equal(approve(page.render()).props.disabled, false);
+    assert.equal(approve(page.render()).props.disabled, true, 'the newer, insufficient balance decides');
   } finally { page.restore(); }
 });
 
