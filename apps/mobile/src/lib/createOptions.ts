@@ -61,9 +61,9 @@ export function audioFamily(m: CatalogModel): AudioFamily {
     return 'music';
 }
 
-// Same rule as the website's Create list (createPromptModelAvailable in templateDraft.js): Auto Short takes a topic, so it
-// is not offered beside models that take a prompt.
-const listedForGoal = (models: readonly CatalogModel[], kind: Kind): CatalogModel[] => modelsForGoal(models, kind).filter((m) => textInput(m)?.key !== 'topic');
+// Same rule as the website's Create list (createPromptModelAvailable in templateDraft.js): every supported image/video
+// model that is not owned by another workflow is offered, including Auto Short's topic-driven row.
+const listedForGoal = (models: readonly CatalogModel[], kind: Kind): CatalogModel[] => modelsForGoal(models, kind);
 const byShortestRun = (a: CatalogModel, b: CatalogModel): number => {
     const from = (m: CatalogModel) => estimateCredits(m, m.durations[0] ?? null);
     return from(a) - from(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
