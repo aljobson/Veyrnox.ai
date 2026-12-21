@@ -13,7 +13,7 @@ import { VIDEO_THEME_IDS } from './videoTemplateThemes.js';
 // lib/modelCapabilities.js — the fallback renders the same picker the live
 // catalog does (tests/modelCapabilities.test.mjs checks it).
 export const MODELS = [
-  { id: 'wan-2.5-kie',        name: 'Wan 2.5',             credits: 180, tag: 'Recommended', preselected: true, kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
+  { id: 'wan-2.5-kie',        name: 'Wan 2.5',             credits: 93,  tag: 'Recommended', preselected: true, kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
   { id: 'kling-2.6-pro-kie',  name: 'Kling 2.6 Pro',       credits: 83,                                         kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
   { id: 'kling-3.0-i2v',      name: 'Kling 3.0 · I2V',     credits: 135,                                         kind: 'video', durations: [5, 10], media: { image: { required: true }, endImage: { required: false } } },
   { id: 'kling-3.0-standard-i2v', staged: true, name: 'Kling 3.0 Standard · I2V', credits: 105, kind: 'video', durations: [5, 10], media: { image: { required: true }, endImage: { required: false } } },
@@ -269,7 +269,7 @@ export const FEATURE_CARDS = [
   { key: 'wan-2.5-kie',
     kicker: 'Wan 2.5',
     title: 'Cinematic video, priced up front.',
-    body: '5 seconds of 720p motion for 180 credits. The workhorse, priced on the button before you press it.',
+    body: '5 seconds of 720p motion for 93 credits. The workhorse, priced on the button before you press it.',
     cta: 'Open Wan 2.5',
     href: '/app/create?model=wan-2.5-a1',
     bg: 'linear-gradient(135deg,#0a1a2c 0%,#144a7a 55%,#3ec1e8 100%)' },

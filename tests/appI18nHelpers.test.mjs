@@ -162,7 +162,7 @@ test('unused token card prices are pinned to numbers extracted from the English 
   assert.equal(snapshot.tokenCards.length, 5);
   for (const { key, body } of snapshot.tokenCards) {
     const current = FEATURE_CARDS.find(card => card.key === key);
-    const change = { 'nano-banana-kie': ['at 2 credits each', 'at 5 credits each'], 'wan-2.5-kie': ['for 19 credits', 'for 180 credits'], 'kling-26': ['17 credits per', '83 credits per'] }[key];
+    const change = { 'nano-banana-kie': ['at 2 credits each', 'at 5 credits each'], 'wan-2.5-kie': ['for 19 credits', 'for 93 credits'], 'kling-26': ['17 credits per', '83 credits per'] }[key];
     const expected = change ? body.replace(...change) : body;
     assert.equal(current.body, expected, key);
     assert.deepEqual(numbers(current.body), numbers(expected), key);
