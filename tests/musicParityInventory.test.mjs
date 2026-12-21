@@ -52,7 +52,7 @@ test('the dated production capability snapshot matches committed production conf
   const observed = Object.fromEntries(MUSIC_RUNTIME_FLAG_NAMES.map((name) => [name, configured[name] === true || configured[name] === 'true']));
   assert.deepEqual(MUSIC_PARITY_PRODUCTION_SNAPSHOT.flags, observed);
   assert.equal(MUSIC_PARITY_PRODUCTION_SNAPSHOT.gates.PERSONAS_ENABLED, config.vars.PERSONAS_ENABLED === 'true');
-  assert.equal(MUSIC_PARITY_PRODUCTION_SNAPSHOT.observedAt, '2026-11-24');
+  assert.equal(MUSIC_PARITY_PRODUCTION_SNAPSHOT.observedAt, '2026-12-21');
   assert.deepEqual(MUSIC_PARITY_FLAG_ROWS.longSongs, { disposition: 'dark', rows: ['edit.sections-extend-crop'] });
   assert.deepEqual(MUSIC_PARITY_FLAG_ROWS.dailyCredits, { disposition: 'dark', rows: ['create.quote-rights-recovery'] });
   assert.deepEqual(MUSIC_PARITY_FLAG_ROWS.voices, { disposition: 'dark', rows: [] });
