@@ -9,7 +9,7 @@ if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname))t
 const c=new pg.Client({connectionString:url});await c.connect();
 const q=async(sql,args=[]) =>(await c.query(sql,args)).rows;
 const val=async(sql,args=[]) =>(await q(sql,args))[0]?.value;
-const actors=[randomUUID(),randomUUID()],users=[];
+const actors=[randomUUID(),randomUUID(),randomUUID()],users=[];
 const draft=actor=>val('SELECT public.save_cinema_draft($1,$2,null,0,$3) AS value',[actor,randomUUID(),{content_type:'SHORT',parent_id:null,position:null,title:'Removal test',synopsis:'Keep this description',language:'en',ai_disclosures:[]}]);
 const reserve=(actor,content,key=randomUUID())=>val('SELECT public.reserve_cinema_proxy_upload($1,$2,$3,100,$4) AS value',[actor,content,key,'a'.repeat(64)]);
 const read=(actor,id)=>val('SELECT public.read_cinema_upload($1,$2) AS value',[actor,id]);
@@ -67,7 +67,7 @@ try {
  assert.equal((await reserve(actors[1],(await draft(actors[1])).id)).error,'upload_capacity_reached');
  await q('SELECT public.refresh_recovery_health()');const health=await val('SELECT public.recovery_status() AS value');assert.equal(JSON.stringify(health).includes(uid),false);
  for(const role of ['anon','authenticated'])for(const sql of ['SELECT public.request_cinema_upload_removal(null,null,null,null)','SELECT public.claim_cinema_upload_removals(null)','SELECT public.finish_cinema_upload_removal(null,null)']){await q('BEGIN');await q(`SET LOCAL ROLE ${role}`);await assert.rejects(c.query(sql),e=>e.code==='42501');await q('ROLLBACK');}
- await eraseTestAccount(c,actors[0]);assert.equal((await request(actors[0],content.id,replacement.id)).error,'upload_not_allowed');
+ await eraseTestAccount(c,actors[2]);assert.equal((await request(actors[2],content.id,replacement.id)).error,'upload_not_allowed');
  assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'),balances);
  console.log('Cinema removal: owner/status/Auth denial, exact-ID replay, grant withdrawal, provider-first completion, stale-tab/replacement safety, bounded concurrent claims, expiry, daily caps, private drafts and unchanged credits passed.');
 }finally{await c.end();}

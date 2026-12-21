@@ -7,7 +7,7 @@ import {activateTestPublicHandle, eraseTestAccount} from './lib/test-public-hand
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname))throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
-const actors=[randomUUID(),randomUUID()];
+const actors=[randomUUID(),randomUUID(),randomUUID()];
 // Fresh provider UIDs each run: stream_uid is UNIQUE, so a fixed one fails the second run against the same database.
 const uid=randomUUID().replaceAll('-',''),otherUid=randomUUID().replaceAll('-','');
 const q=async(sql,args=[]) =>(await c.query(sql,args)).rows;
@@ -54,7 +54,7 @@ try {
  // Do not orphan billable media through a cascaded profile deletion.
  // Postgres 16 reports ON DELETE RESTRICT as foreign_key_violation, 18 as restrict_violation.
  await assert.rejects(c.query('DELETE FROM public.cinema_profiles WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',[actors[0]]),e=>['23503','23001'].includes(e.code));
- await eraseTestAccount(c,actors[0]);assert.equal((await read(actors[0],d.id)).error,'upload_not_allowed');
+ await eraseTestAccount(c,actors[2]);assert.equal((await read(actors[2],d.id)).error,'upload_not_allowed');
  assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'),balances);
  console.log('Cinema uploads: replay, concurrent single provisioning, ownership, role/status/Auth denial, capacity, one video per reservation, terminal observations, RLS/ACL, private drafts and unchanged credits passed.');
 }finally{await c.end();}

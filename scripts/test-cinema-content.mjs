@@ -7,7 +7,7 @@ import { activateTestPublicHandle, eraseTestAccount } from './lib/test-public-ha
 const url=process.env.DATABASE_URL;
 if(!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
-const actors=Array.from({length:3},()=>randomUUID());
+const actors=Array.from({length:4},()=>randomUUID());
 const q=async(sql,args=[]) => (await c.query(sql,args)).rows;
 const value=async(sql,args=[]) => (await q(sql,args))[0]?.value;
 const draft=(patch={})=>({content_type:'SERIES',parent_id:null,position:null,title:'Private story',synopsis:'A new story',language:'en',ai_disclosures:[],...patch});
@@ -66,11 +66,13 @@ try {
   // Service callers can only use the narrow RPC, with ownership still checked.
   await q('BEGIN');await q('SET LOCAL ROLE service_role');assert.equal((await list(actors[1],a.id)).error,'content_not_found');await q('ROLLBACK');
   assert.deepEqual(await balances(),before);
-  // Auth deletion revokes access immediately, but the support deletion workflow
-  // removes the Cinema profile separately (public users retain financial records).
-  await eraseTestAccount(c,actors[0]);
-  assert.equal((await list(actors[0])).error,'creator_required');
-  assert.equal((await save(actors[0],key)).error,'creator_required');
+  // Auth deletion revokes access immediately. Use a content-free account because
+  // the account-deletion contract correctly blocks owners with Cinema content.
+  await eraseTestAccount(c,actors[3]);
+  assert.equal((await list(actors[3])).error,'creator_required');
+  assert.equal((await save(actors[3],key)).error,'creator_required');
+  // Support can remove a live Cinema profile separately while public users retain
+  // their financial records; the profile cascade removes that owner's drafts.
   await q('DELETE FROM public.cinema_profiles WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',[actors[0]]);
   assert.equal(await value('SELECT count(*)::int AS value FROM public.cinema_content WHERE id=ANY($1::uuid[])',[[a.id,b.id,e.id]]),0);
   console.log('Cinema draft checks passed: hierarchy, isolation, roles/status, replay, concurrent edits/creates, quotas, RLS/grants, deletion and unchanged credits.');
