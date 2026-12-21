@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if (!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url}); await c.connect();
@@ -25,7 +26,7 @@ try {
   await c.query(migration);await c.query(migration);
   for(let i=0;i<actors.length;i++) {
     await c.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actors[i],`${actors[i]}@example.invalid`]);
-    await invoke('create_cinema_profile',[actors[i],randomUUID(),{username:`c_${actors[i].replaceAll('-','').slice(0,20)}`,display_name:`Creator ${i}`}],['text','uuid','jsonb']);
+    await invoke('create_cinema_profile',[actors[i],randomUUID(),{username:await activateTestPublicHandle(c,actors[i],'cinema'),display_name:`Creator ${i}`}],['text','uuid','jsonb']);
   }
   const balances=await q('SELECT u.auth_id,b.balance,b.free_balance FROM public.users u JOIN public.credit_balances b ON b.user_id=u.id WHERE u.auth_id=ANY($1::text[]) ORDER BY u.auth_id',[actors]);
   const key=randomUUID(), a=await apply(actors[0],key);

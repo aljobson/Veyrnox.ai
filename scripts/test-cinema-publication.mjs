@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated local database required');
 const c = new pg.Client({ connectionString: url });
@@ -31,7 +32,7 @@ async function person(role = null) {
   const actor = randomUUID();
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [actor, `${actor}@example.invalid`]);
   if (role) {
-    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [actor, randomUUID(), { username: `p_${actor.replaceAll('-', '').slice(0, 20)}`, display_name: role }]);
+    await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [actor, randomUUID(), { username: await activateTestPublicHandle(c, actor, 'cinema'), display_name: role }]);
     await q('UPDATE public.cinema_memberships SET role=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)', [actor, role]);
   }
   return actor;
@@ -43,6 +44,7 @@ try {
   await c.query('BEGIN'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK');
 
   const creator = await person('creator'), admin = await person('administrator'), viewer = await person(), stranger = await person('creator');
+  const creatorHandle = await value('SELECT handle AS value FROM public.users WHERE auth_id=$1', [creator]);
   const viewerId = await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [viewer]);
   assert.equal((await value("SELECT public.ledger_grant($1,20,'grant:test-publication') AS value", [viewerId])).ok, true);
   const series = await save(creator, draft());
@@ -120,7 +122,7 @@ try {
   for (const id of [series, season, ...eps]) assert.equal(await status(id), 'PUBLISHED/PUBLIC');
   const list = await catalogue();
   const entry = list.find((t) => t.id === series);
-  assert.deepEqual([entry.title, entry.episode_count, entry.username.startsWith('p_'), entry.duration_seconds], ['Published story', 7, true, null]);
+  assert.deepEqual([entry.title, entry.episode_count, entry.username, entry.duration_seconds], ['Published story', 7, creatorHandle, null]);
   assert.equal(list.some((t) => t.id === film), false, 'the film is still a draft');
   assert.deepEqual(entry.categories, ['drama', 'thriller']);
   assert.equal((await catalogue(50, null, 'thriller')).some((t) => t.id === series), true);
