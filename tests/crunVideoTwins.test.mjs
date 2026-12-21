@@ -47,9 +47,13 @@ test('the Seedance endpoint parses as a Crun video model; Hailuo and Wan on Crun
 });
 
 test('the public picker is the same on Crun as on kie, so no page changes', () => {
-  assert.ok(capabilityFor(CRUN));
+  const capability = capabilityFor(CRUN);
+  assert.ok(capability);
+  for (const prompt of [undefined, 123, {}, []]) {
+    assert.deepEqual(capability.validate({ prompt }), { ok: false, error: 'inputs_invalid:prompt' });
+  }
   assert.deepEqual(
-    publicCapabilities(withRoutePromptLimit(ID, capabilityFor(CRUN))),
+    publicCapabilities(withRoutePromptLimit(ID, capability)),
     publicCapabilities(withRoutePromptLimit(ID, capabilityFor(KIE))),
   );
   assert.deepEqual(PROMPT_ROUTES[ID], [CRUN, KIE]);
