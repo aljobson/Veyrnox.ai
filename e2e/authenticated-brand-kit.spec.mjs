@@ -1,6 +1,6 @@
 import { test, expect, installProductFixtures } from './fixtures/authenticated-product.mjs';
 
-// Brand kit: one fonts drop-down, and Delete on a project asks first and changes this list only. Every request is
+// Brand kit: one fonts drop-down, and Remove on a project asks first and changes this list only. Every request is
 // answered here, and any write would be recorded and fail the test.
 const FONTS = ['sans-serif', 'serif', 'monospace', 'Arial', 'Helvetica', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
 const A = '00000000-0000-4000-8000-0000000000a1', B = '00000000-0000-4000-8000-0000000000b2';
@@ -53,11 +53,11 @@ test('with no font chosen the drop-down shows the first font and saves nothing',
   expect(writes(fixture)).toEqual([]);
 });
 
-test('deleting a project asks first, then leaves this list only', async ({ page }) => {
+test('removing a project asks first, then leaves this list only', async ({ page }) => {
   const fixture = await installProductFixtures(page, { routes: routesFor(['Georgia']) });
   await fixture.open('/app/brand-kit');
   const projects = page.getByTestId('brand-projects');
-  const remove = name => projects.getByRole('button', { name: new RegExp(`delete.*${name}`, 'i') });
+  const remove = name => projects.getByRole('button', { name: `Remove ${name} from this list` });
   await expect(projects).toContainText('Summer launch');
   await page.getByRole('button', { name: 'Browse project files' }).click();
   await expect(page.getByRole('button', { name: /^Add image\/png/ })).toBeVisible();
@@ -65,15 +65,15 @@ test('deleting a project asks first, then leaves this list only', async ({ page 
   await shot(page, 'project-1-list');
 
   await remove('Summer launch').click();
-  const dialog = page.getByRole('dialog', { name: 'Delete this project?' });
-  await expect(dialog).toContainText('This cannot be undone.');
+  const dialog = page.getByRole('dialog', { name: 'Remove this project from the Brand kit?' });
+  await expect(dialog).toContainText('Only this list changes. The project and its files stay in your Library.');
   await shot(page, 'project-2-question');
   await page.getByTestId('confirm-dialog-cancel').click();
   await expect(dialog).toBeHidden();
   await expect(projects).toContainText('Summer launch');
 
   await remove('Summer launch').click();
-  await dialog.getByRole('button', { name: 'Delete project', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(projects).not.toContainText('Summer launch');
   await expect(projects).toContainText('Winter launch');
   // Only the project leaves: its files can still be added, as on the phone.
