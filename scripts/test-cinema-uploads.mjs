@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {activateTestPublicHandle, eraseTestAccount} from './lib/test-public-handle.mjs';
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname))throw Error('isolated local database required');
 const c=new pg.Client({connectionString:url});await c.connect();
-const actors=[randomUUID(),randomUUID()];
+const actors=[randomUUID(),randomUUID(),randomUUID()];
 // Fresh provider UIDs each run: stream_uid is UNIQUE, so a fixed one fails the second run against the same database.
 const uid=randomUUID().replaceAll('-',''),otherUid=randomUUID().replaceAll('-','');
 const q=async(sql,args=[]) =>(await c.query(sql,args)).rows;
@@ -20,7 +21,7 @@ try {
  // Applying 0137 twice proves it is idempotent. Roll it back: 0139 redefines these functions,
  // and the assertions below must exercise the bodies a full replay leaves behind, not 0137's.
  const migration=await readFile(new URL('../packages/db/schema/supabase/0137_cinema_stream_uploads.sql',import.meta.url),'utf8');await q('BEGIN');await c.query(migration);await c.query(migration);await q('ROLLBACK');
- for(const actor of actors){await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:`u_${actor.replaceAll('-','').slice(0,20)}`,display_name:'Upload test'}]);await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)",[actor]);}
+ for(const actor of actors){await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[actor,`${actor}@example.invalid`]);await val('SELECT public.create_cinema_profile($1,$2,$3) AS value',[actor,randomUUID(),{username:await activateTestPublicHandle(c,actor,'cinema'),display_name:'Upload test'}]);await q("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)",[actor]);}
  const balances=await q('SELECT * FROM public.credit_balances ORDER BY user_id');
  const d=await draft(actors[0]),series=await draft(actors[0],'SERIES'),key=randomUUID();
  assert.equal((await reserve(actors[0],series.id)).error,'upload_not_allowed');assert.equal((await reserve(actors[1],d.id)).error,'upload_not_allowed');
@@ -53,7 +54,7 @@ try {
  // Do not orphan billable media through a cascaded profile deletion.
  // Postgres 16 reports ON DELETE RESTRICT as foreign_key_violation, 18 as restrict_violation.
  await assert.rejects(c.query('DELETE FROM public.cinema_profiles WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)',[actors[0]]),e=>['23503','23001'].includes(e.code));
- await q('DELETE FROM auth.users WHERE id=$1',[actors[0]]);assert.equal((await read(actors[0],d.id)).error,'upload_not_allowed');
+ await eraseTestAccount(c,actors[2]);assert.equal((await read(actors[2],d.id)).error,'upload_not_allowed');
  assert.deepEqual(await q('SELECT * FROM public.credit_balances ORDER BY user_id'),balances);
  console.log('Cinema uploads: replay, concurrent single provisioning, ownership, role/status/Auth denial, capacity, one video per reservation, terminal observations, RLS/ACL, private drafts and unchanged credits passed.');
 }finally{await c.end();}

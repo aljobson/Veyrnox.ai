@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(databaseUrl).hostname)) throw Error('isolated database required');
@@ -15,7 +16,7 @@ const source = (auth, content) => value('SELECT public.read_cinema_poster_source
 async function creator() {
   const auth = randomUUID();
   await rows('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
-  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [auth, randomUUID(), { username: `p_${auth.replaceAll('-', '').slice(0, 20)}`, display_name: 'Poster creator' }]);
+  await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [auth, randomUUID(), { username: await activateTestPublicHandle(db, auth, 'cinema'), display_name: 'Poster creator' }]);
   await rows("UPDATE public.cinema_memberships SET role='creator' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)", [auth]);
   return { auth, id: await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [auth]) };
 }

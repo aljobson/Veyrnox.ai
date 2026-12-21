@@ -7,6 +7,7 @@
 import pg from 'pg';
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL must identify a throwaway local test database');
@@ -72,7 +73,7 @@ try {
         // cinema_content hangs off a creator profile, so the buyer is also the creator here.
         await db.query(
             "INSERT INTO public.cinema_profiles(user_id, username, display_name, create_key) VALUES ($1, $2, 'Creator', $3)",
-            [t.userId, `c${randomUUID().replace(/-/g, '').slice(0, 20)}`, randomUUID()],
+            [t.userId, await activateTestPublicHandle(db, await val('SELECT auth_id FROM public.users WHERE id=$1', [t.userId]), 'cinema'), randomUUID()],
         );
         const content = await val(
             "INSERT INTO public.cinema_content(creator_id, content_type, title, language) VALUES ($1, 'SHORT', 'Unlocked short', 'en') RETURNING id", [t.userId],
