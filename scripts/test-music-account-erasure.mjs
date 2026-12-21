@@ -6,6 +6,7 @@
 import pg from 'pg';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.error('DATABASE_URL is required'); process.exit(2); }
@@ -23,7 +24,9 @@ async function signUp() {
     const authId = randomUUID();
     await c.query('INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ($1, $2, now())', [authId, `${authId}@example.test`]);
     const userId = await val('SELECT id FROM public.users WHERE auth_id = $1', [authId]);
-    return { authId, userId, handle: `c_${userId.replaceAll('-', '')}`.slice(0, 29) };
+    const handle = await activateTestPublicHandle(c, authId, 'music_creator');
+    await activateTestPublicHandle(c, authId, 'music_collaboration');
+    return { authId, userId, handle };
 }
 
 async function song(u, title) {
@@ -71,7 +74,7 @@ async function musician() {
 
     // A shared workspace with one collaborator, and this account collaborating in theirs.
     const friend = await signUp();
-    await call('music_set_collaboration_profile', u.authId, `m${u.handle}`.slice(0, 29), 'Real Name');
+    await call('music_set_collaboration_profile', u.authId, u.handle, 'Real Name');
     const shared = (await call('music_create_workspace', u.authId, 'Our songs', randomUUID())).workspace.id;
     const theirs = (await call('music_create_workspace', friend.authId, 'Their songs', randomUUID())).workspace.id;
     for (const [workspace, member, owner] of [[shared, friend.userId, u.userId], [theirs, u.userId, friend.userId]]) {
