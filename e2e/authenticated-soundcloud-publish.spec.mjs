@@ -1,8 +1,11 @@
 import { test, expect, installProductFixtures } from './fixtures/authenticated-product.mjs';
 
 // Publish to SoundCloud, with every answer made up here: no request reaches SoundCloud and nothing is sent.
-// Needs MUSIC_RUNTIME_FLAGS with "ui" and "library"; run with QA_SOUNDCLOUD=1 and "soundcloudPublish" on, or without both to check that it is hidden.
+// Needs MUSIC_RUNTIME_FLAGS with "ui"; the menu checks also need "library". Run with QA_SOUNDCLOUD=1 and "soundcloudPublish" on, or without both to check that it is hidden.
 const ON = process.env.QA_SOUNDCLOUD === '1';
+const LIBRARY = (() => {
+  try { return JSON.parse(process.env.MUSIC_RUNTIME_FLAGS || '{}').library === true; } catch { return false; }
+})();
 const SONG = '00000000-0000-4000-8000-000000000041';
 const VERSION = '00000000-0000-4000-8000-000000000042';
 const WORKSPACE = '00000000-0000-4000-8000-000000000043';
@@ -40,9 +43,16 @@ const item = page => page.getByRole('menuitem', { name: 'Publish to SoundCloud' 
 test('with the switch off there is no SoundCloud on the song and no return page', async ({ page }) => {
   test.skip(ON, 'needs the switch off');
   const { routes } = soundcloud();
-  await open(page, await installProductFixtures(page, { routes }));
-  await expect(page.getByRole('menuitem', { name: 'View version lineage' })).toBeVisible();
-  await expect(item(page)).toHaveCount(0);
+  const fixture = await installProductFixtures(page, { routes });
+  if (LIBRARY) {
+    await open(page, fixture);
+    await expect(page.getByRole('menuitem', { name: 'View version lineage' })).toBeVisible();
+    await expect(item(page)).toHaveCount(0);
+  } else {
+    // Without "library" the song page has no actions menu, so check the whole page instead.
+    await fixture.open(`/app/music/songs/${SONG}`);
+    await expect(page.getByText('Publish to SoundCloud')).toHaveCount(0);
+  }
   await page.goto('/music/soundcloud/callback?code=one&state=two');
   await expect(page.getByText('Connecting your SoundCloud account…')).toHaveCount(0);
 });
