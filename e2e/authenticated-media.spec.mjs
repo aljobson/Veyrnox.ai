@@ -67,8 +67,10 @@ test('Video Agent returning focus refreshes the balance without submitting and b
     await expect(page.getByTestId('agent-balance')).toHaveCount(0);
     await expect(page.getByTestId('agent-shortfall')).toBeVisible();
     await expect(page.getByTestId('agent-shortfall')).toHaveText('You have 100 credits and this costs 165. You need 65 more.');
-    await expect(approve).toBeEnabled();
+    // UAT C-9: too low a balance disables Create, and the shortfall line is its description.
+    await expect(approve).toBeDisabled();
     await expect(approve).toHaveAccessibleName('Create · 165 credits');
+    await expect(approve).toHaveAccessibleDescription('You have 100 credits and this costs 165. You need 65 more.');
     expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
   } finally { release(); }
 });
