@@ -123,6 +123,13 @@ BEGIN
     LOOP
         v_def := pg_get_functiondef(patch.fn::regprocedure);
         CONTINUE WHEN position(patch.new_text IN v_def) > 0;
+        -- 0722 moves public profile reads behind a consent-filtered private
+        -- view. A historical replay must recognize the already-patched body
+        -- without restoring the public table reference.
+        CONTINUE WHEN position(
+            replace(patch.new_text, 'public.music_creator_profiles', 'private.ah722_music_creator_profiles')
+            IN v_def
+        ) > 0;
         IF (length(v_def) - length(replace(v_def, patch.old_text, ''))) <> length(patch.old_text) THEN
             RAISE EXCEPTION '0642: expected one match in %: %', patch.fn, patch.old_text;
         END IF;
