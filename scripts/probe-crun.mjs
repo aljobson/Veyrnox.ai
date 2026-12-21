@@ -9,6 +9,7 @@
  *   node scripts/probe-crun.mjs veo-fast          # about $0.134
  *   node scripts/probe-crun.mjs seedance-fast     # about $0.29
  *   node scripts/probe-crun.mjs magi-2        # about $0.41, 5 s 1080p with sound
+ *   node scripts/probe-crun.mjs happywan      # about $0.31, 5 s 720P with sound
  *   node scripts/probe-crun.mjs kling-2-6         # about $0.27
  *   node scripts/probe-crun.mjs kling-3 --image <https url>   # about $0.44, 1080p image to video
  *   node scripts/probe-crun.mjs veo --yes         # about $1.00, needs --yes
@@ -44,6 +45,7 @@ const PROBES = {
     veo: { endpoint: 'crun:google/veo3-1-t2v', usd: 1.0, inputs: { duration_seconds: 8 }, needsYes: true },
     'kling-2-6': { endpoint: 'crun:kling/v2-6', usd: 0.27, inputs: { duration_seconds: 5 } },
     'magi-2': { endpoint: 'crun:sandai/magi-2-t2v', usd: 0.41, inputs: { duration_seconds: 5 } },
+    happywan: { endpoint: 'crun:happywan-t2v', usd: 0.3125, inputs: { duration_seconds: 5 } },
     'kling-3': { endpoint: 'crun:kling/v3', usd: 0.44, inputs: { duration_seconds: 5 }, needsImage: true },
 };
 const POLL_MS = 5000;
@@ -165,7 +167,7 @@ async function main() {
     console.log(`probe ${name}: about $${probe.usd.toFixed(3)} on the PROD Crun key`);
     const started = Date.now();
     const sub = await submitTask({ job_id: `probe-${Date.now()}`, provider_endpoint: probe.endpoint, inputs: { prompt: 'a red paper boat drifting on calm water at dawn, soft light', ...probe.inputs } }, { apiKey });
-    if (!sub.ok) { console.error('submit failed:', sub.outcome, sub.error); process.exit(1); }
+    if (!sub.ok) { console.error('submit failed:', sub.outcome, sub.error, sub.httpStatus ? `(HTTP ${sub.httpStatus})` : ''); process.exit(1); }
     console.log('task id:', sub.providerJobId);
 
     const seen = new Set();
