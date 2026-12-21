@@ -61,7 +61,6 @@ export async function readMe(accessToken, options) {
   return {
     subject: `soundcloud:users:${id}`, username,
     permalinkUrl: soundcloudLink(me.permalink_url), avatarUrl: link(me.avatar_url, ['sndcdn.com', 'soundcloud.com']),
-    products: (Array.isArray(me.subscriptions) ? me.subscriptions : []).map(row => row?.product?.id).filter(value => typeof value === 'string' || typeof value === 'number').map(String),
     uploadSecondsLeft: left === Infinity || Number.isFinite(left) ? left : null,
   };
 }

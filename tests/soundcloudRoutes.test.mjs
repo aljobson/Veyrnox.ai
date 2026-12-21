@@ -7,7 +7,7 @@ import { GET as status, POST as publish } from '../app/api/v1/music/songs/[id]/s
 
 const ID = n => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
 const USER = ID(2), SONG = ID(3), SPACE = ID(4);
-const READY = { MUSIC_RUNTIME_FLAGS: '{"soundcloudPublish":true}', SOUNDCLOUD_CLIENT_ID: 'made-up-id', SOUNDCLOUD_CLIENT_SECRET: 'made-up-secret', SOUNDCLOUD_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), SOUNDCLOUD_CREATOR_PRODUCT_IDS: 'made-up-plan', PUBLIC_HOST: 'https://app.test' };
+const READY = { MUSIC_RUNTIME_FLAGS: '{"soundcloudPublish":true}', SOUNDCLOUD_CLIENT_ID: 'made-up-id', SOUNDCLOUD_CLIENT_SECRET: 'made-up-secret', SOUNDCLOUD_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PUBLIC_HOST: 'https://app.test' };
 const params = { params: Promise.resolve({ id: SONG }) };
 const ask = (method, body, headers = { 'x-veyrnox-auth-id': ID(1), 'x-veyrnox-auth-session-id': ID(5) }) => new Request('https://app.test/api', { method, headers: { 'content-type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
 
@@ -47,7 +47,7 @@ test('with the switch off, starting anything answers “not available” before 
 });
 
 test('with the switch on but a setting missing, nothing starts', async () => {
-  const { result } = await withServer({ ...READY, SOUNDCLOUD_CREATOR_PRODUCT_IDS: '' }, {}, () => connect(ask('POST', { workspace_id: SPACE })));
+  const { result } = await withServer({ ...READY, SOUNDCLOUD_CLIENT_SECRET: '' }, {}, () => connect(ask('POST', { workspace_id: SPACE })));
   assert.equal(result.status, 503);
   assert.equal((await result.json()).error, 'soundcloud_not_configured');
 });

@@ -10,9 +10,9 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const SPACE = '22222222-2222-4222-8222-222222222222';
 const SONG = '33333333-3333-4333-8333-333333333333';
 const VERSION = '44444444-4444-4444-8444-444444444444';
-const ENV = { SOUNDCLOUD_CLIENT_ID: 'id', SOUNDCLOUD_CLIENT_SECRET: 'secret', SOUNDCLOUD_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PUBLIC_HOST: 'https://example.test', SOUNDCLOUD_CREATOR_PRODUCT_IDS: 'creator-a, creator-b' };
+const ENV = { SOUNDCLOUD_CLIENT_ID: 'id', SOUNDCLOUD_CLIENT_SECRET: 'secret', SOUNDCLOUD_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PUBLIC_HOST: 'https://example.test' };
 const config = soundcloudConfig(ENV);
-const ME = { subject: 'soundcloud:users:9', username: 'Ada', permalinkUrl: 'https://soundcloud.com/ada', avatarUrl: null, products: ['creator-a'], uploadSecondsLeft: 600 };
+const ME = { subject: 'soundcloud:users:9', username: 'Ada', permalinkUrl: 'https://soundcloud.com/ada', avatarUrl: null, uploadSecondsLeft: 600 };
 const GRANT = { accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: new Date(Date.now() + 3600e3).toISOString() };
 const SOUND = new Uint8Array([1, 2, 3]);
 const SHA = Buffer.from(await crypto.subtle.digest('SHA-256', SOUND)).toString('hex');
@@ -30,6 +30,12 @@ test('the switch is off by default, and every setting is needed before SoundClou
   assert.equal(soundcloudPublishEnabled({ MUSIC_RUNTIME_FLAGS: '{"soundcloudPublish":true}' }), true);
   for (const name of Object.keys(ENV)) assert.equal(soundcloudConfig({ ...ENV, [name]: '' }), null, name);
   assert.equal(soundcloudConfig({ ...ENV, PUBLIC_HOST: 'http://example.test' }), null);
+});
+
+test('the four settings are enough: no SoundCloud product ids are read or kept', () => {
+  assert.deepEqual(Object.keys(config).sort(), ['clientId', 'clientSecret', 'env', 'key', 'redirectUri']);
+  assert.equal(config.redirectUri, 'https://example.test/music/soundcloud/callback');
+  assert.deepEqual(soundcloudConfig({ ...ENV, SOUNDCLOUD_CREATOR_PRODUCT_IDS: 'ignored' }), config);
 });
 
 test('a stored token opens only for the same person, workspace, account, generation, revision and kind', async () => {
@@ -52,7 +58,7 @@ test('answers from SoundCloud are checked before they are used', async () => {
   await assert.rejects(readMe('t', { request: answer({ id: 'x', username: 'A' }) }), { code: 'soundcloud_profile_unexpected' });
   await assert.rejects(uploadTrack({ accessToken: 't', audio: SOUND, mimeType: 'audio/wav', fileName: 'a.wav', title: 'T', sharing: 'private' }, { request: answer({}) }), { code: 'soundcloud_track_unexpected' });
   const me = await readMe('t', { request: answer({ id: 9, username: ' Ada ', permalink_url: 'https://soundcloud.com.evil.test/a', avatar_url: 'https://i1.sndcdn.com/a.jpg', subscriptions: [{ product: { id: 'creator-a' } }], quota: { upload_seconds_left: 12 } }) });
-  assert.deepEqual(me, { subject: 'soundcloud:users:9', username: 'Ada', permalinkUrl: null, avatarUrl: 'https://i1.sndcdn.com/a.jpg', products: ['creator-a'], uploadSecondsLeft: 12 });
+  assert.deepEqual(me, { subject: 'soundcloud:users:9', username: 'Ada', permalinkUrl: null, avatarUrl: 'https://i1.sndcdn.com/a.jpg', uploadSecondsLeft: 12 });
 });
 
 /** Runs start then finish, the way a person would. */
@@ -95,11 +101,11 @@ test('a changed or reused sign-in stops before SoundCloud is asked', async () =>
   assert.equal(asked, 0);
 });
 
-test('an account without a publishing plan is not connected and its new access is ended', async () => {
-  const { result, ended, db } = await signIn({ sc: { readMe: async () => ({ ...ME, products: ['free'] }) } });
-  assert.equal(result.code, 'SOUNDCLOUD_SUBSCRIPTION_REQUIRED');
-  assert.deepEqual(ended, ['access-1']);
-  assert.equal(db.names().includes('commit_soundcloud_callback'), false);
+test('any SoundCloud account connects: no plan or product check is made', async () => {
+  const { result, ended, db } = await signIn({ sc: { readMe: async () => ({ ...ME }) } });
+  assert.equal(result.ok, true);
+  assert.deepEqual(ended, []);
+  assert.equal(db.names().includes('commit_soundcloud_callback'), true);
 });
 
 test('a refused save also ends the new access', async () => {
@@ -152,7 +158,7 @@ test('a song is checked, sent once and recorded', async () => {
 test('nothing is recorded or sent when the song, account or plan does not allow it', async () => {
   const cases = [
     [{ audio: { bytes: 41 * 1024 * 1024 } }, 'SOUNDCLOUD_FILE_TOO_LARGE'], [{ audio: { sha256: null } }, 'SOUNDCLOUD_FILE_UNSUPPORTED'], [{ checkText: () => false }, 'PUBLICATION_NOT_ALLOWED'],
-    [{ sc: { readMe: async () => ({ ...ME, products: [] }) } }, 'SOUNDCLOUD_SUBSCRIPTION_REQUIRED'], [{ sc: { readMe: async () => ({ ...ME, uploadSecondsLeft: 10 }) } }, 'SOUNDCLOUD_QUOTA_EXHAUSTED'],
+    [{ sc: { readMe: async () => ({ ...ME, uploadSecondsLeft: 10 }) } }, 'SOUNDCLOUD_QUOTA_EXHAUSTED'],
     [{ sc: { readMe: async () => ({ ...ME, subject: 'soundcloud:users:8' }) } }, 'SOUNDCLOUD_RECONNECT_REQUIRED'], [{ sc: { readMe: async () => { throw new SoundcloudError('x', 503); } } }, 'SOUNDCLOUD_VERIFICATION_UNAVAILABLE'],
   ];
   for (const [options, code] of cases) {
