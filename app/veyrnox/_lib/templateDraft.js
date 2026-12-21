@@ -11,13 +11,13 @@ const nonEmptyString = (value) => typeof value === 'string' && value.trim().leng
 const previewRatio = (preset) => { const text = preset.clip?.aspectRatio ?? preset.previewAspect; return ratioOf(text) === null ? null : text.trim(); };
 const supportedDuration = (value) => value === 5 || value === 10;
 
-// Shared with Create's model list; topic starts remain behind its local flag.
-export const createPromptModelAvailable = (model, autoShortOn = false) => Boolean(model
-  && !model.isEdit && !model.takesPlan && (autoShortOn || !model.takesTopic));
+// Shared with Create's model list. Edit tools live in the Library and plan rows on their own page; every other
+// model, Auto Short's topic rows included (UAT 2026-12-21 C-13), is offered to everyone.
+export const createPromptModelAvailable = (model) => Boolean(model && !model.isEdit && !model.takesPlan);
 
 export const templateModelEligible = (model, templateModel) => Boolean(
   model?.modality && templateModel?.modality && model.modality === templateModel.modality
-  && !model.gated && !model.premium && createPromptModelAvailable(model));
+  && !model.gated && !model.premium && !model.takesTopic && createPromptModelAvailable(model));
 
 // Resolve the template from the URL even when session storage is unavailable.
 // Only the initial, validated arrival can bind a recipe to a different model.

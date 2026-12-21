@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { exportLocalPictureInPicture, localPipSupport } from '../_lib/localPipExport';
+import { fetchMediaBytes } from '../_lib/mediaFetch';
 
 const errorCopy = {
   browser_unsupported: 'This browser cannot record a local picture-in-picture export. Use current Chrome, Edge or Firefox.',
@@ -35,7 +36,7 @@ export function LocalPipExport({ jobId, background, settings }) {
     try {
       const asset = await gatewayFetch(`/jobs/${encodeURIComponent(jobId)}/asset`);
       if (typeof asset?.url !== 'string' || !asset.url.startsWith('https://')) throw new Error('source_unreadable');
-      const response = await fetch(asset.url);
+      const response = await fetchMediaBytes(asset.url);
       if (!response.ok) throw new Error('source_unreadable');
       const performanceBlob = await response.blob();
       const result = await exportLocalPictureInPicture({

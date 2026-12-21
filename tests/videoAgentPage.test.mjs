@@ -78,3 +78,14 @@ test('pickResumable takes the newest matching job and ignores other models and b
     assert.equal(pickResumable(undefined, 'video-agent'), null);
     assert.equal(pickResumable([{ job_id: 'x', model_id: 'video-agent', credits: 'abc' }], 'video-agent').credits, 0);
 });
+
+test('G-7: the Brief and Narration boxes carry their visible label as their accessible name', () => {
+    // The <label htmlFor> stays; the aria-label repeats the same translated words on the textarea itself, so the
+    // name survives any tool or wrapper that does not follow label[for] (UAT 2026-12-21 read both as empty textboxes).
+    assert.match(page, /<label htmlFor="brief"[^>]*>\{t\('app\.videoAgent\.brief'\)\}<\/label>/);
+    assert.match(page, /<PromptBox enhance autoSize id="brief" aria-label=\{t\('app\.videoAgent\.brief'\)\}/);
+    assert.match(page, /<label htmlFor="narration-text"[^>]*>\{t\('app\.videoAgent\.narration'\)\}<\/label>/);
+    assert.match(page, /<PromptBox autoSize id="narration-text" aria-label=\{t\('app\.videoAgent\.narration'\)\}/);
+    const box = readFileSync(new URL('../app/veyrnox/_components/PromptBox.js', import.meta.url), 'utf8');
+    assert.match(box, /<textarea dir="auto" \{\.\.\.rest\}/, 'PromptBox hands id and aria-label to the textarea');
+});

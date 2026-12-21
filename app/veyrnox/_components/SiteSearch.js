@@ -48,8 +48,8 @@ function staticIndex(models, oddlingsPublic, t, presets = [], receipt = false) {
 }
 
 function modelsToIndex(models, t) {
-  // Search offers what Create sells: the Clip Editor lives in the Library, and
-  // Auto Short stays out until its flag comes off (isShelfModel).
+  // Search lists shelf models (isShelfModel): the Clip Editor lives in the Library,
+  // and Auto Short, offered in Create, has no model page to open.
   return models.filter((m) => isShelfModel(m.capabilities)).filter((m) => !m.staged).map((m) => ({
     group: 'Models',
     title: m.name,
