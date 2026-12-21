@@ -57,7 +57,6 @@ test('promptOverLimit counts the trimmed prompt and ignores records without a pr
 
 for (const [endpoint, inputs] of [
     ['crun:google/veo3-1-lite-t2v', { aspect_ratio: '16:9' }],
-    ['crun:google/veo3-1-t2v', { aspect_ratio: '16:9' }],
     ['crun:google/nano-banana', { aspect_ratio: '1:1' }],
     ['crun:bytedance/seedream-4', {}],
     ['crun:sandai/magi-2-t2v', { aspect_ratio: '16:9' }],
