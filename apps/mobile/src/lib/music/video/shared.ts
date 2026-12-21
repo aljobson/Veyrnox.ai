@@ -158,7 +158,8 @@ export const { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, DEFAULT_RESOLUTION, v
 
 // Switch matching the web runtime key `musicVideoModels` (ADR-0381 amendment). Off when unset; the owner
 // turned it on for preview and production builds on 21 Dec 2026 (apps/mobile/eas.json). Ship that build only
-// after the music video migrations (0716, 0720) are applied in production.
+// after migrations 0716, 0719 and 0720 are applied in production: until 0719 opens Veo 3.1 its catalog row stays
+// gated, and musicVideoModelCredits below shows no price for a gated row.
 export const MUSIC_VIDEO_MODELS_FLAG = 'musicVideoModels' as const;
 export function musicVideoModelsEnabled(flagValue: string | undefined = process.env.EXPO_PUBLIC_MUSIC_VIDEO_MODELS): boolean {
     return flagValue === 'true';

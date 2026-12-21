@@ -130,9 +130,12 @@ async function dispatch(endpoint, payloadModel, input) {
 }
 test('each listed model is dispatched to its own endpoint; a mismatch or an unlisted one is never sent', async () => {
   for (const { endpoint } of CRUN_MODELS) assert.deepEqual(await dispatch(endpoint, endpoint.slice(5)), { sent: [endpoint], recorded: ['ACCEPTED'] });
-  for (const [endpoint, name] of [['crun:google/veo3-1-fast-t2v', 'google/veo3-1-lite-t2v'], ['crun:google/veo3-1-lite-t2v', 'google/veo3-1-fast-t2v'], ['crun:google/veo3-1-t2v', 'google/veo3-1-t2v']]) {
+  assert.ok(CRUN_MODELS.some(({ endpoint }) => endpoint === 'crun:google/veo3-1-t2v'), 'Veo 3.1 is listed and dispatched');
+  for (const [endpoint, name] of [['crun:google/veo3-1-fast-t2v', 'google/veo3-1-lite-t2v'], ['crun:google/veo3-1-lite-t2v', 'google/veo3-1-fast-t2v'], ['crun:google/veo3-1-t2v', 'google/veo3-1-fast-t2v']]) {
     assert.deepEqual(await dispatch(endpoint, name), { sent: [], recorded: ['REJECTED'] }, endpoint);
   }
+  // An endpoint no music video model lists is never sent, even with a well-formed payload.
+  assert.deepEqual(await dispatch('crun:google/veo3-t2v', 'google/veo3-t2v', VEO), { sent: [], recorded: ['REJECTED'] }, 'unlisted endpoint');
 });
 
 test('a payload that is not exactly the model’s own is never sent: another length, size, shape or sound, or a field too many or too few', async () => {
@@ -183,8 +186,9 @@ test('with the choice on every model shows its price and can be picked; off, the
   const picked = [];
   const on = picker({ choice: true, value: LITE, aspect: '9:16', onChoose: (id) => picked.push(id) }, (buttons) => buttons[1].props.onClick());
   assert.deepEqual(picked, [FAST]);
-  const rows = on.split('<button').slice(1).map((row) => `${/aria-pressed="(\w+)"/.exec(row)[1]} ${row.slice(row.indexOf('>') + 1).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`);
-  assert.equal(rows.length, 7);
+  const rows = on.split('<button').slice(1).map((row) => `${/aria-pressed="(\w+)"/.exec(row)[1]} ${row.slice(row.indexOf('>') + 1, row.indexOf('</button>')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`);
+  assert.equal(model.MUSIC_VIDEO_MODELS.length, 8, 'eight models, Veo 3.1 included');
+  assert.equal(rows.length, 7, 'Hailuo makes only 16:9, so it is named below the seven 9:16 choices');
   assert.equal(rows[0], 'true Veo 3.1 Lite app.music.video.model.shot(8|720p) 23 Credits per shot');
   assert.equal(rows[1], 'false Veo 3.1 Fast app.music.video.model.shot(8|720p) 45 Credits per shot');
   assert.equal(rows[2], 'false Kling 2.6 Pro app.music.video.model.shot(5|1080p) 83 Credits per shot');

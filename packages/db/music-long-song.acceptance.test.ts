@@ -2,6 +2,7 @@
  * Host-only proof on a disposable database already migrated through main.
  * Applies 0563 then 0567, each twice, and rolls back all DDL, fixtures and dispatch rows.
  * No provider calls or migration replay of older quote/submit implementations.
+ * The 0721 block runs on the current schema in its own rolled-back transaction; it replays only 0721 itself.
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -344,6 +345,63 @@ describe('Music Pro needs no paid plan on the current schema (0721)', { skip: !D
   it('beat loops keep their paid-plan check', async () => {
     const unpaid = await user(false);
     assert.deepEqual(await quote(unpaid.authId, 'ace-step-loop', 60), { ok: false, code: 'PLAN_UNAVAILABLE' });
+  });
+
+  it('a beat loop quoted under a plan is refused at submit once the plan ends', async () => {
+    await client.query('SAVEPOINT loop_submit');
+    try {
+      // The loop model is inactive on main; list it on its fal route only inside this savepoint.
+      const listed = await client.query(`UPDATE public.model_catalog SET active=true,gated_flag=false,
+          provider='fal',provider_endpoint='fal-ai/ace-step-1.5' WHERE id='ace-step-loop'`);
+      assert.equal(listed.rowCount, 1);
+      const owner = await user(true);
+      const q = await quote(owner.authId, 'ace-step-loop', 60);
+      assert.equal(q.ok, true, JSON.stringify(q));
+      await client.query("UPDATE public.credit_subscriptions SET current_period_end=now()-interval '1 second' WHERE user_id=$1", [owner.id]);
+      assert.equal((await one('SELECT private.music_paid_plan_active($1) AS r', [owner.id])).r, false);
+      assert.deepEqual(await submit(owner.authId, q.quote_id), { ok: false, code: 'PLAN_UNAVAILABLE' });
+      assert.equal((await one('SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id=$1 AND delta<0', [owner.id])).n, 0, 'nothing charged');
+      assert.equal((await one('SELECT consumed_at FROM public.music_generation_quotes WHERE id=$1', [q.quote_id])).consumed_at, null);
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT loop_submit');
+      await client.query('RELEASE SAVEPOINT loop_submit');
+    }
+  });
+
+  it('paid music edits keep their paid-plan check (stems)', async () => {
+    const stems = async (authId: string) => (await one('SELECT public.music_create_stem_quote($1,$2::uuid,$3::uuid,true) AS r',
+      [authId, randomUUID(), randomUUID()])).r;
+    assert.deepEqual(await stems((await user(false)).authId), { ok: false, code: 'PLAN_UNAVAILABLE' });
+    // With a plan the same request passes the plan check and stops at the missing song instead.
+    assert.deepEqual(await stems((await user(true)).authId), { ok: false, code: 'FORMAT_UNAVAILABLE' });
+  });
+
+  it('replaying 0721 changes nothing, and a drifted body stops it before any replacement', async () => {
+    const sql = (await readFile(new URL('./schema/supabase/0721_music_pro_open.sql', import.meta.url), 'utf8'))
+      .replace(/^BEGIN;\s*$/m, '').replace(/^COMMIT;\s*$/m, '');
+    assert.ok(!/^\s*(BEGIN|COMMIT);/m.test(sql), 'transaction control left in the replayed file');
+    const bodies = async () => (await client.query(`SELECT p.oid::regprocedure::text AS fn, md5(p.prosrc) AS body FROM pg_catalog.pg_proc p
+      WHERE p.oid IN ('public.music_create_quote(text,text,text,text)'::regprocedure,
+        'public.music_create_custom_quote(text,text,uuid,integer,boolean,boolean,integer)'::regprocedure,
+        'private.music_submit_pair_unbounded(text,uuid,text)'::regprocedure,
+        'private.music_submit_pair_daily(text,uuid,text)'::regprocedure) ORDER BY 1`)).rows;
+    const before = await bodies();
+    assert.equal(before.length, 4);
+    await client.query('SAVEPOINT replay_0721');
+    try {
+      await client.query(sql);
+      assert.deepEqual(await bodies(), before, 'a re-run installs the same four bodies');
+      await client.query('ROLLBACK TO SAVEPOINT replay_0721');
+      await client.query(`DO $$ BEGIN EXECUTE replace(pg_get_functiondef(
+        'public.music_create_custom_quote(text,text,uuid,integer,boolean,boolean,integer)'::regprocedure),
+        'OR p_duration_seconds IS NULL', 'OR p_duration_seconds IS NULL /* drift */'); END $$`);
+      assert.notDeepEqual(await bodies(), before, 'the fixture changed the body');
+      await assert.rejects(client.query(sql), /0721 definition drift in public\.music_create_custom_quote/);
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT replay_0721');
+      await client.query('RELEASE SAVEPOINT replay_0721');
+    }
+    assert.deepEqual(await bodies(), before);
   });
 
   it('preserves the ledger balance invariant', async () => {

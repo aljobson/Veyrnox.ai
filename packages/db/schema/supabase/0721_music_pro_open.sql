@@ -12,14 +12,38 @@
 -- allowance policy and caps, the catalog, and every other check are unchanged. Beat loops (ace-step-loop) and the
 -- paid music edits (stems, cover, extend, remix, replace, add section, target stem, track add) keep their plan checks:
 -- they are not Song models. private.music_paid_plan_active and the plan passes stay for those.
--- Consequence to note: with the daily allowance policy enabled, an eligible account without a plan can now take its
--- free daily candidate on Music Pro (the allowance's own caps still apply).
+-- The music daily allowance stays off: 0659 set music_daily_allowance_policy.enabled=false and pinned it there with a
+-- CHECK, so no free daily candidate can be reserved and this migration gives none, on Music Pro or anywhere else.
+-- music_submit_pair_daily loses its Music Pro plan check only so the two submit paths stay the same.
 --
+-- Drift guard: before anything is replaced, each function's md5(prosrc) must be either its 0591/0620/0697 body (the
+-- one this migration was written against) or its 0721 body (a re-run); anything else stops the migration.
 -- Grants are restated with the full signatures, as before. Idempotent: CREATE OR REPLACE of the same bodies.
 -- Rollback: a forward migration restoring the 0591/0620/0697 bodies.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+
+-- md5(pg_proc.prosrc): the exact stored body text of the previous migration and of 0721, for each function.
+DO $guard$
+DECLARE spec RECORD; v_md5 TEXT;
+BEGIN
+    FOR spec IN SELECT * FROM (VALUES
+        ('public.music_create_quote(text,text,text,text)',
+         '940131085a27cff093e40101a7de48d7', '71868ad93493649d7f046d2555591a19'),   -- 0591
+        ('public.music_create_custom_quote(text,text,uuid,integer,boolean,boolean,integer)',
+         'a881cbb2a44dd5f4156e3ab381a6e8e6', '6b602b49b06b5b48dc3bba2c3745de84'),   -- 0620
+        ('private.music_submit_pair_unbounded(text,uuid,text)',
+         '6d4d89fbd112d79b341168f87d5ad4b8', 'cce1f43dc18c694bc96f077cb33e20df'),   -- 0697
+        ('private.music_submit_pair_daily(text,uuid,text)',
+         'b1507043e05a39924814b54836b95cc1', 'ac58c3a19b25220904544258558f5ffb')    -- 0697
+    ) AS expected(sig, previous_md5, current_md5) LOOP
+        v_md5 := (SELECT pg_catalog.md5(p.prosrc) FROM pg_catalog.pg_proc p WHERE p.oid = pg_catalog.to_regprocedure(spec.sig));
+        IF v_md5 IS NULL OR v_md5 NOT IN (spec.previous_md5, spec.current_md5) THEN
+            RAISE EXCEPTION '0721 definition drift in %: body md5 %', spec.sig, coalesce(v_md5, 'missing');
+        END IF;
+    END LOOP;
+END $guard$;
 
 CREATE OR REPLACE FUNCTION public.music_create_quote(
  p_auth_id TEXT,p_prompt TEXT,p_title TEXT DEFAULT NULL,p_model_id TEXT DEFAULT 'ace-step'
@@ -341,21 +365,33 @@ END $$;
 REVOKE ALL ON FUNCTION private.music_submit_pair_daily(TEXT,UUID,TEXT) FROM PUBLIC,anon,authenticated,service_role;
 
 DO $verify$
-DECLARE fn regprocedure;
+DECLARE spec RECORD;
 BEGIN
-    FOREACH fn IN ARRAY ARRAY[
-        'public.music_create_quote(text,text,text,text)'::regprocedure,
-        'public.music_create_custom_quote(text,text,uuid,integer,boolean,boolean,integer)'::regprocedure,
-        'private.music_submit_pair_unbounded(text,uuid,text)'::regprocedure,
-        'private.music_submit_pair_daily(text,uuid,text)'::regprocedure] LOOP
-        IF EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = fn
-                   AND (NOT p.prosecdef OR p.proconfig IS DISTINCT FROM ARRAY['search_path=""']
-                        OR p.prosrc ~ 'ace-step-1\.5''[^;]*music_paid_plan_active'
-                        OR pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE')
-                        OR pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE'))) THEN
-            RAISE EXCEPTION '0721 did not open Music Pro cleanly in %', fn;
+    -- service_role keeps EXECUTE on the two public quotes and has none on the two private submits (0591/0620/0697 grants).
+    FOR spec IN SELECT * FROM (VALUES
+        ('public.music_create_quote(text,text,text,text)'::regprocedure, '71868ad93493649d7f046d2555591a19', true),
+        ('public.music_create_custom_quote(text,text,uuid,integer,boolean,boolean,integer)'::regprocedure, '6b602b49b06b5b48dc3bba2c3745de84', true),
+        ('private.music_submit_pair_unbounded(text,uuid,text)'::regprocedure, 'cce1f43dc18c694bc96f077cb33e20df', false),
+        ('private.music_submit_pair_daily(text,uuid,text)'::regprocedure, 'ac58c3a19b25220904544258558f5ffb', false)
+    ) AS expected(fn, current_md5, service_role_execute) LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = spec.fn
+                   AND p.prosecdef AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=""']
+                   AND pg_catalog.md5(p.prosrc) = spec.current_md5
+                   AND p.prosrc !~ 'ace-step-1\.5''[^;]*music_paid_plan_active'
+                   AND NOT pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE')
+                   AND NOT pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                   AND pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE') = spec.service_role_execute) THEN
+            RAISE EXCEPTION '0721 did not open Music Pro cleanly in %', spec.fn;
         END IF;
     END LOOP;
+    -- Beat loops (ace-step-loop) keep their paid-plan check at quote and at submit.
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = 'public.music_create_quote(text,text,text,text)'::regprocedure
+                   AND strpos(p.prosrc, 'IF p_model_id=''ace-step-loop'' AND NOT private.music_paid_plan_active(v_user) THEN') > 0
+                   AND strpos(p.prosrc, 'RETURN jsonb_build_object(''ok'',false,''code'',''PLAN_UNAVAILABLE'')') > 0)
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = 'private.music_submit_pair_unbounded(text,uuid,text)'::regprocedure
+                   AND strpos(p.prosrc, 'IF q.model_id=''ace-step-loop'' AND NOT private.music_paid_plan_active(v_user) THEN RETURN jsonb_build_object(''ok'',false,''code'',''PLAN_UNAVAILABLE''); END IF;') > 0) THEN
+        RAISE EXCEPTION '0721 lost the beat loop plan check';
+    END IF;
 END $verify$;
 
 NOTIFY pgrst, 'reload schema';
