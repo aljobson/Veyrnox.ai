@@ -32,7 +32,7 @@ export const FOREST_RELAY_KEYS = Object.freeze({
 
 // Art direction and the editable film prompt, as written by the Designer (CANVAS-V2-DESIGN §6). These are model
 // prompts, kept in English like the rest of the prompt library; the node titles around them are translated.
-export const FOREST_RELAY_PROMPTS = Object.freeze({
+const FOREST_RELAY_PROMPTS = Object.freeze({
   characterSheet: 'Wide studio plate of an adult forest courier in indigo oilcloth, copper knee brace on left leg, translucent seed case, front/profile/back and hand detail.',
   sceneA: 'Wide fern tunnel at dusk, courier entering left, amber spores marking a broken timber path.',
   sceneB: 'Open rain basin, suspended reed bridge, courier left of a dark seed cradle, same costume.',

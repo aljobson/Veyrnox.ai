@@ -44,7 +44,6 @@ export function dataException({ file, owner, field, text, templateFile }) {
   if (/\/_lib\/oddlingStudio\.js$/.test(file) && owner === 'ODDLING_SCENES') return 'Editable scene prompt: OddlingStudio shows numbered scene buttons and sends canonical text to the model.';
   if (/\/_lib\/oddlingStudio\.js$/.test(file) && owner === 'ODDLING_STUDIO_SECTIONS' && field === 'hint') return 'No UI consumer: lib/oddlingKnowledge.js embeds these in canonical assistant retrieval data (ADR-0107 C2).';
   if (/\/_lib\/oddlingFeatureCharacters\.js$/.test(file) && owner === 'ODDLING_FEATURE_SOURCES' && field === 'label') return 'Canonical preset collection titles retained under ADR-0107; not the translated category hints.';
-  if (file === 'app/veyrnox/_lib/canvasV2Examples.mjs' && owner === 'FOREST_RELAY_PROMPTS') return 'Editable example prompt on the Canvas V2 Forest Relay board, sent verbatim to the model only after an explicit Create tap; card titles use app.canvasV2.example.* keys.';
   if (/\/_lib\/oddlingCatalog\.js$/.test(file) && owner === 'CATEGORY_ICONS' && /^[Mm][MmZzLlHhVvCcSsQqTtAaEe\d., +\-]+$/.test(text)) return 'Validated SVG path geometry.';
   if (/\/_lib\/(?:studioSkillIcons|studioWorkflows)\.js$/.test(file) && field === 'path' && /^[Mm][MmZzLlHhVvCcSsQqTtAaEe\d., +\-]+$/.test(text)) return 'Validated SVG path geometry.';
   return helperExceptions.find(rule => (!rule.file || rule.file.test(file)) && rule.pattern.test(text))?.reason;
