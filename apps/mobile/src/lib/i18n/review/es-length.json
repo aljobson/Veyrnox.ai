@@ -3763,9 +3763,9 @@
   },
   {
     "id": "musicPlaylists.next",
-    "english": "Next song",
+    "english": "Next track",
     "translation": "Canción siguiente",
-    "ratio": 1.89
+    "ratio": 1.7
   },
   {
     "id": "musicPlaylists.add",

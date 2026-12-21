@@ -38,7 +38,7 @@ export default {
     'music.about.keyMajor': '{note} major',
     'music.about.keyMinor': '{note} minor',
     'music.about.beatMix': 'Beat editor mix',
-    'music.back10': 'Back 10 seconds',
+    'music.back10': 'Rewind 10 seconds',
     'music.forward10': 'Forward 10 seconds',
     'music.progress': '{position} of {duration} seconds',
     'music.progressUnknown': '{position} seconds',

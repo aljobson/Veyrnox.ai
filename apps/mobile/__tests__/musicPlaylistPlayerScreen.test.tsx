@@ -62,3 +62,30 @@ test('refused initial start shows feedback and re-reads active state on retry', 
     expect(root.container.queryAll(n => n.children.includes(t('musicPlaylists.startRefused'))).length).toBeGreaterThan(0);
     RN.AppState.currentState = 'active'; await click(t('musicPlaylists.playAll')); expect(mockPort.play).toHaveBeenCalledTimes(1);
 });
+
+test('queue controls show the current title, seek in both directions and expose repeat state', async () => {
+    await act(async () => root.render(<PlaylistPlayer playlist={playlist} />));
+    await click(t('musicPlaylists.playAll'));
+    expect(root.container.queryAll(n => n.children.includes('First')).length).toBeGreaterThan(0);
+    await click(t('music.forward10'));
+    expect(mockPort.seekTo).toHaveBeenLastCalledWith(10);
+    await click(t('music.back10'));
+    expect(mockPort.seekTo).toHaveBeenLastCalledWith(0);
+    await click(t('musicPlaylists.repeat'));
+    expect(button(t('musicPlaylists.repeat')).props.accessibilityState.selected).toBe(true);
+    await click(t('musicPlaylists.next'));
+    expect(root.container.queryAll(n => n.children.includes('Second')).length).toBeGreaterThan(0);
+});
+
+test('one song shows clip-relative time with no queue controls', async () => {
+    mockApi.request.mockResolvedValueOnce({ ...song, id: songId, provenance: { crop: { start_seconds: 20, end_seconds: 95 } } });
+    await act(async () => root.render(<PlaylistPlayer playlist={{ ...playlist, songs: playlist.songs.slice(0, 1) }} />));
+    await click(t('musicPlaylists.playAll'));
+    expect(button(t('musicPlaylists.repeat'))).toBeUndefined();
+    expect(button(t('musicPlaylists.next'))).toBeUndefined();
+    await click(t('music.forward10'));
+    expect(mockPort.seekTo).toHaveBeenLastCalledWith(30);
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'progressbar')[0].props.accessibilityValue)
+        .toEqual({ min: 0, max: 75, now: 10 });
+    for (const value of ['0:10', '1:15']) expect(root.container.queryAll(n => n.children.includes(value)).length).toBeGreaterThan(0);
+});
