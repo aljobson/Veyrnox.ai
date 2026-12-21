@@ -1,3 +1,4 @@
+import { GateStateContext } from '../lib/GateStateContext';
 import { GenerationAccessContext } from '../billing/GenerationAccessContext';
 import { offerDismissed, offerNavigated } from '../lib/offerDismissal';
 import { takeOfferOrigin } from '../lib/offerFocus';
@@ -166,7 +167,9 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     useLayoutEffect(() => { if (!show) setPresented(false); }, [show]);
     return <>
         {confirmed && generationAccess && !show ? <PlanConfirmation /> : null}
-        <GenerationAccessContext.Provider value={billing}>{children}</GenerationAccessContext.Provider>
+        <GenerationAccessContext.Provider value={billing}>
+            <GateStateContext.Provider value={state}>{children}</GateStateContext.Provider>
+        </GenerationAccessContext.Provider>
         <Modal visible={show} onDismiss={() => {
             if (navigating.current) return;
             restore();
