@@ -84,7 +84,7 @@ export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
     titleKey: 'paywallOffer.example',
     video: '/examples/ellis-dance-trio.mp4',
     poster: null,
-    modelIds: ['nano-banana-pro-edit', 'kling-3.0-i2v'],
+    modelIds: ['nano-banana-pro-edit-grsai', 'kling-3.0-i2v'],
     isEllis: true,
 };
 
