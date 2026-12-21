@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { activateTestPublicHandle } from './lib/test-public-handle.mjs';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)) throw Error('isolated local DATABASE_URL required');
 const c = new pg.Client({ connectionString: url });
@@ -174,7 +175,7 @@ try {
     assert.equal((await wins(u)).all.views.total,0,'numeric zero is available data');
     await q("UPDATE public.social_analytics_posts SET metrics='{\"views\":\"not a number\"}' WHERE account_id=ANY($1::uuid[])",[accounts]);assert.equal((await wins(u)).all.views,null);
     // Cinema creator_id references cinema_profiles.user_id, the internal users id.
-    await scalar('SELECT public.create_cinema_profile($1,$2,$3) AS r',[u.auth,randomUUID(),{username:`wins_${randomUUID().replaceAll('-','').slice(0,16)}`,display_name:'Wins fixture'}]);
+    await scalar('SELECT public.create_cinema_profile($1,$2,$3) AS r',[u.auth,randomUUID(),{username:await activateTestPublicHandle(c,u.auth,'cinema'),display_name:'Wins fixture'}]);
     const content=randomUUID();await q("INSERT INTO public.cinema_content(id,creator_id,content_type,title,language) VALUES($1,$2,'SHORT','Wins fixture','en')",[content,u.id]);
     await q("INSERT INTO public.cinema_uploads(content_id,creator_id,create_key,file_size,fingerprint,state,created_at) VALUES($1,$2,$3,1,$4,'ready',$5)",[content,u.id,randomUUID(),'a'.repeat(64),before]);
     assert.equal(Date.parse((await wins(u)).milestones.find(m=>m.key==='first_cinema_upload').reached_at),Date.parse(before));

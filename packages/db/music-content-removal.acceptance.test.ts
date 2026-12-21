@@ -14,7 +14,11 @@ describe('Music content removal (0640)', { skip: !DATABASE_URL && 'DATABASE_URL 
         const auth = randomUUID();
         await db.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
         const user = await value('SELECT id FROM public.users WHERE auth_id=$1', [auth]);
-        return { auth, user, handle: `c_${user.replaceAll('-', '')}`.slice(0, 29) };
+        const claimed = await call('claim_own_generated_handle', [auth]);
+        assert.equal(claimed.ok, true, JSON.stringify(claimed));
+        const consent = await call('grant_handle_public_consent', [auth, 'music_creator', claimed.handle]);
+        assert.equal(consent.ok, true, JSON.stringify(consent));
+        return { auth, user, handle: claimed.handle };
     }
     async function song(u) {
         const id = randomUUID(), version = randomUUID(), key = randomUUID();
