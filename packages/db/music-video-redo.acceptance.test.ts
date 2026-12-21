@@ -455,8 +455,10 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     assert.deepEqual(await quoteRow(q1.quote_id), { supplier: 'crun', shot_endpoint: 'crun:wan/2-5-preview-t2v', shot_credits: 180 });
     const before = await totals(f), r1 = { ...f, ...ok(await submit(f, q1)), q: q1 }, [shot] = await ownJobs(r1);
     assert.equal(before.balance - (await totals(f)).balance, q1.total_credits);
-    const bought = [shot, r1.join_job_id, r1.final_job_id];
-    assert.deepEqual(await debits(bought), { n: 3, credits: q1.total_credits });
+    // A model order finishes with an assembly, so its final job is the join job (mv716_final): one join debit.
+    assert.equal(r1.final_job_id, r1.join_job_id);
+    const bought = [shot, r1.join_job_id];
+    assert.deepEqual(await debits(bought), { n: 2, credits: q1.total_credits });
     assert.equal((await job(shot)).credits, 180);
     // The redo's shot fails: the shot and the join are refunded exactly what was debited.
     ok(await rpc('ledger_refund', [shot, f.id, 180, 'refund:test'])); ok(await settle()); ok(await settle());
