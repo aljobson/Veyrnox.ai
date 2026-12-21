@@ -3,6 +3,7 @@ import { assertBeatWritable, BEAT_READ_ONLY_MESSAGE, capabilityGeneration, asser
 import { useI18n } from '../../../../../components/I18nProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
+import { fetchMediaBytes } from '../../../_lib/mediaFetch';
 import { loopSeconds, readLayers, writeLayers } from '../../../_lib/music/beat/magicBar.mjs';
 
 /**
@@ -30,7 +31,7 @@ export function useBeatLoopLayers(beatId, playing, current) {
   const load = useCallback(async (layer) => {
     if (buffers.current.has(layer.songId)) return buffers.current.get(layer.songId);
     const signed = await gatewayFetch(layer.audioUrl.replace(/^\/api\/v1/, ''));
-    const response = await fetch(signed.url);
+    const response = await fetchMediaBytes(signed.url);
     if (!response.ok) throw new Error('fetch');
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!context.current) context.current = new Context();

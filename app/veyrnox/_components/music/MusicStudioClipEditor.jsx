@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { encodeAudioBufferAsWav } from '../../_lib/performanceStudio';
+import { fetchMediaBytes } from '../../_lib/mediaFetch';
 import { VxAudio } from '../AudioBar';
 
 const MAX_PREVIEW_SECONDS = 60;
@@ -37,7 +38,7 @@ async function sourceBytes(sourceUrl) {
     }
     return new TextEncoder().encode(decodeURIComponent(payload)).buffer;
   }
-  const response = await fetch(sourceUrl, { credentials: 'same-origin' });
+  const response = await fetchMediaBytes(sourceUrl, { credentials: 'same-origin' });
   if (!response.ok) throw new Error('source_read_failed');
   return response.arrayBuffer();
 }

@@ -169,8 +169,8 @@ test('arrival model eligibility is shared, modality-specific and excludes gated,
     }
     assert.equal(templateModelEligible(other, { ...original, modality: null }), false);
     assert.equal(templateArrival(exact, catalog, query({ model: 'unknown' }), null).modelId, MODEL);
-    assert.equal(createPromptModelAvailable({ takesTopic: true }), false);
-    assert.equal(createPromptModelAvailable({ takesTopic: true }, true), true, 'Create retains its topic flag');
+    // Create offers topic rows to everyone (C-13); a template prompt is not a topic, so templates still skip them.
+    assert.equal(createPromptModelAvailable({ takesTopic: true }), true);
 });
 
 test('template-scoped storage reads preserve model precedence without weakening normal studio isolation', () => {
