@@ -31,6 +31,7 @@ const BLOCKED_REPLAY_PREFIXES = [
   '/app/admin',
   '/app/credits',
   '/social/connect/callback',
+  '/music/soundcloud/callback',
 ];
 
 const URL_PROPERTIES = [
