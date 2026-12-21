@@ -59,7 +59,7 @@
     "d3-shape": "^3.2.1",
     "mediabunny": "1.60.0",
     "motion": "^15.0.3",
-    "next": "^16.5.1",
+    "next": "^16.5.2",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -70,20 +70,20 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "@opennextjs/cloudflare": "^1.20.20",
+    "@opennextjs/cloudflare": "^1.21.0",
     "@reticlehq/next": "^4.3.0",
     "@reticlehq/react": "^4.3.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "22.20.8",
     "eslint": "^10.17.0",
-    "eslint-config-next": "^16.5.1",
+    "eslint-config-next": "^16.5.2",
     "postcss": "^8.5.35",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.3",
     "three": "0.187.0",
     "typescript": "6.0.3",
     "typescript-legacy": "npm:typescript@6.0.3",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.173.1"
   },
   "overrides": {
     "@node-minify/core": {
