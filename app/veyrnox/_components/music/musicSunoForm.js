@@ -97,10 +97,11 @@ export function sunoCustomQuoteRequest({ model, draft, controls, songLanguage = 
   };
 }
 
-/** A missing or paused model is not a plan problem: subscribing would not unblock it. */
+/** A missing or paused model is not a plan problem; only a model that still says it needs a plan asks for one. */
 export function sunoCustomBlockReason(model) {
   if (!model || model.service_available === false) return 'custom_unavailable';
-  return model.available === false ? 'plan_required' : '';
+  if (model.available !== false) return '';
+  return model.requires_paid_plan === true ? 'plan_required' : 'custom_unavailable';
 }
 
 /** The one field the person still has to fill before Review price, or '' when the form is complete. */
