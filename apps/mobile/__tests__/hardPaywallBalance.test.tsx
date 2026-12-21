@@ -1,3 +1,5 @@
+import { useWelcomeFlow } from '../src/lib/WelcomeFlow';
+import { useEffect } from 'react';
 import { createApiClient } from '../src/lib/api';
 import { requestOffer } from '../src/lib/paywallPrompt';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
@@ -15,7 +17,7 @@ const mockBilling = {
     refreshSales: jest.fn(), refreshGenerationAccess: jest.fn(),
     offerings: { all: { generation: { availablePackages: [pkg('monthly', 'ai.veyrnox.generation.starter.monthly', 10)] } } },
 };
-jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => false }));
+jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => mockEnabled }));
 const mockGetBalance = jest.fn(async (): Promise<unknown> => ({ balance: 0, free_credits: 0, free_expires_at: null }));
 const mockApi = { request: (path: string) => mockRequest(path), getBalance: () => mockGetBalance() };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn', signOut: jest.fn() }) }));
@@ -24,6 +26,14 @@ jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
+let mockEnabled = false;
+let flow: ReturnType<typeof useWelcomeFlow>;
+function FlowProbe() {
+    const current = useWelcomeFlow();
+    useEffect(() => { flow = current; }, [current]);
+    return null;
+}
+jest.mock('../src/lib/firstRunPending', () => ({ useFirstRunPending: () => false }));
 let mockPath = '/';
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ push: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
@@ -203,4 +213,55 @@ test('a server 402 overrides stale access without repeating the chat request', a
     });
     expect(send).toHaveBeenCalledTimes(1);
     expect(paywall()).toBeGreaterThan(0);
+});
+
+
+describe('automatic signed-in offer', () => {
+    beforeEach(() => { mockEnabled = true; });
+    afterEach(() => { mockEnabled = false; mockBilling.paidAccess = false; mockBilling.accessResolved = true; });
+    const screen = () => act(async () => root.render(<HardPaywallGate><FlowProbe /></HardPaywallGate>));
+
+    test('opens by default at zero, and stays closed after dismissal', async () => {
+        await screen();
+        const modal = root.container.queryAll(n => n.props.testID === 'hard-paywall')[0];
+        expect(modal).toBeDefined();
+        await act(async () => modal.props.onAccessibilityEscape());
+        mockPath = '/library';
+        await screen();
+        expect(paywall()).toBe(0);
+    });
+
+    test.each([0, 10])('shows only after Welcome Vibe with %i credits and resumes the chosen tool', async balance => {
+        mockGetBalance.mockResolvedValue({ balance });
+        mockPath = '/first-run';
+        await screen();
+        expect(paywall()).toBe(0);
+        flow!.deferTool('/editor');
+        mockPath = '/vibe';
+        await screen();
+        await act(async () => { expect(flow!.finishVibe()).toBe('/editor'); });
+        expect(paywall()).toBe(0);
+        mockPath = '/editor';
+        await screen();
+        expect(paywall()).toBeGreaterThan(0);
+        const modal = root.container.queryAll(n => n.props.testID === 'hard-paywall')[0];
+        await act(async () => modal.props.onAccessibilityEscape());
+        await screen();
+        expect(paywall()).toBe(0);
+    });
+
+    test.each([0, 10])('waits for plan resolution and skips paid accounts with %i credits', async balance => {
+        mockBilling.accessResolved = false;
+        mockGetBalance.mockResolvedValue({ balance });
+        mockPath = '/vibe';
+        await screen();
+        await act(async () => { flow!.finishVibe(); });
+        mockPath = '/';
+        await screen();
+        expect(paywall()).toBe(0);
+        mockBilling.paidAccess = true;
+        mockBilling.accessResolved = true;
+        await screen();
+        expect(paywall()).toBe(0);
+    });
 });
