@@ -61,6 +61,13 @@ test('the film shows no gated model, since the price list it prints is the open 
     assert.deepEqual(filmPrices().filter(({ id }) => gated.has(id)), []);
 });
 
+test('the film shows no staged or retired model, only what the live shelf sells', () => {
+    const staged = new Set(MODELS.filter((m) => m.staged).map((m) => m.id));
+    assert.deepEqual(filmPrices().filter(({ id }) => staged.has(id)), []);
+    // ACE-Step (legacy) is not on the live shelf; ACE-Step 1.5 is.
+    assert.deepEqual(filmPrices().filter(({ id }) => id === 'ace-step'), []);
+});
+
 test('the landing page mounts the film and gives it a text summary', () => {
     assert.match(read('../app/veyrnox/page.js'), /<ScreeningRoom \/>/);
     const section = read('../app/veyrnox/_sections/film.js');
