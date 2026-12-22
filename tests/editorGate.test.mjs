@@ -15,7 +15,7 @@ test('the editor rollout is preserved in both environments with owner-authorized
     assert.equal(config.vars.TENANT_PROJECTS_ENABLED, 'true');
     assert.equal(config.vars.EDITOR_MULTITRACK_ENABLED, 'true');
     assert.equal(config.vars.EDITOR_SHARED_TOOLS_ENABLED, 'true');
-    assert.equal(config.vars.PROJECT_MEDIA_UPLOADS_ENABLED, 'false');
+    assert.equal(config.vars.PROJECT_MEDIA_UPLOADS_ENABLED, undefined);
     // ADR-0145: the Cinema switches live in one JSON var.
     assert.equal(JSON.parse(config.vars.CINEMA_RUNTIME_FLAGS).subscriptions, 'false');
     assert.equal(JSON.parse(config.vars.CINEMA_RUNTIME_FLAGS).unlocks, 'false');

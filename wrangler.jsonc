@@ -84,7 +84,7 @@
     "MULTI_REFERENCE_ENABLED": "true",
     "TENANT_PROJECTS_ENABLED": "true",
     // Cloud documents do not enable device-media uploads (ADR-0056 / roadmap D1).
-    "PROJECT_MEDIA_UPLOADS_ENABLED": "false",
+    // PROJECT_MEDIA_UPLOADS_ENABLED is omitted: absent is off (the code requires the exact value "true"). Frees a text binding.
     // JOB_CANCEL_ENABLED (ADR job cancel) is omitted: absent is off. Needs FAL_DURABLE_DISPATCH_ENABLED to have anything to cancel.
     // The four fal rollout controls are intentionally omitted in production.
     // Their code paths require the exact value "true", so absence is fail-closed
@@ -165,7 +165,7 @@
     // cancellation and paid-checkout recovery remain available while enabled.
     "SUBSCRIPTIONS_ENABLED": "true",
     // Paid-only policy (owner, 2026-12-03): no trial and no free generation value in production.
-    "SUBSCRIPTION_TRIAL_ENABLED": "false",
+    // SUBSCRIPTION_TRIAL_ENABLED is omitted: absent is off (the code requires the exact value "true"). Frees a text binding.
     // Cinema first activation. Paid access and monetisation remain closed.
     // Merge only after the documented production cutover gates pass.
     // ADR-0145: the nine Cinema and creator switches that cinemaFeatures() reads live in this one JSON binding

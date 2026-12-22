@@ -38,12 +38,12 @@ test('trial policy returns 3 days only when SUBSCRIPTION_TRIAL_ENABLED is explic
   }
 });
 
-test('the trial flag is false in production and staging', () => {
+test('the trial flag is absent (off) in production and false in staging', () => {
   const text = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
   const hits = text.match(/^\s*"SUBSCRIPTION_TRIAL_ENABLED":\s*"([^"]*)"/gm) || [];
-  assert.equal(hits.length, 2);
-  for (const hit of hits) assert.match(hit, /"false"$/);
-  assert.ok(text.indexOf('"SUBSCRIPTION_TRIAL_ENABLED"') < text.indexOf('"env"'));
+  assert.equal(hits.length, 1);
+  assert.match(hits[0], /"false"$/);
+  assert.ok(text.indexOf('"SUBSCRIPTION_TRIAL_ENABLED"') > text.indexOf('"env"'), 'the only explicit value is in staging');
 });
 
 test('checkout sends trial_period_days only when a trial is asked for, and refuses nonsense', async () => {
