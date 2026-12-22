@@ -19,7 +19,7 @@ test('Publish renders account pictures through AccountAvatar and remembers faile
 test('the image policy is not widened for network avatar hosts', () => {
   const csp = read('lib/contentSecurityPolicy.mjs');
   for (const host of ['licdn.com', 'cdninstagram.com', 'fbcdn', 'tiktokcdn', 'pbs.twimg.com', 'ggpht.com']) {
-    assert.doesNotMatch(csp, new RegExp(host.replace('.', '\\.')), host);
+    assert.equal(csp.includes(host), false, host);
   }
 });
 
@@ -36,7 +36,15 @@ test('a failed account picture shows the network logo', async (t) => {
     t.skip('react is not installed here; CI runs this');
     return;
   }
-  const f = fixture('en', '/app/publish', { messages: await appMessagesFor('en') });
+  const f = fixture('en', '/app/publish', {
+    messages: await appMessagesFor('en'),
+    moduleMocks: {
+      './NetworkLogo': {
+        __esModule: true,
+        default: () => React.createElement('svg', { viewBox: '0 0 24 24' }),
+      },
+    },
+  });
   const { AccountAvatar } = f.load('app/veyrnox/app/publish/AccountAvatar.js');
   const url = 'https://media.licdn.com/dms/image/avatar.jpg';
   const failures = [];

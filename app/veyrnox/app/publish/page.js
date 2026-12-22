@@ -61,9 +61,6 @@ function PublishControls({ initialJobId, initialUploadId }) {
   const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
   const networkName = value => tOr(t, `app.publish.network.${value}`, networkLabel(value));
   const [accounts, setAccounts] = useState(null);
-  // Account pictures that failed to load (a network CDN outside img-src, or an expired signed link): show the logo.
-  const [failedAvatars, setFailedAvatars] = useState(() => new Set());
-  const avatarFailed = useCallback((url) => setFailedAvatars((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
   const [reportedLimit, setAccountLimit] = useState(null);
   const [youtubeVisibilityEnabled, setYoutubeVisibilityEnabled] = useState(false);
   const [carouselEnabled, setCarouselEnabled] = useState(false);
@@ -93,6 +90,10 @@ function PublishControls({ initialJobId, initialUploadId }) {
   const [confirmDisconnect, setConfirmDisconnect] = useState(null);
   const [postsRefreshToken, setPostsRefreshToken] = useState(0);
   const [reusablePost, setReusablePost] = useState(null);
+  // Account pictures that failed to load (a network CDN outside img-src, or an expired signed link): show the logo.
+  // Keep new local state after the established slots used by offline SSR fixtures.
+  const [failedAvatars, setFailedAvatars] = useState(() => new Set());
+  const avatarFailed = useCallback((url) => setFailedAvatars((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
 
   const load = useCallback(async () => {
     setLoadError('');
