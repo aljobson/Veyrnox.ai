@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HYDRATE_TTL_MS, hydrateRows, hydrationLog, markHydrated, rowsToHydrate } from '../app/veyrnox/_lib/libraryHydrate.mjs';
+import { HYDRATE_TTL_MS, hydrateRows, hydrationLog, markHydrated, rowsToHydrate } from '../app/veyrnox/_lib/libraryRows.js';
 import { mergeHydrated } from '../app/veyrnox/_lib/jobWindow.js';
 
 // UAT 22 Dec INFO-8: each "Load more" re-fetched the state and signed link of every visible card. Signed links share a
@@ -85,4 +85,14 @@ test('the Library page hydrates through the log and resets it per account', () =
     assert.match(page, /await hydrateRows\(window_, log, \{/);
     assert.match(page, /if \(!cancelled && results\.length\) \{\s*setRows\(\(prev\) => mergeHydrated\(prev, results\)\);\s*markHydrated\(log, done, now\);/);
     assert.doesNotMatch(page, /gatewayFetch\(`\/jobs\/\$\{h\.job_id\}\/asset`\)/, 'no whole-window link fetch left in the page');
+});
+
+test('the Library hydration helpers stay inside the bounded Vey knowledge walk', async () => {
+    // A separate helper module took one of the route walk's 128 module slots and pushed SmartCutFeedback out of the
+    // Library's Vey knowledge. The helpers live in libraryRows.js, which the page already imports.
+    const page = readFileSync(new URL('../app/veyrnox/app/library/page.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(page, /libraryHydrate/);
+    const { AUTO_PRODUCT_INVENTORY } = await import('../lib/generatedProductInventory.js');
+    const library = AUTO_PRODUCT_INVENTORY.find((entry) => entry.route === '/app/library');
+    assert.ok(library.controls.includes('Was this Smart Cut helpful?'), 'Smart Cut feedback is part of the Library knowledge');
 });
