@@ -105,3 +105,20 @@ test('the player has a pause control and never preloads the file', () => {
     assert.match(player, /onError=\{\(\) => setFailed\(true\)\}/);
     assert.match(player, /\{!failed && \(/);
 });
+
+test('the approved one-app copy resolves to real text in every locale', async () => {
+    const { translator } = await import('../lib/i18n/translate.mjs');
+    const keys = ['home.breakthrough.point1', 'home.breakthrough.point2', 'home.breakthrough.point3', 'home.breakthrough.point4', 'home.breakthrough.close'];
+    const english = translator('en');
+    for (const locale of ['de', 'fr', 'ja', 'zh']) {
+        const t = translator(locale);
+        for (const key of keys) {
+            assert.notEqual(t(key), key, `${locale} shows the raw key ${key}`);
+            assert.equal(t(key), english(key), `${locale} falls back to English for ${key}`);
+        }
+    }
+});
+
+test('the hero renders the approved lead line from the English messages', () => {
+    assert.match(read('../app/veyrnox/_sections/hero.js'), /\{t\('home\.hero\.lead'\)\}/);
+});
