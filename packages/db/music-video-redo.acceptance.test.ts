@@ -417,4 +417,74 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     assert.deepEqual(await one(`SELECT condeferrable,condeferred FROM pg_constraint WHERE conrelid='public.music_video_quotes'::regclass
       AND contype='f' AND confrelid='public.music_video_requests'::regclass`), { condeferrable: true, condeferred: true });
   });
+
+  // 0727 (PASS 1/2, Security L-1 / QA L-2): Hailuo 02 and Wan 2.5 shots moved from kie to Crun. A redo of an order sold on
+  // kie runs on Crun, so it pays at least today's price, and a redo of that redo cannot bring the old price back.
+  const modelOrder = async (model: string, seconds: number, shots: number) => {
+    const f = await fixture();
+    ok(await rpc('ledger_grant', [f.id, 3000, 'grant:test', randomUUID()]));
+    const q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, seconds, '16:9', '720p', 'blue',
+      JSON.stringify(Array.from({ length: shots }, (_, i) => `shot ${i}`)), model]));
+    return { ...f, ...ok(await submit(f, q)), q };
+  };
+  const failJoin = async (f: any, ids: string[] = f.shot_job_ids) => {
+    await storeShots({ ...f, shot_job_ids: ids });
+    ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+    ok(await rpc('music_video_settle_lip_sync', [100]));
+  };
+  // Rewrites a bought quote as it was sold before 0727, inside the test's rolled-back transaction. Replica role skips the
+  // immutability trigger; the table's CHECKs (terms, total) still apply.
+  const soldAs = async (quoteId: string, supplier: string, credits: number) => {
+    await c.query('SET LOCAL session_replication_role = replica');
+    const r = await c.query(`UPDATE public.music_video_quotes q SET supplier=$2::text,
+      shot_endpoint=CASE WHEN $2::text='kie' THEN (SELECT k.endpoint FROM private.mv727_kie_shots() k WHERE k.model=q.shot_model_id) ELSE q.shot_endpoint END,
+      shot_credits=$3::integer, total_credits=$3::integer*CASE WHEN q.redo_of_request_id IS NULL THEN jsonb_array_length(q.shot_prompts)
+      ELSE cardinality(q.redo_ordinals) END+q.join_credits WHERE q.id=$1`, [quoteId, supplier, credits]);
+    await c.query('SET LOCAL session_replication_role = origin');
+    assert.equal(r.rowCount, 1);
+  };
+  const quoteRow = (id: string) => one('SELECT supplier,shot_endpoint,shot_credits FROM public.music_video_quotes WHERE id=$1', [id]);
+
+  it('0727: a redo of a Wan order sold on kie at 93 pays 180 on Crun, a redo of that redo too, and a failed redo refunds its debit', async () => {
+    const f = await modelOrder('wan-2.5-kie', 10, 2);
+    assert.equal(f.q.shot_credits, 180);
+    await failJoin(f); await soldAs(f.q.quote_id, 'kie', 93);
+    const q1 = ok(await redoQuote(f, [1]));
+    assert.equal(q1.shot_credits, 180, 'not the source order\'s 93');
+    assert.equal(q1.total_credits, 180 + q1.join_credits);
+    assert.deepEqual(await quoteRow(q1.quote_id), { supplier: 'crun', shot_endpoint: 'crun:wan/2-5-preview-t2v', shot_credits: 180 });
+    const before = await totals(f), r1 = { ...f, ...ok(await submit(f, q1)), q: q1 }, [shot] = await ownJobs(r1);
+    assert.equal(before.balance - (await totals(f)).balance, q1.total_credits);
+    // A model order finishes with an assembly, so its final job is the join job (mv716_final): one join debit.
+    assert.equal(r1.final_job_id, r1.join_job_id);
+    const bought = [shot, r1.join_job_id];
+    assert.deepEqual(await debits(bought), { n: 2, credits: q1.total_credits });
+    assert.equal((await job(shot)).credits, 180);
+    // The redo's shot fails: the shot and the join are refunded exactly what was debited.
+    ok(await rpc('ledger_refund', [shot, f.id, 180, 'refund:test'])); ok(await settle()); ok(await settle());
+    for (const id of bought) assert.equal(await refundCount(id), 1, id);
+    assert.equal((await one('SELECT sum(delta)::int credits FROM public.ledger_entries WHERE job_id=ANY($1::uuid[]) AND delta>0', [bought])).credits, q1.total_credits);
+    assert.equal((await totals(f)).balance, before.balance);
+    // Redo of the redo, even if that redo had been sold on kie at 93 before 0727.
+    await soldAs(q1.quote_id, 'kie', 93);
+    const q2 = ok(await redoQuote(r1, [1]));
+    assert.equal(q2.shot_credits, 180, 'a redo of a redo cannot carry 93');
+    const r2 = { ...r1, ...ok(await submit(r1, q2)), q: q2 };
+    assert.deepEqual(await debits(await ownJobs(r2)), { n: 1, credits: 180 });
+  });
+
+  it('0727: a redo on the supplier its order was sold on keeps that order\'s shot price; Hailuo 02 redos stay at 47', async () => {
+    const g = await modelOrder('wan-2.5-kie', 10, 2);
+    await failJoin(g); await soldAs(g.q.quote_id, 'crun', 150);
+    const same = ok(await redoQuote(g, [1]));
+    assert.equal(same.shot_credits, 150, 'the 0716 redo rule is unchanged on the same supplier');
+    assert.deepEqual(await debits(await ownJobs({ ...g, ...ok(await submit(g, same)) })), { n: 1, credits: 150 });
+    const h = await modelOrder('hailuo-02-kie', 12, 2);
+    assert.equal(h.q.shot_credits, 47);
+    await failJoin(h); await soldAs(h.q.quote_id, 'kie', 47);
+    const hq = ok(await redoQuote(h, [2]));
+    assert.equal(hq.shot_credits, 47);
+    assert.deepEqual(await quoteRow(hq.quote_id), { supplier: 'crun', shot_endpoint: 'crun:minimax/hailuo-02', shot_credits: 47 });
+    assert.deepEqual(await debits(await ownJobs({ ...h, ...ok(await submit(h, hq)) })), { n: 1, credits: 47 });
+  });
 });

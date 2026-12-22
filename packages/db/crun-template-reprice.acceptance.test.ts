@@ -103,7 +103,7 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
         const transactional = sql.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
         const client = await pool.connect();
         // 0641 counts the base Music offer and the Sana image offer among its 61 active rows;
-        // 0656 unlists ACE-Step, 0675 retires Sana, 0723 the 47-Credit Nano Banana Pro Edit and 0724 Veo 3.1 and Veo 3.1 Fast. 0725 moves Seedance 2.0 Photo to Crun's cost. It also predates 0673's proved CRUN
+        // 0656 unlists ACE-Step, 0675 retires Sana, 0723 the 47-Credit Nano Banana Pro Edit and 0724 Veo 3.1 and Veo 3.1 Fast. 0725 moves Seedance 2.0 Photo to Crun's cost. 0727 moves Hailuo 02 and Wan 2.5 to Crun's cost and Wan to 180. It also predates 0673's proved CRUN
         // reprice of the FLUX 1K alias and 0674's CRUN switch for both Nano Pro rows.
         // Restore those historical inputs (including the SANA and ACE-Step rows later
         // migrations removed) for the replay.
@@ -119,6 +119,9 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
                     await client.query("UPDATE public.model_catalog SET active=true WHERE id IN ('veo-3.1-kie','veo-3.1-fast-kie')"); // 0724
                     await client.query("UPDATE public.model_catalog SET provider_cost_per_unit=0.0250 WHERE id='flux-2-pro-1k-kie'");
                     await client.query("UPDATE public.model_catalog SET provider_cost_per_unit=1.0250 WHERE id='seedance-2.0-photo-kie'"); // 0725 Crun first
+                    await client.query("UPDATE public.model_catalog SET provider_cost_per_unit=0.1500 WHERE id='hailuo-02-kie'"); // 0727 Crun first
+                    // One statement: the margin floor refuses Crun's Wan cost ($0.5825) at 93 credits.
+                    await client.query("UPDATE public.model_catalog SET provider_cost_per_unit=0.3000,credits_5s=93 WHERE id='wan-2.5-kie'"); // 0727
                     await client.query(`UPDATE public.model_catalog SET provider_cost_per_unit=0.0271,credits_5s=9
                         WHERE id IN ('nano-banana-pro-grsai','nano-banana-pro-edit-grsai')`);
                     await client.query(transactional);

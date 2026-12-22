@@ -7,12 +7,19 @@ import { PROMPT_ROUTES, withRoutePromptLimit } from '../lib/promptRouteLimits.js
 import { FALLBACK_MODEL_ENDPOINTS } from '../lib/fallbackModelCapabilities.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
 
-// Seedance 2.0 Photo on Crun (migration 0725). One paid probe, 2026-12-21. Hailuo 02 and Wan 2.5 follow in a later PR.
+// Seedance 2.0 Photo on Crun (migration 0725), then Hailuo 02 and Wan 2.5 (migration 0727). One paid probe each, 2026-12-21.
 const SEEDANCE = 'bytedance/seedance2-0-i2v';
 const ID = 'seedance-2.0-photo-kie';
 const CRUN = `crun:${SEEDANCE}`;
 const KIE = 'market:bytedance/seedance-2';
 const PICTURE = 'https://cdn.example.test/a.jpg';
+const HAILUO = 'minimax/hailuo-02';
+const WAN = 'wan/2-5-preview-t2v';
+const sql727 = readFileSync('packages/db/schema/supabase/0727_crun_hailuo_wan_first.sql', 'utf8');
+const MODELS_727 = [
+  { id: 'hailuo-02-kie', kie: 'market:hailuo/02-text-to-video-standard', crun: `crun:${HAILUO}`, credits: 47, crunCredits: 30, cost: 0.1456, kieCost: 0.1500 },
+  { id: 'wan-2.5-kie', kie: 'market:wan/2-5-text-to-video', crun: `crun:${WAN}`, credits: 180, crunCredits: 120, cost: 0.5825, kieCost: 0.3000 },
+];
 const sql = readFileSync('packages/db/schema/supabase/0725_crun_seedance_photo_first.sql', 'utf8');
 
 test('Seedance Photo sends one picture at 720p with sound, 5 or 10 s, in the six ratios', () => {
@@ -39,11 +46,11 @@ test('Seedance Photo refuses a missing picture, two pictures, plain http, short 
   assert.ok(refused({ prompt: 'abc', image_url: PICTURE, video_url: PICTURE }));
 });
 
-test('the Seedance endpoint parses as a Crun video model; Hailuo and Wan on Crun are not in this change', () => {
-  assert.deepEqual(parseEndpoint(CRUN), { model: SEEDANCE });
-  assert.equal(endpointKind(CRUN), 'video');
-  assert.equal(parseEndpoint('crun:minimax/hailuo-02'), null);
-  assert.equal(parseEndpoint('crun:wan/2-5-preview-t2v'), null);
+test('the three endpoints parse as Crun video models', () => {
+  for (const model of [SEEDANCE, HAILUO, WAN]) {
+    assert.deepEqual(parseEndpoint(`crun:${model}`), { model });
+    assert.equal(endpointKind(`crun:${model}`), 'video');
+  }
 });
 
 test('the public picker is the same on Crun as on kie, so no page changes', () => {
@@ -96,4 +103,116 @@ test('0725 asserts each step and runs in one transaction', () => {
   assert.match(sql, /GET DIAGNOSTICS affected = ROW_COUNT/);
   assert.match(sql, /IF affected <> 2 THEN/);
   assert.ok(sql.includes("priority = 2 AND supplier = 'kie' AND endpoint = 'market:bytedance/seedance-2' AND cost_per_unit = 1.0250"));
+});
+
+test('Hailuo 02 sends 6 s at 768P with the optimiser off, and takes no picture, shape or other length', () => {
+  assert.deepEqual(buildRequest({ model: HAILUO }, { prompt: 'a red boat', duration_seconds: 5 }), {
+    ok: true,
+    body: { model: HAILUO, input: { prompt: 'a red boat', duration: 6, resolution: '768P', prompt_optimizer: false } },
+  });
+  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', duration_seconds: 10 }).error);
+  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', image_url: PICTURE }).error);
+  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', aspect_ratio: '16:9' }).error);
+  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'x'.repeat(1501) }).error);
+});
+
+test('Wan 2.5 sends 720P single shot with prompt extension off, 5 or 10 s, three ratios', () => {
+  assert.deepEqual(buildRequest({ model: WAN }, { prompt: 'a red boat', aspect_ratio: '9:16', duration_seconds: 10 }), {
+    ok: true,
+    body: { model: WAN, input: { prompt: 'a red boat', duration: 10, resolution: '720P', aspect_ratio: '9:16', prompt_extend: false, shot_type: 'single' } },
+  });
+  assert.equal(buildRequest({ model: WAN }, { prompt: 'a red boat' }).body.input.aspect_ratio, '16:9');
+  assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', aspect_ratio: '4:3' }).error);
+  assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', duration_seconds: 8 }).error);
+  assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', image_url: PICTURE }).error);
+  assert.ok(buildRequest({ model: WAN }, { prompt: 'x'.repeat(1501) }).error);
+});
+
+test('Hailuo and Wan: the public picker is the same on Crun as on kie, and the fallback names Crun', () => {
+  for (const { id, kie, crun, credits } of MODELS_727) {
+    assert.ok(capabilityFor(crun), crun);
+    assert.deepEqual(
+      publicCapabilities(withRoutePromptLimit(id, capabilityFor(crun))),
+      publicCapabilities(withRoutePromptLimit(id, capabilityFor(kie))),
+      id,
+    );
+    assert.deepEqual(PROMPT_ROUTES[id], [crun, kie], id);
+    assert.equal(FALLBACK_MODEL_ENDPOINTS[id], crun, id);
+    assert.equal(MODELS.find((m) => m.id === id).credits, credits, id);
+  }
+});
+
+test('prices: Wan is ceil(120 x 1.5) = 180; Hailuo 47 and Wan 180 cover both routes at the 3,245 micro-dollar floor', () => {
+  assert.equal(Math.ceil(120 * 1.5), 180);
+  for (const { id, credits, crunCredits, cost, kieCost } of MODELS_727) {
+    assert.equal(Math.round(crunCredits / 206 * 10000) / 10000, cost, id);
+    assert.ok(cost * 1e6 <= credits * 3245, `${id} Crun cost over the floor`);
+    assert.ok(kieCost * 1e6 <= credits * 3245, `${id} kie cost over the floor`);
+  }
+  assert.ok(0.5825 * 1e6 > 93 * 3245, 'the old Wan price sits under Crun');
+});
+
+test('0727 records each probe on its Crun route and puts Crun first through the guarded reorder', () => {
+  for (const task of ['0a8eccfa-e695-42bb-adef-bcc2dc6056ae', 'e10f8672-7535-4dfe-a432-52cae13ef4ad']) {
+    assert.match(sql727, new RegExp(`parity_record = 'probe 2026-12-21 \\(owner\\): [^']*${task}`));
+  }
+  for (const { id, crun, cost } of MODELS_727) assert.ok(sql727.includes(`('${id}', '${crun}', ${cost.toFixed(4)}, `), id);
+  assert.match(sql727, /ON CONFLICT \(model_id, supplier, endpoint\) DO NOTHING/);
+  assert.match(sql727, /ORDER BY CASE supplier WHEN 'crun' THEN 0 ELSE 1 END, priority/);
+  assert.match(sql727, /IF NOT COALESCE\(\(res->>'ok'\)::boolean, false\)/);
+  assert.match(sql727, /IF total <> 2 THEN/);
+  assert.match(sql727, /IF affected <> 4 THEN/);
+  assert.match(sql727, /^BEGIN;$/m);
+  assert.match(sql727, /^COMMIT;$/m);
+  assert.doesNotMatch(sql727, /\bDELETE\s+FROM\b|\bTRUNCATE\b|\bDROP\s+(TABLE|FUNCTION|CONSTRAINT)\b/i);
+  const code = sql727.split('\n').filter((line) => !line.trimStart().startsWith('--')).join('\n');
+  assert.doesNotMatch(code, /seedance-2\.0-photo/, 'Seedance Photo is 0725');
+});
+
+test('0727 raises Wan to 180 before the reorder and changes no other price', () => {
+  const raise = sql727.indexOf('SET credits_5s = 180');
+  assert.ok(raise > 0 && raise < sql727.indexOf('public.model_route_reorder('));
+  assert.match(sql727, /WHERE id = 'wan-2\.5-kie' AND active AND credits_5s IN \(93, 180\)/);
+  assert.equal(sql727.match(/SET credits_5s/g).length, 1);
+  assert.equal(sql727.match(/UPDATE public\.model_catalog/g).length, 1);
+  assert.match(sql727, /credits_5s = 47\)/);
+});
+
+test('0727 documents the Worker-first order and keeps queued kie Music Video orders on kie', () => {
+  assert.match(sql727, /ORDER: deploy the Worker with this PR FIRST, then apply this migration/);
+  assert.ok(sql727.indexOf("('hailuo-02-kie','crun','crun:minimax/hailuo-02',6,'768p',1500,'assembly','per_second')") > 0);
+  assert.ok(sql727.indexOf("('wan-2.5-kie','crun','crun:wan/2-5-preview-t2v',5,'720p',800,'assembly','per_second')") > 0);
+  assert.match(sql727, /CREATE OR REPLACE FUNCTION private\.mv727_kie_shots\(\)/);
+  assert.match(sql727, /CASE WHEN q\.supplier='kie' THEN private\.mv727_kie_payload\(/);
+  assert.match(sql727, /REVOKE ALL ON FUNCTION public\.music_video_submit\(text,uuid,text\) FROM PUBLIC,anon,authenticated,service_role;\nGRANT EXECUTE ON FUNCTION public\.music_video_submit\(text,uuid,text\) TO service_role;/);
+  assert.match(sql727, /pg_advisory_xact_lock\(716, 716\)/);
+});
+
+test('0727 copies the 0716 submit and claim bodies with only the two named changes', () => {
+  const v716 = readFileSync('packages/db/schema/supabase/0716_music_video_models.sql', 'utf8');
+  const body = (text, name) => {
+    const start = text.indexOf(`CREATE OR REPLACE FUNCTION ${name}(`);
+    return text.slice(start, text.indexOf('END $function$;', start));
+  };
+  const guard = "\n -- 0727: a quote for terms no longer sold (a kie Hailuo or Wan quote from before 0727) must be quoted again.\n IF NOT EXISTS(SELECT FROM private.mv716_models() m WHERE (m.model,m.supplier,m.endpoint)=(q.shot_model_id,q.supplier,q.shot_endpoint)) THEN RETURN jsonb_build_object('ok',false,'code','PRICE_CHANGED'); END IF;";
+  assert.equal(body(sql727, 'public.music_video_submit').replace(guard, ''), body(v716, 'public.music_video_submit'));
+  const compare = "d.payload=private.mv716_payload(q.shot_model_id,q.aspect,q.look,q.shot_prompts->>(s.ordinal-1)))";
+  assert.equal(
+    body(sql727, 'private.mv716_claim').replace(/d\.payload=CASE WHEN[\s\S]*? END\)/, compare),
+    body(v716, 'private.mv716_claim'));
+  // mv716_price: only the redo unit changes (PASS 1/2, Security L-1 / QA L-2).
+  const price = (text) => {
+    const start = text.indexOf('CREATE OR REPLACE FUNCTION private.mv716_price(');
+    return text.slice(start, text.indexOf('\n$fn$;', start));
+  };
+  const redo = /  -- 0727: a redo keeps[\s\S]*?\n  unit:=CASE WHEN oldq\.supplier IS DISTINCT FROM spec\.supplier THEN GREATEST\(oldq\.shot_credits,unit\) ELSE oldq\.shot_credits END;/;
+  assert.match(price(sql727), redo);
+  assert.equal(price(sql727).replace(redo, '  unit:=oldq.shot_credits;'), price(v716));
+  assert.ok(sql727.indexOf('FUNCTION private.mv716_price(') > sql727.indexOf('FUNCTION private.mv716_models()'));
+  assert.match(sql727, /'private\.mv716_price\(text,text,integer,uuid,uuid\)'/);
+});
+
+test('0727 is applied only after the landing film is rendered again with Wan at 180', () => {
+  assert.match(sql727, /ORDER: deploy the Worker with this PR FIRST, then apply this migration, and only after the landing film has been\n-- rendered again on the Mac with Wan at 180/);
+  assert.match(readFileSync('app/veyrnox/_lib/film.js', 'utf8'), /RENDER PENDING \(0727\)/);
 });
