@@ -234,7 +234,7 @@
     {
       "file": "app/veyrnox/_lib/editorExport.mjs",
       "code": "this_browser_cannot_encode_aac_audio_use_desktop",
-      "english": "This browser cannot encode AAC audio. Use desktop Google Chrome."
+      "english": "This browser cannot encode AAC audio, which MP4 and MOV exports need. Export in Google Chrome on a Mac or Windows computer. Firefox and Chrome on Linux cannot encode AAC."
     },
     {
       "file": "app/veyrnox/_lib/editorExport.mjs",

@@ -14,8 +14,8 @@ test('I-14: the form and the 409 both say two music videos may be open at a time
   for (const locale of LOCALES) {
     const m = await messages(locale, 'music-video');
     assert.ok(m['app.music.video.err.too_many_open'].startsWith(m['app.music.video.limit.open']), locale);
-    // Arabic says "two" with the dual form (فيديوهين), not a digit.
-    assert.match(m['app.music.video.limit.open'], locale === 'ar' ? /فيديوهين/ : /2/, locale);
+    // Every locale keeps the digit (appI18nCatalogs checks numeric facts).
+    assert.match(m['app.music.video.limit.open'], /2/, locale);
   }
   assert.match(read('packages/db/schema/supabase/0727_crun_hailuo_wan_first.sql'), /status IN \('debited','joining'\)\)>=2 THEN RETURN jsonb_build_object\('ok',false,'code','TOO_MANY_OPEN'\)/);
   assert.match(read('app/veyrnox/_components/music/video/VideoNew.jsx'), /data-testid="music-video-open-limit"[^>]*>\{t\('app\.music\.video\.limit\.open'\)\}/);
