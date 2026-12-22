@@ -743,7 +743,7 @@ const ja = {
     'app.music.video.err.quote_expired': 'この料金は期限切れです。新しい料金を取得してください。料金は発生していません。',
     'app.music.video.err.quote_used': 'この料金はすでに使用されています。もう一度購入する前に、ミュージックビデオを確認してください。',
     'app.music.video.err.price_changed': '料金が変わりました。新しい料金を取得して確認してください。料金は発生していません。',
-    'app.music.video.err.too_many_open': '同時に作成できる動画の上限に達しています。いずれかが終わるまでお待ちください。料金は発生していません。',
+    'app.music.video.err.too_many_open': '同時に作成できるミュージックビデオは2本までです。いずれかが終わるまでお待ちください。料金は発生していません。',
     'app.music.video.err.render_limit': '保存した書き出しがいっぱいです。ライブラリで減らすか、古いミュージックビデオを削除してから、もう一度お試しください。請求はされていません。',
     'app.music.video.err.look_required': '以前のルックは残っていません。新しく書いてください。',
     'app.music.video.err.prompt_required': '以前の文章は残っていません。このショットの新しい文章を書いてください。',

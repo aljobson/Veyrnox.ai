@@ -743,7 +743,7 @@ const ko = {
     'app.music.video.err.quote_expired': '이 가격은 만료되었습니다. 새 가격을 받으세요. 청구된 금액은 없습니다.',
     'app.music.video.err.quote_used': '이 가격은 이미 사용되었습니다. 다시 구매하기 전에 뮤직비디오를 확인해 주세요.',
     'app.music.video.err.price_changed': '가격이 변경되었습니다. 새 가격을 받아 확인하세요. 청구된 금액은 없습니다.',
-    'app.music.video.err.too_many_open': '동시에 만들 수 있는 영상 수의 한도에 도달했습니다. 하나가 끝날 때까지 기다리세요. 청구된 금액은 없습니다.',
+    'app.music.video.err.too_many_open': '뮤직비디오는 한 번에 2개까지 만들 수 있습니다. 하나가 끝날 때까지 기다리세요. 청구된 금액은 없습니다.',
     'app.music.video.err.render_limit': '저장된 내보내기가 가득 찼습니다. 라이브러리에서 일부를 지우거나 이전 뮤직비디오를 삭제한 뒤 다시 시도해 주세요. 청구된 금액은 없습니다.',
     'app.music.video.err.look_required': '이전 룩이 사라졌습니다. 새로 작성하세요.',
     'app.music.video.err.prompt_required': '이전 텍스트가 사라졌습니다. 이 샷의 새 텍스트를 작성하세요.',

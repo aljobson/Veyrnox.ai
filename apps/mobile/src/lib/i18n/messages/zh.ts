@@ -743,7 +743,7 @@ const zh = {
     'app.music.video.err.quote_expired': '此价格已过期。请获取新价格。未扣费。',
     'app.music.video.err.quote_used': '此价格已被使用。再次购买前，请先查看你的音乐视频。',
     'app.music.video.err.price_changed': '价格已变动。请获取新价格并确认。未扣费。',
-    'app.music.video.err.too_many_open': '你同时制作的视频数量已达上限。请等待其中一个结束。未扣费。',
+    'app.music.video.err.too_many_open': '最多可同时制作 2 个音乐视频。请等待其中一个结束。未扣费。',
     'app.music.video.err.render_limit': '已保存的导出已满。请在作品库中移除一些，或删除较早的音乐视频，然后重试。未扣费。',
     'app.music.video.err.look_required': '之前的风格已不存在。请填写新的风格。',
     'app.music.video.err.prompt_required': '之前的文字已不存在。请为此镜头填写新的文字。',

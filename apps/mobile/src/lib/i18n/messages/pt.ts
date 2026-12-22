@@ -743,7 +743,7 @@ const pt = {
     'app.music.video.err.quote_expired': 'Este preço expirou. Obtenha um novo preço. Nada foi cobrado.',
     'app.music.video.err.quote_used': 'Este preço já foi usado. Veja seus videoclipes antes de comprar de novo.',
     'app.music.video.err.price_changed': 'O preço mudou. Obtenha um novo preço e confirme. Nada foi cobrado.',
-    'app.music.video.err.too_many_open': 'Você já tem o máximo de vídeos que podem ser criados ao mesmo tempo. Espere um terminar. Nada foi cobrado.',
+    'app.music.video.err.too_many_open': 'Até 2 videoclipes em andamento ao mesmo tempo. Espere um terminar. Nada foi cobrado.',
     'app.music.video.err.render_limit': 'Suas exportações salvas estão cheias. Remova algumas na biblioteca ou exclua um videoclipe antigo e tente de novo. Nada foi cobrado.',
     'app.music.video.err.look_required': 'O visual de antes não existe mais. Escreva um novo.',
     'app.music.video.err.prompt_required': 'O texto de antes não existe mais. Escreva um novo texto para esta tomada.',
