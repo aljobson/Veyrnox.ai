@@ -22,7 +22,7 @@ export const PHONE_ENGLISH: Messages = {
     'app.music.video.shotState.running': 'Being created',
     'app.music.video.shotState.refundPending': 'Failed, not refunded yet',
     'app.music.video.err.song_not_eligible': 'This song cannot be used. Music videos need an original song created in Veyrnox.ai, without an uploaded recording or a custom voice.',
-    'app.music.video.err.too_many_open': 'You already have the most videos that can be created at once. Wait for one to end. Nothing was charged.',
+    'app.music.video.err.too_many_open': 'Up to 2 music videos in progress at a time. Wait for one to end. Nothing was charged.',
     'helpGuides.content.templates.summary': 'A ready-to-use prompt, model and aspect ratio in one click.',
     'helpGuides.content.library.title': 'Find and keep what you created',
 };

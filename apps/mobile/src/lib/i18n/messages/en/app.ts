@@ -592,7 +592,7 @@ export default {
     'app.music.video.err.quote_expired': 'This price has expired. Get a new price. Nothing was charged.',
     'app.music.video.err.quote_used': 'This price was already used. Look in your music videos before you buy again.',
     'app.music.video.err.price_changed': 'The price has changed. Get a new price and confirm it. Nothing was charged.',
-    'app.music.video.err.too_many_open': 'You already have the most videos that can be made at once. Wait for one to end. Nothing was charged.',
+    'app.music.video.err.too_many_open': 'Up to 2 music videos in progress at a time. Wait for one to end. Nothing was charged.',
     'app.music.video.err.render_limit': 'Your saved exports are full. Remove some in Library or delete an older music video, then try again. Nothing was charged.',
     'app.music.video.err.look_required': 'The look from before is gone. Write a new one.',
     'app.music.video.err.prompt_required': 'The text from before is gone. Write new text for this shot.',
