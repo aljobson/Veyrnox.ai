@@ -16,6 +16,10 @@ test('finished AI music videos expose an explicit opt-in handoff on web and mobi
   const mobile = read('apps/mobile/src/components/music/video/VideoClip.tsx');
   assert.match(web, /data-testid="music-video-stream-opt-in"[\s\S]*Post to AI Social Streaming/);
   assert.match(web, /Nothing appears in AI Social Streaming until you opt in/);
+  // UAT L-4: the link only shows while the creator workspace is open (Cinema preview), not as a dead end.
+  assert.match(web, /const cinemaOpen = useCinemaPreview\(\);/);
+  assert.match(web, /\{cinemaOpen \? <div data-testid="music-video-stream-box"[\s\S]*data-testid="music-video-stream-opt-in"[\s\S]*<\/div> : null\}/);
+  assert.ok(web.indexOf('useCinemaPreview()') < web.indexOf('if (deleted) return'), 'the hook runs before any early return');
   assert.match(mobile, /href="\/cinema\/creator\?kind=music-video"[\s\S]*app\.music\.video\.publish\.action/);
   assert.match(mobile, /app\.music\.video\.publish\.help/);
   const mobileEnglish = read('apps/mobile/src/lib/i18n/messages/en/app.ts');

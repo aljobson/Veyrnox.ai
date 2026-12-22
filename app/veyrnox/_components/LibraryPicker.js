@@ -1,5 +1,6 @@
 'use client';
 import { tOr } from '../../../lib/i18n/translate.mjs';
+import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
@@ -7,6 +8,7 @@ import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { waitForStepUp } from '../../lib/mfaStepUpWait';
 import { jobsPagePath } from '../../../lib/jobListCursor';
 import { kindOfRow } from '../_lib/libraryFilter';
+import { overMaxSide } from '../_lib/libraryPickerLimits.mjs';
 import { fromFallback } from '../_lib/useCatalog';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
@@ -59,9 +61,12 @@ async function limitedFetch(path, closed) {
 const SIGN_IN = 'signIn';
 const signedOut = (e) => e?.status === 401 || e?.code === 'mfa_required';
 
-export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mimeTypes }) {
-  const { t } = useI18n();
+export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mimeTypes, maxSide }) {
+  const { t, locale } = useI18n();
   const [items, setItems] = useState(null);
+  // Images over the tool's side limit stay in view but cannot be picked, with the reason on the tile (UAT L-2).
+  const [tooLarge, setTooLarge] = useState(() => new Set());
+  const tooLargeText = maxSide ? t('public.LibraryPicker.tooLarge', { max: new Intl.NumberFormat(localeTag(locale || 'en')).format(maxSide) }) : '';
   const [error, setError] = useState(null); // 'signIn', 'library' (the list failed) or 'files' (a file failed)
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -169,14 +174,21 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
         {items && items.length === 0 && !error && !loading && !leftOut && <p className="mt-4 text-sm text-vx-fg-muted">{hasMore ? t('public.library.noMatch', { type: plural }) : t('public.library.empty', { type: plural })}</p>}
         {items && items.length > 0 && (
           <div ref={filesRef} className="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2">
-            {items.map((it) => (
-              <button key={it.id} type="button" onClick={() => onPick(it)} title={it.label} aria-label={it.label}
-                className="aspect-square overflow-hidden rounded-lg border border-vx-border hover:border-vx-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent">
+            {items.map((it) => {
+              const blocked = tooLarge.has(it.id);
+              const name = blocked ? `${it.label}. ${tooLargeText}` : it.label;
+              return (
+              <button key={it.id} type="button" onClick={() => { if (!blocked) onPick(it); }} title={name} aria-label={name} aria-disabled={blocked || undefined}
+                data-testid="library-picker-item"
+                className="relative aspect-square overflow-hidden rounded-lg border border-vx-border hover:border-vx-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent aria-disabled:cursor-not-allowed aria-disabled:hover:border-vx-border">
                 {kind === 'video'
                   ? <video src={it.url} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="h-full w-full object-cover" />
-                  : kind === 'audio' ? <span className="p-2 text-xs"><Icon name="music" size={14} className="me-1 inline-block align-[-2px]" />{it.label}</span> : <img loading="lazy" decoding="async" src={it.url} alt="" className="h-full w-full object-cover" />}
+                  : kind === 'audio' ? <span className="p-2 text-xs"><Icon name="music" size={14} className="me-1 inline-block align-[-2px]" />{it.label}</span> : <img loading="lazy" decoding="async" src={it.url} alt="" className={`h-full w-full object-cover ${blocked ? 'opacity-40' : ''}`}
+                    onLoad={maxSide ? (e) => { if (overMaxSide(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight, maxSide)) setTooLarge((prev) => (prev.has(it.id) ? prev : new Set(prev).add(it.id))); } : undefined} />}
+                {blocked && <span aria-hidden="true" data-testid="library-picker-too-large" className="absolute inset-x-0 bottom-0 bg-black/70 p-1 text-[11px] leading-tight text-white">{tooLargeText}</span>}
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
         {!error && !hasMore && (items == null || loading) && <p role="status" className="mt-4 text-sm text-vx-fg-muted">{t('public.library.loading', { type: plural })}</p>}

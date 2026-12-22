@@ -5,6 +5,7 @@ import { gatewayFetch } from '../../_lib/gateway';
 import { encodeAudioBufferAsWav } from '../../_lib/performanceStudio';
 import { MUSIC_SOURCE_MAX_BYTES } from '../../../../lib/musicSources';
 import { Icon } from '../Icon';
+import { useI18n } from '../../../../components/I18nProvider';
 
 const RECORDING_LIMIT_SECONDS = 60;
 const putSourceFile = (...args) => fetch(...args);
@@ -59,6 +60,7 @@ function uploadButtonLabel(busy, transfer) {
 }
 
 export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange, request = gatewayFetch, put = putSourceFile }) {
+  const { t } = useI18n();
   const [sources, setSources] = useState([]);
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState(null);
@@ -298,7 +300,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
 
   if (!open) return (
     <section data-testid="music-prompt-attachments" className="rounded-2xl border border-dashed border-vx-border-boost bg-vx-base p-3">
-      <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => { setOpen(true); load({ promptOnAuth: true }); }} className="min-h-11 rounded-xl border border-vx-border bg-vx-panel px-4 text-sm font-bold hover:border-vx-accent">{selectedId ? 'Change attached audio' : 'Attach your audio'}</button><p className="min-w-56 flex-1 text-xs leading-5 text-vx-fg-muted">{selectedId ? 'One verified private source is attached to this prompt.' : 'Upload an owned MP3 or WAV, or choose one of your verified sources.'}</p></div>
+      <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => { setOpen(true); load({ promptOnAuth: true }); }} className="min-h-11 rounded-xl border border-vx-border bg-vx-panel px-4 text-sm font-bold hover:border-vx-accent">{selectedId ? t('app.music.suno.create.changeAudio') : t('app.music.suno.create.attachAudio')}</button><p className="min-w-56 flex-1 text-xs leading-5 text-vx-fg-muted">{selectedId ? t('app.music.suno.create.attachedHint') : t('app.music.suno.create.attachHint')}</p></div>
     </section>
   );
 

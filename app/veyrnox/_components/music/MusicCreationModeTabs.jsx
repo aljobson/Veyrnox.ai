@@ -1,15 +1,17 @@
 import { MusicCreateIcon } from './MusicCreateIcon';
+import { useI18n } from '../../../../components/I18nProvider';
 
 export function MusicCreationModeTabs({ mode, onChange, disabled }) {
+  const { t } = useI18n();
   return (
     <div
       role="group"
-      aria-label="Music creation mode"
+      aria-label={t('app.music.suno.create.modeGroup')}
       className="grid w-fit grid-cols-2 rounded-2xl bg-vx-base p-1 text-sm font-bold"
     >
       {[
-        { value: 'simple', label: 'Describe', icon: 'describe' },
-        { value: 'custom', label: 'Lyrics', icon: 'lyrics' },
+        { value: 'simple', label: t('app.music.suno.create.modeDescribe'), icon: 'describe' },
+        { value: 'custom', label: t('app.music.suno.create.modeLyrics'), icon: 'lyrics' },
       ].map((item) => (
         <button
           key={item.value}

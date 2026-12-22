@@ -1,6 +1,7 @@
 import { getT } from '../../../lib/i18n/server';
 import { notFound } from 'next/navigation';
 import { Main } from '../../veyrnox/_components/Main';
+import { smartLinkMetadata } from '../../veyrnox/_lib/smartLinkMetadata.js';
 import { socialSmartLinksEnabled } from '../../../lib/social/publishFeature.js';
 import { envConfig, rpc } from '../../../packages/db/supabase-client.js';
 
@@ -24,7 +25,7 @@ async function read(slug, countView = false) {
 export async function generateMetadata({ params }) {
   const { t } = await getT();
   const { slug } = await params; const result = await read(slug);
-  return result ? { title: `${result.smartlink.title} — Veyrnox.ai`, description: result.smartlink.bio || t('smartlink.description') } : { title: t('smartlink.notFound') };
+  return smartLinkMetadata({ t, slug, smartlink: result?.smartlink });
 }
 
 export default async function SmartLinkPage({ params }) {

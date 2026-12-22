@@ -12,7 +12,7 @@ export function MusicCreateResults({ mode, custom, customReady, generations, ref
  <button type="button" aria-expanded={open} aria-controls="music-results" onClick={() => setOpen(!open)} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 text-start font-bold xl:hidden">{t('app.music.suno.yourSongs')}</button>
  <div id="music-results" className={open ? 'mt-3 xl:mt-0' : 'hidden xl:block'}>
         <section aria-labelledby="results-title" className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel/55 p-4  sm:p-5">
-          <div className="mb-4 flex items-center justify-between gap-3 border-b border-vx-border pb-4"><div><p className="text-sm font-semibold text-vx-accent">{mode === 'simple' ? 'Your track' : 'Revision-safe writing'}</p><h2 id="results-title" className="mt-1 font-vx text-xl font-black">{mode === 'simple' ? 'Current creation' : 'Lyrics workspace'}</h2></div><span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 text-xs font-semibold text-vx-fg-muted">Private</span></div>
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-vx-border pb-4"><div><p className="text-sm font-semibold text-vx-accent">{mode === 'simple' ? t('app.music.suno.create.yourTrack') : 'Revision-safe writing'}</p><h2 id="results-title" className="mt-1 font-vx text-xl font-black">{mode === 'simple' ? t('app.music.suno.create.currentCreation') : 'Lyrics workspace'}</h2></div><span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 text-xs font-semibold text-vx-fg-muted">{t('app.music.suno.create.private')}</span></div>
           {mode === 'custom' && !generations.length ? (
             <div className="rounded-2xl border border-vx-border p-8 sm:p-12">
               <p className="font-vx text-2xl font-black">{customReady ? 'Your draft can become a private track.' : 'Draft first. Create only when verified.'}</p>
@@ -23,7 +23,7 @@ export function MusicCreateResults({ mode, custom, customReady, generations, ref
               </dl>
             </div>
           ) : !generations.length ? (
-            <div className="rounded-2xl border border-vx-border p-8 sm:p-12"><p className="font-vx text-2xl font-black">Your track will land here.</p><p className="mt-3 max-w-xl text-vx-fg-muted">Reviewing a quote does not create or charge anything. After confirmation, the track progresses privately.</p></div>
+            <div className="rounded-2xl border border-vx-border p-8 sm:p-12"><p className="font-vx text-2xl font-black">{t('app.music.suno.create.landsHere')}</p><p className="mt-3 max-w-xl text-vx-fg-muted">{t('app.music.suno.create.quoteNote')}</p></div>
           ) : (
             <div className="space-y-5">{generations.map((generation, index) => (
               <section key={generation.id} data-testid={`music-generation-${generation.id}`} aria-label={`Music request ${generations.length - index}`} className="rounded-2xl border border-vx-border bg-vx-panel p-4 sm:p-5">

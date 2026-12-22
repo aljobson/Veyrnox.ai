@@ -7,17 +7,23 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const LIST = 'apps/mobile/__tests__/fixtures/createControls.json';
 const controls = JSON.parse(read(LIST));
+const { default: songEnglish } = await import('../lib/i18n/messages/app/en/music-suno.mjs');
 
 test('the Song switch on the website matches the shared list', () => {
   const icons = Object.fromEntries([...read('app/veyrnox/_components/music/MusicCreateIcon.jsx').matchAll(/(\w+): '(\w+)'/g)].map(([, name, icon]) => [name, icon]));
-  const sides = [...read('app/veyrnox/_components/music/MusicCreationModeTabs.jsx').matchAll(/\{ value: '(\w+)', label: '([^']+)', icon: '(\w+)' \}/g)]
-    .map(([, value, label, icon]) => ({ value, label, web: icons[icon] ?? icon }));
+  // The labels are translated (UAT L-5): compare their English text.
+  const sides = [...read('app/veyrnox/_components/music/MusicCreationModeTabs.jsx').matchAll(/\{ value: '(\w+)', label: t\('([^']+)'\), icon: '(\w+)' \}/g)]
+    .map(([, value, key, icon]) => ({ value, label: songEnglish[key], web: icons[icon] ?? icon }));
   assert.deepEqual(sides, controls.song.modeSwitch.map(({ value, label, web }) => ({ value, label, web })), `update ${LIST}`);
 });
 
 test('the Song page on the website has the title in the shared list', () => {
   for (const file of ['MusicServerStudio.jsx', 'MusicCreateStudio.jsx'])
-    assert.match(read(`app/veyrnox/_components/music/${file}`), new RegExp(`<h1[^>]*>${controls.song.title}</h1>`), `update ${LIST}`);
+  {
+    const [, text] = read(`app/veyrnox/_components/music/${file}`).match(/<h1[^>]*>([^<]*)<\/h1>/) ?? [];
+    const key = text?.match(/^\{t\('([^']+)'\)\}$/)?.[1];
+    assert.equal(key ? songEnglish[key] : text, controls.song.title, `update ${LIST}`);
+  }
 });
 
 test('the website box still has the corners in the shared list', () => {
