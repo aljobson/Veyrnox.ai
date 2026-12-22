@@ -76,6 +76,14 @@ test('the landing page mounts the film and gives it a text summary', () => {
     assert.doesNotMatch(read('../lib/i18n/messages/en.mjs').match(/'home\.film\.summary': '[^\n]*'/)[0], /\d+ (credits|cr)\b/);
 });
 
+test('the film descriptions are screen-reader text, not visible copy', () => {
+    const stage = read('../app/veyrnox/_components/ScreeningStage.js');
+    assert.match(stage, /<p className="sr-only">\{copy\.breakthroughSummary\}<\/p>/);
+    assert.match(stage, /copy\.breakthroughPoints\.map/);
+    assert.match(stage, /\{copy\.breakthroughClose\}/);
+    assert.match(stage, /<p className="sr-only">\{copy\.productSummary\}<\/p>/);
+});
+
 test('both films share one keyboard-operable screening stage', () => {
     const stage = read('../app/veyrnox/_components/ScreeningStage.js');
     assert.match(stage, /<FilmPlayer film=\{BREAKTHROUGH_FILM\}/);
