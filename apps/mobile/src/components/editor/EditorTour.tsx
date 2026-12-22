@@ -1,0 +1,37 @@
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Text as UiText, Button as UiButton } from '../ui';
+import { t } from '../../lib/i18n';
+import { studioColors as colors } from '../../theme';
+
+const STEPS = [
+    { title: 'editorTour.step1.title', body: 'editorTour.step1.body' },
+    { title: 'editorTour.step2.title', body: 'editorTour.step2.body' },
+    { title: 'editorTour.step3.title', body: 'editorTour.step3.body' },
+] as const;
+
+// Three short steps shown once, the first time the simple editor opens. Finishing or skipping both close it.
+export function EditorTour({ onDone }: { onDone(): void }) {
+    const [index, setIndex] = useState(0);
+    const step = STEPS[index];
+    const last = index === STEPS.length - 1;
+    return <Modal visible transparent animationType="fade" onRequestClose={onDone} accessibilityViewIsModal>
+        <View style={styles.backdrop}>
+            <View accessibilityRole="alert" style={styles.card}>
+                <UiText variant="caption" tone="secondary">{t('editorTour.title')} {index + 1}/{STEPS.length}</UiText>
+                <UiText variant="title2">{t(step.title)}</UiText>
+                <UiText variant="body">{t(step.body)}</UiText>
+                <UiButton label={last ? t('editorTour.done') : t('editorTour.next')} onPress={() => last ? onDone() : setIndex(index + 1)} />
+                <Pressable accessibilityRole="button" onPress={onDone} style={styles.skip}>
+                    <UiText variant="footnote" tone="secondary">{t('editorTour.skip')}</UiText>
+                </Pressable>
+            </View>
+        </View>
+    </Modal>;
+}
+
+const styles = StyleSheet.create({
+    backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)', padding: 16 },
+    card: { backgroundColor: colors.surface ?? '#1c1c1f', borderRadius: 16, padding: 20, gap: 12 },
+    skip: { alignSelf: 'center', paddingVertical: 8 },
+});
