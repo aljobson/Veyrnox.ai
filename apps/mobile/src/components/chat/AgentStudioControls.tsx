@@ -5,6 +5,8 @@ import { t } from '../../lib/i18n';
 import { AGENT_COMPOSER_SKILLS, MAX_SELECTED_SKILLS, type Skill } from '../../lib/studioSkills';
 import { ds } from '../../theme';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export function showAgentModePicker(onMode: (mode: AgentMode) => void) {
     const options = [t('agentStudios.autoOption'), t('agentStudios.confirmOption'), t('chat.renameCancel')];
@@ -31,9 +33,10 @@ interface SkillPickerSheetProps {
 }
 
 export function SkillPickerSheet({ visible, selectedIds, saving, onToggle, onClose }: SkillPickerSheetProps) {
+    const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     return (
-        <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet}>
                 <Text variant="title2" accessibilityRole="header">{t('agentStudios.skillsTitle')}</Text>
                 <Text variant="footnote" tone="secondary">{t('agentStudios.skillsHelp', { count: String(MAX_SELECTED_SKILLS) })}</Text>

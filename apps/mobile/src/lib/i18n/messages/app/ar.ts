@@ -1591,6 +1591,8 @@ export default {
   "cinemaBrowse.moreFailed": "تعذّر تحميل المزيد. اضغط لإعادة المحاولة.",
   "cinemaBrowse.watchOnlyShort": "لا توجد هنا سوى مقاطع قصيرة حتى الآن. قد تجد عناوين أطول لاحقًا.",
   "cinemaBrowse.showMore": "عرض المزيد",
+  "cinemaBrowse.previousTitle": "العنوان السابق",
+  "cinemaBrowse.nextTitle": "العنوان التالي",
   "cinemaBrowse.mystery": "غموض",
   "cinemaBrowse.openTitle": "فتح",
   "cinemaBrowse.play": "تشغيل",

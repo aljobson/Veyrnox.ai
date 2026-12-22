@@ -17,7 +17,7 @@ jest.mock('expo-video', () => ({ VideoView: 'VideoView', useVideoPlayer: () => m
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, getAccessToken: mockToken }) }));
 jest.mock('../src/lib/cinemaProgress', () => ({ getCinemaProgress: () => ({ recorder: jest.fn() }) }));
 jest.mock('../src/lib/cinemaPlayback', () => ({ BLOCK_COPY: {}, createPlaybackSession: ({ onState }: any) => { mockState = onState; return mockSession; } }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable, RN.ActivityIndicator];
 let root: Root;
 const style = (n: any) => RN.StyleSheet.flatten(n.props.style) ?? {};

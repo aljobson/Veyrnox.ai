@@ -15,7 +15,7 @@ jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: jest.f
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, usePathname: () => '/appearance' }));
 jest.mock('expo-font', () => ({ useFonts: () => [false, null] }));
 jest.mock('../src/components/ui/FontCatalog', () => ({ previewFonts: {} }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 jest.mock('../src/components/ui/Text', () => {
     const actual = jest.requireActual('../src/components/ui/Text');
     return { ...actual, Text: (props: any) => { mockTextRenders(props.children); return actual.Text(props); } };

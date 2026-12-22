@@ -19,7 +19,7 @@ jest.mock('react-native-safe-area-context', () => {
     const React = jest.requireActual('react');
     return { SafeAreaView: 'SafeAreaView', SafeAreaInsetsContext: React.createContext({ top: 0, right: 59, bottom: 21, left: 59 }) };
 });
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 jest.mock('../src/components/legal/LegalDocumentView', () => ({ LegalDocumentView: () => null }));
 jest.mock('../src/components/ui', () => {
     const React = jest.requireActual('react');

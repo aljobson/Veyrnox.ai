@@ -100,6 +100,8 @@ import { cleanProjectName, fetchProject, projectsErrorMessage, renameProject } f
 import { useEditorSpeechCaptions } from './tools/useEditorSpeechCaptions';
 import { editorMotionSelectedRange, useEditorMotionProcessing } from './tools/useEditorMotionProcessing';
 import { useEditorPersonMask } from './tools/useEditorPersonMask';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 type PickedEditorAsset = { uri: string; fileName?: string | null; name?: string; mimeType?: string | null; duration?: number | null; fileSize?: number | null; size?: number | null; width?: number; height?: number };
 type FullEditorProps = { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; startAdvanced?: boolean; startBestCut?: boolean; startAdd?: boolean };
 /** The editor is always dark. Shared text, buttons and chips follow this too, so they stay readable when the phone is light. */
@@ -108,6 +110,7 @@ export function FullEditorScreen(props: FullEditorProps) {
     return <AppearanceContext value={{ ...settings, theme: 'dark' }}><EditorScreen {...props} /></AppearanceContext>;
 }
 function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBestCut = false, startAdd = false }: FullEditorProps) {
+    const reducedMotion = useReducedMotionResolved();
     const mounted = useRef(true); const [libraryPending, setLibraryPending] = useState(false); const [viewport, setViewport] = useState(0);
     const [timelineTouch, setTimelineTouch] = useState(false); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);
@@ -896,7 +899,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         {coverRestoreFrame !== null ? <EditorCoverSheet initial={document.cover ?? { frame: coverRestoreFrame, text: '', text_color: '#FFFFFF' }} frameStore={frameStore} total={total}
             timeline={timeline} aspectRatio={safeGuideSize.width / safeGuideSize.height} api={api} localMediaUris={localMediaUris} fontReady={fontActions.has}
             onFrame={value => { setPlaying(false); setFrame(value); }} onCancel={closeCover} onSave={saveCover} /> : null}
-        <Modal visible={previewFullscreen} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setPreviewFullscreen(false)}>
+        <Modal visible={previewFullscreen} animationType={modalAnimationType(reducedMotion, 'fade')} presentationStyle="fullScreen" onRequestClose={() => setPreviewFullscreen(false)}>
             <View style={[styles.fullscreenPreview, { paddingTop: topInset, paddingBottom: insets?.bottom ?? 0 }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFullscreenPreview')} onPress={() => setPreviewFullscreen(false)} style={styles.fullscreenClose}><Icon name="close" size={28} tint={styles.headerButtonIcon.color} /></Pressable>
                 <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
@@ -944,7 +947,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         <AssetPackLibrarySheet key={`asset-pack-${projectId}`} visible={assetPackAt !== null && ready} playhead={timecode(assetPackAt ?? 0, timeline.fps)} onClose={() => { setAssetPackAt(null); setTargetTrackId(null); }} onAdd={addPackAsset} />
         <EditorSaveSheets sync={sync} /><EditorVersionsSheet sync={sync} api={api} projectId={projectId} />
         {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryKind)} /> : null}
-        <Modal visible={renameOpen} transparent animationType="fade" onRequestClose={() => { if (!renameBusy) setRenameOpen(false); }} accessibilityViewIsModal>
+        <Modal visible={renameOpen} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={() => { if (!renameBusy) setRenameOpen(false); }} accessibilityViewIsModal>
             <View style={styles.noticeBackdrop}><View style={styles.renameCard}>
                 <Text accessibilityRole="header" style={styles.noticeTitle}>{t('projects.rename')}</Text>
                 <TextInput autoFocus accessibilityLabel={t('projects.projectname')} value={renameDraft} maxLength={120} returnKeyType="done" submitBehavior="submit"
@@ -961,7 +964,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </View></View>
         </Modal>
         {/* Required privacy acknowledgement: escape must not imply consent. */}
-        <Modal visible={privacyNotice} transparent animationType="fade" onRequestClose={acknowledgePrivacy} accessibilityViewIsModal><View style={styles.noticeBackdrop}><View
+        <Modal visible={privacyNotice} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={acknowledgePrivacy} accessibilityViewIsModal><View style={styles.noticeBackdrop}><View
             style={styles.noticeCard}><Text accessibilityRole="header" style={styles.noticeTitle}>{t('editor.privacyTitle')}</Text><Text
             style={styles.body}>{t('editor.privacySummary')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('editor.privacyConfirm')} style={[styles.primary, touchTarget]}
             onPress={acknowledgePrivacy}><Text style={styles.primaryText}>{t('editor.privacyConfirm')}</Text></Pressable></View></View></Modal>

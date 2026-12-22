@@ -12,7 +12,7 @@ let mockPath = '/';
 // The host subscribes when its module loads, before this file's own consts exist, so the set lives on globalThis.
 const mockCacheUsers: Set<() => void> = ((globalThis as { mockCacheUsers?: Set<() => void> }).mockCacheUsers ??= new Set());
 jest.mock('../src/lib/haptics', () => ({ playSuccess: () => mockSuccess() }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'vey' }) }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'a', subscribeCacheUser: (listener: () => void) => { const users: Set<() => void> = ((globalThis as { mockCacheUsers?: Set<() => void> }).mockCacheUsers ??= new Set()); users.add(listener); return () => users.delete(listener); } }));

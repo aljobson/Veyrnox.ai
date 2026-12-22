@@ -5,6 +5,8 @@ import type { Timeline } from '../../lib/nativeEditorModel';
 import { studioColors as colors, fonts } from '../../theme';
 import { Icon } from '../ui';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 type PolishStyle = 'bold' | 'clean' | 'minimal';
 
@@ -20,6 +22,7 @@ export function polishedTimeline(timeline: Timeline, style: PolishStyle): Timeli
 }
 
 export function EditorPolishSheet({ visible, timeline, onClose, onApply }: { visible: boolean; timeline: Timeline; onClose(): void; onApply(next: Timeline): void }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const [selected, setSelected] = useState<PolishStyle>('bold');
     const stylesList: readonly { id: PolishStyle; icon: 'lightning' | 'sparkle' | 'contrast'; title: string; description: string }[] = [
@@ -27,7 +30,7 @@ export function EditorPolishSheet({ visible, timeline, onClose, onApply }: { vis
         { id: 'clean', icon: 'sparkle', title: t('editorParity.clean'), description: t('editorParity.cleanDescription') },
         { id: 'minimal', icon: 'contrast', title: t('editorParity.minimal'), description: t('editorParity.minimalDescription') },
     ];
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityViewIsModal>
+    return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={onClose} accessibilityViewIsModal>
         <Pressable accessible={false} accessibilityRole="button" style={local.backdrop} onPress={onClose} />
         <View style={[local.sheet, {
             paddingBottom: Math.max(22, (insets?.bottom ?? 0) + 12),

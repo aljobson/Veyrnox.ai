@@ -17,7 +17,7 @@ jest.mock('react-native', () => {
     });
 });
 const locales = Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALOGS)[];
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 100 }));
 jest.mock('../src/components/ui/AppearanceContext', () => ({
     ...jest.requireActual('../src/components/ui/AppearanceContext'),

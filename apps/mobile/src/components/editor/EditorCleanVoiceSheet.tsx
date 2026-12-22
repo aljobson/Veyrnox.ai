@@ -7,6 +7,8 @@ import type { Clip } from '../../lib/nativeEditorModel';
 import type { AudioSettingsActions } from './tools/useAudioSettingsActions';
 import { Slider } from './tools/Slider';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClose }: {
     visible: boolean;
@@ -15,6 +17,7 @@ export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClo
     actions: AudioSettingsActions;
     onClose(): void;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const initial = { ...AUDIO_DEFAULTS, ...clip?.audioProcessing };
     const [enabled, setEnabled] = useState(initial.noiseReduction > 0 || initial.gateDb > -96);
@@ -34,7 +37,7 @@ export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClo
         } });
         onClose();
     };
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityViewIsModal>
+    return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={onClose} accessibilityViewIsModal>
         <Pressable accessible={false} accessibilityRole="button" style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, {
             paddingBottom: Math.max(24, (insets?.bottom ?? 0) + 14),

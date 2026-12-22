@@ -12,6 +12,8 @@ import { createNativeAssetPack, editorAssetPackCatalog, packFileProblem, parseNa
     type AssetPack, type PackAsset, type PickedPackFile } from '../../../lib/editorAssetPackCatalog';
 import { KeyboardScreen } from '../../KeyboardScreen';
 import { KeyboardFormScrollView } from '../../KeyboardFormScrollView';
+import { useReducedMotionResolved } from '../../ui/useReducedMotion';
+import { modalAnimationType } from '../../ui/modalMotion';
 
 type Progress = 'copying' | 'verifying' | 'placing' | 'creating' | null;
 type Props = { visible: boolean; playhead: string; onClose(): void; onAdd(pack: AssetPack, asset: PackAsset, picked: PickedPackFile,
@@ -21,6 +23,7 @@ const emptyForm = { name: '', credit: '', usage: '', url: '', confirmed: false }
 const erase = (uri: string) => { try { const file = new File(uri); if (file.exists) file.delete(); } catch { /* Picker cache is best effort. */ } };
 
 export function AssetPackLibrarySheet({ visible, playhead, onClose, onAdd }: Props) {
+    const reducedMotion = useReducedMotionResolved();
     const [packs, setPacks] = useState<AssetPack[]>([]), [active, setActive] = useState<AssetPack | null>(null);
     const [selected, setSelected] = useState<PackAsset | null>(null), [acknowledged, setAcknowledged] = useState(false);
     const [query, setQuery] = useState(''), [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
@@ -118,7 +121,7 @@ export function AssetPackLibrarySheet({ visible, playhead, onClose, onAdd }: Pro
     }
     const update = (field: keyof typeof form, value: string | boolean) => setForm(current => ({ ...current, [field]: value }));
     const createValid = !!createFiles.length && !!form.name.trim() && !!form.credit.trim() && !!form.usage.trim() && form.confirmed;
-    return <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={close} accessibilityViewIsModal>
+    return <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="fullScreen" onRequestClose={close} accessibilityViewIsModal>
         <SafeAreaView style={s.screen} edges={['top', 'right', 'bottom', 'left']}>
             <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel={rawText(selected ? t('editorPack.back') : t('editorPack.close'))}
                 style={({ pressed }) => [s.headerAction, touchTarget, pressed && s.pressed]} disabled={busy} onPress={() => selected ? (setSelected(null), setAcknowledged(false), setProblem(null)) : close()}>

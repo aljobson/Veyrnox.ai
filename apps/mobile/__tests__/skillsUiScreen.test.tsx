@@ -25,7 +25,7 @@ jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi })
 jest.mock('../src/lib/chat', () => ({ ...jest.requireActual('../src/lib/chat'), chatApi: () => mockChat }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: () => mockCatalog() }));
 jest.mock('../src/lib/clipboard', () => ({ copyText: (...args: any[]) => mockCopy(...args) }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.Modal];
 let root: Root;
 const catalog = [{ id: 'image', name: 'Image', modality: 'text-to-image', credits: 7, gated: false, durations: [], capabilities: { inputs: { prompt: {} } } }];

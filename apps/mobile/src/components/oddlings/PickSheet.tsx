@@ -3,6 +3,8 @@ import { MIN_TARGET } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
 import { colors } from '../../theme';
 import { Icon } from '../ui/Icon';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export interface PickChoice {
     readonly value: string;
@@ -21,9 +23,10 @@ interface Props {
 
 // One group's options in a list. "Not set" clears the pick.
 export function PickSheet({ title, choices, value, onPick, onClose, noneLabel }: Props) {
+    const reducedMotion = useReducedMotionResolved();
     const rows: readonly PickChoice[] = noneLabel === null ? choices : [{ value: '', label: noneLabel ?? t('oddlings.build.notSet') }, ...choices];
     return (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet} onAccessibilityEscape={onClose}>
                 <View style={styles.bar}>
                     <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>{title}</Text>

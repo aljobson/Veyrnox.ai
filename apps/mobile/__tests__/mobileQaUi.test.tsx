@@ -17,7 +17,7 @@ jest.mock('react-native', () => {
 });
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({}), useLocalSearchParams: () => ({}), useFocusEffect: jest.fn() }));
 jest.mock('../src/components/chat/DraftCards', () => ({ DraftCards: () => require('react').createElement(require('../src/components/ui').Button, { label: 'Use draft', onPress: jest.fn() }) }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 void [RN.View, RN.Text, RN.Pressable, RN.Image];
 let root: Root;
 beforeEach(() => { jest.clearAllMocks(); (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });

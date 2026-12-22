@@ -3,6 +3,8 @@ import { Modal, ScrollView, View } from 'react-native';
 import { Button, Text, TextField } from '../ui';
 import { t } from '../../lib/i18n';
 import { musicWritingReferences, type MusicWritingReferences } from '../../lib/music/musicWriting';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 export type LyricSelection = { start: number; end: number };
 export const LYRIC_LABELS = ['[Intro]', '[Verse]', '[Pre-Chorus]', '[Chorus]', '[Bridge]', '[Instrumental]', '[Outro]'] as const;
 export function insertLyricsLabel(value: string, label: string, max: number, selection?: LyricSelection) {
@@ -17,9 +19,10 @@ export function LyricsFocusEditor({ open, onClose, value, max, onChange, selecti
     open: boolean; onClose: () => void; value: string; max: number; onChange: (value: string) => void;
     selection?: LyricSelection; onSelectionChange: (selection: LyricSelection) => void;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const [references, setReferences] = useState<MusicWritingReferences | null>(null);
     const close = () => { setReferences(null); onClose(); };
-    return <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    return <Modal visible={open} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={close}>
         {open ? <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                 <View style={{ flex: 1, gap: 4 }}>

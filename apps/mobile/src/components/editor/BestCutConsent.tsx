@@ -4,15 +4,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rawText, t } from '../../lib/i18n';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 import { brandText } from '../BrandText';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 type Props = { busy: boolean; onClose(): void; onConfirm(): void };
 
 export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useSafeAreaInsets(), s = useThemedStyles(sheets);
     // Entry agreement is local only; the editor's existing gate authorises upload.
     const [agreed, setAgreed] = useState(false);
     const close = () => { if (!busy) onClose(); };
-    return <Modal visible animationType="slide" onRequestClose={close}>
+    return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={close}>
         <View style={[s.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingTop: 16, gap: 16 }}>
                 <Text variant="title2">{t('bestCut.title')}</Text>

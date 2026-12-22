@@ -8,6 +8,8 @@ import { Icon, IconLabel } from '../ui';
 import { ColourField } from './tools/ColourField';
 import { Slider } from './tools/Slider';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 const RATIOS: readonly CanvasAspect[] = ['9:16', '16:9', '1:1', '4:5'];
 const BACKGROUND_SWATCHES = ['#000000', '#FFFFFF', '#292A2D', '#9B9B9F', '#FF3B30', '#FF9500', '#FFD60A', '#34C759', '#00C7BE', '#0A84FF', '#5E5CE6'] as const;
@@ -35,6 +37,7 @@ export function EditorCanvasSheet({ visible, canvas, timeline, onClose, onCanvas
     onCanvas(patch: Partial<Canvas>): void;
     onTimeline(next: Timeline): void;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const parts = customCanvasParts(canvas.aspect_ratio);
     const [customWidth, setCustomWidth] = useState(String(parts?.width ?? 4));
@@ -72,7 +75,7 @@ export function EditorCanvasSheet({ visible, canvas, timeline, onClose, onCanvas
         const mediaId = mode === 'video' ? videos[0]?.id : mode === 'image' ? images[0]?.id : undefined;
         setBackgroundMode(mode); if (mediaId) setBackgroundMediaId(mediaId); applyBackdrop(mode, { mediaId });
     };
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityViewIsModal>
+    return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={onClose} accessibilityViewIsModal>
         <Pressable accessible={false} accessibilityRole="button" style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, {
             paddingBottom: Math.max(24, (insets?.bottom ?? 0) + 14),

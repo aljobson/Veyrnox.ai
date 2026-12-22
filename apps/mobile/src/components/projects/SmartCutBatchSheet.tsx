@@ -6,6 +6,8 @@ import { studioColors as colors } from '../../theme';
 import { Icon, Text } from '../ui';
 import { SmartCutBatchQueue } from './SmartCutBatchQueue';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export function SmartCutBatchSheet({ visible, workspaceId, projects, router, onClose }: {
     readonly visible: boolean;
@@ -14,8 +16,9 @@ export function SmartCutBatchSheet({ visible, workspaceId, projects, router, onC
     readonly router: ReturnType<typeof useRouter>;
     readonly onClose: () => void;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useSafeAreaInsets();
-    return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} accessibilityViewIsModal>
+    return <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose} accessibilityViewIsModal>
         <View style={[styles.screen, { paddingTop: Math.max(12, insets.top) }]}>
             <View style={styles.header}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeBatchAiEdit')} onPress={onClose} style={styles.close}><Icon name="close" size={24} tint={colors.text} /></Pressable>

@@ -1466,6 +1466,8 @@ export default {
   "cinemaBrowse.moreFailed": "无法加载更多。点击重试。",
   "cinemaBrowse.watchOnlyShort": "目前只有短片段。更长的作品可能在后面。",
   "cinemaBrowse.showMore": "显示更多",
+  "cinemaBrowse.previousTitle": "上一部",
+  "cinemaBrowse.nextTitle": "下一部",
   "cinemaBrowse.mystery": "悬疑",
   "cinemaBrowse.openTitle": "打开",
   "cinemaBrowse.play": "播放",

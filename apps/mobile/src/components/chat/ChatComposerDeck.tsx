@@ -12,6 +12,8 @@ import { Button, Chip, Text, TextField, themedStyles, useThemedStyles } from '..
 import { AttachStrip, AttachThumbs } from './AttachStrip';
 import { ReplyOptionChip } from './ReplyOptionChip';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 interface Props {
     readonly free?: boolean;
@@ -65,6 +67,7 @@ export function composerMaxHeight(windowHeight: number, typing: boolean): number
 }
 
 export function ChatComposerDeck(props: Props) {
+    const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
     const typing = useKeyboardOpen();
@@ -144,7 +147,7 @@ export function ChatComposerDeck(props: Props) {
                 <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text>{' '}
                 {t(props.agentMode === 'confirm' ? 'agentStudios.confirmPolicy' : 'agentStudios.autoPolicy')}
             </Text>}
-            <Modal visible={sheet && !typing} transparent animationType="fade" onRequestClose={() => setSheet(false)} onDismiss={openWaiting}>
+            <Modal visible={sheet && !typing} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={() => setSheet(false)} onDismiss={openWaiting}>
                 <ScrollView testID="chat-tools" keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: Math.max(0, height - deckHeight - insets.bottom - 24) }} contentContainerStyle={[styles.sheet, { paddingTop: insets.top + 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: 16 }]} onAccessibilityEscape={() => setSheet(false)}>
                     <Text variant="title3" accessibilityRole="header">{t('chat.make.title')}</Text>
                     <View style={styles.types} accessibilityRole="tablist">

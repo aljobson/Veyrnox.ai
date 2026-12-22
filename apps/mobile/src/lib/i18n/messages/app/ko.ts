@@ -1466,6 +1466,8 @@ export default {
   "cinemaBrowse.moreFailed": "더 불러오지 못했습니다. 탭하여 다시 시도하세요.",
   "cinemaBrowse.watchOnlyShort": "아직 짧은 클립만 있습니다. 더 긴 작품은 뒤에 있을 수 있습니다.",
   "cinemaBrowse.showMore": "더 보기",
+  "cinemaBrowse.previousTitle": "이전 제목",
+  "cinemaBrowse.nextTitle": "다음 제목",
   "cinemaBrowse.mystery": "미스터리",
   "cinemaBrowse.openTitle": "열기",
   "cinemaBrowse.play": "재생",

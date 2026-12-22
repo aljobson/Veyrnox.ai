@@ -7,12 +7,15 @@ import { Text, themedStyles, useThemedStyles } from '../ui';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
 import { ComposerIconButton } from './OptionChip';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 /** A panel over a form. `pinned` stays under the title while the rest scrolls, so a prompt is in view when the panel covers the form (MUSIC-VIDEO-FORM-01, A7). */
 export function OptionSheet({ visible, title, onClose, children, keepMounted = false, scrollRef, onLayout, pinned, compactPrompt }: {
     visible: boolean; title: string; onClose: () => void; children: ReactNode; keepMounted?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>; onLayout?: ScrollViewProps['onLayout'];
     pinned?: ReactNode; compactPrompt?: string;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const s = useThemedStyles(sheets);
     // Opening a panel closes the keyboard that the form had open, so the panel's own boxes are not hidden under it (A6).
     useEffect(() => { if (visible) Keyboard.dismiss(); }, [visible]);
@@ -48,7 +51,7 @@ export function OptionSheet({ visible, title, onClose, children, keepMounted = f
     // Upload pickers must survive dismissal: a native Modal unmounts its descendants when hidden.
     if (keepMounted) return <View testID="create-attach-panel" style={[s.panel, !visible && s.hidden]} accessibilityViewIsModal={visible}
         accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}>{content}</View>;
-    return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>{content}</Modal>;
+    return <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>{content}</Modal>;
 }
 const sheets = themedStyles(p => ({
     sheet: { flex: 1, backgroundColor: p.bg },

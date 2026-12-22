@@ -1519,6 +1519,8 @@ export default {
   "cinemaBrowse.moreFailed": "No se pudo cargar más. Toca para reintentar.",
   "cinemaBrowse.watchOnlyShort": "Por ahora solo hay clips cortos. Puede que haya títulos más largos más adelante.",
   "cinemaBrowse.showMore": "Mostrar más",
+  "cinemaBrowse.previousTitle": "Título anterior",
+  "cinemaBrowse.nextTitle": "Título siguiente",
   "cinemaBrowse.mystery": "Misterio",
   "cinemaBrowse.openTitle": "Abrir",
   "cinemaBrowse.play": "Reproducir",

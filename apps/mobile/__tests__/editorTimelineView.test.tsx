@@ -9,7 +9,7 @@ import { EDITOR_DECORATIVE_RULER_FONT_SIZE, EDITOR_MEANINGFUL_LABEL_MIN_SIZE } f
 void [ScrollView, StyleSheet, Text, View];
 jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn() }));
 jest.mock('../src/components/ui/Icon', () => ({ Icon: ({ name }: { name: string }) => require('react').createElement('Icon', { testID: `icon:${name}` }) }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 let root: Root, timeline: Timeline;
 const onSeek = jest.fn(), onSelect = jest.fn(), onApply = jest.fn(), onViewport = jest.fn();
 const selected = { track: 'video' as const, id: 'v1' };

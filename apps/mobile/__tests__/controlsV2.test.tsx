@@ -20,7 +20,7 @@ jest.mock('react-native', () => {
         },
     });
 });
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 void [RN.View, RN.Text, RN.TextInput];
 let root: Root;
 beforeEach(() => {

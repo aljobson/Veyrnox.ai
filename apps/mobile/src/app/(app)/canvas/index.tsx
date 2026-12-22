@@ -29,6 +29,8 @@ import { Preview } from '../../../components/canvas/Preview';
 import { Assets } from '../../../components/canvas/Assets';
 import { Composer } from '../../../components/canvas/Composer';
 import { useBoard } from '../../../components/canvas/useBoard';
+import { useReducedMotionResolved } from '../../../components/ui/useReducedMotion';
+import { modalAnimationType } from '../../../components/ui/modalMotion';
 
 export default function CanvasScreen() {
     const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);
@@ -38,6 +40,7 @@ export default function CanvasScreen() {
 
 type Panel = 'Add node' | 'Expand' | 'Assets' | 'Comment' | 'Compose' | 'View' | 'Options';
 function Workspace({ owner }: { owner: string }) {
+    const reducedMotion = useReducedMotionResolved();
     const router = useRouter(),
         safe = useSafeAreaInsets(),
         balance = useBalance();
@@ -277,7 +280,7 @@ function Workspace({ owner }: { owner: string }) {
             </View>
             <Modal
                 transparent
-                animationType="slide"
+                animationType={modalAnimationType(reducedMotion, 'slide')}
                 visible={!!panel}
                 onRequestClose={() => {
                     if (!locked) close();

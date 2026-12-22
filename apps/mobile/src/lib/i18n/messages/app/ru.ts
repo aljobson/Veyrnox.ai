@@ -1541,6 +1541,8 @@ export default {
   "cinemaBrowse.moreFailed": "Не удалось загрузить ещё. Нажмите для повтора.",
   "cinemaBrowse.watchOnlyShort": "Пока здесь только короткие клипы. Более длинные видео могут быть дальше.",
   "cinemaBrowse.showMore": "Показать ещё",
+  "cinemaBrowse.previousTitle": "Предыдущий",
+  "cinemaBrowse.nextTitle": "Следующий",
   "cinemaBrowse.mystery": "Детектив",
   "cinemaBrowse.openTitle": "Открыть",
   "cinemaBrowse.play": "Воспроизвести",
