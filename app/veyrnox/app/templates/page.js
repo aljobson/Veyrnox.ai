@@ -1,5 +1,6 @@
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
+import { SoundcloudTemplatePreview } from '../../_components/SoundcloudTemplatePreview';
 import { TemplateCatalog } from '../../_components/TemplateCatalog';
 import { readyTemplateCatalog } from '../../_lib/templateCatalogReady.js';
 import { getT } from '../../../../lib/i18n/server';
@@ -25,6 +26,7 @@ export default async function TemplatesPage() {
           </p>
         </header>
         <TemplateCatalog {...catalog} />
+        <SoundcloudTemplatePreview />
       </Main>
     </div>
   );
