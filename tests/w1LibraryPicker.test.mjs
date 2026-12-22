@@ -17,7 +17,7 @@ function open(jobs, { assetFor = asset, actor = 'user', kind, mimeTypes, pages, 
   let index = 0, refIndex = 0;
   const react = {
     ...React,
-    useState: (value) => { const at = index++; if (!(at in state)) state[at] = value; return [state[at], (next) => { state[at] = typeof next === 'function' ? next(state[at]) : next; }]; },
+    useState: (value) => { const at = index++; if (!(at in state)) state[at] = typeof value === 'function' ? value() : value; return [state[at], (next) => { state[at] = typeof next === 'function' ? next(state[at]) : next; }]; },
     useRef: (value) => (refs[refIndex++] ??= { current: value }),
     useLayoutEffect: (effect) => layout.push(effect),
     useEffect: (effect) => effects.push(effect),
@@ -39,7 +39,7 @@ function open(jobs, { assetFor = asset, actor = 'user', kind, mimeTypes, pages, 
   const draw = () => { index = 0; refIndex = 0; layout.length = 0; LibraryPicker({ onPick() {}, onClose() {}, kind, mimeTypes }); layout.forEach((effect) => effect()); };
   draw();
   const close = effects.map((effect) => effect()).find(Boolean);
-  return { calls, items: () => state[0]?.map((item) => item.id) ?? null, error: () => Boolean(state[1]), problem: () => state[1], skipped: () => state[4], loading: () => state[2], more: () => state[3], load: () => refs[0].current(), refs, draw, close };
+  return { calls, items: () => state[0]?.map((item) => item.id) ?? null, error: () => Boolean(state[2]), problem: () => state[2], skipped: () => state[5], loading: () => state[3], more: () => state[4], load: () => refs[0].current(), refs, draw, close };
 }
 
 test('a file known to be another type is never asked for; an unknown one still is', async () => {
@@ -292,9 +292,9 @@ test('a page with only other file types goes on by itself, up to a limit', async
 
 test('the words on the window match what happened', () => {
   const file = 'app/veyrnox/_components/LibraryPicker.js';
-  // State in order: items, error, loading, more, left out.
-  const draw = (...states) => {
-    const page = fixture('en', '/app/chat', { signedIn: true, states: { [file]: states } });
+  // State in order: items, too-large ids, error, loading, more, left out.
+  const draw = (items, error, loading, more, leftOut) => {
+    const page = fixture('en', '/app/chat', { signedIn: true, states: { [file]: [items, new Set(), error, loading, more, leftOut] } });
     return page.render(React.createElement(page.load(file).LibraryPicker, { onPick() {}, onClose() {} }));
   };
   const EMPTY = /No finished images yet|No matching images/, NOTE = /Some files could not be shown/, RETRY = /Retry Library/;

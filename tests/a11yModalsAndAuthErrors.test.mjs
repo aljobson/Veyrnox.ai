@@ -24,7 +24,7 @@ test('LibraryPicker moves focus to a 44 px close button and names thumbnails by 
     assert.match(source, /initialFocusRef=\{closeRef\}/);
     assert.match(source, /ref=\{closeRef\}[^>]*aria-label=\{t\("authGate\.close"\)\}/s);
     assert.match(source, /min-h-11 min-w-11/);
-    assert.match(source, /onClick=\{\(\) => onPick\(it\)\} title=\{it\.label\} aria-label=\{it\.label\}/);
+    assert.match(source, /onClick=\{\(\) => \{ if \(!blocked\) onPick\(it\); \}\} title=\{name\} aria-label=\{name\} aria-disabled=\{blocked \|\| undefined\}/);
     assert.match(source, /<img [^>]*alt=""/);
     assert.match(source, /<Icon name="music"/);
 });
