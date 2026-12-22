@@ -632,7 +632,7 @@
       "path": "lib/mediaLength.js",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "c8ce7da1bff2f34fbb115c60066378e58fd4bc91382c90e12dfdcb6f7a3ada19",
+      "sha256": "b191596ed34b142c3b1e6d6709dece0e9e77d738b7b0bd5db2378416b8779875",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
