@@ -42,6 +42,13 @@ export interface PublishSummary {
     readonly nextScheduled: PublishPost | null;
 }
 
+// Title for the Next up card. A scheduled post with no caption still counts as the next post, so it gets its own label
+// rather than the empty-state text.
+export function nextUpTitle(next: Pick<PublishPost, 'text'> | null, noTextLabel: string, nothingLabel: string): string {
+    if (!next) return nothingLabel;
+    return next.text || noTextLabel;
+}
+
 export function publishSummary(state: PublishAccountsState, posts: readonly PublishPost[], now: Date = new Date()): PublishSummary {
     const connected = state.accounts.filter((account) => account.status === 'active').length;
     const attention = state.accounts.length - connected;

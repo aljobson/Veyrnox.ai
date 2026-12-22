@@ -18,7 +18,7 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
 import { fetchAccounts, fetchPosts, publishErrorMessage, type PublishAccountsState, type PublishPost } from '../../../lib/publish';
 import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '../../../lib/publishBrand';
-import { canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
+import { canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { VeyCardPeek, peekRoom } from '../../../components/VeyCardPeek';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
@@ -212,7 +212,7 @@ export default function Publish() {
                         <View style={styles.nextIcon}><Image source={MENU_ICONS.squares} style={styles.toolIcon} tintColor={styles.accentInk.color} contentFit="contain" accessibilityElementsHidden /></View>
                         <View style={styles.nextCopy}>
                             <Text variant="caption" style={styles.sectionKicker}>{summary.nextScheduled ? t('publishHome.nextUp') : t('publishHome.schedule')}</Text>
-                            <Text variant="bodyStrong" style={styles.nextTitle} numberOfLines={1}>{summary.nextScheduled?.text || t('publishHome.nothingScheduled')}</Text>
+                            <Text variant="bodyStrong" style={styles.nextTitle} numberOfLines={1}>{nextUpTitle(summary.nextScheduled, t('calendar.noText'), t('publishHome.nothingScheduled'))}</Text>
                             <Text variant="footnote" style={styles.muted} numberOfLines={1}>{summary.nextScheduled ? when(summary.nextScheduled.scheduledAt) : t('publishHome.scheduleHint')}</Text>
                         </View>
                         <Image source={MENU_ICONS.caretRight} style={[styles.caret, directionalStyle()]} tintColor={styles.mutedInk.color} contentFit="contain" accessibilityElementsHidden />
