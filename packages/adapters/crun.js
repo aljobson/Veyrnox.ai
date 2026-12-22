@@ -39,10 +39,11 @@ export const CRUN_API_BASE = 'https://api.crun.ai';
 // Model id -> what the model accepts. Seconds are the clip lengths that map
 // onto one priced unit; resolutions are what the catalog row is priced at.
 const MODELS = {
-    // Lite takes Crun's `resolution` field: 720p (the catalog price), 1080p or 4k, billed by Crun at 15, 22.5 and 75
-    // credits (owner-approved paid runs, 21 Dec 2026: 1920x1080 and 3840x2160). The higher tiers are sold through the
-    // capability record's resolution tiers (lib/additionalModelCapabilities.js); the first entry is the default.
-    'google/veo3-1-lite-t2v': { seconds: new Set([8]), resolutions: new Set(['720p', '1080p', '4k']), aspects: new Set(['16:9', '9:16']) },
+    // Lite takes Crun's `resolution` field: 720p (the catalog price) or 1080p, billed by Crun at 15 and 22.5 credits
+    // (owner-approved paid run, 21 Dec 2026: 1920x1080). 1080p is sold through the capability record's resolution tiers
+    // (lib/additionalModelCapabilities.js); the first entry is the default. Crun also offers 4k, which is paused (UAT
+    // 22 Dec, M-1) and so is never built here.
+    'google/veo3-1-lite-t2v': { seconds: new Set([8]), resolutions: new Set(['720p', '1080p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-fast-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs

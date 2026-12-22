@@ -1,6 +1,8 @@
-// Veo 3.1 Lite at 1080p and 4K on Crun (UAT uat-live-2026-12-21, PR-5 addendum). One catalog row, three resolution
-// tiers: 720p stays 23 credits; 1080p and 4k use the existing price rule (Crun credits x 1.5, rounded up) on the
-// owner-approved paid runs (22.5 and 75 Crun credits): 34 and 113. kie's Veo stays a 720p-only fallback.
+// Veo 3.1 Lite at 1080p on Crun (UAT uat-live-2026-12-21, PR-5 addendum). One catalog row, two resolution tiers:
+// 720p stays 23 credits; 1080p uses the existing price rule (Crun credits x 1.5, rounded up) on the owner-approved paid
+// run (22.5 Crun credits): 34. kie's Veo stays a 720p-only fallback.
+// 4K is paused by the owner (UAT 22 Dec, M-1: a 4K job never delivered), so a 4K request, including a stale one from an
+// old screen, is refused before any debit or supplier call.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -21,23 +23,28 @@ const LITE = 'crun:google/veo3-1-lite-t2v';
 const record = capabilityFor(LITE);
 const AUTH = '11111111-1111-4111-8111-111111111111', JOB = '22222222-2222-4222-8222-222222222222';
 
-test('the Lite record sells 720p, 1080p and 4k at 23, 34 and 113 credits, and the catalog publishes the same multipliers', () => {
-    assert.deepEqual(tiersFor(record), ['720p', '1080p', '4k']);
-    assert.deepEqual(['720p', '1080p', '4k'].map(tier => tieredCredits(23, record, tier)), [23, 34, 113]);
+test('the Lite record sells 720p and 1080p at 23 and 34 credits, and the catalog publishes the same multipliers', () => {
+    assert.deepEqual(tiersFor(record), ['720p', '1080p']);
+    assert.deepEqual(['720p', '1080p'].map(tier => tieredCredits(23, record, tier)), [23, 34]);
     assert.equal(Math.ceil(15 * 1.5), 23, '720p: 15 Crun credits');
     assert.equal(Math.ceil(22.5 * 1.5), 34, '1080p: 22.5 Crun credits');
-    assert.equal(Math.ceil(75 * 1.5), 113, '4k: 75 Crun credits');
     const tiers = publicCapabilities(record).resolutionTiers;
     assert.equal(tiers.base, '720p');
-    assert.deepEqual(tiers.options.map(o => [o.id, Math.ceil(23 * o.multiplier - 1e-9)]), [['720p', 23], ['1080p', 34], ['4k', 113]]);
+    assert.deepEqual(tiers.options.map(o => [o.id, Math.ceil(23 * o.multiplier - 1e-9)]), [['720p', 23], ['1080p', 34]]);
+});
+
+test('4K is paused: not sold, not priced, not listed in the catalog', () => {
+    assert.equal(tiersFor(record).includes('4k'), false);
+    assert.equal(record.tiers.options['4k'], undefined);
+    assert.equal(record.tiers.multipliers['4k'], undefined);
+    assert.equal(publicCapabilities(record).resolutionTiers.options.some(o => o.id === '4k'), false);
 });
 
 test('Crun receives the chosen resolution; no tier means 720p; anything else is refused before a request', () => {
     const body = inputs => crunBuild({ model: 'google/veo3-1-lite-t2v' }, { prompt: 'a boat', ...inputs });
     assert.equal(body({}).body.input.resolution, '720p');
     assert.equal(body({ resolution: '1080p' }).body.input.resolution, '1080p');
-    assert.equal(body({ resolution: '4k' }).body.input.resolution, '4k');
-    for (const resolution of ['1440p', '4K', '2160p', 1080]) assert.equal(body({ resolution }).error, 'resolution_not_supported', String(resolution));
+    for (const resolution of ['4k', '1440p', '4K', '2160p', 1080]) assert.equal(body({ resolution }).error, 'resolution_not_supported', String(resolution));
     // Image-to-video stays 720p, and the music video shot payload (prompt and shape only) is unchanged.
     assert.equal(body({ image_url: 'https://a.test/x.png', resolution: '1080p' }).error, 'resolution_not_supported');
     assert.deepEqual(body({ aspect_ratio: '9:16' }).body.input, { prompt: 'a boat', duration: 8, resolution: '720p', aspect_ratio: '9:16' });
@@ -77,7 +84,7 @@ function gateway(t) {
     return { calls, post, debit: () => calls.find(c => c.url.pathname.endsWith('/rpc/ledger_debit'))?.body, crun: () => calls.find(c => c.url.hostname === 'api.crun.ai')?.body };
 }
 
-for (const [resolution, credits] of [[undefined, 23], ['1080p', 34], ['4k', 113]]) test(`gateway: Lite ${resolution ?? '720p (no tier)'} debits ${credits} and sends that resolution to Crun`, async t => {
+for (const [resolution, credits] of [[undefined, 23], ['1080p', 34]]) test(`gateway: Lite ${resolution ?? '720p (no tier)'} debits ${credits} and sends that resolution to Crun`, async t => {
     const g = gateway(t);
     const response = await g.post(resolution ? { resolution } : {});
     assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
@@ -86,9 +93,9 @@ for (const [resolution, credits] of [[undefined, 23], ['1080p', 34], ['4k', 113]
     assert.equal(g.crun().input.resolution, resolution ?? '720p');
 });
 
-test('gateway: an unsold tier is refused before any debit or supplier call', async t => {
+for (const resolution of ['4k', '1440p']) test(`gateway: an unsold tier (${resolution}) is refused before any debit or supplier call`, async t => {
     const g = gateway(t);
-    const response = await g.post({ resolution: '1440p' });
+    const response = await g.post({ resolution });
     assert.equal(response.status, 400);
     assert.equal((await response.json()).error, 'resolution_not_supported');
     assert.equal(g.debit(), undefined);
