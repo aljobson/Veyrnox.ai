@@ -13,9 +13,6 @@ export const LANDING_FILM = {
   height: 720,
   // The hash of scripts/landing-film the MP4 was rendered from (render.mjs
   // prints it). The test fails when the source has moved on without a render.
-  // RENDER PENDING (0727): this is the hash of the source with Wan 2.5 at 180.
-  // The MP4 and poster were rendered from a7dba78f09e1911f and still show Wan at
-  // 93: render and encode both again on the Mac, then drop this note.
   renderedFrom: '4c791d73da5886da',
 };
 
