@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { start, onStepOutcome, parentRef } from '../lib/autoShort.js';
-import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, SYSTEM_PROMPT, trimNarration } from '../lib/autoShortScript.js';
+import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, NARRATION_SPOKEN_CHARS, SYSTEM_PROMPT, spokenChars, spokenWords, trimNarration } from '../lib/autoShortScript.js';
 import { copyUrlToR2 } from '../packages/adapters/r2Copy.js';
 
-const NARRATION = Array.from({ length: 78 }, (_, i) => (i === 77 ? 'end.' : `word${i}`)).join(' ');
+const NARRATION = Array.from({ length: 78 }, (_, i) => (i === 77 ? 'end.' : `w${i}`)).join(' ');
 const SCRIPT = { title: 'Octopus facts', narration: NARRATION, scenes: ['a reef shot, vertical framing', 'skin macro, vertical framing', 'arm on a shell, vertical framing', 'open water, vertical framing'] };
 
 /** In-memory stand-in for the parent job, job_steps (0091 rules) and the providers. */
@@ -182,7 +182,7 @@ test('parseScript accepts a valid script and refuses bad ones', () => {
 
 // UAT 22 Dec I-5: an 80+ word narration ran 34.2 s over a 32 s video. About 2.4 words a second is the measured pace.
 test('the narration fits the 32 s video: 70-75 words asked, 78 the most accepted', () => {
-    const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+    const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     assert.equal(NARRATION_WORDS.max, 78);
     assert.ok(NARRATION_WORDS.max / 2.4 <= 32.5, 'the longest narration still ends with the video');
     assert.match(SYSTEM_PROMPT, /narration: 70 to 75 words/);
@@ -191,7 +191,7 @@ test('the narration fits the 32 s video: 70-75 words asked, 78 the most accepted
 });
 
 // Review L-8: a narration over 78 words is cut back at its last sentence end, with no second paid call.
-const sentences = (...lengths) => lengths.map((n, k) => Array.from({ length: n }, (_, i) => `s${k}w${i}`).join(' ') + '.').join(' ');
+const sentences = (...lengths) => lengths.map((n, k) => Array.from({ length: n }, (_, i) => `${'abcdefgh'[k]}${i}`).join(' ') + '.').join(' ');
 
 test('an 80-word narration is trimmed to its last sentence end at or below 78 words', () => {
     const narration = sentences(20, 20, 20, 15, 5); // 80 words; sentence ends at 20, 40, 60, 75, 80
@@ -215,6 +215,66 @@ test('a trim that would leave fewer than 55 words, or a single 90-word sentence,
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: sentences(90) })).error, 'script_invalid');
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: sentences(50, 40) })).error, 'script_invalid', '50 words is below the 55 floor');
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: sentences(55, 35) })).ok, true, '55 words is kept');
+});
+
+// UAT 22 Dec INFO-6: a number-heavy topic ran 37.5 s. "1716" is read as two words, so the caps count spoken length.
+test('spoken length counts numbers as they are read', () => {
+    assert.equal(spokenWords('In 1716 the keeper lit it.'), 7, 'a year is two spoken words');
+    assert.equal(spokenWords('About 1,200 ships and 50% of them.'), 12, '1,200 is four, 50% is three');
+    assert.equal(spokenWords('word42 MP3 stays one word each.'), 6, 'digits inside a word do not count extra');
+    assert.equal(spokenWords('plain words only here.'), 4);
+    assert.equal(spokenChars('plain words.'), 'plain words.'.length);
+    assert.equal(spokenChars('In 1716.'), 'In 1716.'.length + 12 - 4, 'a year counts as about twelve spoken characters');
+    assert.equal(NARRATION_SPOKEN_CHARS, 430);
+    assert.ok(NARRATION_SPOKEN_CHARS / 13.5 <= 32, 'about 13.5 spoken characters a second fits 32 s');
+    assert.match(SYSTEM_PROMPT, /Write every number and year in words/);
+});
+
+test('a 78-word narration with seven years is over the spoken cap and is trimmed at a sentence end', () => {
+    // Six sentences of 13 written words; seven carry a year: 78 written words, 85 spoken.
+    const years = ['1716', '1759', '1801', '1848', '1879', '1912', '1953'];
+    let y = 0;
+    const narration = Array.from({ length: 6 }, (_, k) => Array.from({ length: 13 }, (_, i) => {
+        if ((i === 3 || (k === 0 && i === 8)) && y < years.length) return years[y++];
+        return `${'abcdef'[k]}${i}`;
+    }).join(' ') + '.').join(' ');
+    assert.equal(narration.split(' ').length, 78);
+    assert.equal(spokenWords(narration), 85);
+    const parsed = parseScript(JSON.stringify({ ...SCRIPT, narration }));
+    assert.equal(parsed.ok, true);
+    assert.match(parsed.script.narration, /\.$/);
+    assert.ok(narration.startsWith(parsed.script.narration));
+    assert.ok(spokenWords(parsed.script.narration) <= NARRATION_WORDS.max);
+    assert.deepEqual(parsed.trimmed, { from: 85, to: spokenWords(parsed.script.narration) });
+    // One long sentence with the same numbers has no sentence end to cut at, so it fails and refunds as before.
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: narration.replace(/\.(?= )/g, '') })).error, 'script_invalid');
+});
+
+test('the 430 spoken-character cap: under it passes unchanged, over it is trimmed at a sentence end', () => {
+    // A plain 75-word narration of everyday words is untouched.
+    const plain = Array.from({ length: 5 }, () => 'Most of the old lights stood on bare rocks far out at sea in winter.').join(' ');
+    assert.equal(plain.split(' ').length, 75);
+    assert.ok(plain.length <= NARRATION_SPOKEN_CHARS, `${plain.length}`);
+    const kept = parseScript(JSON.stringify({ ...SCRIPT, narration: plain }));
+    assert.equal(kept.ok, true);
+    assert.equal(kept.script.narration, plain);
+    assert.equal(kept.trimmed, undefined);
+    // 70 long words are within 78 words but run past 430 characters. Cutting them under 430 leaves fewer
+    // than 55 words, so the full text goes back and parseScript rejects it (script_invalid, refund as before).
+    const long = Array.from({ length: 10 }, () => 'Lighthouse keepers maintained extraordinary lanterns throughout winter.').join(' ');
+    assert.equal(long.split(' ').length, 70);
+    assert.ok(long.length > NARRATION_SPOKEN_CHARS);
+    assert.equal(trimNarration(long), long);
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: long })).error, 'script_invalid');
+    // 75 words over 430 characters with short sentences near the end: cut at the last sentence end that fits.
+    const mixed = `${long.split(' ').slice(0, 21).join(' ')} ${Array.from({ length: 10 }, () => 'A cat sat.').join(' ')} Then the storms came. ${Array.from({ length: 5 }, () => 'Big waves hit hard.').join(' ')}`;
+    assert.equal(mixed.split(' ').length, 75);
+    assert.ok(mixed.length > NARRATION_SPOKEN_CHARS, `${mixed.length}`);
+    const trimmedMixed = parseScript(JSON.stringify({ ...SCRIPT, narration: mixed }));
+    assert.equal(trimmedMixed.ok, true, `${mixed.length} chars`);
+    assert.ok(trimmedMixed.script.narration.length <= NARRATION_SPOKEN_CHARS);
+    assert.ok(trimmedMixed.script.narration.length < mixed.length);
+    assert.match(trimmedMixed.script.narration, /\.$/);
 });
 
 test('trimming adds no charge path: one script call, the usual steps, and a 90-word sentence refunds once', async () => {
