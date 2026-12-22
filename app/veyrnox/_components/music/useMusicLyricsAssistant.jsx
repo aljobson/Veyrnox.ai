@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useI18n } from '../../../../components/I18nProvider';
 import { getStoredUserId } from '../../../lib/authClient';
 import { addToDraft, NEW_CHAT, readDraft } from '../../_lib/chatLocal';
 
@@ -9,6 +10,7 @@ import { clearMusicLyricHandoff, readMusicLyricHandoff, replaceMusicLyricSelecti
 import { buildMusicLyricAssistantPrompt, buildMusicLyricSelectionPrompt } from './musicWriting';
 
 export function useMusicLyricsAssistant(custom, limits) {
+  const { t } = useI18n();
   const [assistantRequest, setAssistantRequest] = useState('');
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantError, setAssistantError] = useState('');
@@ -31,7 +33,7 @@ export function useMusicLyricsAssistant(custom, limits) {
       sourceDraft = await custom.saveNow();
       if (!sourceDraft) {
         setAssistantBusy(false);
-        setAssistantError('Save the private draft before opening Chat. Your text remains here.');
+        setAssistantError(t('app.music.suno.lyricsMode.saveFirst'));
         return;
       }
     }
@@ -40,7 +42,7 @@ export function useMusicLyricsAssistant(custom, limits) {
     try { storage = window.localStorage; handoffStorage = window.sessionStorage; } catch {}
     if (!userId || !storage || !handoffStorage) {
       setAssistantBusy(false);
-      setAssistantError('Sign in again before opening the lyric assistant. Nothing was sent.');
+      setAssistantError(t('app.music.suno.lyricsMode.signInAgain'));
       return;
     }
     if (!writeMusicLyricHandoff(handoffStorage, {
@@ -52,14 +54,14 @@ export function useMusicLyricsAssistant(custom, limits) {
       selection,
     })) {
       setAssistantBusy(false);
-      setAssistantError('This browser could not prepare a private return path. Nothing was sent.');
+      setAssistantError(t('app.music.suno.lyricsMode.noReturnPath'));
       return;
     }
     addToDraft(storage, userId, NEW_CHAT, prompt);
     if (!readDraft(storage, userId, NEW_CHAT).includes(prompt)) {
       clearMusicLyricHandoff(handoffStorage);
       setAssistantBusy(false);
-      setAssistantError('This browser could not prepare the Chat draft. Nothing was sent.');
+      setAssistantError(t('app.music.suno.lyricsMode.noChatDraft'));
       return;
     }
     window.location.assign('/app/chat?from=music');
@@ -99,16 +101,16 @@ export function useMusicLyricsAssistant(custom, limits) {
 
   return { assistantRequest, setAssistantRequest, assistantBusy, assistantError, lyricistProfileId, setLyricistProfileId, openLyricAssistant, openSelectionAssistant, proposal: <>
       {lyricHandoff?.proposal ? (
-        <section aria-label="Review assistant lyrics" className="rounded-2xl border border-vx-accent bg-vx-accent/[0.06] p-4">
-          <p className="text-sm font-semibold text-vx-accent">Returned from Chat</p>
-          <h3 className="mt-1 font-vx text-xl font-black">{lyricHandoff.mode === 'selection' ? 'Review the selected-line replacement.' : 'Review before replacing your draft.'}</h3>
-          {custom.draft.lyrics !== lyricHandoff.source_lyrics ? <p role="status" className="mt-2 text-sm text-vx-danger">Your Music draft changed after this Chat request. {lyricHandoff.mode === 'selection' ? 'The captured range may have moved, so this replacement cannot apply.' : 'Compare carefully; Apply uses the current revision-safe save path.'}</p> : <p className="mt-2 text-sm text-vx-fg-muted">Nothing has changed yet. Applying creates a normal unsaved Music revision for review and autosave.</p>}
-          <label className="mt-4 block text-sm font-bold text-vx-fg-body">{lyricHandoff.mode === 'selection' ? 'Replacement lines' : 'Assistant proposal'}
+        <section aria-label={t('app.music.suno.lyricsMode.reviewLabel')} className="rounded-2xl border border-vx-accent bg-vx-accent/[0.06] p-4">
+          <p className="text-sm font-semibold text-vx-accent">{t('app.music.suno.lyricsMode.returned')}</p>
+          <h3 className="mt-1 font-vx text-xl font-black">{lyricHandoff.mode === 'selection' ? t('app.music.suno.lyricsMode.reviewSelection') : t('app.music.suno.lyricsMode.reviewDraft')}</h3>
+          {custom.draft.lyrics !== lyricHandoff.source_lyrics ? <p role="status" className="mt-2 text-sm text-vx-danger">{t('app.music.suno.lyricsMode.changed')} {lyricHandoff.mode === 'selection' ? t('app.music.suno.lyricsMode.rangeMoved') : t('app.music.suno.lyricsMode.compare')}</p> : <p className="mt-2 text-sm text-vx-fg-muted">{t('app.music.suno.lyricsMode.nothingChanged')}</p>}
+          <label className="mt-4 block text-sm font-bold text-vx-fg-body">{lyricHandoff.mode === 'selection' ? t('app.music.suno.lyricsMode.replacementLines') : t('app.music.suno.lyricsMode.proposal')}
             <textarea readOnly value={lyricHandoff.proposal} rows={10} className="mt-2 w-full resize-y rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono text-sm leading-6 text-vx-fg" />
           </label>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={applyLyricProposal} disabled={lyricHandoff.mode === 'selection' && custom.draft.lyrics !== lyricHandoff.source_lyrics} className="min-h-10 rounded-full bg-vx-accent px-4 text-sm font-bold text-vx-accent-ink disabled:opacity-40">{lyricHandoff.mode === 'selection' ? 'Apply selected-line replacement' : 'Apply assistant draft'}</button>
-            <button type="button" onClick={discardLyricProposal} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold">Discard</button>
+            <button type="button" onClick={applyLyricProposal} disabled={lyricHandoff.mode === 'selection' && custom.draft.lyrics !== lyricHandoff.source_lyrics} className="min-h-10 rounded-full bg-vx-accent px-4 text-sm font-bold text-vx-accent-ink disabled:opacity-40">{lyricHandoff.mode === 'selection' ? t('app.music.suno.lyricsMode.applySelection') : t('app.music.suno.lyricsMode.applyDraft')}</button>
+            <button type="button" onClick={discardLyricProposal} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold">{t('app.music.suno.lyricsMode.discard')}</button>
           </div>
         </section>
       ) : null}

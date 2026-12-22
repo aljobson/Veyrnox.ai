@@ -38,8 +38,9 @@ test('transfer controls retain visible focus, touch targets and busy semantics',
 
 test('Music private uploads can be canceled and return focus for retry', () => {
   assert.match(music, /new AbortController\(\)/);
-  assert.match(music, /Cancel private upload/);
-  assert.match(music, /Upload canceled\. Nothing was verified or generated/);
+  // The words are translated (UAT L-5): the panel reads them from the catalogue.
+  assert.match(music, /t\('app\.music\.suno\.upload\.cancel'\)/);
+  assert.match(music, /setNotice\(t\('app\.music\.suno\.upload\.canceled'\)\)/);
   assert.match(music, /restoreUploadFocus/);
   assert.match(music, /uploadActionRef\.current\?\.focus\(\)/);
   assert.match(music, /readySourceRef\.current\?\.focus\(\)/);

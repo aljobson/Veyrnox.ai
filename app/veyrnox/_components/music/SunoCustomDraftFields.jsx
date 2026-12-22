@@ -69,7 +69,7 @@ export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, 
 
   function updateDirection(next) {
     if (!canMergeMusicStyleDirection(custom.draft.styles, next, effectiveStylesMax)) {
-      setDirectionError('Your saved style direction is full. Shorten it before adding another Smart Direction choice.');
+      setDirectionError(t('app.music.suno.lyricsMode.styleFull'));
       return;
     }
     const voiceChanged = next.voice !== direction.voice;

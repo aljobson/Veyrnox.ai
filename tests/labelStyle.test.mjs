@@ -70,7 +70,7 @@ test('no customer-facing label uses capitals or wide letter spacing', () => {
 
 // Wording typed in capitals: live status, file types and names that are written that way.
 const KEPT_KEYS = [
-  /^app\.library\.status\./, /^app\.credits\.page\.status\./, /^app\.music\.beat\./, /^app\.publish\.uploads\.transfer\./,
+  /^app\.library\.status\./, /^app\.credits\.page\.status\./, /^app\.music\.beat\./, /^app\.publish\.uploads\.transfer\./, /^app\.music\.suno\.upload\.status\./,
   /^mobile\.(done|inProgress|failed|generating|rendering)$/,
 ];
 const ABBREVIATION = new Set(['MP4', 'MOV', 'BPM', 'SKU', 'HTTPS', 'HTTP', 'URL', 'PDF', 'PNG', 'JPEG', 'MCP', 'FAQ', 'VFX', 'UGC', 'MIDI', 'CSV', 'SRT', 'VTT', 'WAV', 'MP3', 'API', 'FLAC', 'AI', 'CLI', 'AAC']);
@@ -94,7 +94,6 @@ const LABEL_NAMES = new Set(['label', 'title', 'eyebrow', 'kicker', 'badge', 'ta
 const KEPT_PAGE_TEXT = {
   'app/veyrnox/_components/BrandName.js': ['VEYRNOX'],
   'app/veyrnox/_components/Logo.js': ['VEYRNOX'],
-  'app/veyrnox/_components/music/MusicSourceUploadPanel.jsx': ['VERIFIED · PRIVATE'], // upload status
   'app/veyrnox/_lib/studioStates.js': ['QUEUED', 'RUNNING', 'DONE', 'FAILED · REFUND PENDING', 'FAILED · REFUNDED'], // job status
   'app/veyrnox/social-cinema/editorialSeries.js': ['ARK-7', 'QAREEN', 'ECHO', 'OVERRIDE', 'AZANIRA'], // series names
   'app/veyrnox/design-system/page.js': ['NEON ALLEY', 'DONE', 'RUNNING', 'FAILED · REFUNDED'], // a template name and the job status samples

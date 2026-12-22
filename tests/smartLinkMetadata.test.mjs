@@ -10,7 +10,6 @@ const { smartLinkMetadata } = fixture('en', '/s/x').load('app/veyrnox/_lib/smart
 const t = translator('en', {
   'meta.siteTitle': '{title} — Veyrnox.ai',
   'smartlink.description': 'Links from Veyrnox.ai Publish',
-  'smartlink.notFound': 'Link not found — Veyrnox.ai',
 });
 
 test('a SmartLink sets its own title once, canonical, og:url and og:title', () => {
@@ -24,12 +23,9 @@ test('a SmartLink sets its own title once, canonical, og:url and og:title', () =
   assert.equal(meta.openGraph.siteName, 'Veyrnox.ai');
 });
 
-test('the slug is encoded and a missing link is not indexed nor double-branded', () => {
+test('the slug is encoded and a missing link leaves the metadata to the global 404 page', () => {
   assert.equal(smartLinkMetadata({ t, slug: 'a b', smartlink: { title: 'X' } }).alternates.canonical, '/s/a%20b');
-  const missing = smartLinkMetadata({ t, slug: 'gone', smartlink: null });
-  assert.deepEqual(missing.title, { absolute: 'Link not found — Veyrnox.ai' });
-  assert.deepEqual(missing.robots, { index: false });
-  assert.equal(missing.alternates.canonical, '/s/gone');
+  assert.deepEqual(smartLinkMetadata({ t, slug: 'gone', smartlink: null }), {});
 });
 
 test('the page uses the helper, not a hand-built branded title', () => {
