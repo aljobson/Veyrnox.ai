@@ -72,6 +72,10 @@ test('publicPlan drops a fixed typical-length claim; length follows the brief (U
     assert.equal(publicPlan({ seconds: 30, summary: 'Three scenes of a city at dawn. Most videos come out at about 15 seconds.' }).summary, 'Three scenes of a city at dawn.');
     assert.equal(publicPlan({ summary: 'Most videos come out at about 15 seconds. Then a slow pan.' }).summary, 'Then a slow pan.');
     assert.equal(publicPlan({ summary: 'A 30 second tour with five cuts.' }).summary, 'A 30 second tour with five cuts.');
+    // Shot lengths and other lengths are the plan, not the fixed claim (QA INFO-1).
+    assert.equal(publicPlan({ summary: 'Typically 4 shots, around 7 secs each.' }).summary, 'Typically 4 shots, around 7 secs each.');
+    assert.equal(publicPlan({ summary: 'Usually 15 seconds per shot. Then a slow pan.' }).summary, 'Usually 15 seconds per shot. Then a slow pan.');
+    assert.equal(publicPlan({ summary: 'Most of it runs about 30 seconds.' }).summary, 'Most of it runs about 30 seconds.');
 });
 
 test('publicPlan keeps only seconds and a short clean summary', () => {
@@ -126,4 +130,14 @@ test('narration normalization trims only and preserves literal Unicode without a
     for (const value of ['\uD800', '\uDC00', '\t', '\r', '\u007F', '\u009F', 'x'.repeat(301)]) assert.deepEqual(normaliseNarration(value), { ok: false, error: 'inputs_invalid:narration_text' });
     assert.equal(normaliseNarration('😀'.repeat(150)).ok, true);
     assert.equal(normaliseNarration('😀'.repeat(151)).ok, false);
+});
+
+test('publicPlan stays fast on a long hostile summary (QA LOW-1, CWE-1333)', () => {
+    for (const unit of ['most 5 ', 'typically 15 s ', 'a'.repeat(7), '15 seconds most ']) {
+        const summary = unit.repeat(Math.ceil(20_000 / unit.length));
+        const start = performance.now();
+        const { summary: out } = publicPlan({ summary });
+        assert.ok(performance.now() - start < 50, `${JSON.stringify(unit)} took too long`);
+        assert.ok(out.length <= 300);
+    }
 });

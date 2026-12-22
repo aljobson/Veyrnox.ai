@@ -26,37 +26,37 @@ function formatDuration(seconds) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
 }
 
-function sourceFileIssue(file) {
+function sourceFileIssue(file, t) {
   if (!file) return '';
-  if (!['audio/mpeg', 'audio/wav'].includes(sourceContentType(file))) return 'Choose an MP3 or WAV file. Your current selection is unchanged.';
-  if (!Number.isSafeInteger(file.size) || file.size < 1) return 'Choose a non-empty audio file. Your current selection is unchanged.';
-  if (file.size > MUSIC_SOURCE_MAX_BYTES) return 'Choose a source no larger than 20 MB. Your current selection is unchanged.';
+  if (!['audio/mpeg', 'audio/wav'].includes(sourceContentType(file))) return t('app.music.suno.upload.fileType');
+  if (!Number.isSafeInteger(file.size) || file.size < 1) return t('app.music.suno.upload.fileEmpty');
+  if (file.size > MUSIC_SOURCE_MAX_BYTES) return t('app.music.suno.upload.fileSize');
   return '';
 }
 
 const TRANSFER_STEPS = [
-  { id: 'reserving', label: 'Reserve' },
-  { id: 'uploading', label: 'Upload' },
-  { id: 'inspecting', label: 'Verify' },
+  { id: 'reserving', label: 'app.music.suno.upload.stepReserve' },
+  { id: 'uploading', label: 'app.music.suno.upload.stepUpload' },
+  { id: 'inspecting', label: 'app.music.suno.upload.stepVerify' },
 ];
 
-function transferStatus(transfer) {
+function transferStatus(transfer, t) {
   if (transfer.failed) {
-    if (transfer.phase === 'inspecting') return 'UPLOADED · VERIFICATION FAILED';
-    if (transfer.phase === 'uploading') return 'UPLOAD INCOMPLETE';
-    return 'RESERVATION FAILED · NOTHING UPLOADED';
+    if (transfer.phase === 'inspecting') return t('app.music.suno.upload.status.verifyFailed');
+    if (transfer.phase === 'uploading') return t('app.music.suno.upload.status.incomplete');
+    return t('app.music.suno.upload.status.reserveFailed');
   }
-  if (transfer.phase === 'reserving') return 'RESERVING · NOTHING UPLOADED';
-  if (transfer.phase === 'uploading') return 'PRIVATE UPLOAD IN PROGRESS';
-  if (transfer.phase === 'inspecting') return 'UPLOADED · VERIFYING';
-  return 'LOCAL · NOT UPLOADED';
+  if (transfer.phase === 'reserving') return t('app.music.suno.upload.status.reserving');
+  if (transfer.phase === 'uploading') return t('app.music.suno.upload.status.uploading');
+  if (transfer.phase === 'inspecting') return t('app.music.suno.upload.status.verifying');
+  return t('app.music.suno.upload.status.local');
 }
 
-function uploadButtonLabel(busy, transfer) {
-  if (busy !== 'uploading') return transfer.failed ? 'Retry upload and verification' : 'Upload and verify';
-  if (transfer.phase === 'reserving') return 'Reserving private upload…';
-  if (transfer.phase === 'uploading') return 'Uploading privately…';
-  return 'Inspecting uploaded audio…';
+function uploadButtonLabel(busy, transfer, t) {
+  if (busy !== 'uploading') return transfer.failed ? t('app.music.suno.upload.retry') : t('app.music.suno.upload.start');
+  if (transfer.phase === 'reserving') return t('app.music.suno.upload.reserving');
+  if (transfer.phase === 'uploading') return t('app.music.suno.upload.uploading');
+  return t('app.music.suno.upload.inspecting');
 }
 
 export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange, request = gatewayFetch, put = putSourceFile }) {
@@ -118,15 +118,15 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
       setSources(Array.isArray(result.sources) ? result.sources : []);
     } catch (reason) {
       setError(reason?.code === 'sources_not_open'
-        ? 'Owned sources are not enabled in this environment.'
-        : 'Owned sources could not be loaded.');
+        ? t('app.music.suno.upload.notEnabled')
+        : t('app.music.suno.upload.loadFailed'));
     }
-  }, [enabled, request]);
+  }, [enabled, request, t]);
 
   function chooseFile(event) {
     const next = event.target.files?.[0] || null;
     event.target.value = '';
-    const issue = sourceFileIssue(next);
+    const issue = sourceFileIssue(next, t);
     if (issue) {
       setError(issue);
       setNotice('');
@@ -153,7 +153,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   async function startRecording() {
     setError(''); setNotice(''); setFile(null); setRightsConfirmed(false); setTransfer({ phase: 'idle', failed: false }); attemptRef.current = null;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setError('This browser cannot record audio here. Upload an MP3 or WAV instead.');
+      setError(t('app.music.suno.upload.noRecorder'));
       return;
     }
     try {
@@ -177,9 +177,9 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
           const next = new File([wav], 'veyrnox-recording.wav', { type: 'audio/wav' });
           setFile(next);
           setTransfer({ phase: 'idle', failed: false });
-          setNotice('Recording prepared as WAV. Confirm your rights before uploading it privately.');
+          setNotice(t('app.music.suno.upload.recordingReady'));
         } catch {
-          setError('This recording could not be prepared. Try again or upload an MP3 or WAV.');
+          setError(t('app.music.suno.upload.recordingFailed'));
         }
       };
       setRecordSeconds(0);
@@ -191,7 +191,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
     } catch {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       setRecording(false);
-      setError('Microphone access was not available. Allow it in your browser, or upload an MP3 or WAV.');
+      setError(t('app.music.suno.upload.micDenied'));
     }
   }
 
@@ -256,25 +256,18 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
       setFile(null);
       setRightsConfirmed(false);
       setTransfer({ phase: 'idle', failed: false });
-      setNotice('Private source verified and attached. No generation request was made. It remains unusable until a compatible model is admitted.');
+      setNotice(t('app.music.suno.upload.verified'));
     } catch (reason) {
       if (active.signal.aborted) {
         setTransfer({ phase: 'idle', failed: false });
         setRestoreUploadFocus(true);
-        setNotice('Upload canceled. Nothing was verified or generated; the local file is ready to retry.');
+        setNotice(t('app.music.suno.upload.canceled'));
         return;
       }
       const code = reason?.code || reason?.message;
-      const messages = {
-        source_duration_invalid: 'This recording is longer than your current plan allows.',
-        source_duration_unavailable: 'The recording duration could not be verified.',
-        source_type_not_supported: 'Choose an MP3 or WAV file.',
-        source_size_invalid: 'Choose a source no larger than 20 MB.',
-        rights_confirmation_required: 'Confirm that you have permission to use both the recording and composition.',
-        storage_upload_failed: 'The private upload did not finish. Retry uses the same reservation.',
-      };
+      const known = ['source_duration_invalid', 'source_duration_unavailable', 'source_type_not_supported', 'source_size_invalid', 'rights_confirmation_required', 'storage_upload_failed'];
       setTransfer({ phase: failedPhase, failed: true });
-      setError(messages[code] || 'The source could not be verified. No generation request was made.');
+      setError(t(`app.music.suno.upload.err.${known.includes(code) ? code : 'unknown'}`));
     } finally {
       if (controllerRef.current === active) controllerRef.current = null;
       setBusy('');
@@ -288,9 +281,9 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
       await request('/music/sources', { method: 'DELETE', body: JSON.stringify({ id }) });
       setSources((current) => current.filter((item) => item.id !== id));
       if (selectedId === id) onSelectionChange(null);
-      setNotice('Source removed from the active private library.');
+      setNotice(t('app.music.suno.upload.removed'));
     } catch {
-      setError('The source could not be removed.');
+      setError(t('app.music.suno.upload.removeFailed'));
     } finally {
       setBusy('');
     }
@@ -307,57 +300,57 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   return (
     <section aria-labelledby="owned-source-title" aria-busy={busy === 'uploading'} className="rounded-2xl border border-vx-border bg-vx-base p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 id="owned-source-title" className="font-vx text-lg font-black">Attach your own audio</h2><p className="mt-1 text-xs leading-5 text-vx-fg-muted">MP3 or WAV · up to 20 MB · 8 minutes free or 30 minutes with an active plan.</p></div>
-        <button type="button" onClick={() => setOpen(false)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">Close sources</button>
+        <div><h2 id="owned-source-title" className="font-vx text-lg font-black">{t('app.music.suno.upload.title')}</h2><p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.suno.upload.limits')}</p></div>
+        <button type="button" onClick={() => setOpen(false)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">{t('app.music.suno.upload.close')}</button>
       </div>
 
       <div className="mt-4">
-        <span id="music-source-file-label" className="block text-sm font-bold text-vx-fg-body">Choose owned audio</span>
+        <span id="music-source-file-label" className="block text-sm font-bold text-vx-fg-body">{t('app.music.suno.upload.chooseLabel')}</span>
         <input id="music-source-file" type="file" accept="audio/mpeg,audio/wav,.mp3,.wav" aria-labelledby="music-source-file-label" aria-describedby="music-source-file-help" onChange={chooseFile} disabled={recording || Boolean(busy)} className="peer sr-only" />
         <label htmlFor="music-source-file" className={`mt-2 flex min-h-12 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-2 text-sm peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-vx-accent ${recording || busy ? 'cursor-not-allowed opacity-50' : 'hover:border-vx-border-boost'}`}>
-          <strong className="rounded-full bg-vx-accent px-3 py-2 text-vx-accent-ink">{file ? 'Replace file' : 'Choose file'}</strong>
-          <span id="music-source-file-help" className="text-xs text-vx-fg-muted">{file ? 'Current file stays until its replacement passes checks.' : 'MP3 or WAV · 20 MB maximum'}</span>
+          <strong className="rounded-full bg-vx-accent px-3 py-2 text-vx-accent-ink">{file ? t('app.music.suno.upload.replaceFile') : t('app.music.suno.upload.chooseFile')}</strong>
+          <span id="music-source-file-help" className="text-xs text-vx-fg-muted">{file ? t('app.music.suno.upload.replaceHelp') : t('app.music.suno.upload.fileHelp')}</span>
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={recording ? stopRecording : startRecording} disabled={Boolean(busy)} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-40">{recording ? 'Stop recording' : 'Record with microphone'}</button>
-        <span className="text-xs text-vx-fg-muted">{recording ? `Recording ${formatDuration(recordSeconds)} / 1:00` : 'Microphone permission is requested only after you press Record.'}</span>
+        <button type="button" onClick={recording ? stopRecording : startRecording} disabled={Boolean(busy)} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-40">{recording ? t('app.music.suno.upload.stopRecording') : t('app.music.suno.upload.record')}</button>
+        <span className="text-xs text-vx-fg-muted">{recording ? t('app.music.suno.upload.recordingTime', { time: formatDuration(recordSeconds) }) : t('app.music.suno.upload.micHint')}</span>
       </div>
       {file ? (
-        <section data-testid="music-source-transfer" aria-label="Selected private source" className={`mt-3 rounded-2xl border p-3 ${transfer.failed ? 'border-vx-danger/45 bg-vx-danger/[0.04]' : 'border-vx-border bg-vx-panel'}`}>
+        <section data-testid="music-source-transfer" aria-label={t('app.music.suno.upload.selected')} className={`mt-3 rounded-2xl border p-3 ${transfer.failed ? 'border-vx-danger/45 bg-vx-danger/[0.04]' : 'border-vx-border bg-vx-panel'}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0"><strong className="block break-all text-sm text-vx-fg">{file.name}</strong><span className="mt-0.5 block text-xs text-vx-fg-muted">{(file.size / 1024 / 1024).toFixed(1)} MB · private source</span></div>
-            <span role="status" aria-atomic="true" className={`basis-full break-words font-vx-mono text-[10px] font-bold tracking-[0.06em] sm:basis-auto sm:text-right ${transfer.failed ? 'text-vx-danger' : 'text-vx-fg-body'}`}><Icon name="dot" size={10} className={`inline-block ${transfer.failed ? 'text-vx-danger' : 'text-vx-accent'}`} /> {transferStatus(transfer)}</span>
+            <div className="min-w-0"><strong className="block break-all text-sm text-vx-fg">{file.name}</strong><span className="mt-0.5 block text-xs text-vx-fg-muted">{t('app.music.suno.upload.fileSizePrivate', { size: (file.size / 1024 / 1024).toFixed(1) })}</span></div>
+            <span role="status" aria-atomic="true" className={`basis-full break-words font-vx-mono text-[10px] font-bold tracking-[0.06em] sm:basis-auto sm:text-right ${transfer.failed ? 'text-vx-danger' : 'text-vx-fg-body'}`}><Icon name="dot" size={10} className={`inline-block ${transfer.failed ? 'text-vx-danger' : 'text-vx-accent'}`} /> {transferStatus(transfer, t)}</span>
           </div>
-          <ol aria-label="Private source transfer status" className="mt-3 grid grid-cols-3 gap-2 border-t border-vx-border pt-3">
+          <ol aria-label={t('app.music.suno.upload.steps')} className="mt-3 grid grid-cols-3 gap-2 border-t border-vx-border pt-3">
             {TRANSFER_STEPS.map((step, index) => {
               const currentIndex = TRANSFER_STEPS.findIndex((item) => item.id === transfer.phase);
               const complete = currentIndex > index;
               const current = currentIndex === index && transfer.phase !== 'idle';
-              return <li key={step.id} className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] ${current ? transfer.failed ? 'text-vx-danger' : 'text-vx-fg' : complete ? 'text-vx-fg-body' : 'text-vx-fg-muted'}`}><span aria-hidden="true" className={`font-vx-mono ${complete ? 'text-vx-accent' : ''}`}>{complete ? <Icon name="check" size={12} /> : current ? <Icon name="dot" size={10} /> : index + 1}</span>{step.label}</li>;
+              return <li key={step.id} className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] ${current ? transfer.failed ? 'text-vx-danger' : 'text-vx-fg' : complete ? 'text-vx-fg-body' : 'text-vx-fg-muted'}`}><span aria-hidden="true" className={`font-vx-mono ${complete ? 'text-vx-accent' : ''}`}>{complete ? <Icon name="check" size={12} /> : current ? <Icon name="dot" size={10} /> : index + 1}</span>{t(step.label)}</li>;
             })}
           </ol>
         </section>
       ) : null}
       <label className="mt-3 flex items-start gap-3 text-xs leading-5 text-vx-fg-body">
         <input type="checkbox" checked={rightsConfirmed} disabled={Boolean(busy)} onChange={(event) => setRightsConfirmed(event.target.checked)} className="mt-1 h-4 w-4 accent-vx-accent disabled:opacity-40" />
-        <span>I own or have permission to use both this recording and its underlying composition for private generation.</span>
+        <span>{t('app.music.suno.upload.rights')}</span>
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button ref={uploadActionRef} type="button" onClick={upload} disabled={!file || !rightsConfirmed} aria-disabled={Boolean(busy)} className={`min-h-11 rounded-full bg-vx-accent px-4 text-sm font-bold text-vx-accent-ink disabled:cursor-not-allowed disabled:opacity-40 ${busy ? 'cursor-wait opacity-70' : ''}`}>{uploadButtonLabel(busy, transfer)}</button>
-        {busy ? <button type="button" onClick={() => controllerRef.current?.abort()} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg-body hover:border-vx-accent">Cancel private upload</button> : null}
+        <button ref={uploadActionRef} type="button" onClick={upload} disabled={!file || !rightsConfirmed} aria-disabled={Boolean(busy)} className={`min-h-11 rounded-full bg-vx-accent px-4 text-sm font-bold text-vx-accent-ink disabled:cursor-not-allowed disabled:opacity-40 ${busy ? 'cursor-wait opacity-70' : ''}`}>{uploadButtonLabel(busy, transfer, t)}</button>
+        {busy ? <button type="button" onClick={() => controllerRef.current?.abort()} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg-body hover:border-vx-accent">{t('app.music.suno.upload.cancel')}</button> : null}
       </div>
 
       {sources.length ? (
-        <fieldset className="mt-5"><legend className="text-sm font-bold">Ready sources</legend><div className="mt-2 space-y-2">
+        <fieldset className="mt-5"><legend className="text-sm font-bold">{t('app.music.suno.upload.ready')}</legend><div className="mt-2 space-y-2">
           {sources.map((source) => <div key={source.id} className={`flex flex-wrap items-center gap-3 rounded-xl border bg-vx-panel p-3 ${selectedId === source.id ? 'border-vx-accent/50' : 'border-vx-border'}`}>
-            <label className="flex min-w-0 basis-full items-center gap-3 text-sm sm:basis-auto sm:flex-1"><input ref={focusReadyId === source.id ? readySourceRef : null} type="radio" name="music-owned-source" checked={selectedId === source.id} onChange={() => onSelectionChange(source.id)} className="h-4 w-4 shrink-0 accent-vx-accent" /><span className="min-w-0"><strong className="block break-all sm:truncate">{source.filename}</strong><span className="text-xs text-vx-fg-muted">{formatDuration(source.duration_seconds)} · rights v1</span></span></label>
-            <span className="basis-full font-vx-mono text-[10px] font-bold tracking-[0.06em] text-vx-fg-body sm:basis-auto"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> VERIFIED · PRIVATE</span>
-            <button type="button" onClick={() => remove(source.id)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">Remove</button>
+            <label className="flex min-w-0 basis-full items-center gap-3 text-sm sm:basis-auto sm:flex-1"><input ref={focusReadyId === source.id ? readySourceRef : null} type="radio" name="music-owned-source" checked={selectedId === source.id} onChange={() => onSelectionChange(source.id)} className="h-4 w-4 shrink-0 accent-vx-accent" /><span className="min-w-0"><strong className="block break-all sm:truncate">{source.filename}</strong><span className="text-xs text-vx-fg-muted">{t('app.music.suno.upload.rightsVersion', { duration: formatDuration(source.duration_seconds) })}</span></span></label>
+            <span className="basis-full font-vx-mono text-[10px] font-bold tracking-[0.06em] text-vx-fg-body sm:basis-auto"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {t('app.music.suno.upload.status.verified')}</span>
+            <button type="button" onClick={() => remove(source.id)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">{t('app.music.suno.upload.remove')}</button>
           </div>)}
         </div></fieldset>
-      ) : <p className="mt-4 text-xs text-vx-fg-muted">No verified owned audio yet.</p>}
-      {selectedId ? <button type="button" onClick={() => onSelectionChange(null)} className="mt-3 text-xs font-bold text-vx-fg-muted underline">Detach source</button> : null}
+      ) : <p className="mt-4 text-xs text-vx-fg-muted">{t('app.music.suno.upload.none')}</p>}
+      {selectedId ? <button type="button" onClick={() => onSelectionChange(null)} className="mt-3 text-xs font-bold text-vx-fg-muted underline">{t('app.music.suno.upload.detach')}</button> : null}
       {error ? <p role="alert" className="mt-3 text-xs text-vx-danger">{error}</p> : null}
       {notice ? <p role="status" className="mt-3 text-xs text-vx-fg-body">{notice}</p> : null}
     </section>

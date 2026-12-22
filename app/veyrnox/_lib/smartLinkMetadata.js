@@ -4,11 +4,10 @@
 import { OPEN_GRAPH_BASE } from '../../seo';
 
 export function smartLinkMetadata({ t, slug, smartlink }) {
+  // A missing link adds nothing: the page calls notFound(), so the global 404 page's
+  // metadata (one brand, noindex) is what visitors and crawlers get (QA INFO-2).
+  if (!smartlink) return {};
   const path = `/s/${encodeURIComponent(slug)}`;
-  if (!smartlink) {
-    // "Link not found — Veyrnox.ai" already names the brand: absolute keeps the template off it.
-    return { title: { absolute: t('smartlink.notFound') }, robots: { index: false }, alternates: { canonical: path } };
-  }
   const title = String(smartlink.title || '').trim() || t('smartlink.description');
   const description = smartlink.bio || t('smartlink.description');
   return {
