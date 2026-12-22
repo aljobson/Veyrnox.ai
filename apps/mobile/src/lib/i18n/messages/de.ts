@@ -743,7 +743,7 @@ const de = {
     'app.music.video.err.quote_expired': 'Dieser Preis ist abgelaufen. Rufe einen neuen Preis ab. Es wurde nichts berechnet.',
     'app.music.video.err.quote_used': 'Dieser Preis wurde schon verwendet. Sieh in deinen Musikvideos nach, bevor du noch einmal kaufst.',
     'app.music.video.err.price_changed': 'Der Preis hat sich geändert. Rufe einen neuen Preis ab und bestätige ihn. Es wurde nichts berechnet.',
-    'app.music.video.err.too_many_open': 'Du hast bereits die Höchstzahl an Videos, die gleichzeitig erstellt werden können. Warte, bis eines endet. Es wurde nichts berechnet.',
+    'app.music.video.err.too_many_open': 'Bis zu 2 Musikvideos gleichzeitig in Arbeit. Warte, bis eines endet. Es wurde nichts berechnet.',
     'app.music.video.err.render_limit': 'Deine gespeicherten Exporte sind voll. Entferne einige in der Bibliothek oder lösche ein älteres Musikvideo und versuche es erneut. Es wurde nichts berechnet.',
     'app.music.video.err.look_required': 'Der bisherige Look ist nicht mehr vorhanden. Schreibe einen neuen.',
     'app.music.video.err.prompt_required': 'Der bisherige Text ist nicht mehr vorhanden. Schreibe einen neuen Text für diesen Shot.',

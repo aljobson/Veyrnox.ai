@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseAccounts, parsePosts } from '../src/lib/publish';
-import { canConnectAccounts, canManageBrand, canPublish, canReview, hasPublishPlan, publishDestinations, publishSummary } from '../src/lib/publishDashboard';
+import { canConnectAccounts, canManageBrand, canPublish, canReview, hasPublishPlan, nextUpTitle, publishDestinations, publishSummary } from '../src/lib/publishDashboard';
 
 const state = (overrides: Record<string, unknown> = {}) => parseAccounts({
     brandRole: 'owner', planTier: 'publish', plansEnabled: true,
@@ -77,5 +77,18 @@ describe('Publish dashboard summary', () => {
             { id: 'bad', status: 'failed', targets: [] },
         ] });
         expect(publishSummary(state(), posts, new Date('2026-10-23T10:00:00Z'))).toMatchObject({ connected: 1, attention: 1, scheduled: 3, failed: 1, nextScheduled: { id: 'next' } });
+    });
+});
+
+describe('nextUpTitle', () => {
+    const post = (text: string) => ({ text } as Parameters<typeof nextUpTitle>[0]);
+    it('shows the caption of the next post', () => {
+        expect(nextUpTitle(post('Hello'), '(no text)', 'Nothing scheduled yet')).toBe('Hello');
+    });
+    it('shows the no-text label, not the empty-state label, when the next post has no caption', () => {
+        expect(nextUpTitle(post(''), '(no text)', 'Nothing scheduled yet')).toBe('(no text)');
+    });
+    it('shows the empty-state label only when nothing is scheduled', () => {
+        expect(nextUpTitle(null, '(no text)', 'Nothing scheduled yet')).toBe('Nothing scheduled yet');
     });
 });
