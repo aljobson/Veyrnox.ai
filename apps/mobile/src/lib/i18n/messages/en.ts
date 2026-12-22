@@ -110,6 +110,7 @@ import area_editorSimple from './en/editorSimple';
 import area_editorSpeech from './en/editorSpeech';
 import area_editorText from './en/editorText';
 import area_editorTools from './en/editorTools';
+import area_editorTour from './en/editorTour';
 import area_editorVoiceover from './en/editorVoiceover';
 import area_email from './en/email';
 import area_empty from './en/empty';
@@ -386,6 +387,7 @@ const catalog = {
     ...area_editorSpeech,
     ...area_editorText,
     ...area_editorTools,
+    ...area_editorTour,
     ...area_editorVoiceover,
     ...area_email,
     ...area_empty,

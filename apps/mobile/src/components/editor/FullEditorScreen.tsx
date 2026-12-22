@@ -70,6 +70,8 @@ import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
 import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet';
 import { SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
+import { EditorTour } from './EditorTour';
+import { hasSeenEditorTour, markEditorTourSeen } from '../../lib/editorTourStore';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
@@ -130,6 +132,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const fileWaitTicket = useRef(0);
     const [fileImport, setFileImport] = useState<{ status: 'idle' | 'waiting' | 'unavailable'; asset?: PickedEditorAsset }>({ status: 'idle' });
     // Simple view is the default: preview, short timeline and Add / AI Edit / More. "All editing tools" opens the full set.
+    const [tourOpen, setTourOpen] = useState(false);
+    // The simple editor's first-open tour; shown once per device, then remembered.
+    useEffect(() => { if (startAdvanced) return; let live = true; void hasSeenEditorTour().then(seen => { if (live && !seen) setTourOpen(true); }); return () => { live = false; }; }, [startAdvanced]);
     const [advanced, setAdvanced] = useState(startAdvanced); const [sheet, setSheet] = useState<SimpleSheetName | null>(null); const [panelOpen, setPanelOpen] = useState(false);
     // The selection whose tool row the person closed with Cut; tapping any clip again makes a new selection and reopens it.
     const [trayClosedFor, setTrayClosedFor] = useState<Selection | null>(null);
@@ -891,6 +896,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </ScrollView>
         </EditorToolSheet> : null}
         </View>
+        {advanced || !tourOpen ? null : <EditorTour onDone={() => { setTourOpen(false); void markEditorTourSeen(); }} />}
         {advanced ? null : <SimpleEditorBar active={simpleDockTab} trayOpen={!!simpleTrayRows} onOpen={openSimpleEditorTool} />}
         {advanced || !simpleTrayRows ? null : <SimpleEditorTray rows={simpleTrayRows} />}
         {coverRestoreFrame !== null ? <EditorCoverSheet initial={document.cover ?? { frame: coverRestoreFrame, text: '', text_color: '#FFFFFF' }} frameStore={frameStore} total={total}
