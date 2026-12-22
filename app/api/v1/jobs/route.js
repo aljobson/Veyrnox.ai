@@ -27,6 +27,7 @@ import { swapModelNameFor } from '../../../../lib/templateSwapOptions.js';
 
 import { isUuidLoose } from '../../../../lib/validate.js';
 import { outputFields, storedOutputKinds } from '../../../../lib/jobOutputKind.js';
+import { failedJobResolutions } from '../../../../lib/jobRetryTier.js';
 import { publicMusicVideoGroup } from '../../../../lib/musicVideoGroup.js';
 const PUBLIC_ERROR_RE = /^[a-z0-9_]{1,64}$/;
 const DEFAULT_LIMIT = 24;
@@ -107,7 +108,11 @@ export async function GET(req) {
     }
 
     // What each file is, so an old creation keeps its type after its model left the catalog.
-    const kinds = await storedOutputKinds(row.jobs.filter((j) => j.has_asset).map((j) => j.job_id), cfg);
+    // And the tier a failed job asked for, so its card can say when Try again runs at another one (UAT 22 Dec I-11).
+    const [kinds, failedTiers] = await Promise.all([
+        storedOutputKinds(row.jobs.filter((j) => j.has_asset).map((j) => j.job_id), cfg),
+        failedJobResolutions(row.jobs.filter((j) => mapState(j.state) === 'failed' && !j.music_video).map((j) => j.job_id), cfg),
+    ]);
     const jobs = row.jobs.map((j) => ({
         job_id: j.job_id,
         ...publicShapeFields(j),
@@ -120,6 +125,7 @@ export async function GET(req) {
         model_id: clientModelId(j.model_id),
         ...(swapModelNameFor(j.model_id) ? { swap_model_name: swapModelNameFor(j.model_id) } : {}),
         ...outputFields(kinds.get(j.job_id), clientModelId(j.model_id)),
+        ...(failedTiers.has(j.job_id) ? { requested_resolution: failedTiers.get(j.job_id) } : {}),
         error_code: publicErrorCode(j.error_code),
         created_at: j.created_at,
         label: j.label || undefined,

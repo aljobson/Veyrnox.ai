@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DeleteCreation } from './DeleteCreation';
 import { canDeleteCreation } from '../_lib/deleteCreation.mjs';
 import { readGenerationReplay } from '../_lib/generationReplay.mjs';
-import { replayHref } from '../_lib/libraryRetry.mjs';
+import { replayHref, retryTierChange } from '../_lib/libraryRetry.mjs';
 import { AskAboutThis } from './AskAboutThis';
 import { AssetRetention } from './AssetRetention';
 import { DownloadAsset } from './DownloadAsset';
@@ -73,7 +73,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   const model = models.find((m) => m.id === row.model_id);
   // A retired model is in no catalog: the account list sends its name.
   // A Kling 4.0 swap job carries the server's name for the row it ran on; its public model id is the O1 one.
-  const modelName = row.swap_model_name || model?.name || row.model_name;
+  // A saved Music song carries the name Music sells it under, and its saved title (UAT 22 Dec I-2).
+  const modelName = row.swap_model_name || row.music_model_name || model?.name || row.model_name;
   // The full editor takes a finished video or audio result straight from the Library, where the editor is switched on.
   const editHref = libraryEditorHref(row, modelName);
   const shelfPurpose = row.model_id === 'elevenlabs-dialogue'
@@ -88,9 +89,14 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   const card = useRef(null);
 
   const isAudio = !!row.mime_type?.startsWith('audio/');
-  const title = row.name || row.prompt || row.song_title || modelName || row.job_id.slice(0, 8);
+  // A Music video part is named by its song and its part, never by the hidden model behind it (UAT 22 Dec I-12:
+  // "More: LatentSync" on a card titled with the song). Buttons and menus use the title the card shows.
+  const videoPart = row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : null;
+  const title = row.music_video
+    ? row.music_video.song_title || t('app.music.video.title')
+    : row.music_title || row.name || row.prompt || row.song_title || modelName || row.job_id.slice(0, 8);
   // Add to edit is named "Add to edit: <title> · <model> · <time> · <job>": cards from one prompt share a title (UAT L-1 / G-6).
-  const addName = addToEditName(t("app.library.addToEdit"), { title, model: modelName || row.model_id, submittedAt: row.submitted_at, jobId: row.job_id, locale });
+  const addName = addToEditName(t("app.library.addToEdit"), { title, model: videoPart || modelName || row.model_id, submittedAt: row.submitted_at, jobId: row.job_id, locale });
   const shape = videoShapeLabel(row, t);
   // How long the file is kept sits in the menu until it is urgent, or there is no file to show.
   const retention = assetRetention(row);
@@ -98,6 +104,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   // A failed card gets its own menu (UAT C-10): try again where this browser kept the prompt,
   // and delete once the refund has settled. The saved prompt is read after mount, never on the server.
   const [retryHref, setRetryHref] = useState(null);
+  // Try again opens Create at the model's base tier; a tier the model no longer offers is named (UAT 22 Dec I-11).
+  const tierChange = row.state === 'failed' ? retryTierChange(row, model) : null;
   useEffect(() => {
     setRetryHref(row.state === 'failed' && !row.music_video ? replayHref(row.job_id, readGenerationReplay(row.job_id)) : null);
   }, [row.job_id, row.state, row.music_video]);
@@ -151,10 +159,10 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="min-w-0 shrink-0 px-3 pt-3">
-          <div className="line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-sm font-bold">{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : title}</div>
+          <div className="line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-sm font-bold">{row.music_video ? <span dir="auto">{title}</span> : title}</div>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-vx-fg-muted">
             <span className="min-w-0 truncate">
-              {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : row.song_title ? t('app.library.vocalSplit') : modelName || row.model_id}
+              {videoPart || (row.song_title ? t('app.library.vocalSplit') : modelName || row.model_id)}
               {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
             </span>
             <span dir="ltr" className={`shrink-0 font-vx-mono font-bold vx-num ${deltaCls}`}>{delta}{free || !delta ? '' : ' cr'}</span>
@@ -200,6 +208,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           ) : row.state === 'failed' && (retryHref || failedDelete) ? (
             <LibraryCardMenu name={title}>
               {retryHref ? <Link href={retryHref} data-testid="library-retry" className={MENU_ITEM}>{t('recovery.retry')}</Link> : null}
+              {retryHref && tierChange ? <p data-testid="library-retry-tier" className="px-3 pb-2 text-xs text-vx-fg-muted">{t('app.library.retryTier', tierChange)}</p> : null}
               {failedDelete ? <DeleteCreation row={row} name={title} onDeleted={onDeleted} bare /> : null}
             </LibraryCardMenu>
           ) : null}

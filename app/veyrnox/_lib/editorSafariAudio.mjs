@@ -1,4 +1,5 @@
 import { EncodedPacket, EncodedAudioPacketSource } from 'mediabunny';
+import { helperEnglish } from '../../../lib/helperMessages.mjs';
 
 const SAMPLE_RATE = 48000, CHANNELS = 2;
 const config = { codec: 'mp4a.40.2', sampleRate: SAMPLE_RATE, numberOfChannels: CHANNELS, bitrate: 128000 };
@@ -7,7 +8,7 @@ const cancelled = () => Object.assign(new Error('Export cancelled.'), { name: 'A
 /** Keep AAC priming, but trim encoder padding at the exact end of the mixed timeline. */
 export async function createSafariAudioSource({ samples, signal, timeoutMs = 15000 }) {
     if (signal?.aborted) throw cancelled();
-    if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined' || !(await AudioEncoder.isConfigSupported(config)).supported) throw new Error('This browser cannot encode AAC audio.');
+    if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined' || !(await AudioEncoder.isConfigSupported(config)).supported) throw new Error(helperEnglish('this_browser_cannot_encode_aac_audio_use_desktop'));
     const source = new EncodedAudioPacketSource('aac');
     let offset = 0, metadata, failure, closed = false, writes = Promise.resolve(), packets = 0;
     const encoder = new AudioEncoder({

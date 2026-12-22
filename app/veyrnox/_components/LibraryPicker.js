@@ -4,6 +4,7 @@ import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
+import { VideoPeek } from './VideoPeek';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { waitForStepUp } from '../../lib/mfaStepUpWait';
 import { jobsPagePath } from '../../../lib/jobListCursor';
@@ -185,7 +186,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
                 data-testid="library-picker-item"
                 className="relative aspect-square overflow-hidden rounded-lg border border-vx-border hover:border-vx-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent aria-disabled:cursor-not-allowed aria-disabled:hover:border-vx-border">
                 {kind === 'video'
-                  ? <video src={it.url} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="h-full w-full object-cover" />
+                  ? <VideoPeek src={it.url} className="h-full w-full object-cover" />
                   : kind === 'audio' ? <span className="p-2 text-xs"><Icon name="music" size={14} className="me-1 inline-block align-[-2px]" />{it.label}</span> : <img loading="lazy" decoding="async" src={it.url} alt="" className={`h-full w-full object-cover ${blocked ? 'opacity-40' : ''}`}
                     onLoad={maxSide ? (e) => { if (overMaxSide(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight, maxSide)) setTooLarge((prev) => (prev.has(it.id) ? prev : new Set(prev).add(it.id))); } : undefined} />}
                 {blocked && <span aria-hidden="true" data-testid="library-picker-too-large" className="absolute inset-x-0 bottom-0 bg-black/70 p-1 text-[11px] leading-tight text-white">{tooLargeText}</span>}

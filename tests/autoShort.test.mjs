@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { start, onStepOutcome, parentRef } from '../lib/autoShort.js';
-import { parseScript, captionsVtt, buildScriptRequest } from '../lib/autoShortScript.js';
+import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, SYSTEM_PROMPT, trimNarration } from '../lib/autoShortScript.js';
 import { copyUrlToR2 } from '../packages/adapters/r2Copy.js';
 
 const NARRATION = Array.from({ length: 78 }, (_, i) => (i === 77 ? 'end.' : `word${i}`)).join(' ');
@@ -178,6 +178,97 @@ test('parseScript accepts a valid script and refuses bad ones', () => {
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: 'too short' })).error, 'script_invalid');
     assert.equal(parseScript(JSON.stringify({ refused: true })).error, 'script_refused');
     assert.equal(buildScriptRequest('x').model, 'anthropic/claude-haiku-4.5');
+});
+
+// UAT 22 Dec I-5: an 80+ word narration ran 34.2 s over a 32 s video. About 2.4 words a second is the measured pace.
+test('the narration fits the 32 s video: 70-75 words asked, 78 the most accepted', () => {
+    const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+    assert.equal(NARRATION_WORDS.max, 78);
+    assert.ok(NARRATION_WORDS.max / 2.4 <= 32.5, 'the longest narration still ends with the video');
+    assert.match(SYSTEM_PROMPT, /narration: 70 to 75 words/);
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: words(78) })).ok, true);
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: words(79) })).error, 'script_invalid');
+});
+
+// Review L-8: a narration over 78 words is cut back at its last sentence end, with no second paid call.
+const sentences = (...lengths) => lengths.map((n, k) => Array.from({ length: n }, (_, i) => `s${k}w${i}`).join(' ') + '.').join(' ');
+
+test('an 80-word narration is trimmed to its last sentence end at or below 78 words', () => {
+    const narration = sentences(20, 20, 20, 15, 5); // 80 words; sentence ends at 20, 40, 60, 75, 80
+    assert.equal(narration.split(' ').length, 80);
+    const parsed = parseScript(JSON.stringify({ ...SCRIPT, narration }));
+    assert.equal(parsed.ok, true);
+    const kept = parsed.script.narration.split(' ');
+    assert.equal(kept.length, 75);
+    assert.ok(kept.length <= NARRATION_WORDS.max && kept.length >= NARRATION_WORDS.min);
+    assert.match(parsed.script.narration, /\.$/, 'ends at a sentence end');
+    assert.ok(narration.startsWith(parsed.script.narration));
+    assert.deepEqual(parsed.trimmed, { from: 80, to: 75 });
+    assert.deepEqual(Object.keys(parsed.script), ['title', 'narration', 'scenes'], 'only the trimmed text is stored');
+    // A closing quote after the full stop still counts as a sentence end; 78 itself is kept.
+    assert.equal(trimNarration(`${sentences(77)} "Wow." more words`).split(' ').length, 78);
+    // Within the cap nothing changes and nothing is flagged.
+    assert.equal(parseScript(JSON.stringify(SCRIPT)).trimmed, undefined);
+});
+
+test('a trim that would leave fewer than 55 words, or a single 90-word sentence, still fails as script_invalid', () => {
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: sentences(90) })).error, 'script_invalid');
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: sentences(50, 40) })).error, 'script_invalid', '50 words is below the 55 floor');
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: sentences(55, 35) })).ok, true, '55 words is kept');
+});
+
+test('trimming adds no charge path: one script call, the usual steps, and a 90-word sentence refunds once', async () => {
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (...args) => warned.push(args);
+    try {
+        const trimmed = world({ chat: { ok: true, content: JSON.stringify({ ...SCRIPT, narration: sentences(20, 20, 20, 15, 5) }) } });
+        let chats = 0;
+        const rpcs = [];
+        const chat = trimmed.deps.chat;
+        const rpc = trimmed.deps.rpc;
+        trimmed.deps.chat = async (req) => { chats += 1; return chat(req); };
+        trimmed.deps.rpc = async (name, a) => { rpcs.push(name); return rpc(name, a); };
+        const r = await start({ jobId: 'job-1', topic: 'octopuses' }, trimmed.deps);
+        assert.equal(r.ok, true);
+        assert.equal(chats, 1, 'no second script call');
+        assert.equal(trimmed.calls.submits.length, 5, 'voice + four scenes, as for any script');
+        assert.deepEqual(trimmed.calls.refunds, []);
+        assert.ok(!rpcs.some((name) => /debit|charge|ledger/.test(name)), rpcs.join(','));
+        assert.equal(trimmed.step('script').output_text.narration.split(' ').length, 75);
+        assert.deepEqual(warned, [['[auto-short] narration_trimmed', { job_id: 'job-1', from: 80, to: 75 }]]);
+
+        const long = world({ chat: { ok: true, content: JSON.stringify({ ...SCRIPT, narration: sentences(90) }) } });
+        const failed = await start({ jobId: 'job-1', topic: 'octopuses' }, long.deps);
+        assert.equal(failed.error, 'script_invalid');
+        assert.equal(long.job.state, 'FAILED');
+        assert.deepEqual(long.calls.refunds, ['job-1']);
+        assert.equal(long.calls.submits.length, 0);
+    } finally {
+        console.warn = warn;
+    }
+});
+
+test('a voice longer than the 32 s video is logged, once, and the job carries on', async () => {
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (...args) => warned.push(args);
+    try {
+        const w = world();
+        await start({ jobId: 'job-1', topic: 'octopuses' }, w.deps);
+        const long = [{ ...TIMESTAMPS[0], character_end_times_seconds: [...TIMESTAMPS[0].character_end_times_seconds.slice(0, -1), 34.22] }];
+        await onStepOutcome({ step: w.step('voice'), outcome: { state: 'success', outputUrl: 'https://v3b.fal.media/v.mp3', timestamps: long } }, w.deps);
+        assert.equal(w.step('voice').output_text.voice_ms, 34220);
+        assert.deepEqual(warned, [['[auto-short] voice_over_video', { job_id: 'job-1', voice_ms: 34220, video_ms: 32000 }]]);
+        assert.deepEqual(w.calls.refunds, []);
+        warned.length = 0;
+        const fits = world();
+        await start({ jobId: 'job-1', topic: 'octopuses' }, fits.deps);
+        await onStepOutcome({ step: fits.step('voice'), outcome: { state: 'success', outputUrl: 'https://v3b.fal.media/v.mp3', timestamps: TIMESTAMPS } }, fits.deps);
+        assert.deepEqual(warned, [], 'a voice inside the video says nothing');
+    } finally {
+        console.warn = warn;
+    }
 });
 
 test('captions group words into cues of at most six, closing at sentence ends', () => {
