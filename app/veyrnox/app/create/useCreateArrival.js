@@ -1,6 +1,6 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- These arguments alias caller-owned useRef objects, not immutable props. Keep the extracted effects and submit body verbatim. */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
@@ -33,6 +33,8 @@ export function useCreateArrival({
   const incomingDraft = incomingDraftRef;
   const arrivalApplied = arrivalAppliedRef;
   const urlModel = urlModelRef;
+  // UAT I-3: the id the link carried (?model=veo-3.1-a1), not the internal id it maps to (veo-3.1-kie).
+  const linkModel = useRef('');
   const incomingAspect = incomingAspectRef;
   const attachSeq = attachSeqRef;
 
@@ -92,7 +94,7 @@ export function useCreateArrival({
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
       if (wanted) {
-        if (!preset && params.get('model')) urlModel.current = wanted;
+        if (!preset && params.get('model')) { urlModel.current = wanted; linkModel.current = params.get('model'); }
         setModelId(wanted);
         // Show only the arriving model's kind (video template = video models), not every kind.
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
@@ -197,10 +199,10 @@ export function useCreateArrival({
     // UAT C-7: a restored draft can replace an unlisted or hidden ?model= before this check runs
     // (/app/create?model=clip-edit opened the last draft's Nano Banana with no word). Say so here too.
     const shown = urlModel.current && urlModel.current !== modelId ? models.find((m) => m.id === modelId) : null;
-    if (shown) { setMissingModel({ id: urlModel.current.slice(0, 64), name: shown.name, fallbackId: shown.id }); urlModel.current = ''; return; }
+    if (shown) { setMissingModel({ id: (linkModel.current || urlModel.current).slice(0, 64), name: shown.name, fallbackId: shown.id }); urlModel.current = ''; return; }
     if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) { if (modelId === urlModel.current) urlModel.current = ''; return; }
     const first = starterModel(models, goal) || starterModel(models, 'all') || models[0];
-    if (modelId && modelId === urlModel.current) setMissingModel({ id: modelId.slice(0, 64), name: first.name, fallbackId: first.id });
+    if (modelId && modelId === urlModel.current) setMissingModel({ id: (linkModel.current || modelId).slice(0, 64), name: first.name, fallbackId: first.id });
     urlModel.current = '';
     chooseModel(first.id);
   }, [models, modelId, catalogLoading, catalogLive, goal, draftRecovery.restoring, templateData]);

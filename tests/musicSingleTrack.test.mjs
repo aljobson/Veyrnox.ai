@@ -25,7 +25,8 @@ test('create surfaces use direct smart controls and one-track language', async (
   assert.match(advanced, /boundedJoin/);
   assert.match(advanced, /max - suffixText\.length - separator\.length/);
   assert.match(web, /Create a Song/);
-  assert.match(server, /Create a Song/);
+  // UAT L-5: the server studio's heading is translated (app.music.suno.create.*).
+  assert.match(server, /t\('app\.music\.suno\.create\.heading'\)/);
   assert.match(web, /PromptAssetPicker/);
   assert.match(web, /Attach your audio/);
   assert.match(server, /MusicSourceUploadPanel/);

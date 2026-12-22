@@ -170,7 +170,7 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   return <MusicCreateSession.Provider value={session}>
     <div data-testid="song-workbench" data-balance={entitlements?.balance ?? undefined} className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4">
       <header className="mb-3 flex flex-wrap items-center gap-3">
-        <h1 className="font-vx text-2xl font-bold">Create a Song</h1>
+        <h1 className="font-vx text-2xl font-bold">{t('app.music.suno.create.heading')}</h1>
         <div className="order-3 w-full sm:order-none sm:w-auto"><MusicCreationModeTabs mode={mode} onChange={selectMode} disabled={Boolean(pendingConfirmation)} /></div>
       </header>
       {signedOut ? <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_in' } }))} className="vx-press min-h-11 rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink hover:bg-vx-accent-hover">{t('oauth.signIn')}</button></div> : null}
@@ -185,7 +185,7 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
               : sunoActive ? <SunoCustomDraftFields {...{ custom, entitlements, quote, busy, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, hasSharedSlot }} />
               : <CustomDraftFields {...{ custom, entitlements, quote, busy, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, hasSharedSlot }} />}
             {mode === 'simple' ? <MusicSourceUploadPanel enabled={sourcesEnabled} selectedId={sourceId} onSelectionChange={(next) => { setSourceId(next); clearQuote(); }} /> : null}
-            {sourceId ? <p role="status" className="rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg-muted">The owned audio is attached privately. Price review and generation stay disabled until the selected model supports audio conditioning.</p> : null}
+            {sourceId ? <p role="status" className="rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg-muted">{t('app.music.suno.create.attachedNotice')}</p> : null}
           </div>
         </form>
         <MusicCreateResults {...{ mode, custom, customReady, generations, refreshGeneration, reconciled }} />

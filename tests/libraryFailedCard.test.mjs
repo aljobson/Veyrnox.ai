@@ -49,12 +49,24 @@ test('G-2: Delete is named by the card title, not the job id', () => {
   assert.equal((card.match(/<DeleteCreation row=\{row\} name=\{title\}/g) || []).length, 2, 'both menus pass the title');
 });
 
-test('G-6: each Add to edit button carries its card title', () => {
+test('G-6 / L-1: each Add to edit button has a unique name in grid and list', async () => {
   const card = read('app/veyrnox/_components/LibraryJobCard.js');
-  // The literal aria-label stays (the product index reads it); aria-labelledby adds the card title to the name.
-  assert.match(card, /data-testid="library-add-to-edit" id=\{addId\} aria-label=\{t\("app\.library\.addToEdit"\)\} aria-labelledby=\{`\$\{addId\} \$\{addId\}-name`\}/);
-  assert.match(card, /<span id=\{`\$\{addId\}-name`\} hidden>\{title\}<\/span>\s*<\/button>/);
-  assert.match(card, /const addId = useId\(\);/);
+  // One aria-label for both layouts, built from the title, model, time and job id.
+  assert.match(card, /const addName = addToEditName\(t\("app\.library\.addToEdit"\), \{ title, model: modelName \|\| row\.model_id, submittedAt: row\.submitted_at, jobId: row\.job_id, locale \}\);/);
+  assert.match(card, /data-testid="library-add-to-edit" aria-label=\{addName\}/);
+  assert.doesNotMatch(card, /aria-labelledby=\{`\$\{addId\}/);
+  const { addToEditName } = await import('../app/veyrnox/_lib/libraryCardName.mjs');
+  const at = Date.UTC(2026, 11, 22, 10, 41);
+  // Ten cards from one prompt and model, four of them in the same minute (a batch): all names differ.
+  const names = Array.from({ length: 10 }, (_, i) => addToEditName('Add to edit', {
+    title: 'A cat on a roof', model: 'Kling 2.5', submittedAt: at + Math.floor(i / 4) * 60_000, jobId: `job${i}abcdef`, locale: 'en',
+  }));
+  assert.equal(new Set(names).size, 10);
+  assert.match(names[0], /^Add to edit: A cat on a roof · Kling 2\.5 · .+ · job0abcd$/);
+  // No title: the short job id is not repeated.
+  assert.equal(addToEditName('Add to edit', { title: 'abcdef12', jobId: 'abcdef123456' }), 'Add to edit: abcdef12');
+  assert.equal(addToEditName('Add to edit', {}), 'Add to edit');
+  assert.ok(addToEditName('X', { title: 'y'.repeat(300) }).length < 100);
 });
 
 test('C-10: the failed delete text exists in every language', async () => {

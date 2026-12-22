@@ -78,6 +78,7 @@ export function CreateNotices({
           {(activeTemplate || keptTemplate)?.kind === 'image' && templateImageRequired && !boundCount && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
           {libraryFor && (
             <LibraryPicker kind={generationSlotKind(libraryFor)} mimeTypes={generationMimeTypes(generationSlotKind(libraryFor))}
+              maxSide={model?.media?.[libraryFor]?.maxSide}
               onClose={() => setLibraryFor(null)}
               onPick={(item) => { pickSource(libraryFor, null, item); setLibraryFor(null); }} />
           )}

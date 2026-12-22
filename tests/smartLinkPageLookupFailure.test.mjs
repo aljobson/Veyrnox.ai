@@ -71,7 +71,10 @@ function failLookup() {
 
 test('a failed lookup gives the not-found title and the not-found page, and records no view', async () => {
     failLookup();
-    assert.deepEqual(await page.generateMetadata({ params }), { title: 'smartlink.notFound' });
+    const metadata = await page.generateMetadata({ params });
+    // UAT L-3: absolute, so the layout template does not add the brand a second time; not indexed.
+    assert.deepEqual(metadata.title, { absolute: 'smartlink.notFound' });
+    assert.deepEqual(metadata.robots, { index: false });
     await assert.rejects(page.default({ params }), { message: NOT_FOUND });
     assert.ok(calls.length > 0);
     assert.ok(calls.every((name) => name === 'read_social_smartlink_public'), calls.join(','));

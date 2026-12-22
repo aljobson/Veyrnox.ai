@@ -68,6 +68,12 @@ test('briefs: 3 to 500 characters, no control characters except line breaks', ()
     assert.equal(BRIEF_RE.test('two\nlines'), true); // multi-line briefs are fine
 });
 
+test('publicPlan drops a fixed typical-length claim; length follows the brief (UAT I-1)', () => {
+    assert.equal(publicPlan({ seconds: 30, summary: 'Three scenes of a city at dawn. Most videos come out at about 15 seconds.' }).summary, 'Three scenes of a city at dawn.');
+    assert.equal(publicPlan({ summary: 'Most videos come out at about 15 seconds. Then a slow pan.' }).summary, 'Then a slow pan.');
+    assert.equal(publicPlan({ summary: 'A 30 second tour with five cuts.' }).summary, 'A 30 second tour with five cuts.');
+});
+
 test('publicPlan keeps only seconds and a short clean summary', () => {
     assert.deepEqual(publicPlan({ seconds: 30, summary: 'Intro\u0000 and outro', provider: 'fal', r2_key: 'x' }), { seconds: 30, summary: 'Intro  and outro' });
     assert.deepEqual(publicPlan({ seconds: 9999, summary: 7 }), { seconds: null, summary: '' });
