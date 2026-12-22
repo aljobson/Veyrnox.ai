@@ -59,18 +59,21 @@ async function limitedFetch(path, closed) {
 }
 
 const SIGN_IN = 'signIn';
+// Never changed in place: an update copies it (new Set(prev).add(id)).
+const NONE_TOO_LARGE = new Set();
 const signedOut = (e) => e?.status === 401 || e?.code === 'mfa_required';
 
 export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mimeTypes, maxSide }) {
   const { t, locale } = useI18n();
   const [items, setItems] = useState(null);
-  // Images over the tool's side limit stay in view but cannot be picked, with the reason on the tile (UAT L-2).
-  const [tooLarge, setTooLarge] = useState(() => new Set());
   const tooLargeText = maxSide ? t('public.LibraryPicker.tooLarge', { max: new Intl.NumberFormat(localeTag(locale || 'en')).format(maxSide) }) : '';
   const [error, setError] = useState(null); // 'signIn', 'library' (the list failed) or 'files' (a file failed)
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [leftOut, setLeftOut] = useState(false);
+  // Images over the tool's side limit stay in view but cannot be picked, with the reason on the tile (UAT L-2).
+  // Declared after the others: tests read the picker's state by hook order.
+  const [tooLarge, setTooLarge] = useState(NONE_TOO_LARGE);
   const loadRef = useRef(null);
   const closeRef = useRef(null);
   const moreRef = useRef(null);
