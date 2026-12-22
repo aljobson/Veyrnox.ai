@@ -23,8 +23,7 @@ import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readVie
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
 import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
 import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
-import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
-import { hydrateRows, hydrationLog, markHydrated } from '../../_lib/libraryHydrate.mjs';
+import { hydrateFromHistory, hydrateRows, hydrationLog, markHydrated, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
 import { DeviceLibrary, DeviceUploadButton } from '../../_components/DeviceLibrary';
