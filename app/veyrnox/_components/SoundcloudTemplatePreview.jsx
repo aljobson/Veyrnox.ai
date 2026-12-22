@@ -2,6 +2,16 @@
 
 import { useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
+import { gatewayFetch } from '../_lib/gateway.js';
+
+// A server answer carries its error code in the body; a request that never got an answer has no status.
+function previewErrorMessage(caught, t) {
+  if (caught?.status === undefined) return t('app.templates.soundcloud.networkError');
+  const code = caught.body?.error;
+  const key = `app.templates.soundcloud.error.${code}`;
+  if (typeof code === 'string' && t(key) !== key) return t(key);
+  return t('app.templates.soundcloud.genericError');
+}
 
 export function SoundcloudTemplatePreview() {
   const { t } = useI18n();
@@ -16,21 +26,12 @@ export function SoundcloudTemplatePreview() {
     setError('');
     setPreview(null);
     try {
-      const response = await fetch(
+      const body = await gatewayFetch(
         `/api/v1/music/soundcloud-preview?url=${encodeURIComponent(url.trim())}`,
-        { headers: { Accept: 'application/json' } },
       );
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const key = `app.templates.soundcloud.error.${body.error}`;
-        setError(typeof body.error === 'string' && t(key) !== key
-          ? t(key)
-          : t('app.templates.soundcloud.genericError'));
-        return;
-      }
       setPreview(body.preview);
-    } catch {
-      setError(t('app.templates.soundcloud.networkError'));
+    } catch (caught) {
+      setError(previewErrorMessage(caught, t));
     } finally {
       setBusy(false);
     }

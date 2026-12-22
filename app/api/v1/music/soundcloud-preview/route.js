@@ -1,5 +1,7 @@
+import { accountReadLimit } from '../../../../../lib/accountReadLimit.js';
 import { musicReferencesEnabled, validMusicAuthId } from '../../../../../lib/musicBackend.js';
 import { resolveMusicReference } from '../../../../../lib/musicReferenceLinks.js';
+import { envConfig } from '../../../../../packages/db/supabase-client.js';
 import {
   buildSoundcloudTemplatePreview,
   parseSoundcloudPreviewUrl,
@@ -26,6 +28,11 @@ export async function GET(request) {
   const authId = request.headers.get('x-veyrnox-auth-id');
   if (!validMusicAuthId(authId)) return reply({ error: 'not_authenticated' }, 401);
   if (!musicReferencesEnabled()) return reply({ error: 'references_not_open' }, 503);
+
+  // Each lookup calls SoundCloud's oEmbed service, so cap it per account before any outbound request.
+  const cfg = envConfig();
+  const limited = await accountReadLimit(authId, cfg, { error: 'not_authenticated' }, 401);
+  if (limited) return limited;
 
   const url = new URL(request.url).searchParams.get('url') || '';
   const parsed = parseSoundcloudPreviewUrl(url);

@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GET } from '../app/api/v1/music/soundcloud-preview/route.js';
+import { register } from 'node:module';
+
+// next/server has no bare ESM entry; map it the same way the other route tests do.
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) { return next(s === 'next/server' ? 'next/server.js' : s,c); }`));
+const { GET } = await import('../app/api/v1/music/soundcloud-preview/route.js');
 
 const VALID_AUTH = '00000000-0000-4000-8000-000000000001';
 
