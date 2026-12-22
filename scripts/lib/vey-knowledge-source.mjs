@@ -101,7 +101,8 @@ async function handedOn(statement, file, productRoot) {
   return Promise.all(names.map((name) => resolveImport(targets.get(name), file, productRoot)));
 }
 
-async function collectRouteSources(pageFile, productRoot, sourceCache) {
+// Exported for the route-walk guard tests (tests/libraryHydrate.test.mjs).
+export async function collectRouteSources(pageFile, productRoot, sourceCache = new Map()) {
   const visited = new Set();
   const queue = [pageFile];
   // The detail page's consent, price and legal links must survive the bounded source walk.

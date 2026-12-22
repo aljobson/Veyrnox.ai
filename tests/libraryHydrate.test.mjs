@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { HYDRATE_TTL_MS, hydrateRows, hydrationLog, markHydrated, rowsToHydrate } from '../app/veyrnox/_lib/libraryRows.js';
 import { mergeHydrated } from '../app/veyrnox/_lib/jobWindow.js';
 
@@ -95,4 +97,24 @@ test('the Library hydration helpers stay inside the bounded Vey knowledge walk',
     const { AUTO_PRODUCT_INVENTORY } = await import('../lib/generatedProductInventory.js');
     const library = AUTO_PRODUCT_INVENTORY.find((entry) => entry.route === '/app/library');
     assert.ok(library.controls.includes('Was this Smart Cut helpful?'), 'Smart Cut feedback is part of the Library knowledge');
+});
+
+test('Smart Cut feedback stays inside the bounded /app/library route walk (Security L-1)', async () => {
+    // The walk stops at 128 modules. An extra import ahead of it pushed SmartCutFeedback.js out once and Vey silently
+    // lost its copy; a new Library import that does it again fails here instead.
+    const { collectRouteSources } = await import('../scripts/lib/vey-knowledge-source.mjs');
+    const productRoot = path.resolve(fileURLToPath(new URL('../app', import.meta.url)));
+    const modules = await collectRouteSources(path.join(productRoot, 'veyrnox/app/library/page.js'), productRoot);
+    const files = modules.map(({ file }) => path.relative(productRoot, file).split(path.sep).join('/'));
+    assert.ok(files.includes('veyrnox/_components/SmartCutFeedback.js'), 'SmartCutFeedback.js is in the Library route walk');
+
+    const { AUTO_PRODUCT_INVENTORY } = await import('../lib/generatedProductInventory.js');
+    const library = AUTO_PRODUCT_INVENTORY.find((entry) => entry.route === '/app/library');
+    for (const copy of [
+        'Was this Smart Cut helpful?',
+        'What worked or should change? Don’t include sensitive information.',
+        'Thanks. Your feedback was saved.',
+        'Used to improve Smart Cut. Optional; not sent to AI providers or used to train models. Don’t include sensitive information. We cannot reply to this feedback.',
+        'Feedback was not saved. Try again.',
+    ]) assert.ok([...library.controls, ...library.descriptions].includes(copy), `Library knowledge keeps: ${copy}`);
 });
