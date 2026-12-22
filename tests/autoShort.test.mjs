@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { start, onStepOutcome, parentRef } from '../lib/autoShort.js';
-import { parseScript, captionsVtt, buildScriptRequest } from '../lib/autoShortScript.js';
+import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, SYSTEM_PROMPT } from '../lib/autoShortScript.js';
 import { copyUrlToR2 } from '../packages/adapters/r2Copy.js';
 
 const NARRATION = Array.from({ length: 78 }, (_, i) => (i === 77 ? 'end.' : `word${i}`)).join(' ');
@@ -178,6 +178,38 @@ test('parseScript accepts a valid script and refuses bad ones', () => {
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: 'too short' })).error, 'script_invalid');
     assert.equal(parseScript(JSON.stringify({ refused: true })).error, 'script_refused');
     assert.equal(buildScriptRequest('x').model, 'anthropic/claude-haiku-4.5');
+});
+
+// UAT 22 Dec I-5: an 80+ word narration ran 34.2 s over a 32 s video. About 2.4 words a second is the measured pace.
+test('the narration fits the 32 s video: 70-75 words asked, 78 the most accepted', () => {
+    const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+    assert.equal(NARRATION_WORDS.max, 78);
+    assert.ok(NARRATION_WORDS.max / 2.4 <= 32.5, 'the longest narration still ends with the video');
+    assert.match(SYSTEM_PROMPT, /narration: 70 to 75 words/);
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: words(78) })).ok, true);
+    assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: words(79) })).error, 'script_invalid');
+});
+
+test('a voice longer than the 32 s video is logged, once, and the job carries on', async () => {
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (...args) => warned.push(args);
+    try {
+        const w = world();
+        await start({ jobId: 'job-1', topic: 'octopuses' }, w.deps);
+        const long = [{ ...TIMESTAMPS[0], character_end_times_seconds: [...TIMESTAMPS[0].character_end_times_seconds.slice(0, -1), 34.22] }];
+        await onStepOutcome({ step: w.step('voice'), outcome: { state: 'success', outputUrl: 'https://v3b.fal.media/v.mp3', timestamps: long } }, w.deps);
+        assert.equal(w.step('voice').output_text.voice_ms, 34220);
+        assert.deepEqual(warned, [['[auto-short] voice_over_video', { job_id: 'job-1', voice_ms: 34220, video_ms: 32000 }]]);
+        assert.deepEqual(w.calls.refunds, []);
+        warned.length = 0;
+        const fits = world();
+        await start({ jobId: 'job-1', topic: 'octopuses' }, fits.deps);
+        await onStepOutcome({ step: fits.step('voice'), outcome: { state: 'success', outputUrl: 'https://v3b.fal.media/v.mp3', timestamps: TIMESTAMPS } }, fits.deps);
+        assert.deepEqual(warned, [], 'a voice inside the video says nothing');
+    } finally {
+        console.warn = warn;
+    }
 });
 
 test('captions group words into cues of at most six, closing at sentence ends', () => {

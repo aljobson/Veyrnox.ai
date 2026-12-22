@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { SongCover } from './MediaTape';
+import { VideoPeek } from './VideoPeek';
 import { coverJobId } from '../_lib/projectCover.mjs';
 import { Icon } from './Icon';
 
@@ -62,7 +63,7 @@ export function JobThumb({ jobId, label = '', size = 56, className = '' }) {
   return (
     <span ref={ref} data-testid="job-thumb" style={box} className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-vx-panel text-vx-fg-muted ${className}`}>
       {file?.url && mime.startsWith('image/') && <img src={file.url} alt={label} width={size} height={size} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
-      {file?.url && mime.startsWith('video/') && <video src={`${file.url}#t=0.1`} aria-label={label} muted playsInline preload="metadata" tabIndex={-1} className="h-full w-full object-cover" />}
+      {file?.url && mime.startsWith('video/') && <VideoPeek src={file.url} label={label} className="h-full w-full object-cover" />}
       {file?.url && mime.startsWith('audio/') && <SongCover className="h-full w-full" />}
       {!file?.url && <span aria-hidden="true" className="text-xl">{file ? <Icon name="image" size={20} /> : null}</span>}
       {file?.url && mime.startsWith('video/') && <span aria-hidden="true" className="absolute bottom-1 end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 text-[8px] text-white"><Icon name="play" size={10} /></span>}

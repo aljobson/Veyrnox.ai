@@ -26,7 +26,7 @@ const row = (n, model_id, extra = {}) => ({
 const headers = { 'x-veyrnox-auth-id': 'auth-user-1' };
 
 // One database: the two owner-checked functions and the assets table.
-function database({ jobs = [], job = null, assets = [], splits = [], songs = [] }) {
+function database({ jobs = [], job = null, assets = [], splits = [], songs = [], versions = [] }) {
     const calls = [];
     globalThis.fetch = async (input) => {
         const url = new URL(input);
@@ -35,6 +35,7 @@ function database({ jobs = [], job = null, assets = [], splits = [], songs = [] 
         if (url.pathname.endsWith('/rpc/get_user_job')) return Response.json(job ? { ok: true, ...job } : { ok: false, code: 'NOT_FOUND' });
         if (url.pathname.endsWith('/assets')) return assets instanceof Error ? Promise.reject(assets) : typeof assets === 'number' ? new Response('{}', { status: assets }) : Response.json(assets);
         if (url.pathname.endsWith('/music_stem_requests')) return splits instanceof Error ? Promise.reject(splits) : Response.json(splits);
+        if (url.pathname.endsWith('/music_song_versions')) return versions instanceof Error ? Promise.reject(versions) : Response.json(versions);
         if (url.pathname.endsWith('/music_songs')) return Response.json(songs);
         throw new Error(`unexpected read: ${url.pathname}`);
     };
@@ -174,4 +175,41 @@ test('the Library card of a split is called after its song, and says what it is'
     assert.match(html, />Gesang und Instrumental</);
     assert.doesNotMatch(html, /mureka-stems-v3|00000001</);
     assert.match(draw({}), /mureka-stems-v3/, 'without a song it stays as it was');
+});
+
+test('a song saved on the Music page carries its saved title and the name Music sells it under (UAT 22 Dec I-2)', async () => {
+    const wav = { job_id: id(1), mime_type: 'audio/wav', output_label: null };
+    const song = row(1, 'ace-step-1.5', { label: 'warm synth pop about a harbour at night' });
+    const saved = { versions: [{ job_id: id(1), song_id: id(7) }], songs: [{ id: id(7), title: 'Harbour Lights' }] };
+    let calls = database({ jobs: [song, row(2, 'a')], job: song, assets: [wav, { job_id: id(2), mime_type: 'image/png', output_label: null }], ...saved });
+    const jobs = await readList();
+    assert.deepEqual(jobs.map((job) => [job.music_title, job.music_model_name, job.output_kind]), [['Harbour Lights', 'Veyrnox Music Pro', 'audio'], [undefined, undefined, 'image']]);
+    const read = (table) => calls.filter((url) => url.pathname.endsWith(`/${table}`));
+    assert.deepEqual(read('music_song_versions').map((url) => url.searchParams.get('job_id')), [`in.(${id(1)})`], 'only the audio is asked about');
+    const one = await readJob(1);
+    assert.deepEqual([one.music_title, one.music_model_name], ['Harbour Lights', 'Veyrnox Music Pro']);
+    assert.deepEqual([serverRow(jobs[0], {}).music_title, serverRow(jobs[0], {}).music_model_name], ['Harbour Lights', 'Veyrnox Music Pro']);
+
+    // Not saved on Music, or a failed read: the answer is what it was before.
+    for (const without of [{}, { ...saved, versions: new Error('offline') }, { ...saved, songs: [] }]) {
+        calls = database({ jobs: [song], job: song, assets: [wav], ...without });
+        const [job] = await readList();
+        assert.deepEqual([job.state, 'music_title' in job, 'music_model_name' in job], ['succeeded', false, false]);
+    }
+    // A page without audio costs no extra read.
+    calls = database({ jobs: [row(2, 'a')], assets: [{ job_id: id(2), mime_type: 'image/png', output_label: null }] });
+    await readList();
+    assert.equal(read('music_song_versions').length, 0);
+});
+
+test('the Library card of a saved Music song shows its title and Veyrnox Music Pro, not the brief and the engine', async () => {
+    const f = fixture('en', '/app/library', { messages: await appMessagesFor('en') });
+    const { LibraryJobCard } = f.load('app/veyrnox/_components/LibraryJobCard.js');
+    const models = [{ id: 'ace-step-1.5', name: 'ACE-Step 1.5', kind: 'audio' }];
+    const draw = (extra) => f.render(React.createElement(LibraryJobCard, { models, row: { ...serverRow({ job_id: id(1), state: 'succeeded', credits: 18, model_id: 'ace-step-1.5', has_asset: true, label: 'warm synth pop about a harbour at night', ...extra }, {}) } }));
+    const html = draw({ music_title: 'Harbour Lights', music_model_name: 'Veyrnox Music Pro' });
+    assert.match(html, />Harbour Lights</);
+    assert.match(html, /Veyrnox Music Pro/);
+    assert.doesNotMatch(html, /ACE-Step 1\.5|warm synth pop/);
+    assert.match(draw({}), /warm synth pop/, 'a song not saved on Music stays as it was');
 });

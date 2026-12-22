@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { libraryTile } from '../../_lib/editorLibraryTile.mjs';
 import { Icon } from '../Icon';
+import { VideoPeek } from '../VideoPeek';
 
 function Preview({ tile }) {
     const [failed, setFailed] = useState(false);
     const symbol = <span aria-hidden="true" className="flex aspect-video items-center justify-center rounded-md bg-vx-panel text-2xl text-vx-fg-muted"><Icon name={tile.symbol} size={24} /></span>;
     if (failed || !tile.preview) return symbol;
     if (tile.preview.type === 'image') return <img src={tile.preview.url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="aspect-video w-full rounded-md bg-black object-cover" />;
-    return <video src={`${tile.preview.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} onError={() => setFailed(true)} className="pointer-events-none aspect-video w-full rounded-md bg-black object-cover" />;
+    return <span className="relative block aspect-video w-full overflow-hidden rounded-md"><VideoPeek src={tile.preview.url} onError={() => setFailed(true)} className="pointer-events-none h-full w-full object-cover" /></span>;
 }
 
 /** The account's Library as a grid of pictures. A file that cannot preview still shows its kind and name. */

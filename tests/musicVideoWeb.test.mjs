@@ -473,7 +473,8 @@ test('a video whose shots are being made is running, not queued, for the chip an
 });
 test('the song names the video on the card, in the list and on its page, when it is known', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/_components/${path}`, import.meta.url), 'utf8');
-  assert.match(read('LibraryJobCard.js'), /<span dir="auto">\{row\.music_video\.song_title \|\| t\('app\.music\.video\.title'\)\}/);
+  assert.match(read('LibraryJobCard.js'), /\? row\.music_video\.song_title \|\| t\('app\.music\.video\.title'\)/);
+  assert.match(read('LibraryJobCard.js'), /<span dir="auto">\{title\}<\/span>/);
   assert.match(read('music/video/VideosHome.jsx'), /video\.song_title \|\| date\(video\.created_at\)/);
   assert.match(read('music/video/VideoDetail.jsx'), /video\.song_title \? <p dir="auto"/);
 });
@@ -540,4 +541,16 @@ test('each focused video mode requests full reveal with or without a Look, in ei
       assert.deepEqual(calls, [{ block: 'nearest', inline: 'nearest' }]);
     }
   }
+});
+
+test('a Music video card names its buttons by the song it shows, not by the hidden lip-sync model (UAT 22 Dec I-12)', async () => {
+  const card = readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8');
+  // The title the buttons use is the one the card shows, and the part label stands where a model name would.
+  assert.match(card, /const title = row\.music_video\s*\? row\.music_video\.song_title \|\| t\('app\.music\.video\.title'\)/);
+  assert.match(card, /model: videoPart \|\| modelName \|\| row\.model_id/);
+  assert.equal((card.match(/<LibraryCardMenu name=\{title\}>/g) || []).length, 2);
+  const { addToEditName } = await import('../app/veyrnox/_lib/libraryCardName.mjs');
+  const name = addToEditName('Add to edit', { title: 'QA Harbour Lights 22Dec', model: 'Music video', jobId: 'abcdef1234' });
+  assert.equal(name, 'Add to edit: QA Harbour Lights 22Dec · Music video · abcdef12');
+  assert.doesNotMatch(name, /LatentSync/);
 });

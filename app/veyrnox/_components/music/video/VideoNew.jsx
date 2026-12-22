@@ -226,6 +226,8 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
   const { models: catalog } = useCatalog();
   const promptMax = promptMaxOf(model, catalog);
   const enlarged = part.resolution === '1080p' && model.shotResolution !== '1080p';
+  // The join renders at the chosen quality, so 1080p shots joined at 720p give a 720p video (UAT 22 Dec I-15).
+  const joinedDown = part.resolution === '720p' && model.shotResolution === '1080p';
   const [quoted, setQuoted] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState(null);
@@ -395,14 +397,17 @@ function VideoForm({ account, initialSong, beats, speech, models, onStarted, hea
           <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="sparkle" label={t('app.music.video.output.quality')} value={part.resolution}>
             <div role="group" aria-label={t('app.music.video.output.quality')} className="flex flex-wrap gap-2">{MUSIC_VIDEO_RESOLUTIONS.map(res => <button key={res} type="button" aria-pressed={part.resolution === res} onClick={() => form.changePart({ resolution: res })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{res}</button>)}</div>
             {enlarged ? <p className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.quality.enlarged')}</p> : null}
+            {joinedDown ? <p data-testid="music-video-final-quality" className="mt-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.quality.finalBelowShots', { model: model.name })}</p> : null}
           </ControlPopover>
           {song && <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
             <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} shotSeconds={model.shotSeconds} fresh={fresh} characterProblem={characterProblem} shotNotes={shotNotes} quote={quote} />
           </ControlPopover>}
         </div>
         {song ? null : <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.part.needsSong')}</p>}
+        {/* The server holds each account to two open videos (TOO_MANY_OPEN); say so before the third is pressed (UAT 22 Dec I-14). */}
+        <p data-testid="music-video-open-limit" className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.limit.open')}</p>
       </section>
-      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: model.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{enlarged ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
+      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: model.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{enlarged ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}{joinedDown ? <span className="block">{t('app.music.video.quality.finalBelowShots', { model: model.name })}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
         : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
     </CreatePageLayout>
   );

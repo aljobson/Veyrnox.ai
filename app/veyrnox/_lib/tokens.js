@@ -29,7 +29,7 @@ export const MODELS = [
   { id: 'veo-3.1-kie', staged: true, name: 'Veo 3.1',             credits: 338,  tag: 'Premium',    kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'veo-3.1-fast-kie', staged: true, name: 'Veo 3.1 Fast',        credits: 45,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
   { id: 'veo-3.1-lite-kie',   name: 'Veo 3.1 Lite',        credits: 23,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
-  { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 9,   tag: 'New',                            kind: 'image', durations: [5] },
+  { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 12,  tag: 'New',                            kind: 'image', durations: [5] },
   { id: 'nano-banana-pro-edit', staged: true, name: 'Nano Banana Pro Edit', credits: 47,                                      kind: 'image', durations: [5] },
   { id: 'nano-banana-kie',    name: 'Nano Banana',         credits: 5,                                         kind: 'image', durations: [5] },
   { id: 'flux-2-pro',         name: 'Flux.2 [pro]',        credits: 8,                                          kind: 'image', durations: [5] },

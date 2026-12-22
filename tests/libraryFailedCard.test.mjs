@@ -52,7 +52,7 @@ test('G-2: Delete is named by the card title, not the job id', () => {
 test('G-6 / L-1: each Add to edit button has a unique name in grid and list', async () => {
   const card = read('app/veyrnox/_components/LibraryJobCard.js');
   // One aria-label for both layouts, built from the title, model, time and job id.
-  assert.match(card, /const addName = addToEditName\(t\("app\.library\.addToEdit"\), \{ title, model: modelName \|\| row\.model_id, submittedAt: row\.submitted_at, jobId: row\.job_id, locale \}\);/);
+  assert.match(card, /const addName = addToEditName\(t\("app\.library\.addToEdit"\), \{ title, model: videoPart \|\| modelName \|\| row\.model_id, submittedAt: row\.submitted_at, jobId: row\.job_id, locale \}\);/);
   assert.match(card, /data-testid="library-add-to-edit" aria-label=\{addName\}/);
   assert.doesNotMatch(card, /aria-labelledby=\{`\$\{addId\}/);
   const { addToEditName } = await import('../app/veyrnox/_lib/libraryCardName.mjs');
