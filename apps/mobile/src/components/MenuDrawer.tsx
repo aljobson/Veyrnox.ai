@@ -76,19 +76,22 @@ function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClose: () =
         }
     }, [open, mounted, slide, still, drag]);
 
+    // The parent passes a new onClose on each render. Read the latest one at release, so the responder stays stable mid-drag.
+    const latestClose = useRef(onClose);
+    latestClose.current = onClose;
     const panResponder = useMemo(() => PanResponder.create({
         onMoveShouldSetPanResponder: (_, gesture) => closeSign * gesture.dx > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
         onPanResponderMove: (_, gesture) => drag.setValue(closeSign * clampPull(closeSign * gesture.dx)),
         onPanResponderRelease: (_, gesture) => {
             const pull = clampPull(closeSign * gesture.dx);
             if (shouldCloseDrawer(pull, closeSign * gesture.vx, drawerWidth)) {
-                Animated.timing(drag, { toValue: closeSign * drawerWidth, duration: still ? 0 : 150, useNativeDriver: true }).start(() => onClose());
+                Animated.timing(drag, { toValue: closeSign * drawerWidth, duration: still ? 0 : 150, useNativeDriver: true }).start(() => latestClose.current());
             } else {
                 Animated.timing(drag, { toValue: 0, duration: still ? 0 : 160, useNativeDriver: true }).start();
             }
         },
         onPanResponderTerminate: () => Animated.timing(drag, { toValue: 0, duration: still ? 0 : 160, useNativeDriver: true }).start(),
-    }), [drag, closeSign, drawerWidth, still, onClose]);
+    }), [drag, closeSign, drawerWidth, still]);
 
     // Your name on the account pill; it is read when the drawer opens and falls back to "Account" until it arrives.
     useEffect(() => {
