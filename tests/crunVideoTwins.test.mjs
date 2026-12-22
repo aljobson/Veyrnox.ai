@@ -214,5 +214,8 @@ test('0727 copies the 0716 submit and claim bodies with only the two named chang
 
 test('0727 is applied only after the landing film is rendered again with Wan at 180', () => {
   assert.match(sql727, /ORDER: deploy the Worker with this PR FIRST, then apply this migration, and only after the landing film has been\n-- rendered again on the Mac with Wan at 180/);
-  assert.match(readFileSync('app/veyrnox/_lib/film.js', 'utf8'), /RENDER PENDING \(0727\)/);
+  // The re-render is done: the note is gone, the film prices Wan at 180, and
+  // tests/landingFilm.test.mjs ties renderedFrom to the current source hash.
+  assert.doesNotMatch(readFileSync('app/veyrnox/_lib/film.js', 'utf8'), /RENDER PENDING/);
+  assert.match(readFileSync('scripts/landing-film/prices.js', 'utf8'), /row\('wan-2\.5-kie', 'Wan 2\.5', 180\)/);
 });
