@@ -2,6 +2,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 import { Text as UiText, Button as UiButton } from '../ui';
 import { t } from '../../lib/i18n';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { studioColors as colors } from '../../theme';
 
 const STEPS = [
@@ -15,9 +16,14 @@ export function EditorTour({ onDone }: { onDone(): void }) {
     const [index, setIndex] = useState(0);
     const step = STEPS[index];
     const last = index === STEPS.length - 1;
+    useAnnouncement(`${t('editorTour.title')} ${index + 1}/${STEPS.length}. ${t(step.title)}. ${t(step.body)}`, {
+        everywhere: true,
+        eventKey: index,
+        onMount: true,
+    });
     return <Modal visible transparent animationType="fade" onRequestClose={onDone} accessibilityViewIsModal>
         <View style={styles.backdrop}>
-            <View accessibilityRole="alert" style={styles.card}>
+            <View style={styles.card}>
                 <UiText variant="caption" tone="secondary">{t('editorTour.title')} {index + 1}/{STEPS.length}</UiText>
                 <UiText variant="title2">{t(step.title)}</UiText>
                 <UiText variant="body">{t(step.body)}</UiText>
