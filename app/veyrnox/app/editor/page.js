@@ -15,6 +15,7 @@ import { WinsMixPanel } from '../../_components/WinsMixPanel';
 import { MultitrackWorkspace } from '../../_components/editor/MultitrackWorkspace';
 import { EditorEmptyState } from '../../_components/editor/EditorEmptyState';
 import { EditorCreditsDialog } from '../../_components/editor/EditorCreditsDialog';
+import { EditorTour } from '../../_components/editor/EditorTour';
 import { useMultitrackEnabled } from '../../_components/editor/MultitrackFlag';
 import { MediaBin } from '../../_components/editor/MediaBin';
 import { importMedia, insertMedia, duplicateSelection, detachAudio, splitSelection, trimEdge, stepFrame, initialText, removeMedia } from '../../_lib/editorCommands.mjs';
@@ -324,5 +325,6 @@ export default function EditorPage() {
             {!multitrack && <Button size="sm" variant="money" onClick={() => setCreditsOpen(true)}>{t('label.Credits')}</Button>}
         </div>
         {multitrack ? <MultitrackWorkspace onCredits={() => setCreditsOpen(true)} idlePanel={<WinsMixPanel />} /> : <><Editor /><WinsMixPanel /></>}
+        {!multitrack && <EditorTour />}
     </Main>{creditsOpen && <EditorCreditsDialog open onClose={() => setCreditsOpen(false)} />}</>;
 }

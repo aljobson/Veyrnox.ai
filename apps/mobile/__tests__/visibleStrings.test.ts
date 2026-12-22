@@ -20,7 +20,7 @@ const exceptions = new Set([
 // Generated legal documents have their own translation/parity guard and must remain verbatim.
 const included = (file: string) => !exceptions.has(file) && !file.startsWith('lib/legal/generated/');
 // These tables carry catalog keys to their renderers, not display strings. Only real English keys qualify.
-const keyTables = new Set(['app/(app)/(tabs)/publish.tsx', 'app/(app)/publish/workflows.tsx', 'lib/helpGuidesData.ts']);
+const keyTables = new Set(['app/(app)/(tabs)/publish.tsx', 'app/(app)/publish/workflows.tsx', 'components/editor/EditorTour.tsx', 'lib/helpGuidesData.ts']);
 test.each([...files(path.join(root, 'app')), ...files(path.join(root, 'components')), ...files(path.join(root, 'lib'))].map(f => path.relative(root, f)).filter(included))('%s has no hard-coded visible English', (file) => {
     expect(visibleStrings(fs.readFileSync(path.join(root, file), 'utf8'), file, { objectKeys: keyTables.has(file) ? Object.keys(en) : [] })).toEqual([]);
 });

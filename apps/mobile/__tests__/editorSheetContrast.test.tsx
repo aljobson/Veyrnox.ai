@@ -13,6 +13,7 @@ import { EditorCoverSheet } from '../src/components/editor/EditorCoverSheet';
 import { createFrameStore } from '../src/components/editor/editorFrameStore';
 import { EditorSaveSheets } from '../src/components/editor/EditorSaveSheets';
 import { EditorStemSheet } from '../src/components/editor/EditorStemSheet';
+import { EditorTour } from '../src/components/editor/EditorTour';
 import { EditorTrimSheet } from '../src/components/editor/EditorTrimSheet';
 import { EditorVersionsSheet } from '../src/components/editor/EditorVersionsSheet';
 import { CustomFontLibrarySheet } from '../src/components/editor/fonts/CustomFontLibrarySheet';
@@ -108,6 +109,7 @@ const places: Record<string, Place> = {
     'asset packs, making one': packs(() => press(t('editorPack.create'))),
     'clean voice': { file: 'EditorCleanVoiceSheet.tsx', show: () => <EditorCleanVoiceSheet visible available clip={{ ...clip, audioProcessing: { noiseReduction: .5 } }} actions={{ patch: fn } as any} onClose={fn} /> },
     'clean voice, nothing selected': { file: 'EditorCleanVoiceSheet.tsx', show: () => <EditorCleanVoiceSheet visible available={false} clip={null} actions={{ patch: fn } as any} onClose={fn} /> },
+    'editor tour': { file: 'EditorTour.tsx', show: () => <EditorTour onDone={fn} /> },
     'tool list': { file: 'SimpleEditorChrome.tsx', show: () => <SimpleEditorSheet title="Tools" describe onDescribe={fn} onClose={fn} rows={[{ id: 'a', icon: 'scissors', label: 'Split', hint: 'Cut the clip in two', onPress: fn }]} /> },
     'Best Cut openings': { file: 'OpeningComparison.tsx', show: () => <OpeningComparison api={api} uris={{}}
         first="First opening." second="Second opening." both={timeline} shorter={timeline} onClose={fn} onApply={fn} /> },
