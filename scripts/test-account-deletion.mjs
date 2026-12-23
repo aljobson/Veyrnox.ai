@@ -241,7 +241,6 @@ try {
         'music_song_versions', 'music_songs', 'music_prompt_specs', 'music_source_assets', 'music_target_stem_assets',
         'music_publications', 'music_creator_profiles', 'music_track_add_quotes', 'music_version_operation_receipts',
         'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_reused_shots', 'music_video_dispatch', 'music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
-        'own_voices', // recording queued and name dropped by deleted_at trigger; the consent record stays (0732)
         'chat_threads', 'chat_folders', 'chat_personas', 'chat_closed_sends', 'cinema_profiles', 'cinema_memberships',
         'cinema_creator_applications', 'cinema_creator_follows', 'cinema_series_follows', 'cinema_saved_titles', 'cinema_retention_requests', 'cinema_watch_resume',
         'referral_codes', 'upload_reservations', 'social_uploads', 'film_library_masters', 'editor_library_renders', 'music_inspiration_requests', 'smart_cut_feedback',

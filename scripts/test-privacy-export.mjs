@@ -350,8 +350,6 @@ try {
         // raw recordings and challenge text are deliberately excluded and queued for deletion.
         // As with the other Music tables below, the generic export has no Music section yet.
         'music_voice_profiles', 'music_voice_events', 'music_voice_receipts',
-        // Own voices (0732): name, dates and the recording itself are available to the owner on /app/my-voice.
-        'own_voices',
         // Song reactions, creator follows and their write receipts (0515): ids and an emoji,
         // erased with the account. Counts are public; the generic export has no Music section yet.
         'music_song_reactions', 'music_creator_follows', 'music_social_mutations',
