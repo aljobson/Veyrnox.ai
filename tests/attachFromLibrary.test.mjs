@@ -188,3 +188,13 @@ test('a Library sound that fails to download, or takes too long, says which', as
   assert.match(label(slow.find(node => node.props?.role === 'alert')), /upload\.libraryTimeout/);
   slow.h.dispose();
 });
+
+test('a Library sound over the size limit stops downloading even when the server sends no size', async context => {
+  let sent = 0, cancelled = false;
+  const body = new ReadableStream({ pull(stream) { sent += 1; stream.enqueue(new Uint8Array(400)); }, cancel() { cancelled = true; } }, { highWaterMark: 0 });
+  const { h, find, pick } = songPanel(context, async () => new Response(body));
+  await pick(song);
+  assert.match(label(find(node => node.props?.role === 'alert')), /upload\.fileSize/);
+  assert.deepEqual([sent, cancelled], [3, true], 'stopped at the first chunk past the 1000-byte limit');
+  h.dispose();
+});

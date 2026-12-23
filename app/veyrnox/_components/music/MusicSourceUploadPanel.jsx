@@ -62,6 +62,23 @@ function uploadButtonLabel(busy, transfer, t) {
   return t('app.music.suno.upload.inspecting');
 }
 
+// Counts what arrives, because Content-Length may be missing.
+async function readWithinLimit(response) {
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return chunks;
+    size += value.byteLength;
+    if (size > MUSIC_SOURCE_MAX_BYTES) {
+      await reader.cancel();
+      throw new Error('source_size_invalid');
+    }
+    chunks.push(value);
+  }
+}
+
 /** The bytes of one of the person's own Library sounds, as the file they would have picked from this device. */
 export async function librarySourceFile({ label, mimeType, url }, signal) {
   const response = await fetch(url, { credentials: 'omit', signal });
@@ -72,7 +89,7 @@ export async function librarySourceFile({ label, mimeType, url }, signal) {
   }
   const extension = mimeType === 'audio/wav' ? 'wav' : 'mp3';
   const name = String(label || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160) || 'library-audio';
-  return new File([await response.blob()], `${name}.${extension}`, { type: mimeType, lastModified: 0 });
+  return new File(await readWithinLimit(response), `${name}.${extension}`, { type: mimeType, lastModified: 0 });
 }
 
 export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange, request = gatewayFetch, put = putSourceFile }) {
