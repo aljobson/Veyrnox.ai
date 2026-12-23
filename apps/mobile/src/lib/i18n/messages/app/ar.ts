@@ -657,6 +657,7 @@ export default {
   "account.deleteSoon": "ستتوفر إمكانية حذف حسابك من التطبيق قريبًا. حتى ذلك الحين، راسل {email} من عنوان بريد حسابك وسنحذفه.",
   "account.hateorharassment": "كراهية أو مضايقة",
   "account.help": "المساعدة وقرارات المحتوى",
+  "account.rateApp": "قيّم هذا التطبيق",
   "account.helpSection": "المساعدة",
   "account.history": "سجل الرصيد",
   "account.intimateimagesharedwithoutconsent": "صورة حميمة نُشرت دون موافقة",

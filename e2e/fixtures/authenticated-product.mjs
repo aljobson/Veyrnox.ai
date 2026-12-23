@@ -97,6 +97,7 @@ export async function installProductFixtures(page, options = {}) {
   context.on('page', onPage);
   const metadata = user => user ? { cookie_session: true, expires_at: Math.floor(Date.now() / 1000) + 3600, user, revision: 'synthetic-only' } : null;
   await page.context().addInitScript(({ key, value, tourIds }) => {
+    if (globalThis.origin === 'null') return; // a new tab's first blank document has no storage
     if (value && !localStorage.getItem(key) && localStorage.getItem('veyrnox_session_signed_out') !== '1') localStorage.setItem(key, JSON.stringify(value));
     if (!localStorage.getItem('veyrnox_analytics_preference_v1')) {
       localStorage.setItem('veyrnox_analytics_preference_v1', JSON.stringify({ version: 1, analytics: false, replay: false }));

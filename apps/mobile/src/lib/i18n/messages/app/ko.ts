@@ -632,6 +632,7 @@ export default {
   "account.deleteSoon": "앱에서 계정을 삭제하는 기능은 준비 중입니다. 그동안은 계정 이메일 주소로 {email}에 요청하시면 삭제해 드립니다.",
   "account.hateorharassment": "혐오 또는 괴롭힘",
   "account.help": "도움말 및 콘텐츠 결정",
+  "account.rateApp": "이 앱 평가하기",
   "account.helpSection": "도움말",
   "account.history": "크레딧 내역",
   "account.intimateimagesharedwithoutconsent": "동의 없이 공유된 사적인 이미지",

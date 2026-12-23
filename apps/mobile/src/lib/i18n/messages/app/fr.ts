@@ -645,6 +645,7 @@ export default {
   "account.deleteSoon": "La suppression de compte sera bientôt disponible dans l’application. En attendant, écrivez à {email} depuis l’adresse de votre compte et nous le supprimerons.",
   "account.hateorharassment": "Haine ou harcèlement",
   "account.help": "Aide et décisions sur les contenus",
+  "account.rateApp": "Noter cette app",
   "account.helpSection": "Aide",
   "account.history": "Historique des crédits",
   "account.intimateimagesharedwithoutconsent": "Image intime partagée sans consentement",
