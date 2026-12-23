@@ -228,7 +228,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
           </li>
         ))}
       </ul>
-      {active.filter((a) => a.token_expires_at && Date.parse(a.token_expires_at) <= renewBy).map((a) => <p key={a.id} role="alert" className="mt-3 text-sm font-bold text-vx-warn">{`${a.display_name || a.external_account_id}: ${tOr(t, "app.publish.accessRenews", "Access renews by {value1}", { value1: new Date(a.token_expires_at).toLocaleDateString(localeTag(locale)) })}`}</p>)}
+      {active.filter((a) => a.token_expires_at && Date.parse(a.token_expires_at) <= renewBy).map((a) => <p key={a.id} role="alert" className="mt-3 text-sm font-bold text-vx-warn">{`${a.display_name || a.external_account_id}: ${t("app.publish.accessRenews", { value1: new Date(a.token_expires_at).toLocaleDateString(localeTag(locale)) })}`}</p>)}
     </section>
 
     {approvalsEnabled && paid && ['owner', 'manager', 'editor'].includes(brandRole) && <section className="rounded-2xl border border-vx-border p-5">
