@@ -20,6 +20,7 @@ import { publicShapeFields } from '../../../../lib/jobVideoShapes.js';
 import { NextResponse } from 'next/server';
 import { lookupJobByKey } from '../../../../lib/jobLookup.js';
 import { jobReadLimitResponse } from '../../../../lib/jobReadLimit.js';
+import { publicErrorCode } from '../../../../lib/jobState.js';
 import { rpc, envConfig } from '../../../../packages/db/supabase-client.js';
 import { jobCursorTimestamp } from '../../../../lib/jobListCursor.js';
 import { clientModelId } from '../../../../lib/privateModelIds.js';
@@ -29,7 +30,6 @@ import { isUuidLoose } from '../../../../lib/validate.js';
 import { outputFields, storedOutputKinds } from '../../../../lib/jobOutputKind.js';
 import { failedJobResolutions } from '../../../../lib/jobRetryTier.js';
 import { publicMusicVideoGroup } from '../../../../lib/musicVideoGroup.js';
-const PUBLIC_ERROR_RE = /^[a-z0-9_]{1,64}$/;
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 50;
 
@@ -51,12 +51,6 @@ function mapState(dbState) {
         default:
             return 'queued';
     }
-}
-
-function publicErrorCode(code) {
-    if (!code) return undefined;
-    const s = String(code).toLowerCase();
-    return PUBLIC_ERROR_RE.test(s) ? s : 'provider_error';
 }
 
 export async function GET(req) {
