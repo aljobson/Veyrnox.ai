@@ -14,7 +14,8 @@ export const ownAudioPath = (sourceId) => `/api/v1/music/videos/song?source_id=$
 
 export function ownAudioFileProblem(file) {
   if (!/^audio\//i.test(file?.type || '') && !AUDIO_NAME.test(file?.name || '')) return 'unreadable';
-  if (!(file.size > 0)) return 'unreadable';
+  // A phone may not report a size; the length checks bound the file then.
+  if (file.size !== undefined && !(file.size > 0)) return 'unreadable';
   return file.size > OWN_AUDIO_MAX_BYTES ? 'tooLarge' : null;
 }
 

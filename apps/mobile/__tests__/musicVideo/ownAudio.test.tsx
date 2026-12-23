@@ -87,6 +87,17 @@ test('a file that cannot be used says why, and its copy is removed', async () =>
     expect(discardCacheCopy).toHaveBeenCalledWith('file:///cache/picked');
 });
 
+test('a file the phone gives no size for is used when its length is known, and an empty one is refused', async () => {
+    await render();
+    mockDecode.mockResolvedValue(audio(60));
+    await choose({ name: 'a.mp3', mimeType: 'audio/mpeg' });
+    expect(mockDecode).toHaveBeenCalledTimes(1);
+    expect(control(t('app.music.video.own.use'))).toBeDefined();
+    await choose({ name: 'a.mp3', size: 0, mimeType: 'audio/mpeg' });
+    expect(shown(t('app.music.video.own.err.unreadable'))).toBe(true);
+    expect(mockDecode).toHaveBeenCalledTimes(1);
+});
+
 test('a file longer than the limit is refused before it is decoded', async () => {
     await render();
     mockHeaderSeconds = 55 * 60;
@@ -100,9 +111,9 @@ test('a file whose length the phone cannot read is decoded only when it is small
     jest.useFakeTimers();
     try {
         mockHeaderSeconds = 0;
-        const large = beforeDecodeProblem('file:///cache/picked', 11 * 1024 * 1024), small = beforeDecodeProblem('file:///cache/picked', 1024);
+        const large = beforeDecodeProblem('file:///cache/picked', 11 * 1024 * 1024), unsized = beforeDecodeProblem('file:///cache/picked', undefined), small = beforeDecodeProblem('file:///cache/picked', 1024);
         await jest.advanceTimersByTimeAsync(5000);
-        expect([await large, await small]).toEqual(['tooLarge', null]);
+        expect([await large, await unsized, await small]).toEqual(['tooLarge', 'tooLarge', null]);
     } finally { jest.useRealTimers(); }
 });
 

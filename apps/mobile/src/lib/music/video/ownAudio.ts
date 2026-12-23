@@ -56,7 +56,7 @@ export function readAudioSeconds(uri: string): Promise<number | null> {
 export async function beforeDecodeProblem(uri: string, size: number | undefined): Promise<Problem | null> {
     const seconds = await readAudioSeconds(uri).catch(() => null);
     if (seconds !== null) return ownAudioDurationProblem(seconds);
-    return (size ?? 0) > UNKNOWN_LENGTH_MAX_BYTES ? 'tooLarge' : null;
+    return (size ?? Infinity) > UNKNOWN_LENGTH_MAX_BYTES ? 'tooLarge' : null;
 }
 
 export async function decodeOwnAudio(uri: string): Promise<DecodedAudio> {
