@@ -19,7 +19,7 @@ test('the site shows no link until the store page is live', () => {
   const footer = read('app/veyrnox/_sections/footer.js');
   assert.match(footer, /const rateUrl = appStoreReviewUrl\(\);/);
   assert.match(footer, /\{rateUrl && col\.group === 'Company' \? <li data-footer-rate>/);
-  assert.doesNotMatch(footer, /apps\.apple\.com/);
+  assert.equal(footer.includes('apps.apple.com'), false);
 });
 
 test('every language names the link on the site and in the phone app', () => {
