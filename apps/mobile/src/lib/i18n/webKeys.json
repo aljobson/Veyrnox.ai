@@ -305,6 +305,7 @@
   "app.create.error.inputs_invalid:voice_description",
   "app.create.error.rate_limited",
   "app.create.error.topic_refused",
+  "app.create.error.story_unavailable",
   "app.data.refunded",
   "app.data.refundPending",
   "app.create.retryIn",

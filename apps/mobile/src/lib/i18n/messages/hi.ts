@@ -308,6 +308,7 @@ const hi = {
     'app.create.error.inputs_invalid:voice_description': 'अधिकतम 500 अक्षरों में आवाज़ का वर्णन करें। कोई शुल्क नहीं लगा.',
     'app.create.error.rate_limited': 'कम समय में बहुत अधिक जनरेशन हुए। थोड़ा इंतज़ार करें।',
     'app.create.error.topic_refused': 'इस विचार पर शॉर्ट नहीं बन सकता। कोई दूसरा विचार आज़माएँ। क्रेडिट वापस कर दिए गए।',
+    'app.create.error.story_unavailable': 'Celebrity Story अभी उपलब्ध नहीं है। इसके लिए आपसे कोई शुल्क नहीं लिया जाएगा।',
     'app.data.refunded': 'क्रेडिट वापस कर दिए गए',
     'app.data.refundPending': 'आपके क्रेडिट वापस किए जा रहे हैं',
     'app.create.retryIn': ' {seconds} सेकंड बाद फिर कोशिश करें।',

@@ -230,6 +230,92 @@ sheet's copy of the number moves with it; a test pins them), run a slowed edit o
 staging end to end including a 30 fps source (only a 24 fps clip was probed), and
 a failed one.
 
+
+## Amendment (2026-12-23): public figures in labelled fiction
+
+The owner asked for the short video writer to accept public figures, first in
+parody and then in any story without nudity, following ADR-0330 amendment 1. The
+label and the drawn look are kept so that a viewer cannot take a story about a
+real person for real footage.
+
+1. **Off by default.** The `autoShortPublicFigures` key of `APP_RUNTIME_FLAGS`
+   must be exactly `true`. Without it the writer gets its original prompt, and a
+   reply that calls itself fiction is refused and refunded.
+2. **The server adds the label.** With the switch on, the model must return
+   `fiction` as a boolean; anything else fails the script. When it says true,
+   `parseScript` puts "This is fiction, made with AI." first in the narration and
+   "Fiction: " first in the title. Only the voice reaches a viewer: nothing serves
+   the stored title or WebVTT file today.
+3. **Limits in the prompt.** Adult public figures only, in a clearly invented
+   story that need not be a joke, drawn as a cartoon, puppet or illustration. No
+   nudity, sexual content, violence, harassment, believable wrongdoing, election
+   claims, real news brands or endorsement. The model judges these. Code
+   guarantees the label only on a script marked `true`, so a script marked
+   `false` gets a second model call that only asks whether it shows a real
+   person, living or dead. A yes is refused; a failed or unclear answer fails the
+   script. Both refund before any voice or scene is bought. Two model calls can
+   still both be wrong.
+4. **No visible label.** Compose cannot burn text in, so a muted viewer sees no
+   label. The policy asks the user to show one where they publish.
+5. **Cost.** Voice and four scenes are submitted together. If the scene supplier
+   refuses a public figure, the user is refunded in full and we keep the cost of
+   the steps that ran. The second check adds one short model call, and up to 45
+   seconds at its timeout, to each short not marked as fiction.
+
+**Before the switch goes on:** ADR-0330 amendment 1 is live after counsel review,
+the scene, voice and script suppliers' terms allow it, and a staging run shows
+how often scenes are refused. Decide first whether a spoken label is enough.
+Measure how often the second check refuses harmless factual topics.
+
+The `topic_refused` message now says only that the idea can't be made and to try
+another. It is true with the switch on or off.
+
+## Amendment (2026-12-23): scenes from Crun
+
+The owner asked for the scenes to come from Crun, and reported that Crun accepts
+public figures without nudity on any of its models. No written copy is held here.
+
+1. **Same clip.** `crun:google/veo3-1-lite-t2v`: Veo 3.1 Lite, 8 seconds, 720p,
+   vertical. The catalog price does not change. Voice and stitching stay on fal.
+2. **Off by default.** The `autoShortCrun` key of `APP_RUNTIME_FLAGS` must be
+   exactly `true`; otherwise scenes stay on kie. Apply migration 0729 first: until
+   then the database refuses a Crun step and the short is refunded.
+3. **No callback.** The five-minute sweep reads Crun scenes from one minute after
+   submission, within the shared Crun read quota. After 30 minutes a scene fails.
+4. **Retries stay put.** A step row keeps the supplier it was claimed with, so its
+   one retry goes there, whatever the switch says by then.
+
+## Amendment (2026-12-23): Celebrity Story
+
+On staging, three of four scenes of one story about a public figure were turned
+down by Veo 3.1 Lite, and one of four in another. Seedance 2.0 Mini on Crun drew
+the first story's scene as a cartoon in a one-scene probe. It costs about $0.25 a
+scene against $0.07, so it is sold as its own option.
+
+1. **Its own catalog row.** `celebrity-story-32s`, endpoint `auto-short:story`,
+   341 credits, inserted inactive by 0730. The price is a proposal: a $1.10 cost
+   ceiling at Auto Short's 310 credits a dollar.
+2. **Only this option may show a public figure.** An ordinary Auto Short always
+   gets the original prompt, whatever `autoShortPublicFigures` says. This
+   replaces point 1 of the public figures amendment; its label, limits and
+   second check apply to stories.
+3. **Three gates.** The row is active, `autoShortPublicFigures` is `true` and a
+   Crun key is set. Otherwise the gateway refuses with `story_unavailable` before
+   any debit. If the switch goes off after the debit, the job is refunded.
+4. **Scenes are always Seedance 2.0 Mini** (8 s, 720p, vertical), whatever
+   `autoShortCrun` says. A retry stays on the model its row names. Needs 0729.
+5. **Failure reasons.** A failed step records and logs `content_policy`,
+   `invalid_input` or `insufficient_balance` when Crun's reply points to one.
+   Crun's own text is matched and never stored or logged. A `content_policy`
+   refusal is not submitted again: the same prompt would be refused again, and
+   the second scene's cost is not recoverable.
+6. **Refund limit.** Stories count towards the daily composite refund ceiling.
+
+**The activation migration must also** add `celebrity-story-32s` to the
+`auto_short` recovery health check, so a stalled sweep is reported even if Auto
+Short is off, and to the Your Wins model list, where it would otherwise count as
+"Other models".
+
 ## Amendment (2026-12-23): fewer refusals of ordinary topics
 
 1. **Facts about public figures are allowed.** The narration may name a public

@@ -285,7 +285,7 @@ async function runAutoShortSweep(env) {
         return { ok: false, skipped: 'not_configured' };
     }
     const deps = runtimeDeps({ cfg, r2cfg, publicHost: env.PUBLIC_HOST, ...keys });
-    const out = await sweepSteps({ cfg, deps, falKey: keys.falKey, kieKey: keys.kieKey });
+    const out = await sweepSteps({ cfg, deps, falKey: keys.falKey, kieKey: keys.kieKey, crunKey: keys.crunKey });
     if (out.checked) console.error('[auto-short-sweep]', JSON.stringify(out));
     return out;
 }

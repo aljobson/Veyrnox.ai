@@ -50,7 +50,8 @@ figures, provided nothing is nude or sexual.
 3. `RIGHTS_ATTESTATION_VERSION` becomes `aup-2026-12-23`, because the wording
    at `/legal/aup` changed. Users re-attest on their next upload.
 4. No filter changes. Provider moderation still applies, and the short video
-   writer and video agent still refuse real, named people.
+   writer and video agent still refuse real, named people. The writer may accept
+   labelled fiction once its own switch is on (ADR-0029, public figures amendment).
 
 The translations are machine-written. English and translations need counsel
 review.

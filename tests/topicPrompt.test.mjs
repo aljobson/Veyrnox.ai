@@ -80,7 +80,7 @@ test('the Topic box keeps its own placeholder', () => {
 // it, so an empty box is a request the page knows will be refused.
 test('every capability record that takes a topic refuses an empty one', () => {
     const records = Object.entries(REGISTRY).filter(([, r]) => r.inputs.topic);
-    assert.deepEqual(records.map(([endpoint]) => endpoint), ['auto-short:v1'], 'Auto Short is the one topic record');
+    assert.deepEqual(records.map(([endpoint]) => endpoint), ['auto-short:v1', 'auto-short:story'], 'Auto Short and its story kind are the topic records');
     for (const [endpoint, record] of records) {
         assert.equal(record.inputs.topic.required, true, endpoint);
         assert.equal(record.inputs.prompt, undefined, `${endpoint} takes no prompt beside its topic`);

@@ -12,8 +12,8 @@ function rpcReturning(value) {
     return { rpc, calls };
 }
 
-test('the two composite models are gated; everything else passes without a database call', async () => {
-    assert.deepEqual([...COMPOSITE_MODELS], ['clip-edit', 'auto-short-32s']);
+test('the composite models are gated; everything else passes without a database call', async () => {
+    assert.deepEqual([...COMPOSITE_MODELS], ['clip-edit', 'auto-short-32s', 'celebrity-story-32s']);
     const f = rpcReturning(COMPOSITE_REFUNDS_PER_DAY);
     assert.equal(await compositeRefundGate({ rpc: f.rpc, cfg, userId: USER, modelId: 'kling-v3' }), null);
     assert.equal(f.calls.length, 0);

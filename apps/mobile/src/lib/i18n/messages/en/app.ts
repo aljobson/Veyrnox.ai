@@ -154,6 +154,7 @@ export default {
     "app.create.error.inputs_invalid:voice_description": "Describe the voice in up to 500 characters. Nothing was charged.",
     "app.create.error.rate_limited": "Too many generations in a short window. Wait a moment.",
     "app.create.error.topic_refused": "That idea can't be made into a short. Try a different one. Credits refunded.",
+    "app.create.error.story_unavailable": "Celebrity Story isn't available right now. You won't be charged for it.",
     "app.data.refunded": "Credits refunded",
     "app.data.refundPending": "Your credits are on their way back",
     "app.create.retryIn": " Retry in {seconds}s.",

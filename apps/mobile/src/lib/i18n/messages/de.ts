@@ -308,6 +308,7 @@ const de = {
     'app.create.error.inputs_invalid:voice_description': 'Beschreiben Sie die Stimme in bis zu 500 Zeichen. Es wurde nichts berechnet.',
     'app.create.error.rate_limited': 'Zu viele Generierungen in kurzer Zeit. Warten Sie einen Moment.',
     'app.create.error.topic_refused': 'Diese Idee kann nicht als Kurzfilm umgesetzt werden. Versuchen Sie eine andere. Credits erstattet.',
+    'app.create.error.story_unavailable': 'Celebrity Story ist derzeit nicht verfügbar. Ihnen wird dafür nichts berechnet.',
     'app.data.refunded': 'Credits erstattet',
     'app.data.refundPending': 'Ihre Credits werden zurückgebucht',
     'app.create.retryIn': ' In {seconds}s erneut versuchen.',

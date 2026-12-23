@@ -13,6 +13,7 @@ import { envConfig as r2EnvConfig, isConfigured as r2IsConfigured } from '../ada
 import { start as startAutoShort, parentRef } from '../../lib/autoShort.js';
 import { TOPIC_RE } from '../../lib/autoShortSteps.js';
 import { runtimeDeps, runtimeKeys } from '../../lib/autoShortRuntime.js';
+import { appRuntimeFlag } from '../../lib/appRuntime.js';
 import { start as startClipEdit, parentRef as clipEditRef } from '../../lib/clipEdit.js';
 import { start as startMontage, parentRef as montageRef } from '../../lib/montage.js';
 import { montageDeps, runtimeConfig as montageConfig } from '../../lib/montageRuntime.js';
@@ -106,6 +107,7 @@ const PROVIDERS = {
                 return BRIEF_RE.test(inputs.brief) ? { ok: true } : { ok: false, error: 'inputs_invalid:brief' };
             }
             if (record.edit) return own;
+            if (record.story && !(appRuntimeFlag('autoShortPublicFigures') && process.env.CRUN_API_KEY)) return { ok: false, error: 'story_unavailable' };
             return TOPIC_RE.test(inputs.topic) ? { ok: true } : { ok: false, error: 'inputs_invalid:topic' };
         },
         submit: async (job, record, _key, publicHost) => {
@@ -119,7 +121,7 @@ const PROVIDERS = {
                 const r = await startClipEdit({ jobId: job.job_id, edit: job.inputs.edit }, deps);
                 return r.ok ? { ok: true, providerJobId: clipEditRef(job.job_id) } : { ok: false, error: r.error, errorCode: r.error };
             }
-            const r = await startAutoShort({ jobId: job.job_id, topic: job.inputs.topic }, deps);
+            const r = await startAutoShort({ jobId: job.job_id, topic: job.inputs.topic, story: record.story === true }, deps);
             return r.ok ? { ok: true, providerJobId: parentRef(job.job_id) } : { ok: false, error: r.error, errorCode: r.error };
         },
     },

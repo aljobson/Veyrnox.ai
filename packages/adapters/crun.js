@@ -49,6 +49,9 @@ const MODELS = {
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
     // asks for synchronized audio by default, so the request always sends it. Veo makes its own audio.
     'bytedance/seedance2-0-fast-t2v': { seconds: new Set([5]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
+    // Seedance 2.0 Mini (docs.crun.ai/models/seedance/2-0-mini/text-to-video.json, read 2026-12-23): 4-15 s. Pinned to the
+    // 8 s an Auto Short scene lasts. Celebrity Story scenes use it (lib/autoShortSteps.js); it is not sold alone.
+    'bytedance/seedance2-0-mini-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
     // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
     // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
     'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
@@ -361,12 +364,16 @@ export function classifyTaskInfoResponse(httpStatus, body, kind = 'video') {
     const status = safeCode(httpStatus);
     const bodyCode = Number.isInteger(body?.code) ? safeCode(body.code) : 0;
     const base = { httpStatus: status, bodyCode };
-    if ((status === 200 || status === 501) && bodyCode === 501) return { ...base, ok: true, state: 'fail', errorCode: 'provider_task_failed' };
+    const failed = () => {
+        const reason = taskFailureReason(body);
+        return { ...base, ok: true, state: 'fail', errorCode: 'provider_task_failed', ...(reason ? { reason } : {}) };
+    };
+    if ((status === 200 || status === 501) && bodyCode === 501) return failed();
     if (status !== 200 || bodyCode !== 200) return { ...base, ok: false, errorCode: 'provider_status_unavailable' };
     const interpreted = interpretTask(body, kind);
     if (!interpreted.ok) return { ...base, ok: false, errorCode: 'provider_bad_response' };
     return interpreted.state === 'fail'
-        ? { ...base, ok: true, state: 'fail', errorCode: 'provider_task_failed' }
+        ? failed()
         : { ...base, ...interpreted };
 }
 
@@ -376,6 +383,13 @@ function klingO1RefusalReason(message) {
     if (/insufficient|balance|quota/i.test(text)) return 'insufficient_balance';
     if (/invalid|parameter|unsupported/i.test(text)) return 'invalid_input';
     return '';
+}
+
+/** Why a task failed, as one of klingO1RefusalReason's fixed words, or ''. Crun's own text is matched, never returned. */
+function taskFailureReason(body) {
+    const result = body?.data?.result;
+    if (result?.code === 451 || result?.code === '451') return 'content_policy';
+    return klingO1RefusalReason([body?.message, body?.msg, result?.message, result?.msg].filter((part) => typeof part === 'string').join(' ').slice(0, 2000));
 }
 
 /** Public/log-safe projection of a Crun failure. Never copies message/msg. */

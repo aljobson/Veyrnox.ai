@@ -308,6 +308,7 @@ const es = {
     'app.create.error.inputs_invalid:voice_description': 'Describa la voz en un máximo de 500 caracteres. No se cobró nada.',
     'app.create.error.rate_limited': 'Demasiadas generaciones en poco tiempo. Espere un momento.',
     'app.create.error.topic_refused': 'Esa idea no puede convertirse en un corto. Pruebe con otra. Créditos reembolsados.',
+    'app.create.error.story_unavailable': 'Celebrity Story no está disponible en este momento. No se le cobrará por ello.',
     'app.data.refunded': 'Créditos reembolsados',
     'app.data.refundPending': 'Sus créditos están en proceso de devolución',
     'app.create.retryIn': ' Reintenta en {seconds}s.',

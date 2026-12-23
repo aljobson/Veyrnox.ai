@@ -308,6 +308,7 @@ const ar = {
     'app.create.error.inputs_invalid:voice_description': 'صِف الصوت باستخدام 500 حرف كحد أقصى. لم تُخصم أي تكلفة.',
     'app.create.error.rate_limited': 'طلبات إنشاء كثيرة في وقت قصير. انتظر قليلًا.',
     'app.create.error.topic_refused': 'لا يمكن تحويل هذه الفكرة إلى مقطع قصير. جرّب فكرة أخرى. أُعيد الرصيد.',
+    'app.create.error.story_unavailable': 'ميزة Celebrity Story غير متاحة حاليًا. لن يُخصم منك أي رصيد مقابلها.',
     'app.data.refunded': 'أُعيد الرصيد',
     'app.data.refundPending': 'رصيدك قيد الإعادة',
     'app.create.retryIn': ' أعد المحاولة بعد {seconds} ثوانٍ.',
