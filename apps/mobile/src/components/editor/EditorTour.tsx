@@ -4,6 +4,8 @@ import { Text as UiText, Button as UiButton } from '../ui';
 import { t } from '../../lib/i18n';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { studioColors as colors } from '../../theme';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 const STEPS = [
     { title: 'editorTour.step1.title', body: 'editorTour.step1.body' },
@@ -13,6 +15,7 @@ const STEPS = [
 
 // Three short steps shown once, the first time the simple editor opens. Finishing or skipping both close it.
 export function EditorTour({ onDone }: { onDone(): void }) {
+    const reducedMotion = useReducedMotionResolved();
     const [index, setIndex] = useState(0);
     const step = STEPS[index];
     const last = index === STEPS.length - 1;
@@ -21,7 +24,7 @@ export function EditorTour({ onDone }: { onDone(): void }) {
         eventKey: index,
         onMount: true,
     });
-    return <Modal visible transparent animationType="fade" onRequestClose={onDone} accessibilityViewIsModal>
+    return <Modal visible transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={onDone} accessibilityViewIsModal>
         <View style={styles.backdrop}>
             <View style={styles.card}>
                 <UiText variant="caption" tone="secondary">{t('editorTour.title')} {index + 1}/{STEPS.length}</UiText>
