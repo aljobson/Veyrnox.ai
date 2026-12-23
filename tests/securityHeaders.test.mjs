@@ -32,7 +32,7 @@ const MIN_HSTS_AGE = 63072000;
 
 async function headerMap() {
     const groups = await nextConfig.headers();
-    assert.equal(groups.length, 8 + DICTATION_ROUTES.length, 'global hardening, three recording microphone policies, one per dictation page, the Photo Studio camera policy, API CSP and the two exact inference Workers are separate');
+    assert.equal(groups.length, 9 + DICTATION_ROUTES.length, 'global hardening, four recording microphone policies, one per dictation page, the Photo Studio camera policy, API CSP and the two exact inference Workers are separate');
     assert.equal(groups.find(g => g.source === '/:path*').source, '/:path*');
     assert.equal(groups.find(g => g.source === '/app/editor/:path*').source, '/app/editor/:path*');
     assert.equal(groups.find(g => g.source === '/app/photo-studio/:path*').source, '/app/photo-studio/:path*'); // ADR-0338 S2b: the only route that may use the camera
@@ -138,10 +138,10 @@ test('microphone access remains denied globally and is allowed only for editing 
     assert.equal(groups.find(g => g.source === '/app/music/beats/:path*')?.headers.find(h => h.key === 'Permissions-Policy')?.value, 'camera=(), microphone=(self), geolocation=()');
 });
 
-// Exactly these routes may use the microphone: the three recording workspaces and every page that renders
+// Exactly these routes may use the microphone: the recording workspaces, My Voice (ADR-0404) and every page that renders
 // the Dictate button (browser speech recognition). Adding one is a deliberate edit to this list.
 const MICROPHONE_SOURCES = [
-    '/app/editor/:path*', '/app/music/studio/:path*', '/app/music/beats/:path*',
+    '/app/editor/:path*', '/app/music/studio/:path*', '/app/music/beats/:path*', '/app/my-voice/:path*',
     '/app/create/:path*', '/app/chat/:path*', '/app/features/:path*', '/app/faceless-reel/:path*', '/app/oddlings/:path*',
     '/app/music/create/:path*', '/app/performance/:path*', '/app/text-to-speech/:path*', '/app/video-agent/:path*',
 ];

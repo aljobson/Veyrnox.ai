@@ -11,6 +11,7 @@ import { appRuntimeFlag, templateSwapSwitchOn } from '../../../../lib/appRuntime
 import { seedanceLongModelOpen } from '../../../../lib/seedanceLongTemplates.js';
 import { loadTemplateSwapClip, loadTemplateSwapDispatch, v4AcceptsClip } from '../../../../lib/templateSwapClipGate.js';
 import { isPrivateModelId } from '../../../../lib/privateModelIds.js';
+import { ownVoiceModelOpen } from '../../../../lib/ownVoiceSource.js';
 import { checkTemplateSwapRequest, resolveTemplateSwapVideo, templateSwapCapability, checkTemplateSwapImages } from '../../../../lib/templateSwapClipGeneration.js';
 import { replayTemplateSwapClip } from '../../../../lib/templateSwapClipReplay.js';
 import { parseSwapOption, templateSwapOptionsOn } from '../../../../lib/templateSwapOptions.js';
@@ -67,7 +68,7 @@ import { loadCrunTemplateGeneration, crunTemplateProviderInputs } from '../../..
 // The wording version an upload consent attests to (ADR-0330: the Terms and AUP, no tick). Bump when the wording
 // at /legal/aup or on the create page changes; users re-attest under the new
 // name on their next upload (attest_upload_rights, migration 0146).
-export const RIGHTS_ATTESTATION_VERSION = 'aup-2026-12-23';
+export const RIGHTS_ATTESTATION_VERSION = 'aup-2026-12-23-own-voice';
 
 // Catalog ids are lowercase slugs ('wan-2.5', 'veo-3.1-fast-kie'). Bounded
 // here so an unbounded string never reaches the PostgREST query string.
@@ -183,8 +184,8 @@ export async function POST(req) {
             if (refusal) return refusal;
         }
     }
-    // A private row is reached only through swap admission below, never by naming it.
-    if (isPrivateModelId(modelId)) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
+    // A private row is reached only through swap admission below, never by naming it. The one exception is own-voice speech, while its switch is on.
+    if (isPrivateModelId(modelId) && !ownVoiceModelOpen(modelId)) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
     // A dark offer reveals no input contract. Only an owned, fingerprint-matched
     // existing job may bypass this gate; rate-limit that lookup before DB reads.
     if (!ownerProof && !seedance25Open(modelId)) {
@@ -387,7 +388,8 @@ export async function POST(req) {
         const checked = validateInputs(inputs);
         if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
     }
-    const rawKeys = references.keys, rawAssets = references.assets;
+    // A saved voice counts as an owned source: consent is required and recorded, and the job is never moved to another supplier.
+    const rawKeys = references.keys, rawAssets = [...references.assets, ...references.voices];
     if (rawKeys.length || rawAssets.length) {
         if (!consent) return NextResponse.json({ error: 'consent_required' }, { status: 400 });
     }

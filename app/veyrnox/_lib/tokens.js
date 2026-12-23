@@ -132,6 +132,7 @@ export function modelWorkspaceHref(model) {
   if (id === 'suno-sounds') return '/app/music/sounds';
   if (id === 'elevenlabs-dialogue' || id === 'elevenlabs-dialogue-kie') return '/app/dialogue';
   if (id === 'qwen3-tts' || id === 'minimax-speech-2.6-hd') return '/app/text-to-speech';
+  if (id === 'qwen3-own-voice') return '/app/my-voice';
   return '/app/audio';
 }
 
