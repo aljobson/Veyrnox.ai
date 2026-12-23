@@ -887,6 +887,18 @@ const es = {
     'app.music.video.problem.shotOver': 'El plano {n} se pasa en {over} caracteres del límite de {max} caracteres al añadir tu indicación y tu personaje. Acorta la indicación, el personaje o este plano.',
     'app.music.video.problem.refusedShot': 'El plano {n} fue rechazado. La indicación y el personaje también se envían con él, así que revisa los tres.',
     'app.music.video.receipt.settings': 'Modelo: {model} · Formato: {shape} · Duración: {length} · Calidad: {quality}',
+    'app.music.video.own.attach': 'Adjuntar tu audio',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC y otros archivos de audio, hasta 50 MB y 15 minutos. Eliges de 5 a 30 segundos. Solo se sube esa parte y sigue siendo privada.',
+    'app.music.video.own.reading': 'Leyendo tu audio…',
+    'app.music.video.own.use': 'Usar esta parte',
+    'app.music.video.own.uploading': 'Subiendo tu audio…',
+    'app.music.video.own.list': 'Tus audios subidos',
+    'app.music.video.own.err.unreadable': 'No se pudo leer este archivo. Prueba con un MP3, M4A o WAV.',
+    'app.music.video.own.err.tooLarge': 'Elige un archivo de audio de 50 MB y 15 minutos como máximo.',
+    'app.music.video.own.err.full': 'Tu espacio de audio está lleno. Elimina un archivo e inténtalo de nuevo.',
+    'app.music.video.own.err.inUse': 'Un videoclip todavía usa este audio. Elimínalo cuando el video termine.',
+    'app.music.video.own.err.off': 'El audio subido no está disponible ahora. Elige una canción de tu biblioteca.',
+    'app.music.video.own.err.upload': 'El audio no se guardó. Inténtalo de nuevo.',
 } as const;
 
 export default es;

@@ -12,7 +12,7 @@ import { claimAudioFocus, releaseAudioFocus } from './audioFocus';
 // as a src never played. This asks the route for the short-lived signed URL and
 // hands that to the player instead. A song's second take is served the same way.
 
-const PRIVATE_ASSET = /^\/api\/v1(\/jobs\/[0-9a-f-]{36}\/asset|\/music\/songs\/[0-9a-f-]{36}\/takes\/second)$/i;
+const PRIVATE_ASSET = /^\/api\/v1(\/jobs\/[0-9a-f-]{36}\/asset|\/music\/songs\/[0-9a-f-]{36}\/takes\/second|\/music\/videos\/song\?source_id=[0-9a-f-]{36})$/i;
 
 /** The gateway path to sign for a private Music audio_url, or null when it is already playable. */
 export function privateMusicAssetPath(audioUrl) {

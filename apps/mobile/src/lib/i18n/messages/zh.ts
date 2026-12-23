@@ -887,6 +887,18 @@ const zh = {
     'app.music.video.problem.shotOver': '加入提示词和角色后，镜头 {n} 超出 {max} 个字符的上限 {over} 个字符。请缩短提示词、角色或此镜头。',
     'app.music.video.problem.refusedShot': '镜头 {n} 被拒绝。提示词和角色也会随它一起发送，请检查这三项。',
     'app.music.video.receipt.settings': '模型：{model} · 形状：{shape} · 时长：{length} · 画质：{quality}',
+    'app.music.video.own.attach': '添加你的音频',
+    'app.music.video.own.hint': '支持 MP3、M4A、WAV、FLAC 等音频文件，最大 50 MB，最长 15 分钟。选择其中 5 到 30 秒。只上传这一段，并保持私密。',
+    'app.music.video.own.reading': '正在读取你的音频…',
+    'app.music.video.own.use': '使用这一段',
+    'app.music.video.own.uploading': '正在上传你的音频…',
+    'app.music.video.own.list': '你上传的音频',
+    'app.music.video.own.err.unreadable': '无法读取此文件。请尝试 MP3、M4A 或 WAV 文件。',
+    'app.music.video.own.err.tooLarge': '请选择不超过 50 MB 且不超过 15 分钟的音频文件。',
+    'app.music.video.own.err.full': '你的音频存储空间已满。请删除一个后重试。',
+    'app.music.video.own.err.inUse': '仍有音乐视频在使用此音频。请在视频完成后再删除。',
+    'app.music.video.own.err.off': '上传的音频目前不可用。请从你的资料库中选择歌曲。',
+    'app.music.video.own.err.upload': '音频未保存。请重试。',
 } as const;
 
 export default zh;

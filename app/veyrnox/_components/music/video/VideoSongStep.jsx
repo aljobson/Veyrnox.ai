@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { recentSongs } from '../../../_lib/music/recentSongs.mjs';
 import { MIN_SECONDS, partBounds } from '../../../_lib/music/video/storyboard.mjs';
@@ -80,6 +80,8 @@ export function PartPicker({ song, part, onPart, compact = false, initialSongLis
   const { t, time, number } = useVideoText();
   const bounds = partBounds(song.durationMs, part.startMs, part.lengthSeconds);
   const audio = useRef(null);
+  // The form can hold two of these at once: the uploaded file's and the chosen song's.
+  const id = useId();
   const end = part.startMs + part.lengthSeconds * 1000;
   const play = () => {
     const player = audio.current;
@@ -90,13 +92,13 @@ export function PartPicker({ song, part, onPart, compact = false, initialSongLis
   return (
     <div className={`${compact ? 'mt-4 rounded-2xl border border-vx-border bg-vx-base/45 p-4' : 'mt-6'} grid gap-6 sm:grid-cols-2`}>
       <label className="block text-sm font-bold text-vx-fg-body">
-        <span className="flex justify-between gap-3"><span id="video-start-name">{t('app.music.video.part.start')}</span><span className="font-vx-mono text-vx-accent">{time(part.startMs)}</span></span>
-        <input data-testid="video-start" aria-labelledby="video-start-name" type="range" min="0" max={Math.max(0, bounds.maxStartMs)} step="100" value={part.startMs} disabled={bounds.maxStartMs < 100} aria-valuetext={time(part.startMs)}
+        <span className="flex justify-between gap-3"><span id={`${id}-start`}>{t('app.music.video.part.start')}</span><span className="font-vx-mono text-vx-accent">{time(part.startMs)}</span></span>
+        <input data-testid="video-start" aria-labelledby={`${id}-start`} type="range" min="0" max={Math.max(0, bounds.maxStartMs)} step="100" value={part.startMs} disabled={bounds.maxStartMs < 100} aria-valuetext={time(part.startMs)}
           onChange={(event) => onPart({ startMs: Number(event.target.value) })} className="mt-2 min-h-11 w-full accent-vx-accent" />
       </label>
       <label className="block text-sm font-bold text-vx-fg-body">
-        <span className="flex justify-between gap-3"><span id="video-length-name">{t('app.music.video.part.length')}</span><span className="font-vx-mono text-vx-accent">{t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}</span></span>
-        <input data-testid="video-length" aria-labelledby="video-length-name" type="range" min={MIN_SECONDS} max={bounds.maxLength} step="1" value={part.lengthSeconds} disabled={bounds.maxLength === MIN_SECONDS} aria-valuetext={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}
+        <span className="flex justify-between gap-3"><span id={`${id}-length`}>{t('app.music.video.part.length')}</span><span className="font-vx-mono text-vx-accent">{t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}</span></span>
+        <input data-testid="video-length" aria-labelledby={`${id}-length`} type="range" min={MIN_SECONDS} max={bounds.maxLength} step="1" value={part.lengthSeconds} disabled={bounds.maxLength === MIN_SECONDS} aria-valuetext={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}
           onChange={(event) => onPart({ lengthSeconds: Number(event.target.value) })} className="mt-2 min-h-11 w-full accent-vx-accent" />
       </label>
       <div className="sm:col-span-2">
