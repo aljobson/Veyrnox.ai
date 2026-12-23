@@ -10,7 +10,7 @@ export function CreateJourneyRail({ step }: { step: JourneyStep }) {
     const at = JOURNEY_STEPS.indexOf(step);
     const now = t(`app.create.journey.${step}`), help = t(`app.create.journey.${step}Help`);
     return <View testID="create-journey" accessible accessibilityRole="progressbar" accessibilityLabel={rawText(`${t('app.create.journey.aria')}: ${now}. ${help}`)}
-        accessibilityValue={{ min: 1, max: JOURNEY_STEPS.length, now: at + 1 }} style={s.rail}>
+        accessibilityValue={{ min: 0, max: JOURNEY_STEPS.length, now: at + 1 }} style={s.rail}>
         <Text variant="micro" tone="secondary">{t('app.create.journey.eyebrow')}</Text>
         <Text variant="caption" tone="secondary"><Text variant="caption" style={s.strong}>{now}</Text>{` · ${help}`}</Text>
         <View style={s.steps}>

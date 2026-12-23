@@ -2606,7 +2606,7 @@ export default {
   "editor.previewEmpty": "Füge Medien oder Text hinzu, um deine Bearbeitung zu starten",
   "editor.previewunavailable": "Vorschau nicht verfügbar",
   "editor.privacyConfirm": "Verstanden",
-  "editor.privacySummary": "Website-Analyse und Wiedergabe sind in der App deaktiviert. Absturzberichte sind separat.",
+  "editor.privacySummary": "App-Analysen laufen nur, wenn du sie erlaubst. Die Sitzungsaufzeichnung ist deaktiviert. Absturzberichte sind separat.",
   "editor.privacyTitle": "Editor-Datenschutz",
   "editor.project": "Projekt",
   "editor.projectmedia": "Projektmedien",

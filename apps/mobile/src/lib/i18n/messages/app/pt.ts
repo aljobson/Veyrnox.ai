@@ -2648,7 +2648,7 @@ export default {
   "editor.previewEmpty": "Adicione mídia ou texto para começar sua edição",
   "editor.previewunavailable": "Prévia indisponível",
   "editor.privacyConfirm": "Entendi",
-  "editor.privacySummary": "As análises e a reprodução web estão desativadas no app. Os relatórios de falhas são separados.",
+  "editor.privacySummary": "As análises do app só funcionam se você permitir. A gravação de sessões está desativada. Os relatórios de falhas são separados.",
   "editor.privacyTitle": "Privacidade do editor",
   "editor.project": "Projeto",
   "editor.projectSettings": "Configurações do projeto",

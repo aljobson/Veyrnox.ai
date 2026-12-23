@@ -1,3 +1,4 @@
+import { useDockInset } from '../../../lib/bottomBar';
 import { useHandoffScope } from '../../../lib/useHandoffScope';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState, useRef } from 'react';
@@ -122,8 +123,8 @@ export default function StudioSkills() {
 }
 function SkillsFooter({ count, disabled, onStart, onLayout }: { count: number; disabled: boolean; onStart(): void; onLayout(event: LayoutChangeEvent): void }) {
     const styles = useThemedStyles(sheets);
-    const insets = useSafeAreaInsets();
-    return <View style={[styles.footer, { paddingBottom: ds.space.lg + insets.bottom }]} onLayout={onLayout}>
+    const bottom = useDockInset(useSafeAreaInsets().bottom);
+    return <View style={[styles.footer, { paddingBottom: ds.space.lg + bottom }]} onLayout={onLayout}>
         <Text accessibilityLiveRegion="polite">{t('chatDepth.selected', { count, max: MAX_SELECTED_SKILLS })}</Text>
         {count >= MAX_SELECTED_SKILLS ? <Text variant="caption">{t('skillsUi.limit', { max: MAX_SELECTED_SKILLS })}</Text> : null}
         <Button label={t('chatDepth.startSkills')} disabled={disabled} onPress={onStart} />

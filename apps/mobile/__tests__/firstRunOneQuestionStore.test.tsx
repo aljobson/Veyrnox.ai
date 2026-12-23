@@ -2,6 +2,7 @@ import { storeIntro, readIntro } from '../src/lib/introDraft';
 import * as pendingLink from '../src/lib/pendingLink';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
+import { StyleSheet } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { PreAuthOneQuestion } from '../src/components/PreAuthOneQuestion';
 import type { ApiClient, ClientTask } from '../src/lib/api';
@@ -203,7 +204,7 @@ describe('the signed-out screen', () => {
         await press(t(key), true);
         const offer = () => root.container.queryAll(n => n.props.testID === 'onboarding-offer')[0];
         expect(offer().props.accessibilityElementsHidden).toBe(true);
-        expect(offer().props.style.display).toBe('none');
+        expect(StyleSheet.flatten(offer().props.style).display).toBe('none');
         await press(t('common.close'));
         expect(offer().props.accessibilityElementsHidden).toBe(false);
         expect(hasText(t('paywallOffer.title'))).toBe(true);

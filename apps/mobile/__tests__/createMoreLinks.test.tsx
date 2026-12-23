@@ -34,7 +34,7 @@ test('VoiceOver hears the step in use as one sentence', async () => {
     await show(<CreateJourneyRail step="inputs" />);
     const rail = all().find(n => n.props.testID === 'create-journey' && n.props.accessibilityLabel)!;
     expect(rail.props.accessibilityLabel).toBe(`${t('app.create.journey.aria')}: ${t('app.create.journey.inputs')}. ${t('app.create.journey.inputsHelp')}`);
-    expect(rail.props.accessibilityValue).toEqual({ min: 1, max: 7, now: 3 });
+    expect(rail.props.accessibilityValue).toEqual({ min: 0, max: 7, now: 3 });
 });
 
 test('the panel lists what is missing, and says when nothing is', async () => {

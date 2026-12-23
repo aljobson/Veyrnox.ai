@@ -20,6 +20,13 @@ describe('catalog helpers', () => {
         expect(estimateCredits(model(), null)).toBe(3);
         expect(estimateCredits(model({ modality: 'image' }), 10)).toBe(3);
     });
+
+    it('quotes Veo Lite as the server does: its fixed 8s clip is one pricing unit', () => {
+        const veoLite = model({ id: 'veo-3.1-lite-a1', credits: 23, durations: [8] });
+        expect(estimateCredits(veoLite, 8)).toBe(23);
+        expect(estimateCredits(veoLite, null)).toBe(23);
+        expect(estimateCredits(model({ id: 'another-video', credits: 23, durations: [8] }), 8)).toBe(46);
+    });
     test('supports prompt models, file-only models and models with optional files', () => {
         expect(isSupported(model())).toBe(true);
         expect(isSupported(model({ modality: 'image-to-image', capabilities: { inputs: {}, media: { image: { required: true } } } }))).toBe(true);

@@ -14,7 +14,7 @@ describe('the native Explore dashboard mirrors the signed-in website', () => {
         expect(tabs).toContain('const palette = paletteForScheme(scheme, settings)');
         expect(tabs).toContain('headerStyle: { backgroundColor: palette.background }');
         expect(tabs).toContain('<Logo size={20} wordmark={tabHeaderShowsWordmark(width, fontScale)} palette={palette} />');
-        expect(tabs).toContain('tabBarStyle: { backgroundColor: palette.background');
+        expect(read('components', 'AppTabBar.tsx')).toContain('backgroundColor: palette.background');
     });
 
     test('keeps the creator-first website hierarchy and price-forward preset cards', () => {

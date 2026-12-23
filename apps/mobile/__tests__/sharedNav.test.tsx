@@ -3,6 +3,7 @@ import { act, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppTabBar } from '../src/components/AppTabBar';
 import TabsLayout from '../src/app/(app)/(tabs)/_layout';
 import en from '../src/lib/i18n/messages/en';
 import { MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../src/lib/menu';
@@ -19,7 +20,7 @@ jest.mock('expo-router', () => {
         return null;
     };
     Tabs.Screen = () => null;
-    return { Tabs };
+    return { Tabs, useRouter: () => ({}), useSegments: () => ['(app)', '(tabs)'] };
 });
 jest.mock('../src/components/HeaderChips', () => ({ HeaderRight: () => null }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
@@ -33,28 +34,31 @@ let root: Root;
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); mockScreens = []; delete process.env[KEY]; });
 afterEach(async () => { await act(async () => root.unmount()); delete process.env[KEY]; delete process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED; });
 
-async function tabs(): Promise<{ name: string; title: string; spoken: string; hidden: boolean; href: boolean }[]> {
+async function tabs(): Promise<{ name: string; title: string; href: boolean }[]> {
     await act(async () => root.render(<SafeAreaProvider initialMetrics={metrics}><TabsLayout /></SafeAreaProvider>));
     expect(mockScreens.every((s) => isValidElement(s))).toBe(true);
-    return mockScreens.map((s) => ({ name: s.props.name, title: s.props.options.title, spoken: s.props.options.tabBarAccessibilityLabel, hidden: s.props.options.tabBarItemStyle?.display === 'none', href: 'href' in s.props.options }));
+    return mockScreens.map((s) => ({ name: s.props.name, title: s.props.options.title, href: 'href' in s.props.options }));
 }
-const shown = (rows: Awaited<ReturnType<typeof tabs>>) => rows.filter((r) => !r.hidden).map((r) => [r.name, r.title]);
+const shown = async () => {
+    await act(async () => root.render(<SafeAreaProvider initialMetrics={metrics}><AppTabBar /></SafeAreaProvider>));
+    return root.container.queryAll((n) => n.props.accessibilityRole === 'tab' && typeof n.type === 'string').map((n) => [String(n.props.testID).replace('app-tab-', ''), n.props.accessibilityLabel]);
+};
 
 test('off: the five tabs of today, in today’s order and words', async () => {
     const rows = await tabs();
-    expect(shown(rows)).toEqual([['index', 'Explore'], ['create', 'Create'], ['editor', 'Editor'], ['library', 'Library'], ['publish', 'Publish']]);
+    expect(await shown()).toEqual([['index', 'Explore'], ['create', 'Create'], ['editor', 'Editor'], ['library', 'Library'], ['publish', 'Publish']]);
     expect(rows).toHaveLength(5);
-    expect(rows.every((r) => !r.hidden && !r.href)).toBe(true);
+    expect(rows.every((r) => !r.href)).toBe(true);
 });
 
 test('on: Home, Create, Editor, Library; Publish keeps its screen without a button', async () => {
     process.env[KEY] = 'true';
     const rows = await tabs();
-    expect(shown(rows)).toEqual([['index', 'Home'], ['create', 'Create'], ['editor', 'Editor'], ['library', 'Library']]);
-    expect(rows.filter((r) => r.hidden).map((r) => r.name)).toEqual(['publish']);
+    expect(await shown()).toEqual([['index', 'Home'], ['create', 'Create'], ['editor', 'Editor'], ['library', 'Library']]);
+    expect(rows.map((r) => r.name)).toEqual(['index', 'create', 'editor', 'library', 'publish']);
     // `href: null` would make expo-router send /publish to Home (useVisibleTabsWithRedirect), so nothing may set it.
     expect(rows.every((r) => !r.href)).toBe(true);
-    for (const row of rows) expect(row.spoken).toBe(row.title);
+    expect(rows[0]!.title).toBe('Home');
 });
 
 test('the switch is its own: first run neither turns it on nor needs it', () => {
@@ -81,7 +85,7 @@ test('on: the drawer lists the main five, then More', () => {
 test('on: every screen the drawer and the tab bar open today is still opened by one of them', async () => {
     process.env[KEY] = 'true';
     const items = SHARED_MENU_SECTIONS.flatMap((s) => s.items);
-    const reach = new Set([...items.map((i) => i.href), ...shown(await tabs()).map(([name]) => `/${name}`)]);
+    const reach = new Set([...items.map((i) => i.href), ...(await shown()).map(([name]) => `/${name}`)]);
     for (const item of MENU_SECTIONS.flatMap((s) => s.items)) expect(reach.has(item.href)).toBe(true);
     for (const tab of ['/index', '/create', '/editor', '/library', '/publish']) expect(reach.has(tab)).toBe(true);
     expect(new Set(items.map((i) => i.href)).size).toBe(items.length);
