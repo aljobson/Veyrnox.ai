@@ -51,7 +51,7 @@ figures, provided nothing is nude or sexual.
    at `/legal/aup` changed. Users re-attest on their next upload.
 4. No filter changes. Provider moderation still applies, and the short video
    writer and video agent still refuse real, named people. The writer may accept
-   labelled parody once its own switch is on (ADR-0029, parody amendment).
+   labelled fiction once its own switch is on (ADR-0029, public figures amendment).
 
 The translations are machine-written. English and translations need counsel
 review.

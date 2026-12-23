@@ -231,23 +231,26 @@ staging end to end including a 30 fps source (only a 24 fps clip was probed), an
 a failed one.
 
 
-## Amendment (2026-12-23): labelled parody of public figures
+## Amendment (2026-12-23): public figures in labelled fiction
 
-The owner asked for the short video writer to accept labelled parody, following
-ADR-0330 amendment 1.
+The owner asked for the short video writer to accept public figures, first in
+parody and then in any story without nudity, following ADR-0330 amendment 1. The
+label and the drawn look are kept so that a viewer cannot take a story about a
+real person for real footage.
 
-1. **Off by default.** The `autoShortParody` key of `APP_RUNTIME_FLAGS` must be
-   exactly `true`. Without it the writer gets its original prompt, and a reply
-   that calls itself parody is refused and refunded.
+1. **Off by default.** The `autoShortPublicFigures` key of `APP_RUNTIME_FLAGS`
+   must be exactly `true`. Without it the writer gets its original prompt, and a
+   reply that calls itself fiction is refused and refunded.
 2. **The server adds the label.** With the switch on, the model must return
-   `parody` as a boolean; anything else fails the script. When it says true,
-   `parseScript` puts "This is a parody, made with AI." first in the narration
-   and "Parody: " first in the title. Only the voice reaches a viewer: nothing
-   serves the stored title or WebVTT file today.
-3. **Limits in the prompt.** Adult public figures only, drawn as a cartoon or
-   puppet; no nudity, sexual content, violence, harassment, election claims, real
-   news brands or endorsement. The model judges these.
-   Code guarantees the label only on a script marked `true`, so a script marked
+   `fiction` as a boolean; anything else fails the script. When it says true,
+   `parseScript` puts "This is fiction, made with AI." first in the narration and
+   "Fiction: " first in the title. Only the voice reaches a viewer: nothing serves
+   the stored title or WebVTT file today.
+3. **Limits in the prompt.** Adult public figures only, in a clearly invented
+   story that need not be a joke, drawn as a cartoon, puppet or illustration. No
+   nudity, sexual content, violence, harassment, believable wrongdoing, election
+   claims, real news brands or endorsement. The model judges these. Code
+   guarantees the label only on a script marked `true`, so a script marked
    `false` gets a second model call that only asks whether it shows a real
    person, living or dead. A yes is refused; a failed or unclear answer fails the
    script. Both refund before any voice or scene is bought. Two model calls can
@@ -257,7 +260,7 @@ ADR-0330 amendment 1.
 5. **Cost.** Voice and four scenes are submitted together. If the scene supplier
    refuses a public figure, the user is refunded in full and we keep the cost of
    the steps that ran. The second check adds one short model call, and up to 45
-   seconds at its timeout, to each short not marked as parody.
+   seconds at its timeout, to each short not marked as fiction.
 
 **Before the switch goes on:** ADR-0330 amendment 1 is live after counsel review,
 the scene, voice and script suppliers' terms allow it, and a staging run shows
