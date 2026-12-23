@@ -17,6 +17,7 @@ export function SaveVoicePanel({ onSaved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const attempt = useRef(null);
+  const pending = useRef(null);
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -36,8 +37,14 @@ export function SaveVoicePanel({ onSaved }) {
     setSaving(true);
     setError('');
     if (attempt.current?.name !== cleanName) attempt.current = { name: cleanName, key: makeIdempotencyKey() };
+    const { key } = attempt.current;
     try {
-      const voice = await saveOwnVoice({ file, name: cleanName, idempotencyKey: attempt.current.key, request: gatewayFetch });
+      const voice = await saveOwnVoice({
+        file, name: cleanName, idempotencyKey: key, request: gatewayFetch,
+        releaseId: pending.current && pending.current.key !== key ? pending.current.id : null,
+        onPending: (id) => { pending.current = id ? { id, key } : null; },
+      });
+      pending.current = null;
       takeClip(null);
       setName('');
       onSaved(voice);

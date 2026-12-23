@@ -13,7 +13,15 @@ export const ownVoiceFileOk = (file) => Boolean(ownVoiceContentType(file)) && fi
 
 const uploadFile = (...args) => fetch(...args);
 
-export async function saveOwnVoice({ file, name, idempotencyKey, request, put = uploadFile }) {
+/**
+ * An unfinished save holds one of the person's places on the server. `onPending` reports its id, and passing it back
+ * as `releaseId` on the next, different save gives the place back first.
+ */
+export async function saveOwnVoice({ file, name, idempotencyKey, request, releaseId = null, onPending = () => {}, put = uploadFile }) {
+  if (releaseId) {
+    await request('/own-voices', { method: 'DELETE', body: JSON.stringify({ id: releaseId }) });
+    onPending(null);
+  }
   const contentType = ownVoiceContentType(file);
   const reserved = await request('/own-voices', {
     method: 'POST',
@@ -23,6 +31,7 @@ export async function saveOwnVoice({ file, name, idempotencyKey, request, put = 
     }),
   });
   if (reserved.voice) return reserved.voice;
+  onPending(reserved.id);
   const sent = await put(reserved.upload_url, {
     method: 'PUT', headers: { ...(reserved.headers || {}), 'Content-Type': reserved.content_type }, body: file,
   });

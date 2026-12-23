@@ -122,3 +122,25 @@ test('Vey names the page only while the switch is on', () => {
   const named = env => publicProductInventory(env).some(entry => entry.route === '/app/my-voice');
   assert.deepEqual([named({}), named(ON)], [false, true]);
 });
+
+test('a save under a new name first gives back the place an unfinished one holds', async () => {
+  const file = { type: 'audio/wav', size: 1000, name: 'me.wav' };
+  const calls = [];
+  let pending = null;
+  const request = async (path, init) => {
+    const body = JSON.parse(init.body); calls.push([init.method, body.action || body.id]);
+    return body.action === 'reserve' ? { id: VOICE, upload_url: 'https://r2/put', content_type: 'audio/wav' } : { voice: { id: VOICE } };
+  };
+  const save = (over, status) => saveOwnVoice({ file, name: 'Me', idempotencyKey: 'attempt-1', request, onPending: id => { pending = id; }, put: async () => ({ ok: status < 300, status }), ...over });
+  await assert.rejects(save({}, 500), /upload_failed/);
+  assert.equal(pending, VOICE);
+  calls.length = 0;
+  await save({ name: 'Renamed', idempotencyKey: 'attempt-2', releaseId: pending }, 200);
+  assert.deepEqual(calls, [['DELETE', VOICE], ['POST', 'reserve'], ['POST', 'complete']]);
+});
+
+test('a failed release keeps the id, so the next try can release it', async () => {
+  const seen = [];
+  await assert.rejects(saveOwnVoice({ file: { type: 'audio/wav', size: 1 }, name: 'Me', idempotencyKey: 'attempt-2', releaseId: VOICE, onPending: id => seen.push(id), request: async () => { throw new Error('offline'); } }), /offline/);
+  assert.deepEqual(seen, []);
+});
