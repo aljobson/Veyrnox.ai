@@ -13,7 +13,7 @@ import * as EDITOR_HISTORY from '../app/veyrnox/_lib/editorHistory.mjs';
 import * as EDITOR_RENDER from '../app/veyrnox/_lib/editorRender.mjs';
 import * as charts from '../app/veyrnox/_lib/winsCharts.mjs';
 
-const t = translator('en', { ...wins, 'label.Create': 'Create' });
+const t = translator('en', { ...wins, 'label.Create': 'Create', 'publishWins.title': 'Publishing wins', 'publishWins.chartSummary': '{count} posts published in the last {days} days.' });
 const i18n = { useI18n: () => ({ t, locale: 'en' }) };
 const creations = { total: 12, by_type: { image: 7, video: 3, audio: 2, other: 0 } };
 const period = { creations, video_seconds: 13, credits_used: 30, posts: 1, views: null };
@@ -37,6 +37,11 @@ const chart = (react = React) => load('app/veyrnox/_components/WinsMixChart.jsx'
 const panel = read => load('app/veyrnox/_components/WinsMixPanel.jsx', {
     react: React, 'react/jsx-runtime': jsx, 'next/link': Link, '../../../components/I18nProvider': i18n,
     '../_lib/yourWins': { useYourWins: read }, './WinsMixChart': chart(),
+});
+const publishingPanel = read => load('app/veyrnox/_components/PublishingWinsPanel.jsx', {
+    react: React, 'react/jsx-runtime': jsx, 'next/link': Link, '../../../components/I18nProvider': i18n,
+    '../../../lib/i18n/locales.mjs': { localeTag: locale => locale }, '../_lib/yourWins': { useYourWins: read },
+    '../app/publish/NetworkLogo': { __esModule: true, default: ({ network }) => createElement('i', null, network) },
 });
 const html = (type, props) => renderToStaticMarkup(createElement(type, props));
 
@@ -135,7 +140,7 @@ test('the shared panel reads the detail figures, shows all time and stays hidden
     assert.equal(html(panel(() => ({ data: null })).WinsMixPanel), '');
 });
 
-const real = { react: React, 'react/jsx-runtime': jsx, 'next/link': Link, '../../../../components/I18nProvider': i18n, '../../_components/WinsMixPanel': panel(() => ({ data: winsData })), '../../_components/Main': { Main: ({ children }) => createElement('main', null, children) } };
+const real = { react: React, 'react/jsx-runtime': jsx, 'next/link': Link, '../../../../components/I18nProvider': i18n, '../../_components/WinsMixPanel': panel(() => ({ data: winsData })), '../../_components/PublishingWinsPanel': publishingPanel(() => ({ data: winsData })), '../../_components/Main': { Main: ({ children }) => createElement('main', null, children) } };
 for (const [name, enabled] of [['multitrack', true], ['simple', false]]) test(`the ${name} editor shows the Wins chart`, () => {
     const marker = { MultitrackWorkspace: ({ idlePanel }) => createElement('i', null, 'workspace', idlePanel) };
     const { default: Page } = load('app/veyrnox/app/editor/page.js', { ...real, '../../_components/editor/MultitrackFlag': { useMultitrackEnabled: () => enabled }, '../../_components/editor/MultitrackWorkspace': marker,
@@ -152,11 +157,11 @@ test('the full editor keeps the chart in its side panel while no clip is selecte
     const out = f.render(createElement(MultitrackWorkspace, { onCredits() {}, idlePanel: createElement('b', null, 'wins here') }));
     assert.match(out, /<aside aria-label="Inspector"(?:(?!<\/aside>).)*<b>wins here<\/b>/s);
 });
-test('the publish screen shows the Wins chart after the publishing tools', () => {
+test('the publish screen shows publishing Wins after the publishing tools', () => {
     const source = load('app/veyrnox/app/publish/page.js', { ...real, '../../../lib/socialConnectClient': { NETWORKS: [], CATALOGUE_NETWORKS: [] }, '../../../../lib/i18n/translate.mjs': { tOr: (_t, _key, fallback) => fallback } }, true);
     const out = html(source.default);
-    assert.match(out, /data-testid="wins-mix"/); assert.match(out, /58\.3%/);
-    assert.ok(out.indexOf('app.publish.signIn') < out.indexOf('wins-mix'));
+    assert.match(out, /data-testid="publishing-wins"/); assert.match(out, /Publishing wins/);
+    assert.ok(out.indexOf('app.publish.signIn') < out.indexOf('publishing-wins'));
 });
 test('the Wins page draws the chosen period with the same chart', () => {
     const asked = [];

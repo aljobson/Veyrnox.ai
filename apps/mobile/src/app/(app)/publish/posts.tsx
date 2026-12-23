@@ -83,7 +83,7 @@ export default function Posts() {
                             <PostThumb links={links} media={item.media} />
                             <View style={styles.copy}>
                                 <Text style={[styles.status, (item.status === 'failed') && styles.bad]}>{postStatusLabel(item.status)}{item.scheduledAt ? `  ·  ${when(item.scheduledAt)}` : ''}</Text>
-                                <Text style={styles.text} numberOfLines={2}>{item.text || t('publish.notext')}</Text>
+                                <Text style={styles.text} numberOfLines={2}>{item.text || t('calendar.noText')}</Text>
                                 {item.targets.length ? item.targets.map(target => <View key={target.id} style={networkStyles.row}><NetworkLogo network={target.network} /><ThemedText tone="secondary">{networkName(target.network)}</ThemedText></View>) : <Text style={styles.muted}>{t('publish.nonetworks')}</Text>}
                             </View>
                         </Pressable>

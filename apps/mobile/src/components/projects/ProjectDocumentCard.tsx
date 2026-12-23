@@ -118,6 +118,7 @@ export function ProjectDocumentCard({ doc }: { doc: ProjectDocumentState }) {
                     <Text variant="footnote" tone="secondary">{t('projectDocument.aspectRatio')}</Text>
                     <View {...lockedProps(locked, t('projectDocument.aspectRatio'), aspectLabel(draft.aspectRatio), s.off)}>
                         <SegmentedControl
+                            look="wrap"
                             accessibilityLabel={t('projectDocument.aspectRatio')}
                             options={[...ASPECT_RATIOS.map((value) => ({ value, label: aspectLabel(value), accessibilityLabel: aspectLabel(value) })),
                                 { value: 'custom', label: t('editorTools.custom'), accessibilityLabel: t('editorTools.custom') }]}

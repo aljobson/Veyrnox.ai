@@ -23,7 +23,7 @@ describe('the native Create workspace mirrors the website contract', () => {
         // The price is on the paid button; the balance is the header chip.
         expect(screen).toContain('costLine(price, n, freeLeft, unit)');
         expect(composer).toContain('headerCreditsOptions()');
-        expect(screen).toContain('<CreateAction refund={price !== 0} action=');
+        expect(screen).toContain('<CreateAction action=');
         expect(action).toContain("t('create.workspace.refund')");
         expect(screen).toContain('const price = quote.total');
         expect(screen).toContain('pending.current.snapshot(');

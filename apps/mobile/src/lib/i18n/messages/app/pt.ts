@@ -539,7 +539,7 @@ export default {
   "bestCut.ready": "Pronto",
   "bestCut.complete": "Corte pronto",
   "bestCut.no-speech": "Nenhuma fala encontrada",
-  "bestCut.noSpeech": "Smart Cut precisa de vídeos com fala. Nenhuma fala foi encontrada nestes clipes. Nada foi cobrado.",
+  "bestCut.noSpeech": "Nenhuma fala detectada nestes clipes. Nada foi cobrado.",
   "bestCut.chooseAnother": "Escolher outro",
   "bestCut.tryAnyway": "Tentar mesmo assim",
   "bestCut.tryLimit": "Manter todos os clipes sem edição excederia 60 segundos. Escolha menos clipes.",
@@ -9783,4 +9783,6 @@ export default {
   "editorTour.step2.body": "Cada aba abre suas ferramentas abaixo da prévia. Troque de aba quando quiser.",
   "editorTour.step3.title": "Exportar",
   "editorTour.step3.body": "Exportar aparece no canto superior direito quando o projeto tem conteúdo.",
+  "publishHome.wins.title": "Resultados de publicação",
+  "publishHome.wins.chartSummary": "{count} publicações nos últimos {days} dias.",
 } as const;

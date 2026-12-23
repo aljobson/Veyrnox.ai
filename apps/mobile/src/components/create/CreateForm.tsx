@@ -417,7 +417,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     // Generated sound takes clips up to 8 seconds; a longer Faceless Reel run says so before it is made (web parity).
     const soundPassTooLong = facelessSoundRun && !results && duration !== null && duration > 8;
     const step = journeyStep({ missingPrompt, blocked: !!blockers.length, working: busy || inProgress, failed: !!results && failedBatch === generation, finished: complete && !inProgress });
-    const footer = <CreateAction refund={price !== 0} action={{ accessibilityRole: 'button', accessibilityLabel: rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel),
+    const footer = <CreateAction action={{ accessibilityRole: 'button', accessibilityLabel: rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel),
         accessibilityHint: needText ? rawText(needText) : undefined, accessibilityState: { busy: busy || inProgress, disabled }, disabled, loading: busy || inProgress, onPress: complete ? newGeneration : generate,
         label: inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : rawText(`${action} · ${price === 0 ? t('library.costFree') : t('app.create.cost', { count: String(price) })}`) }} />;
     // Made for one model or one template: there is no other type to switch to. The question gives way as soon as the person writes.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseAccounts, parsePosts } from '../src/lib/publish';
-import { canConnectAccounts, canManageBrand, canPublish, canReview, hasPublishPlan, nextUpTitle, publishDestinations, publishSummary } from '../src/lib/publishDashboard';
+import { accountsRenewingSoon, canConnectAccounts, canManageBrand, canPublish, canReview, hasPublishPlan, nextUpTitle, publishDestinations, publishSummary } from '../src/lib/publishDashboard';
 
 const state = (overrides: Record<string, unknown> = {}) => parseAccounts({
     brandRole: 'owner', planTier: 'publish', plansEnabled: true,
@@ -11,7 +11,6 @@ const state = (overrides: Record<string, unknown> = {}) => parseAccounts({
     accounts: [{ id: 'a1', network: 'instagram', status: 'active' }, { id: 'a2', network: 'youtube', status: 'expired' }],
     ...overrides,
 });
-
 describe('Publish dashboard visibility', () => {
     test('a paid owner sees enabled advanced tools', () => {
         const visible = publishDestinations(state());
@@ -92,3 +91,21 @@ describe('nextUpTitle', () => {
         expect(nextUpTitle(null, '(no text)', 'Nothing scheduled yet')).toBe('Nothing scheduled yet');
     });
 });
+
+describe('accountsRenewingSoon', () => {
+    const now = new Date('2026-12-22T10:00:00Z');
+    const base = { id: 'a', network: 'linkedin', displayName: 'Veyrnox', avatarUrl: null, status: 'active', connectedAt: null, tokenExpiresAt: null, publishingEnabled: true, supportedMedia: ['video'] as string[] } as const;
+
+    it('flags active accounts whose access ends within 30 days', () => {
+        const soon = { ...base, id: 'soon', tokenExpiresAt: '2026-12-31T00:00:00Z' };
+        const later = { ...base, id: 'later', tokenExpiresAt: '2027-03-01T00:00:00Z' };
+        expect(accountsRenewingSoon([soon, later], now).map((a) => a.id)).toEqual(['soon']);
+    });
+
+    it('skips inactive accounts and accounts with no expiry date', () => {
+        const inactive = { ...base, id: 'off', status: 'revoked', tokenExpiresAt: '2026-12-25T00:00:00Z' };
+        const undated = { ...base, id: 'none', tokenExpiresAt: null };
+        expect(accountsRenewingSoon([inactive, undated], now)).toEqual([]);
+    });
+});
+

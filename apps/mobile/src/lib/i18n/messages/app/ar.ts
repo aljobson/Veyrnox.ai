@@ -549,7 +549,7 @@ export default {
   "bestCut.ready": "جاهز",
   "bestCut.complete": "المونتاج جاهز",
   "bestCut.no-speech": "لم يتم العثور على كلام",
-  "bestCut.noSpeech": "يتطلب Smart Cut فيديو يتضمن كلامًا. لم يُعثر على كلام في هذه المقاطع. لم يتم تحصيل أي رسوم.",
+  "bestCut.noSpeech": "لم يُكتشف كلام في هذه المقاطع. لم تُخصم أي رسوم.",
   "bestCut.chooseAnother": "اختيار مقطع آخر",
   "bestCut.tryAnyway": "المحاولة على أي حال",
   "bestCut.tryLimit": "الاحتفاظ بكل المقاطع دون تعديل سيتجاوز 60 ثانية. اختر مقاطع أقل.",
@@ -10139,4 +10139,6 @@ export default {
   "editorTour.step2.body": "تفتح كل علامة تبويب أدواتها أسفل المعاينة. يمكنك التبديل في أي وقت.",
   "editorTour.step3.title": "تصدير",
   "editorTour.step3.body": "يظهر التصدير أعلى اليمين عندما يحتوي المشروع على محتوى.",
+  "publishHome.wins.title": "إنجازات النشر",
+  "publishHome.wins.chartSummary": "تم نشر {count} منشورًا خلال آخر {days} يومًا.",
 } as const;
