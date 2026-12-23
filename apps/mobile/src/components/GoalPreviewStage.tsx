@@ -21,10 +21,11 @@ import type { OneQuestionChoice } from '../lib/firstProfile';
 import { useScreenFront } from '../lib/useScreenFront';
 import { useReducedMotionResolved } from './ui/useReducedMotion';
 import { OfferButton } from './paywall/OfferButton';
-import { Icon, Text } from './ui';
+import { Icon, Text, themedStyles, useThemedStyles } from './ui';
 
 // Flash Comic's measured dimensions (1080x604, ~1.79:1) define the single fixed
-// frame used by all six first-run showcase clips with cover cropping and no letterboxing.
+// frame used by all six first-run showcase clips. Clips fill it, except one with fit 'contain' (Chanel Dance),
+// which is shown whole on the frame's backing.
 export const FIRST_RUN_PREVIEW_ASPECT_RATIO = 1080 / 604;
 
 // Owner locked the six showcase clips and refined the first-run flow on 19 December 2026:
@@ -44,6 +45,7 @@ function FocusedStage(props: StageProps) {
     return <Stage {...props} presented={front && props.presented !== false} />;
 }
 function Stage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null, hideCredits = false }: StageProps) {
+    const s = useThemedStyles(sheets);
     const catalog = useExampleCatalog(firstRun);
     const templateCredits = useFirstRunShowcaseCredits(firstRun);
     const initialIndex = firstRun && initialClipId
@@ -106,10 +108,11 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
             : activeClip.goalChoice === 'audio' ? t('onboarding.intro.dj') : activeClip.goalChoice === 'edit-video' ? t('onboarding.intro.sky')
             : activeClip.goalChoice === 'edit-music' ? t('onboarding.intro.duo') : t('onboarding.intro.dance');
         const ready = frameId === activeClip.id;
+        const clipFit = activeClip.fit ?? 'cover';
         return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
-            <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }]}>
-                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit="cover" onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
-                {!ready || failed ? <Image source={posterSource} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+            <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }, s.backing]}>
+                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit={clipFit} onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
+                {!ready || failed ? <Image source={posterSource} contentFit={clipFit} style={StyleSheet.absoluteFill} /> : null}
             </View>
             {total ? <Text variant="caption" style={overlay.badge}>{plural('library.cost', total)}</Text> : null}
             {failed ? <Text accessibilityRole="alert" style={overlay.error}>{t('onboarding.intro.unavailable')}</Text> : null}
@@ -141,6 +144,8 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
         </View>
     </View>;
 }
+
+const sheets = themedStyles(p => ({ backing: { backgroundColor: p.bgElevated2 } }));
 
 const overlay = StyleSheet.create({
     badge: { position: 'absolute', top: 12, start: 12, color: 'white', backgroundColor: '#000D', padding: 6, borderRadius: 8 },
