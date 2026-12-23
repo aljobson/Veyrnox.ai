@@ -7,7 +7,7 @@ import { GoalPreviewStage } from './GoalPreviewStage';
 import { listenForOffer, setOfferAccess } from '../lib/paywallPrompt';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, AppState, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Modal, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
@@ -28,11 +28,11 @@ import { useExampleCatalog } from '../lib/useExampleCatalog';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
-import { Text } from './ui';
+import { Text, themedStyles, useThemedStyles } from './ui';
 import { OfferButton } from './paywall/OfferButton';
 import { OfferLinks, OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
 import { offerStatus } from './paywall/offerStatus';
-import { OFFER } from './paywall/offerPalette';
+import { OFFER, offerColors } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
 import { SixPillarGuide } from './paywall/SixPillarGuide';
 import { modalSafePadding } from '../lib/modalLayout';
@@ -273,6 +273,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
         purchase.start({ kind: 'plan', pkg, accepted });
     }
     function retryPlans() { void billing.refreshSales(); void billing.refreshGenerationAccess(); retryCatalog(); }
+    const styles = useThemedStyles(sheets);
     const safe = modalSafePadding(insets, OFFER.inset);
     const inline = offerSummaryInline(dimensions);
     const [guide, setGuide] = useState(false);
@@ -304,14 +305,14 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                 </Text> : null}
             </View>
             {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
-            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
+            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={styles.spinner.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
             {unknown ? <View style={styles.block}>
                 <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>
                 <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{t('credits.hardPaywall.unavailable')}</Text>
                 <OfferButton label={t('credits.hardPaywall.retry')} onPress={onRetry} />
             </View> : <>
                 {catalogStatus === 'loading' ? <View style={styles.row}>
-                    <ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <ActivityIndicator color={styles.spinner.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary} accessibilityLiveRegion="polite">{t('credits.planDetails.loading')}</Text>
                 </View> : catalogStatus === 'error' ? <View style={styles.block}>
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('credits.planDetails.failed')}</Text>
@@ -366,16 +367,20 @@ function useOfferSelection(plans: readonly PaidPlan[]) {
     };
 }
 
-const styles = StyleSheet.create({
-    screen: { flex: 1, backgroundColor: OFFER.canvas },
-    scroll: { flex: 1 },
-    content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
-    topBar: { alignItems: 'flex-end', backgroundColor: OFFER.canvas, paddingBottom: 4 },
-    header: { gap: 8 },
-    rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: OFFER.amber },
-    block: { gap: 8 },
-    row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-    account: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-    fg: { color: OFFER.fg },
-    secondary: { color: OFFER.secondary },
+const sheets = themedStyles(p => {
+    const c = offerColors(p);
+    return {
+        screen: { flex: 1, backgroundColor: c.canvas },
+        scroll: { flex: 1 },
+        content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
+        topBar: { alignItems: 'flex-end', backgroundColor: c.canvas, paddingBottom: 4 },
+        header: { gap: 8 },
+        rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: c.accent },
+        block: { gap: 8 },
+        row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+        account: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+        spinner: { color: c.accent },
+        fg: { color: c.fg },
+        secondary: { color: c.secondary },
+    };
 });

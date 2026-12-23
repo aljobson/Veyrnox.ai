@@ -36,3 +36,9 @@ test('the button has the same name as on the website', () => {
         expect(createActionKey(kind, needsImage, needsVideo, count)).toBe(web);
     }
 });
+
+test('the progress range starts at 0, because iOS speaks now / (max - min): from 1 the last of seven steps reads 117%', () => {
+    const { readFileSync } = require('fs');
+    const source: string = readFileSync(require('path').join(__dirname, '..', 'src', 'components', 'create', 'CreateJourney.tsx'), 'utf8');
+    expect(source).toContain('accessibilityValue={{ min: 0, max: JOURNEY_STEPS.length, now: at + 1 }}');
+});

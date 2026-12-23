@@ -32,7 +32,7 @@ export default function Rate() {
 
     return (
         <ScrollView style={styles.screen} contentContainerStyle={[styles.content, modalSafePadding(insets, 24)]} keyboardShouldPersistTaps="handled">
-            <Stack.Screen options={{ title: t('rate.title'), headerShown: false, presentation: 'modal' }} />
+            <Stack.Screen options={{ title: t('rate.title'), headerShown: false }} />
             <View style={styles.card}>
                 <View>
                     <VeyCharacter width={compact ? 88 : 140} interactive />

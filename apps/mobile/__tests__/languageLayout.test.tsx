@@ -3,6 +3,7 @@ import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import TabsLayout from '../src/app/(app)/(tabs)/_layout';
+import { AppTabBar } from '../src/components/AppTabBar';
 import { LanguageChoice } from '../src/components/LanguageChoice';
 import { saveLanguage, saveLanguageSync, syncPendingAccountLanguage } from '../src/lib/languageStore';
 import { reloadAppAsync } from 'expo';
@@ -55,21 +56,22 @@ let root: Root;
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; mockStored = null; mockStatus = 'signedOut'; jest.clearAllMocks(); mockCanGoBack = true; mockScreens.length = 0; spanish['tabs.library'] = 'Biblioteca'; setLocaleFromDevice(['en']); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); if (originalTab === undefined) delete spanish['tabs.library']; else spanish['tabs.library'] = originalTab; });
 test('reloading an already mounted LTR layout remounts its titles and accessibility labels in Spanish', async () => {
-    await act(async () => root.render(<TabsLayout />));
+    await act(async () => root.render(<><TabsLayout /><AppTabBar /></>));
     const before = mockScreens.find(s => s.name === 'library').options;
     expect(before.title).toBe(t('tabs.library'));
     await act(async () => {
         expect(await changeLanguage('es', '/language', { signedIn: true, canReloadSession: () => true }, {
             active: ['en', 'es'], saveReturn: async () => true, load: async () => 'en',
             save: async code => { mockStored = code; return true; }, direction: jest.fn(),
-            reload: async () => { root.unmount(); setLocaleFromDevice([startupLocale(mockStored, ['de-DE'], ['en', 'es'])]); root = createRoot(); root.render(<TabsLayout />); },
+            reload: async () => { root.unmount(); setLocaleFromDevice([startupLocale(mockStored, ['de-DE'], ['en', 'es'])]); root = createRoot(); root.render(<><TabsLayout /><AppTabBar /></>); },
         })).toBe(true);
     });
     const after = mockScreens.filter(s => s.name === 'library').at(-1).options;
     expect(getLocale()).toBe('es');
     expect(after.title).toBe('Biblioteca');
     expect(after.title).not.toBe(before.title);
-    expect(after.tabBarAccessibilityLabel).toBe(t('tabs.library'));
+    const libraryTab = root.container.queryAll(n => n.props.testID === 'app-tab-library')[0];
+    expect(libraryTab.props.accessibilityLabel).toBe('Biblioteca');
     // The mounted layout must use the newly selected app catalog.
     expect(t('label.Library')).toBe('Biblioteca');
 });
