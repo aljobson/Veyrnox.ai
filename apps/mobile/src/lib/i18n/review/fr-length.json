@@ -8644,5 +8644,11 @@
     "english": "Clear model search",
     "translation": "Effacer la recherche de modèles",
     "ratio": 1.72
+  },
+  {
+    "id": "app.music.video.own.use",
+    "english": "Use this part",
+    "translation": "Utiliser cette partie",
+    "ratio": 1.62
   }
 ]

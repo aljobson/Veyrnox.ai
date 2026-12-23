@@ -71,10 +71,11 @@ export function styleDirection(form, textOf) {
  * The request body the form sends and quotes. The same function builds the quote, the press and the draft match, so
  * the text that is priced is exactly the text that is sent (MUSIC-VIDEO-FORM-01, A5).
  */
-export function videoRequest({ versionId, part, mvMode, singer = null, style = '', character = '', prompt = '', shots, model = null, beat = {} }) {
+export function videoRequest({ versionId, own = false, part, mvMode, singer = null, style = '', character = '', prompt = '', shots, model = null, beat = {} }) {
   const modelId = chosenModelId(model);
   return {
-    version_id: versionId,
+    // The person's own upload is named as a source, a song made here as a version. Never both.
+    [own ? 'source_id' : 'version_id']: versionId,
     start_ms: part.startMs,
     length_seconds: part.lengthSeconds,
     aspect: part.aspect,

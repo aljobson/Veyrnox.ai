@@ -887,6 +887,18 @@ const ja = {
     'app.music.video.problem.shotOver': 'プロンプトとキャラクターを加えると、ショット{n}は上限{max}文字を{over}文字超えています。プロンプト、キャラクター、またはこのショットを短くしてください。',
     'app.music.video.problem.refusedShot': 'ショット{n}は受け付けられませんでした。プロンプトとキャラクターも一緒に送られるため、すべてを確認してください。',
     'app.music.video.receipt.settings': 'モデル：{model} · 形式：{shape} · 長さ：{length} · 画質：{quality}',
+    'app.music.video.own.attach': '自分の音声を添付',
+    'app.music.video.own.hint': 'MP3、M4A、WAV、FLACなどの音声ファイル（50 MB、15分まで）。5〜30秒を選びます。アップロードされるのはその部分だけで、非公開のままです。',
+    'app.music.video.own.reading': '音声を読み込んでいます…',
+    'app.music.video.own.use': 'この部分を使う',
+    'app.music.video.own.uploading': '音声をアップロードしています…',
+    'app.music.video.own.list': 'アップロードした音声',
+    'app.music.video.own.err.unreadable': 'このファイルを読み込めませんでした。MP3、M4A、WAVのファイルをお試しください。',
+    'app.music.video.own.err.tooLarge': '50 MB以下、15分以内の音声ファイルを選んでください。',
+    'app.music.video.own.err.full': '音声の保存容量がいっぱいです。不要な音声を削除してもう一度お試しください。',
+    'app.music.video.own.err.inUse': 'ミュージックビデオがまだこの音声を使用しています。動画の完成後に削除してください。',
+    'app.music.video.own.err.off': 'アップロードした音声は現在利用できません。ライブラリから曲を選んでください。',
+    'app.music.video.own.err.upload': '音声は保存されませんでした。もう一度お試しください。',
 } as const;
 
 export default ja;

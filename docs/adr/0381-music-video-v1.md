@@ -654,3 +654,8 @@ and 72 (2026-12-17). The charge varies between jobs; why is not confirmed.
   `PRICE_CHANGED` with no debit; admitted videos and their refunds keep the credits they paid.
 - **This replaces** "Price unchanged" in the 2026-12-05 amendment above.
 - **Limit.** The price is flat. A charge above 72 Crun credits would fall below 1.5x again.
+
+## Amendment: the person's own audio, switched off (2026-12-23)
+
+"Only a Veyrnox song version" no longer holds when `musicVideoOwnAudio` is on: a quote may name a private uploaded
+source instead. The switch is off. Decision, limits and the checks before launch: ADR-0397, Amendment 1. Migration 0731.

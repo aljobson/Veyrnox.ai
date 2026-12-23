@@ -66,8 +66,8 @@ export async function readVideo(gateway: VideoGateway, id: string): Promise<Musi
     if (!isMusicVideo(v)) throw bad();
     return v;
 }
-export async function readVideoSong(gateway: VideoGateway, versionId: string): Promise<{ durationMs: number; lyrics: string | null }> {
-    const v = await gateway(`/music/videos/song?version_id=${encodeURIComponent(versionId)}`);
+export async function readVideoSong(gateway: VideoGateway, versionId: string, own = false): Promise<{ durationMs: number; lyrics: string | null }> {
+    const v = await gateway(`/music/videos/song?${own ? 'source_id' : 'version_id'}=${encodeURIComponent(versionId)}`);
     if (!isRecord(v) || !amount(v.duration_ms)) throw bad();
     return { durationMs: v.duration_ms, lyrics: typeof v.lyrics === 'string' ? v.lyrics : null };
 }

@@ -6190,5 +6190,11 @@
     "english": "Co-write in Chat",
     "translation": "Gemeinsam im Chat schreiben",
     "ratio": 1.69
+  },
+  {
+    "id": "app.music.video.own.use",
+    "english": "Use this part",
+    "translation": "Diesen Teil verwenden",
+    "ratio": 1.62
   }
 ]

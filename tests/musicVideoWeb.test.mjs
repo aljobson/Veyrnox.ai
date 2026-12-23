@@ -460,7 +460,7 @@ test('the Video tab of Library has every music video, whatever state its join or
 test('each slider is named by its own words: nothing labelable stands before it in its label', () => {
   const step = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoSongStep.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(step, /<output/);
-  for (const name of ['start', 'length']) { assert.match(step, new RegExp(`<span id="video-${name}-name">`)); assert.match(step, new RegExp(`data-testid="video-${name}" aria-labelledby="video-${name}-name"`)); }
+  for (const name of ['start', 'length']) { assert.ok(step.includes(`<span id={\`\${id}-${name}\`}>`)); assert.ok(step.includes(`data-testid="video-${name}" aria-labelledby={\`\${id}-${name}\`}`)); }
 });
 
 test('a video whose shots are being made is running, not queued, for the chip and for the filter; a lone shot keeps its own state', () => {
