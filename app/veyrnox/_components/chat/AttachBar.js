@@ -81,20 +81,43 @@ export function useAttachments(max) {
   return { items, notice, setNotice, add, addAsset, remove, clear, stamp, isCurrent };
 }
 
-/** The paperclip: opens the file picker. Shown only for a model that reads images. */
-export function AttachButton({ onPick, disabled, full }) {
+const MENU_ITEM = 'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-start text-sm text-vx-fg hover:bg-vx-base focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
+
+/** The paperclip: a file from this device, or one of the person's own Library images. Shown only for a model that reads images. */
+export function AttachButton({ onPick, onLibrary, disabled, full }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const trigger = useRef(null);
   const input = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    root.current?.querySelector('[data-attach-from]')?.focus();
+    const pointer = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const key = (event) => { if (event.key === 'Escape') { event.preventDefault(); setOpen(false); trigger.current?.focus(); } };
+    document.addEventListener('pointerdown', pointer);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', pointer); document.removeEventListener('keydown', key); };
+  }, [open]);
+  // The focus goes back to the paperclip first, so the picker returns it there when it closes.
+  const choose = (action) => { setOpen(false); trigger.current?.focus(); action(); };
+  const blocked = disabled || full;
   return (
-    <>
+    <div ref={root} className="relative shrink-0" onBlur={(event) => { if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) setOpen(false); }}>
       <input ref={input} type="file" accept={[...IMAGE_TYPES, ...VIDEO_TYPES].join(',')} multiple hidden tabIndex={-1}
         onChange={(e) => { onPick(e.target.files); e.target.value = ''; }} />
-      <button type="button" disabled={disabled || full} onClick={() => input.current?.click()} aria-label={t("app.chat.attach.label")}
+      <button ref={trigger} type="button" disabled={blocked} aria-expanded={open} onClick={() => setOpen(!open)} aria-label={t("app.chat.attach.label")}
         title={full ? t("app.chat.controls.imageLimit") : t("app.chat.attach.hint")}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-vx-fg-muted hover:text-vx-fg disabled:opacity-40">
+        className="grid h-10 w-10 place-items-center rounded-full text-vx-fg-muted hover:text-vx-fg disabled:opacity-40">
         <Icon name="paperclip" size={20} />
       </button>
-    </>
+      {open && !blocked && (
+        <div role="group" aria-label={t("app.chat.attach.label")} className="absolute bottom-full start-0 z-30 mb-2 w-60 rounded-2xl border border-vx-border bg-vx-panel p-1 shadow-xl">
+          <button type="button" data-attach-from="device" onClick={() => choose(() => input.current?.click())} className={MENU_ITEM}><Icon name="paperclip" size={16} />{t('app.create.attach.button')}</button>
+          <button type="button" data-attach-from="library" onClick={() => choose(onLibrary)} className={MENU_ITEM}><Icon name="image" size={16} />{t('app.create.sources.library')}</button>
+        </div>
+      )}
+    </div>
   );
 }
 
