@@ -2650,7 +2650,7 @@ export default {
   "editor.previewEmpty": "Ajoutez des médias ou du texte pour commencer votre montage",
   "editor.previewunavailable": "Aperçu indisponible",
   "editor.privacyConfirm": "Compris",
-  "editor.privacySummary": "Les statistiques et la relecture web sont désactivées dans l’app. Les rapports de plantage sont distincts.",
+  "editor.privacySummary": "L’analyse de l’app ne fonctionne que si vous l’autorisez. L’enregistrement des sessions est désactivé. Les rapports de plantage sont distincts.",
   "editor.privacyTitle": "Vie privée",
   "editor.project": "Projet",
   "editor.projectSettings": "Réglages du projet",

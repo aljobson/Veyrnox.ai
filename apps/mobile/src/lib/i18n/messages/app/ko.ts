@@ -2561,7 +2561,7 @@ export default {
   "editor.previewEmpty": "미디어나 텍스트를 추가하여 편집 시작",
   "editor.previewunavailable": "미리보기 불가",
   "editor.privacyConfirm": "확인",
-  "editor.privacySummary": "앱에서는 웹사이트 분석과 재생이 꺼져 있습니다. 충돌 보고서는 별도입니다.",
+  "editor.privacySummary": "앱 분석은 허용한 경우에만 실행됩니다. 세션 다시 보기는 꺼져 있습니다. 충돌 보고서는 별도입니다.",
   "editor.privacyTitle": "편집기 개인정보 보호",
   "editor.project": "프로젝트",
   "editor.projectSettings": "프로젝트 설정",

@@ -41,16 +41,17 @@ test('nothing spends on load: one generation request, sent only from the Create 
   assert.doesNotMatch(all, /['"`]\/generations['"`]/, 'components never post directly');
   const workspace = sources['CanvasV2Workspace.js'];
   assert.equal(workspace.match(/submitCanvasV2Run\(/g).length, 1);
-  assert.match(workspace, /const create = async \(node, choice\) => \{\n    if \(!choice \|\| inFlight\.current\.has\(node\.id\)\) return;/, 'a double tap is ignored');
+  assert.match(workspace, /const create = async \(node, choice\) => \{\n[^\n]*\n    if \(!choice \|\| inFlight\.current\.has\(flight\)\) return;/, 'a double tap is ignored');
   assert.match(sources['CanvasV2Composer.js'], /onClick=\{\(\) => onCreate\(chosen\)\}/);
   assert.doesNotMatch(sources['useCanvasV2Jobs.js'], /method: 'POST'|submitCanvasV2Run/, 'polling only reads');
   assert.match(read('app/veyrnox/_lib/canvasV2Run.js'), /confirmed_credits: price, max_charge_credits: price/);
 });
 
 test('every card, starter and input chip draws a real preview, never a bare icon or file name', () => {
-  assert.match(sources['CanvasV2Node.js'], /node\.media \? <CanvasV2Media media=\{node\.media\} title=\{title\} \/> : <TextPreview node=\{node\} \/>/);
+  assert.match(sources['CanvasV2Node.js'], /node\.media \? <CanvasV2Media media=\{node\.media\} title=\{title\} active=\{selected\} \/> : <TextPreview node=\{node\} \/>/);
   assert.match(sources['CanvasV2Starters.js'], /<GraphPreview workspace=\{starter\.workspace\} \/>/);
-  assert.match(sources['CanvasV2Composer.js'], /function InputChip[\s\S]*<img src=\{thumb\}[\s\S]*<video src=\{source\.url\}[\s\S]*node\.body\.slice\(0, 80\)/);
+  assert.match(sources['CanvasV2Composer.js'], /function InputChip[\s\S]*<CanvasV2Thumb node=\{node\} \/>/);
+  assert.match(sources['CanvasV2Media.js'], /function CanvasV2Thumb[\s\S]*<img src=\{picture\}[\s\S]*<video src=\{source\.url\}[\s\S]*node\.body\.slice\(0, 80\)/);
   assert.doesNotMatch(all, /staticSrc\.split|\.split\('\/'\)\.pop\(\)/, 'no file names as labels');
   assert.match(sources['CanvasV2Media.js'], /onError=\{source\.invalidate\}/, 'an expired signed URL becomes an explicit retry state');
   assert.match(sources['CanvasV2ActionBar.js'], /allowedStaticSrc\(node\.media\?\.staticSrc, CANVAS_V2_EXAMPLE_ASSETS\)/, 'downloads re-check the example allow-list at render time');
@@ -58,20 +59,26 @@ test('every card, starter and input chip draws a real preview, never a bare icon
 
 test('the composer defaults to the fastest model and always shows the price', () => {
   const composer = sources['CanvasV2Composer.js'];
-  assert.match(composer, /canvasV2Choices\(models, node\)/);
+  assert.match(composer, /canvasV2Choices\(models, node, references\)/);
   assert.match(composer, /t\('app\.canvasV2\.create', \{ credits: chosen\.price \}\)/);
   assert.match(composer, /t\('app\.canvasV2\.switchCheaper', \{ model: cheaper\.model\.name, credits: cheaper\.price \}\)/);
   assert.match(composer, /disabled=\{busy \|\| Boolean\(blocked\) \|\| !chosen\}/);
   assert.match(composer, /!live \? t\('app\.canvasV2\.catalogStale'\)/, 'a stale catalogue turns Create off');
 });
 
-test('the composer is docked clear of the dock and the action bar stays on screen', () => {
+test('the board opens fitted, and its composer and app bar take their places from the shared layout rules', () => {
   const workspace = sources['CanvasV2Workspace.js'];
   assert.match(workspace, /useState\(\{ width: 0, height: 0 \}\)/, 'the first fit waits for the measured board');
-  assert.match(workspace, /bottom-\[5\.5rem\][^"]*md:end-3 md:top-\[4\.75rem\][^"]*md:w-\[26rem\]/);
-  assert.match(workspace, /flex: `0 1 \$\{Math\.max\(0, rect\.left - free\.left\)\}px`/);
+  assert.match(workspace, /canvasV2ComposerPlace\(onScreen, size, grown\)/);
   assert.match(workspace, /label: titles\.board \}/);
   assert.doesNotMatch(workspace, /titles\.title\b/);
+  assert.match(read('app/veyrnox/app/canvas/page.js'), /<div className="vx-dark-scope [^"]*"><AppNav active="canvas" immersive\/>/);
+});
+
+test('the side panel writes a card and never sends or prices anything', () => {
+  assert.doesNotMatch(sources['CanvasV2Panel.js'], /submitCanvasV2Run|gatewayFetch|fetch\(|onCreate/);
+  assert.match(sources['CanvasV2Panel.js'], /onDescribe\(type, text\.trim\(\)\)/);
+  assert.doesNotMatch(sources['CanvasV2Assets.js'], /method:/, 'the files drawer only reads');
 });
 
 test('card 04 title, plan and length agree with the 8 s model in every language', async () => {
@@ -82,5 +89,12 @@ test('card 04 title, plan and length agree with the 8 s model in every language'
     assert.doesNotMatch(title, /30/, `${locale} film title drops 30 s`);
     assert.match(title, /8/, `${locale} film title says 8 s`);
   }
-  assert.match(sources['CanvasV2Composer.js'], /canvasV2ClipSeconds\(chosen\.model, node\.settings\)/, 'the length note uses the real clip length');
+  assert.match(sources['CanvasV2Composer.js'], /canvasV2ClipSeconds\(model, node\.settings\)/, 'the length note uses the real clip length');
+});
+
+test('an account switch closes open files and saves a late reply to the account that sent it', () => {
+  const workspace = sources['CanvasV2Workspace.js'];
+  assert.match(workspace, /ownerRef\.current = account;\n\s+setOwner\(account\);\n\s+setFiles\(null\)/);
+  assert.match(workspace, /const commit = useCallback\(change => \{\n    if \(ownerRef\.current !== owner\) return;/);
+  assert.match(workspace, /if \(ownerRef\.current !== owner\) \{ patchSaved\(owner, node\.id, patch\); return; \}/);
 });

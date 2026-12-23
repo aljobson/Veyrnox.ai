@@ -15,6 +15,7 @@ jest.mock('react', () => ({
     useRef: (value: unknown) => { const i = mockCursor++; if (!(i in mockSlots)) mockSlots[i] = { current: value }; return mockSlots[i]; },
     useEffect: (effect: () => void | (() => void)) => { if (mockCollect) mockEffects.push(effect); },
     useCallback: (fn: unknown) => fn,
+    useContext: (context: any) => context._currentValue,
     useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
 }));
 jest.mock('react-native', () => ({

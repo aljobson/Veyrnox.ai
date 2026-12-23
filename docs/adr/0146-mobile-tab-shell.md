@@ -41,3 +41,18 @@ without a change in behaviour, so every later slice lands in a fixed frame.
 ## Consequences
 
 Layout and routing only. No new routes, dependencies, flags or server calls.
+
+## Amendment 1 (2026-12-23): the tab bar stays on every page
+
+The owner asked for the bar on every page while testing build 97. Before this, any page opened above the tabs hid it.
+
+- `AppTabBar` draws one bar below the `(app)` stack, and the navigator's own bar is off. A page lights its own section's
+  tab, or else the tab it was opened from. Pressing a tab closes the pages above the tabs.
+- The setup steps (`welcome`, `first-run`, `analytics-consent`, `notification-primer`) have no bar, because they must be
+  answered first. The hard paywall still covers the bar.
+- Paywall and Rate are pages, not sheets. As sheets they covered the bar, and every page opened after them lost its back button.
+- The bar owns the bottom safe area. A control docked to the end of a page reads `useDockInset`; a sheet covers the bar and
+  keeps the device's own inset.
+- The video editor and the beat editor are dark in every theme, so the bar under them is dark too.
+
+Not proved: Android layout with the keyboard open, VoiceOver and TalkBack, landscape, and a real phone.

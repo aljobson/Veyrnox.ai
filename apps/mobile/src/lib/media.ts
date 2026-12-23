@@ -86,13 +86,17 @@ export function kindOf(modality: string): Kind | null {
 
 const UNIT_SECONDS = 5;
 
+// One fixed 8s clip sold as one 5s unit: the same rule as the server's lib/veoLiteDuration.js.
+const SINGLE_UNIT_MODEL = 'veo-3.1-lite-a1';
+
 // Display estimate only. Create sends its net per-item ceiling separately;
 // the server prices from the catalog and rejects any excess.
 export function estimateCredits(model: CatalogModel, durationSeconds: number | null, tier: string | null = null): number {
     const seconds = kindOf(model.modality) === 'video' ? durationSeconds ?? model.durations[0] ?? UNIT_SECONDS : UNIT_SECONDS;
+    const units = model.id === SINGLE_UNIT_MODEL ? 1 : Math.ceil(seconds / UNIT_SECONDS);
     const multiplier = model.capabilities?.resolutionTiers?.options.find((o) => o.id === tier)?.multiplier ?? 1;
     const unit = Math.max(model.credits, Math.ceil(model.credits * multiplier - 1e-9));
-    return unit * Math.ceil(seconds / UNIT_SECONDS);
+    return unit * units;
 }
 
 const KNOWN_SLOTS = ['image', 'endImage', 'video', 'audio'];

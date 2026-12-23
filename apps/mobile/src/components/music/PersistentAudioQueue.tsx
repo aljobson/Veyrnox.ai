@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { claimAudioFocus, isAudioFocusOwner, releaseAudioFocus } from '../../lib/audioFocus';
+import { useDockInset } from '../../lib/bottomBar';
 import { config } from '../../lib/config';
 import { mediaApi } from '../../lib/media';
 import { getEntitlements } from '../../lib/music/client';
@@ -162,10 +163,10 @@ function PersistentAudioQueueBar({ title, position, total, playing, canPrevious,
     title: string; position: number; total: number; playing: boolean; canPrevious: boolean; canNext: boolean;
     onPrevious(): void; onNext(): void; onPlayPause(): void; onClear(): void;
 }) {
-    const insets = useSafeAreaInsets();
+    const bottom = useDockInset(useSafeAreaInsets().bottom);
     const styles = useThemedStyles(sheets);
     return <View accessibilityRole="summary" accessibilityLabel={t('music.queue.title')}
-        style={[styles.bar, { paddingBottom: Math.max(ds.space.sm, insets.bottom) }]}>
+        style={[styles.bar, { paddingBottom: Math.max(ds.space.sm, bottom) }]}>
         <View style={styles.copy}><Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
             <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('music.queue.position', { position, total })}</Text></View>
         <View style={styles.controls}>

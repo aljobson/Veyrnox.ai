@@ -2776,7 +2776,7 @@ export default {
   "editor.previewEmpty": "أضف وسائط أو نصًا لبدء تعديلك",
   "editor.previewunavailable": "المعاينة غير متاحة",
   "editor.privacyConfirm": "حسنًا",
-  "editor.privacySummary": "تحليلات الموقع وإعادة العرض متوقفتان في التطبيق. تقارير الأعطال منفصلة.",
+  "editor.privacySummary": "لا تعمل تحليلات التطبيق إلا إذا سمحت بها. إعادة عرض الجلسات متوقفة. تقارير الأعطال منفصلة.",
   "editor.privacyTitle": "خصوصية المحرر",
   "editor.project": "المشروع",
   "editor.projectSettings": "إعدادات المشروع",

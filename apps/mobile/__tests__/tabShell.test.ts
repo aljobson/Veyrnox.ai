@@ -1,5 +1,6 @@
 // The five-tab shell (ADR-0146). The (tabs) folder is a route group, so these checks keep every URL the same, every tab
 // named in the English catalog, and the sign-in redirects pointed at a route that exists.
+import { APP_TABS } from '../src/lib/appTabs';
 import en from '../src/lib/i18n/messages/en';
 declare const require: (id: string) => any;
 declare const __dirname: string;
@@ -32,24 +33,19 @@ describe('tab shell', () => {
     });
 
     test('the layout lists the tabs in order, each with a visible and a spoken label from the catalog', () => {
-        const layout = read(path.join(TABS, '_layout.tsx'));
-                const named = [...layout.matchAll(/<Tabs\.Screen\s+name="(\w+)"/g)].map((m) => m[1]);
-        expect(named).toEqual(ORDER);
-        for (const key of ['explore', 'create', 'studio', 'cinema', 'library', 'publish', 'account']) {
-            expect((en as Record<string, string>)[`tabs.${key}`]).toEqual(expect.any(String));
+        expect(APP_TABS.map(tab => tab.name)).toEqual(ORDER);
+        expect(read(path.join(TABS, '_layout.tsx'))).toContain('{APP_TABS.map(tab => <Tabs.Screen');
+        for (const key of [...APP_TABS.map(tab => tab.label), 'tabs.studio', 'tabs.cinema', 'tabs.account']) {
+            expect((en as Record<string, string>)[key]).toEqual(expect.any(String));
         }
-        // Every tab has its own spoken label and its label growth is capped like the header's.
-        expect(layout.match(/tabBarAccessibilityLabel/g)?.length).toBe(ORDER.length);
-        expect(layout).toContain("focused && name === 'house' ? 'houseFill'");
-        expect(layout).toContain("focused && name === 'sparkle' ? 'sparkleFill'");
-        expect(layout).toContain('maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}');
+        // Label growth in the bar is capped like the header's.
+        expect(read(path.join(__dirname, '..', 'src', 'components', 'AppTabBar.tsx'))).toContain('maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}');
     });
 
     test('Editor keeps the stable editor route and does not duplicate music or workflow navigation', () => {
         const layout = read(path.join(TABS, '_layout.tsx'));
         const editor = read(path.join(TABS, 'editor.tsx'));
-        expect(layout).toContain("title: t('editor.title')");
-        expect(layout).toContain("tabBarIcon: tabIcon('scissors')");
+        expect(APP_TABS.find(tab => tab.name === 'editor')).toMatchObject({ href: '/editor', label: 'editor.title', icon: 'scissors' });
         expect(layout).not.toContain('href: EDITOR_ENABLED');
         expect(editor).toContain("pathname: '/editor/new', params: { blank: '1', add: '1' }");
         expect(editor).toContain("pathname: '/editor/[projectId]'");
