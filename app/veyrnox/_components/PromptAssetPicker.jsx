@@ -20,10 +20,12 @@ export function PromptAssetPicker({
   label,
   multiple = false,
   onChoose,
+  onLibrary,
   onRemove,
 }) {
   const { t, locale } = useI18n();
   const input = useRef(null);
+  const usesLibrary = assets.some((asset) => asset.fromLibrary);
   const buttonLabel = label || t('app.music.promptAssets.attach');
 
   return (
@@ -35,12 +37,16 @@ export function PromptAssetPicker({
           {buttonLabel}
         </button>
         <input ref={input} type="file" accept={accept} multiple={multiple} onChange={onChoose} disabled={disabled} aria-label={buttonLabel} tabIndex={-1} className="sr-only" />
+        {onLibrary ? <button type="button" onClick={onLibrary} disabled={disabled}
+          className="vx-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-4 text-sm font-bold text-vx-fg hover:border-vx-accent disabled:cursor-not-allowed disabled:opacity-40">
+          {t('app.create.sources.library')}
+        </button> : null}
         {hint ? <p className="min-w-56 flex-1 text-xs leading-5 text-vx-fg-muted">{hint}</p> : null}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-vx-border pt-3 text-xs font-semibold">
         <span className="text-vx-fg-muted">{assets.length ? t(pluralKey(t, locale, 'app.music.promptAssets.count', assets.length), { count: assets.length }) : t('app.music.promptAssets.none')}</span>
-        <span className="break-words text-vx-fg-body"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {t('app.music.promptAssets.local')}</span>
+        <span className="break-words text-vx-fg-body"><Icon name="dot" size={10} className="inline-block text-vx-accent" /> {t(usesLibrary ? 'app.create.sources.libraryReady' : 'app.music.promptAssets.local')}</span>
       </div>
       {error ? <p role="alert" className="mt-2 rounded-xl border border-vx-danger/35 bg-vx-danger/[0.06] px-3 py-2 text-xs leading-5 text-vx-danger">{error}</p> : null}
 
