@@ -53,7 +53,7 @@ AAC mono 44.1 kHz audio at 25.26s. Stitch request
 | Finding | Consequence for the build |
 |---|---|
 | The audio track is the voice only. The pauses measure true silence (−45 dB, 0.8s gaps), so none of Veo's own audio got mixed in | No muting step is needed |
-| 61 words gave 25.3s of voice, leaving the last 6.7s silent | The script prompt targets **75–80 words**. The stitch audio keyframe uses the measured voice length |
+| 61 words gave 25.3s of voice, leaving the last 6.7s silent | The script prompt targets **58–62 words**, the most that stays under the 430 spoken-character cap (ADR-0029). The stitch audio keyframe uses the measured voice length |
 | ElevenLabs `timestamps` are **character** alignment in chunks, not words | Captions build words from characters. The verifier's first parse was wrong and fell back to 30s. Fixed |
 | Scenes took 62, 62, 102 and **552s**. kie's tail is long | The per-step timeout must allow about 10 min. UI copy says "about 2–10 minutes", not 2 |
 | The stitch result is served as `application/octet-stream` from `v3b.fal.media` | R2 ingest must allow that host and set `video/mp4` from the file's magic number, not the header |
