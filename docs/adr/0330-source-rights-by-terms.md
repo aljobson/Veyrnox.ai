@@ -44,6 +44,7 @@ figures, provided nothing is nude or sexual.
    sexual content; not passed off as real news or misleading about an election;
    no advertising or implied endorsement; no unlicensed upload and no imitated
    voice. Private individuals and under-18s are not covered.
+   The Cinema Content Policy still applies to AI Social Streaming submissions.
 2. The consent rule for uploaded files stands and Terms section 4 is unchanged.
    The policy sentence now says it is about uploaded files.
 3. `RIGHTS_ATTESTATION_VERSION` becomes `aup-2026-12-23`, because the wording
