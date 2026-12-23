@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "पूर्वावलोकन चलाएँ",
     "onboarding.intro.retry": "पूर्वावलोकन फिर आज़माएँ",
     "onboarding.intro.unavailable": "पूर्वावलोकन उपलब्ध नहीं है",
+    "onboarding.intro.soundOn": "आवाज़ चालू करें",
+    "onboarding.intro.soundOff": "आवाज़ बंद करें",
     "onboarding.intro.montage": "तेज़ी से बदलते दृश्य",
     "onboarding.intro.comic": "चलते हुए कॉमिक चित्र",
     "onboarding.intro.dj": "रात में डीजे का प्रदर्शन",

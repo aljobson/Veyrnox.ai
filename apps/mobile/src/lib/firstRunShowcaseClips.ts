@@ -18,6 +18,8 @@ export interface FirstRunShowcaseClip {
     readonly isEllis?: boolean;
     /** Square or portrait sources need 'contain'; 'cover' crops the top of the frame (the head). */
     readonly fit?: 'cover' | 'contain';
+    /** The video file has an audio track, so the preview offers a sound button. It always starts muted. */
+    readonly hasSound?: boolean;
 }
 
 // Owner locked the six first-run showcase clips on 19 December 2026:
@@ -71,6 +73,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         poster: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_cover/chanel_dance.jpeg',
         modelIds: [],
         fit: 'contain',
+        hasSound: true,
     },
 ];
 

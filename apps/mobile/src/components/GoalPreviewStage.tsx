@@ -83,6 +83,8 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
         setShown(false);
     };
     const [focused, setFocused] = useState(false);
+    const [soundOn, setSoundOn] = useState(false);
+    const [soundFocused, setSoundFocused] = useState(false);
     const [frameId, setFrameId] = useState('');
     useLayoutEffect(() => { setFailed(false); setFailures(0); setFrameId(''); }, [activeClip.id]);
     useEffect(() => { setManual(old => firstRun && old === false ? false : null); }, [firstRun, reduced, reader]);
@@ -111,7 +113,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
         const clipFit = activeClip.fit ?? 'cover';
         return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
             <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }, s.backing]}>
-                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit={clipFit} onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
+                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} muted={!soundOn} source={videoUrl} fit={clipFit} onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
                 {!ready || failed ? <Image source={posterSource} contentFit={clipFit} style={StyleSheet.absoluteFill} /> : null}
             </View>
             {total ? <Text variant="caption" style={overlay.badge}>{plural('library.cost', total)}</Text> : null}
@@ -122,6 +124,13 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
                 onPress={() => { setFailed(false); setManual(!playing); }}>
                 <Icon name={failed ? 'seekForward' : playing ? 'pauseFill' : 'playFill'} size={20} tint="white" />
             </Pressable>
+            {activeClip.hasSound && !failed ? <Pressable testID="goal-preview-sound" accessibilityRole="button"
+                accessibilityLabel={soundOn ? t('onboarding.intro.soundOff') : t('onboarding.intro.soundOn')}
+                onFocus={() => setSoundFocused(true)} onBlur={() => setSoundFocused(false)}
+                style={[overlay.control, overlay.sound, soundFocused && { borderColor: 'white' }]}
+                onPress={() => setSoundOn(on => !on)}>
+                <Icon name={soundOn ? 'speaker' : 'speakerSlash'} size={20} tint="white" />
+            </Pressable> : null}
         </View>;
     }
     const captionTitle = t('paywallOffer.example');
@@ -151,14 +160,17 @@ const overlay = StyleSheet.create({
     badge: { position: 'absolute', top: 12, start: 12, color: 'white', backgroundColor: '#000D', padding: 6, borderRadius: 8 },
     error: { position: 'absolute', bottom: 12, start: 12, end: 60, color: 'white', backgroundColor: '#000D' },
     control: { position: 'absolute', bottom: 12, end: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#000D', alignItems: 'center', justifyContent: 'center' },
+    // Beside the play button: its 12 inset, 44 width and an 8 gap.
+    sound: { end: 64 },
 });
 
 // Mounting owns the native source. Expo releases the player on unmount, including timeout and background.
-function Clip({ source, fit, onFrame, onFailure, paused = false }: { paused?: boolean; source: string; fit: 'cover' | 'contain'; onFrame: () => void; onFailure: () => void }) {
+function Clip({ source, fit, onFrame, onFailure, paused = false, muted = true }: { paused?: boolean; muted?: boolean; source: string; fit: 'cover' | 'contain'; onFrame: () => void; onFailure: () => void }) {
     const player = useVideoPlayer(source, p => {
         p.muted = true;
         p.loop = true;
     });
+    useLayoutEffect(() => { player.muted = muted; }, [player, muted]);
     const cancelWait = useRef<() => void>(() => {});
     const waiting = useRef(true);
     const alive = useRef(true);

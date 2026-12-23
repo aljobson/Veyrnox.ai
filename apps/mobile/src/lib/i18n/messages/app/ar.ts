@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "تشغيل المعاينة",
     "onboarding.intro.retry": "إعادة محاولة المعاينة",
     "onboarding.intro.unavailable": "المعاينة غير متاحة",
+    "onboarding.intro.soundOn": "تشغيل الصوت",
+    "onboarding.intro.soundOff": "إيقاف الصوت",
     "onboarding.intro.montage": "تنقل سريع بين المشاهد",
     "onboarding.intro.comic": "صور هزلية متحركة",
     "onboarding.intro.dj": "دي جي في الليل",

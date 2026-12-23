@@ -144,6 +144,7 @@ export const MENU_ICONS = {
     download: require('../../assets/icons/download-simple.png'),
     seekBack: require('../../assets/icons/arrow-counter-clockwise.png'),
     seekForward: require('../../assets/icons/arrow-clockwise.png'),
+    speakerSlash: require('../../assets/icons/speaker-slash.png'),
     speakerHifi: require('../../assets/icons/speaker-hifi.png'),
     waves: require('../../assets/icons/waves.png'),
     waveSawtooth: require('../../assets/icons/wave-sawtooth.png'),
