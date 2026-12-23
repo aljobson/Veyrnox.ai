@@ -28,6 +28,7 @@ import { OptionSheet } from '../../create/OptionSheet';
 import { ComposerStatus } from '../../create/ComposerStatus';
 import { VideoSongStep, PartPicker, asDraftSong } from './VideoSongStep';
 import { PromptPinned, VideoTextField, videoSheets } from './VideoParts';
+import { VideoOwnAudio } from './VideoOwnAudio';
 import { VideoVisual } from './VideoVisual';
 import { MusicReferenceLinksCard } from '../MusicReferenceLinksCard';
 
@@ -71,7 +72,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     // Never cuts_ms, captions or caption_style from a phone (ADR-0381), and never a price: the server sets it.
     // The prompt and the character go into every shot and the look holds the rest (A3); this is the exact text sent (A5).
     const style = styleDirection({ lookId, templateId }, englishText);
-    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId) : null;
+    const request = song && board ? videoRequestWithModel({ versionId: song.versionId, own: song.own, part, mvMode, singer: song.singer ?? null, style, character, prompt: look, shots: board.shots }, selectedModelId) : null;
     const body = request ? JSON.stringify(request) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
@@ -189,6 +190,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
         </OptionChipRow>
         {/* Length waits for a song; shape and quality can be chosen before one (S4). */}
         {!song ? <Text variant="caption" tone="secondary" testID="video-needs-song">{t('app.music.video.part.needsSong')}</Text> : null}
+        <VideoOwnAudio api={who.api} chosenId={song?.own ? song.versionId : null} disabled={Boolean(press.held || press.busy)} onUse={form.choose} onRemoved={form.changeSong} />
         <VideoVisual />
         <MusicReferenceLinksCard api={who.api} />
         <ComposerStatus messages={[

@@ -887,6 +887,18 @@ const fr = {
     'app.music.video.problem.shotOver': 'Le plan {n} dépasse de {over} caractères la limite de {max} caractères une fois votre consigne et votre personnage ajoutés. Raccourcissez la consigne, le personnage ou ce plan.',
     'app.music.video.problem.refusedShot': 'Le plan {n} a été refusé. La consigne et le personnage sont aussi envoyés avec lui : vérifiez les trois.',
     'app.music.video.receipt.settings': 'Modèle : {model} · Format : {shape} · Durée : {length} · Qualité : {quality}',
+    'app.music.video.own.attach': 'Joindre votre audio',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC et autres fichiers audio, jusqu’à 50 Mo et 15 minutes. Vous choisissez de 5 à 30 secondes. Seule cette partie est envoyée et elle reste privée.',
+    'app.music.video.own.reading': 'Lecture de votre audio…',
+    'app.music.video.own.use': 'Utiliser cette partie',
+    'app.music.video.own.uploading': 'Envoi de votre audio…',
+    'app.music.video.own.list': 'Vos audios envoyés',
+    'app.music.video.own.err.unreadable': 'Ce fichier n’a pas pu être lu. Essayez un fichier MP3, M4A ou WAV.',
+    'app.music.video.own.err.tooLarge': 'Choisissez un fichier audio de 50 Mo et 15 minutes maximum.',
+    'app.music.video.own.err.full': 'Votre espace audio est plein. Supprimez un fichier et réessayez.',
+    'app.music.video.own.err.inUse': 'Un clip musical utilise encore cet audio. Supprimez-le quand le clip sera terminé.',
+    'app.music.video.own.err.off': 'L’audio envoyé n’est pas disponible pour le moment. Choisissez une chanson de votre bibliothèque.',
+    'app.music.video.own.err.upload': 'L’audio n’a pas été enregistré. Réessayez.',
 } as const;
 
 export default fr;

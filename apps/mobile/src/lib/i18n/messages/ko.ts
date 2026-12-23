@@ -887,6 +887,18 @@ const ko = {
     'app.music.video.problem.shotOver': '프롬프트와 캐릭터를 더하면 장면 {n}이(가) 한도 {max}자를 {over}자 넘습니다. 프롬프트, 캐릭터 또는 이 장면을 줄이세요.',
     'app.music.video.problem.refusedShot': '장면 {n}이(가) 거부되었습니다. 프롬프트와 캐릭터도 함께 보내지므로 세 가지를 모두 확인하세요.',
     'app.music.video.receipt.settings': '모델: {model} · 형식: {shape} · 길이: {length} · 화질: {quality}',
+    'app.music.video.own.attach': '내 오디오 첨부',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC 등 오디오 파일, 최대 50 MB 및 15분. 5~30초를 선택합니다. 선택한 부분만 업로드되며 비공개로 유지됩니다.',
+    'app.music.video.own.reading': '오디오를 읽는 중…',
+    'app.music.video.own.use': '이 부분 사용',
+    'app.music.video.own.uploading': '오디오를 업로드하는 중…',
+    'app.music.video.own.list': '업로드한 오디오',
+    'app.music.video.own.err.unreadable': '이 파일을 읽을 수 없습니다. MP3, M4A 또는 WAV 파일을 사용해 보세요.',
+    'app.music.video.own.err.tooLarge': '50 MB 이하, 15분 이하의 오디오 파일을 선택하세요.',
+    'app.music.video.own.err.full': '오디오 저장 공간이 가득 찼습니다. 하나를 삭제하고 다시 시도하세요.',
+    'app.music.video.own.err.inUse': '뮤직비디오가 아직 이 오디오를 사용하고 있습니다. 비디오가 완성되면 삭제하세요.',
+    'app.music.video.own.err.off': '지금은 업로드한 오디오를 사용할 수 없습니다. 라이브러리에서 노래를 선택하세요.',
+    'app.music.video.own.err.upload': '오디오가 저장되지 않았습니다. 다시 시도하세요.',
 } as const;
 
 export default ko;

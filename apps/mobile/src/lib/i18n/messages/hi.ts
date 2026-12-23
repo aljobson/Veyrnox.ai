@@ -887,6 +887,18 @@ const hi = {
     'app.music.video.problem.shotOver': 'प्रॉम्प्ट और किरदार जोड़ने पर शॉट {n} की सीमा {max} अक्षर से {over} अक्षर ज़्यादा है। प्रॉम्प्ट, किरदार या यह शॉट छोटा करें।',
     'app.music.video.problem.refusedShot': 'शॉट {n} अस्वीकार हुआ। प्रॉम्प्ट और किरदार भी इसके साथ भेजे जाते हैं, इसलिए तीनों जाँचें।',
     'app.music.video.receipt.settings': 'मॉडल: {model} · आकार: {shape} · लंबाई: {length} · गुणवत्ता: {quality}',
+    'app.music.video.own.attach': 'अपना ऑडियो जोड़ें',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC और दूसरी ऑडियो फ़ाइलें, 50 MB और 15 मिनट तक। आप 5 से 30 सेकंड चुनते हैं। केवल वही हिस्सा अपलोड होता है और निजी रहता है।',
+    'app.music.video.own.reading': 'आपका ऑडियो पढ़ा जा रहा है…',
+    'app.music.video.own.use': 'यह हिस्सा इस्तेमाल करें',
+    'app.music.video.own.uploading': 'आपका ऑडियो अपलोड हो रहा है…',
+    'app.music.video.own.list': 'आपके अपलोड किए ऑडियो',
+    'app.music.video.own.err.unreadable': 'यह फ़ाइल पढ़ी नहीं जा सकी। MP3, M4A या WAV फ़ाइल आज़माएँ।',
+    'app.music.video.own.err.tooLarge': 'ऐसी ऑडियो फ़ाइल चुनें जो 50 MB और 15 मिनट से ज़्यादा न हो।',
+    'app.music.video.own.err.full': 'आपका ऑडियो स्टोरेज भर गया है। एक फ़ाइल हटाएँ और फिर कोशिश करें।',
+    'app.music.video.own.err.inUse': 'एक म्यूज़िक वीडियो अभी इस ऑडियो का इस्तेमाल कर रहा है। वीडियो पूरा होने पर इसे हटाएँ।',
+    'app.music.video.own.err.off': 'अपलोड किया ऑडियो अभी उपलब्ध नहीं है। अपनी लाइब्रेरी से कोई गाना चुनें।',
+    'app.music.video.own.err.upload': 'ऑडियो सहेजा नहीं गया। फिर कोशिश करें।',
 } as const;
 
 export default hi;

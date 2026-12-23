@@ -887,6 +887,18 @@ const ar = {
     'app.music.video.problem.shotOver': 'المشهد {n} يتجاوز الحد البالغ {max} حرفًا بمقدار {over} حرفًا بعد إضافة الوصف والشخصية. اختصر الوصف أو الشخصية أو هذا المشهد.',
     'app.music.video.problem.refusedShot': 'تم رفض المشهد {n}. يُرسل الوصف والشخصية معه أيضًا، فتحقق من الثلاثة.',
     'app.music.video.receipt.settings': 'النموذج: {model} · الشكل: {shape} · المدة: {length} · الجودة: {quality}',
+    'app.music.video.own.attach': 'أرفق ملفك الصوتي',
+    'app.music.video.own.hint': 'ملفات MP3 وM4A وWAV وFLAC وغيرها، حتى 50 ميغابايت و15 دقيقة. تختار من 5 إلى 30 ثانية. يُرفع هذا الجزء فقط ويبقى خاصًا.',
+    'app.music.video.own.reading': 'جارٍ قراءة ملفك الصوتي…',
+    'app.music.video.own.use': 'استخدم هذا الجزء',
+    'app.music.video.own.uploading': 'جارٍ رفع ملفك الصوتي…',
+    'app.music.video.own.list': 'ملفاتك الصوتية المرفوعة',
+    'app.music.video.own.err.unreadable': 'تعذّرت قراءة هذا الملف. جرّب ملف MP3 أو M4A أو WAV.',
+    'app.music.video.own.err.tooLarge': 'اختر ملفًا صوتيًا لا يتجاوز 50 ميغابايت و15 دقيقة.',
+    'app.music.video.own.err.full': 'مساحة ملفاتك الصوتية ممتلئة. أزل ملفًا وحاول مرة أخرى.',
+    'app.music.video.own.err.inUse': 'لا يزال فيديو موسيقي يستخدم هذا الملف. أزله بعد انتهاء الفيديو.',
+    'app.music.video.own.err.off': 'الملفات الصوتية المرفوعة غير متاحة الآن. اختر أغنية من مكتبتك.',
+    'app.music.video.own.err.upload': 'لم يُحفظ الملف الصوتي. حاول مرة أخرى.',
 } as const;
 
 export default ar;
