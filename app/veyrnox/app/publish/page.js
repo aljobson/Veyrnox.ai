@@ -18,7 +18,7 @@ import BlueskyConnect from './BlueskyConnect';
 import { ApprovalRequests } from './ApprovalRequests';
 import BrandSwitcher from './BrandSwitcher';
 import BrandKitCard from './BrandKitCard';
-import { WinsMixPanel } from '../../_components/WinsMixPanel';
+import { PublishingWinsPanel } from '../../_components/PublishingWinsPanel';
 import { BrandName } from '../../_components/BrandName';
 
 const currentAccount = () => getSession()?.user?.id || '';
@@ -51,12 +51,14 @@ export default function Publish() {
       <p className="mb-4">{t("app.publish.signIn")}</p>
       <button type="button" className={button} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button>
     </div>}
-    <WinsMixPanel />
+    <PublishingWinsPanel networkName={value => tOr(t, `app.publish.network.${value}`, value)} />
   </Main></>;
 }
 
 function PublishControls({ initialJobId, initialUploadId }) {
   const { t, locale } = useI18n();
+  // Accounts whose access ends within 30 days get a reconnect note. The clock is read once per visit, not on each render.
+  const [renewBy] = useState(() => Date.now() + 30 * 86400000);
   const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
   const networkName = value => tOr(t, `app.publish.network.${value}`, networkLabel(value));
   const [accounts, setAccounts] = useState(null);
@@ -225,6 +227,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
           </li>
         ))}
       </ul>
+      {active.filter((a) => a.token_expires_at && Date.parse(a.token_expires_at) <= renewBy).map((a) => <p key={a.id} role="alert" className="mt-3 text-sm font-bold text-vx-warn">{`${a.display_name || a.external_account_id}: ${tOr(t, "app.publish.accessRenews", "Access renews by {value1}", { value1: new Date(a.token_expires_at).toLocaleDateString(localeTag(locale)) })}`}</p>)}
     </section>
 
     {approvalsEnabled && paid && ['owner', 'manager', 'editor'].includes(brandRole) && <section className="rounded-2xl border border-vx-border p-5">
