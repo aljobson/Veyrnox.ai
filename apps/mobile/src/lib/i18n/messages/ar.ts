@@ -304,7 +304,7 @@ const ar = {
     'app.create.error.inputs_invalid:prompt': 'نص التوجيه هذا لا يستوفي متطلبات هذا النموذج. راجعه وحاول مجددًا. لم تُخصم أي تكلفة.',
     'app.create.error.inputs_invalid:voice_description': 'صِف الصوت باستخدام 500 حرف كحد أقصى. لم تُخصم أي تكلفة.',
     'app.create.error.rate_limited': 'طلبات إنشاء كثيرة في وقت قصير. انتظر قليلًا.',
-    'app.create.error.topic_refused': 'لا يمكن تحويل هذا الموضوع إلى مقطع قصير: جرّب موضوعًا واقعيًا بلا أشخاص حقيقيين. أُعيد الرصيد.',
+    'app.create.error.topic_refused': 'لا يمكن تحويل هذه الفكرة إلى مقطع قصير. جرّب فكرة أخرى. أُعيد الرصيد.',
     'app.data.refunded': 'أُعيد الرصيد',
     'app.data.refundPending': 'رصيدك قيد الإعادة',
     'app.create.retryIn': ' أعد المحاولة بعد {seconds} ثوانٍ.',

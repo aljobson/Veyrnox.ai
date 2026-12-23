@@ -76,7 +76,7 @@ export const ERROR_COPY = {
   lipsync_audio_exceeds_video: 'The speech is longer than the video. Use shorter speech or a longer video so the ending is not cut off. Nothing was charged.',
   consent_required:      'Tick the consent box: you need to own the file you uploaded, or have the permission of everyone in it. Nothing was charged.',
   'inputs_invalid:topic':'A topic is 3 to 200 characters of plain text on one line. Nothing was charged.',
-  topic_refused:        'That topic can\'t be made into a short: try a factual subject without real people. Credits refunded.',
+  topic_refused:        'That idea can\'t be made into a short. Try a different one. Credits refunded.',
   dialogue_invalid:      'Write one line per speaker, like "Ana: Hello!", with up to four speakers. Nothing was charged.',
   // Video agent (ADR-0074). Plan errors happen before any charge; the run errors are worded for a refund that has landed.
   video_agent_unavailable: 'The video agent isn\'t open yet. Nothing was charged.',

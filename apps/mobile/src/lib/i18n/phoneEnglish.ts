@@ -11,7 +11,7 @@
 import type { Messages } from './translate';
 
 export const PHONE_ENGLISH: Messages = {
-    'app.create.error.topic_refused': 'That topic can\'t be turned into a short: try a factual subject without real people. Credits refunded.',
+    'app.create.error.topic_refused': 'That idea can\'t be turned into a short. Try a different one. Credits refunded.',
     'presets.fidelity.modelSwitch': 'Changing the model turns this into a custom run. The result will differ from the template preview.',
     'presets.swap.refundedReason': 'The video could not be created, so your credits were returned. Try again in a moment.',
     'app.music.video.home.intro': 'Turn part of a song you created here into a short video.',

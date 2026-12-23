@@ -304,7 +304,7 @@ const de = {
     'app.create.error.inputs_invalid:prompt': 'Dieser Prompt erfüllt die Anforderungen dieses Modells nicht. Prüfen Sie ihn und versuchen Sie es erneut. Es wurde nichts berechnet.',
     'app.create.error.inputs_invalid:voice_description': 'Beschreiben Sie die Stimme in bis zu 500 Zeichen. Es wurde nichts berechnet.',
     'app.create.error.rate_limited': 'Zu viele Generierungen in kurzer Zeit. Warten Sie einen Moment.',
-    'app.create.error.topic_refused': 'Dieses Thema kann nicht als Kurzfilm umgesetzt werden: Versuchen Sie ein sachliches Thema ohne reale Personen. Credits erstattet.',
+    'app.create.error.topic_refused': 'Diese Idee kann nicht als Kurzfilm umgesetzt werden. Versuchen Sie eine andere. Credits erstattet.',
     'app.data.refunded': 'Credits erstattet',
     'app.data.refundPending': 'Ihre Credits werden zurückgebucht',
     'app.create.retryIn': ' In {seconds}s erneut versuchen.',

@@ -265,5 +265,22 @@ real person for real footage.
 **Before the switch goes on:** ADR-0330 amendment 1 is live after counsel review,
 the scene, voice and script suppliers' terms allow it, and a staging run shows
 how often scenes are refused. Decide first whether a spoken label is enough.
-Measure how often the second check refuses harmless factual topics. Update the
-`topic_refused` wording with it: today it tells people to avoid real people.
+Measure how often the second check refuses harmless factual topics.
+
+The `topic_refused` message now says only that the idea can't be made and to try
+another. It is true with the switch on or off.
+
+## Amendment (2026-12-23): scenes from Crun
+
+The owner asked for the scenes to come from Crun, and reported that Crun accepts
+public figures without nudity on any of its models. No written copy is held here.
+
+1. **Same clip.** `crun:google/veo3-1-lite-t2v`: Veo 3.1 Lite, 8 seconds, 720p,
+   vertical. The catalog price does not change. Voice and stitching stay on fal.
+2. **Off by default.** The `autoShortCrun` key of `APP_RUNTIME_FLAGS` must be
+   exactly `true`; otherwise scenes stay on kie. Apply migration 0729 first: until
+   then the database refuses a Crun step and the short is refunded.
+3. **No callback.** The five-minute sweep reads Crun scenes from one minute after
+   submission, within the shared Crun read quota. After 30 minutes a scene fails.
+4. **Retries stay put.** A step row keeps the supplier it was claimed with, so its
+   one retry goes there, whatever the switch says by then.

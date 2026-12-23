@@ -150,7 +150,7 @@ export default {
     "app.create.error.inputs_invalid:prompt": "This prompt does not meet this model's requirements. Check it and try again. Nothing was charged.",
     "app.create.error.inputs_invalid:voice_description": "Describe the voice in up to 500 characters. Nothing was charged.",
     "app.create.error.rate_limited": "Too many generations in a short window. Wait a moment.",
-    "app.create.error.topic_refused": "That topic can't be made into a short: try a factual subject without real people. Credits refunded.",
+    "app.create.error.topic_refused": "That idea can't be made into a short. Try a different one. Credits refunded.",
     "app.data.refunded": "Credits refunded",
     "app.data.refundPending": "Your credits are on their way back",
     "app.create.retryIn": " Retry in {seconds}s.",

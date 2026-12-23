@@ -48,7 +48,7 @@ test('asks only for stale steps under a running parent', async () => {
     assert.match(q, /state=eq\.SUBMITTED/);
     assert.match(q, /jobs\.state=eq\.SUBMITTED/);
     assert.match(q, /jobs!inner\(state\)/);
-    assert.ok(q.includes(`updated_at=lt.${ago(STALE_MINUTES)}`), q);
+    assert.ok(q.includes(`updated_at.lt."${ago(STALE_MINUTES)}"`), q);
 });
 
 test('a finished result is applied as if its callback had arrived', async () => {

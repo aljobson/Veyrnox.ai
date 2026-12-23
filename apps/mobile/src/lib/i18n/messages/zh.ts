@@ -304,7 +304,7 @@ const zh = {
     'app.create.error.inputs_invalid:prompt': '此提示词不符合该模型的要求。请检查后重试。未扣费。',
     'app.create.error.inputs_invalid:voice_description': '请用最多500个字符描述声音。 未扣费.',
     'app.create.error.rate_limited': '短时间内生成次数过多。请稍等。',
-    'app.create.error.topic_refused': '无法将该主题制作成短片：请尝试不涉及真实人物的事实性主题。 积分已退还.',
+    'app.create.error.topic_refused': '无法将该想法制作成短片。请尝试其他想法。积分已退还。',
     'app.data.refunded': '积分已退还',
     'app.data.refundPending': '积分正在退还',
     'app.create.retryIn': ' 请在 {seconds} 秒后重试。',

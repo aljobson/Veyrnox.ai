@@ -304,7 +304,7 @@ const es = {
     'app.create.error.inputs_invalid:prompt': 'Este prompt no cumple los requisitos de este modelo. Revíselo e inténtelo de nuevo. No se cobró nada.',
     'app.create.error.inputs_invalid:voice_description': 'Describa la voz en un máximo de 500 caracteres. No se cobró nada.',
     'app.create.error.rate_limited': 'Demasiadas generaciones en poco tiempo. Espere un momento.',
-    'app.create.error.topic_refused': 'Ese tema no puede convertirse en un corto: pruebe un asunto factual sin personas reales. Créditos reembolsados.',
+    'app.create.error.topic_refused': 'Esa idea no puede convertirse en un corto. Pruebe con otra. Créditos reembolsados.',
     'app.data.refunded': 'Créditos reembolsados',
     'app.data.refundPending': 'Sus créditos están en proceso de devolución',
     'app.create.retryIn': ' Reintenta en {seconds}s.',
