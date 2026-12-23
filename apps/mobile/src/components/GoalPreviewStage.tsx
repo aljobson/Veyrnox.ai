@@ -87,6 +87,8 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
     const [soundFocused, setSoundFocused] = useState(false);
     const [frameId, setFrameId] = useState('');
     useLayoutEffect(() => { setFailed(false); setFailures(0); setFrameId(''); }, [activeClip.id]);
+    // Sound never carries over to another clip or a return to the screen.
+    useLayoutEffect(() => { setSoundOn(false); }, [activeClip.id, visible]);
     useEffect(() => { setManual(old => firstRun && old === false ? false : null); }, [firstRun, reduced, reader]);
     useEffect(() => { if (firstRun ? !visible : !active) { setManual(old => firstRun && old !== null ? false : null); setShown(false); } }, [visible, firstRun, active]);
     useEffect(() => {

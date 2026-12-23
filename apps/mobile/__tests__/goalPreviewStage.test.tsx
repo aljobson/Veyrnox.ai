@@ -177,6 +177,24 @@ test('a failed clip hides the sound button and leaving pauses a clip with sound 
     expect(soundButton()).toHaveLength(0);
 });
 
+test('sound is off again after moving to another clip or leaving the screen', async () => {
+    const [other] = FIRST_RUN_MENU_SHOWCASE_CLIPS;
+    const show = async (lockedClipId: string, presented = true) => { await act(async () => root.render(<GoalPreviewStage firstRun presented={presented} lockedClipId={lockedClipId} />)); };
+    const expectMuted = () => {
+        expect(mockPlayers[mockPlayers.length - 1].muted).toBe(true);
+        expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound on');
+    };
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+    pressSound();
+    await show(other.id);
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+    expectMuted();
+    pressSound();
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id, false);
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+    expectMuted();
+});
+
 test('manual preview and retry stay on the same clip', async () => {
     reduceMotion = true;
     await act(async () => root.render(<GoalPreviewStage firstRun />));
