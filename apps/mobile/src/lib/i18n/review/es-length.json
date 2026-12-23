@@ -324,6 +324,12 @@
     "ratio": 1.89
   },
   {
+    "id": "bestCut.noSpeech",
+    "english": "No speech found in these clips. Not charged.",
+    "translation": "Smart Cut necesita vídeos con voz. No se detectó voz en estos clips. No se te ha cobrado.",
+    "ratio": 2.02
+  },
+  {
     "id": "bestCut.tryAnyway",
     "english": "Try Anyway",
     "translation": "Probar de todos modos",
@@ -5368,6 +5374,24 @@
     "english": "s",
     "translation": "seg",
     "ratio": 3
+  },
+  {
+    "id": "editorTour.next",
+    "english": "Next",
+    "translation": "Siguiente",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorTour.skip",
+    "english": "Skip tour",
+    "translation": "Omitir recorrido",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorTour.step1.title",
+    "english": "AI Edit",
+    "translation": "Edición con IA",
+    "ratio": 2
   },
   {
     "id": "musicAlbums.addTrack",

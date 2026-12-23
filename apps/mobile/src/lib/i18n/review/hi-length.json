@@ -3,13 +3,13 @@
     "id": "onboarding.intro.pro",
     "english": "Pro",
     "translation": "पेशेवर",
-    "ratio": 2.0
+    "ratio": 2
   },
   {
     "id": "onboarding.intro.how",
     "english": "How-to",
     "translation": "तरीका समझाएँ",
-    "ratio": 2.0
+    "ratio": 2
   },
   {
     "id": "onboarding.intro.retry",
@@ -112,6 +112,12 @@
     "english": "Navy",
     "translation": "गहरा नीला",
     "ratio": 2.25
+  },
+  {
+    "id": "bestCut.noSpeech",
+    "english": "No speech found in these clips. Not charged.",
+    "translation": "Smart Cut के लिए बोले गए वीडियो की आवश्यकता है। इन क्लिप में बोली नहीं मिली। आपसे शुल्क नहीं लिया गया।",
+    "ratio": 2.32
   },
   {
     "id": "bestCut.kept",
@@ -3010,6 +3016,12 @@
     "english": "s",
     "translation": "से",
     "ratio": 2
+  },
+  {
+    "id": "editorTour.done",
+    "english": "Let's Go",
+    "translation": "चलो शुरू करें",
+    "ratio": 1.63
   },
   {
     "id": "musicAlbums.addTrack",

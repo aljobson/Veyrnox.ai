@@ -474,6 +474,12 @@
     "ratio": 1.83
   },
   {
+    "id": "bestCut.noSpeech",
+    "english": "No speech found in these clips. Not charged.",
+    "translation": "Smart Cut nécessite des vidéos parlées. Aucune parole n’a été détectée dans ces clips. Rien ne vous a été facturé.",
+    "ratio": 2.59
+  },
+  {
     "id": "bestCut.tryAnyway",
     "english": "Try Anyway",
     "translation": "Essayer quand même",
@@ -8158,6 +8164,18 @@
     "english": "s",
     "translation": "sec",
     "ratio": 3
+  },
+  {
+    "id": "editorTour.next",
+    "english": "Next",
+    "translation": "Suivant",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorTour.skip",
+    "english": "Skip tour",
+    "translation": "Passer la visite",
+    "ratio": 1.78
   },
   {
     "id": "musicAlbums.addTrack",

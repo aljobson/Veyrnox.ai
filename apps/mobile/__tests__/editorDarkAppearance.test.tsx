@@ -31,6 +31,8 @@ jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedV
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { files: jest.fn().mockResolvedValue({}), hydrate: jest.fn().mockResolvedValue({}), copy: jest.fn().mockResolvedValue(null), backup: jest.fn().mockResolvedValue(null) } }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(12) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'request-key-123456' }));
+// The first-run tour covers the export sheet; these tests read the sheet, so the tour counts as already seen.
+jest.mock('../src/lib/editorTourStore', () => ({ hasSeenEditorTour: async () => true, markEditorTourSeen: async () => undefined }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue('seen'), setItemAsync: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, usePreventRemove: () => () => {}, useRouter: () => mockRouter }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: () => ({ current: () => true }) }) }));

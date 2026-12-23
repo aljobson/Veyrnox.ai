@@ -3,7 +3,7 @@
     "id": "onboarding.intro.pro",
     "english": "Pro",
     "translation": "Profissional",
-    "ratio": 4.0
+    "ratio": 4
   },
   {
     "id": "onboarding.intro.product",
@@ -382,6 +382,12 @@
     "english": "Open tool",
     "translation": "Abrir ferramenta",
     "ratio": 1.78
+  },
+  {
+    "id": "bestCut.noSpeech",
+    "english": "No speech found in these clips. Not charged.",
+    "translation": "Smart Cut precisa de vídeos com fala. Nenhuma fala foi encontrada nestes clipes. Nada foi cobrado.",
+    "ratio": 2.23
   },
   {
     "id": "bestCut.tryAnyway",
@@ -5206,6 +5212,18 @@
     "english": "s",
     "translation": "seg",
     "ratio": 3
+  },
+  {
+    "id": "editorTour.next",
+    "english": "Next",
+    "translation": "Próximo",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorTour.step1.title",
+    "english": "AI Edit",
+    "translation": "Edição com IA",
+    "ratio": 1.86
   },
   {
     "id": "musicAlbums.addTrack",

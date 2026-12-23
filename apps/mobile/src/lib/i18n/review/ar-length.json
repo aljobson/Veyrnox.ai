@@ -132,6 +132,12 @@
     "ratio": 1.69
   },
   {
+    "id": "bestCut.noSpeech",
+    "english": "No speech found in these clips. Not charged.",
+    "translation": "يتطلب Smart Cut فيديو يتضمن كلامًا. لم يُعثر على كلام في هذه المقاطع. لم يتم تحصيل أي رسوم.",
+    "ratio": 2.07
+  },
+  {
     "id": "bestCut.tryAnyway",
     "english": "Try Anyway",
     "translation": "المحاولة على أي حال",
@@ -2902,6 +2908,12 @@
     "english": "Undo start blank",
     "translation": "تراجع عن البدء بلوحة فارغة",
     "ratio": 1.63
+  },
+  {
+    "id": "editorTour.step1.title",
+    "english": "AI Edit",
+    "translation": "تحرير بالذكاء الاصطناعي",
+    "ratio": 3.29
   },
   {
     "id": "musicAlbums.addTrack",
