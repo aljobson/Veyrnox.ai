@@ -1,11 +1,11 @@
-// Synthetic flow: the Wins ring on its three screens in a real browser, with a stored Wins reply. No database.
+// Synthetic flow: the Wins ring and publishing summary in a real browser, with a stored Wins reply. No database.
 import { test, expect } from './fixtures/authenticated-product.mjs';
 import { installPublishFixtures } from './fixtures/authenticated-publish.mjs';
 
 const creations = (image, video, audio, other = 0) => ({ total: image + video + audio + other, by_type: { image, video, audio, other } });
 const period = value => ({ creations: value, video_seconds: 95, credits_used: 40, posts: 2, views: null });
-const WINS = { ok: true, week_start: '2026-12-14T00:00:00Z', week: period(creations(0, 0, 0)), all: period(creations(7, 3, 2)), milestones: [{ key: 'first_image', reached_at: null, progress: 0, target: 1 }] };
-const SCREENS = ['/app/account/wins', '/app/editor', '/app/publish'];
+const WINS = { ok: true, week_start: '2026-12-14T00:00:00Z', week: period(creations(0, 0, 0)), all: period(creations(7, 3, 2)), daily: [{ date: '2026-12-22', posts: 2 }], milestones: [{ key: 'first_image', reached_at: null, progress: 0, target: 1 }] };
+const SCREENS = ['/app/account/wins', '/app/editor'];
 const chart = page => page.getByTestId('wins-mix');
 const type = (page, name) => chart(page).getByRole('button', { name });
 
@@ -81,9 +81,18 @@ test('at 320px Create is a full touch target, and a missing total never reads as
   await expect(chart(page)).not.toContainText('0 Creations');
 });
 
-test('with Your wins off, Publish shows no chart', async ({ page }) => {
+test('Publish shows its publishing summary after the tools', async ({ page }) => {
+  const reads = await open(page, '/app/publish');
+  const summary = page.getByTestId('publishing-wins');
+  await expect(summary).toBeAttached();
+  await expect(summary.getByRole('heading', { name: 'Publishing wins' })).toBeVisible();
+  await expect(summary).toContainText('Posts published · 2 posts published in the last 30 days.');
+  expect(reads).toContain('?view=detail');
+});
+
+test('with Your wins off, Publish shows no publishing summary', async ({ page }) => {
   const reads = await open(page, '/app/publish', null);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect.poll(() => reads.length).toBeGreaterThan(0);
-  await expect(chart(page)).toHaveCount(0);
+  await expect(page.getByTestId('publishing-wins')).toHaveCount(0);
 });

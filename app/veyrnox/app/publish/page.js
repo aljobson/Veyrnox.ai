@@ -58,8 +58,6 @@ export default function Publish() {
 
 function PublishControls({ initialJobId, initialUploadId }) {
   const { t, locale } = useI18n();
-  // Accounts whose access ends within 30 days get a reconnect note. The clock is read once per visit, not on each render.
-  const [renewBy] = useState(() => Date.now() + 30 * 86400000);
   const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
   const networkName = value => tOr(t, `app.publish.network.${value}`, networkLabel(value));
   const [accounts, setAccounts] = useState(null);
@@ -95,6 +93,8 @@ function PublishControls({ initialJobId, initialUploadId }) {
   // Account pictures that failed to load (a network CDN outside img-src, or an expired signed link): show the logo.
   // Keep new local state after the established slots used by offline SSR fixtures.
   const [failedAvatars, setFailedAvatars] = useState(() => new Set());
+  // Accounts whose access ends within 30 days get a reconnect note. The clock is read once per visit, not on each render.
+  const [renewBy] = useState(() => Date.now() + 30 * 86400000);
   const avatarFailed = useCallback((url) => setFailedAvatars((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
 
   const load = useCallback(async () => {

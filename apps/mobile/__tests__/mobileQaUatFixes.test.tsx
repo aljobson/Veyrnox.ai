@@ -456,7 +456,7 @@ test('MOB-CREATE-REF-BG-01 (PASS 3): modelChoices keeps standard Create Image mo
     expect(modelChoices(catalog, nanoEdit, true).map(m => m.id)).toEqual(expect.arrayContaining(['nano-banana-kie', 'seedream-4', 'nano-banana-pro-edit-grsai']));
 });
 
-test('MOB-04-01 (PASS 3): posterFor skips black opening frames, rejects all-black posters, and LibraryMedia never mounts black VideoView without a valid poster', async () => {
+test('MOB-04-01 (PASS 3): posterFor skips black opening frames while LibraryMedia safely starts posterless previews hidden', async () => {
     expect(posterCandidateTimes(0.4)).toEqual([0.2]);
     expect(posterCandidateTimes(8)).toEqual([1.5, 4, 6]);
 
@@ -481,15 +481,17 @@ test('MOB-04-01 (PASS 3): posterFor skips black opening frames, rejects all-blac
     } as any;
     expect(await posterFor('video-all-black', 'https://files.test/black.mp4', allBlackDeps)).toBeNull();
 
-    // LibraryMedia with null poster renders VideoCover and does not mount LibraryVideoPreview on top of it
+    // A posterless preview starts behind VideoCover and stays transparent until its first video frame renders.
     const videoJob = { job_id: 'v1', state: 'succeeded' as const, credits: 23, model_id: 'veo-3.1-lite', created_at: '2026-12-15', has_asset: true };
     const link = { kind: 'file' as const, url: 'https://files.test/fade.mp4', mime: 'video/mp4', expiresAt: '2099-01-01' };
     await act(async () => root.render(<LibraryMedia job={videoJob} kind="video" link={link} poster={null} moving />));
     expect(root.container.queryAll(n => n.props.testID === 'video-cover')).toHaveLength(1);
-    expect(root.container.queryAll(n => n.props.testID === 'library-video-preview')).toHaveLength(0);
+    const preview = root.container.queryAll(n => n.props.testID === 'library-video-preview');
+    expect(preview).toHaveLength(1);
+    expect(RN.StyleSheet.flatten(preview[0].props.style).opacity).toBe(0);
 
-    // Once a bright interior poster (actualTime=4) is ready, LibraryMedia mounts LibraryVideoPreview seeking to 4s
-    await act(async () => root.render(<LibraryMedia job={videoJob} kind="video" link={link} poster={brightFrame} moving />));
+    // A new tile that already has a bright interior poster starts playback from that poster's timestamp.
+    await act(async () => root.render(<LibraryMedia job={{ ...videoJob, job_id: 'v2' }} kind="video" link={link} poster={brightFrame} moving />));
     expect(root.container.queryAll(n => n.props.testID === 'library-video-preview')).toHaveLength(1);
     expect(mockVideoPlayer.currentTime).toBe(4);
 });

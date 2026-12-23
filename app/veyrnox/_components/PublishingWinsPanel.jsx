@@ -20,7 +20,7 @@ export function PublishingWinsPanel({ networkName = value => value }) {
     const max = Math.max(1, ...perDay);
     const summary = t('publishWins.chartSummary', { count: whole.format(total), days: DAYS });
 
-    return <section aria-labelledby="publishing-wins-title" className="mt-8 max-w-[900px] rounded-2xl border border-vx-border bg-vx-panel p-4 sm:p-5">
+    return <section data-testid="publishing-wins" aria-labelledby="publishing-wins-title" className="mt-8 max-w-[900px] rounded-2xl border border-vx-border bg-vx-panel p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4">
             <h2 id="publishing-wins-title" className="font-bold">{t('publishWins.title')}</h2>
             <Link href="/app/account/wins" className="inline-flex min-h-11 items-center text-sm font-bold text-vx-accent underline underline-offset-4">{t('wins.see')}</Link>
