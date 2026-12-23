@@ -94,7 +94,7 @@ describe('nextUpTitle', () => {
 
 describe('accountsRenewingSoon', () => {
     const now = new Date('2026-12-22T10:00:00Z');
-    const base = { id: 'a', network: 'linkedin', displayName: 'Veyrnox', status: 'active', tokenExpiresAt: null } as const;
+    const base = { id: 'a', network: 'linkedin', displayName: 'Veyrnox', avatarUrl: null, status: 'active', connectedAt: null, tokenExpiresAt: null, publishingEnabled: true, supportedMedia: ['video'] as string[] } as const;
 
     it('flags active accounts whose access ends within 30 days', () => {
         const soon = { ...base, id: 'soon', tokenExpiresAt: '2026-12-31T00:00:00Z' };

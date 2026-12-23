@@ -16,7 +16,7 @@ export function EditorTour({ onDone }: { onDone(): void }) {
     const [index, setIndex] = useState(0);
     const step = STEPS[index];
     const last = index === STEPS.length - 1;
-    useAnnouncement(`${t('editorTour.title')} ${index + 1}/${STEPS.length}. ${t(step.title)}. ${t(step.body)}`, {
+    useAnnouncement(`${t('editorTour.title')} ${index + 1}/${STEPS.length}. ${step.title()}. ${step.body()}`, {
         everywhere: true,
         eventKey: index,
         onMount: true,
