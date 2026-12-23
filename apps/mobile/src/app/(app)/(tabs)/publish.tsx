@@ -18,7 +18,8 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
 import { fetchAccounts, fetchPosts, publishErrorMessage, type PublishAccountsState, type PublishPost } from '../../../lib/publish';
 import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '../../../lib/publishBrand';
-import { canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
+import { accountsRenewingSoon, canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
+import { PublishingWins } from '../../../components/publish/PublishingWins';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { VeyCardPeek, peekRoom } from '../../../components/VeyCardPeek';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
@@ -101,6 +102,7 @@ export default function Publish() {
     useFocusEffect(useCallback(() => { void load(); }, [load]));
 
     const summary = useMemo(() => data ? publishSummary(data, posts) : null, [data, posts]);
+    const renewing = useMemo(() => data ? accountsRenewingSoon(data.accounts) : [], [data]);
     const visible = useMemo(() => data ? publishDestinations(data) : [], [data]);
     const chosenBrand = selectedBrand ? brands.find((brand) => brand.id === selectedBrand) ?? null : null;
     const brandName = chosenBrand?.label ?? t('brands.mine');
@@ -205,8 +207,12 @@ export default function Publish() {
                     <View style={styles.stats}>
                         <Stat value={summary.connected} label={t('publishHome.connected')} />
                         <Stat value={summary.scheduled} label={t('publishHome.scheduled')} />
-                        <Stat value={summary.attention + summary.failed} label={t('publishHome.attention')} danger={summary.attention + summary.failed > 0} />
+                        <Stat value={summary.attention + summary.failed} label={t('publishHome.attention')} danger={summary.attention + summary.failed > 0} onPress={() => router.push(summary.attention > 0 ? '/publish/accounts' : '/publish/posts')} />
                     </View>
+
+                    {renewing.map((account) => (
+                        <Text key={account.id} variant="footnote" style={styles.error} accessibilityRole="alert">{`${account.displayName}: ${t('publish.accessrenewsby', { value1: new Date(account.tokenExpiresAt as string).toLocaleDateString(formatLocale()) })}`}</Text>
+                    ))}
 
                     <Card accessibilityRole="button" style={[styles.nextCard]} onPress={() => router.push(summary.nextScheduled ? '/publish/calendar' : canCreate && summary.connected ? '/publish/compose' : '/publish/posts')}>
                         <View style={styles.nextIcon}><Image source={MENU_ICONS.squares} style={styles.toolIcon} tintColor={styles.accentInk.color} contentFit="contain" accessibilityElementsHidden /></View>
@@ -271,13 +277,14 @@ export default function Publish() {
                     })}
                 </>
             ) : null}
+            {data && summary ? <PublishingWins /> : null}
         </ScrollView>
     );
 }
 
-function Stat({ value, label, danger = false }: { readonly value: number; readonly label: string; readonly danger?: boolean }) {
+function Stat({ value, label, danger = false, onPress }: { readonly value: number; readonly label: string; readonly danger?: boolean; readonly onPress?: () => void }) {
     const styles = useThemedStyles(sheets);
-    return <Card style={styles.stat}><Text variant="title1" accessibilityRole={undefined} style={[styles.statValue, danger && styles.statDanger]}>{value}</Text><Text variant="footnote" style={styles.statLabel}>{label}</Text></Card>;
+    return <Card style={styles.stat} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `${label}: ${value}` : undefined} onPress={onPress}><Text variant="title1" accessibilityRole={undefined} style={[styles.statValue, danger && styles.statDanger]}>{value}</Text><Text variant="footnote" style={styles.statLabel}>{label}</Text></Card>;
 }
 
 function ToolCard({ destination, hue, onPress }: { readonly destination: Destination; readonly hue: VividHue; readonly onPress: () => void }) {

@@ -79,7 +79,7 @@ export default function PostDetail() {
         <ScrollView style={styles.screen} contentContainerStyle={styles.body}>
             <Stack.Screen options={{ title: postStatusLabel(post.status) }} />
             {post.scheduledAt ? <Text style={styles.muted}>{post.status === 'canceled' ? t('publish.wasscheduledfor') : t('publish.scheduledfor')} {new Date(post.scheduledAt).toLocaleString(formatLocale())}</Text> : null}
-            <Text style={styles.text}>{post.text || t('publish.notext')}</Text>
+            <Text style={styles.text}>{post.text || t('calendar.noText')}</Text>
             {post.targets.map((t) => {
                 const err = boundedError(t.lastError);
                 return (
