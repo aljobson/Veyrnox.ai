@@ -155,6 +155,12 @@ Refunds are all-or-nothing (ADR-0029 §5).
   same provider-side filters as today. The script step's system prompt
   refuses real named people, minors and sexual content, and a refused
   script fails step 1 and refunds.
+- With the `autoShortParody` key of `APP_RUNTIME_FLAGS` set to true (absent, so
+  off), the writer may also name and depict an adult public figure in parody
+  (ADR-0029, parody amendment). When the model marks a script as
+  parody, `parseScript` puts a label at the start of the narration, so it is
+  spoken. It is not drawn on the picture: compose cannot burn text in. A script
+  not marked as parody gets a second check for real people before any media spend.
 - The output is AI-generated. The EU AI Act Article 50 labelling work in
   the ADR README applies here as it does to every clip.
 - MIT attribution for MoneyPrinterTurbo goes in the prompt module header.

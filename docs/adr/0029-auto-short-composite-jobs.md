@@ -230,3 +230,37 @@ sheet's copy of the number moves with it; a test pins them), run a slowed edit o
 staging end to end including a 30 fps source (only a 24 fps clip was probed), and
 a failed one.
 
+
+## Amendment (2026-12-23): labelled parody of public figures
+
+The owner asked for the short video writer to accept labelled parody, following
+ADR-0330 amendment 1.
+
+1. **Off by default.** The `autoShortParody` key of `APP_RUNTIME_FLAGS` must be
+   exactly `true`. Without it the writer gets its original prompt, and a reply
+   that calls itself parody is refused and refunded.
+2. **The server adds the label.** With the switch on, the model must return
+   `parody` as a boolean; anything else fails the script. When it says true,
+   `parseScript` puts "This is a parody, made with AI." first in the narration
+   and "Parody: " first in the title. Only the voice reaches a viewer: nothing
+   serves the stored title or WebVTT file today.
+3. **Limits in the prompt.** Adult public figures only, drawn as a cartoon or
+   puppet; no nudity, sexual content, violence, harassment, election claims, real
+   news brands or endorsement. The model judges these.
+   Code guarantees the label only on a script marked `true`, so a script marked
+   `false` gets a second model call that only asks whether it shows a real
+   person, living or dead. A yes is refused; a failed or unclear answer fails the
+   script. Both refund before any voice or scene is bought. Two model calls can
+   still both be wrong.
+4. **No visible label.** Compose cannot burn text in, so a muted viewer sees no
+   label. The policy asks the user to show one where they publish.
+5. **Cost.** Voice and four scenes are submitted together. If the scene supplier
+   refuses a public figure, the user is refunded in full and we keep the cost of
+   the steps that ran. The second check adds one short model call, and up to 45
+   seconds at its timeout, to each short not marked as parody.
+
+**Before the switch goes on:** ADR-0330 amendment 1 is live after counsel review,
+the scene, voice and script suppliers' terms allow it, and a staging run shows
+how often scenes are refused. Decide first whether a spoken label is enough.
+Measure how often the second check refuses harmless factual topics. Update the
+`topic_refused` wording with it: today it tells people to avoid real people.
