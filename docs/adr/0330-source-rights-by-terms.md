@@ -32,3 +32,24 @@ still records an explicit confirmation on the job (0096, 0146).
 - Non-English legal text is machine-written and needs native and counsel review.
 - If an explicit acknowledgement is wanted later, reintroduce it once (first
   upload) rather than per generation, under a new version.
+
+## Amendment 1 (2026-12-23): parody, satire and fiction
+
+The owner asked for an exception so art and news parody can depict public
+figures, provided nothing is nude or sexual.
+
+1. The Acceptable Use Policy now lets a text prompt depict an adult public
+   figure without consent in parody, satire, commentary or fictional art. The
+   conditions are on the page: obvious and labelled as parody; no nudity or
+   sexual content; not passed off as real news or misleading about an election;
+   no advertising or implied endorsement; no unlicensed upload and no imitated
+   voice. Private individuals and under-18s are not covered.
+2. The consent rule for uploaded files stands and Terms section 4 is unchanged.
+   The policy sentence now says it is about uploaded files.
+3. `RIGHTS_ATTESTATION_VERSION` becomes `aup-2026-12-23`, because the wording
+   at `/legal/aup` changed. Users re-attest on their next upload.
+4. No filter changes. Provider moderation still applies, and the short video
+   writer and video agent still refuse real, named people.
+
+The translations are machine-written. English and translations need counsel
+review.

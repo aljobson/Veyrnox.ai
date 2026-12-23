@@ -67,7 +67,7 @@ import { loadCrunTemplateGeneration, crunTemplateProviderInputs } from '../../..
 // The wording version an upload consent attests to (ADR-0330: the Terms and AUP, no tick). Bump when the wording
 // at /legal/aup or on the create page changes; users re-attest under the new
 // name on their next upload (attest_upload_rights, migration 0146).
-export const RIGHTS_ATTESTATION_VERSION = 'terms-2026-11-07';
+export const RIGHTS_ATTESTATION_VERSION = 'aup-2026-12-23';
 
 // Catalog ids are lowercase slugs ('wan-2.5', 'veo-3.1-fast-kie'). Bounded
 // here so an unbounded string never reaches the PostgREST query string.
