@@ -106,3 +106,9 @@ test('no surface claims a refund the ledger has not made', () => {
     // And a pending refund shows no credit delta at all.
     assert.match(library, /row\.state === 'unknown' \|\| refundPending \? ''/);
 });
+
+test('a short the script writer refused reads as a refused topic when the job is polled, as it does on submit', async () => {
+    const job = await (await get({ ok: true, state: 'REFUNDED', credits: 217, model_id: 'auto-short-32s', error_code: 'script_refused' })).json();
+    assert.equal(job.error_code, 'topic_refused');
+    assert.equal(failedJobCopy(job), ERROR_COPY.topic_refused);
+});

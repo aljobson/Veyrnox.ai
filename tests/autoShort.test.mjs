@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { start, onStepOutcome, parentRef } from '../lib/autoShort.js';
 import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, NARRATION_SPOKEN_CHARS, SYSTEM_PROMPT, spokenChars, spokenWords, trimNarration } from '../lib/autoShortScript.js';
+import { publicErrorCode } from '../lib/jobState.js';
 import { copyUrlToR2 } from '../packages/adapters/r2Copy.js';
 
 const NARRATION = Array.from({ length: 78 }, (_, i) => (i === 77 ? 'end.' : `w${i}`)).join(' ');
@@ -111,6 +112,35 @@ test('happy path: script, voice + four scenes, stitch, parent stored, no refund'
     assert.equal(w.calls.stored.p_r2_key, 'auto-short/job-1/stitch-0.mp4');
     assert.equal(w.calls.stored.p_mime_type, 'video/mp4');
     assert.deepEqual(w.calls.refunds, []);
+});
+
+test('an unusable script is asked for once more; a second one, a refusal or a failed call is not', async () => {
+    const good = { ok: true, content: JSON.stringify(SCRIPT) };
+    const run = async (...replies) => {
+        const w = world();
+        let asked = 0;
+        const r = await start({ jobId: 'job-1', topic: 'octopuses' }, { ...w.deps, chat: async () => replies[asked++] });
+        return { asked, error: r.error, refunds: w.calls.refunds.length, submits: w.calls.submits.length };
+    };
+    assert.deepEqual(await run({ ok: true, content: 'not json' }, good), { asked: 2, error: undefined, refunds: 0, submits: 5 });
+    assert.deepEqual(await run({ ok: true, content: 'not json' }, { ok: true, content: '{}' }, good), { asked: 2, error: 'script_invalid', refunds: 1, submits: 0 });
+    assert.deepEqual(await run({ ok: true, content: '{"refused":true,"reason":"unsafe"}' }, good), { asked: 1, error: 'script_refused_unsafe', refunds: 1, submits: 0 });
+    assert.deepEqual(await run({ ok: false }, good), { asked: 1, error: 'script_failed', refunds: 1, submits: 0 });
+});
+
+test('a refusal keeps a known reason and drops anything else the model writes', () => {
+    const why = (reason) => parseScript(JSON.stringify({ refused: true, reason })).error;
+    for (const r of ['unsafe', 'person', 'not_factual']) {
+        assert.equal(why(r), `script_refused_${r}`);
+        assert.equal(publicErrorCode(why(r)), `topic_refused_${r}`);
+    }
+    for (const r of [undefined, 'Jane Doe', { a: 1 }, 'toString']) assert.equal(why(r), 'script_refused');
+});
+
+test('the writer may state facts about public figures but never shows a real person', () => {
+    assert.match(SYSTEM_PROMPT, /may name a public figure, living or historical, only to state well-documented facts/);
+    assert.match(SYSTEM_PROMPT, /Scenes never name, show or resemble a real person/);
+    assert.match(SYSTEM_PROMPT, /Never include private people, children, violence, or sexual content/);
 });
 
 test('a refused script fails the parent and refunds once, with no provider spend', async () => {

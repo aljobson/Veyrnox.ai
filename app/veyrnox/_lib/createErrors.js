@@ -74,9 +74,12 @@ export const ERROR_COPY = {
   source_length_unknown: 'We could not read that file\'s length. Try an MP4 saved by your phone or a video editor, or a WAV or MP3 without cover art. Nothing was charged.',
   lipsync_video_length_unknown: 'We could not verify the video\'s visual duration for lip sync. Export a plain MP4 with one video track and try again. Nothing was charged.',
   lipsync_audio_exceeds_video: 'The speech is longer than the video. Use shorter speech or a longer video so the ending is not cut off. Nothing was charged.',
+  topic_refused_unsafe: 'Shorts can\'t include sexual content, violence or children. Try a different topic. Credits refunded.',
+  topic_refused_person: 'Shorts can\'t cover private people or unproven claims about a real person. Try a different topic. Credits refunded.',
+  topic_refused_not_factual: 'Shorts only cover facts, and this topic isn\'t something a short factual video can explain. Try a factual topic. Credits refunded.',
   consent_required:      'Tick the consent box: you need to own the file you uploaded, or have the permission of everyone in it. Nothing was charged.',
   'inputs_invalid:topic':'A topic is 3 to 200 characters of plain text on one line. Nothing was charged.',
-  topic_refused:        'That topic can\'t be made into a short: try a factual subject without real people. Credits refunded.',
+  topic_refused:        'That idea can\'t be made into a short. Try a different one. Credits refunded.',
   dialogue_invalid:      'Write one line per speaker, like "Ana: Hello!", with up to four speakers. Nothing was charged.',
   // Video agent (ADR-0074). Plan errors happen before any charge; the run errors are worded for a refund that has landed.
   video_agent_unavailable: 'The video agent isn\'t open yet. Nothing was charged.',

@@ -4,7 +4,7 @@ import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) { return next(s === 'next/server' ? 'next/server.js' : s,c); }`));
 const { finishGenerationSubmit } = await import('../lib/generationProviderSubmit.js');
 for (const templateSwap of [false, true]) for (const [errorCode, error, status] of [
-  ['script_refused', 'topic_refused', 422], ['provider_moderation', 'provider_moderation', 422],
+  ['script_refused', 'topic_refused', 422], ['script_refused_person', 'topic_refused_person', 422], ['provider_moderation', 'provider_moderation', 422],
   ['provider_input_rejected', 'provider_input_rejected', 422], ['other', 'provider_submit_failed', 502],
 ]) test(`refusal ${errorCode}, swap=${templateSwap}: byte-exact body even when refund fails`, async t => {
   const calls = [];
