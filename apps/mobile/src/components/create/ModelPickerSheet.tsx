@@ -11,6 +11,8 @@ import { fetchPremiumModels } from '../../lib/premiumModels';
 import { MIN_TARGET, selectedState } from '../../lib/a11y';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ds } from '../../theme';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 interface ModelPickerSheetProps {
     readonly visible: boolean;
@@ -34,6 +36,7 @@ function findModels(models: readonly CatalogModel[], query: string): readonly Ca
 // each with its catalog price for the shortest run ("from N credits") and today's free runs where there are some.
 // The form's Generate button still shows the exact cost for the chosen length and settings.
 export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft, attachedKinds = [], onPick, onClose }: ModelPickerSheetProps) {
+    const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     // Price range chips, like the web picker: thirds of the catalog prices, shown only when there are three prices to split.
     const [tier, setTier] = useState<Tier | null>(null);
@@ -55,7 +58,7 @@ export function ModelPickerSheet({ visible, models: choices, currentId, freeLeft
     const none = shown.length === 0;
     useAnnouncement(visible && none ? t('app.create.modelPicker.none') : null, { everywhere: true });
     return (
-        <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet}>
                 <View style={styles.head}>
                     <Text variant="title3" tone="primary" accessibilityRole="header" style={styles.title}>{t('chat.model.title')}</Text>

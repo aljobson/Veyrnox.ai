@@ -9,7 +9,7 @@ let intro: any = {};
 let listeners: Record<string, (on: boolean) => void> = {};
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../src/lib/haptics', () => ({ playLanding: jest.fn(async () => {}) }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
 jest.mock('../src/components/BrandIntro', () => ({
     BrandIntro: (props: any) => { intro = props; return require('react').createElement('intro', props); },
 }));

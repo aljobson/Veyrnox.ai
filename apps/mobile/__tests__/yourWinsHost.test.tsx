@@ -7,7 +7,7 @@ const mockPush=jest.fn();
 jest.mock('expo-router',()=>({usePathname:()=>'/account',router:{push:(...args:unknown[])=>mockPush(...args)}}));
 jest.mock('../src/lib/appCache',()=>({subscribeCacheUser:()=>()=>{}}));
 jest.mock('../src/lib/haptics',()=>({playSuccess:jest.fn()}));
-jest.mock('../src/components/ui/useReducedMotion',()=>({useReducedMotion:()=>true}));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: ()=>true, useReducedMotionResolved: ()=>true }));
 jest.mock('../src/components/VeyCharacter',()=>({VeyCharacter:(props:object)=>require('react').createElement(require('react-native').View,{...props,testID:'vey'})}));
 // Load React Native's lazy host exports before replacing timers.
 void [RN.View, RN.Text, RN.Pressable, RN.Modal];

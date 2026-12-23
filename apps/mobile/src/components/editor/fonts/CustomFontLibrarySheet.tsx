@@ -10,6 +10,8 @@ import { Action } from '../EditorControls';
 import { IconLabel, Text as UiText } from '../../ui';
 import { KeyboardScreen } from '../../KeyboardScreen';
 import { KeyboardFormScrollView } from '../../KeyboardFormScrollView';
+import { useReducedMotionResolved } from '../../ui/useReducedMotion';
+import { modalAnimationType } from '../../ui/modalMotion';
 
 type Props = {
     visible: boolean; fonts: readonly CustomFont[]; actions: EditorFontActions; used: Readonly<Record<string, number>>;
@@ -18,6 +20,7 @@ type Props = {
 const empty = { name: '', credit: '', usage: '', url: '', confirmed: false };
 
 export function CustomFontLibrarySheet({ visible, fonts, actions, used, selected, onUse, onClose }: Props) {
+    const reducedMotion = useReducedMotionResolved();
     const [adding, setAdding] = useState(false), [form, setForm] = useState(empty);
     const set = (key: keyof typeof form, value: string | boolean) => setForm(current => ({ ...current, [key]: value }));
     const importFont = async () => {
@@ -31,7 +34,7 @@ export function CustomFontLibrarySheet({ visible, fonts, actions, used, selected
         { text: rawText(t('editorFont.cancel')), style: 'cancel' },
         { text: rawText(t('editorFont.removeConfirm')), style: 'destructive', onPress: () => { void actions.remove(font); } },
     ]);
-    return <Modal visible={visible} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} allowSwipeDismissal={!actions.busy}
+    return <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} allowSwipeDismissal={!actions.busy}
         onRequestClose={() => { if (!actions.busy) onClose(); }} accessibilityViewIsModal>
         <SafeAreaView style={sheet.screen} edges={['top', 'right', 'bottom', 'left']}>
             <View style={sheet.header}>

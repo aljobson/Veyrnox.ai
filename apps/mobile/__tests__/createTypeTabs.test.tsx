@@ -5,7 +5,7 @@ import { CreateTypeTabs, createTypeLabel, type CreateType } from '../src/compone
 import { chooseLocale, t } from '../src/lib/i18n';
 
 let mockReduced = false;
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.Image];
 let root: Root;
 let scrollTo: jest.SpyInstance;

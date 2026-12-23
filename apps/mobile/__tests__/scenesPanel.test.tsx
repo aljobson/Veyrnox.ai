@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { ScenesPanel } from '../src/components/editor/tools/ScenesPanel';
 import type { ComponentProps } from 'react';
 void [Pressable, Text, View];
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 
 let root: Root;
 const onDetect = jest.fn(), onCancel = jest.fn(), onToggle = jest.fn(), onPreview = jest.fn(), onApply = jest.fn();

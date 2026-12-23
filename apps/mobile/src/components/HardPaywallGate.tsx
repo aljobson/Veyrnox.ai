@@ -38,6 +38,8 @@ import { SixPillarGuide } from './paywall/SixPillarGuide';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { captureEvent } from '../lib/analytics/events';
+import { useReducedMotionResolved } from './ui/useReducedMotion';
+import { modalAnimationType } from './ui/modalMotion';
 
 // Always guard paid submissions. Browsing and saved-model navigation never open an offer.
 function useGateBalance(pathname: string | null) {
@@ -95,6 +97,7 @@ function useGateBalance(pathname: string | null) {
 }
 
 export function HardPaywallGate({ children }: { children: ReactNode }) {
+    const reducedMotion = useReducedMotionResolved();
     const billing = useBilling();
     const generationAccess = billing.generationActive ?? billing.paidAccess;
     const pathname = usePathname();
@@ -205,7 +208,7 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
             if (navigating.current) return;
             restore();
             offerDismissed();
-        }} onShow={() => { navigating.current = false; setPresented(true); }} animationType="slide" onRequestClose={() => setPresentation(null)}>
+        }} onShow={() => { navigating.current = false; setPresented(true); }} animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => setPresentation(null)}>
             {show ? <LockedScreen onNavigate={leaveForLink} presented={presented} requested={requested} checking={state === 'checking'} unknown={state === 'unknown'} onRetry={retry} onClose={() => setPresentation(null)} /> : null}
         </Modal>
     </>;

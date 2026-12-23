@@ -14,7 +14,7 @@ jest.mock('../src/lib/i18n', () => {
         plural: (key: string, count: number, vars?: Record<string, string | number>) => fill(messages[`${key}.${count === 1 ? 'one' : 'other'}`] ?? key, { count, ...vars }),
     };
 });
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 
 let root: Root;
 const onFind = jest.fn(), onCancel = jest.fn(), onToggle = jest.fn(), onPreview = jest.fn(), onApply = jest.fn();

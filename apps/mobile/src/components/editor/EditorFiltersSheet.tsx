@@ -5,6 +5,8 @@ import type { Clip } from '../../lib/nativeEditorModel';
 import { studioColors as colors, fonts } from '../../theme';
 import { Slider } from './tools/Slider';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 type FilterPreset = 'none' | 'natural' | 'warm' | 'crisp' | 'mono';
 const PRESETS: readonly { id: FilterPreset; nameKey: 'editorParity.none' | 'editorParity.natural' | 'editorParity.warm' | 'editorParity.crisp' | 'editorParity.mono'; swatch: string }[] = [
@@ -21,10 +23,11 @@ export function editorFilterPreset(id: FilterPreset, strength: number): NonNulla
 }
 
 export function EditorFiltersSheet({ visible, clip, onClose, onPatch }: { visible: boolean; clip: Clip | null; onClose(): void; onPatch(patch: Partial<Clip>): void }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const [preset, setPreset] = useState<FilterPreset>('none'), [strength, setStrength] = useState(1);
     const apply = (nextPreset = preset, nextStrength = strength) => onPatch({ filter: editorFilterPreset(nextPreset, nextStrength) });
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityViewIsModal>
+    return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={onClose} accessibilityViewIsModal>
         <Pressable accessible={false} accessibilityRole="button" style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, {
             paddingBottom: Math.max(24, (insets?.bottom ?? 0) + 14),

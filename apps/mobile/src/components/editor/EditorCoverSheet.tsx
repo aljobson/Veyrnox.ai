@@ -12,6 +12,8 @@ import { PlaybackPreview } from './EditorPlayback';
 import type { FrameStore } from './editorFrameStore';
 import { ColourField } from './tools/ColourField';
 import { fromStart, sideways } from './tools/Slider';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export type EditorCover = { frame: number; text: string; text_color: string };
 
@@ -78,6 +80,7 @@ export function EditorCoverSheet({ initial, frameStore, total, timeline, aspectR
     initial: EditorCover; frameStore: FrameStore; total: number; timeline: Timeline; aspectRatio: number; api: Pick<ApiClient, 'request'>;
     localMediaUris: Record<string, string>; fontReady?(family: string): boolean; onFrame(frame: number): void; onCancel(): void; onSave(cover: EditorCover): void;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useSafeAreaInsets();
     const maxFrame = Math.max(0, total - 1);
     const [frame, setFrame] = useState(Math.max(0, Math.min(maxFrame, initial.frame)));
@@ -89,7 +92,7 @@ export function EditorCoverSheet({ initial, frameStore, total, timeline, aspectR
         setFrame(next); onFrame(next);
     };
     const time = (value: number) => `${Math.floor(value / timeline.fps / 60).toString().padStart(2, '0')}:${Math.floor(value / timeline.fps % 60).toString().padStart(2, '0')}`;
-    return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel} accessibilityViewIsModal>
+    return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="fullScreen" onRequestClose={onCancel} accessibilityViewIsModal>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
             <View testID="editor-cover-header" style={[styles.header, { minHeight: 64 + insets.top, paddingTop: insets.top,
                 paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right }]}>

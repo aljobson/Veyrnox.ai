@@ -16,8 +16,11 @@ import { useAnnouncement } from '../../lib/useAnnouncement';
 import type { EditorSaveSync } from './useEditorSaveSync';
 import { saveSheetStyles } from './EditorSaveSheets';
 import { VeyLoader } from '../VeyLoader';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export function EditorVersionsSheet({ sync, api, projectId }: { sync: EditorSaveSync; api: ApiClient; projectId: string }) {
+    const reducedMotion = useReducedMotionResolved();
     const visible = sync.sheet === 'versions';
     const generation = useRef(0), previewGeneration = useRef(0);
     const [versions, setVersions] = useState<Version[]>([]);
@@ -56,7 +59,7 @@ export function EditorVersionsSheet({ sync, api, projectId }: { sync: EditorSave
         finally { if (sync.live() && ticket === previewGeneration.current) setPreviewBusy(false); }
     };
     const timeline = timelineOf(preview?.document.timeline);
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={sync.closeVersions} accessibilityViewIsModal>
+    return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={sync.closeVersions} accessibilityViewIsModal>
         <View style={saveSheetStyles.backdrop}><Card style={saveSheetStyles.surface} accessibilityViewIsModal>
             <Text variant="title2" accessibilityRole="header">{t('projects.savedversions')}</Text>
             {error || sync.problem ? <Text accessibilityRole="alert">{error || sync.problem}</Text> : null}

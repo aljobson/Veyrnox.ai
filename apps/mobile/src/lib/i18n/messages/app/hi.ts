@@ -1493,6 +1493,8 @@ export default {
   "cinemaBrowse.moreFailed": "और लोड नहीं हो सका। फिर कोशिश करने के लिए टैप करें।",
   "cinemaBrowse.watchOnlyShort": "अभी तक यहाँ सिर्फ़ छोटी क्लिप हैं। लंबे टाइटल आगे मिल सकते हैं।",
   "cinemaBrowse.showMore": "और दिखाएँ",
+  "cinemaBrowse.previousTitle": "पिछला शीर्षक",
+  "cinemaBrowse.nextTitle": "अगला शीर्षक",
   "cinemaBrowse.mystery": "रहस्य",
   "cinemaBrowse.openTitle": "खोलें",
   "cinemaBrowse.play": "चलाएँ",

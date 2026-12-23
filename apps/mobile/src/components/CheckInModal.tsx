@@ -19,6 +19,8 @@ import { useOptionalPromptsHeld } from '../lib/optionalPrompts';
 import { colors } from '../theme';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+import { useReducedMotionResolved } from './ui/useReducedMotion';
+import { modalAnimationType } from './ui/modalMotion';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const dismissed = new Map<string, string>();
@@ -32,6 +34,7 @@ export function CheckInModal() {
 }
 
 function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const reader = useMemo(() => checkinStatusReader(api, owner), [api, owner]);
     const [status, setStatus] = useState<CheckinStatus | null>(null);
@@ -99,7 +102,7 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
     }, [open, status]);
     if (!isCheckinStatus(status)) return null;
     const day = status.claimed_today ? Math.min(status.streak, 6) : status.next_day;
-    return <Modal visible={open} transparent animationType="fade" onRequestClose={close} accessibilityViewIsModal>
+    return <Modal visible={open} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={close} accessibilityViewIsModal>
         <View style={[styles.backdrop, modalSafePadding(insets, 24)]} onAccessibilityEscape={close}><ScrollView style={styles.scroll} contentContainerStyle={styles.card}>
             <Text accessibilityRole="header" style={styles.title}>{t('checkin.title')}</Text>
             <Text style={styles.body}>{t('checkin.copy')}</Text>

@@ -1467,6 +1467,8 @@ export default {
   "cinemaBrowse.moreFailed": "続きを読み込めませんでした。タップして再試行してください。",
   "cinemaBrowse.watchOnlyShort": "今のところ短いクリップだけです。長い作品はこの先にあるかもしれません。",
   "cinemaBrowse.showMore": "さらに表示",
+  "cinemaBrowse.previousTitle": "前のタイトル",
+  "cinemaBrowse.nextTitle": "次のタイトル",
   "cinemaBrowse.mystery": "ミステリー",
   "cinemaBrowse.openTitle": "開く",
   "cinemaBrowse.play": "再生",

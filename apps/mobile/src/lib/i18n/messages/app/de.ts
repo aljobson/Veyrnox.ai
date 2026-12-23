@@ -1494,6 +1494,8 @@ export default {
   "cinemaBrowse.moreFailed": "Weitere Inhalte konnten nicht geladen werden. Tippe zum Wiederholen.",
   "cinemaBrowse.watchOnlyShort": "Bisher nur kurze Clips. Längere Titel kommen vielleicht weiter hinten.",
   "cinemaBrowse.showMore": "Mehr anzeigen",
+  "cinemaBrowse.previousTitle": "Vorheriger Titel",
+  "cinemaBrowse.nextTitle": "Nächster Titel",
   "cinemaBrowse.mystery": "Mystery",
   "cinemaBrowse.openTitle": "Öffnen",
   "cinemaBrowse.play": "Abspielen",

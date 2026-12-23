@@ -37,7 +37,7 @@ jest.mock('react-native-reanimated', () => {
     };
 });
 let mockReduced = false;
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
 jest.mock('../src/lib/haptics', () => ({ ...jest.requireActual('../src/lib/haptics'), playSelection: jest.fn() }));
 
 let root: Root;

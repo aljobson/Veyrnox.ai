@@ -11,11 +11,14 @@ import { t, rawText } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { subscribeCacheUser } from '../../lib/appCache';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 export function MusicPublication({ song }: { song: MusicSongDetail }) {
     const { generation } = useAuth();
     return <PublicationBody key={`${song.id}:${generation}`} song={song} />;
 }
 function PublicationBody({ song }: { song: MusicSongDetail }) {
+    const reducedMotion = useReducedMotionResolved();
     const { api } = useAuth(), s = useThemedStyles(sheets);
     const [round, setRound] = useState(0);
     const flow = useMemo(() => createPublicationFlow(api, song.id), [api, song.id, round]);
@@ -57,7 +60,7 @@ function PublicationBody({ song }: { song: MusicSongDetail }) {
         </>}
         {message ? <Text accessibilityRole="alert">{message}</Text> : null}
         {state.pending ? <Button label={t('musicPublication.retry')} disabled={state.busy || read?.state !== 'on'} onPress={() => void flow.publish(state.pending!)} /> : null}
-        <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+        <Modal visible={open} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
             <SafeKeyboardFormScrollView contentContainerStyle={s.dialog} gutter={ds.space.lg}>
                 <Text variant="title2">{t('musicPublication.title')}</Text>
                 <Text>{t('musicPublication.explanation')}</Text>

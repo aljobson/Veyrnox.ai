@@ -68,4 +68,6 @@ export default {
     'cinemaBrowse.songs.failed': 'Could not load AI Songs. Tap to retry.',
     'cinemaBrowse.watchOnlyShort': 'Only short clips here so far. Longer titles may be further on.',
     'cinemaBrowse.showMore': 'Show more',
+    'cinemaBrowse.previousTitle': 'Previous title',
+    'cinemaBrowse.nextTitle': 'Next title',
 } as const;

@@ -42,6 +42,8 @@ import { PlaybackPreview } from './EditorPlayback';
 import { BestCutProgressCard } from './BestCutProgressCard';
 import { createFrameStore } from './editorFrameStore';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 type Result = { timeline: Timeline; before: Timeline; plan: BestCutPlan | null; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number };
 type Props = { canvasAspect?: Timeline['aspect']; api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
 type LocalVideo = { uri: string; size?: number | null; durationSeconds?: number | null; mimeType?: string | null; name?: string | null; width?: number | null; height?: number | null };
@@ -60,6 +62,7 @@ const messageParameters = (parameters: Readonly<Record<string, unknown>>): Recor
     return values;
 };
 export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const links = useAssetLinks(api);
     const [account] = useState(() => getCacheUser() || '');
@@ -324,8 +327,8 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             if (!choice.valid()) { setMessage(t('bestCut.stale')); setApplyBlocked(true); return; }
             apply(shorter ? choice.shorter : choice.both);
         }} />;
-    if (appConsentOpen && readingPrivacy) return <Modal visible animationType="slide" onRequestClose={() => setReadingPrivacy(false)}><LegalSheetContent doc="privacy" onClose={() => setReadingPrivacy(false)} /></Modal>;
-    return <Modal visible animationType="slide" onRequestClose={() => { if (appConsentOpen) { answerAppConsent(false); return; } abort.current.abort(); onClose(); }}><View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: 16 }, contentInsets]}>
+    if (appConsentOpen && readingPrivacy) return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => setReadingPrivacy(false)}><LegalSheetContent doc="privacy" onClose={() => setReadingPrivacy(false)} /></Modal>;
+    return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => { if (appConsentOpen) { answerAppConsent(false); return; } abort.current.abort(); onClose(); }}><View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: 16 }, contentInsets]}>
         <View style={styles.header}>
             <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('bestCut.close'))} onPress={closeSheet} style={styles.headerButton}><Icon name="close" size={24} tint={colors.text} /></Pressable>
             <Text variant="title3">{t('editorSimple.aiEdit')}</Text>

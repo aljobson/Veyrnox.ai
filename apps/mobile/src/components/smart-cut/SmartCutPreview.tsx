@@ -7,8 +7,11 @@ import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export function SmartCutPreview({ url, label, start, end, onClose }: { readonly url: string; readonly label: string; readonly start: number; readonly end: number; readonly onClose: () => void }) {
+    const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     const { width, height } = useWindowDimensions();
     const insets = useOptionalSafeAreaInsets();
@@ -33,7 +36,7 @@ export function SmartCutPreview({ url, label, start, end, onClose }: { readonly 
         return () => { ready.remove(); playing.remove(); time.remove(); player.pause(); };
     }, [end, player, start]);
     return (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>
             <ScrollView style={styles.scroll} contentContainerStyle={[styles.screen, modalSafePadding(insets, ds.space.lg)]} onAccessibilityEscape={onClose}>
                 <View style={styles.header}>
                     <View style={styles.copy}>

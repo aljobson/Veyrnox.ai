@@ -13,7 +13,10 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { StatusBar } from 'expo-status-bar';
 import { BestCutCanvas, PreviewPosition } from './BestCutCanvas';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 export function BestCutResult({ saveError, problem, onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { saveError?: string | null; problem?: string | null; onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const [open, setOpen] = useState(false), [view, setView] = useState<'before' | 'after'>('after');
     const [playing, setPlaying] = useState(false), [store] = useState(createFrameStore);
@@ -56,7 +59,7 @@ export function BestCutResult({ saveError, problem, onUndo, onBack, before, afte
             <Button variant="secondary" label={t('editorParity.reviewAiEdit')} onPress={() => show()} />
             <Button variant="tertiary" label={t('bestCut.backEditor')} onPress={onBack} />
         </ScrollView>
-    <Modal visible={open} onRequestClose={closeReview} animationType="slide">
+    <Modal visible={open} onRequestClose={closeReview} animationType={modalAnimationType(reducedMotion, 'slide')}>
         <ScrollView style={styles.screen} contentContainerStyle={[styles.modal, modalSafePadding(insets, 24)]}>
             <View style={styles.modalHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeAiEditReview')} onPress={closeReview} style={styles.close}><Icon name="close" size={24} tint={colors.text} /></Pressable><Text variant="title3">{t('editorParity.aiEditReview')}</Text><View style={styles.close} /></View>
             {details}

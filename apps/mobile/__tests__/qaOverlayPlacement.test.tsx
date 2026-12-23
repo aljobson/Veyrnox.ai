@@ -10,7 +10,7 @@ import { webSequenceV3 } from './fixtures/webSequenceV3';
 jest.mock('../src/components/editor/EditorMediaPreview', () => ({ EditorMediaPreview: () => null }));
 
 jest.mock('../src/lib/haptics', () => ({ playSuccess: jest.fn() }));
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true, useReducedMotionResolved: () => true }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('expo-router', () => ({ usePathname: () => '/create', router: { push: jest.fn() } }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'a', subscribeCacheUser: () => () => {} }));

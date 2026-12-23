@@ -4,6 +4,8 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { clipAt, splitClip, updateClip, type Clip, type Selection, type Timeline } from '../../lib/nativeEditorModel';
 import { studioColors as colors, fonts } from '../../theme';
 import { t } from '../../lib/i18n';
+import { useReducedMotionResolved } from '../ui/useReducedMotion';
+import { modalAnimationType } from '../ui/modalMotion';
 
 export function EditorTrimSheet({ visible, timeline, selection, playhead, onClose, onApply, canMove, onMove }: {
     visible: boolean;
@@ -15,6 +17,7 @@ export function EditorTrimSheet({ visible, timeline, selection, playhead, onClos
     canMove?(direction: -1 | 1): boolean;
     onMove?(direction: -1 | 1): void;
 }) {
+    const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const clip = useMemo(() => clipAt(timeline, selection) as Clip | undefined, [timeline, selection]);
     const media = clip?.mediaId ? timeline.media[clip.mediaId] : undefined;
@@ -30,7 +33,7 @@ export function EditorTrimSheet({ visible, timeline, selection, playhead, onClos
         setFrom(next); setLength(current => Math.min(current, sourceFrames - next));
     };
     const adjustOut = (delta: number) => setLength(current => Math.max(1, Math.min(maxLength, current + delta)));
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityViewIsModal>
+    return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={onClose} accessibilityViewIsModal>
         <Pressable accessible={false} accessibilityRole="button" style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, {
             paddingBottom: Math.max(22, (insets?.bottom ?? 0) + 12),
