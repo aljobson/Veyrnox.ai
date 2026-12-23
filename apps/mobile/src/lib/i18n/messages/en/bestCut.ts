@@ -60,7 +60,7 @@ export default {
     "bestCut.ready": "Ready",
     "bestCut.complete": "Cut ready",
     "bestCut.no-speech": "No speech found",
-    "bestCut.noSpeech": "Smart Cut needs spoken video. No speech was found in these clips. You have not been charged.",
+    "bestCut.noSpeech": "No speech found in these clips. Not charged.",
     "bestCut.chooseAnother": "Choose Another",
     "bestCut.tryAnyway": "Try Anyway",
     "bestCut.tryLimit": "Keeping all clips unedited would exceed 60 seconds. Choose fewer clips.",
