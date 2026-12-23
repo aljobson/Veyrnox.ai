@@ -1,30 +1,42 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
-import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
+import { getStoredSession, getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../../_lib/gateway';
+import { accountLabel } from '../../_lib/account';
 import { useCatalog } from '../../_lib/useCatalog';
 import { canvasStorageKey, canvasWorkspaceFromStarter, serializeCanvasWorkspace } from '../../_lib/canvasWorkspace';
 import {
-  addCanvasV2Node, autoLayoutCanvasV2, openCanvasV2Spot, canvasV2FreeArea, canvasV2Inputs, canvasV2PromptFor, canvasV2StorageKey, connectCanvasV2, emptyCanvasV2,
-  fitCanvasV2, parseWorkspaceAny, removeCanvasV2Node, revealCanvasV2Node, serializeCanvasV2, updateCanvasV2Node, upgradeV1Canvas, zoomCanvasV2,
+  CANVAS_V2_NODE, CANVAS_V2_PORT_Y, addCanvasV2Node, addLinkedCanvasV2Node, autoLayoutCanvasV2, openCanvasV2Spot, canvasV2ComposerPlace, canvasV2ImageReferences, canvasV2Inputs,
+  canvasV2PromptFor, canvasV2StorageKey, connectCanvasV2, disconnectCanvasV2, emptyCanvasV2, fitCanvasV2, parseWorkspaceAny, removeCanvasV2Node, revealCanvasV2Node,
+  serializeCanvasV2, updateCanvasV2Node, upgradeV1Canvas, wouldCycle, zoomCanvasV2,
 } from '../../_lib/canvasV2Graph.mjs';
 import { CANVAS_V2_EXAMPLE_ASSETS, FOREST_RELAY_KEYS, forestRelayExample } from '../../_lib/canvasV2Examples.mjs';
-import { canvasV2AttemptKey, submitCanvasV2Run } from '../../_lib/canvasV2Run.js';
+import { canvasV2AttemptKey, canvasV2Fingerprint, submitCanvasV2Run } from '../../_lib/canvasV2Run.js';
 import { CanvasV2Board } from './CanvasV2Board';
-import { CanvasV2Dock } from './CanvasV2Dock';
+import { CanvasV2Dock, CanvasV2ViewBar } from './CanvasV2Dock';
 import { CanvasV2ActionBar } from './CanvasV2ActionBar';
 import { CanvasV2Composer } from './CanvasV2Composer';
-import { CanvasV2Starters } from './CanvasV2Starters';
+import { CanvasV2AddMenu } from './CanvasV2AddMenu';
+import { CanvasV2Assets } from './CanvasV2Assets';
+import { CanvasV2Header } from './CanvasV2Header';
+import { CanvasV2Panel } from './CanvasV2Panel';
+import { CanvasV2MenuItem, CanvasV2Popover } from './CanvasV2Popover';
+import { Icon } from '../Icon';
 import { CanvasV2Expanded, CanvasV2CommentDialog } from './CanvasV2Dialogs';
 import { useCanvasV2Jobs } from './useCanvasV2Jobs';
 import { pushJobHistory } from '../../_lib/jobHistory';
 
 const NO_NODES = [];
+const COMPACT = 820; // below this board width the two bottom toolbars would touch
+const ACTIONS_WIDTH = 408;
+const NOTICE_MS = 6000;
+const WIDE_SCREEN = '(min-width: 1024px)';
+const isTyping = target => target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable]'));
 
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 const actor = () => getStoredUserId() || 'guest';
-const NOTICES = { price_changed: 'app.canvasV2.priceChanged', sign_in: 'app.canvasV2.signIn', insufficient_credits: 'app.canvasV2.insufficient', send_failed: 'app.canvasV2.sendFailed', empty_prompt: 'app.canvasV2.emptyPrompt', not_ready: 'app.canvasV2.catalogStale', no_job: 'app.canvasV2.sendFailed' };
+const NOTICES = { price_changed: 'app.canvasV2.priceChanged', sign_in: 'app.canvasV2.signIn', insufficient_credits: 'app.canvasV2.insufficient', send_failed: 'app.canvasV2.sendFailed', empty_prompt: 'app.canvasV2.emptyPrompt', not_ready: 'app.canvasV2.catalogStale', no_job: 'app.canvasV2.sendFailed', refused: 'app.canvasV2.refused', too_many: 'app.canvasV2.tooMany' };
 
 export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
   const { t } = useI18n();
@@ -37,7 +49,12 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
   const [connecting, setConnecting] = useState(null);
   const [showEdges, setShowEdges] = useState(true);
   const [showMinimap, setShowMinimap] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [name, setName] = useState('');
+  const [hand, setHand] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [grown, setGrown] = useState(false); // the composer at its taller size
+  const [files, setFiles] = useState(null); // the files drawer: { tab, targetId }
   const [confirming, setConfirming] = useState('');
   const [notice, setNotice] = useState('');
   const [composerNotice, setComposerNotice] = useState({ id: null, text: '' });
@@ -45,6 +62,7 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
   const [commenting, setCommenting] = useState(null);
   const stageRef = useRef(null);
   const inFlight = useRef(new Set());
+  const ownerRef = useRef(null);
   const fitPending = useRef(true);
 
   const titles = useMemo(() => Object.fromEntries(Object.entries(FOREST_RELAY_KEYS).map(([name, key]) => [name, t(key)])), [t]);
@@ -77,7 +95,10 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
       const saved = parseWorkspaceAny(v2, v1, { allowList: CANVAS_V2_EXAMPLE_ASSETS });
       const next = saved || starterBoard(requestedStarter === 'film' || requestedStarter === 'music-video' ? requestedStarter : 'example');
       if (!saved) persist(next, account);
+      ownerRef.current = account;
       setOwner(account);
+      setFiles(null); setExpanded(null); setCommenting(null); // nothing of the last account stays open
+      setName((accountLabel(getStoredSession())?.name || '').split(' ')[0]);
       setWorkspace(next);
       setSelectedId(null);
       setConnecting(null);
@@ -86,6 +107,24 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     load();
     return onSessionChange(load);
   }, [requestedStarter, starterBoard, persist]);
+
+  useEffect(() => { setPanel(window.matchMedia(WIDE_SCREEN).matches); }, []);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    const key = event => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+      if (event.key === 'v' || event.key === 'V') setHand(false);
+      if (event.key === 'h' || event.key === 'H') setHand(true);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
 
   const ready = workspace !== null;
   useEffect(() => {
@@ -102,7 +141,9 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     setViewport(fitCanvasV2(workspace.nodes, size.width, size.height));
   }, [workspace, size]);
 
+  // A change started under one account never lands on another account's board: late replies are dropped here.
   const commit = useCallback(change => {
+    if (ownerRef.current !== owner) return;
     setWorkspace(current => {
       if (!current) return current;
       const next = change(current);
@@ -123,14 +164,18 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
   const create = async (node, choice) => {
     if (!choice || inFlight.current.has(node.id)) return;
     inFlight.current.add(node.id);
-    const key = canvasV2AttemptKey(node.run, makeIdempotencyKey);
-    setComposerNotice({ id: node.id, text: '' });
-    patchNode(node.id, { model: choice.model.id, run: { state: 'submitting', idempotencyKey: key } });
     const prompt = canvasV2PromptFor(workspace, node.id);
-    const run = await submitCanvasV2Run({ fetcher: gatewayFetch, model: choice.model, prompt, settings: node.settings, price: choice.price, idempotencyKey: key });
+    const references = node.settings?.refs === false ? [] : canvasV2ImageReferences(workspace, node.id);
+    const request = { model: choice.model, prompt, settings: node.settings, references, price: choice.price };
+    const sent = canvasV2Fingerprint(request);
+    const key = canvasV2AttemptKey(node.run, makeIdempotencyKey, sent);
+    setComposerNotice({ id: node.id, text: '' });
+    patchNode(node.id, { model: choice.model.id, run: { state: 'submitting', idempotencyKey: key, sent } });
+    const run = await submitCanvasV2Run({ fetcher: gatewayFetch, ...request, idempotencyKey: key });
     inFlight.current.delete(node.id);
+    if (ownerRef.current !== owner) return;
     const { error, expectedCredits, ...saved } = run;
-    patchNode(node.id, { run: error && run.state !== 'failed' ? { state: 'idle' } : { ...saved, ...(error ? { error } : {}) } });
+    patchNode(node.id, { run: error && run.state !== 'failed' ? { state: 'idle' } : { ...saved, ...(error ? { error, sent } : {}) } });
     if (run.state === 'queued') {
       notifyBalanceChanged();
       pushJobHistory({ job_id: run.jobId, model_id: choice.model.id, name: choice.model.name, credits: run.confirmedCredits, prompt });
@@ -142,30 +187,42 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     if (confirming !== id && workspace.nodes.length) { setConfirming(id); return; }
     const next = starterBoard(id);
     commit(() => next);
-    setMenu(false); setConfirming(''); setSelectedId(null);
+    setConfirming(''); setSelectedId(null); setFiles(null);
+    if (!window.matchMedia(WIDE_SCREEN).matches) setPanel(false);
     fitPending.current = true;
   };
 
   const select = id => {
     setSelectedId(id);
     setConnecting(null);
+    setGrown(false);
     const node = workspace.nodes.find(item => item.id === id);
     if (node) setViewport(current => revealCanvasV2Node(current, node, size));
   };
   const selected = workspace?.nodes.find(item => item.id === selectedId) || null;
-  const free = canvasV2FreeArea(size);
 
   const zoomBy = factor => setViewport(current => zoomCanvasV2(current, current.zoom * factor, { x: size.width / 2, y: size.height / 2 }));
   const center = (x, y) => setViewport(current => ({ ...current, x: Math.round(size.width / 2 - x * current.zoom), y: Math.round(size.height / 2 - y * current.zoom) }));
-  const add = type => {
-    const centre = { x: Math.round((size.width / 2 - viewport.x) / viewport.zoom - 144), y: Math.round((size.height / 2 - viewport.y) / viewport.zoom - 124) };
-    const at = openCanvasV2Spot(workspace, centre);
-    setViewport(current => revealCanvasV2Node(current, at, size));
-    commit(current => {
-      const next = addCanvasV2Node(current, type, { ...at, title: t(`app.canvasV2.node.${type}`) });
-      if (next !== current) setSelectedId(next.nodes[next.nodes.length - 1].id);
-      return next;
-    });
+  // Every way to add a card ends here: the change is worked out once, saved, and the new card opened and brought into view.
+  const place = change => {
+    const next = change(workspace);
+    if (next === workspace) { setNotice(t('app.canvasV2.boardFull')); return false; }
+    commit(change);
+    const added = next.nodes[next.nodes.length - 1];
+    setSelectedId(added.id);
+    setConnecting(null);
+    setViewport(current => revealCanvasV2Node(current, added, size));
+    return true;
+  };
+  const add = (type, input = {}) => {
+    const centre = { x: Math.round((size.width / 2 - viewport.x) / viewport.zoom - CANVAS_V2_NODE.width / 2), y: Math.round((size.height / 2 - viewport.y) / viewport.zoom - CANVAS_V2_NODE.height / 2) };
+    return place(current => addCanvasV2Node(current, type, { title: t(`app.canvasV2.node.${type}`), ...input, ...openCanvasV2Spot(current, centre) }));
+  };
+  const addAfter = (anchor, type, input = {}) => place(current => addLinkedCanvasV2Node(current, anchor.id, type, 'after', { title: t(`app.canvasV2.node.${type}`), ...input }));
+  const describe = (type, body) => {
+    const added = selected && type !== 'prompt' ? addAfter(selected, type, { body }) : add(type, { body });
+    if (added && !window.matchMedia(WIDE_SCREEN).matches) setPanel(false);
+    return added;
   };
 
   if (!workspace) return <p role="status" className="px-4 py-12 text-sm text-vx-fg-muted">{t('app.canvasV2.loading')}</p>;
@@ -176,44 +233,71 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     { id: 'film', label: t('app.film.canvas.starter.film') },
     { id: 'music-video', label: t('app.film.canvas.starter.music-video') },
   ].map(item => ({ ...item, workspace: starterBoard(item.id) }));
+  const target = files?.targetId ? workspace.nodes.find(node => node.id === files.targetId) || null : null;
+  const pickNode = node => {
+    if (target) commit(current => connectCanvasV2(current, node.id, target.id)); else select(node.id);
+    setFiles(null);
+  };
+  const pickCreation = item => {
+    const input = { title: item.title || t(`app.canvasV2.node.${item.type}`), media: { kind: item.type, jobId: item.id } };
+    if (target) commit(current => addLinkedCanvasV2Node(current, target.id, item.type, 'before', input)); else add(item.type, input);
+    setFiles(null);
+  };
+  const compact = size.width < COMPACT;
+  const onScreen = selected && {
+    left: viewport.x + selected.x * viewport.zoom, top: viewport.y + selected.y * viewport.zoom,
+    width: CANVAS_V2_NODE.width * viewport.zoom, bottom: viewport.y + (selected.y + CANVAS_V2_NODE.height) * viewport.zoom,
+  };
+  const composerAt = onScreen && canvasV2ComposerPlace(onScreen, size, grown);
+  const actionsWidth = Math.min(ACTIONS_WIDTH, size.width - 24);
+  const saved = t(owner === 'guest' ? 'app.canvasV2.guestSave' : 'app.canvasV2.accountSave');
+  const said = notice || (connecting ? t('app.canvasV2.connectHint') : '');
 
-  return <div data-assistant-target="canvas.workspace" className="relative h-[calc(100dvh-4rem)] min-h-[32rem] w-full overflow-hidden bg-[#202227] text-[#F7F8FA]">
-    <CanvasV2Board workspace={workspace} viewport={viewport} setViewport={setViewport} size={size} stageRef={stageRef}
-      selectedId={selectedId} onSelect={select} connecting={connecting}
-      onPort={node => setConnecting(current => current === node.id ? null : node.id)}
-      onReceive={node => { commit(current => connectCanvasV2(current, connecting, node.id)); setConnecting(null); }}
-      onMove={(id, x, y) => patchNode(id, { x, y })} showEdges={showEdges}
-      overlay={rect => <div className="pointer-events-none absolute flex -translate-y-full" style={{ left: free.left, width: Math.max(0, free.right - free.left), top: Math.max(64, rect.top - 8) }}>
-        <span aria-hidden="true" style={{ flex: `0 1 ${Math.max(0, rect.left - free.left)}px` }} />
-        <div className="pointer-events-auto min-w-0 max-w-full flex-none" onWheel={event => event.stopPropagation()}>
-          <CanvasV2ActionBar node={selected} onExpand={() => setExpanded(selected.id)} onComment={() => setCommenting(selected.id)} onNotice={setNotice}
-            onRemove={() => { commit(current => removeCanvasV2Node(current, selected.id)); setSelectedId(null); }} />
-        </div>
-      </div>} />
+  return <div data-assistant-target="canvas.workspace" className="relative flex h-[calc(100dvh-4rem)] min-h-[32rem] w-full overflow-hidden bg-[#111216] text-[#F7F8FA]">
+    <h1 className="sr-only">{workspace.title || t('app.canvasV2.untitled')}</h1>
+    <CanvasV2Header title={workspace.title} onTitle={title => commit(current => ({ ...current, title }))} panel={panel} setPanel={setPanel} saved={saved} />
+    {panel && <CanvasV2Panel name={owner === 'guest' ? '' : name} starters={starters} confirming={confirming} onChoose={choose} source={selected} onDescribe={describe} onClose={() => setPanel(false)} />}
 
-    {selected && <div onWheel={event => event.stopPropagation()}
-      className="absolute inset-x-3 bottom-[5.5rem] z-10 max-h-[36%] overflow-y-auto rounded-2xl md:inset-x-auto md:end-3 md:top-[4.75rem] md:max-h-none md:w-[26rem]">
-      <CanvasV2Composer node={selected} inputs={canvasV2Inputs(workspace, selected.id)} models={models || []} live={live}
-        onChange={patch => patchNode(selected.id, patch)} onCreate={choice => create(selected, choice)}
-        notice={composerNotice.id === selected.id ? composerNotice.text : ''} />
-    </div>}
+    <div className="relative min-w-0 flex-1 overflow-hidden lg:rounded-ss-2xl">
+      <CanvasV2Board workspace={workspace} viewport={viewport} setViewport={setViewport} size={size} stageRef={stageRef}
+        selectedId={selectedId} onSelect={select} connecting={connecting} hand={hand} onDragging={setDragging}
+        onReceive={node => { commit(current => connectCanvasV2(current, connecting, node.id)); setConnecting(null); }}
+        onMove={(id, x, y) => patchNode(id, { x, y })} showEdges={showEdges}
+        overlay={rect => <>
+          <div className="pointer-events-none absolute flex -translate-y-full justify-center" style={{ width: actionsWidth, left: Math.min(Math.max(12, rect.left + rect.width / 2 - actionsWidth / 2), size.width - 12 - actionsWidth), top: Math.max(60, rect.top - 4) }}>
+            <div className="pointer-events-auto min-w-0" onWheel={event => event.stopPropagation()}>
+              <CanvasV2ActionBar node={selected} onExpand={() => setExpanded(selected.id)} onComment={() => setCommenting(selected.id)} onNotice={setNotice}
+                onRemove={() => { commit(current => removeCanvasV2Node(current, selected.id)); setSelectedId(null); }} />
+            </div>
+          </div>
+          <CanvasV2Popover key={selected.id} label={t('app.canvasV2.addAfter', { title: selected.title || t(`app.canvasV2.node.${selected.type}`) })} wrapperClassName="absolute z-20"
+            style={{ left: Math.min(rect.left + rect.width, size.width - 48), top: rect.top + CANVAS_V2_PORT_Y * viewport.zoom - 22 }} panelClassName={rect.left + rect.width + 240 > size.width ? 'right-0 top-11' : 'left-0 top-11'}
+            triggerClassName="inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-vx-accent"
+            trigger={<span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#8A8F9B] bg-[#202227] text-[#F7F8FA]"><Icon name="plus" size={14} /></span>}>
+            {close => <CanvasV2AddMenu types={['image', 'video', 'audio']} onAdd={type => { close(); addAfter(selected, type); }}>
+              <CanvasV2MenuItem icon="arrowRight" label={t('app.canvasV2.connectExisting')} onClick={() => { close(); setConnecting(selected.id); }} />
+            </CanvasV2AddMenu>}
+          </CanvasV2Popover>
+        </>} />
 
-    <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
-      <div className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-[#34373F] bg-[#111216]/95 p-1 ps-3">
-        <h1 className="max-w-[40vw] truncate text-sm font-black">{workspace.title || t('app.canvasV2.untitled')}</h1>
-        {workspace.kind === 'example' && <span className="rounded-full bg-vx-accent/15 px-2 py-0.5 text-[11px] font-bold text-vx-accent">{t(FOREST_RELAY_KEYS.badge)}</span>}
-        <button type="button" aria-expanded={menu} onClick={() => { setMenu(!menu); setConfirming(''); }}
-          className="min-h-11 rounded-xl px-3 text-xs font-bold hover:bg-[#202227]">{t('app.canvasV2.menu')}</button>
-      </div>
-      <p role="status" className="pointer-events-auto max-w-md rounded-2xl bg-[#111216]/90 px-3 py-2 text-xs text-[#B6BBC5]">
-        {notice || (connecting ? t('app.canvasV2.connectHint') : t(owner === 'guest' ? 'app.canvasV2.guestSave' : 'app.canvasV2.accountSave'))}
-      </p>
+      {composerAt && !dragging && !connecting && <div className="absolute z-10" style={composerAt}>
+        <CanvasV2Composer node={selected} inputs={canvasV2Inputs(workspace, selected.id)} references={canvasV2ImageReferences(workspace, selected.id).length} models={models || []} live={live}
+          onChange={patch => patchNode(selected.id, patch)} onCreate={choice => create(selected, choice)}
+          onAddInput={() => setFiles({ tab: 'canvas', targetId: selected.id })}
+          onRemoveInput={id => commit(current => disconnectCanvasV2(current, current.edges.find(edge => edge.from === id && edge.to === selected.id)?.id))}
+          expanded={grown} onExpand={() => setGrown(!grown)} notice={composerNotice.id === selected.id ? composerNotice.text : ''} />
+      </div>}
+
+      <p role="status" className={`pointer-events-none absolute left-1/2 top-3 z-20 max-w-[90%] -translate-x-1/2 rounded-xl bg-[#111216] px-4 py-2 text-sm ${said ? '' : 'sr-only'}`}>{said}</p>
+
+      {!(compact && selected) && <CanvasV2ViewBar compact={compact} nodes={workspace.nodes} viewport={viewport} size={size} showMinimap={showMinimap} setShowMinimap={setShowMinimap}
+        showEdges={showEdges} setShowEdges={setShowEdges} onAutoLayout={() => { commit(autoLayoutCanvasV2); fitPending.current = true; }}
+        onFit={() => setViewport(fitCanvasV2(workspace.nodes, size.width, size.height))} onZoom={zoomBy} onCenter={center} />}
+      <CanvasV2Dock onAdd={add} hand={hand} setHand={setHand} onAssets={() => setFiles({ tab: 'canvas' })} onHistory={() => setFiles({ tab: 'creations' })} />
+      {files && <CanvasV2Assets nodes={workspace.nodes} models={models} tab={files.tab} setTab={tab => setFiles({ ...files, tab })} signedIn={owner !== 'guest'} target={target}
+        canConnect={node => target && node.id !== target.id && !workspace.edges.some(edge => edge.from === node.id && edge.to === target.id) && !wouldCycle(workspace.edges, node.id, target.id)}
+        onPickNode={pickNode} onPickCreation={pickCreation} onClose={() => setFiles(null)} />}
     </div>
-    {menu && <CanvasV2Starters starters={starters} confirming={confirming} onChoose={choose} onClose={() => setMenu(false)} />}
-
-    <CanvasV2Dock nodes={workspace.nodes} viewport={viewport} size={size} showMinimap={showMinimap} setShowMinimap={setShowMinimap}
-      showEdges={showEdges} setShowEdges={setShowEdges} onAutoLayout={() => { commit(autoLayoutCanvasV2); fitPending.current = true; }}
-      onFit={() => setViewport(fitCanvasV2(workspace.nodes, size.width, size.height))} onZoom={zoomBy} onCenter={center} onAdd={add} />
 
     {expanded && workspace.nodes.find(node => node.id === expanded) && <CanvasV2Expanded node={workspace.nodes.find(node => node.id === expanded)} onClose={() => setExpanded(null)} />}
     {commenting && workspace.nodes.find(node => node.id === commenting) && <CanvasV2CommentDialog node={workspace.nodes.find(node => node.id === commenting)} onClose={() => setCommenting(null)}

@@ -162,19 +162,47 @@ test('Forest Relay is the original 4-node example: real media on every node, no 
   assert.equal(FOREST_RELAY_MEDIA_CLEARED, false, 'flip only after the owner confirms provenance (ARCHITECTURE §6.4)');
 });
 
-test('selecting a card pans the least distance to keep it clear of the docked composer, header and dock', async () => {
-  const { canvasV2FreeArea, revealCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+test('selecting a card pans the least distance to leave room for its toolbar above and its composer below', async () => {
+  const { CANVAS_V2_NODE, canvasV2FreeArea, revealCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
   const desktop = { width: 1180, height: 836 };
-  assert.deepEqual(canvasV2FreeArea(desktop), { left: 8, top: 132, right: 740, bottom: 748 });
-  const phone = { width: 390, height: 780 };
-  assert.deepEqual(canvasV2FreeArea(phone), { left: 8, top: 184, right: 382, bottom: 403 });
+  const free = canvasV2FreeArea(desktop);
+  assert.deepEqual(free, { left: 12, top: 64, right: 1168, bottom: 444 });
   const view = { x: 0, y: 0, zoom: 1 };
-  const inside = revealCanvasV2Node(view, { x: 100, y: 200 }, desktop);
-  assert.equal(inside, view, 'a card already in view does not move the board');
-  assert.deepEqual(revealCanvasV2Node(view, { x: 800, y: 200 }, desktop), { x: -348, y: 0, zoom: 1 }, 'right edge lands on the panel edge');
-  assert.deepEqual(revealCanvasV2Node(view, { x: 100, y: 20 }, desktop), { x: 0, y: 112, zoom: 1 }, 'never under the header');
-  const small = { x: 0, y: 0, zoom: 0.5 };
-  assert.deepEqual(revealCanvasV2Node(small, { x: 600, y: 700 }, phone), { x: -62, y: -71, zoom: 0.5 });
+  assert.equal(revealCanvasV2Node(view, { x: 100, y: 100 }, desktop), view, 'a card already in view does not move the board');
+  assert.deepEqual(revealCanvasV2Node(view, { x: 1000, y: 100 }, desktop), { x: free.right - 1000 - CANVAS_V2_NODE.width, y: 0, zoom: 1 });
+  assert.deepEqual(revealCanvasV2Node(view, { x: 100, y: 20 }, desktop), { x: 0, y: 44, zoom: 1 }, 'room for the toolbar');
+});
+
+test('the composer sits under its card, and is always whole inside the board', async () => {
+  const { canvasV2ComposerPlace } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const desktop = { width: 1180, height: 836 };
+  const under = canvasV2ComposerPlace({ left: 400, width: 320, bottom: 300 }, desktop);
+  assert.equal(under.top, 308);
+  assert.equal(under.left + under.width / 2, 560, 'centred on its card');
+  for (const size of [desktop, { width: 390, height: 780 }, { width: 700, height: 460 }]) {
+    for (const rect of [{ left: -900, width: 320, bottom: -400 }, { left: 3000, width: 320, bottom: 5000 }]) {
+      for (const expanded of [false, true]) {
+        const place = canvasV2ComposerPlace(rect, size, expanded);
+        assert.ok(place.left >= 0 && place.left + place.width <= size.width, 'inside sideways');
+        assert.ok(place.top >= 0 && place.top + place.height <= size.height - 84, 'above the dock');
+      }
+    }
+  }
+});
+
+test('a linked card joins the right way round, and only finished Library pictures count as references', async () => {
+  const { addLinkedCanvasV2Node, canvasV2ImageReferences, emptyCanvasV2, addCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const job = '11111111-1111-4111-8111-111111111111';
+  const start = addCanvasV2Node(emptyCanvasV2(), 'video', { title: 'Clip', x: 0, y: 0 });
+  const clip = start.nodes[0].id;
+  const before = addLinkedCanvasV2Node(start, clip, 'image', 'before', { media: { kind: 'image', jobId: job } });
+  assert.deepEqual(before.edges.map(edge => [edge.from, edge.to]), [[before.nodes[1].id, clip]]);
+  assert.deepEqual(canvasV2ImageReferences(before, clip), [job]);
+  const after = addLinkedCanvasV2Node(before, clip, 'audio', 'after');
+  assert.deepEqual([after.edges[1].from, after.edges[1].to], [clip, after.nodes[2].id]);
+  const empty = addLinkedCanvasV2Node(start, clip, 'image', 'before');
+  assert.deepEqual(canvasV2ImageReferences(empty, clip), [], 'a card with no finished picture is not a reference');
+  assert.equal(addLinkedCanvasV2Node(start, 'missing', 'image', 'after'), start);
 });
 
 test('a new card never lands on top of another card', async () => {

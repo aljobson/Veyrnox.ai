@@ -47,6 +47,7 @@ const exceptions = [
   { file: /\/_lib\/(?:studioSkills|filmStudioAssistants)\.js$/, pattern: /^(?:Skill:|Film stage|Models \(id\|kind\|Credits per generation\):$)/, reason: 'canonical assistant instructions, not UI copy (ADR-0107)' },
   { file: /\/_lib\/(?:studioSkillIcons|studioWorkflows)\.js$/, pattern: /^M(?=.*\d)[0-9MmLlHhVvCcSsQqTtAaZz., +\-]+$/, reason: 'validated SVG geometry, not display copy' },
   { file: /\/_components\/chat\/StudioSkillIcon\.js$/, pattern: /^(?:size-5 rounded-md|size-11 rounded-xl|size-16 rounded-2xl sm:size-\[72px\])$/, reason: 'validated icon-size CSS classes, not display copy' },
+  { file: /\/_components\/canvasV2\/CanvasV2\w+\.js$/, pattern: /^(?:bottom|border|pointer-events|shrink|rounded)-\S+(?: (?:flex|border|\S*[-:[]\S*))+$/, reason: 'canvas CSS classes, not display copy' },
   { file: /\/_lib\/filmStudio\.js$/, pattern: /^Neutral grey background/, reason: 'generated reference-sheet prompt, not UI copy (ADR-0107)' },
   { file: /\/_lib\/oddlingStudio\.js$/, pattern: /^Animate /, reason: 'generated motion prompt, not UI copy (ADR-0107)' },
   { file: /\/_lib\/(?:editorVisionRuntime|localSpeechAssets)\.mjs$/, pattern: /^default-src /, reason: 'CSP protocol value, not visible text' },

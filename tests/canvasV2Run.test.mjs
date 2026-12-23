@@ -4,10 +4,12 @@ import {
   canvasV2AttemptKey,
   canvasV2Choices,
   canvasV2ClipSeconds,
+  canvasV2Fingerprint,
   canvasV2GenerationBody,
   canvasV2JobState,
   canvasV2PollDelay,
   canvasV2Price,
+  canvasV2ReferenceMax,
   submitCanvasV2Run,
 } from '../app/veyrnox/_lib/canvasV2Run.js';
 
@@ -94,4 +96,53 @@ test('the shown clip length is what the model makes, not its billing unit', () =
   assert.equal(canvasV2ClipSeconds(mapped, { duration: 10 }), 12);
   assert.equal(canvasV2ClipSeconds(catalog[4], { duration: 10 }), 10, 'no label: the sold length');
   assert.equal(canvasV2ClipSeconds(catalog[0], {}), undefined, 'images have no length');
+});
+
+test('connected pictures move the card to models that read them, unless the person picks words only', () => {
+  const reader = model('reader', 'image', 9, { media: { image: { required: false, maxFiles: 2 } } });
+  const maskToo = model('mask-too', 'image', 1, { media: { image: { required: true }, mask: { required: true } } });
+  const models = [...catalog, reader, maskToo];
+  const none = canvasV2Choices(models, { type: 'image' }, 0);
+  assert.equal(none.canReference, false);
+  const withPictures = canvasV2Choices(models, { type: 'image' }, 1);
+  assert.equal(withPictures.usesReferences, true);
+  assert.ok(withPictures.options.every(option => option.model.media.image), 'a model that ignores the picture is never offered here');
+  assert.ok(withPictures.options.every(option => option.model.id !== 'mask-too'), 'nor one that needs something else attached');
+  const words = canvasV2Choices(models, { type: 'image', settings: { refs: false } }, 1);
+  assert.equal(words.usesReferences, false);
+  assert.equal(words.canReference, true, 'the choice stays available');
+  assert.equal(canvasV2ReferenceMax(reader), 2);
+  assert.equal(canvasV2ReferenceMax(catalog[0]), 0);
+});
+
+test('the request carries connected pictures up to the model limit, and none to a model that cannot read them', () => {
+  const reader = model('reader', 'image', 9, { media: { image: { required: false, maxFiles: 2 } } });
+  const send = (target, references) => canvasV2GenerationBody({ model: target, prompt: 'fox', references, idempotencyKey: 'idem-test-3', price: 9 });
+  const body = send(reader, ['a', 'b', 'c']);
+  assert.deepEqual(body.references, [{ slot: 'image', origin: 'asset', asset_id: 'a' }, { slot: 'image', origin: 'asset', asset_id: 'b' }]);
+  assert.equal(body.consent, true);
+  for (const plain of [send(catalog[0], ['a']), send(reader, [])]) {
+    assert.equal('references' in plain, false);
+    assert.equal('consent' in plain, false);
+  }
+});
+
+test('a retry after an unclear failure keeps its key only while the request is unchanged', () => {
+  const request = { model: catalog[1], prompt: 'fox', settings: {}, references: [], price: 6 };
+  const sent = canvasV2Fingerprint(request);
+  assert.equal(canvasV2Fingerprint({ ...request }), sent);
+  const failed = { state: 'failed', error: 'send_failed', idempotencyKey: 'original-key', sent };
+  assert.equal(canvasV2AttemptKey(failed, () => 'fresh-key', sent), 'original-key');
+  const reader = model('reader', 'image', 6, { media: { image: { required: false } } });
+  for (const changed of [{ prompt: 'wolf' }, { model: catalog[0] }, { price: 7 }]) {
+    assert.equal(canvasV2AttemptKey(failed, () => 'fresh-key', canvasV2Fingerprint({ ...request, ...changed })), 'fresh-key', JSON.stringify(changed));
+  }
+  assert.notEqual(canvasV2Fingerprint({ ...request, model: reader, references: ['a'] }), canvasV2Fingerprint({ ...request, model: reader, references: ['b'] }));
+});
+
+test('a definite refusal is told apart from a lost connection, and only the lost one keeps its key', async () => {
+  const send = status => submitCanvasV2Run({ fetcher: async () => { throw Object.assign(new Error('x'), { code: 'source_not_found', status }); }, model: catalog[1], prompt: 'fox', price: 6, idempotencyKey: 'key-abcdefgh' });
+  assert.deepEqual(await send(400), { state: 'idle', error: 'refused' });
+  assert.deepEqual(await send(429), { state: 'idle', error: 'too_many' });
+  for (const status of [409, 500, 503, undefined]) assert.deepEqual(await send(status), { state: 'failed', error: 'send_failed', idempotencyKey: 'key-abcdefgh' });
 });
