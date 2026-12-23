@@ -1,3 +1,4 @@
+import { useDockInset } from '../../../lib/bottomBar';
 import { t } from '../../../lib/i18n';
 import { Redirect, Stack, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
@@ -43,6 +44,7 @@ function Workspace({ owner }: { owner: string }) {
     const reducedMotion = useReducedMotionResolved();
     const router = useRouter(),
         safe = useSafeAreaInsets(),
+        dockInset = useDockInset(safe.bottom),
         balance = useBalance();
     const { api } = useAuth();
     const [focused, focus] = useState(false),
@@ -158,7 +160,7 @@ function Workspace({ owner }: { owner: string }) {
         connect(undefined);
     };
     return (
-        <View style={{ flex: 1, backgroundColor: '#202227', paddingTop: safe.top, paddingBottom: safe.bottom + 10 }}>
+        <View style={{ flex: 1, backgroundColor: '#202227', paddingTop: safe.top, paddingBottom: dockInset + 10 }}>
             <Stack.Screen options={{ headerShown: false, gestureEnabled: !locked }} />
             <View style={[ui.row, { paddingHorizontal: 12, paddingVertical: 8 }]}>
                 <Key

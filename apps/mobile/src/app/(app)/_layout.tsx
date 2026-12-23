@@ -17,6 +17,7 @@ import { MfaGate } from '../../components/account/MfaGate';
 import { AgeConfirmationGate } from '../../components/account/AgeConfirmationGate';
 import { HomeBackButton } from '../../components/HomeBackButton';
 import { ServiceBanner } from '../../components/ServiceBanner';
+import { AppTabFrame } from '../../components/AppTabBar';
 import { PaywallPrompt } from '../../components/PaywallPrompt';
 import { HardPaywallGate } from '../../components/HardPaywallGate';
 import { paletteForScheme } from '../../theme';
@@ -52,6 +53,7 @@ export default function AppLayout() {
                 <ReferralAttach />
                 <PaywallPrompt />
                 <HardPaywallGate>
+                <AppTabFrame>
                 <PersistentAudioQueueProvider>
                 <Stack
                     screenLayout={({ children, route }) => (
@@ -81,12 +83,14 @@ export default function AppLayout() {
                     <Stack.Screen name="first-run" options={{ headerShown: false, gestureEnabled: false }} />
                     <Stack.Screen name="notification-primer" options={{ headerShown: false, gestureEnabled: false }} />
                     <Stack.Screen name="vibe" options={{ headerShown: false }} />
-                    <Stack.Screen name="rate" options={{ title: t('rate.title'), headerShown: false, presentation: 'modal' }} />
-                    <Stack.Screen name="paywall" options={{ title: t('billing.paywall.title'), headerShown: false, presentation: 'modal' }} />
+                    <Stack.Screen name="rate" options={{ title: t('rate.title'), headerShown: false }} />
+                    <Stack.Screen name="paywall" options={{ title: t('billing.paywall.title'), headerShown: false }} />
                     {/* Dynamic routes: a static fallback title, so an early error or loading return can never show the route's file name. A screen's own title still wins. */}
                     <Stack.Screen name="chat/[id]" options={{ title: t('chat.lLMChat') }} />
                     <Stack.Screen name="chat/persona/[id]" options={{ title: t('chat.editpersona') }} />
                     <Stack.Screen name="cinema/[id]" options={{ title: t('menu.cinema') }} />
+                    <Stack.Screen name="cinema/creator/index" options={{ title: t('menu.cinema') }} />
+                    <Stack.Screen name="cinema/creator/draft" options={{ title: t('menu.cinema') }} />
                     <Stack.Screen name="cinema/creator/[id]" options={{ title: t('menu.cinema') }} />
                     <Stack.Screen name="cinema/series/[slug]" options={{ title: t('menu.cinema') }} />
                     <Stack.Screen name="cinema/watch/[id]" options={{ title: t('cinema.nowplaying') }} />
@@ -117,6 +121,7 @@ export default function AppLayout() {
                     <Stack.Screen name="templates/[id]" options={{ title: t('presets.templates') }} />
                 </Stack>
                 </PersistentAudioQueueProvider>
+                </AppTabFrame>
                 </HardPaywallGate>
                 </AgeConfirmationGate>
             </MfaGate>

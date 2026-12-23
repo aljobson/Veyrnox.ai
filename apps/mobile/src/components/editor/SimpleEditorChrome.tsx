@@ -7,6 +7,7 @@ import { Modal, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleShee
 import { touchTarget } from '../../lib/a11y';
 import { runAfterSheetCloses } from './runAfterSheetCloses';
 import { rawText } from '../../lib/i18n/translate';
+import { useDockInset } from '../../lib/bottomBar';
 import { t } from '../../lib/i18n';
 import { studioColors as colors, fonts } from '../../theme';
 import { MENU_ICONS, type MenuIcon } from '../../lib/menuIcons';
@@ -75,8 +76,8 @@ export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
         { id: 'media', icon: 'squares', label: t('editorSimple.layers'), onPress: () => onOpen('layers') },
     ];
     // Keep the bar above the home indicator; the panel above it scrolls instead of pushing the bar off screen.
-    const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
-    return <View style={[styles.bar, { paddingBottom: trayOpen ? 7 : Math.max(22, bottom + 8) }]}>
+    const bottom = useDockInset(useContext(SafeAreaInsetsContext)?.bottom ?? 0);
+    return <View style={[styles.bar, { paddingBottom: trayOpen ? 7 : bottom > 0 ? Math.max(22, bottom + 8) : 8 }]}>
         {items.map((item) => {
             const selected = active === item.id;
             const filled = selected && item.id !== 'ai';
@@ -92,7 +93,7 @@ export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
 // ByeCut keeps the active tool's shortcuts visible below the five-tab dock. This is deliberately
 // not a modal: editors can scrub the timeline and switch tools without dismissing anything.
 export function SimpleEditorTray({ rows }: { rows: readonly SheetRow[] }) {
-    const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+    const bottom = useDockInset(useContext(SafeAreaInsetsContext)?.bottom ?? 0);
     const scroll = useRef<ScrollViewInstance>(null);
     const rowKey = rows.map(row => row.id).join('|');
     useEffect(() => { scroll.current?.scrollTo({ x: 0, animated: false }); }, [rowKey]);

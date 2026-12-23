@@ -50,7 +50,7 @@ export default {
     'editor.fullSession': 'Your session needs refreshing. Try again to reopen the editor.',
     'editor.fullMemory': 'The editor closed twice while the phone was freeing memory. Tap Retry to reopen it.',
     'editor.privacyTitle': 'Editor privacy',
-    'editor.privacySummary': 'Website analytics and replay are off in the app. Crash reports are separate.',
+    'editor.privacySummary': 'App analytics run only if you allow them. Session replay is off. Crash reports are separate.',
     'editor.privacyConfirm': 'Got it',
     'editor.addText': 'Add text',
     'editor.text': 'Text',
