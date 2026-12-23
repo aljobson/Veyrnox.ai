@@ -1,5 +1,9 @@
-import { OFFER } from '../src/components/paywall/offerPalette';
-import { accentPairs, colors, tokensForScheme, DEFAULT_APPEARANCE } from '../src/theme';
+import { offerColors } from '../src/components/paywall/offerPalette';
+import { themedStyles } from '../src/components/ui';
+import { accentPairs, tokensForScheme, DEFAULT_APPEARANCE } from '../src/theme';
+
+declare const require: (id: string) => any;
+declare const __dirname: string;
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const over = (top: string, base: string, opacity: number) => '#' + rgb(top).map((v, i) => Math.round(v * opacity + rgb(base)[i]! * (1 - opacity)).toString(16).padStart(2, '0')).join('');
@@ -12,11 +16,18 @@ const contrast = (a: string, b: string) => {
     return (hi! + 0.05) / (lo! + 0.05);
 };
 
-test('the paywall uses the app theme colours, not a palette of its own', () => {
-    expect(OFFER).toMatchObject({
-        canvas: colors.background, card: colors.surface, selected: colors.accentSoft, fg: colors.text, secondary: colors.body,
-        accent: colors.accent, ink: colors.accentInk, outline: colors.borderStrong, disabledFill: colors.border,
-    });
+test('an open paywall takes a new theme or accent at once', () => {
+    const sheet = themedStyles(p => ({ cta: { backgroundColor: offerColors(p).accent }, page: { backgroundColor: offerColors(p).canvas } }));
+    const mint = sheet({ ...DEFAULT_APPEARANCE, accent: 'mint' }, 'dark'), iris = sheet({ ...DEFAULT_APPEARANCE, accent: 'iris' }, 'dark');
+    expect(mint.cta.backgroundColor).toBe(accentPairs.mint.dark[0]);
+    expect(iris.cta.backgroundColor).toBe(accentPairs.iris.dark[0]);
+    expect(sheet({ ...DEFAULT_APPEARANCE, theme: 'oled' }, 'dark').page.backgroundColor).toBe('#000000');
+});
+
+test.each(['HardPaywallGate.tsx', 'OnboardingOffer.tsx', 'paywall/OfferButton.tsx', 'paywall/OfferSummary.tsx', 'paywall/PaidPlanCards.tsx', 'paywall/SixPillarGuide.tsx'])('%s reads its colours when it renders, not when it loads', file => {
+    const source: string = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'components', file), 'utf8');
+    expect(source).toContain('useThemedStyles(sheets)');
+    expect(source).not.toContain('StyleSheet.create');
 });
 
 test.each(['light', 'dark'] as const)('paywall text and outlines stay readable in the %s theme for every accent', scheme => {

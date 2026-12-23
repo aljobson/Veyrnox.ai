@@ -1,7 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { t } from '../../lib/i18n';
-import { Text } from '../ui';
-import { OFFER } from './offerPalette';
+import { Text, themedStyles, useThemedStyles } from '../ui';
+import { OFFER, offerColors } from './offerPalette';
 
 type Key = Parameters<typeof t>[0];
 // Catalog keys only, as [title, note, tools] tuples; every visible word comes from t().
@@ -22,6 +22,7 @@ const GROUPS: readonly (readonly [Key, Key | null, readonly (readonly [Key, Key]
 
 // The six tools a plan's credits reach, in words only: no media, no bare type icons.
 export function SixPillarGuide() {
+    const styles = useThemedStyles(sheets);
     return <View testID="six-pillar-guide" style={styles.guide}>
         <Text maxFontSizeMultiplier={0} variant="title3" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.guide.title')}</Text>
         {GROUPS.map(([title, note, tools]) => <View key={title} style={styles.group}>
@@ -35,11 +36,14 @@ export function SixPillarGuide() {
     </View>;
 }
 
-const styles = StyleSheet.create({
-    guide: { gap: OFFER.gap, backgroundColor: OFFER.card, borderRadius: OFFER.radius, padding: OFFER.inset },
-    group: { gap: 8, borderStartWidth: OFFER.border, borderStartColor: OFFER.accent, paddingStart: OFFER.gap },
-    tool: { gap: 2 },
-    fg: { color: OFFER.fg },
-    secondary: { color: OFFER.secondary },
-    accent: { color: OFFER.accent, textTransform: 'uppercase' },
+const sheets = themedStyles(p => {
+    const c = offerColors(p);
+    return {
+        guide: { gap: OFFER.gap, backgroundColor: c.card, borderRadius: OFFER.radius, padding: OFFER.inset },
+        group: { gap: 8, borderStartWidth: OFFER.border, borderStartColor: c.accent, paddingStart: OFFER.gap },
+        tool: { gap: 2 },
+        fg: { color: c.fg },
+        secondary: { color: c.secondary },
+        accent: { color: c.accent, textTransform: 'uppercase' },
+    };
 });

@@ -7,13 +7,13 @@ import { t } from '../lib/i18n';
 import { rememberPendingLink } from '../lib/pendingLink';
 import { GoalPreviewStage } from './GoalPreviewStage';
 import { OfferButton } from './paywall/OfferButton';
-import { OFFER } from './paywall/offerPalette';
-import { Text } from './ui';
+import { offerColors } from './paywall/offerPalette';
+import { Text, themedStyles, useThemedStyles } from './ui';
 
 // Before authentication we can explain the plan, but only the signed-in
 // store screen can quote a product, restore a purchase or take payment.
 export function OnboardingOffer({ close, signIn, error }: { error?: string; close(): void; signIn(): void }) {
-    const safe = useSafeAreaInsets();
+    const safe = useSafeAreaInsets(), styles = useThemedStyles(sheets);
     const [shown, setShown] = useState(false);
     const [doc, setDoc] = useState<'terms' | 'privacy' | null>(null);
     function review() {
@@ -24,15 +24,15 @@ export function OnboardingOffer({ close, signIn, error }: { error?: string; clos
     return <Modal visible onRequestClose={back} onShow={() => setShown(true)}>
         {doc ? <LegalSheetContent doc={doc} onClose={back} /> : null}
         <View testID="onboarding-offer" accessibilityElementsHidden={!!doc} importantForAccessibility={doc ? 'no-hide-descendants' : 'auto'}
-            style={{ display: doc ? 'none' : 'flex', flex: 1, backgroundColor: OFFER.canvas, paddingTop: safe.top + 8, paddingHorizontal: 20 }}
+            style={[styles.screen, { display: doc ? 'none' : 'flex', paddingTop: safe.top + 8 }]}
             accessibilityViewIsModal={!doc} onAccessibilityEscape={close}>
-            {error ? <Text accessibilityRole="alert" style={{ color: OFFER.fg }}>{error}</Text> : null}
+            {error ? <Text accessibilityRole="alert" style={styles.fg}>{error}</Text> : null}
             <OfferButton variant="link" label={t('credits.paywall.later')} onPress={close} />
             <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: safe.bottom + 20 }}>
-                <Text accessibilityRole="header" variant="title1" style={{ color: OFFER.fg }}>{t('paywallOffer.title')}</Text>
-                <Text style={{ color: OFFER.fg }}>{t('paywallOffer.body')}</Text>
+                <Text accessibilityRole="header" variant="title1" style={styles.fg}>{t('paywallOffer.title')}</Text>
+                <Text style={styles.fg}>{t('paywallOffer.body')}</Text>
                 <GoalPreviewStage firstRun presented={shown && !doc} />
-                <Text style={{ color: OFFER.fg }}><TrialPreviewBody
+                <Text style={styles.fg}><TrialPreviewBody
                     trial={[t('credits.trial.line'), t('credits.trial.grant')].join('. ')}
                     fallback={t('credits.hardPaywall.paidBody')} /></Text>
                 <OfferButton variant="primary" label={t('oauth.signIn')} onPress={review} />
@@ -43,3 +43,8 @@ export function OnboardingOffer({ close, signIn, error }: { error?: string; clos
         </View>
     </Modal>;
 }
+
+const sheets = themedStyles(p => {
+    const c = offerColors(p);
+    return { screen: { flex: 1, backgroundColor: c.canvas, paddingHorizontal: 20 }, fg: { color: c.fg } };
+});

@@ -1,11 +1,11 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import type { PaidPlan } from '../../billing/paidOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import { planName } from '../../lib/creditOffers';
 import { isRtlLocale, t } from '../../lib/i18n';
-import { Text } from '../ui';
+import { Text, themedStyles, useThemedStyles } from '../ui';
 import { OfferButton } from './OfferButton';
-import { OFFER } from './offerPalette';
+import { OFFER, offerColors } from './offerPalette';
 
 interface OfferSummaryProps {
     children?: React.ReactNode;
@@ -41,6 +41,7 @@ export function offerSummaryInline({ height, fontScale }: { height: number; font
 // details scroll inside a capped height while the CTA and links stay visible; inline, everything scrolls with the page
 // so nothing is ever out of reach.
 export function OfferSummary({ children, chosen, terms, notice, status, canBuy, showCta, bottomInset, onBuy, inline = false }: OfferSummaryProps) {
+    const styles = useThemedStyles(sheets);
     const label = chosen?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosen
         ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
@@ -67,20 +68,24 @@ export function OfferSummary({ children, chosen, terms, notice, status, canBuy, 
 }
 
 export function OfferLinks({ canRestore, onRestore, onLink }: OfferLinksProps) {
+    const styles = useThemedStyles(sheets);
     return (<View style={styles.links}>
             <OfferButton variant="link" label={t('credits.restore')} disabled={!canRestore} onPress={onRestore} />
             {LEGAL_LINKS.slice(0, 2).map(item => <OfferButton key={item.route} variant="link" accessibilityRole="link" label={t(item.route === '/legal/terms' ? 'paywallOffer.terms' : 'chrome.privacyPolicy')} onPress={() => onLink(item.route)} />)}
         </View>);
 }
 
-const styles = StyleSheet.create({
-    footer: { gap: 6, paddingHorizontal: OFFER.inset, paddingTop: 8, backgroundColor: OFFER.canvas, borderTopWidth: 1, borderTopColor: OFFER.outline, maxHeight: '55%' },
-    inline: { gap: 8, paddingTop: OFFER.gap, borderTopWidth: 1, borderTopColor: OFFER.outline },
-    scroll: { flexGrow: 0, flexShrink: 1 },
-    body: { gap: 4 },
-    trust: { textAlign: 'center', color: OFFER.secondary },
-    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-    fg: { color: OFFER.fg },
-    secondary: { color: OFFER.secondary },
-    accent: { color: OFFER.accent },
+const sheets = themedStyles(p => {
+    const c = offerColors(p);
+    return {
+        footer: { gap: 6, paddingHorizontal: OFFER.inset, paddingTop: 8, backgroundColor: c.canvas, borderTopWidth: 1, borderTopColor: c.outline, maxHeight: '55%' },
+        inline: { gap: 8, paddingTop: OFFER.gap, borderTopWidth: 1, borderTopColor: c.outline },
+        scroll: { flexGrow: 0, flexShrink: 1 },
+        body: { gap: 4 },
+        trust: { textAlign: 'center', color: c.secondary },
+        links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+        fg: { color: c.fg },
+        secondary: { color: c.secondary },
+        accent: { color: c.accent },
+    };
 });

@@ -1,17 +1,8 @@
-import { colors } from '../../theme';
+import type { Tokens } from '../../theme';
 
-// The paywall follows the app's own theme: light or dark, with the chosen accent. Text and outline contrast for every
-// accent is checked in __tests__/offerPaletteTheme.test.ts.
+// The paywall's fixed measures. Its colours are offerColors, read through themedStyles so a change of theme or accent
+// reaches an open paywall.
 export const OFFER = {
-    canvas: colors.background,
-    card: colors.surface,
-    selected: colors.accentSoft,
-    fg: colors.text,
-    secondary: colors.body,
-    accent: colors.accent,
-    ink: colors.accentInk,
-    outline: colors.borderStrong,
-    disabledFill: colors.border,
     radius: 18,
     inset: 16,
     gap: 12,
@@ -19,3 +10,16 @@ export const OFFER = {
     cta: 52,
     target: 48,
 } as const;
+
+/** The paywall's colour roles in the app's own theme. Contrast for every accent is checked in offerPaletteTheme.test.ts. */
+export const offerColors = (p: Tokens) => ({
+    canvas: p.bg,
+    card: p.bgElevated1,
+    selected: p.accentSubtle,
+    fg: p.textPrimary,
+    secondary: p.textSecondary,
+    accent: p.accent,
+    ink: p.onAccent,
+    outline: p.borderStrong,
+    disabledFill: p.borderSubtle,
+});

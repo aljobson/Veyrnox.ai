@@ -1,3 +1,4 @@
+import { BottomBarHeight } from '../../lib/bottomBar';
 import { ds } from '../../theme';
 import type { ReactNode, Ref, ComponentRef } from 'react';
 import { pageSheetOffset, type SheetFocus, SheetFocusContext } from '../KeyboardFocusContext';
@@ -51,7 +52,7 @@ export function OptionSheet({ visible, title, onClose, children, keepMounted = f
     // Upload pickers must survive dismissal: a native Modal unmounts its descendants when hidden.
     if (keepMounted) return <View testID="create-attach-panel" style={[s.panel, !visible && s.hidden]} accessibilityViewIsModal={visible}
         accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}>{content}</View>;
-    return <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>{content}</Modal>;
+    return <Modal visible={visible} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}><BottomBarHeight.Provider value={0}>{content}</BottomBarHeight.Provider></Modal>;
 }
 const sheets = themedStyles(p => ({
     sheet: { flex: 1, backgroundColor: p.bg },

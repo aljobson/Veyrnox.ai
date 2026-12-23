@@ -1,11 +1,11 @@
-import { useWindowDimensions, Pressable, StyleSheet, View } from 'react-native';
+import { useWindowDimensions, Pressable, View } from 'react-native';
 import type { PaidPlan, PlanCadence } from '../../billing/paidOffer';
 import { isRecommendedPlan } from '../../lib/billing';
 import { annualDifference, creationExamples, planName, storePricePerMonth } from '../../lib/creditOffers';
 import { formatLocale, formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
-import { Text } from '../ui';
-import { OFFER } from './offerPalette';
+import { Text, themedStyles, useThemedStyles } from '../ui';
+import { OFFER, offerColors } from './offerPalette';
 
 interface PaidPlanCardsProps {
     examples?: ReturnType<typeof creationExamples>;
@@ -21,6 +21,7 @@ interface PaidPlanCardsProps {
 // Lite / Starter / Plus radio cards for one billing period. The price is the store's own string, the credits are the
 // server's grant, and there are no savings badges or crossed-out prices. Choosing a card never charges.
 export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, disabled, onCadence, onChoose }: PaidPlanCardsProps) {
+    const styles = useThemedStyles(sheets);
     const stack = useWindowDimensions().fontScale >= 1.6;
     const both = plans.some(p => p.interval === 'month') && plans.some(p => p.interval === 'year');
     const shown = plans.filter(p => p.interval === cadence)
@@ -62,6 +63,7 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
 }
 
 function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: string | null; plan: PaidPlan; selected: boolean; disabled: boolean; onChoose: (id: string) => void }) {
+    const styles = useThemedStyles(sheets);
     const name = planName(plan.generationPlan);
     const enlarged = useWindowDimensions().fontScale >= 1.6;
     const recommended = isRecommendedPlan(plan);
@@ -89,23 +91,26 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
     </Pressable>;
 }
 
-const styles = StyleSheet.create({
-    group: { gap: 4 },
-    list: { gap: OFFER.gap },
-    cadence: { flexDirection: 'row', gap: 8, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: OFFER.outline, padding: 4 },
-    segment: { flex: 1, minHeight: OFFER.target, borderRadius: OFFER.radius - 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-    segmentOn: { backgroundColor: OFFER.accent },
-    segmentOnInk: { color: OFFER.ink, fontWeight: '700' },
-    card: { minHeight: OFFER.target, gap: 4, padding: OFFER.inset, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: OFFER.outline, backgroundColor: OFFER.card },
-    cardOn: { borderColor: OFFER.accent, backgroundColor: OFFER.selected },
-    top: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-    name: { flexShrink: 1 },
-    radio: { width: 22, height: 22, borderRadius: 11, borderWidth: OFFER.border, borderColor: OFFER.outline, alignItems: 'center', justifyContent: 'center' },
-    radioOn: { borderColor: OFFER.accent },
-    dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: OFFER.accent },
-    pill: { borderRadius: 999, backgroundColor: OFFER.accent, paddingHorizontal: 10, paddingVertical: 2 },
-    pillInk: { color: OFFER.ink },
-    fg: { color: OFFER.fg },
-    secondary: { color: OFFER.secondary },
-    accent: { color: OFFER.accent },
+const sheets = themedStyles(p => {
+    const c = offerColors(p);
+    return {
+        group: { gap: 4 },
+        list: { gap: OFFER.gap },
+        cadence: { flexDirection: 'row', gap: 8, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: c.outline, padding: 4 },
+        segment: { flex: 1, minHeight: OFFER.target, borderRadius: OFFER.radius - 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+        segmentOn: { backgroundColor: c.accent },
+        segmentOnInk: { color: c.ink, fontWeight: '700' },
+        card: { minHeight: OFFER.target, gap: 4, padding: OFFER.inset, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: c.outline, backgroundColor: c.card },
+        cardOn: { borderColor: c.accent, backgroundColor: c.selected },
+        top: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+        name: { flexShrink: 1 },
+        radio: { width: 22, height: 22, borderRadius: 11, borderWidth: OFFER.border, borderColor: c.outline, alignItems: 'center', justifyContent: 'center' },
+        radioOn: { borderColor: c.accent },
+        dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.accent },
+        pill: { borderRadius: 999, backgroundColor: c.accent, paddingHorizontal: 10, paddingVertical: 2 },
+        pillInk: { color: c.ink },
+        fg: { color: c.fg },
+        secondary: { color: c.secondary },
+        accent: { color: c.accent },
+    };
 });
