@@ -549,7 +549,7 @@ export default {
   "bestCut.ready": "جاهز",
   "bestCut.complete": "المونتاج جاهز",
   "bestCut.no-speech": "لم يتم العثور على كلام",
-  "bestCut.noSpeech": "يتطلب Smart Cut فيديو يتضمن كلامًا. لم يُعثر على كلام في هذه المقاطع. لم يتم تحصيل أي رسوم.",
+  "bestCut.noSpeech": "لم يُكتشف كلام في هذه المقاطع. لم تُخصم أي رسوم.",
   "bestCut.chooseAnother": "اختيار مقطع آخر",
   "bestCut.tryAnyway": "المحاولة على أي حال",
   "bestCut.tryLimit": "الاحتفاظ بكل المقاطع دون تعديل سيتجاوز 60 ثانية. اختر مقاطع أقل.",

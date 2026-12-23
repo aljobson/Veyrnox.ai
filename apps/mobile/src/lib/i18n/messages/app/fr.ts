@@ -541,7 +541,7 @@ export default {
   "bestCut.ready": "Prêt",
   "bestCut.complete": "Montage prêt",
   "bestCut.no-speech": "Aucune parole détectée",
-  "bestCut.noSpeech": "Smart Cut nécessite des vidéos parlées. Aucune parole n’a été détectée dans ces clips. Rien ne vous a été facturé.",
+  "bestCut.noSpeech": "Aucune parole détectée dans ces clips. Aucun frais facturé.",
   "bestCut.chooseAnother": "Choisir un autre",
   "bestCut.tryAnyway": "Essayer quand même",
   "bestCut.tryLimit": "Garder tous les clips sans montage dépasserait 60 secondes. Choisissez moins de clips.",

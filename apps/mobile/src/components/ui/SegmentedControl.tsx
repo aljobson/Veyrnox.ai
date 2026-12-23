@@ -10,14 +10,15 @@ import { Icon } from './Icon';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
 import { MotionPressable } from './MotionPressable';
-export function SegmentedControl<T extends string>({ options, value, onChange, disabled = false, look, ...props }: ViewProps & { options: readonly { value: T; label: string; accessibilityLabel?: string; icon?: MenuIcon }[]; value: T; disabled?: boolean; look?: 'create'; onChange: (next: T) => void }) {
+export function SegmentedControl<T extends string>({ options, value, onChange, disabled = false, look, ...props }: ViewProps & { options: readonly { value: T; label: string; accessibilityLabel?: string; icon?: MenuIcon }[]; value: T; disabled?: boolean; look?: 'create' | 'wrap'; onChange: (next: T) => void }) {
     const s = useThemedStyles(sheets);
     const translated = getLocale() !== 'en';
     // The website's raised pill: as wide as its words, the icon beside each word, a thin line around the chosen side.
     const create = look === 'create';
+    const wrap = look === 'wrap';
     return (
         <ControlLabelContext value>
-            <View {...props} style={[s.row, create && s.createRow, disabled && s.disabled, props.style]} accessibilityRole="tablist" accessibilityState={{ ...props.accessibilityState, disabled }}>
+            <View {...props} style={[s.row, wrap && s.wrapRow, create && s.createRow, disabled && s.disabled, props.style]} accessibilityRole="tablist" accessibilityState={{ ...props.accessibilityState, disabled }}>
                 {options.map((option) => (
                     <MotionPressable
                         key={option.value}
@@ -26,7 +27,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
                         accessibilityState={{ selected: value === option.value, disabled }}
                         disabled={disabled}
                         onPress={() => { if (!disabled && value !== option.value) { void playSelection(); onChange(option.value); } }}
-                        style={[s.item, create ? s.createItem : s.equalItem, value === option.value && (create ? s.createSelected : s.selected)]}
+                        style={[s.item, create ? s.createItem : wrap ? s.wrapItem : s.equalItem, value === option.value && (create ? s.createSelected : s.selected)]}
                     >
                         {value === option.value && !create ? <View pointerEvents="none" style={s.outline} /> : null}
                         {option.icon ? <Icon name={option.icon} size={20} tone={create && value === option.value ? 'primary' : 'secondary'} /> : null}
@@ -47,6 +48,8 @@ const sheets = themedStyles((p) => ({
     row: { flexDirection: 'row', padding: ds.space.xs, borderRadius: ds.radius.md, backgroundColor: p.surface, gap: ds.space.xs },
     // Equal sides are for the normal look only: on the phone `flex` beats the automatic basis of the create look, and its words would get no room.
     equalItem: { flex: 1 },
+    wrapRow: { flexWrap: 'wrap' },
+    wrapItem: { flexBasis: 'auto', flexGrow: 1, flexShrink: 0, minWidth: 44, maxWidth: '100%', paddingHorizontal: ds.space.sm },
     item: { gap: ds.space.xs, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: ds.radius.sm },
     outline: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: ds.radius.sm, borderWidth: 2, borderColor: p.textPrimary },
     label: { maxWidth: '100%' },
