@@ -1,3 +1,4 @@
+import { useDockInset } from '../../lib/bottomBar';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -37,7 +38,7 @@ const PAYMENT_PENDING_ERROR = '20';
 export default function Paywall() {
     const router = useRouter();
     const themed = useThemedStyles(sheets);
-    const insets = useOptionalSafeAreaInsets();
+    const insets = useOptionalSafeAreaInsets(), dockInset = useDockInset(insets.bottom);
     const { fontScale } = useWindowDimensions();
     const billing = useBilling();
     const { api } = useAuth();
@@ -244,8 +245,8 @@ export default function Paywall() {
     // The sheet may open only while this screen holds the one store lock; anything else waits and can retry.
     if (!sheet.lease) return <Unavailable kind="unavailable" text={t('paywallOffer.busy')} onRetry={sheet.retry} onClose={close} />;
     return (
-        <View style={[styles.screen, themed.page, { paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
-            <Stack.Screen options={{ title: t('billing.paywall.title'), headerShown: false, presentation: 'modal' }} />
+        <View style={[styles.screen, themed.page, { paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: dockInset }]}>
+            <Stack.Screen options={{ title: t('billing.paywall.title'), headerShown: false }} />
             <View style={[themed.header, { paddingTop: insets.top + ds.space.sm }]}>
                 <VeyCharacter width={fontScale >= 1.3 ? 56 : 84} mood={vey.mood} interactive onReact={() => react({ type: 'poke' })} />
                 <View style={themed.bubble}>
@@ -339,7 +340,7 @@ function ActiveSubscription({ offering, source, periodEnd, managementURL, canMan
     return <ScrollView style={[styles.screen, themed.page]} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.center, {
         paddingLeft: insets.left + ds.space.xxl, paddingRight: insets.right + ds.space.xxl, paddingBottom: insets.bottom + ds.space.xxl,
     }]}>
-        <Stack.Screen options={{ title: t('billing.paywall.title'), presentation: 'modal' }} />
+        <Stack.Screen options={{ title: t('billing.paywall.title') }} />
         <View style={themed.activeCard} accessibilityRole="summary">
             <Text variant="title2" tone="primary" accessibilityRole="header">{t(offering === 'generation' ? 'credits.subscriptions.active' : 'publishHome.fullPublishing')}</Text>
             {period ? <Text variant="body" tone="secondary">{period}</Text> : null}
@@ -361,7 +362,7 @@ function Unavailable({ kind, text, onRetry, onClose }: { kind: 'loading' | 'unav
         <ScrollView style={[styles.screen, themed.page]} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.center, {
             paddingLeft: insets.left + ds.space.xxl, paddingRight: insets.right + ds.space.xxl, paddingBottom: insets.bottom + ds.space.xxl,
         }]}>
-            <Stack.Screen options={{ title: t('billing.paywall.title'), presentation: 'modal' }} />
+            <Stack.Screen options={{ title: t('billing.paywall.title') }} />
             <PurchaseState kind={kind} text={text}>
                 <View style={styles.actions}>
                     {onRetry ? <Button variant="primary" label={t('recovery.retry')} onPress={onRetry} /> : null}

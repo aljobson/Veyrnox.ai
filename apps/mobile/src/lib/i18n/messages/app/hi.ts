@@ -2605,7 +2605,7 @@ export default {
   "editor.previewEmpty": "एडिट शुरू करने के लिए मीडिया या टेक्स्ट जोड़ें",
   "editor.previewunavailable": "प्रीव्यू उपलब्ध नहीं",
   "editor.privacyConfirm": "समझ गया",
-  "editor.privacySummary": "ऐप में वेबसाइट एनालिटिक्स और रीप्ले बंद हैं। क्रैश रिपोर्ट अलग हैं।",
+  "editor.privacySummary": "ऐप एनालिटिक्स केवल आपकी अनुमति देने पर चलता है। सेशन रीप्ले बंद है। क्रैश रिपोर्ट अलग हैं।",
   "editor.privacyTitle": "एडिटर गोपनीयता",
   "editor.project": "प्रोजेक्ट",
   "editor.projectmedia": "प्रोजेक्ट मीडिया",

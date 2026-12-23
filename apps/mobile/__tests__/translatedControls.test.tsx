@@ -3,7 +3,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { Button, Chip, SegmentedControl, Text } from '../src/components/ui';
 import { APP_CATALOGS, setLocaleFromDevice, t } from '../src/lib/i18n';
-import TabsLayout from '../src/app/(app)/(tabs)/_layout';
+import { AppTabBar } from '../src/components/AppTabBar';
 import { CreditsChip } from '../src/components/HeaderChips';
 import { DEFAULT_APPEARANCE } from '../src/theme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -23,12 +23,7 @@ jest.mock('../src/components/ui/AppearanceContext', () => ({
     ...jest.requireActual('../src/components/ui/AppearanceContext'),
     useAppearance: () => ({ settings: jest.requireActual('../src/theme').DEFAULT_APPEARANCE, scheme: 'dark' }),
 }));
-jest.mock('expo-router', () => {
-    const React = require('react');
-    const Tabs = ({ children }: any) => React.createElement('tabs', null, children);
-    Tabs.Screen = ({ options }: any) => options.tabBarLabel({ color: 'white' });
-    return { Tabs, useRouter: () => ({ push: jest.fn() }), usePathname: () => '/' };
-});
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/', useSegments: () => ['(app)', '(tabs)'] }));
 jest.mock('../src/components/MenuDrawer', () => ({ MenuButton: () => null }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.Image, RN.ActivityIndicator, DEFAULT_APPEARANCE];
@@ -74,7 +69,7 @@ test.each(locales)('%s: every length flag has wrap/shrink protection in fixed-wi
 
 test.each(locales)('%s: actual bottom tabs and header captions retain one line with bounded shrink', async locale => {
     setLocaleFromDevice([locale]);
-    await act(async () => root.render(<><SafeAreaProvider initialMetrics={safeMetrics}><TabsLayout /></SafeAreaProvider><CreditsChip /></>));
+    await act(async () => root.render(<><SafeAreaProvider initialMetrics={safeMetrics}><AppTabBar /></SafeAreaProvider><CreditsChip /></>));
     const labels = nativeText();
     for (const key of ['tabs.explore', 'tabs.create', 'editor.title', 'tabs.library', 'tabs.publish']) {
         const node = labels.find(n => textOf(n) === t(key));
@@ -95,7 +90,7 @@ test('German Create price chip keeps Jeder Preis and permits two lines and 0.85 
 
 test('English controls and tabs retain their original text layout defaults', async () => {
     setLocaleFromDevice(['en']);
-    await act(async () => root.render(<><Button label="Continue" /><Chip label="Any price" /><SegmentedControl options={[{ value: 'all', label: 'All' }]} value="all" onChange={() => {}} /><SafeAreaProvider initialMetrics={safeMetrics}><TabsLayout /></SafeAreaProvider></>));
+    await act(async () => root.render(<><Button label="Continue" /><Chip label="Any price" /><SegmentedControl options={[{ value: 'all', label: 'All' }]} value="all" onChange={() => {}} /><SafeAreaProvider initialMetrics={safeMetrics}><AppTabBar /></SafeAreaProvider></>));
     for (const node of nativeText()) {
         expect(node.props.adjustsFontSizeToFit).toBeUndefined();
         expect(node.props.minimumFontScale).toBeUndefined();

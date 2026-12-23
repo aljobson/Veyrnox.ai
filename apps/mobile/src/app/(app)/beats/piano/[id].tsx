@@ -1,5 +1,6 @@
+import { BottomBarHeight } from '../../../../lib/bottomBar';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '../../../../components/EmptyState';
@@ -31,6 +32,7 @@ export default function BeatPianoScreen() {
     const [scale, setScale] = useState(0.1), [velocity, setVelocity] = useState(100), [selection, setSelection] = useState<string[]>([]);
     const s = useThemedStyles(pianoStyles);
     const { width, height, fontScale } = useWindowDimensions(), { settings } = useAppearance();
+    const aboveBar = useContext(BottomBarHeight) > 0;
     const layout = beatPianoLayout(width, height, fontScale, TEXT_SCALE[settings.textSize]);
     useAnnouncement(edit.notice ?? edit.said, { everywhere: true });
     useLocalBeatLifecycle();
@@ -80,7 +82,7 @@ export default function BeatPianoScreen() {
             removeAt={key => apply(d => deleteNotes(d, region.clipId, [key]), t('beatPiano.delete'))} />;
     const noteActions = !!selected.length && <BeatNoteActions actions={actions} unit={snap || 30} disabled={edit.busy} />;
     const keyboard = <BeatKeyboard compact={layout.compactKeyboard} track={{ ...track, gain: audibleGain(doc, track) }} velocity={velocity} setVelocity={setVelocity} audio={engine} onError={() => edit.setNotice(t('beat.audioError'))} />;
-    return <SafeAreaView style={s.screen} edges={layout.dockKeyboard ? ['left', 'right'] : ['left', 'right', 'bottom']}>
+    return <SafeAreaView style={s.screen} edges={layout.dockKeyboard || aboveBar ? ['left', 'right'] : ['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: t('beatPiano.title') }} />
         <KeyboardScreen><KeyboardFormScrollView style={s.workspace} contentContainerStyle={[s.content, layout.mode === 'regular' && s.contentWide]} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
             {edit.notice && <MusicNotice message={edit.notice} announce={false} />}
@@ -90,6 +92,6 @@ export default function BeatPianoScreen() {
             </> : <>{toolbar}{timeline}{noteActions}</>}
             {!layout.dockKeyboard && keyboard}
         </KeyboardFormScrollView></KeyboardScreen>
-        {layout.dockKeyboard && <SafeAreaView edges={['bottom']} style={s.keyboardDock}>{keyboard}</SafeAreaView>}
+        {layout.dockKeyboard && <SafeAreaView edges={aboveBar ? [] : ['bottom']} style={s.keyboardDock}>{keyboard}</SafeAreaView>}
     </SafeAreaView>;
 }

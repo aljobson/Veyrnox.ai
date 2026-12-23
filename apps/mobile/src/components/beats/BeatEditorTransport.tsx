@@ -1,3 +1,4 @@
+import { BottomBarHeight, useDockInset } from '../../lib/bottomBar';
 import { createContext, useContext, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
@@ -65,6 +66,7 @@ export function BeatEditorTransport({ playing, starting, locked, availableHeight
     // SafeAreaInsetsContext is live in the app; the fallback keeps isolated unit
     // renders deterministic without inventing a device inset.
     const insets = useContext(SafeAreaInsetsContext ?? ZERO_SAFE_AREA);
+    const dockInset = useDockInset(insets?.bottom ?? 0), aboveBar = useContext(BottomBarHeight) > 0;
     const { settings } = useAppearance();
     const layout = beatEditorLayout(width, height, fontScale, TEXT_SCALE[settings.textSize]);
     const shortLandscape = width > height && height < 500;
@@ -82,7 +84,7 @@ export function BeatEditorTransport({ playing, starting, locked, availableHeight
     const keyboardInset = Math.max(0, keyboardHeight);
     const measuredViewport = availableHeight && availableHeight > 0 ? availableHeight : null;
     const transportLayout = musicTransportLayout(width, measuredViewport ?? height, measuredViewport ? 0 : keyboardInset,
-        MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, keyboardHeight > 0 || subMenuEditing, keyboardHeight > 0 ? 0 : (insets?.bottom ?? 0), !!subMenu, subMenuEditing && keyboardHeight <= 0);
+        MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, keyboardHeight > 0 || subMenuEditing, keyboardHeight > 0 ? 0 : dockInset, !!subMenu, subMenuEditing && keyboardHeight <= 0);
     const { trayMaxHeight } = transportLayout;
     // The route owns compactness because it also controls the arrangement and
     // tray variants. Standalone consumers can still use the measured fallback.
@@ -157,7 +159,7 @@ export function BeatEditorTransport({ playing, starting, locked, availableHeight
             onPress={onExport} containerStyle={[s.control, scrollActions && s.controlAccessible]} /> : null}
     </View>;
     return <View testID="beat-editor-keyboard-origin" style={s.keyboard}>
-    <SafeAreaView edges={keyboardHeight > 0 || compactViewport ? ['left', 'right'] : ['left', 'right', 'bottom']} testID="beat-editor-transport" accessible={false} accessibilityRole="toolbar" accessibilityLabel={t('beat.transport')} style={s.safeArea}>
+    <SafeAreaView edges={keyboardHeight > 0 || compactViewport || aboveBar ? ['left', 'right'] : ['left', 'right', 'bottom']} testID="beat-editor-transport" accessible={false} accessibilityRole="toolbar" accessibilityLabel={t('beat.transport')} style={s.safeArea}>
         <View testID={compactViewport ? 'beat-editor-transport-compact-viewport' : undefined} style={[s.bar, shortLandscape && s.shortLandscape, compactViewport && s.constrained, layout === 'regular' && s.regular, layout === 'accessible' && s.accessible]}>
             {showPatterns ? <View testID="beat-editor-pattern-selector" style={s.patternRow}>
                 <SegmentedControl value={pattern} disabled={patternDisabled} accessibilityLabel={t('beat.patterns')}

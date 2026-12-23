@@ -2561,7 +2561,7 @@ export default {
   "editor.previewEmpty": "添加媒体或文字以开始编辑",
   "editor.previewunavailable": "预览不可用",
   "editor.privacyConfirm": "知道了",
-  "editor.privacySummary": "应用中已关闭网站分析和回放。崩溃报告单独处理。",
+  "editor.privacySummary": "只有在你允许后，应用分析才会运行。会话回放已关闭。崩溃报告单独处理。",
   "editor.privacyTitle": "编辑器隐私",
   "editor.project": "项目",
   "editor.projectmedia": "项目媒体",

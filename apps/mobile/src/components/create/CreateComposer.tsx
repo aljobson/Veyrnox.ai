@@ -1,3 +1,4 @@
+import { useDockInset } from '../../lib/bottomBar';
 import { ds } from '../../theme';
 import { useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -23,7 +24,7 @@ export function CreateComposer({ children, footer, result, below, inTab = false,
     scrollRef: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
     const s = useThemedStyles(sheets);
-    const insets = useOptionalSafeAreaInsets();
+    const insets = useOptionalSafeAreaInsets(), dockInset = useDockInset(insets.bottom);
     const typing = useKeyboardOpen();
     const [room, setRoom] = useState(0);
     // In the tab the bar below owns the bottom of the screen, and its scene already keeps clear of the sides.
@@ -38,7 +39,7 @@ export function CreateComposer({ children, footer, result, below, inTab = false,
                 {result && room >= RESULT_ROOM ? <View style={[s.result, side]}>{result}</View> : null}
             </View>
             {below && !typing ? <View style={side}>{below}</View> : null}
-            {inTab ? null : <View style={{ height: insets.bottom }} />}
+            {inTab ? null : <View style={{ height: dockInset }} />}
         </KeyboardScreen>
     </View>;
 }

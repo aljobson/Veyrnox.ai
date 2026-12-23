@@ -91,6 +91,7 @@ jest.mock('expo-secure-store', () => ({ getItem: jest.fn(() => null), getItemAsy
 const mockRouter = { replace: jest.fn(), push: jest.fn() };
 let mockScreenLoads = 0;
 function MockScreen() { const { api } = useAuth(); require('react').useEffect(() => { mockScreenLoads++; void api.request('/screen'); }, [api]); return <RN.Text>Screen</RN.Text>; }
+jest.mock('../src/components/AppTabBar', () => ({ AppTabFrame: ({ children }: any) => children }));
 jest.mock('expo-router', () => ({ Stack: Object.assign(() => <MockScreen />, { Screen: () => null }), Redirect: () => null,
     useRouter: () => mockRouter, useCanGoBack: () => false, usePathname: () => '/account', useSegments: () => [], useGlobalSearchParams: () => ({}) }));
 jest.mock('../src/lib/languageDirection', () => ({ directionReconciler: { takeReturnPath: () => null, handledRepair: () => false }, languageReturnPath: () => '/account', reconcileLanguageDirection: jest.fn(async () => true) }));

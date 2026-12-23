@@ -2690,7 +2690,7 @@ export default {
   "editor.previewEmpty": "Добавьте медиа или текст, чтобы начать монтаж",
   "editor.previewunavailable": "Предпросмотр недоступен",
   "editor.privacyConfirm": "Понятно",
-  "editor.privacySummary": "Веб-аналитика и запись отключены в приложении. Отчёты о сбоях работают отдельно.",
+  "editor.privacySummary": "Аналитика приложения работает, только если вы её разрешите. Запись сеансов отключена. Отчёты о сбоях работают отдельно.",
   "editor.privacyTitle": "Приватность",
   "editor.project": "Проект",
   "editor.projectSettings": "Настройки проекта",
