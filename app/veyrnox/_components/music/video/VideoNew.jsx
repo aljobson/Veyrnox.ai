@@ -36,6 +36,7 @@ import { useVideoBalance } from './useVideoBalance';
 import { songJobId } from '../../../_lib/music/video/lyricTiming.mjs';
 import { templateById } from '../../../_lib/music/video/templates.mjs';
 import { PromptAssetPicker } from '../../PromptAssetPicker';
+import { LibraryPicker } from '../../LibraryPicker';
 
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' };
 const NO_BEATS = Object.freeze({ cutsMs: null, captions: null, captionStyle: null });
@@ -239,6 +240,7 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
   const asked = useRef(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [visualReference, setVisualReference] = useState(null);
+  const [pickingVisual, setPickingVisual] = useState(false);
   const [visualReferenceError, setVisualReferenceError] = useState('');
   const visualReferenceUrl = useRef('');
   const autoQuoted = useRef(new Set());
@@ -264,8 +266,14 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
     }
     if (visualReferenceUrl.current) URL.revokeObjectURL(visualReferenceUrl.current);
     visualReferenceUrl.current = URL.createObjectURL(file);
-    setVisualReference({ file, url: visualReferenceUrl.current });
+    setVisualReference({ label: file.name, url: visualReferenceUrl.current });
     setVisualReferenceError('');
+  }
+
+  function chooseLibraryVisual({ label, url }) {
+    removeVisualReference();
+    setVisualReference({ label, url, fromLibrary: true });
+    setPickingVisual(false);
   }
 
   function removeVisualReference() {
@@ -378,13 +386,15 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
         <div className="mt-3">
           <PromptAssetPicker
             accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-            assets={visualReference ? [{ id: 'visual-reference', kind: 'image', label: visualReference.file.name, detail: 'Authorised visual reference', previewUrl: visualReference.url }] : []}
+            assets={visualReference ? [{ id: 'visual-reference', kind: 'image', label: visualReference.label, fromLibrary: visualReference.fromLibrary, detail: 'Authorised visual reference', previewUrl: visualReference.url }] : []}
             hint="Attach an image you own or may use beside the prompt. It stays in this browser draft; paid rendering still uses the written direction and selected Music Library song."
             label={visualReference ? 'Replace visual reference' : 'Attach your visual'}
             onChoose={chooseVisualReference}
+            onLibrary={() => setPickingVisual(true)}
             onRemove={removeVisualReference}
             error={visualReferenceError}
           />
+          {pickingVisual ? <LibraryPicker kind="image" onPick={chooseLibraryVisual} onClose={() => setPickingVisual(false)} /> : null}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {/* The settings sit on the form before a song is picked, in the order of Create a Video: Model, Length, Shape, Quality (S1). */}

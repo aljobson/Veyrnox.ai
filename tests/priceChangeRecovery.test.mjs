@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { hookHarness } from './helpers/editorRoundHarness.mjs';
 import * as media from '../app/veyrnox/_lib/chatMedia.js';
 import * as slots from '../lib/generationSourceSlots.mjs';
+import * as attach from '../lib/createAttach.mjs';
 import * as settings from '../app/veyrnox/_lib/generationSettings.js';
 import * as batch from '../app/veyrnox/_lib/imageBatch.js';
 import * as free from '../app/veyrnox/_lib/freeAllowance.js';
@@ -33,7 +34,7 @@ test('chat media refreshes catalog and allowance after price_changed, then sends
     const calls = []; let refreshed = 0, notices = 0, left = { image:1 };
     class GatewayError extends Error { constructor() { super('price_changed'); this.code='price_changed'; } }
     const { useChatMediaGeneration } = h.load('app/veyrnox/_components/chat/useChatMediaGeneration.js', {
-        '../../../../lib/generationSourceSlots.mjs':slots,
+        '../../../../lib/generationSourceSlots.mjs':slots, '../../../../lib/createAttach.mjs':attach,
         '../../_lib/chatMedia':media, '../../_lib/generationSettings':settings,
         '../../_lib/imageBatch':batch, '../../_lib/freeAllowance':free,
         '../../_lib/useFreeAllowance':{useFreeAllowance:() => left},

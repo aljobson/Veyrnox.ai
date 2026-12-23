@@ -16,7 +16,7 @@ export const files = {
 const noop = () => {};
 const model = { id: 'fixture', name: 'Model name unchanged', maker_label: 'Model family unchanged', credits_per_reply: 1, max_reply_tokens: 1024, options: { thinking: { extra_credits: 1 }, web: { extra_credits: 2 }, images: { extra_credits: 1 }, research: { extra_credits: 4 } } };
 const mediaModel = { id: 'video', kind: 'video', name: 'Video model unchanged', credits: 3, durations: [5, 10], aspects: ['16:9', '9:16'], resolutions: ['720p', '1080p'], audioOptions: [false, true], media: {} };
-const mediaProps = { kind: 'video', prompt: 'User prompt unchanged', onPrompt: noop, media: { availableModels: [mediaModel], model: mediaModel, sources: {}, duration: 5, aspect: '16:9', resolution: '720p', count: 1, audio: true, balance: 20, cost: 3, freeLeft: 0, jobs: [], catalogLive: true, generate: noop } };
+const mediaProps = { kind: 'video', prompt: 'User prompt unchanged', onPrompt: noop, media: { attachable: { image: 1, video: 0, audio: 0 }, availableModels: [mediaModel], model: mediaModel, sources: {}, duration: 5, aspect: '16:9', resolution: '720p', count: 1, audio: true, balance: 20, cost: 3, freeLeft: 0, jobs: [], catalogLive: true, generate: noop } };
 const timeline = { media: {}, video: [], audio: [], text: [], tracks: [] };
 const caption = { id: 'cue', trackId: 'text', caption: true, start: 0, len: 60, text: 'User transcript unchanged', wordsEstimated: true, words: [{ text: 'User', start: 0, len: 15 }, { text: 'transcript', start: 15, len: 25 }, { text: 'unchanged', start: 40, len: 20 }] };
 export const scenarios = [
