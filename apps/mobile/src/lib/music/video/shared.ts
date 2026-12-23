@@ -72,7 +72,7 @@ const board = boardRules as unknown as {
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
 };
-export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, songSinger, refitStoryboard, partBounds } = board;
+export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, MAX_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, songSinger, refitStoryboard, partBounds } = board;
 
 const BOARD_SUPPORTS_SHOT_SECONDS = board.shotCount(15, 5) === 3;
 const FRAME_ORDER: Readonly<Record<number, string>> = Object.freeze({ 5: '12354', 6: '125364' });

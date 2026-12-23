@@ -7,7 +7,8 @@ import { plainT } from './text';
 // the file brings it back after a restart and is wiped with the account's other documents on sign-out.
 /** Format 2 is the prompt, character and style rules of MUSIC-VIDEO-FORM-01. A form without it was saved by an earlier build. */
 export const DRAFT_FORMAT = 2;
-export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string; readonly singer?: Singer | null }
+export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string; readonly singer?: Singer | null;
+    /** The person's own upload: versionId is its source id, and it has no song and no job. */ readonly own?: boolean }
 export interface VideoWords { readonly prompt: string; readonly character: string }
 export interface VideoDraft {
     readonly format?: number; readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly modelId?: string | null; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly templateId?: string | null;
@@ -56,7 +57,7 @@ function parse(raw: string | null, account: string): VideoDraft | null {
         if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
         const base = {
             ...d, savedAt: validSavedAt(d.savedAt) ? d.savedAt : undefined,
-            song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null },
+            song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null, own: d.song.own === true || undefined },
             part: { startMs: d.part.startMs, lengthSeconds: d.part.lengthSeconds, aspect: d.part.aspect, resolution: validResolution(d.part.resolution) },
             lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', modelId: chosenModelId(d.modelId), mvMode: validMusicVideoMode(d.mvMode),
             character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, templateId: templateById(d.templateId) ? d.templateId : null,

@@ -887,6 +887,18 @@ const pt = {
     'app.music.video.problem.shotOver': 'O plano {n} passa {over} caracteres do limite de {max} caracteres depois de somar o seu prompt e o personagem. Encurte o prompt, o personagem ou este plano.',
     'app.music.video.problem.refusedShot': 'O plano {n} foi recusado. O prompt e o personagem também são enviados com ele, por isso verifique os três.',
     'app.music.video.receipt.settings': 'Modelo: {model} · Formato: {shape} · Duração: {length} · Qualidade: {quality}',
+    'app.music.video.own.attach': 'Anexar seu áudio',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC e outros arquivos de áudio, até 50 MB e 15 minutos. Você escolhe de 5 a 30 segundos. Só essa parte é enviada e ela continua privada.',
+    'app.music.video.own.reading': 'Lendo seu áudio…',
+    'app.music.video.own.use': 'Usar esta parte',
+    'app.music.video.own.uploading': 'Enviando seu áudio…',
+    'app.music.video.own.list': 'Seus áudios enviados',
+    'app.music.video.own.err.unreadable': 'Não foi possível ler este arquivo. Tente um MP3, M4A ou WAV.',
+    'app.music.video.own.err.tooLarge': 'Escolha um arquivo de áudio de até 50 MB e 15 minutos.',
+    'app.music.video.own.err.full': 'Seu espaço de áudio está cheio. Remova um arquivo e tente novamente.',
+    'app.music.video.own.err.inUse': 'Um videoclipe ainda está usando este áudio. Remova-o quando o vídeo terminar.',
+    'app.music.video.own.err.off': 'O áudio enviado não está disponível agora. Escolha uma música da sua biblioteca.',
+    'app.music.video.own.err.upload': 'O áudio não foi salvo. Tente novamente.',
 } as const;
 
 export default pt;

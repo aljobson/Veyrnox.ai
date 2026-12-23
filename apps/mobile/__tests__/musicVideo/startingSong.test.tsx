@@ -92,3 +92,12 @@ test('a prompt entered before choosing a song survives selection and autosave', 
     expect(form.look).toBe('Rain at dawn');
     expect(readVideoDraft('owner')?.look).toBe('Rain at dawn');
 });
+
+test.each([[false, 'Neon Rain'], [true, 'My take']])('a newer draft on the person\'s own audio resumes only while uploads are open: %s', async (open, title) => {
+    const request = jest.fn().mockRejectedValue(new ApiError(400, open ? 'source_id_required' : 'feature_unavailable'));
+    (who.api as unknown as { request: unknown }).request = request;
+    await mount({ ...draft, song: { versionId: ID(9), songId: '', jobId: '', title: 'My take', own: true }, savedAt: '2026-12-08T10:00:00.000Z' });
+    expect(form.song?.title).toBe(title);
+    expect(form.songError).toBeNull();
+    expect(readVideoDraft('owner')?.song.title).toBe('My take');
+});
