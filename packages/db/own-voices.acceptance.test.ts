@@ -25,7 +25,20 @@ describe('own voices', { skip: !DATABASE_URL && 'DATABASE_URL not set', concurre
   const read = async (auth: string, id: string | null = null) => (await one('SELECT public.own_voice_read($1,$2) r', [auth, id])).r.voices;
   const queued = async (key: string) => Number((await one('SELECT count(*) n FROM public.asset_reap_queue WHERE r2_key=$1', [key])).n);
 
-  before(async () => { client = new pg.Client({ connectionString: DATABASE_URL }); await client.connect(); });
+  before(async () => {
+    client = new pg.Client({ connectionString: DATABASE_URL });
+    await client.connect();
+    const ready = await one("SELECT to_regclass('public.own_voices') IS NOT NULL AS ready");
+    if (ready.ready) return;
+
+    // The general acceptance database only replays packages/db/schema. CI keeps
+    // the complete Supabase replay in rebuild_check for tests like this one.
+    await client.end();
+    const replayUrl = new URL(DATABASE_URL!);
+    replayUrl.pathname = '/rebuild_check';
+    client = new pg.Client({ connectionString: replayUrl.toString() });
+    await client.connect();
+  });
   after(async () => { await client?.end(); });
   beforeEach(async () => { await client.query('BEGIN'); });
   afterEach(async () => { await client.query('ROLLBACK'); });
