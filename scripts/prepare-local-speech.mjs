@@ -8,14 +8,19 @@ import { root, inventory, verifyBytes, verifyAssets, manifestText, workerText } 
 const target = new URL(`public/editor-speech/${inventory.version}/`, root);
 const archives = new Map();
 const temporary = await mkdtemp(join(tmpdir(), 'veyrnox-local-speech-'));
-const DOWNLOAD_ATTEMPTS = 4;
+// Hugging Face's Xet-backed model URLs can deliver slowly from GitHub-hosted
+// runners. A one-minute whole-response timeout repeatedly discarded a nearly
+// complete 10 MB model and restarted it from zero. Give each transfer enough
+// time to finish, while retaining one bounded retry for transient failures.
+const DOWNLOAD_ATTEMPTS = 2;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 async function download(spec) {
     if (spec.local) { const bytes = await readFile(new URL(spec.local, root)); verifyBytes(bytes, spec); return bytes; }
     let lastError;
     for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
         try {
-            const response = await fetch(spec.source, { signal: AbortSignal.timeout(60000) });
+            const response = await fetch(spec.source, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
             if (!response.ok) throw new Error(`Local speech download failed (${response.status}): ${spec.source}`);
             const bytes = Buffer.from(await response.arrayBuffer());
             verifyBytes(bytes, spec);
@@ -25,7 +30,7 @@ async function download(spec) {
             if (attempt < DOWNLOAD_ATTEMPTS) await pause(500 * (2 ** (attempt - 1)));
         }
     }
-    throw lastError;
+    throw new Error(`Local speech download failed after ${DOWNLOAD_ATTEMPTS} attempts: ${spec.source}`, { cause: lastError });
 }
 async function cached(file) {
     const body = await readFile(new URL(file.path, target)).catch(error => { if (error.code !== 'ENOENT') throw error; return null; });
