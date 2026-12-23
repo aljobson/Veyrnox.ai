@@ -12,12 +12,22 @@ export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { re
     const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
     useImperativeHandle(ref, () => scroll.current as ComponentRef<typeof ScrollView>, []);
     const frame = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const reveal = useCallback(() => {
+    const topField = useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(null);
+    const reveal = useCallback((place?: 'top') => {
+        if (place === 'top') topField.current = TextInput.State.currentlyFocusedInput();
         if (frame.current) clearTimeout(frame.current);
         frame.current = setTimeout(() => {
             const field = TextInput.State.currentlyFocusedInput();
             const view = scroll.current;
             if (!field || !view || !Keyboard.isVisible()) return;
+            const keyboardTop = Keyboard.metrics()?.screenY;
+            if (field === topField.current && keyboardTop !== undefined) {
+                // React Native puts the field's bottom at the keyboard; the rest of the way up is all but the field itself.
+                field.measureInWindow((_left, _y, _w, fieldHeight) => {
+                    if (scroll.current === view) view.scrollResponderScrollNativeHandleToKeyboard(field, keyboardTop - fieldHeight - REVEAL_GAP, true);
+                });
+                return;
+            }
             // React Native places the field as if the scroll view began at the top of the window. Below a header it
             // begins lower, so without the scroll view's own top the field ended that far under the keyboard (paid QA
             // 2026-12-06: the Create prompt). Adding it puts the field's bottom REVEAL_GAP above the keyboard.
@@ -42,8 +52,8 @@ export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { re
         }, 0);
     }, [sheet]);
     useEffect(() => {
-        const shown = Keyboard.addListener('keyboardDidShow', reveal);
-        const changed = Keyboard.addListener('keyboardDidChangeFrame', reveal);
+        const shown = Keyboard.addListener('keyboardDidShow', () => reveal());
+        const changed = Keyboard.addListener('keyboardDidChangeFrame', () => reveal());
         return () => { shown.remove(); changed.remove(); if (frame.current) clearTimeout(frame.current); };
     }, [reveal]);
     return <KeyboardFocusContext value={reveal}>

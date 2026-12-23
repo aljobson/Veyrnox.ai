@@ -2,7 +2,7 @@ import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import Create from '../src/app/(app)/create/[modelId]';
-import { ModelPickerSheet } from '../src/components/create/ModelPickerSheet';
+import { ModelDropdown } from '../src/components/create/ModelDropdown';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { modelChoices } from '../src/lib/createOptions';
@@ -136,7 +136,7 @@ describe('Create a Video full model-switch matrix (including Kling)', () => {
             expect(choices.map(m => m.id)).toEqual(expect.arrayContaining(VIDEO_MODELS.map(m => m.id)));
             const picked: string[] = [];
             await act(async () => root.render(
-                <ModelPickerSheet visible models={choices} currentId={start.id} freeLeft={{}} onPick={id => picked.push(id)} onClose={() => undefined} />,
+                <ModelDropdown visible models={choices} currentId={start.id} freeLeft={{}} onPick={id => picked.push(id)} />,
             ));
             for (const target of VIDEO_MODELS) {
                 const from = plural('create.from', estimateCredits(target, target.durations[0] ?? null));
@@ -208,14 +208,13 @@ describe('Create an Image with reference image attached', () => {
 
         const picked: string[] = [];
         await act(async () => root.render(
-            <ModelPickerSheet
+            <ModelDropdown
                 visible
                 models={choices}
                 currentId={editLite.id}
                 freeLeft={{}}
                 attachedKinds={['image']}
                 onPick={id => picked.push(id)}
-                onClose={() => undefined}
             />,
         ));
 

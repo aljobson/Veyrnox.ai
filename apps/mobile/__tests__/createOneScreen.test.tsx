@@ -87,7 +87,7 @@ test('the default form has no in-body balance and no receipt or cost card', asyn
     expect(texts()).not.toContain(t('create.receipt.refund'));
 });
 
-test('every chip in the row is labelled and each pressable chip opens its own sheet', async () => {
+test('every chip in the row is labelled; Model drops its list down on the page and each other chip opens its own sheet', async () => {
     await open('clip');
     const [row] = byTestID('create-option-chips');
     expect(row).toBeDefined();
@@ -98,7 +98,14 @@ test('every chip in the row is labelled and each pressable chip opens its own sh
         `${t('opt.aspect')}: ${chips[2].props.accessibilityLabel.split(': ')[1]}`,
         t('create.composer.more'),
     ]);
-    for (const chip of chips) {
+    const [modelChip, ...sheetChips] = chips;
+    await press(modelChip);
+    expect(byTestID('model-dropdown')).toHaveLength(1);
+    expect(openSheets()).toHaveLength(0);
+    await press(modelChip);
+    expect(byTestID('model-dropdown')).toHaveLength(0);
+    expect(modelChip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
+    for (const chip of sheetChips) {
         expect(chip.props.accessibilityLabel).toMatch(/^.+(: .+)?$/);
         expect(chip.props.accessibilityRole).toBe('button');
         expect(chip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
