@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "プレビューを再生",
     "onboarding.intro.retry": "プレビューを再試行",
     "onboarding.intro.unavailable": "プレビューを表示できません",
+    "onboarding.intro.soundOn": "音声をオン",
+    "onboarding.intro.soundOff": "音声をオフ",
     "onboarding.intro.montage": "素早い場面転換",
     "onboarding.intro.comic": "動く漫画のコマ",
     "onboarding.intro.dj": "夜のDJ演奏",

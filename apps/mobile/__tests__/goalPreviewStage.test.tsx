@@ -125,7 +125,7 @@ test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id without a title or extra controls'
     expect(nodes('VideoView')[0].props.contentFit).toBe(fit);
     expect(nodes('Image')[0].props.contentFit).toBe(fit);
     expect(byTestId('goal-preview-caption')).toHaveLength(0);
-    expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(1);
+    expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(clip.hasSound ? 2 : 1);
     expect(root.container.queryAll(n => n.children.includes('42 credits')).length > 0).toBe(clip.goalChoice !== 'audio');
 });
 
@@ -141,6 +141,58 @@ test.each(['light', 'dark'] as const)('the preview frame stands out from the pag
     const backing = StyleSheet.flatten(byTestId('goal-preview-frame')[0].props.style).backgroundColor;
     expect(backing).toBe(palette.surface);
     expect(backing).not.toBe(palette.bg);
+});
+
+const soundButton = () => byTestId('goal-preview-sound');
+const pressSound = () => act(() => { soundButton()[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+
+test.each(FIRST_RUN_SHOWCASE_CLIPS)('$id starts muted and offers sound only when its file has audio', async clip => {
+    await act(async () => root.render(<GoalPreviewStage firstRun lockedClipId={clip.id} />));
+    expect(mockPlayers[0].muted).toBe(true);
+    expect(soundButton()).toHaveLength(clip.hasSound ? 1 : 0);
+    // Checked with ffprobe: Chanel Dance is the only first-run file with an audio track.
+    expect(!!clip.hasSound).toBe(clip.id === FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+});
+
+test('the sound button turns sound on and off on the same player and says which it will do', async () => {
+    await act(async () => root.render(<GoalPreviewStage firstRun lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />));
+    expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound on');
+    pressSound();
+    expect(mockPlayers[0].muted).toBe(false);
+    expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound off');
+    pressSound();
+    expect(mockPlayers[0].muted).toBe(true);
+    expect(mockPlayers).toHaveLength(1);
+});
+
+test('a failed clip hides the sound button and leaving pauses a clip with sound on', async () => {
+    const show = async (presented: boolean) => { await act(async () => root.render(<GoalPreviewStage firstRun presented={presented} lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />)); };
+    await show(true);
+    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
+    pressSound();
+    await show(false);
+    expect(mockPlayers[0].pause).toHaveBeenCalled();
+    await show(true);
+    act(() => mockPlayers[0].emitStatus('error'));
+    expect(soundButton()).toHaveLength(0);
+});
+
+test('sound is off again after moving to another clip or leaving the screen', async () => {
+    const [other] = FIRST_RUN_MENU_SHOWCASE_CLIPS;
+    const show = async (lockedClipId: string, presented = true) => { await act(async () => root.render(<GoalPreviewStage firstRun presented={presented} lockedClipId={lockedClipId} />)); };
+    const expectMuted = () => {
+        expect(mockPlayers[mockPlayers.length - 1].muted).toBe(true);
+        expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound on');
+    };
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+    pressSound();
+    await show(other.id);
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+    expectMuted();
+    pressSound();
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id, false);
+    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
+    expectMuted();
 });
 
 test('manual preview and retry stay on the same clip', async () => {

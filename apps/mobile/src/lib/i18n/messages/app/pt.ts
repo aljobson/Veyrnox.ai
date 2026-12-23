@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "Reproduzir prévia",
     "onboarding.intro.retry": "Tentar prévia novamente",
     "onboarding.intro.unavailable": "Prévia indisponível",
+    "onboarding.intro.soundOn": "Ativar som",
+    "onboarding.intro.soundOff": "Desativar som",
     "onboarding.intro.montage": "Cortes rápidos entre cenas",
     "onboarding.intro.comic": "Quadrinhos animados",
     "onboarding.intro.dj": "DJ à noite",
