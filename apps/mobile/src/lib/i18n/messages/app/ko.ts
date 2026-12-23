@@ -9544,4 +9544,6 @@ export default {
   "editorTour.step2.body": "각 탭은 미리보기 아래에 도구를 엽니다. 언제든 탭을 바꿀 수 있습니다.",
   "editorTour.step3.title": "내보내기",
   "editorTour.step3.body": "프로젝트에 콘텐츠가 있으면 오른쪽 위에 내보내기가 표시됩니다.",
+  "publishHome.wins.title": "게시 성과",
+  "publishHome.wins.chartSummary": "최근 {days}일 동안 {count}개의 게시물을 게시했습니다.",
 } as const;

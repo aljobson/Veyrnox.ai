@@ -292,11 +292,11 @@ export default function MusicCreate() {
             !simple && state.draft && state.saveStatus === 'saving' ? { text: t('music.draft.saving') } : null,
             allowanceText ? { text: allowanceText } : null,
         ]} />
-        {locked && model ? <CreateAction refund={false} action={{ label: t('paywallOffer.createPrice', { credits: model.total_credits }),
+        {locked && model ? <CreateAction action={{ label: t('paywallOffer.createPrice', { credits: model.total_credits }),
             disabled: !canReview, onPress: () => void openOffer() }} /> :
-        showReview ? <CreateAction refund={false} action={{ label: error ? t('recovery.retry') : canReview ? t('editorAi.quoting') : t('chat.make.button'),
+        showReview ? <CreateAction action={{ label: error ? t('recovery.retry') : canReview ? t('editorAi.quoting') : t('chat.make.button'),
             disabled: !canReview || !error, onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
-        {pending && !showReview && !locked ? <CreateAction refund={false} action={{ label: ambiguous ? t('music.create.check') : pending.quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: pending.quote.total_credits }),
+        {pending && !showReview && !locked ? <CreateAction action={{ label: ambiguous ? t('music.create.check') : pending.quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: pending.quote.total_credits }),
             disabled: state.busy || blockers.some(reason => reason !== 'not_affordable'), onPress: () => {
                 if ((short || needsPlanForQuote(pending.quote.balance, pending.quote.total_credits)) && !ambiguous) { void openOffer(); return; }
                 if (lock.current || (!ambiguous && seenQuote.current !== pending.quote.quote_id)) return;

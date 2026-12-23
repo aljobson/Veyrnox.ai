@@ -9785,4 +9785,6 @@ export default {
   "editorTour.step2.body": "Cada pestaña abre sus herramientas bajo la vista previa. Cambia de pestaña cuando quieras.",
   "editorTour.step3.title": "Exportar",
   "editorTour.step3.body": "Exportar aparece arriba a la derecha cuando el proyecto tiene contenido.",
+  "publishHome.wins.title": "Logros de publicación",
+  "publishHome.wins.chartSummary": "{count} publicaciones en los últimos {days} días.",
 } as const;

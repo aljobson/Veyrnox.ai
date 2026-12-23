@@ -9785,4 +9785,6 @@ export default {
   "editorTour.step2.body": "Chaque onglet ouvre ses outils sous l’aperçu. Changez d’onglet à tout moment.",
   "editorTour.step3.title": "Exporter",
   "editorTour.step3.body": "Exporter apparaît en haut à droite dès que le projet contient des éléments.",
+  "publishHome.wins.title": "Résultats de publication",
+  "publishHome.wins.chartSummary": "{count} publications au cours des {days} derniers jours.",
 } as const;

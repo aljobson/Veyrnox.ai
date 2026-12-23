@@ -134,7 +134,7 @@ describe.each(['light', 'dark'] as const)('with the phone in %s appearance', sch
 
 test('no editor sheet is left out of the reading test', () => {
     // Opened from the whole editor in editorDarkAppearance.test.tsx.
-    const inTheEditor = ['BestCutSheet.tsx', 'EditorAiEditSheet.tsx', 'EditorCanvasSheet.tsx', 'EditorClipAudioSheet.tsx', 'EditorFiltersSheet.tsx', 'EditorPolishSheet.tsx', 'EditorSpeechCutSheet.tsx', 'FullEditorScreen.tsx', 'LocalExportSheet.tsx'];
+    const inTheEditor = ['BestCutSheet.tsx', 'EditorAiEditSheet.tsx', 'EditorCanvasSheet.tsx', 'EditorClipAudioSheet.tsx', 'EditorFiltersSheet.tsx', 'EditorPolishSheet.tsx', 'EditorSpeechCutSheet.tsx', 'EditorTour.tsx', 'FullEditorScreen.tsx', 'LocalExportSheet.tsx'];
     const files = (path: string): string[] => readdirSync(path, { withFileTypes: true }).flatMap(entry => { const file = join(path, entry.name); return entry.isDirectory() ? files(file) : entry.name.endsWith('.tsx') && /<Modal\b/.test(readFileSync(file, 'utf8')) ? [entry.name] : []; });
     expect(files(join(__dirname, '../src/components/editor')).sort()).toEqual([...new Set([...inTheEditor, ...Object.values(places).map(place => place.file)])].sort());
 });
