@@ -309,3 +309,7 @@ scene against $0.07, so it is sold as its own option.
    Crun's own text is matched and never stored or logged.
 6. **Refund limit.** Stories count towards the daily composite refund ceiling.
 
+**The activation migration must also** add `celebrity-story-32s` to the
+`auto_short` recovery health check, so a stalled sweep is reported even if Auto
+Short is off, and to the Your Wins model list, where it would otherwise count as
+"Other models".
