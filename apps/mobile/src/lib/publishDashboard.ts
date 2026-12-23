@@ -1,4 +1,4 @@
-import type { PublishAccountsState, PublishPost, PublishRole } from './publish';
+import type { PublishAccount, PublishAccountsState, PublishPost, PublishRole } from './publish';
 
 export type PublishDestinationId =
     | 'accounts' | 'posts' | 'calendar' | 'analytics' | 'bestTime' | 'drafts' | 'approvals' | 'brands'
@@ -33,7 +33,6 @@ export function publishDestinations(state: PublishAccountsState): PublishDestina
     if ((state.features.customerApi || state.features.customerWebhooks) && paid && canManageBrand(role)) out.push('developer');
     return out;
 }
-
 export interface PublishSummary {
     readonly connected: number;
     readonly attention: number;
@@ -60,3 +59,15 @@ export function publishSummary(state: PublishAccountsState, posts: readonly Publ
         .sort((a, b) => new Date(a.scheduledAt as string).getTime() - new Date(b.scheduledAt as string).getTime())[0] ?? null;
     return { connected, attention, scheduled, failed, nextScheduled };
 }
+
+// Connected accounts whose access ends within the window (default 30 days), so the owner can reconnect in time.
+// Accounts with no expiry date are left out rather than guessed at.
+export function accountsRenewingSoon(accounts: readonly PublishAccount[], now: Date = new Date(), days = 30): PublishAccount[] {
+    const limit = now.getTime() + days * 86_400_000;
+    return accounts.filter((account) => {
+        if (account.status !== 'active' || !account.tokenExpiresAt) return false;
+        const expires = new Date(account.tokenExpiresAt).getTime();
+        return Number.isFinite(expires) && expires <= limit;
+    });
+}
+

@@ -9546,4 +9546,6 @@ export default {
   "editorTour.step2.body": "每个标签都会在预览下方打开工具，你可以随时切换。",
   "editorTour.step3.title": "导出",
   "editorTour.step3.body": "项目有内容后，右上角会显示“导出”。",
+  "publishHome.wins.title": "发布成果",
+  "publishHome.wins.chartSummary": "最近 {days} 天发布了 {count} 篇内容。",
 } as const;

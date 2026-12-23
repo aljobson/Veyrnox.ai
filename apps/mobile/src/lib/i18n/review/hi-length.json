@@ -3,13 +3,13 @@
     "id": "onboarding.intro.pro",
     "english": "Pro",
     "translation": "पेशेवर",
-    "ratio": 2.0
+    "ratio": 2
   },
   {
     "id": "onboarding.intro.how",
     "english": "How-to",
     "translation": "तरीका समझाएँ",
-    "ratio": 2.0
+    "ratio": 2
   },
   {
     "id": "onboarding.intro.retry",

@@ -541,7 +541,7 @@ export default {
   "bestCut.ready": "Prêt",
   "bestCut.complete": "Montage prêt",
   "bestCut.no-speech": "Aucune parole détectée",
-  "bestCut.noSpeech": "Smart Cut nécessite des vidéos parlées. Aucune parole n’a été détectée dans ces clips. Rien ne vous a été facturé.",
+  "bestCut.noSpeech": "Aucune parole détectée dans ces clips. Aucun frais facturé.",
   "bestCut.chooseAnother": "Choisir un autre",
   "bestCut.tryAnyway": "Essayer quand même",
   "bestCut.tryLimit": "Garder tous les clips sans montage dépasserait 60 secondes. Choisissez moins de clips.",
@@ -9787,4 +9787,6 @@ export default {
   "editorTour.step2.body": "Chaque onglet ouvre ses outils sous l’aperçu. Changez d’onglet à tout moment.",
   "editorTour.step3.title": "Exporter",
   "editorTour.step3.body": "Exporter apparaît en haut à droite dès que le projet contient des éléments.",
+  "publishHome.wins.title": "Résultats de publication",
+  "publishHome.wins.chartSummary": "{count} publications au cours des {days} derniers jours.",
 } as const;

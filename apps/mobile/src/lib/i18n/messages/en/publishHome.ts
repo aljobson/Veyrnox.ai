@@ -15,6 +15,8 @@ export default {
     'publishHome.connected': 'Connected',
     'publishHome.scheduled': 'Scheduled',
     'publishHome.attention': 'Attention',
+    'publishHome.wins.title': 'Publishing wins',
+    'publishHome.wins.chartSummary': '{count} posts published in the last {days} days.',
     'publishHome.nextUp': 'Next up',
     'publishHome.schedule': 'Your schedule',
     'publishHome.nothingScheduled': 'Nothing scheduled yet',

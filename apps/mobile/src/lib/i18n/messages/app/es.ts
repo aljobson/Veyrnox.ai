@@ -541,7 +541,7 @@ export default {
   "bestCut.ready": "Listo",
   "bestCut.complete": "Corte listo",
   "bestCut.no-speech": "No se detectó voz",
-  "bestCut.noSpeech": "Smart Cut necesita vídeos con voz. No se detectó voz en estos clips. No se te ha cobrado.",
+  "bestCut.noSpeech": "No se detectó voz en estos clips. No se te ha cobrado.",
   "bestCut.chooseAnother": "Elegir otro",
   "bestCut.tryAnyway": "Probar de todos modos",
   "bestCut.tryLimit": "Conservar todos los clips sin editar superaría los 60 segundos. Elige menos clips.",
@@ -9787,4 +9787,6 @@ export default {
   "editorTour.step2.body": "Cada pestaña abre sus herramientas bajo la vista previa. Cambia de pestaña cuando quieras.",
   "editorTour.step3.title": "Exportar",
   "editorTour.step3.body": "Exportar aparece arriba a la derecha cuando el proyecto tiene contenido.",
+  "publishHome.wins.title": "Logros de publicación",
+  "publishHome.wins.chartSummary": "{count} publicaciones en los últimos {days} días.",
 } as const;

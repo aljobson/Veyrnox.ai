@@ -535,7 +535,7 @@ export default {
   "bestCut.ready": "Bereit",
   "bestCut.complete": "Schnitt fertig",
   "bestCut.no-speech": "Keine Sprache erkannt",
-  "bestCut.noSpeech": "Smart Cut benötigt Videos mit Sprache. In diesen Clips wurde keine Sprache erkannt. Dir wurde nichts berechnet.",
+  "bestCut.noSpeech": "Keine Sprache in diesen Clips erkannt. Nichts berechnet.",
   "bestCut.chooseAnother": "Anderen wählen",
   "bestCut.tryAnyway": "Trotzdem versuchen",
   "bestCut.tryLimit": "Alle Clips unbearbeitet zu behalten würde 60 Sekunden überschreiten. Wähle weniger Clips.",
@@ -9666,4 +9666,6 @@ export default {
   "editorTour.step2.body": "Jeder Tab öffnet seine Werkzeuge unter der Vorschau. Wechsle jederzeit den Tab.",
   "editorTour.step3.title": "Export",
   "editorTour.step3.body": "Export erscheint oben rechts, sobald dein Projekt Inhalte enthält.",
+  "publishHome.wins.title": "Veröffentlichungserfolge",
+  "publishHome.wins.chartSummary": "{count} Beiträge in den letzten {days} Tagen veröffentlicht.",
 } as const;

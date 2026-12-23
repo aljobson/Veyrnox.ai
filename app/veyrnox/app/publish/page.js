@@ -19,7 +19,7 @@ import BlueskyConnect from './BlueskyConnect';
 import { ApprovalRequests } from './ApprovalRequests';
 import BrandSwitcher from './BrandSwitcher';
 import BrandKitCard from './BrandKitCard';
-import { WinsMixPanel } from '../../_components/WinsMixPanel';
+import { PublishingWinsPanel } from '../../_components/PublishingWinsPanel';
 import { BrandName } from '../../_components/BrandName';
 
 const currentAccount = () => getSession()?.user?.id || '';
@@ -52,7 +52,7 @@ export default function Publish() {
       <p className="mb-4">{t("app.publish.signIn")}</p>
       <button type="button" className={button} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button>
     </div>}
-    <WinsMixPanel />
+    <PublishingWinsPanel networkName={value => tOr(t, `app.publish.network.${value}`, value)} />
   </Main></>;
 }
 
@@ -93,6 +93,8 @@ function PublishControls({ initialJobId, initialUploadId }) {
   // Account pictures that failed to load (a network CDN outside img-src, or an expired signed link): show the logo.
   // Keep new local state after the established slots used by offline SSR fixtures.
   const [failedAvatars, setFailedAvatars] = useState(() => new Set());
+  // Accounts whose access ends within 30 days get a reconnect note. The clock is read once per visit, not on each render.
+  const [renewBy] = useState(() => Date.now() + 30 * 86400000);
   const avatarFailed = useCallback((url) => setFailedAvatars((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
 
   const load = useCallback(async () => {
@@ -226,6 +228,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
           </li>
         ))}
       </ul>
+      {active.filter((a) => a.token_expires_at && Date.parse(a.token_expires_at) <= renewBy).map((a) => <p key={a.id} role="alert" className="mt-3 text-sm font-bold text-vx-warn">{`${a.display_name || a.external_account_id}: ${t("app.publish.accessRenews", { value1: new Date(a.token_expires_at).toLocaleDateString(localeTag(locale)) })}`}</p>)}
     </section>
 
     {approvalsEnabled && paid && ['owner', 'manager', 'editor'].includes(brandRole) && <section className="rounded-2xl border border-vx-border p-5">

@@ -14,8 +14,15 @@ import type { Job } from '../src/lib/media';
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
 let mockReduced = false;
 jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
-jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ play() {} }), VideoView: () => null }));
-jest.mock('expo-image', () => ({ Image: () => null }));
+const mockPlayer = { play: jest.fn(), muted: false };
+jest.mock('expo-video', () => ({
+    useVideoPlayer: (_url: string, setup: (player: typeof mockPlayer) => void) => {
+        setup(mockPlayer);
+        return mockPlayer;
+    },
+    VideoView: () => null,
+}));
+jest.mock('expo-image', () => ({ Image: (props: object) => require('react').createElement('Image', props) }));
 void [RN.View, RN.Text, RN.Pressable, RN.StyleSheet, RN.Animated];
 const job: Job = { job_id: 'a', state: 'succeeded', credits: 3, model_id: 'm', created_at: '2026-10-01', has_asset: true, asset_expires_at: '2099-01-01' };
 const link = (mime: string) => ({ kind: 'file' as const, url: 'https://a', mime, expiresAt: null });
@@ -35,14 +42,14 @@ test('a song shows its neutral cover tile and a named 44 pt play control', async
     expect(toggle).toHaveBeenCalledTimes(1);
 });
 const poster = { width: 160, height: 90, requestedTime: 1.5, actualTime: 1.5 } as unknown as VideoThumbnail;
-test('a video falls back to a clapperboard without a poster, never shows the song tile, and plays silently only while on screen with a poster', async () => {
+test('visible videos play with or without a poster and respect motion settings', async () => {
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} />);
     expect(byId('video-cover')).toHaveLength(1);
     expect(byId('song-cover')).toHaveLength(0);
     expect(byId('library-video-preview')).toHaveLength(0);
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
     expect(byId('video-cover')).toHaveLength(1);
-    expect(byId('library-video-preview')).toHaveLength(0);
+    expect(byId('library-video-preview')).toHaveLength(1);
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={poster} />);
     expect(byId('video-cover')).toHaveLength(0);
     expect(byId('library-video-preview')).toHaveLength(0);
@@ -56,6 +63,31 @@ test('a video falls back to a clapperboard without a poster, never shows the son
     expect(byId('library-video-preview')).toHaveLength(0);
     mockReduced = false;
 });
+
+test('a failed poster still allows playback of the visible video', async () => {
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={poster} moving />);
+    const image = root.container.queryAll(n => n.props.source === poster)[0];
+    mockPlayer.play.mockClear();
+    await act(async () => image.props.onError());
+    expect(byId('video-cover')).toHaveLength(1);
+    expect(byId('library-video-preview')).toHaveLength(1);
+    expect(mockPlayer.play).not.toHaveBeenCalled();
+});
+
+test('a late poster does not restart or hide a playing preview', async () => {
+    mockPlayer.play.mockClear();
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} moving />);
+    expect(mockPlayer.muted).toBe(true);
+    expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={poster} moving />);
+    expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+});
+
+test.each([{ held: true }, { asset_expires_at: '2000-01-01' }])('a stale video link cannot preview restricted work: %p', async over => {
+    await render(<LibraryMedia job={{ ...job, ...over }} kind="video" link={link('video/mp4')} moving />);
+    expect(byId('library-video-preview')).toHaveLength(0);
+});
+
 test.each([[{ held: true, has_asset: false }], [{ state: 'failed', has_asset: false }]] as const)('held or failed work shows no song tile: %p', async over => {
     await render(<LibraryMedia job={{ ...job, ...over } as Job} kind="audio" />);
     expect(byId('song-cover')).toHaveLength(0);
