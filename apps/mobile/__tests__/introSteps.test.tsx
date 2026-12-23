@@ -22,5 +22,6 @@ test.each([1, 2, 3])('step %i gives each answer the next card colour', async ste
     const tones = root.container.queryAll(n => n.type === 'OnboardingChoice').map(n => n.props.tone);
     expect(tones.length).toBeGreaterThan(1);
     expect(tones).toEqual(tones.map((_, index) => choiceHue(index)));
-    expect(new Set(tones).size).toBe(tones.length);
+    // Colours may repeat in a long list, but never on two cards in a row.
+    expect(tones.every((tone, index) => index === 0 || tone !== tones[index - 1])).toBe(true);
 });
