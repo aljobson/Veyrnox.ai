@@ -106,10 +106,11 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
             : activeClip.goalChoice === 'audio' ? t('onboarding.intro.dj') : activeClip.goalChoice === 'edit-video' ? t('onboarding.intro.sky')
             : activeClip.goalChoice === 'edit-music' ? t('onboarding.intro.duo') : t('onboarding.intro.dance');
         const ready = frameId === activeClip.id;
+        const clipFit = activeClip.fit ?? 'cover';
         return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
             <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }]}>
-                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit="cover" onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
-                {!ready || failed ? <Image source={posterSource} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit={clipFit} onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
+                {!ready || failed ? <Image source={posterSource} contentFit={clipFit} style={StyleSheet.absoluteFill} /> : null}
             </View>
             {total ? <Text variant="caption" style={overlay.badge}>{plural('library.cost', total)}</Text> : null}
             {failed ? <Text accessibilityRole="alert" style={overlay.error}>{t('onboarding.intro.unavailable')}</Text> : null}

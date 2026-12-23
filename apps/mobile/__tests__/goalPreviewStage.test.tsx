@@ -120,6 +120,10 @@ test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id without a title or extra controls'
     act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
     expect(mockPlayers).toHaveLength(1);
     expect(mockPlayers[0].source.endsWith(clip.video)).toBe(true);
+    // Chanel (a portrait video with a square poster) is shown whole; the others still fill the frame.
+    const fit = clip.id === FIRST_RUN_CLOSING_SHOWCASE_CLIP.id ? 'contain' : 'cover';
+    expect(nodes('VideoView')[0].props.contentFit).toBe(fit);
+    expect(nodes('Image')[0].props.contentFit).toBe(fit);
     expect(byTestId('goal-preview-caption')).toHaveLength(0);
     expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(1);
     expect(root.container.queryAll(n => n.children.includes('42 credits')).length > 0).toBe(clip.goalChoice !== 'audio');

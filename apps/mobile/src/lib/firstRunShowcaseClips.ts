@@ -16,6 +16,8 @@ export interface FirstRunShowcaseClip {
     readonly modelIds: readonly string[];
     readonly goalChoice?: OneQuestionChoice;
     readonly isEllis?: boolean;
+    /** Square or portrait sources need 'contain'; 'cover' crops the top of the frame (the head). */
+    readonly fit?: 'cover' | 'contain';
 }
 
 // Owner locked the six first-run showcase clips on 19 December 2026:
@@ -68,6 +70,7 @@ export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
         video: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_video/chanel_dance.mp4',
         poster: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_cover/chanel_dance.jpeg',
         modelIds: [],
+        fit: 'contain',
     },
 ];
 
