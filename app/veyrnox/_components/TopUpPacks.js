@@ -7,6 +7,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import { gatewayFetch, GatewayError, makeIdempotencyKey, notifyBalanceChanged, ACCOUNT_PAUSED_COPY } from '../_lib/gateway';
+import { celebrateWin } from '../_lib/celebrateWin';
 import { retryTopUpReturn } from '../_lib/topUpReturnRetry';
 import { useCatalog } from '../_lib/useCatalog';
 import { VeyCardPeek } from './VeyCardPeek';
@@ -100,6 +101,14 @@ export function TopUpReturn() {
     poll();
     return () => { stopped = true; clearTimeout(timer); };
   }, [topUpId]);
+
+  const celebrated = useRef(false);
+  useEffect(() => {
+    if (phase !== 'credited' || celebrated.current) return;
+    celebrated.current = true;
+    celebrateWin(credits == null ? t('app.credits.packs.creditedUnknown')
+      : t(pluralKey(t, locale, 'app.credits.packs.credited', credits), { count: new Intl.NumberFormat(localeTag(locale, 'en-US')).format(credits) }));
+  }, [phase, credits, t, locale]);
 
   if (!topUpId && phase !== 'cancelled') return null;
   const copy = {

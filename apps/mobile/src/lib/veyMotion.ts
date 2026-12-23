@@ -13,9 +13,14 @@ export type ReadyResult = {
     prompt?: string;
     count?: number;
     index?: number;
+    /** Where the card's button goes when the result is not a job page, such as a song or a music video. */
+    target?: { pathname: '/music/[id]' | '/music/videos/[id]'; params: { id: string } };
+    /** The jobs inside this result (a song's takes, a video's join), so none of them is celebrated a second time. */
+    members?: readonly string[];
 };
 export type CelebrationEvent = { onShown: () => void; onDone: () => void } & (
     { kind: CelebrationKind; ready?: ReadyResult } | { kind: 'winsMilestone'; milestone: import('./yourWins').MilestoneKey }
+    | { kind: 'moment'; id: string; title: string }
 );
 let outstanding = 0;
 const idleListeners = new Set<() => void>();
@@ -38,6 +43,11 @@ export function emitCelebration(event: CelebrationEvent): boolean {
     } };
     celebrations.forEach((listener) => listener(tracked));
     return true;
+}
+let moments = 0;
+/** A win that is not a creation: a purchase, a check-in, a published post. `title` is already in the person's language. */
+export function celebrateMoment(title: string): boolean {
+    return emitCelebration({ kind: 'moment', id: `moment-${++moments}`, title, onShown: () => {}, onDone: () => {} });
 }
 export function onCelebrate(listener: (event: CelebrationEvent) => void): () => void {
     celebrations.add(listener);

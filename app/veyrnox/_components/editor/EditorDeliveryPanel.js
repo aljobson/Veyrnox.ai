@@ -9,6 +9,7 @@ import { uploadSocialFile } from '../../../lib/socialUploadsClient.js';
 import { gatewayFetch } from '../../_lib/gateway.js';
 import { accountBoundCall, localExportFile, saveEditorRender, editorDestinations } from '../../_lib/editorDelivery.mjs';
 import { Button } from '../Button';
+import { celebrateWin } from '../../_lib/celebrateWin.js';
 
 const noActor = () => null;
 
@@ -62,7 +63,7 @@ function DeliverySession({ actor, result }) {
             if (!current()) return;
             if (action === 'library') {
                 const item = await saveEditorRender(file, { consent, idempotencyKey: saveKey.current, call, signal: abort.signal, onProgress: value => current() && setStatus(tOr(t, deliveryCopyKeys[value], value)) });
-                if (current()) setSaved(item);
+                if (current()) { setSaved(item); celebrateWin(t("app.editor.delivery.saved")); }
             } else {
                 setStatus(t("app.editor.delivery.uploading"));
                 const item = await uploadSocialFile(file, { call, signal: abort.signal, onProgress: percent => current() && setStatus(t('app.editor.delivery.uploadProgress', { percent: locale === 'en' ? percent : percent.toLocaleString(localeTag(locale)) })) });

@@ -61,7 +61,7 @@ export function useBeatAiRequest({ beatId, project, announce, enabled }) {
     if (results.length && fresh.current?.key === r.key && !['failed', 'refunded'].includes(status.state)) {
       for (const item of results) {
         const candidate = status.candidates?.find(c => c.ordinal === item.ordinal + 1);
-        void settleGenerationResult({ job_id: candidate?.job_id || `beat:${r.requestId}:${item.ordinal}`, submitted_at: r.createdAt, name: r.prompt }, fresh.current.owner);
+        void settleGenerationResult({ job_id: candidate?.job_id || status.job_id || `music:${r.requestId}`, submitted_at: r.createdAt, name: r.prompt }, fresh.current.owner);
       }
     }
     if (results.length) {

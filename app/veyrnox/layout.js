@@ -2,6 +2,7 @@ import localFont from 'next/font/local';
 import './veyrnox.css';
 import './live-slider.css';
 import { JobWatcher } from './_components/JobWatcher';
+import { MusicWatcher } from './_components/MusicWatcher';
 import { GenerationStatusBar } from './_components/GenerationStatusBar';
 import { ReadyCelebration } from './_components/ReadyCelebration';
 import { AccountBoundary } from './_components/AccountBoundary';
@@ -56,6 +57,7 @@ export default function VeyrnoxLayout({ children }) {
                 <ReadyCelebration />
                 {children}
                 <JobWatcher />
+                <MusicWatcher />
                 <GenerationStatusBar />
                 <HideWhileHardPaywall><MascotAssistant /></HideWhileHardPaywall>
                 </MusicQueueProvider>

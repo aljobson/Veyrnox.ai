@@ -4,6 +4,7 @@ import { errorKey, errorParams, failure, retireOnError, surfaceUnavailable } fro
 import { AI_TERMINAL, singleFlight } from './shared';
 import type { BeatAiClient } from './client';
 import type { MagicPending, Pending, Quote, Status } from './types';
+import { noteLocalSubmission, type RequestSource } from '../celebrate';
 export type Receipt = Pending | MagicPending;
 export type View<R extends Receipt> = { rows: R[]; record: R | null; quote: Quote | null; open: boolean; busy: boolean; pricing: boolean; noticeKey: string; error: string; terminal: boolean; status?: Status; messages: string[]; errorParams?: Record<string, number>; pollRefused: boolean; retryAt: number };
 export interface ReceiptStorage<R extends Receipt> {
@@ -16,6 +17,8 @@ export interface RequestOptions<R extends Receipt> {
     current(): boolean; off(): void;
     finish(row: R, status: Status): Promise<{ keep?: R; noticeKey: string; messages?: string[] }>;
 }
+/** Which music route answers for the request, so its result is celebrated even after the beat screen is closed. */
+const requestSource = (path: string): RequestSource => path.endsWith('/target-stems') ? 'targetStems' : path.endsWith('/stems') ? 'stems' : path.endsWith('/track-adds') ? 'trackAdd' : 'song';
 /** One instance belongs to exactly one owner, editor mount and auth generation. */
 export class ReceiptRequest<R extends Receipt> {
     private view: View<R> = { rows: [], record: null, quote: null, open: false, busy: false, pricing: false, noticeKey: '', error: '', terminal: false, messages: [], pollRefused: false, retryAt: 0 };
@@ -89,6 +92,7 @@ export class ReceiptRequest<R extends Receipt> {
             throw error;
         }
         if (!this.current()) return;
+        noteLocalSubmission((response.generation_id ?? response.request_id)!, { source: requestSource('submitPath' in row ? row.submitPath : '') });
         const accepted = { ...row, requestId: response.generation_id ?? response.request_id, ...('op' in row ? { state: 'accepted' as const } : {}) };
         await this.options.storage.put(accepted, this.current);
         if (!this.current()) return;

@@ -35,7 +35,7 @@ function load(states) {
     './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null },
     './OfferHeader': { OfferHeader: ({ children }) => React.createElement('header', null, children), SixToolGuide: () => null },
     './OfferSummary': { OfferSummary: ({ children }) => React.createElement('aside', null, children) },
-    '../../lib/authClient': {}, '../_lib/gateway': {},
+    '../../lib/authClient': {}, '../_lib/gateway': {}, '../_lib/celebrateWin': { celebrateWin() {} },
   };
   for (const id of ['next/link', '../../../components/LegalLink', '../../../components/BindingText']) {
     mocks[id] = { __esModule: true, default: ({ children }) => React.createElement('span', null, children) };

@@ -6,7 +6,7 @@ const focusable = ['button:not([disabled])', 'a[href]', 'input:not([disabled])',
 const findTarget = (root, target) => [...(root?.querySelectorAll('[data-assistant-target]') || [])].find(node => node.dataset.assistantTarget === target);
 
 // Panels remain mounted: character passports and other stateful controls initialise once.
-export function CreateControlMenu({ label, value, icon = 'sliders', children, assistantTarget, disabled = false,
+export function CreateControlMenu({ label, value, valueText, icon = 'sliders', children, assistantTarget, disabled = false,
   open: controlledOpen, onOpenChange, closeLabel, closeOnSelect = true, triggerProps = {}, ...props }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
@@ -60,7 +60,7 @@ export function CreateControlMenu({ label, value, icon = 'sliders', children, as
     return () => { cancelAnimationFrame(frame); document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape); currentPanel?.removeEventListener('keydown', key); };
   }, [open, close]);
   return <div {...props} data-create-chip ref={root} data-assistant-target={assistantTarget} className={`relative min-w-0 scroll-mt-24 ${open ? 'z-[75]' : ''}`}>
-    <button {...triggerProps} ref={trigger} type="button" disabled={disabled} aria-haspopup="dialog" aria-controls={id} aria-expanded={open} aria-label={`${label}: ${value ?? ''}`}
+    <button {...triggerProps} ref={trigger} type="button" disabled={disabled} aria-haspopup="dialog" aria-controls={id} aria-expanded={open} aria-label={`${label}: ${valueText ?? value ?? ''}`}
       onClick={() => open ? close() : changeOpen(true)} className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 text-xs font-medium text-vx-fg hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50">
       <Icon name={icon} size={20} /><span className="max-w-36 truncate">{value || label}</span><Icon name="chevronDown" size={20} />
     </button>

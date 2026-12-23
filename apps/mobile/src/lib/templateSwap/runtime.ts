@@ -14,6 +14,7 @@ import { detection } from './detection';
 import { refreshSwapOffer } from './availability';
 import { isOffline } from '../networkState';
 import { publishBalance } from '../balanceEvents';
+import { noteLocalSubmission } from '../celebrate';
 const leases = createFileLeases(deleteSwapFile);
 export const swapStore = createSwapStore({ revoke: uri => leases.release(uri) });
 let connected = false;
@@ -45,6 +46,7 @@ export function useSwapRuntime(templateId: string) {
         revokeURL: uri => leases.release(uri),
         discardPhoto: result => result.files.forEach(file => deleteSwapFile(file.uri)),
         refreshOffer: refreshSwapOffer,
+        jobStarted: job => noteLocalSubmission(job.job_id, { modelId: job.model_id }),
         balanceChanged: () => refreshBalanceAfterSwap(api),
     }), [api, beginSessionTask]);
     return { actions, beginSessionTask, attempts: swapStore.get(templateId), accountId: swapStore.owner() };

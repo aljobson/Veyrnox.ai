@@ -14,6 +14,7 @@ import { isMusicTargetStemQuote, isTargetStemStart, isTargetStemRequest, isTarge
 import type { MusicActionQuote, StemStart, StemRequest, StemArchive, CropInput, CropResult } from './actionTypes';
 import { isMusicActionQuote, isStemStart, isStemRequest, isStemArchive, isCropResult } from './validateActions';
 import { ApiError, type ApiClient } from '../api';
+import { noteLocalSubmission } from '../celebrate';
 import { isRecord } from '../responseShapes';
 import { isMusicDraft, isMusicGenerationView, isMusicEntitlements, isMusicGeneration, isMusicInspirationResult, isMusicQuote, isMusicSongRow, isMusicSongDetail, isSecondTakeAudio, isPlayableMusicHook, isMusicLifecycle, isMusicReuseContext, isMusicOwnedSource } from './validate';
 import { isMusicDailyChallenge } from './dailyChallenge';
@@ -26,6 +27,9 @@ import type {
 // (app/api/v1/music/**/route.js). Every function throws ApiError; wrap in probeMusic() to get an
 // 'off' state instead of an exception when a feature is not switched on.
 const BASE = '/api/v1/music';
+// Every accepted request is noted here, the one place all screens pass through, so its result is always celebrated.
+const noteGeneration = (v: Pick<MusicGeneration, 'generation_id' | 'candidates'>) =>
+    noteLocalSubmission(v.generation_id, { source: 'song', members: v.candidates.map(c => c.job_id) });
 const bad = (status = 200): ApiError => new ApiError(status, 'bad_response');
 const rows = (value: unknown): readonly MusicRow[] | null => Array.isArray(value) && value.every(isRecord) ? value : null;
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -231,6 +235,7 @@ export async function startGeneration(api: ApiClient, quoteId: string, idempoten
     const v = await api.request<unknown>(`${BASE}/generations`, post({ quote_id: quoteId, idempotency_key: idempotencyKey,
         ...(providerContract ? { provider_contract: providerContract } : {}) }));
     if (!isMusicGeneration(v)) throw bad();
+    noteGeneration(v);
     return v;
 }
 
@@ -298,6 +303,7 @@ export async function createStemQuote(api: ApiClient, songId: string, versionId:
 export async function startStems(api: ApiClient, songId: string, quoteId: string, key: string): Promise<StemStart> {
     const v = await api.request<unknown>(`${BASE}/songs/${encodeURIComponent(songId)}/stems`, post({ quote_id: quoteId, idempotency_key: key }));
     if (!isStemStart(v)) throw bad();
+    noteLocalSubmission(v.request_id, { source: 'stems', members: [v.job_id] });
     return v;
 }
 export async function getStemRequest(api: ApiClient, id: string): Promise<StemRequest> {
@@ -324,6 +330,7 @@ export async function createTargetStemQuote(api: ApiClient, songId: string, vers
 export async function startTargetStems(api: ApiClient, songId: string, quoteId: string, key: string): Promise<TargetStemStart> {
     const v = await api.request<unknown>(`${BASE}/songs/${encodeURIComponent(songId)}/target-stems`, post({ quote_id: quoteId, idempotency_key: key }));
     if (!isTargetStemStart(v)) throw bad();
+    noteLocalSubmission(v.request_id, { source: 'targetStems', members: [v.job_id] });
     return v;
 }
 export async function getTargetStemRequest(api: ApiClient, id: string): Promise<TargetStemRequest> {
@@ -354,6 +361,7 @@ async function startPairAction(api: ApiClient, songId: string, route: 'extends' 
     const v = await api.request<unknown>(`${BASE}/songs/${encodeURIComponent(songId)}/${route}`, post({ quote_id: quoteId, idempotency_key: key }));
     const result = parseGenerationActionStart(v);
     if (!result) throw bad();
+    noteGeneration(result);
     return result;
 }
 export const startExtend = (api: ApiClient, songId: string, quoteId: string, key: string) => startPairAction(api, songId, 'extends', quoteId, key);
@@ -376,6 +384,7 @@ export async function startRemix(api: ApiClient, songId: string, quoteId: string
     }));
     const result = parseGenerationActionStart(v);
     if (!result) throw bad();
+    noteGeneration(result);
     return result;
 }
 
@@ -410,7 +419,7 @@ export async function startReplace(api: ApiClient, songId: string, quoteId: stri
 }
 async function startSectionPair(api: ApiClient, songId: string, route: string, quoteId: string, key: string): Promise<GenerationActionStart> {
     const v = await api.request<unknown>(`${BASE}/songs/${encodeURIComponent(songId)}/${route}`, post({ quote_id: quoteId, idempotency_key: key }));
-    const result = parseGenerationActionStart(v); if (!result) throw bad(); return result;
+    const result = parseGenerationActionStart(v); if (!result) throw bad(); noteGeneration(result); return result;
 }
 export const replaceCommitKey = (generationId: string, versionId: string) => `replace-commit.${generationId}.${versionId}`;
 export async function commitReplaceTake(api: ApiClient, songId: string, generationId: string, versionId: string): Promise<ReplaceCommit> {
@@ -443,6 +452,7 @@ export async function createTrackAddQuote(api: ApiClient, songId: string, versio
 export async function startTrackAdd(api: ApiClient, songId: string, quoteId: string, key: string) {
     const v = await trackAddRequest(api, `songs/${encodeURIComponent(songId)}/track-adds`, post({ quote_id: quoteId, idempotency_key: key }));
     if (!isTrackAddStart(v)) throw new ApiError(200, 'bad_response');
+    noteLocalSubmission(v.request_id, { source: 'trackAdd', members: [v.upload_job_id, v.track_job_id] });
     return v;
 }
 export async function getTrackAdd(api: ApiClient, id: string) {

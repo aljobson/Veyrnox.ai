@@ -9,6 +9,7 @@ import { getCacheUser, subscribeCacheUser } from './appCache';
 import { documentIdentity, type ProjectDocument } from './editorBridge';
 import { type Media, type Timeline } from './nativeEditorModel';
 import { mediaApi } from './media';
+import { noteLocalSubmission } from './celebrate';
 import { fetchFileLink } from './libraryFiles';
 import { probeDuration } from './editorMediaDuration';
 import type { DeviceFile } from './editorDeviceMedia';
@@ -156,6 +157,7 @@ export async function sendExportAttempt(api: ApiClient, attempt: ExportRecord, l
         try {
             const reply = await api.request<RenderReply>(RENDER_PATH, { method: 'POST', headers: { ...JSON_HEADERS, 'Idempotency-Key': attempt.key }, body });
             if (!UUID.test(reply?.job_id || '')) throw new ApiError(0, 'unreadable_response');
+            if (renderStatus(reply).phase !== 'failed') noteLocalSubmission(reply.job_id);
             return reply;
         } catch (error) { if (!live() || tries >= retries || !uncertainAttempt(error)) throw error; }
     }

@@ -144,6 +144,7 @@ function page(world) {
     './OfferHeader': header,
     './OfferSummary': transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header }),
     '../../lib/authClient': { getSession: () => world.session, onSessionChange: () => () => {} },
+    '../_lib/celebrateWin': { celebrateWin() {} },
     '../_lib/gateway': { gatewayFetch: (p, init) => world.gateway(p, init), notifyBalanceChanged() {} },
   };
   for (const id of ['next/link', '../../../components/LegalLink', '../../../components/BindingText']) {

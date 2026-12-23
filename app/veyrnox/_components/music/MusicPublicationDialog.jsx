@@ -6,6 +6,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { gatewayFetch } from '../../_lib/gateway';
 import { handleRefusalKey, isUncertain, useHandleForm } from '../../_lib/useAccountHandle';
 import { HandleField, HandleNotice } from '../HandleField';
+import { WinBurst } from '../WinBurst';
 
 const key = () => `publish.${globalThis.crypto.randomUUID()}`;
 
@@ -28,6 +29,7 @@ export function MusicPublicationDialog({ song, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [won, setWon] = useState(false);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -83,6 +85,7 @@ export function MusicPublicationDialog({ song, onClose }) {
         setError(t('music.publication.blocked'));
         return { code: 'publication_blocked', status: 409 };
       }
+      setWon(result.publication.status === 'published');
       setNotice(result.publication.status === 'published'
         ? 'Published. You can unpublish immediately without affecting the private original.'
         : t('music.publication.notPublic'));
@@ -127,7 +130,7 @@ export function MusicPublicationDialog({ song, onClose }) {
         <label className="flex items-start gap-3 rounded-2xl border border-vx-accent/30 bg-vx-accent/5 p-4 text-xs leading-5"><input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} className="mt-1" /><span>I have permission to publish this recording and composition, accept the Music terms, and understand that a plan badge does not clear third-party rights.</span></label>
         <button type="button" onClick={() => handleForm.submit(publish)} disabled={busy || handleForm.busy || !rights || handleForm.mode === 'create' || !/^[a-z][a-z0-9_]{2,29}$/.test(publicHandle) || !displayName.trim()} className="min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Publishing…' : 'Publish current immutable version'}</button>
       </div>}
-      {error && !blocked ? <p role="alert" className="mt-4 rounded-xl border border-vx-danger/40 bg-vx-danger/10 p-3 text-sm text-vx-danger">{error}</p> : null}{notice ? <p role="status" className="mt-4 rounded-xl border border-vx-accent/30 bg-vx-accent/10 p-3 text-sm">{notice}</p> : null}
+      {error && !blocked ? <p role="alert" className="mt-4 rounded-xl border border-vx-danger/40 bg-vx-danger/10 p-3 text-sm text-vx-danger">{error}</p> : null}{won && publication?.status === 'published' ? <WinBurst /> : null}{notice ? <p role="status" className="mt-4 rounded-xl border border-vx-accent/30 bg-vx-accent/10 p-3 text-sm">{notice}</p> : null}
       <HandleNotice form={handleForm} />
     </section>
   </div>;

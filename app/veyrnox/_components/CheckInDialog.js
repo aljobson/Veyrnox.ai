@@ -7,12 +7,14 @@ import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { Modal } from './Modal';
 import { gatewayFetch } from '../_lib/gateway';
 import { Icon } from './Icon';
+import { WinBurst } from './WinBurst';
 
 export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
   const { t, locale } = useI18n();
   const closeRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [won, setWon] = useState(false);
   const day = status.claimed_today ? Math.min(status.streak, 6) : status.next_day;
   async function claim() {
     if (busy) return;
@@ -20,6 +22,7 @@ export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
     try {
       const result = await gatewayFetch('/checkin', { method: 'POST' });
       onClaim(result);
+      setWon(true);
       signalVeyMood('checkin-claimed');
       window.dispatchEvent(new Event('veyrnox:balance-changed'));
     } catch (e) {
@@ -63,6 +66,7 @@ export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
           </li>;
         })}
       </ol>
+      {won ? <WinBurst /> : null}
       <p role="status" className="min-h-6 text-center text-sm">{error ? error : status.claimed_today ? t('checkin.claimed') : ''}</p>
       <button type="button" onClick={claim} disabled={busy || status.claimed_today} className="vx-press mt-2 min-h-14 w-full rounded-full bg-vx-accent px-6 text-lg font-bold text-vx-accent-ink shadow-lg disabled:opacity-50">
         {t(busy ? 'checkin.claiming' : status.claimed_today ? 'checkin.claimed' : 'checkin.claim')}

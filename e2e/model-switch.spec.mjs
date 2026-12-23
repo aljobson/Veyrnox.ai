@@ -57,6 +57,7 @@ test('every listed model can be selected and sends its own request', async ({ pa
     const skipped = [];
     for (const goal of ['image', 'video']) {
       const segment = page.getByTestId(`create-goal-${goal}`);
+      await page.getByTestId('create-goal-menu').click();
       await segment.click();
       await expect(segment).toHaveAttribute('aria-pressed', 'true');
       await openPicker(goal);

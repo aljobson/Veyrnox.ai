@@ -11,6 +11,7 @@ import { readGenerationReplay } from '../_lib/generationReplay.mjs';
 import { gatewayFetch, gatewayFetchFresh, notifyBalanceChanged } from '../_lib/gateway';
 import { cachedYourWins, claimWinsCelebration, consumeWinsMilestone, fetchYourWinsFresh } from '../_lib/yourWins';
 import { playCelebrationSound } from '../_lib/celebrationSound';
+import { WIN_EVENT } from '../_lib/celebrateWin';
 import { ConfettiBurst } from './ConfettiBurst';
 import { JobThumb } from './JobThumb';
 import { Modal } from './Modal';
@@ -54,8 +55,10 @@ export function ReadyCelebration() {
       const next = session?.user?.id;
       if (next !== owner) { owner = next; readGeneration.current++; setBalances({}); queue.clear(); }
     });
+    const win = event => queue.push({ ...event.detail, non_job: true });
     window.addEventListener(GENERATION_SUCCEEDED_EVENT, success);
-    return () => { queue.clear(); off(); window.removeEventListener(GENERATION_SUCCEEDED_EVENT, success); };
+    window.addEventListener(WIN_EVENT, win);
+    return () => { queue.clear(); off(); window.removeEventListener(GENERATION_SUCCEEDED_EVENT, success); window.removeEventListener(WIN_EVENT, win); };
   }, []);
   useEffect(() => {
     if (previousPath.current !== pathname) {
@@ -121,7 +124,7 @@ async function arbitrateFirst(detail, owner) {
 
 function ReadyCard({ item, balance, motion, locale, pathname, t, onDismiss, onAction }) {
   const replay = readGenerationReplay(item.job_id);
-  const title = item.count > 1 ? t('public.jobs.resultsReady', { count: item.count }) : t('public.jobs.readyCard.title');
+  const title = item.title ? item.title : item.count > 1 ? t('public.jobs.resultsReady', { count: item.count }) : t('public.jobs.readyCard.title');
   const charged = Number.isFinite(item.credits)
     ? t(Number.isFinite(balance) ? 'public.jobs.readyCard.receiptBalance' : 'public.jobs.readyCard.receipt', {
         credits: Number(item.credits).toLocaleString(locale),
@@ -132,18 +135,18 @@ function ReadyCard({ item, balance, motion, locale, pathname, t, onDismiss, onAc
     : charged;
   const again = replay ? `/app/create?model=${encodeURIComponent(replay.model_id)}&again=${encodeURIComponent(item.job_id)}` : null;
   const hasPrimary = !item.non_job || Boolean(item.target);
-  return <section className="vx-celebrate-card" data-ready-card onKeyDown={event => { if (event.key === 'Escape' && event.currentTarget.contains(document.activeElement)) onDismiss(); }}>
+  return <section className={`vx-celebrate-card${item.title ? ' vx-win-card' : ''}`} data-ready-card onKeyDown={event => { if (event.key === 'Escape' && event.currentTarget.contains(document.activeElement)) onDismiss(); }}>
     <button type="button" onClick={onDismiss} aria-label={t('public.jobs.readyCard.close')} className="vx-ready-close">×</button>
-    <JobThumb jobId={item.job_id} label={item.label || ''} size={64} />
+    {item.title ? null : <JobThumb jobId={item.job_id} label={item.label || ''} size={64} />}
     <span aria-hidden="true" className="vx-celebrate-mascot"><VeyCharacter pose={motion ? 'clap' : 'cheer'} mood="happy" reducedMotion={!motion} /></span>
     <div className="vx-ready-copy"><h2 id="ready-celebration-title">{title}</h2>{receipt ? <p className="font-vx-mono text-vx-money">{receipt}</p> : null}{item.more > 0 ? <p>{t('public.jobs.readyCard.more', { count: item.more })}</p> : null}</div>
-    <div className="vx-ready-actions">
+    {hasPrimary || again ? <div className="vx-ready-actions">
       {hasPrimary ? <Link href={item.target || '/app/library'} onClick={onAction} className="vx-ready-primary">{t('public.jobs.readyCard.open')}</Link> : null}
       {again ? <Link href={again} onClick={() => {
         if (pathname === '/app/create') window.dispatchEvent(new CustomEvent(READY_AGAIN_EVENT, { detail: { search: again.slice(again.indexOf('?')) } }));
         onAction();
       }} className="vx-ready-secondary">{t('public.jobs.readyCard.another')}</Link> : null}
-    </div>
+    </div> : null}
   </section>;
 }
 

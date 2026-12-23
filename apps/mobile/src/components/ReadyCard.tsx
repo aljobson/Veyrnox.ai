@@ -51,6 +51,7 @@ export function ReadyCard({ ready, queued = 0, motion, onDismiss, onAction = onD
         : charged;
     const open = () => {
         onAction();
+        if (ready.target) { router.push(ready.target); return; }
         router.push({ pathname: '/job/[id]', params: { id: ready.jobId, ...(play ? { autoplay: '1' } : {}) } });
     };
     const again = () => {

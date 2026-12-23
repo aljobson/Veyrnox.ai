@@ -222,7 +222,7 @@ test('MOB-12-03: Beats Add a track submenu wraps labels cleanly while keeping fu
     expect(labelText.props.numberOfLines).toBe(2);
 });
 
-test('MOB-CREATE-COPY-01: Create wording replaces Make and active AI Music Video tab never clips on the left', async () => {
+test('MOB-CREATE-COPY-01: Create wording replaces Make and every Create type is in a menu that cannot clip', async () => {
     expect(t('create.firstRun.makeTitle')).toBe('What do you want to create?');
     expect(t('create.firstGoal.image')).toBe('Create an image');
     expect(t('create.firstGoal.video')).toBe('Create a video');
@@ -233,22 +233,12 @@ test('MOB-CREATE-COPY-01: Create wording replaces Make and active AI Music Video
     expect(t('music.video.home.create')).toBe('Create a music video');
     expect(t('music.video.receipt.create')).toBe('Create the video');
 
-    const scrollTo = jest.spyOn(RN.ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
-    try {
-        await act(async () => root.render(<CreateTypeTabs value="musicVideo" onChange={jest.fn()} onStudio={jest.fn()} />));
-        const scroller = root.container.queryAll(n => n.props.accessibilityRole === 'tablist')[0];
-        const tabs = root.container.queryAll(n => n.props.accessibilityRole === 'tab');
-        // Wide active musicVideo tab (width 240 > viewport 200) must clamp to its leading edge, never past tab.x
-        await act(async () => {
-            scroller.props.onLayout({ nativeEvent: { layout: { width: 200 } } });
-            scroller.props.onContentSizeChange(760);
-            tabs[2].props.onLayout({ nativeEvent: { layout: { x: 180, width: 240 } } });
-        });
-        const lastCall = scrollTo.mock.calls.at(-1)?.[0] as { x: number };
-        expect(lastCall.x).toBeLessThanOrEqual(180);
-    } finally {
-        scrollTo.mockRestore();
-    }
+    // The choices are a drop-down menu now: no row to scroll, so nothing can be clipped at either edge.
+    await act(async () => root.render(<CreateTypeTabs value="musicVideo" onChange={jest.fn()} onStudio={jest.fn()} />));
+    expect(root.container.queryAll(n => !!n.props.horizontal)).toHaveLength(0);
+    const menu = root.container.queryAll(n => n.props.testID === 'create-type-menu')[0];
+    await act(async () => { menu.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'menuitem').map(n => n.props.accessibilityLabel)).toContain('Create a Song');
 });
 
 test('MOB-HEADER-CONSISTENCY-01: headerCreditsOptions hides iOS shared background and renders unified live Credits pill', async () => {

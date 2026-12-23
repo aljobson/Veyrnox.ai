@@ -18,6 +18,7 @@ import { CanvasV2Composer } from './CanvasV2Composer';
 import { CanvasV2Starters } from './CanvasV2Starters';
 import { CanvasV2Expanded, CanvasV2CommentDialog } from './CanvasV2Dialogs';
 import { useCanvasV2Jobs } from './useCanvasV2Jobs';
+import { pushJobHistory } from '../../_lib/jobHistory';
 
 const NO_NODES = [];
 
@@ -125,11 +126,15 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     const key = canvasV2AttemptKey(node.run, makeIdempotencyKey);
     setComposerNotice({ id: node.id, text: '' });
     patchNode(node.id, { model: choice.model.id, run: { state: 'submitting', idempotencyKey: key } });
-    const run = await submitCanvasV2Run({ fetcher: gatewayFetch, model: choice.model, prompt: canvasV2PromptFor(workspace, node.id), settings: node.settings, price: choice.price, idempotencyKey: key });
+    const prompt = canvasV2PromptFor(workspace, node.id);
+    const run = await submitCanvasV2Run({ fetcher: gatewayFetch, model: choice.model, prompt, settings: node.settings, price: choice.price, idempotencyKey: key });
     inFlight.current.delete(node.id);
     const { error, expectedCredits, ...saved } = run;
     patchNode(node.id, { run: error && run.state !== 'failed' ? { state: 'idle' } : { ...saved, ...(error ? { error } : {}) } });
-    if (run.state === 'queued') notifyBalanceChanged();
+    if (run.state === 'queued') {
+      notifyBalanceChanged();
+      pushJobHistory({ job_id: run.jobId, model_id: choice.model.id, name: choice.model.name, credits: run.confirmedCredits, prompt });
+    }
     if (error) setComposerNotice({ id: node.id, text: t(NOTICES[error] || 'app.canvasV2.sendFailed', { credits: expectedCredits ?? '' }) });
   };
 

@@ -107,6 +107,7 @@ for (const status of ['blocked', 'published', 'unpublished']) {
             setBusy: value => { state.busy = value; },
             setError: value => { state.error = value; },
             setNotice: value => { state.notice = value; notices.push(value); },
+            setWon: value => { state.won = value; },
             setPublication: value => { state.publication = value; },
         };
         const publish = new Function(...Object.keys(scope), `${handler}\nreturn publish;`)(...Object.values(scope));
@@ -114,6 +115,7 @@ for (const status of ['blocked', 'published', 'unpublished']) {
         assert.equal(requests[0].idempotency_key, 'publish.original-retry');
         assert.equal(attemptRef.current, null);
         assert.equal(state.publication, publication);
+        assert.equal(Boolean(state.won), status === 'published', 'only a song that went public is a win');
         assert.equal(state.busy, false, 'finally must run even after the blocked early return');
         if (status === 'blocked') {
             assert.equal(state.error, 'Taken down message');

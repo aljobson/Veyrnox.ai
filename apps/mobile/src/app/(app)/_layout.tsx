@@ -3,6 +3,7 @@ import { t } from '../../lib/i18n';
 import { useOfflineRecovery } from '../../lib/useOfflineRecovery';
 import { Text, useAppearance } from '../../components/ui';
 import { CelebrationHost } from '../../components/CelebrationHost';
+import { WinWatcher } from '../../components/WinWatcher';
 import { ReferralAttach } from '../../components/ReferralAttach';
 import { Redirect, Stack, useCanGoBack } from 'expo-router';
 import { useEffect } from 'react';
@@ -43,6 +44,7 @@ export default function AppLayout() {
         <>
             <AiConsentHost />
             <CelebrationHost api={api} />
+            <WinWatcher api={api} />
             <MfaGate key={generation}>
                 <AgeConfirmationGate>
                 <FirstRunGate />

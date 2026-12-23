@@ -41,6 +41,7 @@ test('the real web dialog renders a hidden claimed label and an aria-hidden tick
         '../../../components/I18nProvider': { useI18n: () => ({ t: translator('en'), locale: 'en' }) },
         '../../../lib/i18n/translate.mjs': { pluralKey },
         './Modal': { Modal: ({ children }) => createElement('div', null, children) },
+        './WinBurst': { WinBurst: () => null },
         './Icon': { Icon: ({ name }) => createElement('svg', { 'aria-hidden': 'true', 'data-icon': name }) },
         '../_lib/gateway': {},
         '../../../lib/veyMood': { signalVeyMood() {} },
