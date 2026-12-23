@@ -4,7 +4,9 @@ import { isRecord } from '../responseShapes';
 import { MUSIC_ASSET_PATH, isPlayableMusicHook } from './validate';
 import type { MusicHook, MusicSongDetail } from './types';
 
-export type PlaybackInput = { songId: string; jobId: string; start: number; end?: number; trackAddRequestId?: string; take?: 'second' };
+export type PlaybackInput = { songId: string; jobId: string; start: number; end?: number; trackAddRequestId?: string; take?: 'second';
+    /** The person's own audio in a music video: an uploaded source, or a file still on the phone. Neither is a listen of a song. */
+    ownSourceId?: string; fileUri?: string };
 export function songPlayback(song: MusicSongDetail): PlaybackInput {
     if (song.lifecycle_status === 'trashed' || song.audio_url === null) throw new ApiError(404, 'not_found');
     const crop = song.provenance.crop;
@@ -39,6 +41,7 @@ type Options = {
     getAsset(jobId: string): Promise<{ url: string; mime_type: string; asset_expires_at?: string }>;
     getTrackAddAudio?(requestId: string): Promise<{ url: string; mime_type: string; size_bytes: number; expires_in: number }>;
     getSecondTake?(songId: string): Promise<{ url: string; mime_type: string; size_bytes: number; expires_in: number }>;
+    getOwnAudio?(sourceId: string): Promise<{ url: string }>;
     factory(url: string): PlayerPort;
     setAudioMode(mode: { playsInSilentMode: true; shouldPlayInBackground: false }): Promise<void>;
     subscribeAppState(cb: (state: string | null | undefined) => void): () => void;
@@ -77,11 +80,13 @@ export function createMusicPlayer(o: Options) {
             if (disposed || ticket !== epoch || !input) return false;
             const trackRequestId = input.trackAddRequestId;
             const asset = trackRequestId ? await o.getTrackAddAudio?.(trackRequestId)
+                : input.fileUri ? { url: input.fileUri } : input.ownSourceId ? await o.getOwnAudio?.(input.ownSourceId)
                 : input.take === 'second' ? await o.getSecondTake?.(input.songId) : await o.getAsset(input.jobId);
             if (!asset || (trackRequestId && !isTrackAddAudio(asset))) throw new ApiError(200, 'bad_response');
             if (disposed || ticket !== epoch) return false;
             // asset_expires_at is file retention, NOT the signed URL expiry. Resolve before its 15-minute TTL.
-            expires = now() + 12 * 60_000;
+            // An own-audio link lasts 5 minutes.
+            expires = now() + (input.ownSourceId ? 4 : 12) * 60_000;
             const p = o.factory(asset.url); player = p;
             let ready: (value: boolean) => void = () => {};
             const loaded = new Promise<boolean>(r => { ready = r; });
@@ -156,7 +161,7 @@ export function createMusicPlayer(o: Options) {
                 if (!wanted || background || disposed || !player) return;
                 // One record per explicit start; automatic URL recovery never records another listen.
                 const songId = input.songId;
-                if (!input.trackAddRequestId && !input.take) void Promise.resolve().then(() => o.recordListen(songId)).catch(() => {});
+                if (!input.trackAddRequestId && !input.take && !input.ownSourceId && !input.fileUri) void Promise.resolve().then(() => o.recordListen(songId)).catch(() => {});
                 try { player.play(); emit({ state: 'playing' }); } catch { await recover(); }
             } catch (error) { fail(error); } finally { starting = false; }
         },

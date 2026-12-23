@@ -38,7 +38,7 @@ function harness() {
     '../../../_lib/gateway': { gatewayFetch(path, options) { assert.equal(path, '/music/videos/quote'); return new Promise((resolve, reject) => calls.push({ body: options.body, resolve, reject })); } },
   };
   let source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
-  source = source.replace('const form = useVideoForm({ account, initialSong, models });', "const form = require('__form').current;") + '\nexport { VideoForm };';
+  source = source.replace('const form = useVideoForm({ account, initialSong, models, ownAudio });', "const form = require('__form').current;") + '\nexport { VideoForm };';
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const output = { exports: {} };
   new Function('require', 'module', 'exports', code)(id => imports[id] || (id === 'react/jsx-runtime' ? require(id) : new Proxy({}, { get: () => () => null })), output, output.exports);

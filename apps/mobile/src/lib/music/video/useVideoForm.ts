@@ -5,8 +5,9 @@ import type { MusicSongRow } from '../types';
 import { getSong, listSongs } from '../client';
 import { asVideoError, readVideoSong } from './client';
 import { boughtWith, clearVideoDraft, markDraftPressed, pressedWith, loadVideoDraft, readVideoDraft, saveVideoDraft, type DraftSong, type VideoDraft } from './drafts';
+import { probeOwnAudio } from './ownAudio';
 import { videoPressStore } from './pressStorage';
-import { buildStoryboard, chosenModelId, modelForShape, MUSIC_VIDEO_MODEL, partBounds, refitStoryboard, templateById, validResolution, type Board, type MusicVideoMode, type MusicVideoTemplate, type Part } from './shared';
+import { MAX_SECONDS, buildStoryboard, chosenModelId, modelForShape, MUSIC_VIDEO_MODEL, partBounds, refitStoryboard, templateById, validResolution, type Board, type MusicVideoMode, type MusicVideoTemplate, type Part } from './shared';
 import { plainT } from './text';
 import type { VideoError } from './types';
 import type { VideoAccount } from './useVideoAccount';
@@ -53,9 +54,9 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         const mine = (asked.current += 1);
         setPicking(picked.versionId); setSongError(null);
         try {
-            const read = await readVideoSong(gateway, picked.versionId);
+            const read = await readVideoSong(gateway, picked.versionId, picked.own);
             if (asked.current !== mine) return;
-            const saved = draft?.part ?? FIRST_PART;
+            const saved = draft?.part ?? (picked.own ? { ...FIRST_PART, lengthSeconds: MAX_SECONDS } : FIRST_PART);
             const wanted = { ...saved, ...pendingFormat.current };
             const bounds = partBounds(read.durationMs, wanted.startMs, wanted.lengthSeconds);
             if (!bounds) { if (!automatic) setSongError({ code: 'song_too_short' }); return; }
@@ -95,6 +96,10 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             // A form that was bought is finished: the screen starts empty.
             const bought = Boolean(kept && (boughtWith(account, kept) ?? videoPressStore(account).bought(pressedWith(account, kept))));
             if (bought) clearVideoDraft(account);
+            // A draft on the person's own audio waits while uploads are closed; the newest song is offered instead.
+            const waits = Boolean(kept?.song.own && !bought && !initialSong && !(await probeOwnAudio(api)));
+            if (!live) return;
+            const resumable = bought || waits ? null : kept;
             setReady(true);
             if (initialSong) {
                 setPicking(initialSong);
@@ -109,7 +114,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
                     const songs = await listSongs(api, { limit: 50 });
                     if (!live) return;
                     setInitialSongList({ songs, error: null });
-                    const selected = startingSong({ songs: songs.filter(song => MUSIC_ASSET_PATH.test(song.audio_url ?? '')), draft: bought ? null : kept });
+                    const selected = startingSong({ songs: songs.filter(song => MUSIC_ASSET_PATH.test(song.audio_url ?? '')), draft: resumable });
                     if (selected) {
                         const picked = selected.resumeDraft ? selected.song : songOfRef.current(selected.song);
                         if (picked) await choose(picked, !selected.resumeDraft, false);
@@ -117,7 +122,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
                 } catch (reason) {
                     if (!live) return;
                     setInitialSongList({ songs: [], error: asVideoError(reason) });
-                    const selected = startingSong({ songs: [], draft: bought ? null : kept });
+                    const selected = startingSong({ songs: [], draft: resumable });
                     if (selected?.resumeDraft) await choose(selected.song, false, false);
                 }
             }
@@ -126,9 +131,9 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     }, [account, api, choose, initialSong]);
 
     const draft = (): VideoDraft | null => (song && board
-        ? { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null }, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } : null);
+        ? { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null, ...(song.own ? { own: true } : {}) }, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId } : null);
     useEffect(() => {
-        if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null }, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId });
+        if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title, singer: song.singer ?? null, ...(song.own ? { own: true } : {}) }, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId });
     }, [account, song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId]);
 
     const shotSecondsFor = (id: string | null, aspect: Part['aspect']) =>
