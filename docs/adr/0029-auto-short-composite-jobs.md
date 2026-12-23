@@ -284,3 +284,28 @@ public figures without nudity on any of its models. No written copy is held here
    submission, within the shared Crun read quota. After 30 minutes a scene fails.
 4. **Retries stay put.** A step row keeps the supplier it was claimed with, so its
    one retry goes there, whatever the switch says by then.
+
+## Amendment (2026-12-23): Celebrity Story
+
+On staging, three of four scenes of one story about a public figure were turned
+down by Veo 3.1 Lite, and one of four in another. Seedance 2.0 Mini on Crun drew
+the first story's scene as a cartoon in a one-scene probe. It costs about $0.25 a
+scene against $0.07, so it is sold as its own option.
+
+1. **Its own catalog row.** `celebrity-story-32s`, endpoint `auto-short:story`,
+   341 credits, inserted inactive by 0730. The price is a proposal: a $1.10 cost
+   ceiling at Auto Short's 310 credits a dollar.
+2. **Only this option may show a public figure.** An ordinary Auto Short always
+   gets the original prompt, whatever `autoShortPublicFigures` says. This
+   replaces point 1 of the public figures amendment; its label, limits and
+   second check apply to stories.
+3. **Three gates.** The row is active, `autoShortPublicFigures` is `true` and a
+   Crun key is set. Otherwise the gateway refuses with `story_unavailable` before
+   any debit. If the switch goes off after the debit, the job is refunded.
+4. **Scenes are always Seedance 2.0 Mini** (8 s, 720p, vertical), whatever
+   `autoShortCrun` says. A retry stays on the model its row names. Needs 0729.
+5. **Failure reasons.** A failed step records and logs `content_policy`,
+   `invalid_input` or `insufficient_balance` when Crun's reply points to one.
+   Crun's own text is matched and never stored or logged.
+6. **Refund limit.** Stories count towards the daily composite refund ceiling.
+

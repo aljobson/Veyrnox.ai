@@ -27,4 +27,5 @@ export const SLOW_MODEL_WAIT = {
   'mmaudio-v2': 'Sound effects take about 3 minutes.',
   'seedance-2.0-fast': 'Video takes about 2 minutes.',
   'auto-short-32s': 'About 2–10 minutes: script, voiceover, four scenes, then the stitch.',
+  'celebrity-story-32s': 'About 5–15 minutes: script, voiceover, four scenes, then the stitch.',
 };

@@ -33,7 +33,7 @@ async function run(content, fiction, check = { ok: true, content: '{"real_person
             return { ok: true };
         },
     };
-    return { result: await start({ jobId: 'job-1', topic: 'a film star runs a village bakery' }, deps), calls };
+    return { result: await start({ jobId: 'job-1', topic: 'a film star runs a village bakery', story: fiction === true }, deps), calls };
 }
 
 test('with fiction off, the request is the original one and a fiction reply is refused', () => {
