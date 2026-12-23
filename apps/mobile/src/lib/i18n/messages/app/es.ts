@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "Reproducir vista previa",
     "onboarding.intro.retry": "Reintentar vista previa",
     "onboarding.intro.unavailable": "Vista previa no disponible",
+    "onboarding.intro.soundOn": "Activar sonido",
+    "onboarding.intro.soundOff": "Desactivar sonido",
     "onboarding.intro.montage": "Cambios rápidos de escena",
     "onboarding.intro.comic": "Viñetas animadas",
     "onboarding.intro.dj": "DJ de noche",

@@ -22,6 +22,8 @@ export default {
     "onboarding.intro.play": "Play preview",
     "onboarding.intro.retry": "Retry preview",
     "onboarding.intro.unavailable": "Preview unavailable",
+    "onboarding.intro.soundOn": "Turn sound on",
+    "onboarding.intro.soundOff": "Turn sound off",
     "onboarding.intro.montage": "Quick cuts between scenes",
     "onboarding.intro.comic": "Animated comic panels",
     "onboarding.intro.dj": "DJ performing at night",

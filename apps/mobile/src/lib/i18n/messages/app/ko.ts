@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "미리보기 재생",
     "onboarding.intro.retry": "미리보기 다시 시도",
     "onboarding.intro.unavailable": "미리보기 불가",
+    "onboarding.intro.soundOn": "소리 켜기",
+    "onboarding.intro.soundOff": "소리 끄기",
     "onboarding.intro.montage": "빠른 장면 전환",
     "onboarding.intro.comic": "움직이는 만화",
     "onboarding.intro.dj": "밤의 DJ 공연",

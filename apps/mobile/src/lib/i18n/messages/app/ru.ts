@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "Запустить показ",
     "onboarding.intro.retry": "Повторить показ",
     "onboarding.intro.unavailable": "Просмотр недоступен",
+    "onboarding.intro.soundOn": "Включить звук",
+    "onboarding.intro.soundOff": "Выключить звук",
     "onboarding.intro.montage": "Быстрая смена сцен",
     "onboarding.intro.comic": "Анимированные комиксы",
     "onboarding.intro.dj": "Ночное выступление диджея",

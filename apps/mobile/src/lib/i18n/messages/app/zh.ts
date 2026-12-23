@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "播放预览",
     "onboarding.intro.retry": "重试预览",
     "onboarding.intro.unavailable": "预览不可用",
+    "onboarding.intro.soundOn": "打开声音",
+    "onboarding.intro.soundOff": "关闭声音",
     "onboarding.intro.montage": "快速切换的场景",
     "onboarding.intro.comic": "动态漫画",
     "onboarding.intro.dj": "夜间 DJ 表演",

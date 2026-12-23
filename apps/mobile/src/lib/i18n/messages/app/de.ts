@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "Vorschau abspielen",
     "onboarding.intro.retry": "Vorschau erneut laden",
     "onboarding.intro.unavailable": "Vorschau nicht verfügbar",
+    "onboarding.intro.soundOn": "Ton einschalten",
+    "onboarding.intro.soundOff": "Ton ausschalten",
     "onboarding.intro.montage": "Schnelle Szenenwechsel",
     "onboarding.intro.comic": "Animierte Comicbilder",
     "onboarding.intro.dj": "DJ bei Nacht",

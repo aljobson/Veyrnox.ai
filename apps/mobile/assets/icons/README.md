@@ -51,3 +51,5 @@ Smart Cut feedback: thumbs-down (Phosphor regular 2.1.1, same render steps).
 Stepper minus: minus (Phosphor regular 2.1.1, same render steps), so the minus matches the plain plus beside it.
 
 Create screens: timer, grid-four, tree-structure and text-align-left (named `textLines`), Phosphor regular 2.1.1, drawn from the same paths as the website (`app/veyrnox/_components/phosphorIcons.mjs`), same render steps.
+
+First-run sound button: speaker-slash is made from this folder's speaker-high.png with a round-capped slash cut through it (white, 96 × 96, rsvg-convert), so the on and off glyphs match.

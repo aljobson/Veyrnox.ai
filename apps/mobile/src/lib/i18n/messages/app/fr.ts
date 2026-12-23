@@ -23,6 +23,8 @@ export default {
     "onboarding.intro.play": "Lire l’aperçu",
     "onboarding.intro.retry": "Réessayer l’aperçu",
     "onboarding.intro.unavailable": "Aperçu indisponible",
+    "onboarding.intro.soundOn": "Activer le son",
+    "onboarding.intro.soundOff": "Couper le son",
     "onboarding.intro.montage": "Montage rapide de scènes",
     "onboarding.intro.comic": "Cases de BD animées",
     "onboarding.intro.dj": "DJ en soirée",
