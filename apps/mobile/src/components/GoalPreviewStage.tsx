@@ -145,7 +145,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
     </View>;
 }
 
-const sheets = themedStyles(p => ({ backing: { backgroundColor: p.bgElevated2 } }));
+const sheets = themedStyles(p => ({ backing: { backgroundColor: p.surface } }));
 
 const overlay = StyleSheet.create({
     badge: { position: 'absolute', top: 12, start: 12, color: 'white', backgroundColor: '#000D', padding: 6, borderRadius: 8 },

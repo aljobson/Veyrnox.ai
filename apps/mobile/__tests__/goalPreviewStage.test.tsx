@@ -124,12 +124,23 @@ test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id without a title or extra controls'
     const fit = clip.id === FIRST_RUN_CLOSING_SHOWCASE_CLIP.id ? 'contain' : 'cover';
     expect(nodes('VideoView')[0].props.contentFit).toBe(fit);
     expect(nodes('Image')[0].props.contentFit).toBe(fit);
-    // A clip that does not fill the frame sits on a themed backing, not on whatever is behind it.
-    expect(StyleSheet.flatten(byTestId('goal-preview-frame')[0].props.style).backgroundColor)
-        .toBe(tokensForScheme('light', DEFAULT_APPEARANCE).bgElevated2);
     expect(byTestId('goal-preview-caption')).toHaveLength(0);
     expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(1);
     expect(root.container.queryAll(n => n.children.includes('42 credits')).length > 0).toBe(clip.goalChoice !== 'audio');
+});
+
+// A clip that does not fill the frame sits on a backing that can be told apart from the page.
+test.each(['light', 'dark'] as const)('the preview frame stands out from the page in %s mode', async theme => {
+    const settings = { ...DEFAULT_APPEARANCE, theme };
+    const palette = tokensForScheme(theme, settings);
+    await act(async () => root.render(
+        <AppearanceContext.Provider value={settings}>
+            <GoalPreviewStage firstRun lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />
+        </AppearanceContext.Provider>,
+    ));
+    const backing = StyleSheet.flatten(byTestId('goal-preview-frame')[0].props.style).backgroundColor;
+    expect(backing).toBe(palette.surface);
+    expect(backing).not.toBe(palette.bg);
 });
 
 test('manual preview and retry stay on the same clip', async () => {
