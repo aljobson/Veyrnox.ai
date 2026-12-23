@@ -3,7 +3,7 @@ import { type ComponentRef, useEffect, useRef } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { defaultAspectFor, FIRST_DESTINATIONS, FIRST_ROLES } from '../lib/firstProfile';
-import { DESTINATION_LABEL } from '../lib/firstRunChoices';
+import { choiceHue, DESTINATION_LABEL } from '../lib/firstRunChoices';
 import { FIRST_RUN_CLOSING_SHOWCASE_CLIP } from '../lib/firstRunShowcaseClips';
 import { presets, type IntroDraft } from '../lib/introDraft';
 import { t } from '../lib/i18n';
@@ -61,7 +61,7 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
                     const aspect = defaultAspectFor(value);
                     const label = value in DESTINATION_LABEL ? DESTINATION_LABEL[value as keyof typeof DESTINATION_LABEL]() + (aspect ? ' · ' + aspect : '')
                         : optionLabels[value as typeof FIRST_ROLES[number] | typeof presets[number]]();
-                    return <OnboardingChoice key={value} index={index} label={label} selected={draft[field] === value} layout="row" tone="mint" icon="sparkle"
+                    return <OnboardingChoice key={value} index={index} label={label} selected={draft[field] === value} layout="row" tone={choiceHue(index)} icon="sparkle"
                         restoreFocus={draft[field] === value} intro disabled={busy} onPress={() => change({ ...draft, [field]: value })} />;
                 })}
             </View>
