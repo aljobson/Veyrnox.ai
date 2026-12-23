@@ -5680,5 +5680,11 @@
     "english": "For an exact duration with vocals, use Lyrics.",
     "translation": "Чтобы задать точную длительность песни с вокалом, используйте вкладку «Текст».",
     "ratio": 1.7
+  },
+  {
+    "id": "app.music.video.own.use",
+    "english": "Use this part",
+    "translation": "Использовать эту часть",
+    "ratio": 1.69
   }
 ]
