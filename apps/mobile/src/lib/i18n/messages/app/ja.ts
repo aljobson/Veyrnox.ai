@@ -9543,4 +9543,6 @@ export default {
   "editorTour.step2.body": "各タブのツールがプレビューの下に開きます。いつでも切り替えられます。",
   "editorTour.step3.title": "書き出し",
   "editorTour.step3.body": "プロジェクトに内容が入ると、右上に「書き出し」が表示されます。",
+  "publishHome.wins.title": "投稿の成果",
+  "publishHome.wins.chartSummary": "直近{days}日間に{count}件の投稿を公開しました。",
 } as const;

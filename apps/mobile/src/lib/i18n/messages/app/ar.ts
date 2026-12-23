@@ -10138,4 +10138,6 @@ export default {
   "editorTour.step2.body": "تفتح كل علامة تبويب أدواتها أسفل المعاينة. يمكنك التبديل في أي وقت.",
   "editorTour.step3.title": "تصدير",
   "editorTour.step3.body": "يظهر التصدير أعلى اليمين عندما يحتوي المشروع على محتوى.",
+  "publishHome.wins.title": "إنجازات النشر",
+  "publishHome.wins.chartSummary": "تم نشر {count} منشورًا خلال آخر {days} يومًا.",
 } as const;

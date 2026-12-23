@@ -9782,4 +9782,6 @@ export default {
   "editorTour.step2.body": "Cada aba abre suas ferramentas abaixo da prévia. Troque de aba quando quiser.",
   "editorTour.step3.title": "Exportar",
   "editorTour.step3.body": "Exportar aparece no canto superior direito quando o projeto tem conteúdo.",
+  "publishHome.wins.title": "Resultados de publicação",
+  "publishHome.wins.chartSummary": "{count} publicações nos últimos {days} dias.",
 } as const;

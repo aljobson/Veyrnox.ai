@@ -9663,4 +9663,6 @@ export default {
   "editorTour.step2.body": "Jeder Tab öffnet seine Werkzeuge unter der Vorschau. Wechsle jederzeit den Tab.",
   "editorTour.step3.title": "Export",
   "editorTour.step3.body": "Export erscheint oben rechts, sobald dein Projekt Inhalte enthält.",
+  "publishHome.wins.title": "Veröffentlichungserfolge",
+  "publishHome.wins.chartSummary": "{count} Beiträge in den letzten {days} Tagen veröffentlicht.",
 } as const;

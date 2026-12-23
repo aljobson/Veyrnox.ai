@@ -9662,4 +9662,6 @@ export default {
   "editorTour.step2.body": "हर टैब प्रीव्यू के नीचे अपने टूल खोलता है। कभी भी टैब बदलें।",
   "editorTour.step3.title": "एक्सपोर्ट",
   "editorTour.step3.body": "प्रोजेक्ट में सामग्री होने पर एक्सपोर्ट ऊपर दाईं ओर मिलता है।",
+  "publishHome.wins.title": "प्रकाशन की उपलब्धियाँ",
+  "publishHome.wins.chartSummary": "पिछले {days} दिनों में {count} पोस्ट प्रकाशित।",
 } as const;

@@ -9900,4 +9900,6 @@ export default {
   "editorTour.step2.body": "Каждая вкладка открывает инструменты под предпросмотром. Переключайтесь в любое время.",
   "editorTour.step3.title": "Экспорт",
   "editorTour.step3.body": "Экспорт появится справа вверху, когда в проекте будет содержимое.",
+  "publishHome.wins.title": "Результаты публикаций",
+  "publishHome.wins.chartSummary": "За последние {days} дн. опубликовано: {count}.",
 } as const;
