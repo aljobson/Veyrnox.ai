@@ -188,7 +188,7 @@
       "path": "app/veyrnox/_components/chat/MediaComposer.js",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "cef1a23bf91e190b1c5b6c6e74434addbd8be38c8549d7ef9fa62f83b7d8ecec",
+      "sha256": "ab4bbc3395042be28582689d1a3e467c15e78617bc5bac655ae08ae7ac845d53",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",

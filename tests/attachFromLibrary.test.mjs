@@ -126,8 +126,8 @@ test('Create a Song reads a Library sound as the file it would have been picked 
   assert.ok(nodes(tree).some(node => node.type === 'LibraryPicker' && node.props.kind === 'audio'));
 });
 
-function songPanel(context, download) {
-  const h = hookHarness({ browser: { setTimeout, clearTimeout, clearInterval() {}, requestAnimationFrame: fn => { fn(); return 1; }, cancelAnimationFrame() {} } });
+function songPanel(context, download, startTimer = setTimeout) {
+  const h = hookHarness({ browser: { setTimeout: startTimer, clearTimeout, clearInterval() {}, requestAnimationFrame: fn => { fn(); return 1; }, cancelAnimationFrame() {} } });
   const { MusicSourceUploadPanel } = h.load('app/veyrnox/_components/music/MusicSourceUploadPanel.jsx', {
     '../../_lib/gateway': { gatewayFetch() {} }, '../../_lib/performanceStudio': {}, '../../../../lib/musicSources': { MUSIC_SOURCE_MAX_BYTES: 1000 },
     '../Icon': { Icon: 'Icon' }, '../LibraryPicker': { LibraryPicker: 'LibraryPicker' }, '../../../../components/I18nProvider': { useI18n: () => ({ t }) },
@@ -171,4 +171,20 @@ test('a Library sound that is still downloading says so and can be cancelled', a
   assert.equal(find(node => node.props?.role === 'alert'), undefined);
   assert.equal(find(node => node.props?.['data-testid'] === 'music-source-library').props.disabled, false);
   h.dispose();
+});
+
+test('a Library sound that fails to download, or takes too long, says which', async context => {
+  const failed = songPanel(context, async () => new Response('', { status: 403 }));
+  await failed.pick(song);
+  assert.match(label(failed.find(node => node.props?.role === 'alert')), /upload\.libraryFailed/);
+  failed.h.dispose();
+
+  context.mock.restoreAll();
+  let expire;
+  const slow = songPanel(context, (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))), fn => { expire = fn; return 1; });
+  const picking = slow.pick(song);
+  expire();
+  await picking;
+  assert.match(label(slow.find(node => node.props?.role === 'alert')), /upload\.libraryTimeout/);
+  slow.h.dispose();
 });

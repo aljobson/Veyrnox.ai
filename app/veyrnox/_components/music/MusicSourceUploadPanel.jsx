@@ -174,7 +174,8 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
       acceptFile(next);
     } catch (reason) {
       if (active.signal.aborted && !timedOut) return;
-      setError(reason?.message === 'source_size_invalid' ? t('app.music.suno.upload.fileSize') : t('public.LibraryPicker.someFilesDidNotLoad'));
+      if (timedOut) setError(t('app.music.suno.upload.libraryTimeout'));
+      else setError(reason?.message === 'source_size_invalid' ? t('app.music.suno.upload.fileSize') : t('app.music.suno.upload.libraryFailed'));
     } finally {
       window.clearTimeout(timer);
       if (controllerRef.current === active) controllerRef.current = null;
