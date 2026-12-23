@@ -92,8 +92,9 @@ export class ReceiptRequest<R extends Receipt> {
             throw error;
         }
         if (!this.current()) return;
-        noteLocalSubmission((response.generation_id ?? response.request_id)!, { source: requestSource('submitPath' in row ? row.submitPath : '') });
-        const accepted = { ...row, requestId: response.generation_id ?? response.request_id, ...('op' in row ? { state: 'accepted' as const } : {}) };
+        const requestId = response.generation_id ?? response.request_id;
+        if (requestId) noteLocalSubmission(requestId, { source: requestSource('submitPath' in row ? row.submitPath : '') });
+        const accepted = { ...row, requestId, ...('op' in row ? { state: 'accepted' as const } : {}) };
         await this.options.storage.put(accepted, this.current);
         if (!this.current()) return;
         this.set({ record: accepted, noticeKey: 'beatAi.waiting' });
