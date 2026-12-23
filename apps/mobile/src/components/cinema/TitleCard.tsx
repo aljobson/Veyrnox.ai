@@ -3,6 +3,7 @@ import { plural, t } from '../../lib/i18n';
 import { Image } from 'expo-image';
 import { StyleSheet, Pressable, Text, View } from 'react-native';
 import { formatDuration, posterUrl, type CinemaTitle } from '../../lib/cinema';
+import { PAGER_STRIP } from '../../lib/cinemaFeedPaging';
 import { MENU_ICONS } from '../../lib/menuIcons';
 import { colors } from '../../theme';
 import { CinemaPlayer } from './CinemaPlayer';
@@ -33,7 +34,7 @@ export function TitleCard({ item, height, playing, onPlay, onOpen, onReport }: P
                 </>
             )}
             <View style={styles.info} pointerEvents="box-none">
-                <Pressable accessibilityRole="button" accessibilityHint={t('cinema.opensthetitlepage')} onPress={onOpen}>
+                <Pressable accessibilityRole="button" accessibilityHint={t('cinema.opensthetitlepage')} style={styles.details} onPress={onOpen}>
                     <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
                     <Text style={styles.meta}>{[item.creator, meta].filter(Boolean).join(' · ')}</Text>
                     {!playing && item.synopsis ? <Text style={styles.synopsis} numberOfLines={2}>{item.synopsis}</Text> : null}
@@ -57,10 +58,13 @@ export function TitleCard({ item, height, playing, onPlay, onOpen, onReport }: P
 const ON_POSTER = '#f2f2f3';
 const ON_POSTER_SOFT = '#d4d4d8';
 
+const INFO_PADDING = 16;
+
 const styles = StyleSheet.create({
     page: { backgroundColor: colors.background, justifyContent: 'flex-end' },
     shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,10,11,0.72)' },
-    info: { padding: 16, paddingBottom: 28, gap: 12 },
+    details: { marginRight: PAGER_STRIP - INFO_PADDING },
+    info: { padding: INFO_PADDING, paddingBottom: 28, gap: 12 },
     title: { color: ON_POSTER, fontSize: 22, fontWeight: '700' },
     meta: { color: ON_POSTER_SOFT, marginTop: 2 },
     synopsis: { color: ON_POSTER_SOFT, marginTop: 6 },

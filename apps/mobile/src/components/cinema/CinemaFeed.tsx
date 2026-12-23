@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { TitleCard } from './TitleCard';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
-import { pageIndex } from '../../lib/cinemaFeedPaging';
+import { PAGER_INSET, pageIndex } from '../../lib/cinemaFeedPaging';
 import { fetchFeedPage, type CinemaTitle, type Cursor } from '../../lib/cinema';
 import { MIN_TARGET } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
     more: { minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 20 },
     moreText: { color: colors.accent, fontWeight: '600' },
-    pager: { position: 'absolute', right: 8, top: 0, bottom: 0, justifyContent: 'center', gap: 8 },
+    pager: { position: 'absolute', right: PAGER_INSET, top: 0, bottom: 0, justifyContent: 'center', gap: 8 },
     pagerButton: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TARGET / 2, backgroundColor: 'rgba(0,0,0,0.35)' },
     pagerUp: { transform: [{ rotate: '180deg' }] },
     error: { color: colors.danger },
