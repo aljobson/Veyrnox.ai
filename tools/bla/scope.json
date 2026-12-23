@@ -212,7 +212,7 @@
       "path": "app/veyrnox/_components/music/beat/BeatExportDialog.jsx",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "93f392197f377f85049031b3cfc51e85f697d4d980278784ce28b9249a6c8272",
+      "sha256": "a1f29650d4cb1576194b175ae2f6df6de61ff2ed8f5c2f4b02e2ec56acad2d84",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
