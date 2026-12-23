@@ -33,7 +33,6 @@ export function publishDestinations(state: PublishAccountsState): PublishDestina
     if ((state.features.customerApi || state.features.customerWebhooks) && paid && canManageBrand(role)) out.push('developer');
     return out;
 }
-
 export interface PublishSummary {
     readonly connected: number;
     readonly attention: number;

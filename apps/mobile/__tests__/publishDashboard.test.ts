@@ -11,7 +11,6 @@ const state = (overrides: Record<string, unknown> = {}) => parseAccounts({
     accounts: [{ id: 'a1', network: 'instagram', status: 'active' }, { id: 'a2', network: 'youtube', status: 'expired' }],
     ...overrides,
 });
-
 describe('Publish dashboard visibility', () => {
     test('a paid owner sees enabled advanced tools', () => {
         const visible = publishDestinations(state());
