@@ -29,6 +29,7 @@ export default {
     'account.refer': 'Earn Credits when a friend buys',
     'account.helpSection': 'Help',
     'account.help': 'Help and content decisions',
+    'account.rateApp': 'Rate this app',
     'account.safetySection': 'Safety',
     'account.report': 'Report a problem or content',
     'account.reportNote': 'To report one of your creations, open it from your library and use Report.',

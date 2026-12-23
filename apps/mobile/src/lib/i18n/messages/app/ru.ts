@@ -647,6 +647,7 @@ export default {
   "account.deleteSoon": "Удаление аккаунта из приложения скоро появится. Пока напишите на {email} с почты вашего аккаунта, и мы удалим его.",
   "account.hateorharassment": "Ненависть или травля",
   "account.help": "Помощь и решения по контенту",
+  "account.rateApp": "Оценить это приложение",
   "account.helpSection": "Помощь",
   "account.history": "История кредитов",
   "account.intimateimagesharedwithoutconsent": "Интимное изображение опубликовано без согласия",

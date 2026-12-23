@@ -76,6 +76,14 @@ test('the landing page mounts the film and gives it a text summary', () => {
     assert.doesNotMatch(read('../lib/i18n/messages/en.mjs').match(/'home\.film\.summary': '[^\n]*'/)[0], /\d+ (credits|cr)\b/);
 });
 
+test('the film descriptions are screen-reader text, not visible copy', () => {
+    const stage = read('../app/veyrnox/_components/ScreeningStage.js');
+    assert.match(stage, /<p className="sr-only">\{copy\.breakthroughSummary\}<\/p>/);
+    assert.match(stage, /copy\.breakthroughPoints\.map/);
+    assert.match(stage, /\{copy\.breakthroughClose\}/);
+    assert.match(stage, /<p className="sr-only">\{copy\.productSummary\}<\/p>/);
+});
+
 test('both films share one keyboard-operable screening stage', () => {
     const stage = read('../app/veyrnox/_components/ScreeningStage.js');
     assert.match(stage, /<FilmPlayer film=\{BREAKTHROUGH_FILM\}/);
@@ -96,4 +104,21 @@ test('the player has a pause control and never preloads the file', () => {
     // A film that cannot load must not leave a button that does nothing.
     assert.match(player, /onError=\{\(\) => setFailed\(true\)\}/);
     assert.match(player, /\{!failed && \(/);
+});
+
+test('the approved one-app copy resolves to real text in every locale', async () => {
+    const { translator } = await import('../lib/i18n/translate.mjs');
+    const keys = ['home.breakthrough.point1', 'home.breakthrough.point2', 'home.breakthrough.point3', 'home.breakthrough.point4', 'home.breakthrough.close'];
+    const english = translator('en');
+    for (const locale of ['de', 'fr', 'ja', 'zh']) {
+        const t = translator(locale);
+        for (const key of keys) {
+            assert.notEqual(t(key), key, `${locale} shows the raw key ${key}`);
+            assert.equal(t(key), english(key), `${locale} falls back to English for ${key}`);
+        }
+    }
+});
+
+test('the hero renders the approved lead line from the English messages', () => {
+    assert.match(read('../app/veyrnox/_sections/hero.js'), /\{t\('home\.hero\.lead'\)\}/);
 });

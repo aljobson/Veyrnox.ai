@@ -18,6 +18,8 @@ export async function ScreeningRoom() {
       <ScreeningStage copy={{
         breakthroughTitle: t('home.breakthrough.title'),
         breakthroughSummary: t('home.breakthrough.film'),
+        breakthroughPoints: [1, 2, 3, 4].map((n) => t(`home.breakthrough.point${n}`)),
+        breakthroughClose: t('home.breakthrough.close'),
         productTitle: t('home.film.title'),
         productSummary: t('home.film.summary'),
         exploreModels: t('home.models.every'),

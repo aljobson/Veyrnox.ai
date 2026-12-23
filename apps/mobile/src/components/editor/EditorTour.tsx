@@ -6,9 +6,9 @@ import { useAnnouncement } from '../../lib/useAnnouncement';
 import { studioColors as colors } from '../../theme';
 
 const STEPS = [
-    { title: () => t('editorTour.step1.title'), body: () => t('editorTour.step1.body') },
-    { title: () => t('editorTour.step2.title'), body: () => t('editorTour.step2.body') },
-    { title: () => t('editorTour.step3.title'), body: () => t('editorTour.step3.body') },
+    { title: 'editorTour.step1.title', body: 'editorTour.step1.body' },
+    { title: 'editorTour.step2.title', body: 'editorTour.step2.body' },
+    { title: 'editorTour.step3.title', body: 'editorTour.step3.body' },
 ] as const;
 
 // Three short steps shown once, the first time the simple editor opens. Finishing or skipping both close it.
@@ -25,8 +25,8 @@ export function EditorTour({ onDone }: { onDone(): void }) {
         <View style={styles.backdrop}>
             <View style={styles.card}>
                 <UiText variant="caption" tone="secondary">{t('editorTour.title')} {index + 1}/{STEPS.length}</UiText>
-                <UiText variant="title2">{step.title()}</UiText>
-                <UiText variant="body">{step.body()}</UiText>
+                <UiText variant="title2">{t(step.title)}</UiText>
+                <UiText variant="body">{t(step.body)}</UiText>
                 <UiButton label={last ? t('editorTour.done') : t('editorTour.next')} onPress={() => last ? onDone() : setIndex(index + 1)} />
                 <Pressable accessibilityRole="button" onPress={onDone} style={styles.skip}>
                     <UiText variant="footnote" tone="secondary">{t('editorTour.skip')}</UiText>
