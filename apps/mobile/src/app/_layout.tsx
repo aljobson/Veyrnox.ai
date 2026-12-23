@@ -18,6 +18,7 @@ import { LanguageGate } from '../components/LanguageGate';
 import { setIssueReporter } from '../lib/requestGuard';
 import { getAppearance, takeThemeReturnPath } from '../theme';
 import { useAppearance } from '../components/ui/AppearanceContext';
+import { ReducedMotionWatch } from '../components/ui/useReducedMotion';
 import { restoreReturnRoute } from '../lib/restoreReturnRoute';
 import { rememberAppRoute } from '../lib/lastAppRoute';
 
@@ -37,6 +38,7 @@ function RootLayout() {
     void error;
     return (
         <FontStatus.Provider value={loadedFonts}>
+            <ReducedMotionWatch />
             <AuthProvider>
                 <BillingProvider>
                     <PushProvider>

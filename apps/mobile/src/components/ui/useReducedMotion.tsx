@@ -30,6 +30,12 @@ export function useReducedMotion() {
     return reduced;
 }
 
+// The root layout mounts this once, so the last known answer stays current when no screen on show reads the setting.
+export function ReducedMotionWatch() {
+    useReducedMotion();
+    return null;
+}
+
 // Like useReducedMotion, but null until the system has answered, so an entrance can wait for the real preference instead
 // of running (or skipping) on the cautious default.
 export function useReducedMotionResolved(): boolean | null {

@@ -2,6 +2,7 @@ jest.mock('../src/lib/launchSplash', () => ({ holdLaunchSplash: jest.fn(), useRe
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { act, type ReactNode } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import type { RouteNode } from 'expo-router/build/Route';
 import { resolveNavigationDestination } from 'expo-router/build/global-state/resolveNavigationDestination';
@@ -46,6 +47,9 @@ let root: Root;
 beforeEach(() => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     jest.resetAllMocks();
+    // The reset also empties React Native's own fakes; the root layout listens to Reduce Motion.
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
+    jest.mocked(AccessibilityInfo.addEventListener).mockReturnValue({ remove: () => {} } as never);
     mockPathname = '/';
     mockParams = {};
     jest.mocked(takeThemeReturnPath).mockResolvedValue(null);
