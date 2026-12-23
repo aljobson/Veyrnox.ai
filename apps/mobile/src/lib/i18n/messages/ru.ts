@@ -887,6 +887,18 @@ const ru = {
     'app.music.video.problem.shotOver': 'Кадр {n} превышает предел в {max} символов на {over}, когда добавлены ваш запрос и персонаж. Сократите запрос, персонажа или этот кадр.',
     'app.music.video.problem.refusedShot': 'Кадр {n} отклонён. Запрос и персонаж отправляются вместе с ним, проверьте все три.',
     'app.music.video.receipt.settings': 'Модель: {model} · Формат: {shape} · Длительность: {length} · Качество: {quality}',
+    'app.music.video.own.attach': 'Прикрепить своё аудио',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC и другие аудиофайлы, до 50 МБ и 15 минут. Вы выбираете от 5 до 30 секунд. Загружается только эта часть, и она остаётся приватной.',
+    'app.music.video.own.reading': 'Чтение аудио…',
+    'app.music.video.own.use': 'Использовать эту часть',
+    'app.music.video.own.uploading': 'Загрузка аудио…',
+    'app.music.video.own.list': 'Ваши загруженные аудио',
+    'app.music.video.own.err.unreadable': 'Не удалось прочитать этот файл. Попробуйте MP3, M4A или WAV.',
+    'app.music.video.own.err.tooLarge': 'Выберите аудиофайл не больше 50 МБ и не длиннее 15 минут.',
+    'app.music.video.own.err.full': 'Место для аудио закончилось. Удалите один файл и попробуйте снова.',
+    'app.music.video.own.err.inUse': 'Музыкальное видео ещё использует это аудио. Удалите его, когда видео будет готово.',
+    'app.music.video.own.err.off': 'Загруженное аудио сейчас недоступно. Выберите песню из библиотеки.',
+    'app.music.video.own.err.upload': 'Аудио не сохранено. Попробуйте снова.',
 } as const;
 
 export default ru;

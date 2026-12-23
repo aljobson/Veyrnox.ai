@@ -887,6 +887,18 @@ const de = {
     'app.music.video.problem.shotOver': 'Einstellung {n} ist um {over} Zeichen über der Grenze von {max} Zeichen, sobald Prompt und Figur hinzugefügt sind. Kürze den Prompt, die Figur oder diese Einstellung.',
     'app.music.video.problem.refusedShot': 'Einstellung {n} wurde abgelehnt. Prompt und Figur werden mit ihr mitgesendet, prüfe also alle drei.',
     'app.music.video.receipt.settings': 'Modell: {model} · Format: {shape} · Länge: {length} · Qualität: {quality}',
+    'app.music.video.own.attach': 'Eigenes Audio anhängen',
+    'app.music.video.own.hint': 'MP3, M4A, WAV, FLAC und andere Audiodateien, bis 50 MB und 15 Minuten. Du wählst 5 bis 30 Sekunden. Nur dieser Teil wird hochgeladen und bleibt privat.',
+    'app.music.video.own.reading': 'Dein Audio wird gelesen…',
+    'app.music.video.own.use': 'Diesen Teil verwenden',
+    'app.music.video.own.uploading': 'Dein Audio wird hochgeladen…',
+    'app.music.video.own.list': 'Deine hochgeladenen Audios',
+    'app.music.video.own.err.unreadable': 'Diese Datei konnte nicht gelesen werden. Versuche es mit MP3, M4A oder WAV.',
+    'app.music.video.own.err.tooLarge': 'Wähle eine Audiodatei mit höchstens 50 MB und 15 Minuten.',
+    'app.music.video.own.err.full': 'Dein Audiospeicher ist voll. Entferne eine Datei und versuche es erneut.',
+    'app.music.video.own.err.inUse': 'Ein Musikvideo verwendet dieses Audio noch. Entferne es, wenn das Video fertig ist.',
+    'app.music.video.own.err.off': 'Hochgeladenes Audio ist gerade nicht verfügbar. Wähle einen Song aus deiner Bibliothek.',
+    'app.music.video.own.err.upload': 'Das Audio wurde nicht gespeichert. Versuche es erneut.',
 } as const;
 
 export default de;

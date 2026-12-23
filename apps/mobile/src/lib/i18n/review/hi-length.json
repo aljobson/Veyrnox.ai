@@ -3262,5 +3262,11 @@
     "english": "Shots to redo",
     "translation": "दोबारा बनाने के लिए शॉट",
     "ratio": 1.77
+  },
+  {
+    "id": "app.music.video.own.use",
+    "english": "Use this part",
+    "translation": "यह हिस्सा इस्तेमाल करें",
+    "ratio": 1.77
   }
 ]

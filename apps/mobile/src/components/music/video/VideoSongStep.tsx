@@ -70,12 +70,14 @@ function SongPicker({ who, picking, onPick, initialSongList }: { initialSongList
     </View>;
 }
 
-export function PartPicker({ song, durationMs, part, onPart }: { song: DraftSong; durationMs: number; part: Part; onPart: (patch: Partial<Part>) => void }) {
+/** `fileUri` plays a file that is still on the phone; `shape={false}` leaves out the picture shape. */
+export function PartPicker({ song, durationMs, part, onPart, fileUri, shape = true }: { fileUri?: string; shape?: boolean; song: DraftSong; durationMs: number; part: Part; onPart: (patch: Partial<Part>) => void }) {
     const s = useThemedStyles(videoSheets);
     const bounds = partBounds(durationMs, part.startMs, part.lengthSeconds)!;
     const end = part.startMs + part.lengthSeconds * 1000;
     const seconds = t('app.music.video.part.seconds', { count: number(part.lengthSeconds) });
-    const input = useMemo(() => ({ songId: song.songId, jobId: song.jobId, start: part.startMs / 1000, end: end / 1000 }), [song.songId, song.jobId, part.startMs, end]);
+    const input = useMemo(() => ({ songId: song.songId, jobId: song.jobId, start: part.startMs / 1000, end: end / 1000,
+        ...(fileUri ? { fileUri } : song.own ? { ownSourceId: song.versionId } : {}) }), [song.songId, song.jobId, song.own, song.versionId, fileUri, part.startMs, end]);
     return <View style={s.group}>
         <PartSlider testID="video-start" label={t('app.music.video.part.start')} valueText={timeText(part.startMs)} value={part.startMs} min={0} max={Math.floor(bounds.maxStartMs / 100) * 100} step={100}
             disabled={bounds.maxStartMs < 100} onChange={startMs => onPart({ startMs })} />
@@ -83,12 +85,12 @@ export function PartPicker({ song, durationMs, part, onPart }: { song: DraftSong
             disabled={bounds.maxLength === MIN_SECONDS} onChange={lengthSeconds => onPart({ lengthSeconds })} />
         <Text tone="secondary">{t('app.music.video.part.range', { from: timeText(part.startMs), to: timeText(end) })}</Text>
         {/* Another part is another player: what was playing must not go on beside the part that is bought. */}
-        <MusicPlayer key={`${song.jobId}:${part.startMs}:${end}`} input={input} name={t('app.music.video.part.play')} />
-        <Text variant="bodyStrong">{t('app.music.video.part.shape')}</Text>
+        <MusicPlayer key={`${fileUri ?? (song.jobId || song.versionId)}:${part.startMs}:${end}`} input={input} name={t('app.music.video.part.play')} />
+        {shape ? <><Text variant="bodyStrong">{t('app.music.video.part.shape')}</Text>
         <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.part.shape')}>
             {(['9:16', '16:9'] as const).map(aspect => <Chip key={aspect} accessibilityRole="radio" accessibilityState={{ checked: part.aspect === aspect }} selected={part.aspect === aspect}
                 label={t(aspect === '9:16' ? 'app.music.video.part.portrait' : 'app.music.video.part.landscape')} onPress={() => onPart({ aspect })} />)}
-        </View>
+        </View></> : null}
     </View>;
 }
 

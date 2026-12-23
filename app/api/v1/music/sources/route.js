@@ -136,6 +136,7 @@ export async function DELETE(request) {
     if (limited) return limited;
     try {
         const result = await rpc('music_remove_source', { p_auth_id: ctx.authId, p_id: parsed.id }, ctx.cfg);
+        if (result?.code === 'SOURCE_IN_USE') return reply({ error: 'source_in_use' }, 409);
         if (!result?.ok) return reply({ error: 'source_not_found' }, 404);
         const removed = await deleteObject(result.r2_key, ctx.r2cfg);
         if (!removed?.ok) return reply({ error: 'source_removal_pending' }, 502);

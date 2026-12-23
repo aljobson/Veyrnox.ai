@@ -883,5 +883,17 @@
   "app.music.video.limit.reached",
   "app.music.video.problem.shotOver",
   "app.music.video.problem.refusedShot",
-  "app.music.video.receipt.settings"
+  "app.music.video.receipt.settings",
+  "app.music.video.own.attach",
+  "app.music.video.own.hint",
+  "app.music.video.own.reading",
+  "app.music.video.own.use",
+  "app.music.video.own.uploading",
+  "app.music.video.own.list",
+  "app.music.video.own.err.unreadable",
+  "app.music.video.own.err.tooLarge",
+  "app.music.video.own.err.full",
+  "app.music.video.own.err.inUse",
+  "app.music.video.own.err.off",
+  "app.music.video.own.err.upload"
 ]
