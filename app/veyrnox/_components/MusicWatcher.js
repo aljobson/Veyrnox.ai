@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 import { getStoredUserId } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { settleGenerationResult } from '../_lib/jobHistory';
-import { dropMusicWatch, musicWatchPath, musicWatchResults, readMusicWatch } from '../_lib/musicWatch.mjs';
-import { musicResultId, musicResultTarget } from '../_lib/useMusicCelebrations';
+import { dropMusicWatch, musicResultId, musicWatchPath, musicWatchResults, readMusicWatch } from '../../../lib/musicWatch.mjs';
+import { musicResultTarget } from '../_lib/useMusicCelebrations';
 
 const POLL_MS = 6000, MAX_DELAY_MS = 30_000, READS_PER_TICK = 4;
 
@@ -32,10 +32,11 @@ export function MusicWatcher() {
           if (stopped || owner !== getStoredUserId()) return;
           const results = musicWatchResults(row, answer, { resultId: musicResultId, resultTarget: musicResultTarget });
           if (!results) continue;
-          dropMusicWatch(localStorage, owner, row.id);
           for (const result of results) {
             await settleGenerationResult({ job_id: result.id, submitted_at: row.at, name: result.name, target: result.target, non_job: true }, owner);
           }
+          // Last, so a failure above is tried again. The shared claim keeps a second read from announcing twice.
+          dropMusicWatch(localStorage, owner, row.id);
         }
       } finally { busy = false; }
     }

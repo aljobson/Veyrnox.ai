@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dropMusicWatch, musicWatchPath, musicWatchResults, noteMusicRequest, readMusicWatch } from '../app/veyrnox/_lib/musicWatch.mjs';
+import { dropMusicWatch, musicResultId, musicWatchPath, musicWatchResults, noteMusicRequest, readMusicWatch } from '../lib/musicWatch.mjs';
+import { WATCH_MAX_AGE_MS } from '../app/veyrnox/_lib/generationClaim.mjs';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const store = () => { const map = new Map(); return { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) }; };
@@ -69,4 +70,15 @@ test('storage that cannot be read or written never throws', () => {
   const broken = { getItem() { throw new Error('off'); }, setItem() { throw new Error('off'); } };
   noteMusicRequest(broken, 'a', 'POST', '/music/generations', { generation_id: id(1) }, NOW);
   assert.deepEqual(readMusicWatch(broken, 'a', NOW), []);
+});
+test('two takes without job ids are two results, whichever page reads them', () => {
+  const answer = { id: id(1), state: 'succeeded', candidates: [{ ordinal: 1, state: 'ready' }, { ordinal: 2, state: 'ready' }] };
+  const ids = musicWatchResults({ kind: 'generation', id: id(1) }, answer, { ...helpers, resultId: musicResultId }).map(r => r.id);
+  assert.deepEqual(ids, [`music:${id(1)}:1`, `music:${id(1)}:2`]);
+});
+test('a request is watched for exactly as long as its result can still be claimed', () => {
+  const storage = store();
+  noteMusicRequest(storage, 'a', 'POST', '/music/generations', { generation_id: id(1) }, NOW);
+  assert.equal(readMusicWatch(storage, 'a', NOW + WATCH_MAX_AGE_MS - 1).length, 1);
+  assert.equal(readMusicWatch(storage, 'a', NOW + WATCH_MAX_AGE_MS).length, 0);
 });

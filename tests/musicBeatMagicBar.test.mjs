@@ -7,6 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { make } from './musicBeatFixtures.mjs';
+import * as musicWatch from '../lib/musicWatch.mjs';
 import * as magic from '../app/veyrnox/_lib/music/beat/magicBar.mjs';
 import { harness, find } from './helpers/musicBeatComponentHarness.mjs';
 import { createGenerationClaimer } from '../app/veyrnox/_lib/generationClaim.mjs';
@@ -40,7 +41,7 @@ for (const [state, idempotent, expected] of [['partial', false, ['ready']], ['su
     const h = harness(), successes = [], amounts = [], notices = [], claim = createGenerationClaimer();
     const celebration = h.load('../../../_lib/useMusicCelebrations', {
       '../../lib/authClient': { getSession: () => ({ user: { id: 'A' } }) },
-      './resultPresence': { useResultPresence() {} },
+      './resultPresence': { useResultPresence() {} }, '../../../lib/musicWatch.mjs': musicWatch,
       './jobHistory': { settleGenerationResult: async (entry, owner) => {
         const won = await claim({ owner, id: entry.job_id, submittedAt: entry.submitted_at, currentOwner: () => 'A', settle: () => true });
         if (won) { successes.push(entry.job_id); amounts.push(entry.credits); }
@@ -74,7 +75,7 @@ test('music polling submits each candidate to the shared claim once despite new 
   const h = harness(), calls = [];
   const { useMusicCelebrations } = h.load('../../../_lib/useMusicCelebrations', {
     '../../lib/authClient': { getSession: () => ({ user: { id: 'A' } }) },
-    './resultPresence': { useResultPresence() {} },
+    './resultPresence': { useResultPresence() {} }, '../../../lib/musicWatch.mjs': musicWatch,
     './jobHistory': { settleGenerationResult: (entry, owner) => { calls.push({ ...entry, owner }); return Promise.resolve(); } },
   }, 'js');
   let register, secondState = 'running', title = 'First title';
@@ -103,7 +104,7 @@ test('two ready loops never present the generation quote as a charge', async () 
   const queue = createGenerationQueue({ show: value => shown.push(value), isPresent: () => true, schedule: fn => { timers.push(fn); return timers.length; }, cancel() {} });
   const { useMusicCelebrations } = h.load('../../../_lib/useMusicCelebrations', {
     '../../lib/authClient': { getSession: () => ({ user: { id: 'A' } }) },
-    './resultPresence': { useResultPresence() {} },
+    './resultPresence': { useResultPresence() {} }, '../../../lib/musicWatch.mjs': musicWatch,
     './jobHistory': { settleGenerationResult: async entry => { claimed.push(entry); queue.push(entry); } },
   }, 'js');
   let register;
@@ -131,7 +132,7 @@ test('screen-local music registration does not survive navigation or reload; Bea
     const h = harness();
     const { useMusicCelebrations } = h.load('../../../_lib/useMusicCelebrations', {
       '../../lib/authClient': { getSession: () => ({ user: { id: 'A' } }) },
-      './resultPresence': { useResultPresence() {} },
+      './resultPresence': { useResultPresence() {} }, '../../../lib/musicWatch.mjs': musicWatch,
       './jobHistory': { settleGenerationResult: entry => calls.push(entry) },
     }, 'js');
     let register;

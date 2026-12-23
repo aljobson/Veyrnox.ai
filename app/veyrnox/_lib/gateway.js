@@ -10,7 +10,7 @@ import { getSelectedSocialBrand, setSelectedSocialBrand, assertSocialBrandSnapsh
 import { captureOperationalError } from '../../lib/analyticsClient.js';
 import { normaliseGatewayPath } from '../../lib/analyticsPrivacy.js';
 import { apiErrorDetails } from '../../lib/apiErrorDetails.js';
-import { noteMusicRequest } from './musicWatch.mjs';
+import { noteMusicRequest } from '../../../lib/musicWatch.mjs';
 
 // A Frozen account (Chargeback, #97): generating and buying are refused.
 export const ACCOUNT_PAUSED_COPY =
