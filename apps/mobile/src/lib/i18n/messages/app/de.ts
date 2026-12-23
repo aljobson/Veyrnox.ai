@@ -9668,4 +9668,5 @@ export default {
   "editorTour.step3.body": "Export erscheint oben rechts, sobald dein Projekt Inhalte enthält.",
   "publishHome.wins.title": "Veröffentlichungserfolge",
   "publishHome.wins.chartSummary": "{count} Beiträge in den letzten {days} Tagen veröffentlicht.",
+  "create.modelImageUnused": "Nur Text · das angehängte Bild wird nicht verwendet",
 } as const;

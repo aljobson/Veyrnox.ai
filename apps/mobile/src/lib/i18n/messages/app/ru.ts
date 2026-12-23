@@ -9905,4 +9905,5 @@ export default {
   "editorTour.step3.body": "Экспорт появится справа вверху, когда в проекте будет содержимое.",
   "publishHome.wins.title": "Результаты публикаций",
   "publishHome.wins.chartSummary": "За последние {days} дн. опубликовано: {count}.",
+  "create.modelImageUnused": "Только текст · прикреплённое изображение не будет использовано",
 } as const;

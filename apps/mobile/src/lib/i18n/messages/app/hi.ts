@@ -9667,4 +9667,5 @@ export default {
   "editorTour.step3.body": "प्रोजेक्ट में सामग्री होने पर एक्सपोर्ट ऊपर दाईं ओर मिलता है।",
   "publishHome.wins.title": "प्रकाशन की उपलब्धियाँ",
   "publishHome.wins.chartSummary": "पिछले {days} दिनों में {count} पोस्ट प्रकाशित।",
+  "create.modelImageUnused": "केवल टेक्स्ट · अटैच की गई इमेज इस्तेमाल नहीं होगी",
 } as const;

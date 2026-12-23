@@ -7,6 +7,7 @@ export default {
 
     'create.composer.opensOptions': 'Opens options',
     'create.composer.more': 'More',
+    'create.modelImageUnused': 'Text-only · attached image won\'t be used',
     'create.composer.narration': 'Narration',
     'create.firstRun.makeTitle': 'What do you want to create?',
     'create.eyebrow': 'STUDIO · NEW CREATION',

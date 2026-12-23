@@ -9548,4 +9548,5 @@ export default {
   "editorTour.step3.body": "プロジェクトに内容が入ると、右上に「書き出し」が表示されます。",
   "publishHome.wins.title": "投稿の成果",
   "publishHome.wins.chartSummary": "直近{days}日間に{count}件の投稿を公開しました。",
+  "create.modelImageUnused": "テキストのみ · 添付した画像は使われません",
 } as const;

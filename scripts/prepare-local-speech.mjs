@@ -6,26 +6,34 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { root, inventory, verifyBytes, verifyAssets, manifestText, workerText } from './local-speech-assets.mjs';
 const target = new URL(`public/editor-speech/${inventory.version}/`, root);
+const deployed = new URL(`https://veyrnox.ai/editor-speech/${inventory.version}/`);
 const archives = new Map();
 const temporary = await mkdtemp(join(tmpdir(), 'veyrnox-local-speech-'));
-const DOWNLOAD_ATTEMPTS = 4;
+// Prefer the already deployed, immutable version of an asset. Every response
+// is still checked against the inventory hash. The upstream source remains the
+// bootstrap path for a model version that has not been deployed yet.
+const DOWNLOAD_ATTEMPTS = 2;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 async function download(spec) {
     if (spec.local) { const bytes = await readFile(new URL(spec.local, root)); verifyBytes(bytes, spec); return bytes; }
+    const sources = [...new Set([spec.path ? new URL(spec.path, deployed).href : null, spec.source].filter(Boolean))];
     let lastError;
-    for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
-        try {
-            const response = await fetch(spec.source, { signal: AbortSignal.timeout(60000) });
-            if (!response.ok) throw new Error(`Local speech download failed (${response.status}): ${spec.source}`);
-            const bytes = Buffer.from(await response.arrayBuffer());
-            verifyBytes(bytes, spec);
-            return bytes;
-        } catch (error) {
-            lastError = error;
-            if (attempt < DOWNLOAD_ATTEMPTS) await pause(500 * (2 ** (attempt - 1)));
+    for (const source of sources) {
+        for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
+            try {
+                const response = await fetch(source, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+                if (!response.ok) throw new Error(`Local speech download failed (${response.status}): ${source}`);
+                const bytes = Buffer.from(await response.arrayBuffer());
+                verifyBytes(bytes, spec);
+                return bytes;
+            } catch (error) {
+                lastError = error;
+                if (attempt < DOWNLOAD_ATTEMPTS) await pause(500 * (2 ** (attempt - 1)));
+            }
         }
     }
-    throw lastError;
+    throw new Error(`Local speech download failed from: ${sources.join(', ')}`, { cause: lastError });
 }
 async function cached(file) {
     const body = await readFile(new URL(file.path, target)).catch(error => { if (error.code !== 'ENOENT') throw error; return null; });
@@ -53,13 +61,17 @@ try {
         await store(file, bytes);
     }
     if (missingFragments.length) {
-        const body = await download(inventory.decoder);
-        let offset = 0;
-        for (const fragment of inventory.decoder.chunks) {
-            if (missingFragments.some(file => file.path === fragment.path)) await store(fragment, body.subarray(offset, offset + fragment.bytes));
-            offset += fragment.bytes;
+        try {
+            for (const fragment of missingFragments) await store(fragment, await download(fragment));
+        } catch {
+            const body = await download({ ...inventory.decoder, path: null });
+            let offset = 0;
+            for (const fragment of inventory.decoder.chunks) {
+                if (missingFragments.some(file => file.path === fragment.path)) await store(fragment, body.subarray(offset, offset + fragment.bytes));
+                offset += fragment.bytes;
+            }
+            if (offset !== body.length) throw new Error('Local speech decoder fragment lengths do not match.');
         }
-        if (offset !== body.length) throw new Error('Local speech decoder fragment lengths do not match.');
     }
     await mkdir(fileURLToPath(target), { recursive: true });
     await writeFile(new URL('manifest.json', target), manifestText());
