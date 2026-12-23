@@ -35,7 +35,7 @@ const requiredCodes = [
     'upload_dimensions_too_large', 'upload_unreadable', 'source_too_large', 'source_too_long',
     'source_length_unknown', 'lipsync_video_length_unknown', 'lipsync_audio_exceeds_video',
     'dialogue_invalid', 'dispatch_acceptance_unknown', 'outcome_unknown',
-    'inputs_invalid:topic', 'inputs_invalid:prompt', 'inputs_invalid:voice_description', 'rate_limited',
+    'inputs_invalid:topic', 'inputs_invalid:prompt', 'inputs_invalid:voice_description', 'rate_limited', 'story_unavailable',
 ];
 const sharedExisting = ['price_changed', 'admission_unknown', 'admission_unavailable', 'source_too_short',
     'source_resolution_out_of_range', 'source_count_exceeded', 'sources_too_large', 'source_size_unknown',

@@ -305,6 +305,7 @@ const zh = {
     'app.create.error.inputs_invalid:voice_description': '请用最多500个字符描述声音。 未扣费.',
     'app.create.error.rate_limited': '短时间内生成次数过多。请稍等。',
     'app.create.error.topic_refused': '无法将该想法制作成短片。请尝试其他想法。积分已退还。',
+    'app.create.error.story_unavailable': 'Celebrity Story 目前不可用。您不会被收费。',
     'app.data.refunded': '积分已退还',
     'app.data.refundPending': '积分正在退还',
     'app.create.retryIn': ' 请在 {seconds} 秒后重试。',

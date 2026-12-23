@@ -116,5 +116,6 @@ test('the refusal message no longer tells people to avoid real people, in any la
         const line = read(file).split('\n').find((l) => /topic_refused['"]?:/.test(l));
         assert.ok(line, file);
         assert.doesNotMatch(line, old, file);
+        if (!file.endsWith('phoneEnglish.ts')) assert.match(read(file), /story_unavailable['"]?:\s+['"].*Celebrity Story/, file);
     }
 });

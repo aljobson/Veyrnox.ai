@@ -305,6 +305,7 @@ const ru = {
     'app.create.error.inputs_invalid:voice_description': 'Опишите голос не более чем в 500 символах. Ничего не списано.',
     'app.create.error.rate_limited': 'Слишком много генераций за короткое время. Подождите немного.',
     'app.create.error.topic_refused': 'Эту идею нельзя превратить в короткометражку. Попробуйте другую. Кредиты возвращены.',
+    'app.create.error.story_unavailable': 'Celebrity Story сейчас недоступна. Плата за неё не взимается.',
     'app.data.refunded': 'Кредиты возвращены',
     'app.data.refundPending': 'Ваши кредиты возвращаются',
     'app.create.retryIn': ' Повторите через {seconds} с.',

@@ -305,6 +305,7 @@ const ko = {
     'app.create.error.inputs_invalid:voice_description': '목소리를 최대 500자로 설명하세요. 요금이 부과되지 않았습니다.',
     'app.create.error.rate_limited': '짧은 시간에 생성 요청이 너무 많습니다. 잠시 기다리세요.',
     'app.create.error.topic_refused': '이 아이디어는 단편으로 만들 수 없습니다. 다른 아이디어를 사용해 보세요. 크레딧이 환불되었습니다.',
+    'app.create.error.story_unavailable': 'Celebrity Story를 지금은 사용할 수 없습니다. 요금은 청구되지 않습니다.',
     'app.data.refunded': '크레딧이 환불되었습니다',
     'app.data.refundPending': '크레딧이 반환되는 중입니다',
     'app.create.retryIn': ' {seconds}초 후 다시 시도하세요.',

@@ -97,6 +97,14 @@ test('Crun failure reasons are kept as fixed words, never as its text', async ()
     assert.equal(w.calls.refunds, 1);
 });
 
+test('a content refusal is not sent again: the first attempt fails and refunds the short', async () => {
+    const w = world({ attempts: 1 });
+    await onStepOutcome({ step: w.step, outcome: { state: 'fail', errorCode: 'provider_failed', reason: 'content_policy' } }, w.deps);
+    assert.equal(w.calls.submits.length, 0);
+    assert.equal(w.calls.failedStep, 'content_policy');
+    assert.equal(w.calls.refunds, 1);
+});
+
 test('the gateway refuses a story while the switch or the Crun key is missing', () => {
     const saved = { flags: process.env.APP_RUNTIME_FLAGS, key: process.env.CRUN_API_KEY };
     const record = capabilityFor('auto-short:story');

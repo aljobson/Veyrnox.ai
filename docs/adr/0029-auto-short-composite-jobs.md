@@ -306,7 +306,9 @@ scene against $0.07, so it is sold as its own option.
    `autoShortCrun` says. A retry stays on the model its row names. Needs 0729.
 5. **Failure reasons.** A failed step records and logs `content_policy`,
    `invalid_input` or `insufficient_balance` when Crun's reply points to one.
-   Crun's own text is matched and never stored or logged.
+   Crun's own text is matched and never stored or logged. A `content_policy`
+   refusal is not submitted again: the same prompt would be refused again, and
+   the second scene's cost is not recoverable.
 6. **Refund limit.** Stories count towards the daily composite refund ceiling.
 
 **The activation migration must also** add `celebrity-story-32s` to the

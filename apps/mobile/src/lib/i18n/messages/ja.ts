@@ -305,6 +305,7 @@ const ja = {
     'app.create.error.inputs_invalid:voice_description': '声を500文字以内で説明してください。 課金されていません.',
     'app.create.error.rate_limited': '短時間に生成が多すぎます。少しお待ちください。',
     'app.create.error.topic_refused': 'このアイデアでは短編を作れません。別のアイデアをお試しください。クレジットは返還済みです。',
+    'app.create.error.story_unavailable': 'Celebrity Storyは現在ご利用いただけません。料金は発生しません。',
     'app.data.refunded': 'クレジットは返還済みです',
     'app.data.refundPending': 'クレジットは返還処理中です',
     'app.create.retryIn': ' {seconds} 秒後に再試行してください。',
