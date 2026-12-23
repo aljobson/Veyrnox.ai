@@ -75,7 +75,11 @@
    and puts the attribute in the first response, so there is no flash and no
    inline <script> (the CSP and the CI grep gate forbid one). "system" is the
    light set under prefers-color-scheme, kept in step with the light block
-   by tests/uiLandmarksAndTheme.test.mjs. */
+   by tests/uiLandmarksAndTheme.test.mjs.
+
+   `.vx-dark-scope` keeps one subtree dark in every theme, for a workspace
+   that is drawn dark by design (Canvas). */
+.vx-dark-scope,
 :root {
   color-scheme: dark;
   --vx-base: 10 10 11;

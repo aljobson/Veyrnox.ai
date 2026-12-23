@@ -277,12 +277,17 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
   );
 }
 
+/** Where a full-screen workspace draws its own controls in the app bar (`immersive`). */
+export const APP_NAV_SLOT = 'vx-app-nav-slot';
+
 // Web app nav (Explore / Create / Library). Signed in, the right-hand side
 // says who you are, what you can spend and how much you have made; signed
 // out it is a single sign-in button and no figures at all.
 // If `balance` prop is provided the parent owns it; otherwise the pill
 // self-fetches and subscribes to veyrnox:balance-changed.
-export function AppNav({ balance, active, readAccount = true, hideBalance = false }) {
+// `immersive` drops the sidebar for a full-screen workspace: the logo and the
+// menu, which lists the same destinations, take its place at every width.
+export function AppNav({ balance, active, readAccount = true, hideBalance = false, immersive = false }) {
   const { t, locale } = useI18n();
   const pathname = usePathname();
   const projectsEnabled = useProjectsEnabled();
@@ -357,7 +362,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   const assetWord = t(pluralKey(t, locale, 'app.nav.asset', assets ?? 0));
   return (
     <>
-    <AppSidebar
+    {!immersive && <AppSidebar
       sections={sidebarSections}
       homeLabel={t('label.Home')}
       logoLabel={t('ui.home')}
@@ -367,17 +372,17 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
       aria-label={t("app.nav.studio")}
       collapseLabel={t('app.nav.side.collapse')}
       expandLabel={t('app.nav.side.expand')}
-    />
-    <header data-print="hide" className="sticky top-0 z-40 flex h-16 items-center justify-between gap-1.5 border-b border-vx-border bg-vx-base/88 px-2 backdrop-blur-sm min-[430px]:gap-2 min-[430px]:px-3 sm:px-8">
+    />}
+    <header data-print="hide" className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-1.5 px-2 min-[430px]:gap-2 min-[430px]:px-3 ${immersive ? 'bg-[#111216] text-vx-fg' : 'border-b border-vx-border bg-vx-base/88 backdrop-blur-sm sm:px-8'}`}>
       <Link
         href="/app"
         aria-label={t("app.nav.explore")}
-        className={`items-center gap-2.5 shrink-0 lg:hidden ${account ? 'hidden sm:flex' : 'flex'}`}
+        className={`items-center gap-2.5 shrink-0 ${immersive ? '' : 'lg:hidden'} ${account ? 'hidden sm:flex' : 'flex'}`}
       >
         {/* On signed-in phones the Studio menu carries every destination, so
             the mark yields to the balance and account controls. */}
-        <Logo className="sm:hidden" />
-        <Logo wordmark className="hidden sm:inline-flex" />
+        <Logo className={immersive ? '' : 'sm:hidden'} />
+        {!immersive && <Logo wordmark className="hidden sm:inline-flex" />}
       </Link>
       <MobileMenu
         items={menuItems}
@@ -387,13 +392,14 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
         buttonLabel={t("app.nav.menu")}
         navLabel={t(sharedNav ? 'app.nav.menu' : 'app.nav.studio')}
         feedback={Boolean(account)}
-        className="lg:hidden"
+        className={immersive ? '' : 'lg:hidden'}
       />
-      <span aria-hidden="true" className="flex-1" />
+      {immersive ? <div id={APP_NAV_SLOT} className="h-full min-w-0 flex-1" /> : <span aria-hidden="true" className="flex-1" />}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <HelpLauncher />
+        <HelpLauncher className={immersive ? 'max-sm:hidden' : ''} />
+        {!immersive && <>
         <LanguageMenu />
-        <ThemeToggle className="hidden md:inline-flex" />
+        <ThemeToggle className="hidden md:inline-flex" /></>}
         {account ? (
           <>
             {/* Both figures share one flat block: side by side from sm, stacked

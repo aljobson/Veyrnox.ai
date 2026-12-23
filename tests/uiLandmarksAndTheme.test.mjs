@@ -35,7 +35,7 @@ test('one component holds the only <main>, and every page renders it', () => {
 test('the nav is a <header> outside <main>, and the footer follows it', () => {
     const bars = ['app/veyrnox/_components/NavBar.js', 'app/veyrnox/_sections/hero.js'].map(read).join('\n');
     assert.doesNotMatch(bars, /<div data-print="hide" className="sticky top-0/, 'a nav bar that is not a <header>');
-    assert.ok((bars.match(/<header data-print="hide" className="sticky top-0/g) || []).length >= 2);
+    assert.ok((bars.match(/<header data-print="hide" className=(?:"|\{`)sticky top-0/g) || []).length >= 2);
     const home = read('app/veyrnox/page.js');
     assert.match(home, /<MarketingNav hideAnnouncementOnMobile \/>\s*<Main>/, '<main> opens after the nav');
     assert.match(home, /<\/Main>\s*<FooterForest /, 'and closes before the footer');

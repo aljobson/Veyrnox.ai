@@ -63,12 +63,12 @@ test('loading drops unsafe media, foreign URLs, bad ids and edges into prompt no
   assert.deepEqual(parsed.edges, [{ id: 'edge-2', from: 'prompt-1', to: 'image-1' }]);
 });
 
-test('a mid-flight pricing or submitting state reloads as idle, so nothing resubmits on load', () => {
+test('a mid-flight pricing state reloads as idle and a cut-off send as an unclear failure, so nothing resubmits on load', () => {
   const parsed = parseCanvasV2({ version: 2, kind: 'blank', viewport: {}, nodes: [
     { id: 'image-1', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'submitting', idempotencyKey: 'idem-test-1' } },
     { id: 'image-2', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'running', jobId: 'job_1' } },
   ], edges: [] });
-  assert.equal(parsed.nodes[0].run.state, 'idle');
+  assert.equal(parsed.nodes[0].run.state, 'failed');
   assert.equal(parsed.nodes[0].run.idempotencyKey, 'idem-test-1');
   assert.deepEqual(parsed.nodes[1].run, { state: 'running', jobId: 'job_1' });
 });
@@ -162,19 +162,47 @@ test('Forest Relay is the original 4-node example: real media on every node, no 
   assert.equal(FOREST_RELAY_MEDIA_CLEARED, false, 'flip only after the owner confirms provenance (ARCHITECTURE §6.4)');
 });
 
-test('selecting a card pans the least distance to keep it clear of the docked composer, header and dock', async () => {
-  const { canvasV2FreeArea, revealCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+test('selecting a card pans the least distance to leave room for its toolbar above and its composer below', async () => {
+  const { CANVAS_V2_NODE, canvasV2FreeArea, revealCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
   const desktop = { width: 1180, height: 836 };
-  assert.deepEqual(canvasV2FreeArea(desktop), { left: 8, top: 132, right: 740, bottom: 748 });
-  const phone = { width: 390, height: 780 };
-  assert.deepEqual(canvasV2FreeArea(phone), { left: 8, top: 184, right: 382, bottom: 403 });
+  const free = canvasV2FreeArea(desktop);
+  assert.deepEqual(free, { left: 12, top: 64, right: 1168, bottom: 444 });
   const view = { x: 0, y: 0, zoom: 1 };
-  const inside = revealCanvasV2Node(view, { x: 100, y: 200 }, desktop);
-  assert.equal(inside, view, 'a card already in view does not move the board');
-  assert.deepEqual(revealCanvasV2Node(view, { x: 800, y: 200 }, desktop), { x: -348, y: 0, zoom: 1 }, 'right edge lands on the panel edge');
-  assert.deepEqual(revealCanvasV2Node(view, { x: 100, y: 20 }, desktop), { x: 0, y: 112, zoom: 1 }, 'never under the header');
-  const small = { x: 0, y: 0, zoom: 0.5 };
-  assert.deepEqual(revealCanvasV2Node(small, { x: 600, y: 700 }, phone), { x: -62, y: -71, zoom: 0.5 });
+  assert.equal(revealCanvasV2Node(view, { x: 100, y: 100 }, desktop), view, 'a card already in view does not move the board');
+  assert.deepEqual(revealCanvasV2Node(view, { x: 1000, y: 100 }, desktop), { x: free.right - 1000 - CANVAS_V2_NODE.width, y: 0, zoom: 1 });
+  assert.deepEqual(revealCanvasV2Node(view, { x: 100, y: 20 }, desktop), { x: 0, y: 44, zoom: 1 }, 'room for the toolbar');
+});
+
+test('the composer sits under its card, and is always whole inside the board', async () => {
+  const { canvasV2ComposerPlace } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const desktop = { width: 1180, height: 836 };
+  const under = canvasV2ComposerPlace({ left: 400, width: 320, bottom: 300 }, desktop);
+  assert.equal(under.top, 308);
+  assert.equal(under.left + under.width / 2, 560, 'centred on its card');
+  for (const size of [desktop, { width: 390, height: 780 }, { width: 700, height: 460 }]) {
+    for (const rect of [{ left: -900, width: 320, bottom: -400 }, { left: 3000, width: 320, bottom: 5000 }]) {
+      for (const expanded of [false, true]) {
+        const place = canvasV2ComposerPlace(rect, size, expanded);
+        assert.ok(place.left >= 0 && place.left + place.width <= size.width, 'inside sideways');
+        assert.ok(place.top >= 0 && place.top + place.height <= size.height - 84, 'above the dock');
+      }
+    }
+  }
+});
+
+test('a linked card joins the right way round, and only finished Library pictures count as references', async () => {
+  const { addLinkedCanvasV2Node, canvasV2ImageReferences, emptyCanvasV2, addCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const job = '11111111-1111-4111-8111-111111111111';
+  const start = addCanvasV2Node(emptyCanvasV2(), 'video', { title: 'Clip', x: 0, y: 0 });
+  const clip = start.nodes[0].id;
+  const before = addLinkedCanvasV2Node(start, clip, 'image', 'before', { media: { kind: 'image', jobId: job } });
+  assert.deepEqual(before.edges.map(edge => [edge.from, edge.to]), [[before.nodes[1].id, clip]]);
+  assert.deepEqual(canvasV2ImageReferences(before, clip), [job]);
+  const after = addLinkedCanvasV2Node(before, clip, 'audio', 'after');
+  assert.deepEqual([after.edges[1].from, after.edges[1].to], [clip, after.nodes[2].id]);
+  const empty = addLinkedCanvasV2Node(start, clip, 'image', 'before');
+  assert.deepEqual(canvasV2ImageReferences(empty, clip), [], 'a card with no finished picture is not a reference');
+  assert.equal(addLinkedCanvasV2Node(start, 'missing', 'image', 'after'), start);
 });
 
 test('a new card never lands on top of another card', async () => {
@@ -189,4 +217,16 @@ test('a new card never lands on top of another card', async () => {
   const crowded = { nodes: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, x: (i % 6) * 100, y: Math.floor(i / 6) * 100 })) };
   const far = openCanvasV2Spot(crowded, { x: 0, y: 0 });
   assert.ok(crowded.nodes.every(node => clear(far, node)), 'still finds open space on a crowded board');
+});
+
+test('a send cut off by a reload or an account switch keeps its key, so the retry is not a second charge', async () => {
+  const { addCanvasV2Node, emptyCanvasV2, parseWorkspaceAny, serializeCanvasV2, updateCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const { canvasV2AttemptKey } = await import('../app/veyrnox/_lib/canvasV2Run.js');
+  const start = addCanvasV2Node(emptyCanvasV2(), 'image', { x: 0, y: 0 });
+  const id = start.nodes[0].id;
+  const reload = run => parseWorkspaceAny(serializeCanvasV2(updateCanvasV2Node(start, id, { run })), null).nodes[0].run;
+  const run = reload({ state: 'submitting', idempotencyKey: 'original-key', sent: 'abc-123' });
+  assert.deepEqual(run, { state: 'failed', error: 'send_failed', idempotencyKey: 'original-key', sent: 'abc-123' });
+  assert.equal(canvasV2AttemptKey(run, () => 'fresh-key', 'abc-123'), 'original-key');
+  assert.deepEqual(reload({ state: 'submitting' }), { state: 'idle' });
 });
