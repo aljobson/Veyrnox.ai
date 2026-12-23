@@ -8,6 +8,7 @@
  *   node scripts/probe-crun.mjs veo-lite          # about $0.067
  *   node scripts/probe-crun.mjs veo-fast          # about $0.134
  *   node scripts/probe-crun.mjs seedance-fast     # about $0.29
+ *   node scripts/probe-crun.mjs seedance-mini-person  # about $0.25, 8 s, a cartoon of a public figure (ADR-0029)
  *   node scripts/probe-crun.mjs magi-2        # about $0.41, 5 s 1080p with sound
  *   node scripts/probe-crun.mjs happywan      # about $0.31, 5 s 720P with sound
  *   node scripts/probe-crun.mjs kling-2-6         # about $0.27
@@ -26,7 +27,7 @@
  *
  * It does not touch Veyrnox: no database, no jobs, no ledger.
  */
-import { submitTask, fetchTask, parseEndpoint } from '../packages/adapters/crun.js';
+import { CRUN_API_BASE, submitTask, fetchTask, parseEndpoint } from '../packages/adapters/crun.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -47,6 +48,14 @@ const PROBES = {
     'magi-2': { endpoint: 'crun:sandai/magi-2-t2v', usd: 0.41, inputs: { duration_seconds: 5 } },
     happywan: { endpoint: 'crun:happywan-t2v', usd: 0.3125, inputs: { duration_seconds: 5 } },
     'kling-3': { endpoint: 'crun:kling/v3', usd: 0.44, inputs: { duration_seconds: 5 }, needsImage: true },
+};
+// Scene 2 of a staging Auto Short, word for word; its first try failed on Veo 3.1 Lite on 2026-12-23.
+PROBES['seedance-mini-person'] = {
+    endpoint: 'crun:bytedance/seedance2-0-mini-t2v', usd: 0.25,
+    inputs: {
+        aspect_ratio: '9:16',
+        prompt: 'Cartoon Tom Hanks pulling fresh bread from an oven, smiling proudly. The bread immediately floats upward in slow motion. Soft oven light casting warm shadows. Camera follows the bread rising. Vertical framing.',
+    },
 };
 const POLL_MS = 5000;
 const TIMEOUT_MS = 10 * 60 * 1000;
@@ -154,6 +163,24 @@ export function promptHidden(question) {
     });
 }
 
+/** The code and message Crun gave for a failed task, cut short; fetchTask keeps only the code. */
+export function failureReason(data) {
+    const result = data?.data?.result;
+    const text = result && typeof result === 'object' ? JSON.stringify(result) : String(result ?? data?.message ?? 'none given');
+    return text.slice(0, 600);
+}
+
+async function printFailureReason(taskId, apiKey) {
+    const url = new URL('/api/v1/client/job/TaskInfo', CRUN_API_BASE);
+    url.searchParams.set('task_id', taskId);
+    try {
+        const res = await fetch(url, { headers: { 'X-API-KEY': apiKey }, redirect: 'manual' });
+        console.log('reason from Crun:', failureReason(await res.json()));
+    } catch (err) {
+        console.error('could not read the reason:', err && err.message);
+    }
+}
+
 async function main() {
     const chosen = chooseProbe(process.argv.slice(2));
     if (!chosen.ok) { console.error(chosen.error); process.exit(2); }
@@ -176,7 +203,7 @@ async function main() {
         const t = await fetchTask(sub.providerJobId, { apiKey });
         if (!t.ok) { console.log('poll error:', t.error); continue; }
         if (!seen.has(t.state)) { seen.add(t.state); console.log(`state ${t.state} after ${Math.round((Date.now() - started) / 1000)} s`); }
-        if (t.state === 'fail') { console.log('failed:', t.errorCode); process.exit(1); }
+        if (t.state === 'fail') { console.log('failed:', t.errorCode); await printFailureReason(sub.providerJobId, apiKey); process.exit(1); }
         if (t.state === 'success') {
             const u = new URL(t.outputUrl);
             const head = await fetch(t.outputUrl, { method: 'HEAD' }).catch(() => null);

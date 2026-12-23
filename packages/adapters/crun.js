@@ -49,6 +49,9 @@ const MODELS = {
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
     // asks for synchronized audio by default, so the request always sends it. Veo makes its own audio.
     'bytedance/seedance2-0-fast-t2v': { seconds: new Set([5]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
+    // Seedance 2.0 Mini (docs.crun.ai/models/seedance/2-0-mini/text-to-video.json, read 2026-12-23): 4-15 s. Pinned to the
+    // 8 s an Auto Short scene lasts. No catalog row uses it; the probe script does.
+    'bytedance/seedance2-0-mini-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
     // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
     // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
     'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
