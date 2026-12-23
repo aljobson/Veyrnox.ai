@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { start, onStepOutcome, parentRef } from '../lib/autoShort.js';
-import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, NARRATION_SPOKEN_CHARS, SYSTEM_PROMPT, spokenChars, spokenWords, trimNarration } from '../lib/autoShortScript.js';
+import { parseScript, captionsVtt, buildScriptRequest, NARRATION_WORDS, NARRATION_SPOKEN_CHARS, SYSTEM_PROMPT, FICTION_SYSTEM_PROMPT, FICTION_LABEL, spokenChars, spokenWords, trimNarration } from '../lib/autoShortScript.js';
 import { publicErrorCode } from '../lib/jobState.js';
 import { copyUrlToR2 } from '../packages/adapters/r2Copy.js';
 
@@ -211,13 +211,48 @@ test('parseScript accepts a valid script and refuses bad ones', () => {
 });
 
 // UAT 22 Dec I-5: an 80+ word narration ran 34.2 s over a 32 s video. About 2.4 words a second is the measured pace.
-test('the narration fits the 32 s video: 70-75 words asked, 78 the most accepted', () => {
+test('the narration fits the 32 s video: 58-62 words asked, 78 the most accepted', () => {
     const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     assert.equal(NARRATION_WORDS.max, 78);
     assert.ok(NARRATION_WORDS.max / 2.4 <= 32.5, 'the longest narration still ends with the video');
-    assert.match(SYSTEM_PROMPT, /narration: 70 to 75 words/);
+    assert.match(SYSTEM_PROMPT, /narration: 58 to 62 words/);
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: words(78) })).ok, true);
     assert.equal(parseScript(JSON.stringify({ ...SCRIPT, narration: words(79) })).error, 'script_invalid');
+});
+
+// 23 Dec: 70-75 words were asked for, but at the writer's 6.7 characters a word they never fit the 430-character cap.
+test('the length asked for fits the spoken caps, for factual and fiction scripts', () => {
+    const CHARS_PER_WORD = 6.7;
+    // The style line is what keeps the words that short.
+    for (const prompt of [SYSTEM_PROMPT, FICTION_SYSTEM_PROMPT]) assert.match(prompt, /short, everyday words and short sentences/);
+    const asked = (prompt, re) => prompt.match(re).slice(1).map(Number);
+    const factual = asked(SYSTEM_PROMPT, /narration: (\d+) to (\d+) words/);
+    const mixed = asked(FICTION_SYSTEM_PROMPT, /(\d+) to (\d+) words, or/);
+    const fiction = asked(FICTION_SYSTEM_PROMPT, /or (\d+) to (\d+) words when fiction is true/).map((n) => n + FICTION_LABEL.split(' ').length);
+    for (const [min, max] of [factual, mixed, fiction]) {
+        assert.ok(min >= NARRATION_WORDS.min, `${min}`);
+        assert.ok(max * CHARS_PER_WORD <= NARRATION_SPOKEN_CHARS, `${max}`);
+    }
+});
+
+test('an unusable script says which check it failed, and only that is logged', async () => {
+    const why = (patch) => parseScript(JSON.stringify({ ...SCRIPT, ...patch })).reason;
+    assert.equal(parseScript('not json').reason, 'not_json');
+    assert.equal(why({ title: '' }), 'title');
+    assert.equal(why({ narration: 'too short' }), 'narration_short');
+    assert.equal(why({ narration: sentences(90) }), 'narration_long');
+    assert.equal(why({ scenes: SCRIPT.scenes.slice(0, 3) }), 'scene_count');
+    assert.equal(why({ scenes: [...SCRIPT.scenes.slice(0, 3), 'x'] }), 'scene_length');
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (...args) => warned.push(args);
+    try {
+        const w = world({ chat: { ok: true, content: JSON.stringify({ ...SCRIPT, scenes: [] }) } });
+        await start({ jobId: 'job-1', topic: 'octopuses' }, w.deps);
+    } finally {
+        console.warn = warn;
+    }
+    assert.deepEqual(warned, [1, 2].map((attempt) => ['[auto-short] script_invalid', { job_id: 'job-1', attempt, reason: 'scene_count' }]));
 });
 
 // Review L-8: a narration over 78 words is cut back at its last sentence end, with no second paid call.

@@ -331,3 +331,16 @@ Short is off, and to the Your Wins model list, where it would otherwise count as
    stored as `script_refused_<reason>` and shown as `topic_refused_<reason>`. Any
    other text from the model is dropped, leaving `script_refused`. A mobile app
    installed before this change shows its general failure message for the new codes.
+
+## Amendment (2026-12-23): ask for a script that fits the video
+
+The 430 spoken-character cap (22 December) was added without lowering the length
+asked for. The writer answered the 70 to 75 word request with 459 to 559 characters,
+so every sampled script was over the cap, and 5 of 12 could not be trimmed and failed.
+A paid job on an ordinary topic failed twice in a row and was refunded.
+
+1. **The request now fits the cap:** 58 to 62 words, or 52 to 56 for a fiction, whose
+   label adds six. In samples from the same model, 12 of 12 factual scripts and 8 of 8
+   from the fiction prompt passed untrimmed. The caps, checks and price are unchanged.
+2. **A rejected script logs why.** `script_invalid` is logged for each attempt with one
+   fixed reason, such as `narration_long`. No model text is logged.
