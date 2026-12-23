@@ -315,3 +315,19 @@ scene against $0.07, so it is sold as its own option.
 `auto_short` recovery health check, so a stalled sweep is reported even if Auto
 Short is off, and to the Your Wins model list, where it would otherwise count as
 "Other models".
+
+## Amendment (2026-12-23): fewer refusals of ordinary topics
+
+1. **Facts about public figures are allowed.** The narration may name a public
+   figure, living or historical, to state well-documented facts about their public
+   life and work. No invented quotes, allegations, private matters or
+   endorsements. Scenes never name or show a real person; they show places,
+   objects and ideas. This is an instruction to the script model, not a check.
+2. **One more try for an unusable script.** When the model answers with a script
+   `parseScript` rejects (`script_invalid`), it is asked once more. A refusal or a
+   failed call is not repeated. The customer is charged once either way, and still
+   refunded in full if the second script fails.
+3. **A refusal says why.** The model picks `unsafe`, `person` or `not_factual`,
+   stored as `script_refused_<reason>` and shown as `topic_refused_<reason>`. Any
+   other text from the model is dropped, leaving `script_refused`. A mobile app
+   installed before this change shows its general failure message for the new codes.

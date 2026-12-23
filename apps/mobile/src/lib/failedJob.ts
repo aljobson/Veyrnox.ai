@@ -17,11 +17,13 @@ export const CREATE_ERROR_CODES: ReadonlySet<string> = new Set([
     'lipsync_audio_exceeds_video', 'dialogue_invalid', 'dispatch_acceptance_unknown',
     'outcome_unknown', 'reference_rejected_likeness', 'inputs_invalid:topic', 'inputs_invalid:prompt',
     'inputs_invalid:voice_description', 'rate_limited', 'topic_refused', 'story_unavailable',
+    'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual',
 ]);
 
 const REFUND_COPY_CODES = new Set([
     'provider_moderation', 'moderation', 'provider_input_rejected',
     'provider_submit_failed', 'provider_timeout', 'provider_error', 'internal', 'topic_refused', 'reference_rejected_likeness',
+    'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual',
 ]);
 
 // A submit refusal does not prove that the refund landed. Only a job can do that.

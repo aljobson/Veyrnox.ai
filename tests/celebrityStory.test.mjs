@@ -105,6 +105,15 @@ test('a content refusal is not sent again: the first attempt fails and refunds t
     assert.equal(w.calls.refunds, 1);
 });
 
+test('an unusable story script is asked for once more, under the story rules', async () => {
+    const w = world();
+    const asked = [];
+    const chat = async (body) => { asked.push(body.messages[0].content); return { ok: true, content: asked.length === 1 ? 'not json' : JSON.stringify(SCRIPT) }; };
+    const r = await start({ jobId: 'j', topic: 'a film star bakes', story: true }, { ...w.deps, chat });
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual(asked, [FICTION_SYSTEM_PROMPT, FICTION_SYSTEM_PROMPT]);
+});
+
 test('the gateway refuses a story while the switch or the Crun key is missing', () => {
     const saved = { flags: process.env.APP_RUNTIME_FLAGS, key: process.env.CRUN_API_KEY };
     const record = capabilityFor('auto-short:story');
