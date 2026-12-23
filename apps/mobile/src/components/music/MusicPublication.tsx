@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Modal, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Button, Checkbox, Text, TextField, themedStyles, useThemedStyles } from '../ui';
@@ -9,6 +9,7 @@ import type { MusicSongDetail } from '../../lib/music/types';
 import { MusicLinkShare } from './MusicLinkShare';
 import { t, rawText } from '../../lib/i18n';
 import { ds } from '../../theme';
+import { celebrateMoment } from '../../lib/veyMotion';
 import { subscribeCacheUser } from '../../lib/appCache';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
@@ -32,7 +33,16 @@ function PublicationBody({ song }: { song: MusicSongDetail }) {
         return () => { off(); flow.dispose(); };
     }, [flow]);
     const read = state.read, publication = read?.state === 'on' ? read.data : null;
-    const published = publication?.status === 'published', locked = state.busy || !!state.pending;
+    const published = publication?.status === 'published';
+    // Only a song that goes public while this screen is open is a win; one that was public already is not. The form closes
+    // first: a native sheet covers the celebration card.
+    const wasPublished = useRef<boolean | null>(null);
+    useEffect(() => {
+        if (read?.state !== 'on') return;
+        if (published && wasPublished.current === false) { setOpen(false); celebrateMoment(t('musicPublication.published')); }
+        wasPublished.current = published;
+    }, [read, published]);
+    const locked = state.busy || !!state.pending;
     const message = state.issue === 'policy' ? t('musicPublication.policy') : state.issue === 'handleTaken' ? t('musicPublication.handleTaken')
         : state.issue === 'retryPublish' ? t('musicPublication.retryPublish') : state.issue === 'checkUnpublish' ? t('musicPublication.checkUnpublish')
         : state.issue === 'writeError' ? t('music.writeError') : '';

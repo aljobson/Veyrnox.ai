@@ -12,6 +12,7 @@ import { createNativeHeldAssets } from '../src/lib/beatNative/nativeHeldAssets';
 const mockReset = jest.fn();
 const mockRun = jest.fn(), mockClose = jest.fn(), mockPush = jest.fn(), mockProbe = jest.fn();
 let mockState: any;
+jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('../src/lib/beatNative/useBeatExport', () => ({ useBeatExport: () => mockState }));
 jest.mock('expo-router', () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
 void [RN.View, RN.Text, RN.Pressable, RN.Modal, RN.TextInput];

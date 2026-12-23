@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { getSession } from '../../lib/authClient';
 import { settleGenerationResult } from './jobHistory';
 import { useResultPresence } from './resultPresence';
+import { musicResultId } from '../../../lib/musicWatch.mjs';
 
-export const musicResultId = (generation, candidate) => candidate.job_id || candidate.id || `music:${generation.id}:${candidate.ordinal}`;
 export const musicResultTarget = (generation, candidate) => {
   const songId = candidate.song_id || generation.song_id;
   return typeof songId === 'string' && songId ? `/app/music/songs/${encodeURIComponent(songId)}` : null;

@@ -52,31 +52,36 @@ const waitForPrice = () => act(async () => {
 });
 const pause = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 800)); });
 const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.song')];
+// The choices are in a drop-down menu: its button names the current one and opens the list.
+const GOAL = t('app.create.goal.label');
+const openChoices = () => press('button', GOAL);
+const choose = async (label: string) => { await openChoices(); await press('menuitem', label); };
 const sent = (end: string) => mockApi.request.mock.calls.filter(([path]) => String(path).endsWith(end));
 
 test('the four Create choices are above the form, with Song selected, and the Music Studio beside them', async () => {
     await mount();
-    expect(names('tab').slice(0, 4)).toEqual(TYPES);
-    expect(all('tab').slice(0, 4).map(n => n.props.accessibilityState.selected)).toEqual([false, false, false, true]);
-    await press('link', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
+    await openChoices();
+    expect(names('menuitem')).toEqual([...TYPES, t('beat.title')]);
+    expect(all('menuitem').slice(0, 4).map(n => n.props.accessibilityState.selected)).toEqual([false, false, false, true]);
+    await press('menuitem', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
 });
 test.each([['off', new ApiError(404, 'not_found')], ['not loaded', new ApiError(500, 'server')]])('the choices stay on screen when songs are %s', async (_name, error) => {
-    mockApi.request.mockRejectedValue(error); await mount();
-    expect(names('tab')).toEqual(TYPES);
+    mockApi.request.mockRejectedValue(error); await mount(); await openChoices();
+    expect(names('menuitem').slice(0, 4)).toEqual(TYPES);
 });
 test('the choices are on screen while the page loads', async () => {
     mockApi.request.mockImplementation(() => new Promise(() => {})); await mount();
-    expect(shows(t('music.loading'))).toBe(true); expect(names('tab')).toEqual(TYPES);
+    expect(shows(t('music.loading'))).toBe(true); await openChoices(); expect(names('menuitem').slice(0, 4)).toEqual(TYPES);
 });
 test.each([{ sample: 'one' }, { challenge: 'one' }, { templatePrompt: 'Warm piano' }])('a song started from %p has no type choices: it is already a song', async params => {
     mockParams = params as unknown as Record<string, string>; await mount();
-    expect(names('tab')).not.toContain(TYPES[0]);
+    expect(names('button')).not.toContain(GOAL);
 });
 test('another choice never puts a second page on top of this one', async () => {
     await mount();
-    await press('tab', TYPES[2]); expect(mockReplace).toHaveBeenCalledWith('/music/videos/new');
-    await press('tab', TYPES[1]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('video');
-    await press('tab', TYPES[3]); expect(mockPush).not.toHaveBeenCalled();
+    await choose(TYPES[2]); expect(mockReplace).toHaveBeenCalledWith('/music/videos/new');
+    await choose(TYPES[1]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('video');
+    await choose(TYPES[3]); expect(mockPush).not.toHaveBeenCalled();
 });
 test('the Create tab answers a choice made before and after it was there, once', async () => {
     const open = jest.fn();

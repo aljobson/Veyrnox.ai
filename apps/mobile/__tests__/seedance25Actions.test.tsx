@@ -7,7 +7,7 @@ const mockRequest = jest.fn(), mockPush = jest.fn();
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: { request: mockRequest } }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'stable-request-key' }));
-jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner' }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/media', () => ({ fetchAllCatalog: jest.fn() }));
 jest.mock('../src/lib/uploads', () => ({ uploadSource: jest.fn(), putFromDisk: jest.fn() }));
 jest.mock('../src/components/ui', () => {

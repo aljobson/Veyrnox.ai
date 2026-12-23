@@ -24,12 +24,13 @@ beforeEach(() => { jest.clearAllMocks(); (globalThis as any).IS_REACT_ACT_ENVIRO
 afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); });
 const style = (node: any) => RN.StyleSheet.flatten(node.props.style);
 
-test('Create types scroll sideways and keep whole words at the largest system and app text size', async () => {
+test('Create types open as a menu and keep whole words at the largest system and app text size', async () => {
     await act(async () => root.render(<AppearanceContext value={{ ...DEFAULT_APPEARANCE, textSize: 'xl' }}>
         <CreateTypeTabs value="image" onChange={jest.fn()} />
     </AppearanceContext>));
-    expect(root.container.queryAll(n => n.props.accessibilityRole === 'tablist')).toHaveLength(1);
-    const tabs = root.container.queryAll(n => n.props.accessibilityRole === 'tab');
+    const menu = root.container.queryAll(n => n.props.testID === 'create-type-menu')[0];
+    await act(async () => { menu.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    const tabs = root.container.queryAll(n => n.props.accessibilityRole === 'menuitem');
     expect(tabs).toHaveLength(4);
     for (const tab of tabs) {
         expect(style(tab).width).toBeUndefined();

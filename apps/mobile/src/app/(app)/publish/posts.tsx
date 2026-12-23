@@ -12,6 +12,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { fetchPosts, mergePage, postStatusLabel, publishErrorMessage, type PublishPost } from '../../../lib/publish';
 import { colors } from '../../../theme';
 import { HeaderAction } from '../../../components/HeaderAction';
+import { celebrateMoment } from '../../../lib/veyMotion';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { useAssetLinks } from '../../../components/JobThumb';
 import { PostThumb } from '../../../components/CreationThumbs';
@@ -24,7 +25,15 @@ export default function Posts() {
     const networkStyles = useThemedStyles(networkSheets);
     const router = useRouter();
     const { done } = useLocalSearchParams<{ done?: string }>();
-    const doneKey = done === 'scheduled' ? 'compose.doneScheduled' : done === 'queued' ? 'compose.doneQueued' : done === 'posted' ? 'compose.donePosted' : null;
+    const arrived = done === 'scheduled' ? 'compose.doneScheduled' : done === 'queued' ? 'compose.doneQueued' : done === 'posted' ? 'compose.donePosted' : null;
+    const [doneKey, setDoneKey] = useState(arrived);
+    // The param is used up here: coming back to this screen later is not a second win.
+    useEffect(() => {
+        if (!arrived) return;
+        setDoneKey(arrived);
+        celebrateMoment(tr(arrived));
+        router.setParams({ done: undefined });
+    }, [arrived, router]);
     const [posts, setPosts] = useState<PublishPost[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);

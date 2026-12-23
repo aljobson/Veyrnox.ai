@@ -64,10 +64,16 @@ const control = (label: string | ((text: string) => boolean), screen = 'tab') =>
     && (typeof label === 'string' ? n.props.accessibilityLabel === label : label(n.props.accessibilityLabel)))[0];
 // A plain label when there is nothing else to choose from, a button otherwise.
 const model = () => inside('tab').queryAll(n => String(n.props.accessibilityLabel).startsWith(`${t('create.model')}: `))[0]?.props.accessibilityLabel;
-const selected = () => inside('tab').queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel);
+// What to make is a drop-down menu: closed, its button names the current choice; open, it lists every choice.
+const menu = () => inside('tab').queryAll(n => n.props.testID === 'create-type-menu')[0];
+const selected = () => menu()?.props.accessibilityValue?.text;
 const settle = (ms = 150) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
 const type = (text: string, screen = 'tab') => act(async () => { box(screen)!.props.onChangeText(text); });
 const press = async (node: TestInstance | undefined) => { expect(node).toBeDefined(); await act(async () => { node!.props.onClick({ nativeEvent: {} }); }); await settle(); };
+const choose = async (label: string) => {
+    if (!menu()?.props.accessibilityState.expanded) await press(menu());
+    await press(inside('tab').queryAll(n => n.props.accessibilityRole === 'menuitem' && n.props.accessibilityLabel === label)[0]);
+};
 const front = async (name: string) => { await act(async () => { mockFocused = name; mockListeners.forEach(listen => listen()); }); await settle(); };
 const Screen = ({ name, children }: { name: string; children: ReactNode }) => <mockScreen.Provider value={name}><RN.View testID={`screen-${name}`}>{children}</RN.View></mockScreen.Provider>;
 const show = (page: boolean) => root.render(<><Screen name="tab"><Create /></Screen>{page ? <Screen name="page"><CreatePage /></Screen> : null}</>);
@@ -94,7 +100,7 @@ afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMo
 test('the tab opens on the prompt box, with the type and the model around it', async () => {
     await draw(); await front('tab');
     expect(words()).toBe('');
-    expect(selected()).toEqual(['Image']);
+    expect(selected()).toBe('Image');
     expect(model()).toBe(`${t('create.model')}: Picture`);
     expect(priceButton()).toBeDefined();
 });
@@ -102,7 +108,7 @@ test('the tab opens on the prompt box, with the type and the model around it', a
 test.each(['Image', 'Video'])('an empty %s form says to write a prompt first and that nothing was charged', async type => {
     const line = 'Write a prompt first. Nothing was charged.';
     const said = () => all().some(n => n.children.includes(line));
-    await draw(); await front('tab'); await press(control(type));
+    await draw(); await front('tab'); await choose(type);
     expect(said()).toBe(true);
     await act(async () => { box('tab')!.props.onChangeText('A red kite'); });
     expect(said()).toBe(false);
@@ -137,29 +143,29 @@ describe('a picture and its model, over Video and back', () => {
     test('a video model that takes no picture leaves it out; Image has it again, with its model and price', async () => {
         await start();
         const before = price(); expect(before).toContain('20'); expect(tile().props.accessibilityState).toEqual({ selected: true });
-        await press(control('Video'));
+        await choose('Video');
         expect(model()).toBe(`${t('create.model')}: Clip`); expect(tile()).toBeUndefined();
         expect(all().some(n => n.children.includes(t('handoff.noRoom', { model: 'Clip', count: 1 })))).toBe(true);
         jest.mocked(SourcePicker).mockClear();
-        await press(control('Image'));
+        await choose('Image');
         expect(model()).toBe(`${t('create.model')}: Picture Pro`); expect(words()).toBe('A red kite');
         expect(picker().references).toEqual([file]); expect(price()).toBe(before);
         expect(tile().props.accessibilityState).toEqual({ selected: true });
         // Nothing was lost, so nothing says so.
         expect(all().some(n => n.children.includes(t('handoff.noRoom', { model: 'Picture Pro', count: 1 })))).toBe(false);
-        await press(control('Video')); await press(control('Image'));
+        await choose('Video'); await choose('Image');
         expect(picker().references).toEqual([file]); expect(model()).toBe(`${t('create.model')}: Picture Pro`);
     });
     test('the files come back in their order when the video model took some of them', async () => {
         serve([withPhoto, pro, { ...clip, capabilities: withPhoto.capabilities && { ...withPhoto.capabilities, media: { image: { required: false, maxFiles: 1 } } } }]);
         await start([file, second]);
-        await press(control('Video')); expect(picker().references).toEqual([file]);
-        await press(control('Image')); expect(picker().references).toEqual([file, second]);
+        await choose('Video'); expect(picker().references).toEqual([file]);
+        await choose('Image'); expect(picker().references).toEqual([file, second]);
     });
     test('a picture the person took out on Video stays out', async () => {
         serve([withPhoto, pro, { ...clip, capabilities: withPhoto.capabilities }]);
         await start();
-        await press(control('Video')); expect(picker().references).toEqual([file]);
+        await choose('Video'); expect(picker().references).toEqual([file]);
         // The tile itself shows that a picture is in it: another icon and another line, the same words.
         const look = () => ({ line: RN.StyleSheet.flatten(tile().props.style).borderColor, icon: tile().queryAll(n => String(n.props.testID).startsWith('icon:'))[0].props.testID });
         const photo = () => tile().queryAll(n => n.props.testID === 'source-tile-thumb' && n.props.source?.uri === 'file:///photo.jpg');
@@ -169,19 +175,19 @@ describe('a picture and its model, over Video and back', () => {
         await attach([]);
         expect(photo()).toHaveLength(0);
         expect(look().icon).toBe('icon:paperclip'); expect(look().line).not.toBe(full.line);
-        await press(control('Image')); expect(picker().references).toEqual([]); expect(tile().props.accessibilityState).toEqual({ selected: false });
+        await choose('Image'); expect(picker().references).toEqual([]); expect(tile().props.accessibilityState).toEqual({ selected: false });
     });
     test('newer words from a page on top do not lose the picture that waits for Image', async () => {
-        await start(); await press(control('Video'));
+        await start(); await choose('Video');
         await openPage('clip'); await type('A blue kite', 'page'); await closePage();
         expect(words()).toBe('A blue kite');
-        await press(control('Image')); expect(picker().references).toEqual([file]); expect(words()).toBe('A blue kite');
+        await choose('Image'); expect(picker().references).toEqual([file]); expect(words()).toBe('A blue kite');
     });
     test('another account gets neither the picture nor the model', async () => {
-        await start(); await press(control('Video'));
+        await start(); await choose('Video');
         await act(async () => { resetCacheUser(); await signIn('third-owner'); }); await settle();
         jest.mocked(SourcePicker).mockClear();
-        await press(control('Video')); await press(control('Image'));
+        await choose('Video'); await choose('Image');
         expect(model()).toBe(`${t('create.model')}: Picture`); expect(picker().references).toEqual([]);
     });
 });
@@ -263,24 +269,24 @@ test('a page that was only looked at does not take the words away', async () => 
 
 test('2: another account starts empty, on its own type', async () => {
     await draw(); await front('tab');
-    await press(control('Video'));
+    await choose('Video');
     await type('Private words');
-    expect(selected()).toEqual(['Video']);
+    expect(selected()).toBe('Video');
     await act(async () => { resetCacheUser(); await signIn('second-owner'); });
     await settle();
     expect(words()).toBe('');
-    expect(selected()).toEqual(['Image']);
+    expect(selected()).toBe('Image');
     expect(all().some(n => n.children.includes('Private words') || n.props.value === 'Private words')).toBe(false);
 });
 
 test('3: Image to Video and back keeps the words and stays in the tab', async () => {
     await draw(); await front('tab');
     await type('A red kite');
-    await press(control('Video'));
+    await choose('Video');
     expect(model()).toBe(`${t('create.model')}: Clip`);
     expect(words()).toBe('A red kite');
     await expect(readCreateType()).resolves.toBe('video');
-    await press(control('Image'));
+    await choose('Image');
     expect(model()).toBe(`${t('create.model')}: Picture`);
     expect(words()).toBe('A red kite');
     expect(mockPush).not.toHaveBeenCalled();
@@ -312,7 +318,7 @@ test('5: behind Home nothing is asked; the first visit asks for the AI agreement
     await front('tab');
     expect(mockEnsure).toHaveBeenCalledTimes(1);
     await front('home'); await front('tab');
-    await press(control('Video'));
+    await choose('Video');
     expect(mockEnsure).toHaveBeenCalledTimes(1);
 });
 
@@ -321,8 +327,12 @@ test('6: when the model list cannot load, the reason, Retry and the other ways t
     await draw(); await front('tab');
     expect(all().some(n => n.children.includes(t('create.loadError')))).toBe(true);
     expect(control(t('recovery.retry'))).toBeDefined();
-    for (const [label, href] of [[t('label.Templates'), '/create/presets'], [t('beat.title'), '/beats'], [t('musicLicensed.entry'), '/music/licensed'], [t('create.goal.song'), '/music/create'], [t('create.goal.musicVideo'), '/music/videos/new']]) {
+    for (const [label, href] of [[t('label.Templates'), '/create/presets'], [t('beat.title'), '/beats'], [t('musicLicensed.entry'), '/music/licensed']]) {
         await press(control(label));
+        expect(mockPush).toHaveBeenLastCalledWith(href);
+    }
+    for (const [label, href] of [[t('create.goal.song'), '/music/create'], [t('create.goal.musicVideo'), '/music/videos/new']]) {
+        await choose(label);
         expect(mockPush).toHaveBeenLastCalledWith(href);
     }
 });

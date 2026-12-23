@@ -3,7 +3,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { CelebrationHost, Confetti, CELEBRATION_MS, CONFETTI_COUNT, BURST_END, BATCH_FALLBACK_MS } from '../src/components/CelebrationHost';
 import { READY_MOTION_MS } from '../src/components/ReadyCard';
-import { emitCelebration } from '../src/lib/veyMotion';
+import { celebrateMoment, emitCelebration } from '../src/lib/veyMotion';
 import { celebrationBusy } from '../src/lib/veyMotion';
 import { celebrateOutput, resetCelebrations, settleMilestones } from '../src/lib/celebrate';
 const mockSuccess = jest.fn();
@@ -255,3 +255,40 @@ test('the app layout mounts one host beside AI consent', () => {
     expect(source).toMatch(/<AiConsentHost\s*\/>\s*<CelebrationHost api=\{api\}/);
 });
 declare const __dirname: string;
+
+test('a win that is not a creation gets Vey, confetti and its own words, then closes by itself', async () => {
+    mockReduced = false;
+    await act(async () => root.render(<CelebrationHost />));
+    await act(async () => { celebrateMoment('Claimed today'); });
+    const card = () => root.container.queryAll(n => n.props.testID === 'moment-card');
+    expect(card()).toHaveLength(1);
+    const holder = root.container.queryAll(n => typeof n.props.onLayout === 'function' && n.queryAll(x => x.props.testID === 'moment-card').length > 0)[0];
+    await act(async () => { holder.props.onLayout({ nativeEvent: { layout: { x: 0, y: 600, width: 390, height: 90 } } }); });
+    expect(root.container.queryAll(n => n.props.testID === 'confetti-piece').length).toBe(CONFETTI_COUNT);
+    expect(root.container.queryAll(n => n.props.testID === 'vey')[0].props.mood).toBe('clap');
+    expect(root.container.queryAll(n => n.children.includes('Claimed today')).length).toBeGreaterThan(0);
+    expect(mockSuccess).toHaveBeenCalledTimes(1);
+    await act(async () => { jest.advanceTimersByTime(CELEBRATION_MS + 50); });
+    expect(card()).toHaveLength(0);
+    expect(celebrationBusy()).toBe(false);
+});
+
+test('the card rides above an open keyboard and returns to its place when it closes', async () => {
+    const listeners = new Map<string, (event: { endCoordinates: { height: number } }) => void>();
+    const spy = jest.spyOn(RN.Keyboard, 'addListener').mockImplementation(((name: string, run: never) => {
+        listeners.set(name, run);
+        return { remove: () => listeners.delete(name) };
+    }) as never);
+    await act(async () => root.render(<CelebrationHost />));
+    await act(async () => { celebrateMoment('Credits added'); });
+    const bottom = () => {
+        const holder = root.container.queryAll((n) => n.props.pointerEvents === 'box-none')[0];
+        return Number(RN.StyleSheet.flatten(holder.props.style).bottom);
+    };
+    const resting = bottom();
+    await act(async () => { listeners.get('keyboardWillShow')?.({ endCoordinates: { height: 300 } }); });
+    expect(bottom()).toBeGreaterThan(300);
+    await act(async () => { listeners.get('keyboardWillHide')?.({ endCoordinates: { height: 0 } }); });
+    expect(bottom()).toBe(resting);
+    spy.mockRestore();
+});

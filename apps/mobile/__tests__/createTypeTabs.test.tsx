@@ -4,49 +4,52 @@ import { createRoot, type Root } from 'test-renderer';
 import { CreateTypeTabs, createTypeLabel, type CreateType } from '../src/components/create/CreateTypeTabs';
 import { chooseLocale, t } from '../src/lib/i18n';
 
-let mockReduced = false;
-jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.Image];
 let root: Root;
-let scrollTo: jest.SpyInstance;
 const ORDER: CreateType[] = ['image', 'video', 'musicVideo', 'song'];
 const all = () => root.container.queryAll(() => true);
-const tabs = () => all().filter(n => n.props.accessibilityRole === 'tab');
-const names = () => tabs().map(n => n.props.accessibilityLabel);
-const words = () => tabs().map(tab => tab.queryAll(n => n.children.some(c => typeof c === 'string' && c.length > 0)).flatMap(n => n.children).filter(c => typeof c === 'string')[0]);
-const show = (value: CreateType) => act(async () => root.render(<CreateTypeTabs value={value} onChange={jest.fn()} />));
-const layout = (x: number, width: number) => ({ nativeEvent: { layout: { x, y: 0, width, height: 44 } } });
-/** Four tabs of 200 in a row of 800, seen through a window of 400. `rtl`: the first tab is at the right end. */
-const measure = (rtl = false) => act(async () => {
-    const list = all().find(n => n.props.accessibilityRole === 'tablist')!;
-    list.props.onLayout(layout(0, 400)); list.props.onContentSizeChange(800, 44);
-    tabs().forEach((tab, i) => tab.props.onLayout(layout((rtl ? 3 - i : i) * 200, 200)));
-});
-const last = () => scrollTo.mock.calls.at(-1)?.[0];
+const menu = () => all().find(n => n.props.testID === 'create-type-menu')!;
+const items = () => all().filter(n => n.props.accessibilityRole === 'menuitem');
+const names = () => items().map(n => n.props.accessibilityLabel);
+const press = (node: { props: Record<string, any> }) => act(async () => { node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+const onChange = jest.fn(), onStudio = jest.fn();
+const show = (props: Partial<Parameters<typeof CreateTypeTabs>[0]> = {}) => act(async () => root.render(<CreateTypeTabs value="image" onChange={onChange} {...props} />));
 
-beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); mockReduced = false;
-    scrollTo = jest.spyOn(RN.ScrollView.prototype as unknown as { scrollTo: () => void }, 'scrollTo').mockImplementation(() => {});
-});
-afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMocks(); chooseLocale('en'); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks(); });
+afterEach(async () => { await act(async () => root.unmount()); chooseLocale('en'); });
 
-test.each([['image', 0], ['video', 100], ['musicVideo', 300], ['song', 400]] as const)('opened on %s the row jumps to it, inside its ends', async (value, x) => {
-    await show(value); await measure();
-    expect(last()).toEqual({ x, animated: false });
+test('closed, it names the current choice; open, every choice is listed at once and nothing scrolls sideways', async () => {
+    await show();
+    expect(menu().props.accessibilityState).toMatchObject({ expanded: false });
+    expect(menu().props.accessibilityValue).toMatchObject({ text: 'Image' });
+    expect(items()).toHaveLength(0);
+    await press(menu());
+    expect(menu().props.accessibilityState).toMatchObject({ expanded: true });
+    expect(names()).toEqual(['Image', 'Video', 'Create an AI Music Video', 'Create a Song']);
+    expect(items().map(n => n.props.accessibilityState?.selected)).toEqual([true, false, false, false]);
+    expect(all().some(n => n.props.horizontal)).toBe(false);
 });
-test('in Arabic the last tab is at the left end', async () => {
-    await show('song'); await measure(true);
-    expect(last()).toEqual({ x: 0, animated: false });
+test('Create a Song is two presses away and the menu closes behind it', async () => {
+    await show(); await press(menu()); await press(items()[3]);
+    expect(onChange).toHaveBeenCalledWith('song');
+    expect(items()).toHaveLength(0);
 });
-test.each([[false, true], [true, false]])('another choice moves the row: reduced motion %s, animated %s', async (reduced, animated) => {
-    mockReduced = reduced;
-    await show('image'); await measure(); await show('song');
-    expect(last()).toEqual({ x: 400, animated });
+test('pressing the current choice only closes the menu', async () => {
+    await show(); await press(menu()); await press(items()[0]);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(items()).toHaveLength(0);
 });
-test('the sentences keep their own capitals, and only Image and Video get one', async () => {
-    await show('image');
-    expect(words()).toEqual(['Image', 'Video', 'Create an AI Music Video', 'Create a Song']); expect(names()).toEqual(words());
-    for (const node of tabs().flatMap(tab => tab.queryAll(() => true))) expect(RN.StyleSheet.flatten(node.props.style)?.textTransform).toBeUndefined();
+test('the Music Studio is in the menu when it is offered', async () => {
+    await show({ onStudio }); await press(menu());
+    expect(names().at(-1)).toBe(t('beat.title'));
+    await press(items().at(-1)!);
+    expect(onStudio).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+});
+test('a run that starts while the menu is open closes it', async () => {
+    await show(); await press(menu()); await show({ disabled: true });
+    expect(items()).toHaveLength(0);
+    expect(menu().props.accessibilityState).toMatchObject({ disabled: true });
 });
 test.each([['de', 'Bild', 'Ein KI-Musikvideo erstellen'], ['fr', 'Image', 'Créer un clip musical avec l’IA'], ['ru', 'Изображение', 'Создать музыкальное ИИ-видео'], ['ar', 'صورة', 'إنشاء فيديو موسيقي بالذكاء الاصطناعي']] as const)('in %s too', (locale, image, musicVideo) => {
     chooseLocale(locale);

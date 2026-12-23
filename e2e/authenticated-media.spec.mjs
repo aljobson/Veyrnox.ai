@@ -84,8 +84,10 @@ test('Create starts with an empty prompt box and preserves typed text across mod
   await expect(prompt).toHaveValue('');
   await expect(prompt).toHaveAttribute('placeholder', /\S/);
   await prompt.fill('Keep this prompt through model initialization');
+  await page.getByTestId('create-goal-menu').click();
   await page.getByTestId('create-goal-video').click();
   await expect(prompt).toHaveValue('Keep this prompt through model initialization');
+  await page.getByTestId('create-goal-menu').click();
   await page.getByTestId('create-goal-image').click();
   await expect(prompt).toHaveValue('Keep this prompt through model initialization');
 });
@@ -134,6 +136,7 @@ test('Create keeps the submitted image label and frame while its next draft swit
   const result = page.locator('[data-assistant-target="create.result"]');
   await expect(result).toContainText(/RUNNING · Synthetic nano-banana/i);
   await chooseChip(page, 'Aspect', { name: /^16:9( ·|$)/ });
+  await page.getByTestId('create-goal-menu').click();
   await page.getByTestId('create-goal-video').click();
   await expect(page.locator('[data-assistant-target="create.models"]')).toHaveAttribute('data-selected-kind', 'video');
   await expect(result).toContainText(/RUNNING · Synthetic nano-banana/i);
@@ -164,6 +167,7 @@ test('Create completion cannot turn the Create another action into a second paid
   const reset = page.locator('[data-assistant-target="create.generate"]');
   await expect(reset).toBeVisible();
   await expect(reset).toHaveAttribute('aria-label', 'Create another');
+  await page.getByTestId('create-goal-menu').click();
   await page.getByTestId('create-goal-video').click();
   settled = true;
   await expect(page.locator('[data-assistant-target="create.result"]').getByTestId('generated-result-image')).toBeVisible();

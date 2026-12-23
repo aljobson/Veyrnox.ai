@@ -11,6 +11,7 @@ import { mixdownSources, mixTailSeconds, patternTailSeconds, type ExportOptions 
 import { useBeatExport } from '../../lib/beatNative/useBeatExport';
 import { validMixdownTitle } from '../../lib/beatNative/mixdownSave';
 import type { NativeHeldAssets } from '../../lib/beatNative/nativeHeldAssets';
+import { WinBurst } from '../WinBurst';
 
 function Choices<T extends string>({ label, value, options, disabled, hideLabel = false, onChange }: {
     label: string; value: T; options: { value: T; label: string; icon?: MenuIcon; disabled?: boolean }[]; disabled: boolean; hideLabel?: boolean; onChange(value: T): void;
@@ -93,6 +94,7 @@ export function BeatExportSheet({ doc, recording, replacing = false, prepare, he
                 <Button label={t(x.state === 'error' && x.failedAction === 'save' ? 'beatExport.retrySave' : 'beatExport.save')} disabled={blocked || !!x.saved || empty || x.offline || !sourcesValid || !validMixdownTitle(title) || (hasTakes && !rights)} onPress={() => void x.run(options, { title, rights })} />
             </>}
         </>}
+        {x.saved && <WinBurst key={x.saved.song_id} />}
         {x.saved && <Button label={t('beatExport.openMusic')} onPress={() => { close(); router.push({ pathname: '/music/[id]', params: { id: x.saved!.song_id } }); }} />}
     </BeatModal>;
 }

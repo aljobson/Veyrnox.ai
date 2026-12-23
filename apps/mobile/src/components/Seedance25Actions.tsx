@@ -11,6 +11,7 @@ import { fetchAllCatalog, type CatalogModel } from '../lib/media';
 import { uploadSource, putFromDisk } from '../lib/uploads';
 import { createSeedance25Session, seedance25Models, type ClipQuote } from '../../../../lib/seedance25Client.mjs';
 import { ds } from '../theme';
+import { noteLocalSubmission } from '../lib/celebrate';
 
 export function Seedance25EditorActions({ uri, assetId }: { uri?: string; assetId?: string }) {
     const [publicModels, setModels] = useState<CatalogModel[]>([]);
@@ -45,7 +46,7 @@ export function Seedance25Actions({ models, assetId, uri }: { models: readonly C
         if (lock.current || !model) return;
         lock.current = true; setBusy(true); setError(false);
         try {
-            if (submit) { const result = await session().submit(); if (alive.current) setJobId(result.job_id); }
+            if (submit) { const result = await session().submit(); noteLocalSubmission(result.job_id); if (alive.current) setJobId(result.job_id); }
             else { const result = await session().quote(model!, prompt); if (alive.current) setQuote(result); }
         } catch { if (alive.current) { setError(true); if (!attempt.current?.attempted) setQuote(null); } }
         finally { lock.current = false; if (alive.current) { setBusy(false); setAttempted(!!attempt.current?.attempted); } }

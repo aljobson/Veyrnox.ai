@@ -148,7 +148,7 @@ async function withHeldReads(fn) {
     const account={getStoredUserId:()=>auth,getFreshAccessToken:async()=>'test-token',getSession:()=>({access_token:'test-token',user:{id:auth}}),clearSession(){}};
     globalThis.fetch=url=>new Promise(resolve=>reads.push({path:String(url).replace('/api/v1',''),
         answer:total=>{const body=fixture();body.all.creations.total=total;resolve(Response.json(body));},fail:()=>resolve(Response.json({error:'offline'},{status:400}))}));
-    const gateway=load('app/veyrnox/_lib/gateway.js',{'../../lib/authClient.js':account,'../../lib/mfaStepUpWait.js':{},
+    const gateway=load('app/veyrnox/_lib/gateway.js',{'../../lib/authClient.js':account,'../../../lib/musicWatch.mjs':{noteMusicRequest(){}},'../../lib/mfaStepUpWait.js':{},
         '../../lib/socialBrandSelection.js':{getSelectedSocialBrand:()=>'',setSelectedSocialBrand(){},assertSocialBrandSnapshot(){}},
         '../../lib/analyticsClient.js':{captureOperationalError(){}},'../../lib/analyticsPrivacy.js':{normaliseGatewayPath:path=>path},'../../lib/apiErrorDetails.js':{apiErrorDetails:(body,status)=>({message:String(status),code:body?.error})}});
     const client=load('app/veyrnox/_lib/yourWins.js',{react:React,'../../lib/authClient.js':account,'./gateway.js':gateway});

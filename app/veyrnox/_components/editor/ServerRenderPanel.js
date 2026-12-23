@@ -13,6 +13,7 @@ import { exportDocument, localRenderFiles, pendingRenderFiles, uploadRenderFiles
 import { estimatePercent, expectedDurationMs } from '../../_lib/generationProgress';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Button } from '../Button';
+import { pushJobHistory } from '../../_lib/jobHistory';
 const noActor = () => null;
 const noPreview = () => false;
 const watchPreview = listener => {
@@ -177,7 +178,11 @@ function RenderSession({ actor, project, timeline, blobs, uploadCache, height, l
         save(pending);
         try {
             const response = await sendRenderAttempt(call, attempt, valid);
-            if (valid()) { save({ attempt, job: renderStatus(response), uncertain: false }); notifyBalanceChanged(); }
+            const started = renderStatus(response);
+            if (actor === getStoredUserId() && !terminalRender(started)) {
+                pushJobHistory({ job_id: started.jobId, model_id: 'editor-video-render', name: t('app.editor.server.title'), credits: started.credits });
+            }
+            if (valid()) { save({ attempt, job: started, uncertain: false }); notifyBalanceChanged(); }
         } catch (error) {
             if (!valid()) return;
             const code = error.body?.error || error.code;

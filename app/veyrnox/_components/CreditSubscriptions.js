@@ -27,6 +27,7 @@ import { OfferExample, useOfferCatalog } from './OfferExample';
 import { offerValues } from '../_lib/paidOffer.mjs';
 import { OfferHeader, SixToolGuide, FOCUS_RING } from './OfferHeader';
 import { OfferSummary } from './OfferSummary';
+import { celebrateWin } from '../_lib/celebrateWin';
 import { Bones } from './Skeleton';
 
 // The plan grid's own columns and top gap, so the plans land where these were.
@@ -442,6 +443,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
           setNotice(translation.current("app.credits.subscription.endedNoCredits"));
         else if (r.credited) {
           setNotice(translation.current("app.credits.subscription.confirmed"));
+          celebrateWin(translation.current("app.credits.subscription.confirmed"));
           notifyBalanceChanged();
         } else
           setNotice(

@@ -25,6 +25,7 @@ import { confirmSocialQueueSlot, listSocialQueues, reserveSocialQueueSlot } from
 import { futureLocalSchedule, localInput, minimumFutureLocalInput } from '../../../../lib/social/calendar.js';
 import { blocksImplicitSubmit } from '../../../../lib/publishFormKeys.js';
 import { Icon } from '../../_components/Icon';
+import { celebrateWin } from '../../_lib/celebrateWin';
 
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50';
 const primaryButton = 'rounded-full bg-vx-accent text-vx-accent-ink px-4 py-2 text-sm font-bold disabled:opacity-50';
@@ -238,7 +239,9 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
                 ? await createSocialApproval({ ...payload, reviewers, policy: approvalPolicy })
                 : await createSocialPost(payload);
             if (reservation) await confirmSocialQueueSlot(reservation.assignment_id, result.post_id);
-            setSuccess(useApproval ? t("app.publish.composer.reviewCreated") : publishNow ? t("app.publish.composer.queued") : useQueue ? t("app.publish.composer.queueAdded") : t("app.publish.composer.scheduled"));
+            const done = useApproval ? t("app.publish.composer.reviewCreated") : publishNow ? t("app.publish.composer.queued") : useQueue ? t("app.publish.composer.queueAdded") : t("app.publish.composer.scheduled");
+            setSuccess(done);
+            if (!useApproval) celebrateWin(done);
             setReviewLinks(result.review_links || []);
             setCaption(''); setNetworkText({}); setPreviewNetwork(''); setSelectedAccountIds(new Set()); setSelectedMedia(null);
             setScheduledAt(defaultScheduleValue());

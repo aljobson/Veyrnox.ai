@@ -37,6 +37,7 @@ test('Create opens on the measured-fastest model with its price when the link na
   await expect(create).toContainText('5 credits');
   await page.screenshot({ path: testInfo.outputPath('default-image.png') });
 
+  await page.getByTestId('create-goal-menu').click();
   await page.getByTestId('create-goal-video').click();
   await expect(chip).toHaveAttribute('data-model-id', 'veo-3.1-lite-kie');
   await expect(chip).toContainText('Veo 3.1 Lite');

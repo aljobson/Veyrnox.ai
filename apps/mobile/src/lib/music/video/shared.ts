@@ -10,6 +10,7 @@ import * as modelRules from '../../../../../../app/veyrnox/_lib/music/video/mode
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
 import type { CatalogModel } from '../../media';
 import { noteLibraryChanged } from '../../libraryChanges';
+import { noteLocalSubmission } from '../../celebrate';
 
 export interface SavedPress { readonly quoteId: string; readonly expires: string | null; readonly key: string; readonly at: number; readonly state: string }
 export interface PressStore {
@@ -41,14 +42,18 @@ const press = pressRules as unknown as {
     onPressChange(listener: () => void): () => void;
 };
 export const { createPressStore, gatewayFor, onPressChange } = press;
+function noteBought(requestId: string) {
+    noteLibraryChanged();
+    noteLocalSubmission(requestId, { source: 'musicVideo' });
+}
 export async function pressVideo(input: Parameters<typeof press.pressVideo>[0]): Promise<PressResult> {
     const result = await press.pressVideo(input);
-    if (result.kind === 'accepted') noteLibraryChanged();
+    if (result.kind === 'accepted') noteBought(result.requestId);
     return result;
 }
 export async function resolvePress(input: Parameters<typeof press.resolvePress>[0]): Promise<PressResult> {
     const result = await press.resolvePress(input);
-    if (result.kind === 'accepted') noteLibraryChanged();
+    if (result.kind === 'accepted') noteBought(result.requestId);
     return result;
 }
 

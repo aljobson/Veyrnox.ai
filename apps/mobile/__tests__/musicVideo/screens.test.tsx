@@ -550,29 +550,33 @@ describe('the page has the website’s choices, names and order', () => {
     const roles = (role: string) => nodes(p => p.accessibilityRole === role && typeof p.onClick === 'function');
     const press = async (role: string, label: string) => { await act(async () => roles(role).find(n => n.props.accessibilityLabel === label)!.props.onClick({ nativeEvent: {} })); await flush(); };
     const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.song')];
-    const tabs = () => roles('tab').map(n => n.props.accessibilityLabel);
+    // The types are in a drop-down menu: its button names the current one and opens the list.
+    const GOAL = t('app.create.goal.label');
+    const openTypes = () => press('button', GOAL);
+    const choose = async (label: string) => { await openTypes(); await press('menuitem', label); };
+    const types = () => roles('menuitem').map(n => n.props.accessibilityLabel);
     beforeEach(() => { takeRequestedCreateType(); mockPick.mockReset(); mockDiscard.mockClear(); });
 
     test.each(['on', 'off', 'down'] as const)('the four types are there while music video is %s, and Beats beside them', async state => {
         flag = state; route = songRoute();
         await render(<NewMusicVideo />);
-        expect(tabs()).toEqual(TYPES);
-        expect(roles('tab').filter(n => n.props.accessibilityState.selected).map(n => n.props.accessibilityLabel)).toEqual([TYPES[2]]);
-        await press('link', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
+        await openTypes(); expect(types()).toEqual([...TYPES, t('beat.title')]);
+        expect(roles('menuitem').filter(n => n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel)).toEqual([TYPES[2]]);
+        await press('menuitem', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
     });
     test('another type takes the place of this page, so pages do not pile up', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
-        await press('tab', TYPES[3]); expect(mockReplace).toHaveBeenCalledWith('/music/create');
-        await press('tab', TYPES[0]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('image');
-        await press('tab', TYPES[1]); expect(takeRequestedCreateType()).toBe('video');
-        await press('tab', TYPES[2]);
+        await choose(TYPES[3]); expect(mockReplace).toHaveBeenCalledWith('/music/create');
+        await choose(TYPES[0]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('image');
+        await choose(TYPES[1]); expect(takeRequestedCreateType()).toBe('video');
+        await choose(TYPES[2]);
         expect(mockPush).not.toHaveBeenCalled(); expect(mockReplace).toHaveBeenCalledTimes(1); expect(mockDismissTo).toHaveBeenCalledTimes(2);
     });
-    test.each([[ID(4), 0], ['not-a-song', 4]])('opened with song %s the choice of type has %s tabs', async (song, count) => {
+    test.each([[ID(4), 0], ['not-a-song', 1]])('opened with song %s there are %s menus for the type', async (song, count) => {
         mockParams = { song }; route = songRoute();
         await render(<NewMusicVideo />);
-        expect(tabs()).toHaveLength(count);
+        expect(roles('button').filter(n => n.props.accessibilityLabel === GOAL)).toHaveLength(count);
     });
     test('the box has its title, and the way to all videos is on the page', async () => {
         route = songRoute();

@@ -1,6 +1,7 @@
 'use client';
 import { getSession } from '../../../../lib/authClient.js';
 import { settleGenerationResult } from '../../../_lib/jobHistory.js';
+import { musicResultId } from '../../../../../lib/musicWatch.mjs';
 import { assertBeatWritable, beatReadOnly, BEAT_READ_ONLY_MESSAGE, capabilityGeneration, assertBeatGeneration } from '../../../_lib/music/beat/beatCompatibility.mjs';
 import { tOr } from '../../../../../lib/i18n/translate.mjs';
 import { beatFailure } from '../../../_lib/music/beat/beatErrors.mjs';
@@ -61,7 +62,9 @@ export function useBeatAiRequest({ beatId, project, announce, enabled }) {
     if (results.length && fresh.current?.key === r.key && !['failed', 'refunded'].includes(status.state)) {
       for (const item of results) {
         const candidate = status.candidates?.find(c => c.ordinal === item.ordinal + 1);
-        void settleGenerationResult({ job_id: candidate?.job_id || `beat:${r.requestId}:${item.ordinal}`, submitted_at: r.createdAt, name: r.prompt }, fresh.current.owner);
+        // Each take has its own id. The two parts of a stem request have no candidate and are one win.
+        const id = candidate ? musicResultId({ id: r.requestId }, candidate) : status.job_id || `music:${r.requestId}`;
+        void settleGenerationResult({ job_id: id, submitted_at: r.createdAt, name: r.prompt }, fresh.current.owner);
       }
     }
     if (results.length) {

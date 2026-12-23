@@ -11,6 +11,7 @@ import { assetState, markAssetHeld } from '../../../_lib/music/beat/beatAssets.j
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { action, button, input } from './beatStyles';
+import { WinBurst } from '../../WinBurst';
 
 export default function BeatExportDialog({ doc, editTrackId, announce, finalize, librarySave = false, compact = false }) {
   const { t } = useI18n();
@@ -157,6 +158,7 @@ export default function BeatExportDialog({ doc, editTrackId, announce, finalize,
       {busy && <div className="my-3" aria-busy="true"><progress aria-label={progress} value={progressValue} max={100} className="w-full accent-vx-accent" /></div>}
       <p className="my-3" role="status">{progress}</p>
       {error && <p className="my-3 text-vx-danger">{error}</p>}
+      {saved && <WinBurst key={saved.song_id} />}
       {saved && <Link className={`${button} inline-flex items-center`} href={`/app/music/songs/${saved.song_id}`}>{t('app.music.beat.ui.open.in.music')}</Link>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button className={action} disabled={busy || !opened || (kind === 'song' && empty)} onClick={() => run()}>{t('app.music.beat.ui.download')}</button>

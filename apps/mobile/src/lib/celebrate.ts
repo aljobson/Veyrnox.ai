@@ -21,7 +21,10 @@ const utf8Bytes = (value: string) => {
     }
     return bytes;
 };
-export type LocalSubmission = { jobId: string; expiresAt: number; momentId?: string; size?: number; index?: number; modelId?: string; prompt?: string };
+/** What `jobId` names when it is not a job: the request the music routes answer for. */
+export const REQUEST_SOURCES = ['song', 'stems', 'targetStems', 'trackAdd', 'musicVideo'] as const;
+export type RequestSource = typeof REQUEST_SOURCES[number];
+export type LocalSubmission = { jobId: string; expiresAt: number; source?: RequestSource; members?: readonly string[]; momentId?: string; size?: number; index?: number; modelId?: string; prompt?: string };
 const read = (key: string) => {
     try {
         return SecureStore.getItem(key);
@@ -48,6 +51,8 @@ export function parseSubmissions(raw: string | null, now: number): LocalSubmissi
                     ...(Number.isInteger(item.size) && item.size > 0 ? { size: item.size } : {}),
                     ...(Number.isInteger(item.index) && item.index >= 0 ? { index: item.index } : {}),
                     ...(typeof item.modelId === 'string' && item.modelId ? { modelId: item.modelId } : {}),
+                    ...(REQUEST_SOURCES.includes(item.source) ? { source: item.source } : {}),
+                    ...(Array.isArray(item.members) && item.members.every((id: unknown) => typeof id === 'string') ? { members: item.members } : {}),
                     ...(typeof item.prompt === 'string' && item.prompt ? { prompt: item.prompt } : {}),
                 });
         return [...unique.values()].slice(-50);
@@ -132,6 +137,20 @@ export function localSubmission(jobId: string): LocalSubmission | null {
     prune();
     return submissions.find((entry) => entry.jobId === jobId) ?? null;
 }
+/** Everything this phone submitted and has not yet celebrated. The completion watcher reads these until they finish. */
+export function openSubmissions(): readonly LocalSubmission[] {
+    checkOwner();
+    const now = Date.now();
+    return submissions.filter(entry => entry.expiresAt > now);
+}
+/** A submission that ended without a result: nothing is left to watch or to celebrate. */
+export function dropLocalSubmission(jobId: string): void {
+    if (!submissions.some(entry => entry.jobId === jobId)) return;
+    submissions = submissions.filter(entry => entry.jobId !== jobId);
+    persist();
+}
+// A take of a song or the join of a video is announced once, by the request it belongs to.
+const belongsToRequest = (jobId: string) => submissions.some(entry => entry.members?.includes(jobId) && entry.expiresAt > Date.now());
 export function noteFailedOutput(jobId: string, credits?: number, refunded = false): void {
     const submission = localSubmission(jobId);
     if (!submission?.momentId || !submission.size || submission.size <= 1) return;
@@ -143,7 +162,7 @@ export function noteFailedOutput(jobId: string, credits?: number, refunded = fal
 // "First" is a fact about the account, not this phone: a person who already made things (on another phone, or before
 // a reinstall) has no first creation or first video left. The server's job list tells us; the flags then stay set.
 export function isLocalSubmission(jobId: string): boolean {
-    return submissions.some((entry) => entry.jobId === jobId && entry.expiresAt > Date.now());
+    return belongsToRequest(jobId) || submissions.some((entry) => entry.jobId === jobId && entry.expiresAt > Date.now());
 }
 export function settleMilestones(earlier: { creation: boolean; video: boolean }): void {
     if (earlier.creation && !firstShown) {
@@ -171,6 +190,8 @@ export function celebrateOutput(jobId: string, mime: string, sawUnfinished: bool
     noteLibraryChanged();
     const previous = completed.get(jobId);
     if (previous) return previous;
+    if (belongsToRequest(jobId)) return quiet;
+    ready?.members?.forEach(id => { if (!completed.has(id)) completed.set(id, quiet); });
     prune();
     if (!isNewCompletion({ jobId, succeeded: true, sawUnfinished, submissions, now: Date.now() })) return quiet;
     const video = mime.startsWith('video/');

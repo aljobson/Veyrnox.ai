@@ -10,7 +10,9 @@ import { Text, useAppearance, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
 import { VeyCharacter } from './VeyCharacter';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { READY_MOTION_MS, ReadyCard } from './ReadyCard';
+import { MomentCard } from './MomentCard';
 import type { ApiClient } from '../lib/api';
 
 // The routine Ready toast sits just above the tab bar (49 pt), clear of every screen's title.
@@ -78,6 +80,8 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
     const batches = useRef(new Map<string, { events: CelebrationEvent[]; terminal: Set<string | number>; count: number; receiptKnown: boolean; timer?: ReturnType<typeof setTimeout> }>());
     const reduced = useReducedMotion();
     const insets = useOptionalSafeAreaInsets();
+    // A person who types a prompt and presses Create still has the keyboard up when the result lands.
+    const keyboard = useKeyboardHeight();
     const styles = useThemedStyles(sheets);
     const pathname = usePathname();
     const previousPath = useRef(pathname);
@@ -115,7 +119,7 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
                 && current.ready?.momentId && current.ready.momentId === next.ready?.momentId;
             if (sameBatch) {
                 joinMoment(current, next, acknowledged.current === current);
-            } else if (current?.kind === 'success' && next.kind !== 'success' && acknowledged.current !== current) {
+            } else if (current?.kind === 'success' && next.kind !== 'success' && next.kind !== 'moment' && acknowledged.current !== current) {
                 // A milestone arriving in the same batch replaces the routine notice.
                 joinMoment(next, current, false);
                 active.current = next;
@@ -134,9 +138,9 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
             batches.current.delete(id);
             if (!batch.events.length) return;
             const merged = batch.events.find(member => member.kind !== 'success') ?? batch.events[0];
+            const ready = 'ready' in merged ? merged.ready : undefined;
             batch.events.filter(member => member !== merged).forEach((member) => joinMoment(merged, member, false));
-            if (merged.kind !== 'winsMilestone' && merged.ready) merged.ready.count = batch.events.length;
-            if (!batch.receiptKnown && merged.kind !== 'winsMilestone' && merged.ready) merged.ready.credits = null;
+            if (ready && 'ready' in merged) merged.ready = { ...merged.ready ?? ready, count: batch.events.length, ...(batch.receiptKnown ? {} : { credits: null }) };
             present(merged);
         };
         const finishBatch = (id: string, count: number, key: string | number, next?: CelebrationEvent, receiptKnown = true) => {
@@ -151,7 +155,7 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
             batch.timer = setTimeout(() => flushBatch(id), BATCH_FALLBACK_MS);
         };
         const off = onCelebrate((next) => {
-            if (next.kind !== 'winsMilestone' && next.ready?.momentId && (next.ready.count ?? 1) > 1) {
+            if ('ready' in next && next.ready?.momentId && (next.ready.count ?? 1) > 1) {
                 finishBatch(next.ready.momentId, next.ready.count ?? 1, next.ready.index ?? next.ready.jobId, next);
                 return;
             }
@@ -190,7 +194,7 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
         if (!event || active.current !== event || acknowledged.current === event) return;
         acknowledged.current = event;
         event.onShown();
-        AccessibilityInfo.announceForAccessibility(t(event.kind === 'success' ? 'library.status.ready' : event.kind === 'winsMilestone' ? `wins.${event.milestone}` : `appearance.${event.kind}`));
+        AccessibilityInfo.announceForAccessibility(event.kind === 'moment' ? event.title : t(event.kind === 'success' ? 'library.status.ready' : event.kind === 'winsMilestone' ? `wins.${event.milestone}` : `appearance.${event.kind}`));
         void playSuccess();
     }, [event]);
     useEffect(() => {
@@ -202,23 +206,24 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
     }, [event, reduced]);
     useEffect(() => { if (event) acknowledge(); }, [event, acknowledge]);
     if (!event) return null;
-    if (event.kind === 'success' && event.ready) return (
+    const toast = event.kind === 'moment' ? event.id : event.kind === 'success' && event.ready ? event.ready.jobId : null;
+    if (toast) return (
         <>
-            {motion && cardTop?.jobId === event.ready.jobId ? (
+            {motion && cardTop?.jobId === toast ? (
                 <View pointerEvents="none" style={styles.confettiLayer}>
-                    <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} originTop={cardTop.top + READY_MASCOT_OFFSET} />
+                    <Confetti key={toast} durationMs={READY_MOTION_MS} originTop={cardTop.top + READY_MASCOT_OFFSET} />
                 </View>
             ) : null}
             <View
                 pointerEvents="box-none"
-                style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}
+                style={[styles.success, { bottom: Math.max(insets.bottom + TOAST_ABOVE_TAB_BAR, keyboard > 0 ? keyboard + ds.space.md : 0) }]}
                 onLayout={(e) => {
-                    const { jobId } = event.ready!;
                     const { y } = e.nativeEvent.layout;
-                    setCardTop((held) => (held?.jobId === jobId ? held : { jobId, top: y }));
+                    setCardTop((held) => (held?.jobId === toast ? held : { jobId: toast, top: y }));
                 }}
             >
-                <ReadyCard api={api} ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} />
+                {event.kind === 'moment' ? <MomentCard key={event.id} title={event.title} motion={motion} onDismiss={dismiss} />
+                    : 'ready' in event && event.ready ? <ReadyCard api={api} ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} /> : null}
             </View>
         </>
     );
@@ -239,6 +244,7 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
             </View>
         </Modal>
     );
+    if (event.kind === 'moment') return null;
     return (
         <Modal transparent visible animationType="none" onRequestClose={dismiss} onShow={acknowledge}>
             <View style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={dismiss}>

@@ -8,6 +8,7 @@ import { usePathname } from 'expo-router';
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { appStorage, getCacheUser, subscribeCacheUser } from '../lib/appCache';
+import { celebrateMoment } from '../lib/veyMotion';
 import { claimCheckin, checkinErrorKey, type CheckinStatus } from '../lib/checkin';
 import { announceCheckin, onCheckinOpenRequest } from '../lib/checkinEntry';
 import { checkinStatusReader } from '../lib/checkinStatus';
@@ -84,7 +85,7 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
             const result = await claimCheckin(api);
             if (owner !== getCacheUser()) return;
             if (!result) { reader.stop(); announceCheckin(owner, null); setOpen(false); setStatus(null); return; }
-            remember(); setOpen(false);
+            remember(); setOpen(false); celebrateMoment(t('checkin.claimed'));
             if (status) {
                 const next = { ...status, claimed_today: true, streak: result.streak };
                 reader.update(next); setStatus(next); announceCheckin(owner, next);
