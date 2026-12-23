@@ -106,6 +106,18 @@ const list = () => root.container.queryAll(n => n.type === 'FlatList')[0];
 const shown = () => list().props.data.map((v: any) => v.revision);
 async function more() { await act(async () => { list().props.onEndReached(); }); await flush(); }
 
+test('aspect options wrap as whole tabs without changing the frame rate layout', async () => {
+    await render();
+    const row = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole === 'tablist')[0];
+    const landscape = byLabel(en['projectDocument.landscape'])[0];
+    expect(landscape.props.accessibilityState.selected).toBe(true);
+    expect(native.StyleSheet.flatten(row(en['projectDocument.aspectRatio']).props.style).flexWrap).toBe('wrap');
+    expect(native.StyleSheet.flatten(landscape.props.style)).toMatchObject({ flexBasis: 'auto', flexShrink: 0 });
+    expect(native.StyleSheet.flatten(row(en['projectDocument.frameRate']).props.style).flexWrap).not.toBe('wrap');
+    await press(en['projectDocument.portrait']);
+    expect(byLabel(en['projectDocument.portrait'])[0].props.accessibilityState.selected).toBe(true);
+});
+
 test('the brief loads, and typing then waiting 3 s sends one PUT against the head with an Idempotency-Key', async () => {
     await render();
     expect(field().props.value).toBe('Hello');

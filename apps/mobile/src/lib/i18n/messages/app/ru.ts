@@ -541,7 +541,7 @@ export default {
   "bestCut.ready": "Готово",
   "bestCut.complete": "Монтаж готов",
   "bestCut.no-speech": "Речь не найдена",
-  "bestCut.noSpeech": "Для Smart Cut нужно видео с речью. В этих клипах речь не найдена. Плата не взималась.",
+  "bestCut.noSpeech": "В этих клипах речь не обнаружена. Плата не взималась.",
   "bestCut.chooseAnother": "Выбрать другое",
   "bestCut.tryAnyway": "Всё равно попробовать",
   "bestCut.tryLimit": "Все клипы без монтажа превысят 60 секунд. Выберите меньше клипов.",

@@ -539,7 +539,7 @@ export default {
   "bestCut.ready": "Pronto",
   "bestCut.complete": "Corte pronto",
   "bestCut.no-speech": "Nenhuma fala encontrada",
-  "bestCut.noSpeech": "Smart Cut precisa de vídeos com fala. Nenhuma fala foi encontrada nestes clipes. Nada foi cobrado.",
+  "bestCut.noSpeech": "Nenhuma fala detectada nestes clipes. Nada foi cobrado.",
   "bestCut.chooseAnother": "Escolher outro",
   "bestCut.tryAnyway": "Tentar mesmo assim",
   "bestCut.tryLimit": "Manter todos os clipes sem edição excederia 60 segundos. Escolha menos clipes.",

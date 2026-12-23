@@ -541,7 +541,7 @@ export default {
   "bestCut.ready": "Listo",
   "bestCut.complete": "Corte listo",
   "bestCut.no-speech": "No se detectó voz",
-  "bestCut.noSpeech": "Smart Cut necesita vídeos con voz. No se detectó voz en estos clips. No se te ha cobrado.",
+  "bestCut.noSpeech": "No se detectó voz en estos clips. No se te ha cobrado.",
   "bestCut.chooseAnother": "Elegir otro",
   "bestCut.tryAnyway": "Probar de todos modos",
   "bestCut.tryLimit": "Conservar todos los clips sin editar superaría los 60 segundos. Elige menos clips.",

@@ -534,7 +534,7 @@ export default {
   "bestCut.ready": "तैयार",
   "bestCut.complete": "कट तैयार",
   "bestCut.no-speech": "बोली नहीं मिली",
-  "bestCut.noSpeech": "Smart Cut के लिए बोले गए वीडियो की आवश्यकता है। इन क्लिप में बोली नहीं मिली। आपसे शुल्क नहीं लिया गया।",
+  "bestCut.noSpeech": "इन क्लिप में कोई आवाज़ नहीं मिली। कोई शुल्क नहीं लिया गया।",
   "bestCut.chooseAnother": "दूसरी चुनें",
   "bestCut.tryAnyway": "फिर भी आज़माएँ",
   "bestCut.tryLimit": "सभी क्लिप बिना संपादन रखने पर 60 सेकंड से अधिक होंगे। कम क्लिप चुनें।",
