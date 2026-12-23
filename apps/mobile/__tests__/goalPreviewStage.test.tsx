@@ -126,7 +126,11 @@ test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id without a title or extra controls'
     expect(nodes('Image')[0].props.contentFit).toBe(fit);
     // A clip that does not fill the frame sits on a themed backing, not on whatever is behind it.
     expect(StyleSheet.flatten(byTestId('goal-preview-frame')[0].props.style).backgroundColor)
-        .toBe(tokensForScheme('light', DEFAULT_APPEARANCE).bgElevated2);
+        .toBe(tokensForScheme('light', DEFAULT_APPEARANCE).surface);
+    for (const scheme of ['light', 'dark'] as const) {
+        const palette = tokensForScheme(scheme, DEFAULT_APPEARANCE);
+        expect(palette.surface).not.toBe(palette.bg);
+    }
     expect(byTestId('goal-preview-caption')).toHaveLength(0);
     expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(1);
     expect(root.container.queryAll(n => n.children.includes('42 credits')).length > 0).toBe(clip.goalChoice !== 'audio');
