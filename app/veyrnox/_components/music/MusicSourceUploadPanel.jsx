@@ -5,9 +5,12 @@ import { gatewayFetch } from '../../_lib/gateway';
 import { encodeAudioBufferAsWav } from '../../_lib/performanceStudio';
 import { MUSIC_SOURCE_MAX_BYTES } from '../../../../lib/musicSources';
 import { Icon } from '../Icon';
+import { LibraryPicker } from '../LibraryPicker';
 import { useI18n } from '../../../../components/I18nProvider';
 
 const RECORDING_LIMIT_SECONDS = 60;
+const LIBRARY_AUDIO_TYPES = ['audio/mpeg', 'audio/wav'];
+const LIBRARY_TIMEOUT_MS = 120_000;
 const putSourceFile = (...args) => fetch(...args);
 
 function sourceKey(file) {
@@ -59,6 +62,19 @@ function uploadButtonLabel(busy, transfer, t) {
   return t('app.music.suno.upload.inspecting');
 }
 
+/** The bytes of one of the person's own Library sounds, as the file they would have picked from this device. */
+export async function librarySourceFile({ label, mimeType, url }, signal) {
+  const response = await fetch(url, { credentials: 'omit', signal });
+  if (!response.ok) throw new Error('library_audio_unavailable');
+  if (Number(response.headers.get('content-length')) > MUSIC_SOURCE_MAX_BYTES) {
+    await response.body?.cancel();
+    throw new Error('source_size_invalid');
+  }
+  const extension = mimeType === 'audio/wav' ? 'wav' : 'mp3';
+  const name = String(label || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160) || 'library-audio';
+  return new File([await response.blob()], `${name}.${extension}`, { type: mimeType, lastModified: 0 });
+}
+
 export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange, request = gatewayFetch, put = putSourceFile }) {
   const { t } = useI18n();
   const [sources, setSources] = useState([]);
@@ -69,6 +85,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [transfer, setTransfer] = useState({ phase: 'idle', failed: false });
+  const [pickingLibrary, setPickingLibrary] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [restoreUploadFocus, setRestoreUploadFocus] = useState(false);
@@ -76,6 +93,8 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   const attemptRef = useRef(null);
   const controllerRef = useRef(null);
   const uploadActionRef = useRef(null);
+  const libraryActionRef = useRef(null);
+  const [restoreLibraryFocus, setRestoreLibraryFocus] = useState(false);
   const readySourceRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
@@ -89,6 +108,15 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
     setRestoreUploadFocus(false);
     return () => window.cancelAnimationFrame(frame);
   }, [restoreUploadFocus, busy]);
+
+  useEffect(() => {
+    if (!restoreLibraryFocus || busy) return;
+    const frame = window.requestAnimationFrame(() => {
+      libraryActionRef.current?.focus();
+      setRestoreLibraryFocus(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [restoreLibraryFocus, busy]);
 
   useEffect(() => {
     if (!focusReadyId) return;
@@ -126,6 +154,36 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   function chooseFile(event) {
     const next = event.target.files?.[0] || null;
     event.target.value = '';
+    acceptFile(next);
+  }
+
+  async function chooseLibrary(item) {
+    const active = new AbortController();
+    let timedOut = false;
+    const timer = window.setTimeout(() => { timedOut = true; active.abort(); }, LIBRARY_TIMEOUT_MS);
+    controllerRef.current = active;
+    setPickingLibrary(false);
+    setBusy('library');
+    setError('');
+    setNotice('');
+    try {
+      const next = await librarySourceFile(item, active.signal);
+      active.signal.throwIfAborted();
+      // Two Library sounds can share a name and size, so a pick never resumes an earlier upload.
+      attemptRef.current = null;
+      acceptFile(next);
+    } catch (reason) {
+      if (active.signal.aborted && !timedOut) return;
+      setError(reason?.message === 'source_size_invalid' ? t('app.music.suno.upload.fileSize') : t('public.LibraryPicker.someFilesDidNotLoad'));
+    } finally {
+      window.clearTimeout(timer);
+      if (controllerRef.current === active) controllerRef.current = null;
+      setBusy('');
+      setRestoreLibraryFocus(true);
+    }
+  }
+
+  function acceptFile(next) {
     const issue = sourceFileIssue(next, t);
     if (issue) {
       setError(issue);
@@ -298,7 +356,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
   );
 
   return (
-    <section aria-labelledby="owned-source-title" aria-busy={busy === 'uploading'} className="rounded-2xl border border-vx-border bg-vx-base p-4">
+    <section aria-labelledby="owned-source-title" aria-busy={busy === 'uploading' || busy === 'library'} className="rounded-2xl border border-vx-border bg-vx-base p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 id="owned-source-title" className="font-vx text-lg font-black">{t('app.music.suno.upload.title')}</h2><p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.suno.upload.limits')}</p></div>
         <button type="button" onClick={() => setOpen(false)} disabled={Boolean(busy)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted disabled:opacity-40">{t('app.music.suno.upload.close')}</button>
@@ -314,8 +372,10 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={recording ? stopRecording : startRecording} disabled={Boolean(busy)} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-40">{recording ? t('app.music.suno.upload.stopRecording') : t('app.music.suno.upload.record')}</button>
+        <button ref={libraryActionRef} type="button" data-testid="music-source-library" onClick={() => setPickingLibrary(true)} disabled={recording || Boolean(busy)} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-40">{t('app.create.sources.library')}</button>
         <span className="text-xs text-vx-fg-muted">{recording ? t('app.music.suno.upload.recordingTime', { time: formatDuration(recordSeconds) }) : t('app.music.suno.upload.micHint')}</span>
       </div>
+      {busy === 'library' ? <p role="status" className="mt-3 text-xs text-vx-fg-body">{t('app.music.video.loading')}</p> : null}
       {file ? (
         <section data-testid="music-source-transfer" aria-label={t('app.music.suno.upload.selected')} className={`mt-3 rounded-2xl border p-3 ${transfer.failed ? 'border-vx-danger/45 bg-vx-danger/[0.04]' : 'border-vx-border bg-vx-panel'}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -353,6 +413,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange,
       {selectedId ? <button type="button" onClick={() => onSelectionChange(null)} className="mt-3 text-xs font-bold text-vx-fg-muted underline">{t('app.music.suno.upload.detach')}</button> : null}
       {error ? <p role="alert" className="mt-3 text-xs text-vx-danger">{error}</p> : null}
       {notice ? <p role="status" className="mt-3 text-xs text-vx-fg-body">{notice}</p> : null}
+      {pickingLibrary ? <LibraryPicker kind="audio" mimeTypes={LIBRARY_AUDIO_TYPES} onPick={chooseLibrary} onClose={() => setPickingLibrary(false)} /> : null}
     </section>
   );
 }

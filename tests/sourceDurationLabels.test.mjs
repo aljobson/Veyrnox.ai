@@ -14,6 +14,7 @@ import * as pricing from '../app/veyrnox/_lib/modelPricing.js';
 import * as chatMedia from '../app/veyrnox/_lib/chatMedia.js';
 import * as tokens from '../app/veyrnox/_lib/tokens.js';
 import * as starters from '../app/veyrnox/_lib/starterModels.js';
+import { attachCapacityAcross } from '../lib/createAttach.mjs';
 import * as sourceSlots from '../lib/generationSourceSlots.mjs';
 import { translator } from '../lib/i18n/translate.mjs';
 
@@ -34,10 +35,10 @@ function component(path, name, stateValues) {
     '../../../../lib/generationSourceSlots.mjs': sourceSlots,
     '../../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30_000, NEGATIVE_PROMPT_MAX: 2_000 },
     '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30_000, NEGATIVE_PROMPT_MAX: 2_000 },
-    '../../../../lib/createAttach.mjs': { attachAccept: () => 'image/png,video/mp4,audio/mpeg' },
     '../../_lib/chatMedia': chatMedia, '../_lib/chatMedia': chatMedia,
     '../../_lib/modelPricing': pricing, '../_lib/modelPricing': pricing,
     '../../_lib/createErrors': { ERROR_COPY: {} }, '../SourcePickers': { SourcePickers: () => null }, '../SpeechSongNudge': { SpeechSongNudge: () => null }, '../PromptTools': { DictateButton: () => null, EnhanceButton: () => null, appendSpoken: (a, b) => a + b }, '../Icon': { Icon: () => null },
+    '../AddFilesDialog': { AddFilesDialog: () => null },
     '../LibraryPicker': { LibraryPicker: ({ kind, mimeTypes }) => createElement('span', { 'data-library-kind': kind, 'data-library-mimes': mimeTypes.join(',') }) }, 'next/navigation': { useRouter: () => ({ push() {} }) },
     '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: translator('en'), href: (p) => p }) },
     '../music/MusicSunoControls': { MusicSunoControls: () => null },
@@ -56,7 +57,7 @@ function modelFor(endpoint) {
 const Composer = component('app/veyrnox/_components/chat/MediaComposer.js', 'MediaComposer');
 const Slip = component('app/veyrnox/_components/PriceSlip.js', 'PriceSlip');
 const renderComposer = (model, { prompt = 'Test prompt', ...overrides } = {}) => renderToStaticMarkup(createElement(Composer, { kind: model.kind, prompt, onPrompt() {}, media: {
-  model, availableModels: [model], duration: 5, sources: {}, jobs: [], cost: 10, freeLeft: 0, balance: 100, catalogLive: true,
+  model, availableModels: [model], attachable: attachCapacityAcross([model]), duration: 5, sources: {}, jobs: [], cost: 10, freeLeft: 0, balance: 100, catalogLive: true,
   ...overrides,
 } }));
 

@@ -2,7 +2,7 @@
 import { generationSourceState, sourceList, publicSlotMax, editSlotSource, moveSlotSource } from '../../../../lib/generationSourceSlots.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GatewayError, gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../../_lib/gateway';
-import { planAttachments } from '../../../../lib/createAttach.mjs';
+import { attachCapacityAcross, planAttachments } from '../../../../lib/createAttach.mjs';
 import { prepareUploads, needsConversion } from '../../_lib/uploadConvert.mjs';
 import { pushJobHistory } from '../../_lib/jobHistory';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
@@ -57,6 +57,8 @@ export function useChatMediaGeneration({ kind, models, catalogLive, reloadCatalo
 
   const availableModels = useMemo(() => chatMediaModels(models, kind), [models, kind]);
   const model = availableModels.find((item) => item.id === modelIds[kind]) || firstOpenMediaModel(models, kind);
+  // A gated model is never switched to, so it does not count towards what can be attached.
+  const attachable = useMemo(() => attachCapacityAcross(availableModels.filter((item) => !item.gated)), [availableModels]);
   const latestAttach = useRef(null);
   useEffect(() => { latestAttach.current = { availableModels, model }; });
   const duration = supportedDuration(model, durationWanted);
@@ -141,30 +143,34 @@ export function useChatMediaGeneration({ kind, models, catalogLive, reloadCatalo
     setConsent(false);
   }
 
-  // The paperclip shown for every model: the files' types pick the slots, and the model
+  // The paperclip: files from this device ({file}) and from the Library ({asset}), in the order picked. Their types pick the slots, and the model
   // switches to this composer's one that takes the most of them. The notice is codes
   // ('unsupported'; 'switched' with the model's name; 'unused' with a count) for the composer to word.
   // HEIC, AVIF, GIF, MOV and WebM are converted first ('converting'; 'failed' carries the first failure's code).
   // A newer attach supersedes one still converting; the plan uses the composer as it is when conversion ends.
-  async function attachFromDevice(fileList) {
+  async function attachFiles(entries) {
     const seq = ++attachSeq.current;
     const epoch = sourceEpoch.current;
-    const picked = Array.from(fileList || []);
-    if (picked.some(needsConversion)) { setAttachNotice({ converting: true }); setAttachConverting(true); }
-    let prepared;
-    try { prepared = await prepareUploads(picked); } finally { if (attachSeq.current === seq) setAttachConverting(false); }
+    if (entries.some((entry) => entry.file && needsConversion(entry.file))) { setAttachNotice({ converting: true }); setAttachConverting(true); }
+    const items = [], failed = [];
+    try {
+      for (const entry of entries) {
+        if (entry.asset) { items.push({ type: entry.asset.mimeType, asset: entry.asset }); continue; }
+        const ready = await prepareUploads([entry.file]);
+        items.push(...ready.files); failed.push(...ready.failed);
+      }
+    } finally { if (attachSeq.current === seq) setAttachConverting(false); }
     if (attachSeq.current !== seq) return;
     if (sourceEpoch.current !== epoch) { setAttachNotice(null); return; }
-    const { files, failed } = prepared;
     const { availableModels: currentModels, model: currentModel } = latestAttach.current;
-    const plan = planAttachments(currentModels.filter((item) => !item.gated), currentModel, files);
+    const plan = planAttachments(currentModels.filter((item) => !item.gated), currentModel, items);
     if (!plan) { setAttachNotice(failed.length ? { failed: failed[0].code } : { unsupported: true }); return; }
     const switched = plan.model.id !== currentModel?.id;
     setAttachNotice({ switched: switched ? plan.model.name : null, unused: plan.unused.length, failed: failed[0]?.code || null });
     if (switched) selectModel(plan.model.id);
     else clearSources();
     const positions = {};
-    for (const { slot, file } of plan.assignments) pickSource(slot, file, null, (positions[slot] = (positions[slot] || 0) + 1) - 1);
+    for (const { slot, file: item } of plan.assignments) pickSource(slot, item.asset ? null : item, item.asset || null, (positions[slot] = (positions[slot] || 0) + 1) - 1);
   }
 
   async function uploadSource(file) {
@@ -273,7 +279,8 @@ export function useChatMediaGeneration({ kind, models, catalogLive, reloadCatalo
     media,
     pickSource,
     reorderSources: (slot, from, to) => { setConsent(false); setSources(prev => moveSlotSource(prev, slot, from, to)); },
-    attachFromDevice,
+    attachable,
+    attachFiles,
     attachNotice,
     converting,
     attachConverting,
