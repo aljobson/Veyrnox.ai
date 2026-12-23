@@ -304,14 +304,14 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                 </Text> : null}
             </View>
             {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
-            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
+            {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={OFFER.accent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
             {unknown ? <View style={styles.block}>
                 <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>
                 <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{t('credits.hardPaywall.unavailable')}</Text>
                 <OfferButton label={t('credits.hardPaywall.retry')} onPress={onRetry} />
             </View> : <>
                 {catalogStatus === 'loading' ? <View style={styles.row}>
-                    <ActivityIndicator color={OFFER.amber} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <ActivityIndicator color={OFFER.accent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary} accessibilityLiveRegion="polite">{t('credits.planDetails.loading')}</Text>
                 </View> : catalogStatus === 'error' ? <View style={styles.block}>
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('credits.planDetails.failed')}</Text>
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
     topBar: { alignItems: 'flex-end', backgroundColor: OFFER.canvas, paddingBottom: 4 },
     header: { gap: 8 },
-    rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: OFFER.amber },
+    rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: OFFER.accent },
     block: { gap: 8 },
     row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     account: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },

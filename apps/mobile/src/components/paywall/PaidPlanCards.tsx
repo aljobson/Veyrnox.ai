@@ -79,13 +79,13 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
             <Text maxFontSizeMultiplier={0} variant="title3" style={[styles.fg, styles.name]}>{name}</Text>
             {recommended && !enlarged ? <View style={styles.pill}><Text maxFontSizeMultiplier={0} variant="caption" style={styles.pillInk}>{t('paywallOffer.recommended')}</Text></View> : null}
         </View>
-        {recommended && enlarged ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.amber}>{t('paywallOffer.recommended')}</Text> : null}
+        {recommended && enlarged ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.accent}>{t('paywallOffer.recommended')}</Text> : null}
         <Text maxFontSizeMultiplier={0} variant="title2"  style={styles.fg}>{price}</Text>
         {trial ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.fg}>{trial}</Text> : null}
         <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{grant}</Text>
         {yearly.filter(Boolean).map(line => <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
-        {savingLine ? <Text maxFontSizeMultiplier={0} style={styles.amber}>{savingLine}</Text> : null}
-        {selected ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.amber}>{t('paywallOffer.selected')}</Text> : null}
+        {savingLine ? <Text maxFontSizeMultiplier={0} style={styles.accent}>{savingLine}</Text> : null}
+        {selected ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.accent}>{t('paywallOffer.selected')}</Text> : null}
     </Pressable>;
 }
 
@@ -94,18 +94,18 @@ const styles = StyleSheet.create({
     list: { gap: OFFER.gap },
     cadence: { flexDirection: 'row', gap: 8, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: OFFER.outline, padding: 4 },
     segment: { flex: 1, minHeight: OFFER.target, borderRadius: OFFER.radius - 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-    segmentOn: { backgroundColor: OFFER.amber },
+    segmentOn: { backgroundColor: OFFER.accent },
     segmentOnInk: { color: OFFER.ink, fontWeight: '700' },
     card: { minHeight: OFFER.target, gap: 4, padding: OFFER.inset, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: OFFER.outline, backgroundColor: OFFER.card },
-    cardOn: { borderColor: OFFER.amber, backgroundColor: OFFER.selected },
+    cardOn: { borderColor: OFFER.accent, backgroundColor: OFFER.selected },
     top: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
     name: { flexShrink: 1 },
     radio: { width: 22, height: 22, borderRadius: 11, borderWidth: OFFER.border, borderColor: OFFER.outline, alignItems: 'center', justifyContent: 'center' },
-    radioOn: { borderColor: OFFER.amber },
-    dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: OFFER.amber },
-    pill: { borderRadius: 999, backgroundColor: OFFER.amber, paddingHorizontal: 10, paddingVertical: 2 },
+    radioOn: { borderColor: OFFER.accent },
+    dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: OFFER.accent },
+    pill: { borderRadius: 999, backgroundColor: OFFER.accent, paddingHorizontal: 10, paddingVertical: 2 },
     pillInk: { color: OFFER.ink },
     fg: { color: OFFER.fg },
     secondary: { color: OFFER.secondary },
-    amber: { color: OFFER.amber },
+    accent: { color: OFFER.accent },
 });

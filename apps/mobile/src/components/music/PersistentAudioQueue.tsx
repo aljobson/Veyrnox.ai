@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthProvider';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
@@ -162,10 +161,9 @@ function PersistentAudioQueueBar({ title, position, total, playing, canPrevious,
     title: string; position: number; total: number; playing: boolean; canPrevious: boolean; canNext: boolean;
     onPrevious(): void; onNext(): void; onPlayPause(): void; onClear(): void;
 }) {
-    const insets = useSafeAreaInsets();
     const styles = useThemedStyles(sheets);
     return <View accessibilityRole="summary" accessibilityLabel={t('music.queue.title')}
-        style={[styles.bar, { paddingBottom: Math.max(ds.space.sm, insets.bottom) }]}>
+        style={[styles.bar, { paddingBottom: ds.space.sm }]}>
         <View style={styles.copy}><Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
             <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('music.queue.position', { position, total })}</Text></View>
         <View style={styles.controls}>

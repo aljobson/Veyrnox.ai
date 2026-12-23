@@ -54,7 +54,7 @@ export function OfferSummary({ children, chosen, terms, notice, status, canBuy, 
                 {terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
             </> : null}
             {notice ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{notice}</Text> : null}
-            {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.amber} accessibilityLiveRegion="polite">{status}</Text> : null}
+            {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.accent} accessibilityLiveRegion="polite">{status}</Text> : null}
         </Details>
         {showCta ? <>
             <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={t('paywallOffer.secure')}>{'🔒 '}{t('paywallOffer.secure')}</Text>
@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
     links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
     fg: { color: OFFER.fg },
     secondary: { color: OFFER.secondary },
-    amber: { color: OFFER.amber },
+    accent: { color: OFFER.accent },
 });

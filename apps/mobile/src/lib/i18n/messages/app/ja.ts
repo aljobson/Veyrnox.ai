@@ -2561,7 +2561,7 @@ export default {
   "editor.previewEmpty": "メディアやテキストを追加して編集を開始",
   "editor.previewunavailable": "プレビュー不可",
   "editor.privacyConfirm": "了解",
-  "editor.privacySummary": "アプリではWeb解析とリプレイはオフです。クラッシュレポートは別です。",
+  "editor.privacySummary": "アプリの分析は、許可した場合にのみ行われます。セッションリプレイはオフです。クラッシュレポートは別です。",
   "editor.privacyTitle": "エディターのプライバシー",
   "editor.project": "プロジェクト",
   "editor.projectmedia": "プロジェクトメディア",

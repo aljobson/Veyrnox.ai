@@ -14,7 +14,7 @@ interface OfferButtonProps {
     accessibilityRole?: 'button' | 'link';
 }
 
-// A paywall control in the fixed dark palette: 52pt for the primary action, 48pt for every other target.
+// A paywall control: 52pt for the primary action, 48pt for every other target.
 export function OfferButton({ label, onPress, variant = 'secondary', disabled = false, expanded, testID, accessibilityRole = 'button' }: OfferButtonProps) {
     const primary = variant === 'primary';
     return <Pressable testID={testID} accessibilityRole={accessibilityRole} accessibilityLabel={label} accessibilityState={{ disabled, expanded }}
@@ -27,7 +27,7 @@ export function OfferButton({ label, onPress, variant = 'secondary', disabled = 
 
 const styles = StyleSheet.create({
     base: { minHeight: OFFER.target, minWidth: OFFER.target, justifyContent: 'center', alignItems: 'center', paddingHorizontal: OFFER.inset, borderRadius: OFFER.radius },
-    primary: { minHeight: OFFER.cta, backgroundColor: OFFER.amber, alignSelf: 'stretch' },
+    primary: { minHeight: OFFER.cta, backgroundColor: OFFER.accent, alignSelf: 'stretch' },
     primaryOff: { backgroundColor: OFFER.disabledFill },
     secondary: { borderWidth: OFFER.border, borderColor: OFFER.outline, alignSelf: 'flex-start' },
     link: { paddingHorizontal: 8 },

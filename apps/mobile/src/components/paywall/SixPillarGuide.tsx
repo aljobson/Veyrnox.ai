@@ -25,7 +25,7 @@ export function SixPillarGuide() {
     return <View testID="six-pillar-guide" style={styles.guide}>
         <Text maxFontSizeMultiplier={0} variant="title3" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.guide.title')}</Text>
         {GROUPS.map(([title, note, tools]) => <View key={title} style={styles.group}>
-            <Text maxFontSizeMultiplier={0} variant="caption" accessibilityRole="header" style={styles.amber}>{t(title)}</Text>
+            <Text maxFontSizeMultiplier={0} variant="caption" accessibilityRole="header" style={styles.accent}>{t(title)}</Text>
             {note ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t(note)}</Text> : null}
             {tools.map(([name, body]) => <View key={name} style={styles.tool} accessible accessibilityLabel={`${t(name)}. ${t(body)}`}>
                 <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t(name)}</Text>
@@ -37,9 +37,9 @@ export function SixPillarGuide() {
 
 const styles = StyleSheet.create({
     guide: { gap: OFFER.gap, backgroundColor: OFFER.card, borderRadius: OFFER.radius, padding: OFFER.inset },
-    group: { gap: 8, borderStartWidth: OFFER.border, borderStartColor: OFFER.amber, paddingStart: OFFER.gap },
+    group: { gap: 8, borderStartWidth: OFFER.border, borderStartColor: OFFER.accent, paddingStart: OFFER.gap },
     tool: { gap: 2 },
     fg: { color: OFFER.fg },
     secondary: { color: OFFER.secondary },
-    amber: { color: OFFER.amber, textTransform: 'uppercase' },
+    accent: { color: OFFER.accent, textTransform: 'uppercase' },
 });

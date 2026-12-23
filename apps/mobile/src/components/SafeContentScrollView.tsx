@@ -1,3 +1,4 @@
+import { useDockInset } from '../lib/bottomBar';
 import type { ScrollViewProps, StyleProp, ViewStyle } from 'react-native';
 import { ScrollView, View } from 'react-native';
 import type { ReactNode, Ref, ComponentRef } from 'react';
@@ -27,9 +28,9 @@ export function SafeContentScrollView({ contentContainerStyle, gutter, includeTo
 
 // `footer` stays pinned under the scrolling form and above the keyboard; it then owns the bottom safe area.
 export function SafeKeyboardFormScrollView({ contentContainerStyle, gutter, includeTopInset = false, style, footer, ...props }: SafeContentProps & { footer?: ReactNode; ref?: Ref<ComponentRef<typeof ScrollView>> }) {
-    const insets = useOptionalSafeAreaInsets();
+    const insets = useOptionalSafeAreaInsets(), dockInset = useDockInset(insets.bottom);
     return <KeyboardScreen style={style as StyleProp<ViewStyle>}>
         <KeyboardFormScrollView {...props} contentContainerStyle={[contentContainerStyle, screenSafePadding(footer ? { ...insets, bottom: 0 } : insets, gutter, includeTopInset)]} />
-        {footer ? <View style={{ paddingTop: gutter / 2, paddingRight: gutter + insets.right, paddingBottom: gutter / 2 + insets.bottom, paddingLeft: gutter + insets.left }}>{footer}</View> : null}
+        {footer ? <View style={{ paddingTop: gutter / 2, paddingRight: gutter + insets.right, paddingBottom: gutter / 2 + dockInset, paddingLeft: gutter + insets.left }}>{footer}</View> : null}
     </KeyboardScreen>;
 }

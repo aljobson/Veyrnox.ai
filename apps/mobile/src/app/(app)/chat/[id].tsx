@@ -1,3 +1,4 @@
+import { useDockInset } from '../../../lib/bottomBar';
 import { guardPaidAction } from '../../../lib/hardPaywall';
 import { rawText } from '../../../lib/i18n/translate';
 import { nextOddlingInstructions, parseOddlingInstructions, watchOddlingAction } from '../../../lib/oddlingsChat';
@@ -45,7 +46,7 @@ export default function Conversation() {
     const { id, starter, asset, prompt, lyricHandoff } = useLocalSearchParams<{ id: string; starter?: string; asset?: string; prompt?: string; lyricHandoff?: string }>();
     const { api, generation } = useAuth();
     const router = useRouter();
-    const insets = useSafeAreaInsets();
+    const insets = useSafeAreaInsets(), dockInset = useDockInset(insets.bottom);
     const typing = useKeyboardOpen();
     const [title, setTitle] = useState(t('chat.chat2'));
     const [pinned, setPinned] = useState(false);
@@ -456,7 +457,7 @@ export default function Conversation() {
             <LibraryImagePicker visible={pickerOpen} chosen={images} max={maxImages} onClose={() => setPickerOpen(false)} onPick={(img) => setImages((cur) => (cur.length < maxImages && !cur.some((c) => c.assetId === img.assetId) ? [...cur, img] : cur))} />
             <SkillPickerSheet visible={skillsOpen} selectedIds={selectedIds} saving={savingSkills} onToggle={(skill) => { void toggleSkill(skill); }} onClose={() => setSkillsOpen(false)} />
             {model && price !== null ? (
-                <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(insets.bottom, 8) }]}>
+                <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(dockInset, 8) }]}>
                     <ChatComposerDeck
                         free={isFree} onVideo={() => { flushDraft(); void addVideo(roomFor(images.length, maxImages), maxImages); }}
                         model={model}

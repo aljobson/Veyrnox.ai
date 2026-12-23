@@ -59,6 +59,7 @@ import { Icon } from '../ui/Icon';
 import { EditorLoadState, useOpening } from './EditorLoadState';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { BottomBarHeight } from '../../lib/bottomBar';
 import { editorLayoutBudget } from '../../lib/editorLayoutBudget';
 import { editorTopInset } from '../../lib/editorSafeInsets';
 import { editorManualCommitEnabled, EDITOR_SERVER_EXPORT_ENABLED } from '../../lib/editorFlag';
@@ -216,9 +217,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     }
     const openGenerate = (kind: Kind, prompt = '') => setGenerate({ visible: true, kind, prompt, frame: clampFrame(frameStore.get()), owner: getCacheUser() });
     // Short phones: shrink the preview so the toolbars and tool rail are never pushed off screen.
-    const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions(); const insets = useContext(SafeAreaInsetsContext);
+    const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions(); const insets = useContext(SafeAreaInsetsContext), barHeight = useContext(BottomBarHeight);
     const topInset = editorTopInset(Platform.OS, insets?.top, windowHeight);
-    const budget = editorLayoutBudget({ windowWidth, windowHeight, fontScale, topInset, bottomInset: insets?.bottom ?? 0,
+    const budget = editorLayoutBudget({ windowWidth, windowHeight, fontScale, topInset, bottomInset: barHeight || (insets?.bottom ?? 0),
         trackCount: document ? timelineOf(document.timeline).tracks.length : 1 });
     const previewHeight = advanced ? budget.previewHeight : Math.max(72, Math.min(178, Math.round(windowHeight * (panelOpen ? 0.1 : 0.14))));
     const timeline = timelineOf(document?.timeline);
