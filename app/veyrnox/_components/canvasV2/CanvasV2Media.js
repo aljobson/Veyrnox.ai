@@ -50,7 +50,7 @@ function CardVideo({ source, title, active }) {
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState({ now: 0, length: null });
   useEffect(() => {
-    if (!active) { video.current?.pause(); return; }
+    if (!active) { video.current?.pause(); setMuted(true); return; }
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     video.current?.play()?.catch(() => { /* the browser refused; the Play button is there */ });
   }, [active]);
@@ -101,7 +101,7 @@ export function CanvasV2Media({ media, title, active = false, large = false }) {
 export function CanvasV2Thumb({ node, className = 'h-14 w-14' }) {
   const source = useCanvasV2MediaSource(node.media);
   const picture = source.poster || (source.kind === 'image' ? source.url : null);
-  const box = `${className} shrink-0 rounded-xl bg-[#191B20] object-cover`;
+  const box = `${className} shrink-0 rounded-xl bg-vx-panel object-cover`;
   if (picture) return <img src={picture} alt="" draggable={false} className={box} />;
   if (source.kind === 'video' && source.url) return <video src={source.url} muted playsInline preload="metadata" aria-hidden="true" className={box} />;
   return <span aria-hidden="true" className={`${box} flex items-center justify-center overflow-hidden p-1 text-[9px] leading-[11px] text-[#B6BBC5]`}>

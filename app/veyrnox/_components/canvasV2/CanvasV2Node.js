@@ -26,7 +26,7 @@ export function CanvasV2Node({ node, selected, connecting, canReceive, onSelect,
   const typeLabel = t(`app.canvasV2.node.${node.type}`);
   const title = node.title || typeLabel;
   const target = connecting && canReceive;
-  const edge = connecting === node.id ? 'border-vx-accent' : selected ? 'border-white' : target ? 'border-dashed border-vx-accent' : 'border-transparent group-hover:border-[#6B7080]';
+  const edge = connecting === node.id ? 'border-vx-accent' : selected ? 'border-white' : target ? 'border-dashed border-vx-accent' : 'border-transparent group-hover:border-vx-field';
   return <article data-canvas-v2-node={node.id} aria-label={t('app.canvasV2.nodeLabel', { title, type: typeLabel })}
     onPointerDown={event => onDragStart(event, node, target)}
     style={{ transform: `translate(${node.x}px, ${node.y}px)`, width: CANVAS_V2_NODE.width, height: CANVAS_V2_NODE.height }}

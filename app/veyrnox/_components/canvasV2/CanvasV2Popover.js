@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 
-export const POPOVER = 'rounded-2xl border border-[#34373F] bg-[#111216] shadow-[0_12px_32px_rgba(0,0,0,.5)]';
+export const POPOVER = 'rounded-2xl border border-vx-border-boost bg-[#111216] shadow-[0_12px_32px_rgba(0,0,0,.5)]';
 export const ICON_BUTTON = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#F7F8FA] hover:bg-[#2A2D34] focus-visible:outline-2 focus-visible:outline-vx-accent aria-disabled:cursor-not-allowed aria-disabled:text-[#6B7080] aria-pressed:text-vx-accent';
 
 /** A button that opens a small panel. Escape or a press outside closes it, and Escape returns focus to the button. */

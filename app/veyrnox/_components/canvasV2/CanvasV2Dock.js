@@ -6,7 +6,7 @@ import { CanvasV2AddMenu } from './CanvasV2AddMenu';
 import { CanvasV2MenuItem, CanvasV2Popover, ICON_BUTTON } from './CanvasV2Popover';
 
 const HELP_TIPS = ['pan', 'zoom', 'link', 'spend'];
-const BAR = 'pointer-events-auto flex items-center rounded-2xl bg-[#111216] p-1 shadow-[0_12px_32px_rgba(0,0,0,.5)]';
+const BAR = 'pointer-events-auto flex items-center rounded-2xl bg-[#111216] px-1 py-1 shadow-[0_12px_32px_rgba(0,0,0,.5)]';
 
 function Tool({ icon, label, ...props }) {
   return <button type="button" aria-label={label} title={label} className={ICON_BUTTON} {...props}><Icon name={icon} size={18} /></button>;

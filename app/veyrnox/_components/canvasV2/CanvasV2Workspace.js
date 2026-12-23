@@ -141,7 +141,7 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     setViewport(fitCanvasV2(workspace.nodes, size.width, size.height));
   }, [workspace, size]);
 
-  // A change started under one account never lands on another account's board: late replies are dropped here.
+  // A change started under one account never lands on another account's board.
   const commit = useCallback(change => {
     if (ownerRef.current !== owner) return;
     setWorkspace(current => {
@@ -159,11 +159,18 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     return value ? updateCanvasV2Node(current, id, value) : current;
   }), [commit]);
 
+  const patchSaved = (account, id, patch) => {
+    let board = null;
+    try { board = parseWorkspaceAny(storage()?.getItem(canvasV2StorageKey(account)), null, { allowList: CANVAS_V2_EXAMPLE_ASSETS }); } catch { /* storage is blocked; there is no board to update */ }
+    if (board?.nodes.some(item => item.id === id)) persist(updateCanvasV2Node(board, id, patch), account);
+  };
+
   useCanvasV2Jobs(workspace?.nodes || NO_NODES, patchNode);
 
   const create = async (node, choice) => {
-    if (!choice || inFlight.current.has(node.id)) return;
-    inFlight.current.add(node.id);
+    const flight = `${owner}:${node.id}`; // two accounts can hold cards with the same id
+    if (!choice || inFlight.current.has(flight)) return;
+    inFlight.current.add(flight);
     const prompt = canvasV2PromptFor(workspace, node.id);
     const references = node.settings?.refs === false ? [] : canvasV2ImageReferences(workspace, node.id);
     const request = { model: choice.model, prompt, settings: node.settings, references, price: choice.price };
@@ -172,10 +179,12 @@ export function CanvasV2Workspace({ requestedStarter = 'blank' }) {
     setComposerNotice({ id: node.id, text: '' });
     patchNode(node.id, { model: choice.model.id, run: { state: 'submitting', idempotencyKey: key, sent } });
     const run = await submitCanvasV2Run({ fetcher: gatewayFetch, ...request, idempotencyKey: key });
-    inFlight.current.delete(node.id);
-    if (ownerRef.current !== owner) return;
+    inFlight.current.delete(flight);
     const { error, expectedCredits, ...saved } = run;
-    patchNode(node.id, { run: error && run.state !== 'failed' ? { state: 'idle' } : { ...saved, ...(error ? { error, sent } : {}) } });
+    const patch = { run: error && run.state !== 'failed' ? { state: 'idle' } : { ...saved, ...(error ? { error, sent } : {}) } };
+    // The account changed while this was sent: the result belongs on the board of the account that paid for it.
+    if (ownerRef.current !== owner) { patchSaved(owner, node.id, patch); return; }
+    patchNode(node.id, patch);
     if (run.state === 'queued') {
       notifyBalanceChanged();
       pushJobHistory({ job_id: run.jobId, model_id: choice.model.id, name: choice.model.name, credits: run.confirmedCredits, prompt });

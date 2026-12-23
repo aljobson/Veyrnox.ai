@@ -9,9 +9,9 @@ import { CanvasV2MenuItem, CanvasV2Popover, ICON_BUTTON } from './CanvasV2Popove
 
 const RUNNING = new Set(['submitting', 'queued', 'running']);
 const PICKER = 'inline-flex min-h-11 max-w-[13rem] shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-[#F7F8FA] hover:bg-[#202227] focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50';
-const PANEL = 'bottom-12 start-0 max-h-[min(22rem,50vh)] overflow-y-auto p-2';
+const PANEL = 'bottom-12 start-0 max-h-[min(22rem,50vh)] overflow-y-auto px-2 py-2';
 const OPTION = 'inline-flex min-h-11 min-w-14 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-vx-accent';
-const option = on => `${OPTION} ${on ? 'border-[#6B7080] bg-[#2A2D34] text-[#F7F8FA]' : 'border-[#34373F] text-[#B6BBC5] hover:text-[#F7F8FA]'}`;
+const option = on => `${OPTION} ${on ? 'border-vx-field bg-[#2A2D34] text-vx-fg' : 'border-vx-border text-vx-fg-body hover:text-vx-fg'}`;
 
 /** An input with its real preview: the picture or poster for media, the opening words for text. */
 function InputChip({ node, onRemove }) {

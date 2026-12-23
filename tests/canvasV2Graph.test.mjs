@@ -63,12 +63,12 @@ test('loading drops unsafe media, foreign URLs, bad ids and edges into prompt no
   assert.deepEqual(parsed.edges, [{ id: 'edge-2', from: 'prompt-1', to: 'image-1' }]);
 });
 
-test('a mid-flight pricing or submitting state reloads as idle, so nothing resubmits on load', () => {
+test('a mid-flight pricing state reloads as idle and a cut-off send as an unclear failure, so nothing resubmits on load', () => {
   const parsed = parseCanvasV2({ version: 2, kind: 'blank', viewport: {}, nodes: [
     { id: 'image-1', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'submitting', idempotencyKey: 'idem-test-1' } },
     { id: 'image-2', type: 'image', title: '', body: '', x: 0, y: 0, run: { state: 'running', jobId: 'job_1' } },
   ], edges: [] });
-  assert.equal(parsed.nodes[0].run.state, 'idle');
+  assert.equal(parsed.nodes[0].run.state, 'failed');
   assert.equal(parsed.nodes[0].run.idempotencyKey, 'idem-test-1');
   assert.deepEqual(parsed.nodes[1].run, { state: 'running', jobId: 'job_1' });
 });
@@ -217,4 +217,16 @@ test('a new card never lands on top of another card', async () => {
   const crowded = { nodes: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, x: (i % 6) * 100, y: Math.floor(i / 6) * 100 })) };
   const far = openCanvasV2Spot(crowded, { x: 0, y: 0 });
   assert.ok(crowded.nodes.every(node => clear(far, node)), 'still finds open space on a crowded board');
+});
+
+test('a send cut off by a reload or an account switch keeps its key, so the retry is not a second charge', async () => {
+  const { addCanvasV2Node, emptyCanvasV2, parseWorkspaceAny, serializeCanvasV2, updateCanvasV2Node } = await import('../app/veyrnox/_lib/canvasV2Graph.mjs');
+  const { canvasV2AttemptKey } = await import('../app/veyrnox/_lib/canvasV2Run.js');
+  const start = addCanvasV2Node(emptyCanvasV2(), 'image', { x: 0, y: 0 });
+  const id = start.nodes[0].id;
+  const reload = run => parseWorkspaceAny(serializeCanvasV2(updateCanvasV2Node(start, id, { run })), null).nodes[0].run;
+  const run = reload({ state: 'submitting', idempotencyKey: 'original-key', sent: 'abc-123' });
+  assert.deepEqual(run, { state: 'failed', error: 'send_failed', idempotencyKey: 'original-key', sent: 'abc-123' });
+  assert.equal(canvasV2AttemptKey(run, () => 'fresh-key', 'abc-123'), 'original-key');
+  assert.deepEqual(reload({ state: 'submitting' }), { state: 'idle' });
 });

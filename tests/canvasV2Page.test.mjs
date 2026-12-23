@@ -41,7 +41,7 @@ test('nothing spends on load: one generation request, sent only from the Create 
   assert.doesNotMatch(all, /['"`]\/generations['"`]/, 'components never post directly');
   const workspace = sources['CanvasV2Workspace.js'];
   assert.equal(workspace.match(/submitCanvasV2Run\(/g).length, 1);
-  assert.match(workspace, /const create = async \(node, choice\) => \{\n    if \(!choice \|\| inFlight\.current\.has\(node\.id\)\) return;/, 'a double tap is ignored');
+  assert.match(workspace, /const create = async \(node, choice\) => \{\n[^\n]*\n    if \(!choice \|\| inFlight\.current\.has\(flight\)\) return;/, 'a double tap is ignored');
   assert.match(sources['CanvasV2Composer.js'], /onClick=\{\(\) => onCreate\(chosen\)\}/);
   assert.doesNotMatch(sources['useCanvasV2Jobs.js'], /method: 'POST'|submitCanvasV2Run/, 'polling only reads');
   assert.match(read('app/veyrnox/_lib/canvasV2Run.js'), /confirmed_credits: price, max_charge_credits: price/);
@@ -92,9 +92,9 @@ test('card 04 title, plan and length agree with the 8 s model in every language'
   assert.match(sources['CanvasV2Composer.js'], /canvasV2ClipSeconds\(model, node\.settings\)/, 'the length note uses the real clip length');
 });
 
-test('an account switch closes open files and drops replies meant for the last account', () => {
+test('an account switch closes open files and saves a late reply to the account that sent it', () => {
   const workspace = sources['CanvasV2Workspace.js'];
   assert.match(workspace, /ownerRef\.current = account;\n\s+setOwner\(account\);\n\s+setFiles\(null\)/);
   assert.match(workspace, /const commit = useCallback\(change => \{\n    if \(ownerRef\.current !== owner\) return;/);
-  assert.match(workspace, /inFlight\.current\.delete\(node\.id\);\n    if \(ownerRef\.current !== owner\) return;/);
+  assert.match(workspace, /if \(ownerRef\.current !== owner\) \{ patchSaved\(owner, node\.id, patch\); return; \}/);
 });

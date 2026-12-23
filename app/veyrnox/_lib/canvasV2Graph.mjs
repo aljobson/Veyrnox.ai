@@ -45,6 +45,8 @@ function cleanSettings(value) {
 }
 
 // A saved run keeps only what a reload needs to resume polling; a mid-flight pricing or confirm state is not resumable.
+// A send that was cut off may have been charged, so it comes back as an unclear failure with its key, and a retry of
+// the same request replays it instead of paying twice.
 function cleanRun(value) {
   if (!object(value) || !CANVAS_V2_RUN_STATES.includes(value.state)) return undefined;
   const state = ['pricing', 'confirm', 'submitting'].includes(value.state) ? 'idle' : value.state;
@@ -54,6 +56,7 @@ function cleanRun(value) {
   if (typeof value.sent === 'string' && /^[a-z0-9-]{3,24}$/.test(value.sent)) out.sent = value.sent;
   if (Number.isInteger(value.confirmedCredits) && value.confirmedCredits >= 0) out.confirmedCredits = value.confirmedCredits;
   if (typeof value.error === 'string' && value.error) out.error = clip(value.error, CANVAS_V2_LIMITS.error);
+  if (value.state === 'submitting' && out.idempotencyKey) return { ...out, state: 'failed', error: 'send_failed' };
   if ((state === 'queued' || state === 'running') && !out.jobId) return { state: 'idle' };
   return out;
 }
