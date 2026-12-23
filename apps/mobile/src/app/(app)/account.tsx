@@ -8,14 +8,14 @@ import { Button, Card, ListRow, Text, PriceText, themedStyles, useThemedStyles }
 
 import { Link, Stack, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Linking, ScrollView, Switch, View } from 'react-native';
+import { Linking, Platform, ScrollView, Switch, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { runExclusiveRestore } from '../../billing/storePurchaseStore';
 import { acceptOffer } from '../../billing/acceptedOffer';
 import { fetchProfile, type Profile } from '../../lib/auth/accountCalls';
 import { signInMethodKey } from '../../lib/accountSecurity';
-import { LEGAL_LINKS, SUPPORT_EMAIL } from '../../lib/account';
+import { APP_STORE_REVIEW_URL, LEGAL_LINKS, SUPPORT_EMAIL } from '../../lib/account';
 import { usePush } from '../../push/pushContext';
 import { ds, LIST_END_PADDING } from '../../theme';
 import { CREATOR_PROFILE_ENABLED, fetchVibeStatus, withVibeDeadline } from '../../lib/creatorProfile';
@@ -247,6 +247,7 @@ export default function Account() {
                 <Link href="/help" asChild>
                     <Row icon="help" label={t('account.help')} />
                 </Link>
+                {Platform.OS === 'ios' ? <Row icon="star" label={t('account.rateApp')} onPress={() => void Linking.openURL(APP_STORE_REVIEW_URL).catch(() => undefined)} /> : null}
             </Section>
 
             <Section title={t('account.safetySection')}>

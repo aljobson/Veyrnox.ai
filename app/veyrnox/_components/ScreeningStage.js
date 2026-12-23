@@ -66,7 +66,13 @@ export function ScreeningStage({ copy }) {
         {isBreakthrough ? (
           <div id="panel-breakthrough" role="tabpanel" aria-labelledby="tab-breakthrough" className="mt-8 grid items-center gap-8 lg:grid-cols-[1fr_420px] lg:gap-16">
             <div>
-              <p className="max-w-[52ch] text-lg text-vx-fg-body leading-relaxed">{copy.breakthroughSummary}</p>
+              <p className="sr-only">{copy.breakthroughSummary}</p>
+              <ul className="max-w-[52ch] space-y-3 text-lg text-vx-fg-body leading-relaxed">
+                {copy.breakthroughPoints.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+              <p className="mt-6 text-lg font-bold text-vx-fg">{copy.breakthroughClose}</p>
               <Link href={copy.modelsHref} className="mt-7 inline-flex min-h-11 items-center text-[15px] font-bold text-vx-fg underline decoration-vx-border decoration-2 underline-offset-4 hover:text-vx-accent hover:decoration-vx-accent">
                 {copy.exploreModels}
               </Link>
@@ -77,7 +83,7 @@ export function ScreeningStage({ copy }) {
           </div>
         ) : (
           <div id="panel-product" role="tabpanel" aria-labelledby="tab-product" className="mt-8 space-y-6">
-            <p className="max-w-[68ch] text-lg text-vx-fg-body leading-relaxed">{copy.productSummary}</p>
+            <p className="sr-only">{copy.productSummary}</p>
             <div className="overflow-hidden rounded-2xl border border-vx-border bg-vx-base">
               <FilmPlayer film={LANDING_FILM} label={copy.productTitle} />
             </div>

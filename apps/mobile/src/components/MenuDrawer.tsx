@@ -1,10 +1,11 @@
 import { ToolGrid, ToolDrawing, useToolColors } from './ToolGrid';
 import { rawText } from '../lib/i18n/translate';
-import { I18nManager } from 'react-native';
 import { Button, ListRow, Text, Icon, themedStyles, useThemedStyles } from './ui';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from './ui/useReducedMotion';
+import { clampPull, shouldCloseDrawer } from '../lib/drawerSwipe';
 import { setMenuOpen } from '../lib/menuOpen';
-import { AccessibilityInfo, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, I18nManager, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
@@ -46,7 +47,7 @@ export function MenuButton({ palette }: { palette?: Palette }) {
     );
 }
 
-function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClose: () => void; onDismiss: () => void }) {
+export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClose: () => void; onDismiss: () => void }) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const palette = useToolColors();
@@ -58,26 +59,39 @@ function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClose: () =
     const slide = useRef(new Animated.Value(0)).current;
     const [closed, setClosed] = useState<Record<string, boolean>>({});
     const [mounted, setMounted] = useState(open);
-    const [still, setStill] = useState(false);
+    const still = useReducedMotion();
+    // The finger's drag, in points, added to the slide: a swipe toward the edge pulls the drawer closed.
+    const drag = useRef(new Animated.Value(0)).current;
+    const closeSign = I18nManager.isRTL ? 1 : -1;
     const [profile, setProfile] = useState<Profile | null>(null);
     const active = activeItemKey(pathname);
 
     useEffect(() => {
-        let alive = true;
-        AccessibilityInfo.isReduceMotionEnabled().then((on) => alive && setStill(on)).catch(() => {});
-        return () => {
-            alive = false;
-        };
-    }, []);
-
-    useEffect(() => {
         if (open) {
             setMounted(true);
+            drag.setValue(0);
             Animated.timing(slide, { toValue: 1, duration: still ? 0 : 220, useNativeDriver: true }).start();
         } else if (mounted) {
             Animated.timing(slide, { toValue: 0, duration: still ? 0 : 180, useNativeDriver: true }).start(() => setMounted(false));
         }
-    }, [open, mounted, slide, still]);
+    }, [open, mounted, slide, still, drag]);
+
+    // The parent passes a new onClose on each render. Read the latest one at release, so the responder stays stable mid-drag.
+    const latestClose = useRef(onClose);
+    useLayoutEffect(() => { latestClose.current = onClose; });
+    const panResponder = useMemo(() => PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) => closeSign * gesture.dx > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderMove: (_, gesture) => drag.setValue(closeSign * clampPull(closeSign * gesture.dx)),
+        onPanResponderRelease: (_, gesture) => {
+            const pull = clampPull(closeSign * gesture.dx);
+            if (shouldCloseDrawer(pull, closeSign * gesture.vx, drawerWidth)) {
+                Animated.timing(drag, { toValue: closeSign * drawerWidth, duration: still ? 0 : 150, useNativeDriver: true }).start(() => latestClose.current());
+            } else {
+                Animated.timing(drag, { toValue: 0, duration: still ? 0 : 160, useNativeDriver: true }).start();
+            }
+        },
+        onPanResponderTerminate: () => Animated.timing(drag, { toValue: 0, duration: still ? 0 : 160, useNativeDriver: true }).start(),
+    }), [drag, closeSign, drawerWidth, still]);
 
     // Your name on the account pill; it is read when the drawer opens and falls back to "Account" until it arrives.
     useEffect(() => {
@@ -104,9 +118,10 @@ function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClose: () =
                 </Animated.View>
                 <Animated.View
                     accessibilityViewIsModal
+                    {...panResponder.panHandlers}
                     style={[
                         styles.drawer, { backgroundColor: palette.bg },
-                        { width: drawerWidth, paddingTop: insets.top + 8, paddingBottom: insets.bottom, paddingStart: I18nManager.isRTL ? insets.right : insets.left, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [I18nManager.isRTL ? drawerWidth : -drawerWidth, 0] }) }] },
+                        { width: drawerWidth, paddingTop: insets.top + 8, paddingBottom: insets.bottom, paddingStart: I18nManager.isRTL ? insets.right : insets.left, transform: [{ translateX: Animated.add(slide.interpolate({ inputRange: [0, 1], outputRange: [I18nManager.isRTL ? drawerWidth : -drawerWidth, 0] }), drag) }] },
                     ]}
                 >
                     <View style={styles.top}>

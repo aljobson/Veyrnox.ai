@@ -318,6 +318,12 @@
     "ratio": 1.67
   },
   {
+    "id": "account.rateApp",
+    "english": "Rate this app",
+    "translation": "Оценить это приложение",
+    "ratio": 1.69
+  },
+  {
     "id": "account.legal.aup",
     "english": "Acceptable use policy",
     "translation": "Политика допустимого использования",

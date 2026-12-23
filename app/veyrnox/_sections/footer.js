@@ -5,6 +5,7 @@ import { Logo } from '../_components/Logo';
 import { PrintOnView } from '../_components/PrintOnView';
 import { ENTITY } from '../../legal/_lib/entity';
 import { rich } from '../../../lib/i18n/rich';
+import { appStoreReviewUrl } from '../../../lib/appRating.js';
 import { LEGAL_UPDATED } from '../../../lib/legalUpdated.mjs';
 import { localizedHref, localeInfo } from '../../../lib/i18n/locales.mjs';
 import {
@@ -175,6 +176,8 @@ export function ClosingCTA({ locale = 'en', t }) {
 // (every public page but the home page), so the gap is not doubled.
 export function FooterForest({ locale = 'en', t, flush = false }) {
   const info = localeInfo(locale);
+  // Null until the store page is live (lib/appRating.js); then the row appears after Contact.
+  const rateUrl = appStoreReviewUrl();
   return (
     <footer className={`${flush ? '' : 'mt-28 sm:mt-36 '}border-t border-vx-border`}>
       <div className="max-w-[1300px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -202,6 +205,7 @@ export function FooterForest({ locale = 'en', t, flush = false }) {
                     <FooterLink href={localizedHref(locale, it.href)}>{t.label(it.label)}</FooterLink>
                   </li>
                 ))}
+                {rateUrl && col.group === 'Company' ? <li data-footer-rate><FooterLink href={rateUrl}>{t.label('Rate the app')}</FooterLink></li> : null}
               </ul>
             </div>
           ))}

@@ -14,6 +14,7 @@ import {
 import { Composer, ScheduledPosts } from './Composer';
 import { DraftReview } from './DraftReview';
 import NetworkLogo from './NetworkLogo';
+import { AccountAvatar } from './AccountAvatar';
 import BlueskyConnect from './BlueskyConnect';
 import { ApprovalRequests } from './ApprovalRequests';
 import BrandSwitcher from './BrandSwitcher';
@@ -89,6 +90,10 @@ function PublishControls({ initialJobId, initialUploadId }) {
   const [confirmDisconnect, setConfirmDisconnect] = useState(null);
   const [postsRefreshToken, setPostsRefreshToken] = useState(0);
   const [reusablePost, setReusablePost] = useState(null);
+  // Account pictures that failed to load (a network CDN outside img-src, or an expired signed link): show the logo.
+  // Keep new local state after the established slots used by offline SSR fixtures.
+  const [failedAvatars, setFailedAvatars] = useState(() => new Set());
+  const avatarFailed = useCallback((url) => setFailedAvatars((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -204,11 +209,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
         {active.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-vx-border p-3">
             <div className="flex items-center gap-3 min-w-0">
-              {a.avatar_url
-                ? <img loading="lazy" decoding="async" src={a.avatar_url} alt="" className="h-9 w-9 rounded-full shrink-0" />
-                : <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-vx-panel text-vx-fg-muted text-xs font-bold shrink-0">
-                    <NetworkLogo network={a.network} />
-                  </span>}
+              <AccountAvatar url={a.avatar_url} network={a.network} failed={failedAvatars.has(a.avatar_url)} onFailed={avatarFailed} />
               <div className="min-w-0">
                 <div className="text-sm font-bold text-vx-fg truncate">{a.display_name || a.external_account_id}</div>
                 <div className="flex items-center gap-1.5 text-xs text-vx-fg-muted"><NetworkLogo network={a.network} className="h-3.5 w-3.5" />{networkName(a.network)} · {tOr(t, `app.publish.connect.status.${a.status}`, a.status)}</div>

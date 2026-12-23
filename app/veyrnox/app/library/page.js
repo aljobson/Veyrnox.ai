@@ -23,7 +23,7 @@ import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readVie
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
 import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
 import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
-import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
+import { hydrateFromHistory, hydrateRows, hydrationLog, markHydrated, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
 import { DeviceLibrary, DeviceUploadButton } from '../../_components/DeviceLibrary';
@@ -94,6 +94,8 @@ export default function Library() {
   const [nextCursor, setNextCursor] = useState(null);
   const [listLive, setListLive] = useState(null);
   const rowsRef = useRef(rows);
+  // When each job was last hydrated, for this account (UAT INFO-8).
+  const hydratedRef = useRef(hydrationLog(null));
   rowsRef.current = rows;
   const [selected, setSelected] = useState([]);
   const [editing, setEditing] = useState(false);
@@ -158,37 +160,23 @@ export default function Library() {
   useLibraryRefresh({ actor, pageSize: PAGE * 2, setRows, setListLive, syncFavourites });
 
   // fetch: hydrate the visible window's real state; then poll the in-flight ones.
-  // Growing the window re-hydrates a bounded page.
+  // Growing the window hydrates only rows that are new to it or were hydrated over 10 minutes ago (UAT INFO-8).
   useEffect(() => {
     if(!actor)return;
+    if (hydratedRef.current.actor !== actor) hydratedRef.current = hydrationLog(actor);
+    const log = hydratedRef.current;
     let cancelled = false;
     (async () => {
       const window_ = collapseMusicVideos(rowsRef.current).slice(0, visible);
-      const results = await Promise.all(window_.map(async (h) => {
-        try {
-          const j = await gatewayFetch(`/jobs/${h.job_id}`);
-          const merged = { ...h, ...j };
-          if (j.state === 'succeeded') {
-            try {
-              const a = await gatewayFetch(`/jobs/${h.job_id}/asset`);
-              return { ...merged, asset_url: a.url, mime_type: a.mime_type, has_asset: true, held: false, asset_expires_at: a.asset_expires_at };
-            } catch (e) { return e.code === 'held' ? { ...merged, held: true, has_asset: false, asset_url: undefined } : merged; }
-          }
-          return merged;
-        } catch (e) {
-          if (e instanceof GatewayError && e.status === 404) {
-            // 404 is also what the route returns for a job that is not ours,
-            // or one aged out of the window. Rendering it as `failed` made
-            // the card show a +credits refund delta that never happened.
-            return { ...hydrateFromHistory(h), state: 'unknown' };
-          }
-          // Offline or a 5xx: say so rather than leaving every card reading
-          // QUEUED with a shimmer for a job that finished an hour ago.
-          return { ...hydrateFromHistory(h), state: 'unknown' };
-        }
-      }));
-      if (!cancelled) {
+      const now = Date.now();
+      const { results, done } = await hydrateRows(window_, log, {
+        fetchJson: gatewayFetch,
+        isNotFound: (e) => e instanceof GatewayError && e.status === 404,
+        now,
+      });
+      if (!cancelled && results.length) {
         setRows((prev) => mergeHydrated(prev, results));
+        markHydrated(log, done, now);
       }
     })();
     return () => { cancelled = true; };
