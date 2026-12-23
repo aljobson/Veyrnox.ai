@@ -20,6 +20,6 @@ export default async function CanvasPage({ searchParams }) {
   const params = await searchParams;
   const requestedStarter = CANVAS_STARTERS.includes(params?.starter) ? params.starter : 'blank';
   // Canvas V2 (Phase 1) stays behind CANVAS_V2_ENABLED, off in production; with it off this page is unchanged.
-  if (canvasV2Enabled()) return <div className="min-h-dvh bg-[#202227] text-vx-fg"><AppNav active="canvas"/><Main><CanvasV2Workspace requestedStarter={requestedStarter}/></Main></div>;
+  if (canvasV2Enabled()) return <div className="vx-dark-scope min-h-dvh bg-[#202227] text-vx-fg"><AppNav active="canvas" immersive/><Main><CanvasV2Workspace requestedStarter={requestedStarter}/></Main></div>;
   return <div className="min-h-dvh bg-vx-base text-vx-fg"><AppNav active="canvas"/><Main><CanvasWorkspace requestedStarter={requestedStarter}/></Main></div>;
 }

@@ -1,5 +1,8 @@
 import { screenSafePadding } from '../src/components/SafeContentScrollView';
 
+declare const require: (id: string) => any;
+declare const __dirname: string;
+
 describe('safe content layout', () => {
     const landscape = { top: 0, right: 59, bottom: 21, left: 59 };
 
@@ -20,4 +23,11 @@ describe('safe content layout', () => {
             paddingLeft: 16,
         });
     });
+});
+
+test('a page above the app bar does not add the home indicator space again, and a sheet over the bar keeps it', () => {
+    const { readFileSync } = require('fs');
+    const read = (file: string): string => readFileSync(require('path').join(__dirname, '..', 'src', 'components', file), 'utf8');
+    expect(read('SafeContentScrollView.tsx').match(/const insets = usePageInsets\(\);/g)).toHaveLength(2);
+    for (const sheet of ['create/OptionSheet.tsx', 'music/MusicPublication.tsx']) expect(read(sheet)).toContain('<BottomBarHeight.Provider value={0}>');
 });

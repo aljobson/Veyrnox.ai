@@ -1,3 +1,4 @@
+import { BottomBarHeight } from '../../lib/bottomBar';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Modal, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
@@ -71,7 +72,7 @@ function PublicationBody({ song }: { song: MusicSongDetail }) {
         {message ? <Text accessibilityRole="alert">{message}</Text> : null}
         {state.pending ? <Button label={t('musicPublication.retry')} disabled={state.busy || read?.state !== 'on'} onPress={() => void flow.publish(state.pending!)} /> : null}
         <Modal visible={open} animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
-            <SafeKeyboardFormScrollView contentContainerStyle={s.dialog} gutter={ds.space.lg}>
+            <BottomBarHeight.Provider value={0}><SafeKeyboardFormScrollView contentContainerStyle={s.dialog} gutter={ds.space.lg}>
                 <Text variant="title2">{t('musicPublication.title')}</Text>
                 <Text>{t('musicPublication.explanation')}</Text>
                 <Text>{t('music.version', { number: song.versions.find(v => v.id === (state.pending?.version_id ?? song.version_id))?.version_number ?? 1 })}</Text>
@@ -89,7 +90,7 @@ function PublicationBody({ song }: { song: MusicSongDetail }) {
                     disabled={state.busy || read?.state !== 'on' || (!state.pending && (!rights || !publicHandle(handle) || !publicationName(name)))}
                     onPress={() => void flow.publish(state.pending ?? { version_id: song.version_id, handle, display_name: name.trim(), allow_comments: comments, allow_remixes: remixes, rights_confirmed: true })} />}
                 <Button variant="tertiary" label={t('music.cancel')} onPress={() => setOpen(false)} />
-            </SafeKeyboardFormScrollView>
+            </SafeKeyboardFormScrollView></BottomBarHeight.Provider>
         </Modal>
     </View>;
 }
