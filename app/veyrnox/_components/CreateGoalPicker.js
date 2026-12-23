@@ -10,7 +10,8 @@ export function CreateGoalPicker({ goal, onChange }) {
   const { t } = useI18n();
   const row = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-sm font-medium focus-visible:outline-2 focus-visible:outline-vx-accent';
   const current = CREATE_GOALS.some(option => option.id === goal) ? goal : CREATE_GOALS[0].id;
-  return <CreateControlMenu data-testid="create-workflow" label={t('app.create.goal.label')} value={<span className="capitalize">{t(`public.library.${current}`)}</span>} valueText={t(`public.library.${current}`)}
+  const currentLabel = t(`public.library.${current}`);
+  return <CreateControlMenu data-testid="create-workflow" label={t('app.create.goal.label')} value={<span className="capitalize">{currentLabel}</span>} valueText={currentLabel}
     icon={current} closeLabel={t('app.templates.close')} triggerProps={{ 'data-testid': 'create-goal-menu' }}>
     <div role="group" aria-label={t('app.create.goal.label')} className="flex flex-col gap-1">
       {CREATE_GOALS.map(option => <button key={option.id} type="button" data-chip-option data-testid={`create-goal-${option.id}`} aria-pressed={goal === option.id} onClick={() => onChange(option.id)}
