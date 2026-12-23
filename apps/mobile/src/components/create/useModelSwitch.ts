@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useHandoffScope } from '../../lib/useHandoffScope';
 import type { createHandoff } from '../../lib/createHandoff';
@@ -10,12 +10,13 @@ export type CreateRoute = ReturnType<typeof createHandoff>;
 // files typed or added so far. The draft is saved first, and a blur or account change in between cancels the switch.
 // A switch that fails (navigation refused, say) leaves the form as it was and calls onFail, so the person is told.
 // The Create tab passes openEntry: it shows the new model in place, because replacing the route would leave the tab.
-export function useModelSwitch(flush: () => Promise<void>, onFail: () => void, openEntry?: (route: CreateRoute) => void) {
+// `locked` (a run or an upload is going) closes the list, so it does not come back open when that ends.
+export function useModelSwitch(flush: () => Promise<void>, onFail: () => void, openEntry?: (route: CreateRoute) => void, locked = false) {
     const router = useRouter();
     const beginHandoff = useHandoffScope();
     const [picking, setPicking] = useState(false);
-    const open = useCallback(() => setPicking(true), []);
-    const close = useCallback(() => setPicking(false), []);
+    const toggle = useCallback(() => setPicking(open => !open), []);
+    useEffect(() => { if (locked) setPicking(false); }, [locked]);
     const change = useCallback(async (current: CatalogModel, target: CatalogModel | undefined, route: (target: CatalogModel) => CreateRoute) => {
         setPicking(false);
         if (!target || target.id === current.id) return;
@@ -28,5 +29,5 @@ export function useModelSwitch(flush: () => Promise<void>, onFail: () => void, o
             if (valid()) onFail();
         }
     }, [beginHandoff, flush, router, onFail, openEntry]);
-    return { picking, open, close, change };
+    return { picking, toggle, change };
 }

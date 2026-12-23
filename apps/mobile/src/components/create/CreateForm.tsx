@@ -34,7 +34,7 @@ import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { costLine } from './CreateStatusNotes';
 import { RevealOnFirstLayout } from './RevealOnFirstLayout';
 import { ModelUnavailable } from './ModelUnavailable';
-import { ModelPickerSheet } from './ModelPickerSheet';
+import { ModelDropdown } from './ModelDropdown';
 import { useModelSwitch } from './useModelSwitch';
 import { useFrameChoice } from './ResolutionVariantChips';
 import { Text, Button, useThemedStyles } from '../ui';
@@ -88,7 +88,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const router = useRouter();
     const profileEpoch = firstRunEnabled() ? accountEpoch : 0;
     const sceneServices = useRef({ api, router, beginSessionTask });
-    const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+    const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null), chipsTop = useRef(0);
     useEffect(() => { sceneServices.current = { api, router, beginSessionTask }; }, [api, router, beginSessionTask]);
     const loadedEntry = useRef<{ swap?: string; modelId: string } | null>(null);
     const [publicModel, setModel] = useState<CatalogModel | null>(null);
@@ -262,7 +262,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         return () => { live = false; };
     }, [startId, takesStartImage]);
     const openHere = host?.open;
-    const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]));
+    const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]), busy || waiting);
     useCreateTabReturn(openHere, front, {
         turn, resaveDraft, hasFiles: references.length > 0 || !!startFile || !!handedSources?.left?.references.length, hasWords: !!prompt.trim(),
         blocked: () => busy || waiting || asking.current || !!results || !!retry.current,
@@ -399,7 +399,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const missing = complete ? 0 : shortfall(balance, payable);
     const disabled = busy || waiting || inProgress || (!complete && (unsupportedProofSource || freeLoading || (!ready && !matchingRetry)));
     // A swap scene, a Tools recipe or a bound template is made for one model; anywhere else the model row opens the picker.
-    const choices = modelChoices(catalog, model, references.length > 0), changeModel = choices.length > 1 && !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && !busy && !waiting ? modelSwitch.open : undefined;
+    const choices = modelChoices(catalog, model, references.length > 0), changeModel = choices.length > 1 && !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && !busy && !waiting ? modelSwitch.toggle : undefined;
     const needKey = complete || busy || waiting || inProgress || missing > 0 ? null : missingNeedKey(model, references, !!startFile, missingPrompt);
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
@@ -448,8 +448,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
-            <OptionChipRow>
-                <OptionChip icon="cube" setting={t('create.model')} value={modelLabel} onPress={changeModel} />
+            <OptionChipRow onLayout={event => { chipsTop.current = event.nativeEvent.layout.y; }}>
+                <OptionChip icon="cube" setting={t('create.model')} value={modelLabel} onPress={changeModel} expanded={changeModel ? modelSwitch.picking : undefined} />
                 {/* No prompt box (hidden template prompt, or a model without text) means no paperclip: attaching stays one chip away. */}
                 {(!text_ || templatePromptHidden) && !swapScene && !boundCount && sourceItems.length === 0 ? <OptionChip icon="paperclip" setting={t('create.workspace.references')} onPress={() => { setSourceSlot(null); setSheet('attach'); }} /> : null}
                 {isVideo && model.durations.length > 1 && <OptionChip icon="timer" setting={t('chat.make.length')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
@@ -458,6 +458,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 {takesImageCount(model) ? <OptionChip icon="gridFour" setting={t('opt.count')} value={`×${n}`} onPress={() => setSheet('count')} /> : null}
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
+            {modelSwitch.picking && changeModel ? <RevealOnFirstLayout scroll={scrollRef} from={chipsTop}><ModelDropdown visible models={choices} currentId={model.id} freeLeft={freeMap} attachedKinds={references.map(referenceKind)} onPick={switchTo} /></RevealOnFirstLayout> : null}
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
                 offline ? { text: t('net.offlineAction'), testID: 'create-offline' } : null,
@@ -486,7 +487,6 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
             {!complete && results ? <Text variant="caption" tone="secondary">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text> : null}
             {!complete && results ? <Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /> : null}
             {question}
-            <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} attachedKinds={references.map(referenceKind)} onClose={modelSwitch.close} onPick={switchTo} />
             <CreateOptionSheets open={sheet} onClose={() => setSheet(null)} model={model} catalog={catalog} frame={frame.node} choices={{ options, resolution, audio, tier }} unit={unit} receipt={firstRunEnabled()}
                 opts={opts} onOpts={value => editDraft(() => setOpts(value))} duration={duration} onDuration={value => editDraft(() => setDuration(value))} prompt={prompt} onModel={switchTo}
                 character={takesCharacter ? { on: characterOn, picks: character, onToggle: value => editDraft(() => setCharacterOn(value)), onChange: value => editDraft(() => setCharacter(value)) } : null}

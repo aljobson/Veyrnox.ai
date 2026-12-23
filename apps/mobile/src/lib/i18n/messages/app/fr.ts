@@ -9789,4 +9789,5 @@ export default {
   "editorTour.step3.body": "Exporter apparaît en haut à droite dès que le projet contient des éléments.",
   "publishHome.wins.title": "Résultats de publication",
   "publishHome.wins.chartSummary": "{count} publications au cours des {days} derniers jours.",
+  "create.modelImageUnused": "Texte seul · l’image jointe ne sera pas utilisée",
 } as const;

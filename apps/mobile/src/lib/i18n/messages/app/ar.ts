@@ -10143,4 +10143,5 @@ export default {
   "editorTour.step3.body": "يظهر التصدير أعلى اليمين عندما يحتوي المشروع على محتوى.",
   "publishHome.wins.title": "إنجازات النشر",
   "publishHome.wins.chartSummary": "تم نشر {count} منشورًا خلال آخر {days} يومًا.",
+  "create.modelImageUnused": "نص فقط · لن تُستخدم الصورة المرفقة",
 } as const;

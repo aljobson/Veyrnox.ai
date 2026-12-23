@@ -9548,4 +9548,5 @@ export default {
   "editorTour.step3.body": "프로젝트에 콘텐츠가 있으면 오른쪽 위에 내보내기가 표시됩니다.",
   "publishHome.wins.title": "게시 성과",
   "publishHome.wins.chartSummary": "최근 {days}일 동안 {count}개의 게시물을 게시했습니다.",
+  "create.modelImageUnused": "텍스트 전용 · 첨부한 이미지는 사용되지 않습니다",
 } as const;

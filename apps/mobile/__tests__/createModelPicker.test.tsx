@@ -9,7 +9,7 @@ import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { templateParams } from '../src/lib/templateHandoff';
-import { ModelPickerSheet } from '../src/components/create/ModelPickerSheet';
+import { ModelDropdown } from '../src/components/create/ModelDropdown';
 // The one-screen layout mounts more on first render (attach panel); give a loaded machine the same room as createReceipt.
 jest.setTimeout(20000);
 const mockReplace = jest.fn();
@@ -39,7 +39,8 @@ const byLabel = (label: string) => root.container.queryAll(n => n.props.accessib
 const modelChipLabel = (name: string) => `${t('create.model')}: ${name}`;
 const modelChip = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${t('create.model')}: `));
 const modelRow = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === modelChipLabel('Nano Banana'));
-const sheetOpen = () => root.container.queryAll(n => n.props.presentationStyle === 'pageSheet').some(n => n.props.visible === true);
+const listOpen = () => root.container.queryAll(n => n.props.testID === 'model-dropdown').length > 0;
+const secondScreen = () => root.container.queryAll(n => n.props.presentationStyle !== undefined && n.props.visible === true).length > 0;
 const render = async () => act(async () => root.render(<Create />));
 
 beforeEach(async () => {
@@ -50,11 +51,14 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); });
 
-test('the model row opens a picker of every image model with its catalog price', async () => {
+test('the Model chip drops down every image model with its catalog price, on the same page', async () => {
     await render();
-    expect(sheetOpen()).toBe(false);
+    expect(listOpen()).toBe(false);
     await act(async () => modelRow()[0].props.onClick(event));
-    expect(sheetOpen()).toBe(true);
+    expect(listOpen()).toBe(true);
+    expect(secondScreen()).toBe(false);
+    expect(byLabel(t('mobile.prompt')).length).toBeGreaterThan(0);
+    expect(modelRow()[0].props.accessibilityState).toMatchObject({ expanded: true });
     for (const [m, price] of [[sana, 1], [banana, 2], [seedream, 6]] as const) {
         expect(byLabel(`${m.name}, ${plural('create.from', price)}`)).toHaveLength(1);
     }
@@ -79,7 +83,7 @@ test('a Premium video model is listed with its tag and cannot be picked', async 
     const premium = image('veo-premium', 'Veo 3.1 (8s)', 90, { modality: 'text-to-video', durations: [5], gated: true });
     jest.mocked(fetchPremiumModels).mockResolvedValueOnce([premium]);
     const onPick = jest.fn();
-    await act(async () => root.render(<ModelPickerSheet visible models={[veo]} currentId={veo.id} freeLeft={{}} onPick={onPick} onClose={() => undefined} />));
+    await act(async () => root.render(<ModelDropdown visible models={[veo]} currentId={veo.id} freeLeft={{}} onPick={onPick} />));
     const row = byLabel(`Veo 3.1 (8s), ${plural('create.from', 90)}, ${t('projectHome.premiumClosed')}`);
     expect(row).toHaveLength(1);
     expect(row[0].props.accessibilityState).toMatchObject({ disabled: true });
@@ -104,12 +108,35 @@ test('picking another model reopens Create on it and keeps the prompt', async ()
     expect(readCreativeSourceHandoff(route.params.sourceHandoff, route.params.recipe, seedream.id)?.modelId).toBe(seedream.id);
 });
 
-test('picking the current model only closes the sheet', async () => {
+test('picking the current model only closes the list', async () => {
     await render();
     await act(async () => modelRow()[0].props.onClick(event));
     await act(async () => byLabel(`${banana.name}, ${plural('create.from', 2)}`)[0].props.onClick(event));
     expect(mockReplace).not.toHaveBeenCalled();
-    expect(sheetOpen()).toBe(false);
+    expect(listOpen()).toBe(false);
+});
+
+test('opening the list scrolls the form so the Model chip and the list are both in view', async () => {
+    const scrollTo = jest.spyOn(RN.ScrollView.prototype as unknown as { scrollTo: (to: object) => void }, 'scrollTo').mockImplementation(() => {});
+    const layout = (y: number) => ({ nativeEvent: { layout: { x: 0, y, width: 360, height: 100 } } });
+    await render();
+    await act(async () => root.container.queryAll(n => n.props.testID === 'create-option-chips')[0].props.onLayout(layout(400)));
+    await act(async () => modelRow()[0].props.onClick(event));
+    expect(scrollTo).not.toHaveBeenCalled();
+    const list = root.container.queryAll(n => n.props.testID === 'model-dropdown')[0].parent!;
+    await act(async () => list.props.onLayout(layout(512)));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo.mock.calls[0][0]).toMatchObject({ y: 388 });
+    scrollTo.mockRestore();
+});
+
+test('pressing the Model chip again closes the list', async () => {
+    await render();
+    expect(modelRow()[0].props.accessibilityState).toMatchObject({ expanded: false });
+    await act(async () => modelRow()[0].props.onClick(event));
+    await act(async () => modelRow()[0].props.onClick(event));
+    expect(listOpen()).toBe(false);
+    expect(mockReplace).not.toHaveBeenCalled();
 });
 
 test('a template keeps its model as the default and can still be changed', async () => {
@@ -147,7 +174,7 @@ test('a switch that fails keeps the form and says so', async () => {
 describe('price range chips (m3c)', () => {
     const tierChip = (key: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t(key));
     const listed = () => [sana, banana, seedream].filter(m => byLabel(`${m.name}, ${plural('create.from', m.credits)}`).length > 0).map(m => m.id);
-    const sheet = (visible: boolean, models: CatalogModel[] = [sana, banana, seedream]) => <ModelPickerSheet visible={visible} models={models} currentId={banana.id} freeLeft={{}} onPick={() => undefined} onClose={() => undefined} />;
+    const sheet = (visible: boolean, models: CatalogModel[] = [sana, banana, seedream]) => <ModelDropdown visible={visible} models={models} currentId={banana.id} freeLeft={{}} onPick={() => undefined} />;
     test('Any price is the default and lists every model, with chips as selectable buttons', async () => {
         await act(async () => root.render(sheet(true)));
         for (const key of ['create.tier.all', 'create.tier.low', 'create.tier.medium', 'create.tier.high']) expect(tierChip(key)).toHaveLength(1);
@@ -163,7 +190,7 @@ describe('price range chips (m3c)', () => {
         await act(async () => tierChip('create.tier.low')[0].props.onClick(event));
         expect(listed()).toEqual([sana.id, banana.id]);
     });
-    test('reopening the sheet resets the filter to Any price', async () => {
+    test('reopening the list resets the filter to Any price', async () => {
         await act(async () => root.render(sheet(true)));
         await act(async () => tierChip('create.tier.high')[0].props.onClick(event));
         await act(async () => root.render(sheet(false)));
@@ -180,7 +207,7 @@ describe('price range chips (m3c)', () => {
 
 describe('Find a model, as on the website', () => {
     const photo = image('kling-photo', 'Kling Photo', 23, { modality: 'image-to-video', capabilities: { inputs: { prompt: { max: 800 } }, media: { image: { required: true } } } });
-    const sheet = (visible = true, models: CatalogModel[] = [sana, banana, seedream]) => <ModelPickerSheet visible={visible} models={models} currentId={banana.id} freeLeft={{}} onPick={() => undefined} onClose={() => undefined} />;
+    const sheet = (visible = true, models: CatalogModel[] = [sana, banana, seedream]) => <ModelDropdown visible={visible} models={models} currentId={banana.id} freeLeft={{}} onPick={() => undefined} />;
     const box = () => root.container.queryAll(n => n.props.testID === 'model-search' && typeof n.props.onChangeText === 'function')[0];
     const find = (text: string) => act(async () => { box().props.onChangeText(text); });
     const press = (label: string) => act(async () => { byLabel(label).find(n => n.props.accessibilityRole === 'button')!.props.onClick(event); });

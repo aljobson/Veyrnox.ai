@@ -7,15 +7,15 @@ export const RESULT_REVEAL_MARGIN = 12;
 
 // Create's result card sits above the prompt. When a job starts (also after the AI-consent sheet) the card is laid out
 // for the first time: lower the keyboard and scroll the card into view. Later size changes (the file arriving) do not
-// scroll again.
-export function RevealOnFirstLayout({ scroll, children }: { scroll: RefObject<ComponentRef<typeof ScrollView> | null>; children: ReactNode }) {
+// scroll again. `from` is the top of something above it that must stay in view too, such as the button that opened it.
+export function RevealOnFirstLayout({ scroll, from, children }: { scroll: RefObject<ComponentRef<typeof ScrollView> | null>; from?: RefObject<number>; children: ReactNode }) {
     const reduced = useReducedMotion();
     const revealed = useRef(false);
     const layout = (event: LayoutChangeEvent) => {
         if (revealed.current) return;
         revealed.current = true;
         Keyboard.dismiss();
-        scroll.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - RESULT_REVEAL_MARGIN), animated: !reduced });
+        scroll.current?.scrollTo({ y: Math.max(0, (from?.current ?? event.nativeEvent.layout.y) - RESULT_REVEAL_MARGIN), animated: !reduced });
     };
     return <View onLayout={layout}>{children}</View>;
 }

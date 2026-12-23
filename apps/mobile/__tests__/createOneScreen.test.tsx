@@ -87,7 +87,7 @@ test('the default form has no in-body balance and no receipt or cost card', asyn
     expect(texts()).not.toContain(t('create.receipt.refund'));
 });
 
-test('every chip in the row is labelled and each pressable chip opens its own sheet', async () => {
+test('every chip in the row is labelled; Model drops its list down on the page and each other chip opens its own sheet', async () => {
     await open('clip');
     const [row] = byTestID('create-option-chips');
     expect(row).toBeDefined();
@@ -98,7 +98,14 @@ test('every chip in the row is labelled and each pressable chip opens its own sh
         `${t('opt.aspect')}: ${chips[2].props.accessibilityLabel.split(': ')[1]}`,
         t('create.composer.more'),
     ]);
-    for (const chip of chips) {
+    const [modelChip, ...sheetChips] = chips;
+    await press(modelChip);
+    expect(byTestID('model-dropdown')).toHaveLength(1);
+    expect(openSheets()).toHaveLength(0);
+    await press(modelChip);
+    expect(byTestID('model-dropdown')).toHaveLength(0);
+    expect(modelChip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
+    for (const chip of sheetChips) {
         expect(chip.props.accessibilityLabel).toMatch(/^.+(: .+)?$/);
         expect(chip.props.accessibilityRole).toBe('button');
         expect(chip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
@@ -143,6 +150,16 @@ test('the status line is absent with nothing to say and appears once with an err
     mockRequest.mockImplementation(async (path: string) => { if (!path.includes('/generations')) return {}; throw new ApiError(500, 'provider_down', {}); });
     await press(generateButton());
     expect(byTestID('create-status')).toHaveLength(1);
+});
+
+test('a model list left open when Create is pressed stays closed after the run ends', async () => {
+    await open('nano-banana');
+    mockRequest.mockImplementation(async (path: string) => { if (!path.includes('/generations')) return {}; throw new ApiError(500, 'provider_down', {}); });
+    await press(button(label => label.startsWith(`${t('create.model')}: `)));
+    expect(byTestID('model-dropdown')).toHaveLength(1);
+    await press(generateButton());
+    expect(byTestID('create-status')).toHaveLength(1);
+    expect(byTestID('model-dropdown')).toHaveLength(0);
 });
 
 test('a swap model with an error shows the error line and the consent caption together', async () => {
