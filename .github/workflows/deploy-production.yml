@@ -127,7 +127,8 @@ jobs:
           node-version: "22"
           cache: npm
 
-      # Read only: ci seeds this from main. A miss downloads the model as before.
+      # Read only: ci-green waited for ci on this same commit, and its builds
+      # restored or saved this copy on main. A miss downloads the model as before.
       - name: Restore the pinned speech model
         if: env.HAS_TOKEN == 'true' && steps.tip.outputs.stale != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
