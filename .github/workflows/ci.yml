@@ -292,6 +292,12 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund
+      # The build checks every file's hash, so a restored copy is never trusted as is.
+      - name: Restore the pinned speech model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/editor-speech
+          key: local-speech-${{ hashFiles('scripts/local-speech-assets.json') }}
       - name: Build
         run: npm run build
       - name: Bundle fal dispatch consumer
@@ -336,6 +342,12 @@ jobs:
 
       - name: Install
         run: npm ci --no-audit --no-fund
+
+      - name: Restore the pinned speech model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/editor-speech
+          key: local-speech-${{ hashFiles('scripts/local-speech-assets.json') }}
 
       - name: Build Worker
         run: npm run build:worker
