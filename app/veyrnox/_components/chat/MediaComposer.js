@@ -11,10 +11,10 @@ import { generationSlotKind, generationMimeTypes } from '../../../../lib/generat
 import { ERROR_COPY } from '../../_lib/createErrors';
 import { mediaPromptIsMissing, outputDurationLabel, resolutionLabel, videoAudioLabelDiagnostic as videoAudioLabel } from '../../_lib/chatMedia';
 import { sourceDurationLimit } from '../../_lib/modelPricing';
-import { attachAccept } from '../../../../lib/createAttach.mjs';
 import { DictateButton, EnhanceButton, appendSpoken } from '../PromptTools';
 import { SourcePickers } from '../SourcePickers';
 import { LibraryPicker } from '../LibraryPicker';
+import { AddFilesDialog } from '../AddFilesDialog';
 import { PromptCount, PromptOver, promptUse } from '../PromptCount';
 import { SpeechSongNudge } from '../SpeechSongNudge';
 import { MusicSunoControls } from '../music/MusicSunoControls';
@@ -111,6 +111,7 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
 export function MediaComposer({ kind, media, prompt, onPrompt }) {
   const guard = usePaidPress();
   const i18n = useI18n();
+  const [addingFiles, setAddingFiles] = useState(false);
   if (media.suno) return <ChatSunoComposer media={media} prompt={prompt} onPrompt={onPrompt} />;
   const { t, locale } = i18n;
   const number = n => locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale));
@@ -119,7 +120,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
     availableModels, model, selectModel, duration, setDuration, aspect, setAspect, count, setCount,
     audioDuration, setAudioDuration, audioDurationControl, invalidAudioDuration,
     resolution, setResolution, audio, setAudio,
-    voice, setVoice, sources, pickSource, reorderSources, attachFromDevice, attachNotice, converting, attachConverting, sourceEpoch, setSourcesConverting, libraryFor, setLibraryFor, consent, setConsent,
+    voice, setVoice, sources, pickSource, reorderSources, attachable, attachFiles, attachNotice, converting, attachConverting, sourceEpoch, setSourcesConverting, libraryFor, setLibraryFor, consent, setConsent,
     balance, cost, freeLeft, error, jobs, generating, sending, missingSource, missingConsent, missingVoice,
     generate, catalogLive,
   } = media;
@@ -164,12 +165,12 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
         <PromptCount id="chat-media-prompt-count" t={t} locale={locale} used={used} max={max} className="px-4 pb-1 text-end" />
         <PromptOver t={t} locale={locale} used={used} max={max} className="px-4 pb-2 text-xs" />
         <div className="flex items-center gap-2 border-t border-vx-border/60 bg-vx-base/40 px-2 py-2">
-          {model && (
-            <label className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-vx-fg-muted hover:text-vx-fg has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-vx-accent" title={t('app.create.attach.hint')}>
-              <Icon name="paperclip" size={20} /><span className="sr-only">{t('app.create.attach.button')}</span>
-              <input data-testid="chat-media-attach" type="file" multiple accept={attachAccept()} disabled={busy || converting} className="sr-only"
-                onChange={(e) => { attachFromDevice(e.target.files); e.target.value = ''; }} />
-            </label>
+          {model && Object.values(attachable).some(Boolean) && (
+            <button data-testid="chat-media-attach" type="button" onClick={() => setAddingFiles(true)} disabled={busy || converting}
+              aria-haspopup="dialog" aria-label={t('app.create.addFiles.title')} title={t('app.create.attach.hint')}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-40">
+              <Icon name="paperclip" size={20} />
+            </button>
           )}
         <div className="scrollbar-none flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label={t('app.chat.media.setup', { kind: kindLabel })}>
           {model ? (
@@ -263,6 +264,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
       </div>
 
       {error && <p role="alert" className="border-t border-vx-danger/30 bg-vx-danger/[0.06] px-3 py-2 text-sm text-vx-danger">{errorCopy}{error.note ? ` ${error.note}` : ''}</p>}
+      {addingFiles && <AddFilesDialog capacity={attachable} onAdd={(files) => { setAddingFiles(false); attachFiles(files); }} onClose={() => setAddingFiles(false)} />}
       {libraryFor && (
         <LibraryPicker kind={generationSlotKind(libraryFor)} mimeTypes={generationMimeTypes(generationSlotKind(libraryFor))}
           onClose={() => setLibraryFor(null)} onPick={(item) => { pickSource(libraryFor, null, item); setLibraryFor(null); }} />
