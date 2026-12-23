@@ -202,7 +202,7 @@ test('the whole nav still fits without a hidden horizontal rail', () => {
     // Primary destinations remain visible; specialist tools live in the
     // explicit More menu until a 2xl viewport can hold them all.
     assert.match(signedIn, /className="[^"\n]*\bflex\b[^"\n]*\bflex-col\b[^"\n]*\bgap-px\b/, 'the two figures stack');
-    assert.match(appNav, /lg:hidden \$\{account \? 'hidden sm:flex' : 'flex'\}/,
+    assert.match(appNav, /\$\{immersive \? '' : 'lg:hidden'\} \$\{account \? 'hidden sm:flex' : 'flex'\}/,
         'the mark yields to signed-in account controls below sm, and only then');
     assert.match(appNav, /<AppSidebar[\s\S]*sections=\{sidebarSections\}/,
         'desktop destinations live in the grouped left sidebar');

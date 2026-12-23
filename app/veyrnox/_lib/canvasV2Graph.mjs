@@ -9,7 +9,11 @@ export const CANVAS_V2_KINDS = ['blank', 'film', 'music-video', 'example'];
 export const CANVAS_V2_RUN_STATES = ['idle', 'pricing', 'confirm', 'submitting', 'queued', 'running', 'done', 'failed', 'cancelled'];
 export const CANVAS_V2_LIMITS = { nodes: 80, edges: 320, title: 120, body: 12000, model: 240, error: 240, comment: 2000 };
 export const CANVAS_V2_ZOOM = { min: 0.04, max: 1.8 };
-export const CANVAS_V2_NODE = { width: 288, height: 248 };
+// A card is a 28 px name above a 16:9 frame, so its media reads as the card itself.
+export const CANVAS_V2_LABEL = 28;
+export const CANVAS_V2_NODE = { width: 320, height: CANVAS_V2_LABEL + 180 };
+/** Where a connection meets a card: the middle of its frame. */
+export const CANVAS_V2_PORT_Y = CANVAS_V2_LABEL + 90;
 export const CANVAS_V2_GRID = { column: 384, row: 256 };
 const COORD = 50000;
 
@@ -34,20 +38,25 @@ function cleanSettings(value) {
   const out = {};
   if (typeof value.aspect === 'string' && /^\d{1,2}:\d{1,2}$/.test(value.aspect)) out.aspect = value.aspect;
   if (Number.isInteger(value.duration) && value.duration > 0 && value.duration <= 600) out.duration = value.duration;
-  if (typeof value.quality === 'string' && /^[a-z0-9-]{1,24}$/.test(value.quality)) out.quality = value.quality;
+  if (typeof value.quality === 'string' && /^[A-Za-z0-9-]{1,24}$/.test(value.quality)) out.quality = value.quality;
+  if (typeof value.refs === 'boolean') out.refs = value.refs;
   if (typeof value.audio === 'boolean') out.audio = value.audio;
   return Object.keys(out).length ? out : undefined;
 }
 
 // A saved run keeps only what a reload needs to resume polling; a mid-flight pricing or confirm state is not resumable.
+// A send that was cut off may have been charged, so it comes back as an unclear failure with its key, and a retry of
+// the same request replays it instead of paying twice.
 function cleanRun(value) {
   if (!object(value) || !CANVAS_V2_RUN_STATES.includes(value.state)) return undefined;
   const state = ['pricing', 'confirm', 'submitting'].includes(value.state) ? 'idle' : value.state;
   const out = { state };
   if (typeof value.jobId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value.jobId)) out.jobId = value.jobId;
   if (typeof value.idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,120}$/.test(value.idempotencyKey)) out.idempotencyKey = value.idempotencyKey;
+  if (typeof value.sent === 'string' && /^[a-z0-9-]{3,24}$/.test(value.sent)) out.sent = value.sent;
   if (Number.isInteger(value.confirmedCredits) && value.confirmedCredits >= 0) out.confirmedCredits = value.confirmedCredits;
   if (typeof value.error === 'string' && value.error) out.error = clip(value.error, CANVAS_V2_LIMITS.error);
+  if (value.state === 'submitting' && out.idempotencyKey) return { ...out, state: 'failed', error: 'send_failed' };
   if ((state === 'queued' || state === 'running') && !out.jobId) return { state: 'idle' };
   return out;
 }
@@ -246,6 +255,22 @@ export function canvasV2Inputs(workspace, id) {
   return workspace.edges.filter(edge => edge.to === id).map(edge => workspace.nodes.find(node => node.id === edge.from)).filter(Boolean);
 }
 
+/** The finished pictures connected to `id`, as Library job ids. Example files are not in the Library, so they are never sent. */
+export function canvasV2ImageReferences(workspace, id) {
+  return [...new Set(canvasV2Inputs(workspace, id).filter(node => node.media?.kind === 'image' && node.media.jobId).map(node => node.media.jobId))];
+}
+
+/** Adds a card beside `anchorId` and joins the two: `after` puts it downstream, `before` makes it an input. */
+export function addLinkedCanvasV2Node(workspace, anchorId, type, side, input = {}, now = Date.now()) {
+  const anchor = workspace.nodes.find(node => node.id === anchorId);
+  if (!anchor) return workspace;
+  const at = openCanvasV2Spot(workspace, { x: anchor.x + (side === 'after' ? 1 : -1) * CANVAS_V2_GRID.column, y: anchor.y });
+  const next = addCanvasV2Node(workspace, type, { ...input, ...at }, now);
+  if (next === workspace) return workspace;
+  const added = next.nodes[next.nodes.length - 1].id;
+  return side === 'after' ? connectCanvasV2(next, anchorId, added, now) : connectCanvasV2(next, added, anchorId, now);
+}
+
 /** Left-to-right layers by depth: inputs on the left, what they feed to the right, on the 384×256 grid. */
 export function autoLayoutCanvasV2(workspace, now = Date.now()) {
   const depth = new Map();
@@ -283,7 +308,7 @@ export function canvasV2Bounds(nodes) {
 }
 
 /** The viewport that shows every node inside a `width`×`height` stage with `pad` pixels to spare. */
-export function fitCanvasV2(nodes, width, height, pad = 48) {
+export function fitCanvasV2(nodes, width, height, pad = 56) {
   const box = canvasV2Bounds(nodes);
   const zoom = clampZoom(Math.min(1, (width - pad * 2) / (box.maxX - box.minX), (height - pad * 2) / (box.maxY - box.minY)));
   return {
@@ -317,12 +342,28 @@ export function canvasV2PromptFor(workspace, id) {
   return [...inputs, node.body.trim()].filter(Boolean).join('\n\n').slice(0, CANVAS_V2_LIMITS.body);
 }
 
-const CANVAS_V2_PANEL = 440; // the docked composer's width plus its margins on wide screens
+const EDGE = 12; // space kept between floating controls and the edge of the board
+const ACTION_BAR = 64; // the toolbar above a selected card
+const DOCK = 84; // the tool dock along the bottom
+const COMPOSER = { width: 660, height: 300, tall: 560, gap: 8 };
 
-/** The part of the board the docked composer, header and dock leave free, in screen pixels. */
+/** The composer's size on this board. Short boards get a shorter one; it scrolls inside itself. */
+export function canvasV2ComposerSize(size, expanded = false) {
+  const room = Math.max(200, size.height - DOCK - ACTION_BAR);
+  return { width: Math.min(COMPOSER.width, Math.max(0, size.width - EDGE * 2)), height: Math.min(expanded ? COMPOSER.tall : COMPOSER.height, room) };
+}
+
+/** Under its card and centred on it, but always whole inside the board. `rect` is the card on screen. */
+export function canvasV2ComposerPlace(rect, size, expanded = false) {
+  const { width, height } = canvasV2ComposerSize(size, expanded);
+  const left = Math.min(Math.max(EDGE, rect.left + rect.width / 2 - width / 2), Math.max(EDGE, size.width - EDGE - width));
+  const top = Math.max(EDGE, Math.min(rect.bottom + COMPOSER.gap, size.height - DOCK - height));
+  return { left: Math.round(left), top: Math.round(top), width, height };
+}
+
+/** The part of the board a selected card can sit in, with its toolbar above it and its composer below. */
 export function canvasV2FreeArea(size) {
-  const wide = size.width >= 768;
-  return { left: 8, top: wide ? 132 : 184, right: wide ? size.width - CANVAS_V2_PANEL : size.width - 8, bottom: wide ? size.height - 88 : size.height - 96 - Math.round(size.height * 0.36) };
+  return { left: EDGE, top: ACTION_BAR, right: size.width - EDGE, bottom: size.height - DOCK - COMPOSER.gap - canvasV2ComposerSize(size).height };
 }
 
 /** Pans the least distance that brings a card into the free area. Returns the same viewport when it already fits. */

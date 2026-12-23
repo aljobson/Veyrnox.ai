@@ -17,7 +17,7 @@ test('the help launcher is docked in the header, not floating over the page, whe
   const nav = await readFile(new URL('../app/veyrnox/_components/NavBar.js', import.meta.url), 'utf8');
   assert.match(launcher, /data-testid="assistant-launcher"/);
   assert.doesNotMatch(launcher, /\bfixed\b/);
-  assert.equal(nav.match(/<HelpLauncher \/>/g)?.length, 2);
+  assert.equal(nav.match(/<HelpLauncher\b/g)?.length, 2);
   assert.doesNotMatch(source, /data-testid="assistant-launcher"/);
   assert.match(source, /onHelpToggleRequest\(toggleHelper\)/);
   assert.match(source, /showCharacter \? <motion\.div/);
