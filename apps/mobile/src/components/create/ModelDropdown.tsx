@@ -82,7 +82,7 @@ export function ModelDropdown({ visible, models: choices, currentId, freeLeft, a
                     const closed = m.gated && !current;
                     const hasAttachedImage = attachedKinds.includes('image');
                     const noRefImageNote = !closed && hasAttachedImage && !slotsFor(m).some((slot) => slot.kind === 'image')
-                        ? 'Text-only · attached image won\'t be used'
+                        ? t('create.modelImageUnused')
                         : null;
                     const from = plural('create.from', estimateCredits(m, m.durations[0] ?? null));
                     return (

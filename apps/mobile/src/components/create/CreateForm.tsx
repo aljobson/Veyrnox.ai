@@ -262,7 +262,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         return () => { live = false; };
     }, [startId, takesStartImage]);
     const openHere = host?.open;
-    const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]));
+    const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []), useMemo(() => openHere && (route => openHere(entryOf(route))), [openHere]), busy || waiting);
     useCreateTabReturn(openHere, front, {
         turn, resaveDraft, hasFiles: references.length > 0 || !!startFile || !!handedSources?.left?.references.length, hasWords: !!prompt.trim(),
         blocked: () => busy || waiting || asking.current || !!results || !!retry.current,

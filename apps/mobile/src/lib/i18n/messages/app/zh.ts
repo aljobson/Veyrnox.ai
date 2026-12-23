@@ -9548,4 +9548,5 @@ export default {
   "editorTour.step3.body": "项目有内容后，右上角会显示“导出”。",
   "publishHome.wins.title": "发布成果",
   "publishHome.wins.chartSummary": "最近 {days} 天发布了 {count} 篇内容。",
+  "create.modelImageUnused": "仅文本 · 不会使用所附图片",
 } as const;

@@ -223,7 +223,7 @@ describe('Create an Image with reference image attached', () => {
             const row = byLabel(`${m.name}, ${from}`);
             expect(row).toHaveLength(1);
             expect(row[0].props.accessibilityState).toMatchObject({ disabled: false });
-            const hasNote = row[0].queryAll(n => typeof n.props.children === 'string' && n.props.children.includes("attached image won't be used")).length > 0;
+            const hasNote = row[0].queryAll(n => typeof n.props.children === 'string' && n.props.children === t('create.modelImageUnused')).length > 0;
             const acceptsImage = slotsFor(m).some(s => s.kind === 'image');
             expect(hasNote).toBe(!acceptsImage);
             await act(async () => row[0].props.onClick(event));

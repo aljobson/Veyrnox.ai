@@ -152,6 +152,16 @@ test('the status line is absent with nothing to say and appears once with an err
     expect(byTestID('create-status')).toHaveLength(1);
 });
 
+test('a model list left open when Create is pressed stays closed after the run ends', async () => {
+    await open('nano-banana');
+    mockRequest.mockImplementation(async (path: string) => { if (!path.includes('/generations')) return {}; throw new ApiError(500, 'provider_down', {}); });
+    await press(button(label => label.startsWith(`${t('create.model')}: `)));
+    expect(byTestID('model-dropdown')).toHaveLength(1);
+    await press(generateButton());
+    expect(byTestID('create-status')).toHaveLength(1);
+    expect(byTestID('model-dropdown')).toHaveLength(0);
+});
+
 test('a swap model with an error shows the error line and the consent caption together', async () => {
     await open('swap-recast', 'A red kite over the sea');
     expect(byTestID('create-status')).toHaveLength(1);
