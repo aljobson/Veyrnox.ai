@@ -58,11 +58,13 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 3 December: music-video briefs are screened before purchase (b088, b089; ADR-0381).
 // 3 December: the signup grant is removed; Terms and Refund now describe paid-only generation.
 // 12 December: section 3A of the Terms also describes yearly plans (b019, b020, b023, b024).
+// 23 December: the Acceptable Use Policy allows labelled parody of public figures (b005, b011, b034-b041; ADR-0330 amendment 1).
 const amendments0317 = {
   terms: { keys: [], previousDate: '17 November 2026', currentDate: '12 December 2026' },
   refund: { keys: [], previousDate: '17 November 2026', currentDate: '3 December 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089'], previousDate: '28 October 2026', currentDate: '3 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
+  aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '23 December 2026' },
 };
 for (const document of LEGAL_DOCUMENTS) {
   test(`${document}: preserves historical English render ${baseline.commit} outside ADR-0317 additions`, async () => {
@@ -84,9 +86,13 @@ for (const document of LEGAL_DOCUMENTS) {
         b007: 'The 10 credits granted on sign-up have no cash value, are not refundable in money, and expire 90 days after they are granted if unused. Purchased credits never expire.',
         b032: 'Refund requests that indicate abuse of the free-credit grant or the service may be declined.',
       },
+      aup: {
+        b005: "Before you upload a photo, a video or a recording of a voice, you must either own it or have the permission of everyone identifiable in it. No real person’s face, body or voice may be used without their consent, and you must hold the rights to any brand, artwork or recording in it. By uploading a file or attaching it to a generation you confirm this, and we record that confirmation against the generation and your account. Confirming it falsely is a breach of these terms.",
+        b011: "{inline1} Using a real person's face, body or voice to make them appear to say or do something they did not, including public figures. We do not offer face-swap or voice-cloning tools, and you may not use the tools we do offer to achieve that result.",
+      },
     }[document];
     if (earlierCopy) {
-      assert.doesNotMatch(data.messages[{ terms: 'b009', refund: 'b007' }[document]], /\b50\b/);
+      if (document !== 'aup') assert.doesNotMatch(data.messages[{ terms: 'b009', refund: 'b007' }[document]], /\b50\b/);
       data = { ...data, messages: { ...data.messages, ...earlierCopy } };
     }
     // ADR-0386 also raises the monthly referral reward cap stated in the terms.
@@ -95,7 +101,8 @@ for (const document of LEGAL_DOCUMENTS) {
       data = {...data,messages:{...data.messages,b014:data.messages.b014.replace('13,400','2,000')}};
     }
     const omitAdditions = blocks => blocks.filter(block => !amendment.keys.includes(block.key))
-      .map(block => block.children ? { ...block, children: omitAdditions(block.children) } : block);
+      .map(block => block.children ? { ...block, children: omitAdditions(block.children) } : block)
+      .filter(block => !block.children || block.children.length);
     const f = fixture('en', `/legal/${document}`, { moduleMocks: {
       ...moduleMocks,
       '../../../lib/i18n/legal/catalogs.mjs': { legalDocument: async () => amendment
