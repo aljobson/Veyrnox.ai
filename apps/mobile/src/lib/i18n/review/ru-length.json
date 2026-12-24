@@ -5034,6 +5034,12 @@
     "ratio": 1.75
   },
   {
+    "id": "editorLocalExport.again",
+    "english": "Export again",
+    "translation": "Экспортировать ещё раз",
+    "ratio": 1.83
+  },
+  {
     "id": "editorPersonMask.category",
     "english": "Keep",
     "translation": "Оставить",

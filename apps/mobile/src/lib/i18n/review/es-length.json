@@ -2508,6 +2508,12 @@
     "ratio": 2
   },
   {
+    "id": "publish.reconnectby",
+    "english": "Reconnect by {value1}",
+    "translation": "Vuelve a conectar antes del {value1}",
+    "ratio": 1.71
+  },
+  {
     "id": "publish.cancelpost",
     "english": "Cancel post",
     "translation": "Cancelar publicación",
