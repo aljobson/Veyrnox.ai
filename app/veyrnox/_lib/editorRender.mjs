@@ -4,18 +4,14 @@ import { sequenceLayers, paintSequence } from './editorSequenceRender.mjs';
 // call frameLayers() then paintFrame(), so they agree frame for frame; only where the pictures come from differs (a seekable sink
 // in the preview, sequential readers in the export). Text is drawn with the canvas text API and never put into the page.
 import { FPS, videoLayout, effectiveTransition, textsAt } from './editorTimeline.mjs';
+import { canvasPixelSize } from './editorCanvasFormat.mjs';
 
 export const EXPORT_HEIGHTS = Object.freeze([720, 1080]);
-const ASPECT_RATIO = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1 };
 
 /** Even pixel sizes at the chosen shape (or the first clip's), with the long edge no wider than 1920. */
 export function outputSize(width, height, targetHeight = 720, aspect = 'source', maximumWidth = 1920) {
-    const ratio = ASPECT_RATIO[aspect] ?? (width > 0 && height > 0 ? width / height : 16 / 9);
-    let h = (maximumWidth === 3840 ? EDITOR_EXPORT_HEIGHTS : EXPORT_HEIGHTS).includes(targetHeight) ? targetHeight : 720;
-    let w = h * ratio;
-    if (w > maximumWidth) { w = maximumWidth; h = w / ratio; }
-    const even = n => Math.max(2, Math.round(n / 2) * 2);
-    return { width: even(w), height: even(h) };
+    const heightPreset = (maximumWidth === 3840 ? EDITOR_EXPORT_HEIGHTS : EXPORT_HEIGHTS).includes(targetHeight) ? targetHeight : 720;
+    return canvasPixelSize(aspect, heightPreset, maximumWidth, width, height);
 }
 
 export function timelineSize(tl, targetHeight = 720) {
@@ -47,7 +43,13 @@ export function frameLayers(tl, i) {
 
 /** Fetch the drawables a frame needs. `picture(k, time)` resolves to a drawable for video clip k at that source time, or null. */
 export async function resolvePictures(layers, picture) {
-    if (layers.visuals) return { visuals: await Promise.all(layers.visuals.map(v => picture(v.k, v.time))), backgrounds: await Promise.all(layers.visuals.map(v => v.clip.background?.type === 'image' ? picture(v.k, 0, v.clip.background.mediaId) : null)) };
+    if (layers.visuals) return {
+        visuals: await Promise.all(layers.visuals.map(v => picture(v.k, v.time))),
+        backgrounds: await Promise.all(layers.visuals.map(v => ['image','video'].includes(v.clip.background?.type)
+            ? picture(v.k, v.clip.background.type === 'video' ? v.time : 0, v.clip.background.mediaId) : null)),
+        masks: await Promise.all(layers.visuals.map(v => v.clip.semanticMask?.mediaId
+            ? picture(v.k, v.clip.semanticMask.dynamic ? v.offset / v.clip.semanticMask.dynamic.fps : 0, v.clip.semanticMask.mediaId) : null)),
+    };
     return {
         base: layers.base ? await picture(layers.base.k, layers.base.time) : null,
         over: layers.over ? await picture(layers.over.k, layers.over.time) : null,

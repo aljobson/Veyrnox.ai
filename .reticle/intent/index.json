@@ -45,19 +45,19 @@
     {
       "id": "flow:drive-a-guided-workflow-launches-llm-chat-with-all-fou",
       "statement": "A guided workflow launches LLM Chat with all four ordered skills in the…",
-      "status": "proposed",
+      "status": "proved",
       "subject": "drive-a-guided-workflow-launches-llm-cha"
     },
     {
       "id": "flow:drive-generate-similar-carries-the-selected-template-f",
       "statement": "Generate similar carries the selected template from its detail page int…",
-      "status": "proposed",
+      "status": "proved",
       "subject": "drive-generate-similar-carries-the-selec"
     },
     {
       "id": "flow:drive-guided-workflows",
       "statement": "guided-workflows",
-      "status": "proposed",
+      "status": "agreed",
       "subject": "drive-guided-workflows"
     },
     {
@@ -75,7 +75,7 @@
     {
       "id": "flow:publish-analytics-portfolio-x",
       "statement": "A signed-in publisher can compare supported social accounts together, s…",
-      "status": "proposed",
+      "status": "proved",
       "subject": "publish-analytics-portfolio-x"
     },
     {

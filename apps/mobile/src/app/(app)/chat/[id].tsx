@@ -14,7 +14,7 @@ import { ApiError } from '../../../lib/api';
 import { MIN_TARGET } from '../../../lib/a11y';
 import { chatApi, cleanOptions, cleanTitle, imagesExtra, isModelSwitch, NO_OPTIONS, replyPrice, sendKeyFor, type AgentMode, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
 import { attachmentRefs, MAX_ATTACHMENTS, roomFor, type ChatImage } from '../../../lib/chatAttach';
-import { pickPhotos, uploadChatImages } from '../../../lib/chatPhotos';
+import { pickPhotos, pickVideoFrames, uploadChatImages } from '../../../lib/chatPhotos';
 import { fetchCatalog, type CatalogModel, type Kind } from '../../../lib/media';
 import { parseStudioDrafts, SKILL_GROUPS, SKILLS, skillInstructions, withoutDrafts, type Skill } from '../../../lib/studioSkills';
 import { isQuiet, makeSendKey, resolveResumedSend, resolveStoppedSend, RESUME_QUIET_MS, resumeNoticeKey, stopNoticeKey, type StopOutcome } from '../../../lib/chatStop';
@@ -333,6 +333,12 @@ export default function Conversation() {
         if (r.images.length) setImages((cur) => [...cur, ...r.images]);
         if (r.problem === 'resize_unavailable') setNotice(t('chat.attach.needsUpdate'));
     }
+    async function addVideo() {
+        const r = await pickVideoFrames(roomFor(images.length, maxImages)).catch(() => ({ images: [] as ChatImage[], problem: 'failed' as const }));
+        if (r.images.length) setImages((cur) => [...cur, ...r.images.slice(0, roomFor(cur.length, maxImages))]);
+        if (r.problem === 'resize_unavailable') setNotice(t('chat.attach.needsUpdate'));
+        else if (r.problem) setNotice(t('chat.attach.videoFailed'));
+    }
     const researchBlocksImages = options.research === true && images.length > 0;
     const canSend = !sending && !!draft.trim() && price !== null && !researchBlocksImages;
 
@@ -396,7 +402,7 @@ export default function Conversation() {
                             <View style={styles.skillsBlock}>
                                 <Text style={styles.eyebrow}>{t('chat.workspace.skillsEyebrow')}</Text>
                                 <Text style={styles.skillsHelp}>{t('chat.workspace.skillsHelp')}</Text>
-                                {SKILL_GROUPS.filter((group) => group !== 'Film').map((group) => (
+                                {SKILL_GROUPS.map((group) => (
                                     <View key={group} style={styles.skillGroup}>
                                         <Text style={styles.skillGroupLabel}>{group}</Text>
                                         <View style={styles.skillGrid}>
@@ -419,9 +425,6 @@ export default function Conversation() {
                                         </View>
                                     </View>
                                 ))}
-                                <Pressable accessibilityRole="button" style={styles.filmLink} onPress={() => router.push('/film')}>
-                                    <Text style={styles.filmLinkText}>Open Film Studio →</Text>
-                                </Pressable>
                             </View>
                         </View>
                     }
@@ -478,6 +481,7 @@ export default function Conversation() {
                         onSkill={(skillId) => void chooseSkill(skillId)}
                         onLibrary={() => setPickerOpen(true)}
                         onPhotos={() => void addPhotos()}
+                        onVideo={() => void addVideo()}
                         onRemoveImage={(rid) => setImages((cur) => cur.filter((x) => x.id !== rid))}
                         onTemplates={() => router.push('/create/presets')}
                         onMake={openMake}

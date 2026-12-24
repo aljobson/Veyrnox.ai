@@ -9,8 +9,13 @@ export const VISION_ASSETS = Object.freeze([
     { path: 'wasm/vision_wasm_module_internal.js', source: 'node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js', bytes: 323415, sha256: 'da8934057f147b622e82cfb4c0dbd85461c598e268588b5a8ba9ca963a8ff82d' },
     { path: 'wasm/vision_wasm_module_internal.wasm', source: 'node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm', bytes: 11756972, sha256: '2dabd8e23c60984628beb7bb338764c81a08e6837145273f59578684b5d53c1b' },
     { path: 'worker.mjs', source: 'scripts/editor-vision-worker.mjs' },
-    { path: 'NOTICE.txt', source: 'scripts/editor-vision-notices/NOTICE.txt' },
-    { path: 'Apache-2.0.txt', source: 'scripts/editor-vision-notices/Apache-2.0.txt' },
+    { path: 'NOTICE.txt', source: 'scripts/editor-vision-notices/NOTICE.txt', bytes: 1428, sha256: '5a910be0916d0e2753d47fd213227693d3a05e06c7c621a3cef312400a057756' },
+    { path: 'Apache-2.0.txt', source: 'scripts/editor-vision-notices/Apache-2.0.txt', bytes: 12331, sha256: '8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8' },
+].map(Object.freeze));
+export const FACE_ASSETS = Object.freeze([
+    { path: 'face_landmarker.task', source: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', bytes: 3758596, sha256: '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff' },
+    { path: 'NOTICE.txt', source: 'scripts/editor-vision-notices/FACE-NOTICE.txt', bytes: 852, sha256: 'e4eabd56fc0dd1841cadeb7ed461ba5ffec9e0627c5efa97d86b5c38521093cd' },
+    { path: 'Apache-2.0.txt', source: 'scripts/editor-vision-notices/Apache-2.0.txt', bytes: 12331, sha256: '8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8' },
 ].map(Object.freeze));
 const project = fileURLToPath(new URL('../', import.meta.url));
 export const visionDigest = data => createHash('sha256').update(data).digest('hex');

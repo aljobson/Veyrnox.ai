@@ -1,5 +1,6 @@
 const BADGES = Object.freeze({ device: 'This device', editor: 'Saved edit', master: 'Film Studio' });
-const SYMBOLS = Object.freeze({ video: '▶', audio: '♪', image: '▣' });
+// Icon names for <Icon>: a tile with no picture shows its kind.
+const SYMBOLS = Object.freeze({ video: 'play', audio: 'musicNote', image: 'image' });
 
 export const libraryBadge = source => BADGES[source] || 'Generated';
 

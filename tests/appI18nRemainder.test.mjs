@@ -86,8 +86,7 @@ test('version-bound source rights stay exact English and keep the existing check
   for (const { code } of LOCALES) {
     const html = renderScenario(scenarios.find(s => s.area === 'rights'), code, await appMessagesFor(code));
     assert.match(html, /lang="en" dir="ltr"/);
-    assert.match(html, /I own this file, or I have the permission of everyone identifiable in it\./);
-    assert.match(html, /This statement is recorded against the generation and your account\./);
+    assert.match(html, /I have permission to use this file, consent from every identifiable person/);
     assert.match(html, /href="\/legal\/aup"/);
     assert.match(html, /data-testid="create-source-rights"/);
   }

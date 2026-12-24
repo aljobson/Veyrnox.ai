@@ -3,6 +3,7 @@ import { MAX_IMAGE_EDGE, RESIZE_UNAVAILABLE, type ChatImage, type ImageResizer }
 import { createResizer } from './chatResizer';
 import type { ApiClient } from './api';
 import { uploadSource } from './uploads';
+import { extractFrames, safeFrameCount, validChatVideo } from './chatVideoFrames';
 
 export type PhotoResult = { readonly images: ChatImage[]; readonly problem: 'resize_unavailable' | 'failed' | null };
 
@@ -28,6 +29,29 @@ export async function pickPhotos(room: number, resizer: ImageResizer = createRes
         }
     }
     return { images, problem: null };
+}
+
+// Video stays on device: accept one bounded clip, extract only a few stills, then use the same JPEG preparation/upload
+// path as phone photos. Nothing is returned on a partial extraction or preparation failure.
+export async function pickVideoFrames(room: number, resizer: ImageResizer = createResizer(), extract = extractFrames): Promise<PhotoResult> {
+    const count = safeFrameCount(room);
+    if (!count) return { images: [], problem: null };
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsMultipleSelection: false, exif: false, quality: 1 });
+    if (res.canceled) return { images: [], problem: null };
+    const asset = res.assets[0];
+    if (!asset || !validChatVideo(asset.fileSize, asset.duration, asset.mimeType)) return { images: [], problem: 'failed' };
+    try {
+        const frames = await extract(asset.uri, count);
+        if (frames.length !== count) throw new Error('video_unreadable');
+        const images: ChatImage[] = [];
+        for (const uri of frames) {
+            const prepared = await resizer.prepare({ uri, width: 1280, height: 1280 }, MAX_IMAGE_EDGE);
+            images.push({ id: `v-${images.length}-${Date.now()}`, uri: prepared.uri, preview: prepared.uri, width: 1280, height: 1280 });
+        }
+        return { images, problem: null };
+    } catch (err) {
+        return { images: [], problem: err instanceof Error && err.message === RESIZE_UNAVAILABLE ? 'resize_unavailable' : 'failed' };
+    }
 }
 
 // Uploads the prepared files before anything is charged, so a failed upload costs nothing. Returns the storage keys in order.

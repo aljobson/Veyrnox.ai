@@ -2,12 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Veyrnox.ai phone system architecture",
+    "title": "Veyrnox.ai mobile architecture (source checked 2026-12-11)",
     "locale": "en",
     "quality_profile": "showcase",
+    "output": "system-architecture.html",
     "repository": {
       "url": "https://github.com/aljobson/Veyrnox.ai",
-      "revision": "df14bedb6935ba4e613dc936b01fbc5383b97c3f",
+      "revision": "7034cdfc532087530055a1129ea55b688a2abac3",
       "link_mode": "local-only"
     },
     "viewBox": [
@@ -95,8 +96,8 @@
     {
       "id": "handback",
       "type": "backend",
-      "label": "OAuth hand-back",
-      "sublabel": "Site routes → app scheme",
+      "label": "OAuth return routes",
+      "sublabel": "Auth + social site hand-back",
       "pos": [
         38.0,
         90
@@ -108,6 +109,9 @@
       "sources": [
         {
           "path": "app/auth/mobile/route.js"
+        },
+        {
+          "path": "app/social/connect/mobile/[network]/route.js"
         }
       ]
     },
@@ -319,25 +323,27 @@
       "items": [
         "/auth/mobile → ai.veyrnox.app://auth/callback",
         "/social/connect/mobile/:network → ai.veyrnox.app://social/callback",
-        "Supabase Auth is called directly; app data uses /api/v1."
+        "Supabase Auth is direct; app data uses the Worker API.",
+        "Refresh token: Keychain / Keystore. Access token: memory."
       ]
     },
     {
       "dot": "emerald",
       "title": "Server owns paid state",
       "items": [
-        "Webhooks use /api/webhook/* with provider verification, outside the Bearer gate.",
-        "RevenueCat credits and refunds use server RPCs.",
-        "Worker mints Stream tokens and signs R2 URLs; the phone fetches media directly."
+        "Verified provider and RevenueCat webhooks enter outside the Bearer gate.",
+        "RevenueCat grants and refunds settle through server RPCs.",
+        "Worker signs short-lived Stream / R2 access; media can transfer direct to storage.",
+        "Social tokens stay server-side; the app gets a fixed-scheme return."
       ]
     },
     {
       "dot": "slate",
-      "title": "Source snapshot · 2026-10-20",
+      "title": "Evidence boundary · 2026-12-11",
       "items": [
-        "Checkout HEAD df14bedb; live deployment not verified.",
-        "Expo push returns job notices to the phone; Sentry requires a release DSN.",
-        "Store billing and push remain off in production configuration."
+        "Source 7034cdfc5 checked; live flags, billing, push and device behavior unverified.",
+        "Per-account cache clears on sign-out; previews and signed media bypass the API.",
+        "Sentry is scrubbed; signed-URL persistence is not verified."
       ]
     }
   ]

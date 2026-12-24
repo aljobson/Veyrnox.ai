@@ -14,7 +14,7 @@ describe('the native LLM chat mirrors the website workspace', () => {
     test('uses the website hierarchy instead of the old mobile control stack', () => {
         expect(conversation).toContain('<ChatComposerDeck');
         expect(conversation).toContain("t('chat.workspace.title')");
-        expect(conversation).toContain('SKILL_GROUPS.filter');
+        expect(conversation).toContain('SKILL_GROUPS.map');
         expect(conversation).toContain('showManage');
         expect(conversation).not.toContain('<ReplyOptionsBar');
         expect(conversation).not.toContain('<AttachStrip');
@@ -58,12 +58,33 @@ describe('the native LLM chat mirrors the website workspace', () => {
         expect(deck).toContain("setPicker('agent')");
         expect(deck).toContain("setPicker('skill')");
         expect(deck).toContain("props.onOptions({ ...chosen, thinking: false, web: false, research: true })");
+        expect(deck).toContain("props.onOptions({ ...chosen, thinking: true, research: false })");
+        expect(deck).not.toContain("thinking: true, web: false");
         expect(deck).toContain("props.onAgentMode('auto')");
         expect(deck).toContain('props.onSkill(item.id)');
+        expect(deck).toContain('{SKILLS.map((item)');
+        expect(deck).not.toContain("SKILLS.filter((item) => item.group !== 'Film')");
+        expect(conversation).toContain('{SKILL_GROUPS.map((group)');
+        expect(conversation).not.toContain("SKILL_GROUPS.filter((group) => group !== 'Film')");
         expect(conversation).toContain('agentMode={agentMode}');
         expect(conversation).toContain('onSkill={(skillId) => void chooseSkill(skillId)}');
         expect(chat).toContain("...(options.research ? { research: true } : {})");
         expect(chat).toContain("...(options.agentMode ? { agent_mode: options.agentMode } : {})");
+    });
+
+    test('offers bounded video frames only for image capable chat models', () => {
+        expect(deck).toContain("label={t('chat.attach.video')}");
+        expect(deck).toContain('props.imageExtra !== null');
+        expect(deck).toContain('props.maxImages - props.images.length < 2');
+        expect(conversation).toContain('pickVideoFrames(roomFor(images.length, maxImages))');
+        expect(conversation).toContain('imageExtra={imageExtra}');
+        expect(conversation).toContain('images.length : 0');
+        const photos = read('lib', 'chatPhotos.ts');
+        expect(photos).toContain('safeFrameCount(room)');
+        expect(photos).toContain('validChatVideo(asset.fileSize, asset.duration, asset.mimeType)');
+        expect(photos).toContain('extract(asset.uri, count)');
+        expect(photos).toContain('resizer.prepare');
+        expect(photos).toContain("contentType = 'image/jpeg'");
     });
 
     test('opens the matching Create mode from each media tab', () => {

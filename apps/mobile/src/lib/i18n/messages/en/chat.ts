@@ -72,6 +72,8 @@ export default {
     'chat.attach.libraryLabel': 'Choose an image from your Veyrnox Library',
     'chat.attach.photos': 'Photos',
     'chat.attach.photosLabel': 'Attach photos from this device',
+    'chat.attach.video': 'Video frames',
+    'chat.attach.videoFailed': 'Could not read that video. Choose an MP4, WebM or MOV video under 100 MB and 10 minutes.',
     'chat.attach.extra.one': 'Images add {count} credit',
     'chat.attach.extra.other': 'Images add {count} credits',
     'chat.attach.hint.one': 'Attach images: adds {count} credit',

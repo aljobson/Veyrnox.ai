@@ -36,7 +36,7 @@ test('the create page blocks Generate until the box is ticked, and sends it', ()
     assert.match(page, /const anySource = source_keys\.length \+ source_assets\.length > 0;/);
     assert.match(page, /consent: anySource \? true : undefined,/);
     assert.match(page, /<SourceRightsConfirmation confirmed=\{consent\} onChange=\{setConsent\}/);
-    assert.match(confirmation, /I own this file, or I have the permission of everyone identifiable in it/);
+    assert.match(confirmation, /I have permission to use this file, consent from every identifiable person/);
     assert.match(confirmation, /href="\/legal\/aup"/);
     assert.match(confirmation, /checked=\{confirmed\}/);
     assert.match(confirmation, /onChange\(event\.target\.checked\)/);

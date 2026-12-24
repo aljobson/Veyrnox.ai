@@ -32,6 +32,7 @@ interface Props {
     readonly onSkill: (id: string | null) => void;
     readonly onLibrary: () => void;
     readonly onPhotos: () => void;
+    readonly onVideo: () => void;
     readonly onRemoveImage: (id: string) => void;
     readonly onTemplates: () => void;
     readonly onMake: (kind: Kind) => void;
@@ -135,6 +136,7 @@ export function ChatComposerDeck(props: Props) {
                                 <Text style={styles.attachGlyph}>@</Text>
                             </Pressable>
                         ) : null}
+                        {props.imageExtra !== null ? <Control label={t('chat.attach.video')} selected={false} disabled={attachmentsDisabled || props.maxImages - props.images.length < 2} onPress={props.onVideo} /> : null}
                         <View style={styles.spacer} />
                         {props.sending ? (
                             <Pressable accessibilityRole="button" accessibilityLabel={props.stopping ? t('chat.stopping') : t('chat.stopLabel')} disabled={props.stopping} style={[styles.send, styles.stop, props.stopping && styles.off]} onPress={props.onStop}>
@@ -157,7 +159,7 @@ export function ChatComposerDeck(props: Props) {
             </ChoiceSheet>
             <ChoiceSheet visible={picker === 'skill'} title={t('chat.skills.title')} onClose={() => setPicker(null)} scroll>
                 <Choice label={t('chat.skill.none')} selected={!skill} onPress={() => { props.onSkill(null); setPicker(null); }} />
-                {SKILLS.filter((item) => item.group !== 'Film').map((item) => <Choice key={item.id} label={item.name} detail={item.blurb} selected={item.id === props.skillId} onPress={() => { props.onSkill(item.id); setPicker(null); }} />)}
+                {SKILLS.map((item) => <Choice key={item.id} label={item.name} detail={item.blurb} selected={item.id === props.skillId} onPress={() => { props.onSkill(item.id); setPicker(null); }} />)}
             </ChoiceSheet>
         </View>
     );
