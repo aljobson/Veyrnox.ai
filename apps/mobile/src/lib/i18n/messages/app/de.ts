@@ -2773,7 +2773,7 @@ export default {
   "explore.new": "Neu",
   "explore.noMatch": "Keine passenden Vorlagen.",
   "explore.kind.musicVideo": "KI-Musikvideo",
-  "explore.kind.song": "Song",
+  "explore.kind.song": "Lied",
   "explore.noModel": "Das ist gerade nicht verfügbar. Wähle eine Vorlage oder öffne Erstellen.",
   "explore.oddlings.body": "Originelle Figuren zum Durchstöbern und zum Erstellen als Porträt oder Kurzvideo.",
   "explore.oddlings.hint": "Öffnet den Oddlings-Bereich.",
