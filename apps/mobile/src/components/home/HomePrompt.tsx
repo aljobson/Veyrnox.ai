@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { starterModel } from '../../lib/createOptions';
 import { promptHref } from '../../lib/explore';
 import { t } from '../../lib/i18n';
@@ -32,6 +32,8 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
     const over = 'max' in choice ? Math.max(0, [...words].length - choice.max) : 0;
 
     function make() {
+        // The home stays mounted under Create, so an open keyboard would still cover it on the way back.
+        Keyboard.dismiss();
         if (type === 'song' || type === 'musicVideo') {
             onStart();
             router.push(type === 'song' ? { pathname: '/music/create', params: { templatePrompt: words } } : { pathname: '/music/videos/new', params: { idea: words } });
