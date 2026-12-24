@@ -38,6 +38,7 @@ import { withOutageShape } from './lib/outageScope.js';
 import { dropInternalHeaders } from './lib/internalRequestHeaders.js';
 import { runScheduledBackfill } from './lib/scheduledBackfill.js';
 import { runPushSweep } from './lib/pushNotifications.js';
+import { runDeveloperWebhookSweep } from './lib/developerWebhooks.js';
 import { removeReservedUpload, sweepUploadReservations } from './lib/uploadReservations.js';
 import { sweepSocialUploads } from './lib/social/uploadSweep.js';
 import { musicVoiceUploadProtected, protectedMusicVoiceUploads, sweepMusicVoiceUploads, sweepUploads, sweepConsumedUploads } from './lib/uploadSweep.js';
@@ -131,6 +132,12 @@ export default {
             ...(event.cron === '* * * * *' ? [runPushSweep({
                 env, cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
             })] : []),
+            // ADR-0405: tells developer API clients their generation ended. Reads jobs, never writes
+            // one, and returns instead of throwing; switch off = does nothing.
+            ...(event.cron === '* * * * *' ? [runDeveloperWebhookSweep({
+                env, cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
+                cryptoCfg: tokenCryptoConfig(env),
+            }).then((out) => { if (out.failed || out.ok === false) console.error('[developer-webhooks]', JSON.stringify(out)); return out; })] : []),
             // ADR-0387: removes second takes that can no longer be served. Runs with the copy flag
             // off and without Crun. Not a recovery task: worker_task_health (0157) has no name for it.
             ...(event.cron === '* * * * *' ? [cleanupMusicSecondTakes({

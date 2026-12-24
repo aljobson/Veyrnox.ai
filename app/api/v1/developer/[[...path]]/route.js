@@ -9,4 +9,5 @@ async function serve(request, { params }) {
 
 export const GET = serve;
 export const POST = serve;
+export const DELETE = serve;
 export const OPTIONS = serve;
