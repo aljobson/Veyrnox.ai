@@ -56,6 +56,8 @@ export interface DisplayPackage {
     readonly generationPlan: GenerationPlan | null;
     /** Days of free trial the store gives on this plan; null or absent when none. */
     readonly trialDays?: number | null;
+    /** Credits the server adds when a store trial starts; 0 or absent when none. */
+    readonly trialCredits?: number;
 }
 
 export type GenerationPlan = 'lite' | 'starter' | 'plus';
@@ -82,6 +84,8 @@ export interface GenerationCatalogPlan {
     readonly interval: Interval | null;
     /** The server's trial length in days (top-level `trial_days`); null unless it is a whole, non-negative number. */
     readonly trialDays: number | null;
+    /** Credits a store trial carries (top-level `store_trial_credits`); 0 unless the server names a whole amount. */
+    readonly trialCredits?: number;
 }
 
 const PUBLISH_RE = /^ai\.veyrnox\.publish\.(weekly|monthly|annual)(?::(weekly|monthly|annual))?$/;
@@ -141,6 +145,8 @@ export function parseGenerationCatalog(value: unknown): GenerationCatalogPlan[] 
     // never read as "no trial".
     const rawTrial = (value as { trial_days?: unknown }).trial_days;
     const trialDays = typeof rawTrial === 'number' && Number.isSafeInteger(rawTrial) && rawTrial >= 0 ? rawTrial : null;
+    const rawCredits = (value as { store_trial_credits?: unknown }).store_trial_credits;
+    const trialCredits = typeof rawCredits === 'number' && Number.isSafeInteger(rawCredits) && rawCredits > 0 ? rawCredits : 0;
     return (value as { plans: unknown[] }).plans.flatMap((plan) => {
         if (!plan || typeof plan !== 'object') return [];
         const id = (plan as { id?: unknown }).id;
@@ -148,7 +154,7 @@ export function parseGenerationCatalog(value: unknown): GenerationCatalogPlan[] 
         const rawInterval = (plan as { billing_interval?: unknown }).billing_interval;
         const interval: Interval | null = rawInterval === 'week' || rawInterval === 'month' || rawInterval === 'year' ? rawInterval : null;
         return typeof id === 'string' && Number.isInteger(credits) && (credits as number) > 0
-            ? [{ id, credits: credits as number, interval, trialDays }]
+            ? [{ id, credits: credits as number, interval, trialDays, trialCredits }]
             : [];
     });
 }

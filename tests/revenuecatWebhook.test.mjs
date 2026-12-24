@@ -262,6 +262,10 @@ test('a generation free trial is typed apart from a paid purchase (0422)', () =>
     assert.equal(parseStoreEvent(sub('INITIAL_PURCHASE', { product_id: gen })).type, 'initial_purchase');
     // The renewal that ends the trial is the paid grant, and a Publish trial activates entitlement under initial_purchase.
     assert.equal(parseStoreEvent(sub('RENEWAL', { product_id: gen, period_type: 'NORMAL' })).type, 'renewal');
+    // RevenueCat can report a lapsed subscriber's new free trial as a RENEWAL: nothing was paid, so no plan credits.
+    assert.equal(parseStoreEvent(sub('RENEWAL', { product_id: gen, period_type: 'TRIAL' })).type, 'initial_purchase_trial');
+    // The renewal that ends a trial is paid, whatever period it names.
+    assert.equal(parseStoreEvent(sub('RENEWAL', { product_id: gen, period_type: 'TRIAL', is_trial_conversion: true })).type, 'renewal');
     for (const [store, id] of [['APP_STORE', 'ai.veyrnox.generation.lite.monthly'], ['PLAY_STORE', 'ai.veyrnox.generation.plus.annual:annual']]) {
         const genTrial = parseStoreEvent(sub('INITIAL_PURCHASE', { store, product_id: id, period_type: 'TRIAL' }));
         assert.deepEqual([genTrial.family, genTrial.action, genTrial.type], ['generation', 'activate', 'initial_purchase_trial']);

@@ -206,3 +206,11 @@ test('a genuine quote with an earlier consent version asks for consent again; an
   assert.deepEqual([unquoted.status, (await unquoted.json()).error], [400, 'invalid_checkout_request']);
   assert.deepEqual([seen.starts, seen.pages.length], [0, 0]);
 });
+
+test('the public plan list names store trial credits, and reads anything it cannot trust as none', async () => {
+  const listed = async (credits) => (await subscriptionHandler({ action: 'plans', authed: false, now: () => NOW,
+    rpcCall: async (name) => { if (name !== 'store_trial_credits') return [STARTER]; if (credits instanceof Error) throw credits; return credits; },
+  })(new Request('https://veyrnox.ai/api/credit-subscription-plans'))).json();
+  assert.equal((await listed(50)).store_trial_credits, 50);
+  for (const bad of [new Error('function missing'), '50', -1, 101, null]) assert.equal((await listed(bad)).store_trial_credits, 0);
+});

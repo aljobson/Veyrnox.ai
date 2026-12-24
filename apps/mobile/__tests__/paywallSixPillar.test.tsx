@@ -226,7 +226,7 @@ test('Restore starts the tracked, exclusive restore and the legal links stay rea
     const restore = root.container.queryAll(n => n.props.accessibilityLabel === t('credits.restore') && n.props.onClick)[0];
     await press(restore);
     expect(mockStart).toHaveBeenCalledWith({ kind: 'restore' });
-    expect(all()).toContain('Secure payment through Apple or Google');
+    expect(all()).toContain('Secure payment through Apple');
     expect(all()).toContain('Renews automatically. Cancel anytime in your store account.');
     for (const [label, path] of [['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']]) {
         // Following a link ends the presentation. Request a fresh offer for the next link.
@@ -308,6 +308,31 @@ test('eligible trial with web off discloses the first paid renewal before purcha
     expect(all()).not.toContain(t('credits.hardPaywall.paidBody'));
     expect(textOf(cta())).toBe(t('credits.hardPaywall.buyTrial', { days: '3' }));
     expect(mockStart).not.toHaveBeenCalled();
+});
+
+test.each([
+    [50, "Includes 50 trial credits if you haven't had free credits before. They expire after 90 days."],
+    [0, null],
+] as const)('with %s trial credits on the server, the trial terms are said once', async (store_trial_credits, line) => {
+    mockApi.request.mockImplementation(async () => ({ ...CATALOG, store_trial_credits }));
+    const starter = pkg('starter', 'monthly', 10, { introPrice: { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 } });
+    mockPackages = [{ ...starter, product: verifiedProduct(starter.product, 2) }];
+    await render();
+    const times = (text: string) => all().split(text).length - 1;
+    expect(times('Plan credits start at the first paid renewal.')).toBe(1);
+    expect(times('trial credits')).toBe(line ? 1 : 0);
+    if (line) expect(textOf(radio('starter-monthly'))).toContain(line);
+});
+
+test('price, renewal and how to cancel stay in the panel with the buy button; the other notes scroll with the plans', async () => {
+    await render();
+    const panel = textOf(root.container.queryAll(n => n.props.testID === 'offer-summary')[0]);
+    expect(panel).toContain('£10.00');
+    expect(panel).toContain(t('paywallOffer.renewal'));
+    for (const note of [t('paywallOffer.noRollover'), t('paywallOffer.secure', { store: 'Apple' })]) {
+        expect(panel).not.toContain(note);
+        expect(all()).toContain(note);
+    }
 });
 
 test('trial confirmation never promises an immediate grant and paid confirmations stay unchanged', () => {

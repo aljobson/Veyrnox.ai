@@ -67,3 +67,17 @@ Options considered for point 4 and 6:
 ## Tests
 
 `scripts/test-starter-credits.mjs` (wired into `ledger-tests.yml`, runs inside a rolled-back transaction after re-applying the migration twice): ships off; switch off leaves sign-up and subscribing as before; switch validated, replay-safe and service_role-only; switch on grants nothing at sign-up or confirmation; the first paid invoice grants plan plus 10 once; replay, renewal, direct call and a second subscription add nothing; a full refund of the first invoice keeps the 10; an account that already had the sign-up grant keeps 10 not 20; a Frozen account gets nothing until the first cycle after unfreeze; an erased email gets nothing; the App Store event path grants; a store trial grants the 10 and no plan credits, the paid renewal then grants the plan only, a repeated trial or second product adds nothing, the same store subscription cannot serve a second account, a trial cancelled or refunded keeps the 10 until the 90-day sweep, a Frozen account's trial grants nothing; the Stripe trial grant is replay-safe, skips non-live subscriptions, and a dispute after the trial keeps the 10; switching off restores sign-up grants; all three reconcilers return zero rows throughout.
+
+## Amendment 2 (2026-12-24): store trials carry credits again, at an amount the owner sets
+
+Owner, in chat: "Give trial credits". Migration 0659 had set every free grant to zero, so a person on the 3-day App Store trial had a plan and nothing to create with.
+
+- **One path is opened.** `apply_store_generation_event` calls `grant_store_trial_credits` for an `initial_purchase_trial`. Sign-up, confirmation, a paid subscription, a Stripe trial and the daily check-in still mint nothing, and the 0659 constraints stay.
+- **The amount is data.** `store_trial_credit_config.credits`, 0 to 100, ships 0. Only `set_store_trial_credits(n)` (service_role) changes it; 0 turns it off. Owner decision, 2026-12-24: 50. It is set after the migration is applied and before store sales open.
+- **Ordinary Free Credits.** Reason `grant:signup`, `free_delta` equal to `delta`: free-first spending, 90-day expiry and `reconcile_free_credits()` apply unchanged. One grant per account, ever. An account that had a sign-up grant, is Frozen or deleted, or has an erased email gets none.
+- **The paywall says what the server gives.** The public plan list returns `store_trial_credits`; the app names the credits only when it is above 0, and says they are for people who have not had free credits before.
+- **Cost.** A person who cancels keeps the credits until they expire. The stores give one trial per store account, and the grant is once per Veyrnox account.
+- **A trial reported as a renewal is still a trial.** RevenueCat may send `RENEWAL` when a lapsed subscriber starts a trial. With `period_type` `TRIAL` and no `is_trial_conversion`, it takes the trial path and mints no plan credits.
+- **Not built:** credits on a Stripe trial (`SUBSCRIPTION_TRIAL_ENABLED` is off).
+
+Test: `scripts/test-store-trial-credits.mjs`.

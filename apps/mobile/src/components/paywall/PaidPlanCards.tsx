@@ -4,6 +4,7 @@ import { isRecommendedPlan } from '../../lib/billing';
 import { annualDifference, creationExamples, planName, storePricePerMonth } from '../../lib/creditOffers';
 import { formatLocale, formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
+import { trialGrantLine } from '../../lib/trialCopy';
 import { Text, themedStyles, useThemedStyles } from '../ui';
 import { OFFER, offerColors } from './offerPalette';
 
@@ -68,7 +69,7 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
     const enlarged = useWindowDimensions().fontScale >= 1.6;
     const recommended = isRecommendedPlan(plan);
     const price = t(plan.interval === 'year' ? 'paywallOffer.perYear' : 'paywallOffer.perMonth', { price: plan.priceString });
-    const trial = plan.trialDays === 3 ? [t('credits.trial.line'), t('credits.trial.grant')].join('. ') : '';
+    const trial = plan.trialDays === 3 ? [t('credits.trial.line'), trialGrantLine(plan)].join('. ') : '';
     const grant = t('credits.plan.allowance', { count: formatNumber(plan.grant) });
     const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
     const yearly = plan.interval === 'year' ? [t('paywallOffer.billedYearly'), perMonth ? t('paywallOffer.aboutMonthly', { amount: perMonth }) : null] : [];

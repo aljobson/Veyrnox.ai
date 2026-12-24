@@ -181,7 +181,7 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         return [{
             id: pkg.identifier, productId, title: pkg.product.title, priceString: pkg.product.priceString,
             price: pkg.product.price ?? null, currencyCode: pkg.product.currencyCode, pricePerMonthString: pkg.product.pricePerMonthString,
-            credits: null, interval, generationPlan, trialDays: days || null, grant, fingerprint: offerFingerprint(pkg.product, grant),
+            credits: null, interval, generationPlan, trialDays: days || null, trialCredits: days ? catalog[0]?.trialCredits ?? 0 : 0, grant, fingerprint: offerFingerprint(pkg.product, grant),
         }];
     }).sort((a, b) => TIER_ORDER[a.generationPlan] - TIER_ORDER[b.generationPlan] || (a.interval === b.interval ? 0 : a.interval === 'month' ? -1 : 1));
     return { plans, withheld: candidates.length - plans.length };

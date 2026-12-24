@@ -97,6 +97,7 @@ on:
       - "scripts/test-credit-subscriptions.mjs"
       - "scripts/test-credit-subscriptions-yearly.mjs"
       - "scripts/test-starter-credits.mjs"
+      - "scripts/test-store-trial-credits.mjs"
       - "scripts/test-subscription-renewal.mjs"
       - "scripts/test-chat-turns.mjs"
       - "scripts/test-chat-long-text.mjs"
@@ -396,6 +397,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-credit-subscriptions.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-credit-subscriptions-yearly.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-starter-credits.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-store-trial-credits.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-renewal.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-webhook-ordering.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-turns.mjs

@@ -58,7 +58,7 @@ If a build starts failing after a dependency change, bisect these three first.
   (positive delta = refund/grant, negative = debit).
 - **Balance invariant**: `credit_balances.balance = SUM(ledger_entries.delta)`
   per `user_id`. Every mutation goes through `ledger_debit` / `ledger_refund` /
-  `ledger_grant` / `signup_grant` / `expire_free_credits` / `credit_top_up` /
+  `ledger_grant` / `signup_grant` / `grant_store_trial_credits` (ADR-0313 amendment 2) / `expire_free_credits` / `credit_top_up` /
   `apply_top_up_refund` / `admin_credit_clawback_guarded` / `subscription_grant` / `expire_subscription_credits` /
   `reverse_subscription_grant` / `referral_sweep` (ADR-0071: grants through `ledger_grant`,
   clawbacks as `reverse:referral`) RPC — never a raw `INSERT INTO ledger_entries` or a raw
@@ -395,7 +395,7 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
   wasted user experience.
 - Every debit path has a matching refund path on submit failure, provider
   failure, or user-cancel. Test both.
-- Never grant credits outside `signup_grant` / `ledger_grant`. Manual grants
+- Never grant credits outside `signup_grant` / `ledger_grant` / `grant_store_trial_credits`. Manual grants
   need a written ADR and a `reason` field that identifies the human who made
   the decision.
 

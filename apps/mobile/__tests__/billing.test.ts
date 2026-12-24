@@ -64,11 +64,11 @@ describe('billing helpers', () => {
         ]);
         expect(plans.map((p) => `${p.generationPlan}:${p.interval}`)).toEqual(['lite:month', 'starter:month', 'starter:year']);
         expect(generationCatalogId('ai.veyrnox.generation.starter.annual')).toBe('starter-yearly');
-        expect(parseGenerationCatalog({ plans: [{ id: 'starter-monthly', credits: 297 }, { id: '', credits: 0 }, null] })).toEqual([{ id: 'starter-monthly', credits: 297, interval: null, trialDays: null }]);
+        expect(parseGenerationCatalog({ plans: [{ id: 'starter-monthly', credits: 297 }, { id: '', credits: 0 }, null] })).toEqual([{ id: 'starter-monthly', credits: 297, interval: null, trialDays: null, trialCredits: 0 }]);
         expect(parseGenerationCatalog({ trial_days: 0, plans: [{ id: 'starter-yearly', credits: 297, billing_interval: 'year' }] }))
-            .toEqual([{ id: 'starter-yearly', credits: 297, interval: 'year', trialDays: 0 }]);
+            .toEqual([{ id: 'starter-yearly', credits: 297, interval: 'year', trialDays: 0, trialCredits: 0 }]);
         expect(parseGenerationCatalog({ trial_days: '0', plans: [{ id: 'a', credits: 1, billing_interval: 'fortnight' }] }))
-            .toEqual([{ id: 'a', credits: 1, interval: null, trialDays: null }]);
+            .toEqual([{ id: 'a', credits: 1, interval: null, trialDays: null, trialCredits: 0 }]);
     });
 
     test('renewal terms name the price, period, auto-renewal and where to cancel', () => {

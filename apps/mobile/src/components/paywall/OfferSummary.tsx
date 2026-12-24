@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import type { PaidPlan } from '../../billing/paidOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import { planName } from '../../lib/creditOffers';
@@ -49,21 +49,26 @@ export function OfferSummary({ children, chosen, terms, notice, status, canBuy, 
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
     return <View nativeID="offer-footer" testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
-            {chosen?.trialDays === 3 ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{t('credits.trial.grant')}</Text> : null}
-            {chosen ? <>
-                <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
-                {terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
-            </> : null}
+            {chosen && terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
             {notice ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{notice}</Text> : null}
             {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.accent} accessibilityLiveRegion="polite">{status}</Text> : null}
         </Details>
         {showCta ? <>
-            <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={t('paywallOffer.secure')}>{'🔒 '}{t('paywallOffer.secure')}</Text>
             <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} />
             <Text maxFontSizeMultiplier={0} variant="caption" style={styles.trust}>{t('paywallOffer.renewal')}</Text>
         </> : null}
         {children}
+    </View>;
+}
 
+/** Notes that scroll under the plans, so the pinned panel holds only the price, renewal, how to cancel and the button. */
+export function OfferNotes() {
+    const styles = useThemedStyles(sheets);
+    // Each store's review refuses a mention of the other one, so only this device's store is named.
+    const secure = t('paywallOffer.secure', { store: Platform.OS === 'ios' ? 'Apple' : 'Google Play' });
+    return <View style={styles.body}>
+        <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust}>{t('paywallOffer.noRollover')}</Text>
+        <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={secure}>{'🔒 '}{secure}</Text>
     </View>;
 }
 
