@@ -24,7 +24,7 @@ export function useOfferCatalog(active) {
         const response = await fetch('/api/catalog', { cache: 'no-store', signal: controller.signal });
         const data = response.status === 200 ? await response.json() : null;
         if (controller.signal.aborted) return;
-        if (!data?.stale && Array.isArray(data?.models)) return setCatalog(data);
+        if (!data?.stale && Array.isArray(data?.models) && data.models.length > 0) return setCatalog(data);
       } catch { /* Without a live list only the grant and binding terms remain. */ }
       // The server refreshes a stale list behind its answer, so the next ask gets live prices.
       if (controller.signal.aborted || retries < 1) return;

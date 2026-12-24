@@ -41,6 +41,16 @@ test('a stale price list is followed by a fresh one a few seconds later', async 
   assert.equal(page.calls(), 3);
 });
 
+test('an empty model list is retried even when the server marks it fresh', async (t) => {
+  const page = mount(t, [{ models: [], stale: false }, FRESH]);
+  await page.settle();
+  assert.equal(page.last(), null);
+  await page.tick(3000);
+  assert.equal(page.calls(), 2);
+  assert.deepEqual(page.last(), FRESH);
+  page.unmount();
+});
+
 test('three quick tries, then the usual five minutes', async (t) => {
   const page = mount(t, [null]);
   await page.settle();
