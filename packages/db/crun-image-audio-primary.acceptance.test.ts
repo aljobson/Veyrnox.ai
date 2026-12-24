@@ -27,7 +27,7 @@ describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL
     assert.deepEqual(rows, [
       { id: 'nano-banana-pro-edit-grsai', provider: 'crun', provider_endpoint: 'crun:google/nano-banana-pro-edit', active: true, credits_5s: 12, cost: 0.0388 },
       { id: 'nano-banana-pro-grsai', provider: 'crun', provider_endpoint: 'crun:google/nano-banana-pro', active: true, credits_5s: 12, cost: 0.0388 },
-      { id: 'qwen-3-tts-voice-design', provider: 'crun', provider_endpoint: 'crun:qwen3-tts/voice-design', active: true, credits_5s: 28, cost: 0.0388 },
+      { id: 'qwen-3-tts-voice-design', provider: 'crun', provider_endpoint: 'crun:qwen3-tts/voice-design', active: true, credits_5s: 78, cost: 0.2524 }, // 0735
     ]);
   });
 
@@ -48,16 +48,57 @@ describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL
     ]);
   });
 
+  // 0735 later moved Voice Design to 78 credits at $0.2524, so 0674 replays on the figures it was written for, inside a rollback.
   it('replays without changing route order or catalog dispatch', async () => {
-    const migration = await readFile(new URL('./schema/supabase/0674_activate_crun_image_audio.sql', import.meta.url), 'utf8');
-    const snapshot = async () => (await pool.query(`SELECT c.id, c.provider, c.provider_endpoint, c.active,
+    const migration = (await readFile(new URL('./schema/supabase/0674_activate_crun_image_audio.sql', import.meta.url), 'utf8'))
+      .replace(/^(BEGIN|COMMIT);$/gm, '');
+    const client = await pool.connect();
+    const snapshot = async () => (await client.query(`SELECT c.id, c.provider, c.provider_endpoint, c.active,
         array_agg(ROW(r.priority,r.supplier,r.endpoint,r.state)::text ORDER BY r.priority) AS routes
       FROM public.model_catalog c JOIN public.model_routes r ON r.model_id=c.id
       WHERE c.id IN ('nano-banana-pro-grsai','nano-banana-pro-edit-grsai','qwen-3-tts-voice-design')
       GROUP BY c.id, c.provider, c.provider_endpoint, c.active ORDER BY c.id`)).rows;
-    const beforeRows = await snapshot();
-    await pool.query(migration);
-    assert.deepEqual(await snapshot(), beforeRows);
+    try {
+      const beforeRows = await snapshot();
+      await client.query('BEGIN');
+      try {
+        await client.query("UPDATE public.model_catalog SET credits_5s=28, provider_cost_per_unit=0.0388 WHERE id='qwen-3-tts-voice-design'");
+        await client.query("UPDATE public.model_routes SET cost_per_unit=0.0388 WHERE model_id='qwen-3-tts-voice-design' AND supplier='crun'");
+        await client.query(migration);
+        assert.deepEqual(await snapshot(), beforeRows);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    } finally {
+      client.release();
+    }
+  });
+
+  it('0735 reprices Voice Design from 28 to 78, replays cleanly and refuses any other starting price', async () => {
+    const migration = (await readFile(new URL('./schema/supabase/0735_voice_design_reprice.sql', import.meta.url), 'utf8'))
+      .replace(/^(BEGIN|COMMIT);$/gm, '');
+    const client = await pool.connect();
+    const state = async () => (await client.query(`SELECT c.credits_5s, c.provider_cost_per_unit::float AS cost, r.cost_per_unit::float AS route_cost, c.active
+      FROM public.model_catalog c JOIN public.model_routes r ON r.model_id=c.id AND r.supplier='crun'
+      WHERE c.id='qwen-3-tts-voice-design'`)).rows;
+    const repriced = [{ credits_5s: 78, cost: 0.2524, route_cost: 0.2524, active: true }];
+    try {
+      await client.query('BEGIN');
+      try {
+        await client.query("UPDATE public.model_catalog SET credits_5s=28, provider_cost_per_unit=0.0388 WHERE id='qwen-3-tts-voice-design'");
+        await client.query("UPDATE public.model_routes SET cost_per_unit=0.0388 WHERE model_id='qwen-3-tts-voice-design' AND supplier='crun'");
+        await client.query(migration);
+        assert.deepEqual(await state(), repriced);
+        await client.query(migration);
+        assert.deepEqual(await state(), repriced);
+        await client.query("UPDATE public.model_catalog SET credits_5s=100 WHERE id='qwen-3-tts-voice-design'");
+        await assert.rejects(client.query(migration), /Expected one active Voice Design row/);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    } finally {
+      client.release();
+    }
   });
 
   // The offered prompt limit is the lowest among a model's routes. lib/promptRouteLimits.js names those routes in code, so
