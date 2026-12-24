@@ -4,29 +4,38 @@ import { useI18n } from '../../../components/I18nProvider';
 import { exampleCredits } from '../_lib/paidOffer.mjs';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
 
+const REFRESH_MS = 300000;
+const RETRY_MS = 3000;
+const RETRIES = 3;
+
 export function useOfferCatalog(active) {
   const [catalog, setCatalog] = useState(null);
   useEffect(() => {
     if (!active) return;
     let timer, current;
-    async function refresh() {
+    async function refresh(retries) {
       current?.abort();
       const controller = new AbortController();
       current = controller;
       clearTimeout(timer);
       setCatalog(null);
-      timer = setTimeout(refresh, 300000);
+      timer = setTimeout(() => refresh(RETRIES), REFRESH_MS);
       try {
         const response = await fetch('/api/catalog', { cache: 'no-store', signal: controller.signal });
-        if (response.status !== 200) return;
-        const data = await response.json();
-        if (!controller.signal.aborted && !data?.stale && Array.isArray(data?.models)) setCatalog(data);
+        const data = response.status === 200 ? await response.json() : null;
+        if (controller.signal.aborted) return;
+        if (!data?.stale && Array.isArray(data?.models)) return setCatalog(data);
       } catch { /* Without a live list only the grant and binding terms remain. */ }
+      // The server refreshes a stale list behind its answer, so the next ask gets live prices.
+      if (controller.signal.aborted || retries < 1) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => refresh(retries - 1), RETRY_MS);
     }
-    refresh();
-    window.addEventListener('pageshow', refresh);
+    const restart = () => refresh(RETRIES);
+    restart();
+    window.addEventListener('pageshow', restart);
     return () => {
-      window.removeEventListener('pageshow', refresh);
+      window.removeEventListener('pageshow', restart);
       clearTimeout(timer);
       current?.abort();
     };
