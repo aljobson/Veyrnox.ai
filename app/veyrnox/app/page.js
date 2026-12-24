@@ -87,7 +87,8 @@ export default function Explore() {
           </div>
         </header>
 
-        <section aria-label={t('app.explore.start')} className="-mx-4 my-6 flex gap-2 overflow-x-auto [scrollbar-width:none] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4">
+        {/* `relative` keeps the cards' screen-reader text inside this scroller; without it the whole page scrolls sideways on a phone. */}
+        <section aria-label={t('app.explore.start')} className="relative -mx-4 my-6 flex gap-2 overflow-x-auto [scrollbar-width:none] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4">
           {orderStarts(profile.ready ? profile.role : null, profile.ready ? profile.goal : null).filter((key) => FILM_STUDIO_ENABLED || key !== 'film').map((key, index) => (
             key === 'create' ? <StarterCard href="/app/create" key={key} label={t('label.Create')} description={t('app.explore.createStart')} icon="create" suggested={suggestedLabel(index)} />
               : key === 'social' ? <StarterCard href="/social-cinema" key={key} label={t('label.Social Cinema')} description={t('streaming.description')} icon="social" suggested={suggestedLabel(index)} />

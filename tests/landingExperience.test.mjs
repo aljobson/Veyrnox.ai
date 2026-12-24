@@ -82,5 +82,6 @@ test('both web homes wear the colour ring, which turns for under five seconds an
   for (const file of ['app/veyrnox/_sections/hero.js', 'app/veyrnox/app/page.js']) assert.match(read(file), /className="vx-prompt-ring /);
   const css = read('app/veyrnox/veyrnox.css');
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.vx-prompt-ring \{ animation: vxRingArrive 4\.5s [^;]+ 1; \}/);
+  assert.match(css, /\.vx-prompt-ring:focus-within \{ animation: vxRingArrive [^,;]+(?:\([^)]*\))? 1, vxRingFocus [^;]+ 1; \}/, 'leaving the box must not restart the arrival turn');
   assert.equal((css.match(/animation: vxRing/g) || []).length, 2, 'the ring moves only inside the motion query');
 });

@@ -6,8 +6,18 @@ import { promptHref } from '../../lib/explore';
 import { t } from '../../lib/i18n';
 import type { CatalogModel, Kind } from '../../lib/media';
 import { ds } from '../../theme';
-import { Button, Card, Text, TextField, themedStyles, useThemedStyles } from '../ui';
+import { SONG_PROMPT_MAX } from '../../lib/music/createHandoff';
+import { PROMPT_MAX as VIDEO_WORDS_MAX } from '../../lib/music/video/shared';
+import type { CreateType } from '../create/CreateTypeTabs';
+import { Button, Card, Chip, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 import { PromptRing } from './PromptRing';
+
+const CHOICES = [
+    { type: 'image', chip: 'mediaKind.image', action: 'explore.makeImage' },
+    { type: 'video', chip: 'mediaKind.video', action: 'explore.makeVideo' },
+    { type: 'musicVideo', chip: 'explore.kind.musicVideo', action: 'create.goal.musicVideo', max: VIDEO_WORDS_MAX },
+    { type: 'song', chip: 'explore.kind.song', action: 'create.goal.song', max: SONG_PROMPT_MAX },
+] as const satisfies readonly { type: CreateType; chip: string; action: string; max?: number }[];
 
 // The home opens on a prompt box. It only hands the words to Create, which shows the price before anything is charged.
 export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly CatalogModel[] | null; onStart(): void }) {
@@ -16,9 +26,21 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
     const [prompt, setPrompt] = useState('');
     const [focused, setFocused] = useState(false);
     const [note, setNote] = useState<string | null>(null);
-    const empty = prompt.trim().length === 0;
+    const [type, setType] = useState<CreateType>('video');
+    const choice = CHOICES.find((item) => item.type === type)!;
+    const words = prompt.trim();
+    const over = 'max' in choice ? Math.max(0, [...words].length - choice.max) : 0;
 
-    function make(kind: Kind) {
+    function make() {
+        if (type === 'song' || type === 'musicVideo') {
+            onStart();
+            router.push(type === 'song' ? { pathname: '/music/create', params: { templatePrompt: words } } : { pathname: '/music/videos/new', params: { idea: words } });
+            return;
+        }
+        startModel(type);
+    }
+
+    function startModel(kind: Kind) {
         const model = starterModel(catalog ?? [], kind);
         if (!model) { setNote(t('explore.noModel')); return; }
         setNote(null);
@@ -39,10 +61,11 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                 />
-                <View style={styles.actions}>
-                    <Button variant="secondary" size="md" label={t('explore.makeImage')} disabled={empty} onPress={() => make('image')} />
-                    <Button variant="primary" size="md" label={t('explore.makeVideo')} disabled={empty} onPress={() => make('video')} />
+                <View style={styles.choices}>
+                    {CHOICES.map((item) => <Chip key={item.type} label={t(item.chip)} selected={item.type === type} onPress={() => { setType(item.type); setNote(null); }} />)}
                 </View>
+                {over ? <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">{t('facelessReel.over', { over })}</Text> : null}
+                <Button variant="primary" size="md" label={t(choice.action)} disabled={!words || over > 0} onPress={make} />
                 {note ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{note}</Text> : null}
             </Card>
         </PromptRing>
@@ -52,5 +75,5 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
 const sheets = themedStyles(() => ({
     card: { gap: ds.space.md, padding: ds.space.md },
     field: { minHeight: 72, textAlignVertical: 'top' },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: ds.space.sm },
+    choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: ds.space.sm },
 }));

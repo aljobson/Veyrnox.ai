@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const old = { id: 'old', version_id: 'old-version', title: 'Paper Lanterns', audio_url: '/api/v1/jobs/old/asset', created_at: '2026-12-06T00:00:00.000Z' };
 const newest = { ...old, id: 'new', version_id: 'new-version', title: 'Neon Rain', created_at: '2026-12-07T00:00:00.000Z' };
 
-async function mount(t, { initialSong, draft = { song: { versionId: old.version_id, title: old.title, audioUrl: old.audio_url } }, refusal, listError, songs = [old, newest], models = false } = {}) {
+async function mount(t, { initialSong, draft = { song: { versionId: old.version_id, title: old.title, audioUrl: old.audio_url } }, refusal, listError, songs = [old, newest], models = false, words = null } = {}) {
   const values = [], dependencies = [], effects = [];
   let index = 0;
   const react = { ...React, useCallback: fn => fn, useRef: initial => { const i = index++; return values[i] ??= { current: initial }; },
@@ -36,6 +36,7 @@ async function mount(t, { initialSong, draft = { song: { versionId: old.version_
     '../../../_lib/music/video/templates.mjs': { templateById: () => null }, '../../../_lib/music/video/lyricTiming.mjs': { songJobId: () => 'job' },
     '../../../_lib/music/video/model.mjs': videoModel, '../../../_lib/music/video/cutsCaptions.mjs': cutsCaptions,
     './VideoParts': { useVideoText: () => ({ t: key => key }) }, './useVideoPress': { videoPressStore: () => ({ bought: () => false }) },
+    '../../../_lib/landingDraft': { MUSIC_VIDEO_DRAFT: 'music-video', takeLandingDraft: () => words },
     './VideoDraft': { readVideoDraft: () => draft, saveVideoDraft(...args) { saves.push(args); }, clearVideoDraft() {} },
   };
   const loaded = { exports: {} };
@@ -67,6 +68,15 @@ for (const refusal of [{ status: 404 }, { status: 422 }, { code: 'song_too_short
     assert.equal(form.initialSongList.songs.length, 2);
   });
 }
+
+test('words from the home prompt box fill the prompt and are kept, over a new song and over a saved draft', async t => {
+  const fresh = await mount(t, { words: 'neon rooftop dance' });
+  assert.equal(fresh.form.look, 'neon rooftop dance');
+  assert.equal(fresh.saves.at(-1)[1].look, 'neon rooftop dance');
+  const resumed = await mount(t, { words: 'neon rooftop dance', draft: { song: { versionId: old.version_id, title: old.title }, look: 'older words', savedAt: newest.created_at } });
+  assert.equal(resumed.form.song.title, 'Paper Lanterns');
+  assert.equal(resumed.form.look, 'neon rooftop dance');
+});
 
 test('automatic preselection preserves the old draft until a person edits', async t => {
   const page = await mount(t);

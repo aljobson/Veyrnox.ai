@@ -2770,6 +2770,8 @@ export default {
   "explore.more": "अधिक",
   "explore.new": "नए",
   "explore.noMatch": "कोई टेम्पलेट मेल नहीं खाता।",
+  "explore.kind.musicVideo": "AI म्यूज़िक वीडियो",
+  "explore.kind.song": "गाना",
   "explore.noModel": "वह अभी उपलब्ध नहीं है। टेम्पलेट चुनें या बनाएँ खोलें।",
   "explore.oddlings.body": "मौलिक किरदार जिन्हें देखकर आप पोर्ट्रेट या शॉर्ट बना सकते हैं।",
   "explore.oddlings.hint": "Oddlings क्षेत्र खोलता है।",

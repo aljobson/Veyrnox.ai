@@ -2722,6 +2722,8 @@ export default {
   "explore.more": "更多",
   "explore.new": "全新",
   "explore.noMatch": "没有匹配的模板。",
+  "explore.kind.musicVideo": "AI 音乐视频",
+  "explore.kind.song": "歌曲",
   "explore.noModel": "该功能暂不可用。请选择模板或打开“创作”。",
   "explore.oddlings.body": "浏览原创角色，再将其制作成肖像或短片。",
   "explore.oddlings.hint": "打开 Oddlings 区域。",

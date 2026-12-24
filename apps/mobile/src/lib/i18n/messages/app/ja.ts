@@ -2722,6 +2722,8 @@ export default {
   "explore.more": "さらに表示",
   "explore.new": "新着",
   "explore.noMatch": "一致するテンプレートはありません。",
+  "explore.kind.musicVideo": "AIミュージックビデオ",
+  "explore.kind.song": "曲",
   "explore.noModel": "現在ご利用いただけません。テンプレートを選ぶか、「作成」を開いてください。",
   "explore.oddlings.body": "オリジナルキャラクターを見て、ポートレートや短い動画にできます。",
   "explore.oddlings.hint": "Oddlingsを開きます。",

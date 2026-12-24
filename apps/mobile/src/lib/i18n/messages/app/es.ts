@@ -2819,6 +2819,8 @@ export default {
   "explore.more": "Más",
   "explore.new": "Nueva",
   "explore.noMatch": "No hay plantillas que coincidan.",
+  "explore.kind.musicVideo": "Videoclip con IA",
+  "explore.kind.song": "Canción",
   "explore.noModel": "Eso no está disponible ahora. Elige una plantilla o abre Crear.",
   "explore.oddlings.body": "Personajes originales que puedes explorar y convertir en un retrato o un corto.",
   "explore.oddlings.hint": "Abre el área de Oddlings.",

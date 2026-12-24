@@ -2819,6 +2819,8 @@ export default {
   "explore.more": "Plus",
   "explore.new": "Nouveau",
   "explore.noMatch": "Aucun modèle prédéfini correspondant.",
+  "explore.kind.musicVideo": "Clip musical IA",
+  "explore.kind.song": "Chanson",
   "explore.noModel": "Cet élément est indisponible pour le moment. Choisissez un modèle prédéfini ou ouvrez Créer.",
   "explore.oddlings.body": "Des personnages originaux à découvrir, puis à transformer en portrait ou en court-métrage.",
   "explore.oddlings.hint": "Ouvre l’espace Oddlings.",

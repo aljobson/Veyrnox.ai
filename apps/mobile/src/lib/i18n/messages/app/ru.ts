@@ -2863,6 +2863,8 @@ export default {
   "explore.more": "Больше",
   "explore.new": "Новые",
   "explore.noMatch": "Подходящих шаблонов нет.",
+  "explore.kind.musicVideo": "Музыкальное ИИ-видео",
+  "explore.kind.song": "Песня",
   "explore.noModel": "Сейчас это недоступно. Выберите шаблон или откройте раздел «Создать».",
   "explore.oddlings.body": "Оригинальные персонажи, которых можно посмотреть, а затем превратить в портрет или короткое видео.",
   "explore.oddlings.hint": "Открывает раздел Oddlings.",

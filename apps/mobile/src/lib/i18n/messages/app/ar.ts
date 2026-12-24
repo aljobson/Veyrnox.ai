@@ -2957,6 +2957,8 @@ export default {
   "explore.more": "المزيد",
   "explore.new": "جديد",
   "explore.noMatch": "لا توجد قوالب مطابقة.",
+  "explore.kind.musicVideo": "فيديو موسيقي بالذكاء الاصطناعي",
+  "explore.kind.song": "أغنية",
   "explore.noModel": "هذا غير متاح حاليًا. اختر قالبًا أو افتح «إنشاء».",
   "explore.oddlings.body": "شخصيات أصلية يمكنك تصفّحها، ثم تحويلها إلى صورة شخصية أو مقطع قصير.",
   "explore.oddlings.hint": "يفتح قسم Oddlings.",

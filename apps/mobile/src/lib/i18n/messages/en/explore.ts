@@ -28,6 +28,8 @@ export default {
     'explore.promptPlaceholder': 'Describe what to create',
     'explore.makeImage': 'Create an image',
     'explore.makeVideo': 'Create a video',
+    'explore.kind.musicVideo': 'AI Music Video',
+    'explore.kind.song': 'Song',
     'explore.noModel': 'That is not available right now. Pick a template or open Create.',
     'explore.pickUp.making': 'Still creating: {label}',
     'explore.pickUp.latest': 'Pick up where you left off: {label}',

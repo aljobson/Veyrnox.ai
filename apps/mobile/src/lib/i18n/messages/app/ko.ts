@@ -2722,6 +2722,8 @@ export default {
   "explore.more": "더 보기",
   "explore.new": "새로 시작",
   "explore.noMatch": "일치하는 템플릿이 없습니다.",
+  "explore.kind.musicVideo": "AI 뮤직비디오",
+  "explore.kind.song": "노래",
   "explore.noModel": "지금은 이용할 수 없습니다. 템플릿을 선택하거나 만들기를 여세요.",
   "explore.oddlings.body": "둘러본 후 인물 사진이나 짧은 영상으로 만들 수 있는 독창적인 캐릭터입니다.",
   "explore.oddlings.hint": "Oddlings 영역을 엽니다.",

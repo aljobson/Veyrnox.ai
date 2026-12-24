@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { alpha, ds, vividHue, type Scheme, type VividHue } from '../../theme';
 import { themedStyles, useThemedStyles } from '../ui';
@@ -21,13 +21,18 @@ export function PromptRing({ active, children }: { readonly active: boolean; rea
     const [width, setWidth] = useState(0);
     const [turn] = useState(() => new Animated.Value(0));
 
+    const measured = width > 0;
+    const arrived = useRef(false);
+
     useEffect(() => {
-        if (reduced || !width) return;
+        const leaving = !active && arrived.current;
+        if (reduced || !measured || leaving) return;
+        arrived.current = true;
         turn.setValue(0);
-        const run = Animated.timing(turn, { toValue: 1, duration: TURN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
-        run.start();
-        return () => run.stop();
-    }, [active, reduced, width, turn]);
+        Animated.timing(turn, { toValue: 1, duration: TURN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    }, [active, reduced, measured, turn]);
+
+    useEffect(() => () => turn.stopAnimation(), [reduced, turn]);
 
     return (
         <View style={[styles.glow, active && styles.glowActive]} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>

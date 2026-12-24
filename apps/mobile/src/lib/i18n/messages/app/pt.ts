@@ -2817,6 +2817,8 @@ export default {
   "explore.more": "Mais",
   "explore.new": "Nova",
   "explore.noMatch": "Nenhum template corresponde à busca.",
+  "explore.kind.musicVideo": "Videoclipe com IA",
+  "explore.kind.song": "Música",
   "explore.noModel": "Isso está indisponível no momento. Escolha um template ou abra Criar.",
   "explore.oddlings.body": "Personagens originais para explorar e transformar em retratos ou vídeos curtos.",
   "explore.oddlings.hint": "Abre a área dos Oddlings.",

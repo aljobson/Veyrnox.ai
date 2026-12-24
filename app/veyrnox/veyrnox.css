@@ -917,7 +917,8 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 :root[data-theme='light'] .vx-prompt-ring:focus-within::after { opacity: 0.55; }
 @media (prefers-reduced-motion: no-preference) {
   .vx-prompt-ring { animation: vxRingArrive 4.5s var(--vx-ease-out) 1; }
-  .vx-prompt-ring:focus-within { animation: vxRingFocus 4.5s var(--vx-ease-out) 1; }
+  /* Arrive stays listed, so leaving the box does not start it again. */
+  .vx-prompt-ring:focus-within { animation: vxRingArrive 4.5s var(--vx-ease-out) 1, vxRingFocus 4.5s var(--vx-ease-out) 1; }
 }
 @media (forced-colors: active) {
   .vx-prompt-ring::before, .vx-prompt-ring::after { display: none; }
