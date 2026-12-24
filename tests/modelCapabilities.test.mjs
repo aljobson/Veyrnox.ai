@@ -58,6 +58,8 @@ const CATALOG = [
     'crun:bytedance/seedance2-0-i2v', 'crun:minimax/hailuo-02', 'crun:wan/2-5-preview-t2v',
     // Crun text-to-image, added with the image adapter (ADR-0256).
     'crun:google/nano-banana', 'crun:google/nano-banana-pro', 'crun:google/nano-banana-pro-edit',
+    // Nano Banana 3, staged inactive by migration 0736.
+    'crun:google/nano-banana-3', 'crun:google/nano-banana-3-edit',
     'crun:qwen3-tts/voice-design', 'crun:bytedance/seedream-4',
     // Crun Kling, staged standby (2026-11-03).
     'crun:kling/v3', 'crun:kling/v3-std', 'crun:kling/v2-6', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/v3-omni-r2v', 'crun:kling/v4-r2v', 'crun:kling/o1-r2v-ref', 'crun:image-background-remove', 'crun:image-upscale', 'crun:image-upscale-pro',
