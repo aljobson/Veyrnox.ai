@@ -31,7 +31,7 @@ INSERT INTO public.model_routes
 SELECT c.id, 'crun', c.provider_endpoint, c.provider_cost_per_unit, 'per_generation', NULL, 1, 'active', 'licensed_reseller', p.proof
   FROM (VALUES
         ('nano-banana-3', 'probe 2026-12-24 (owner): google/nano-banana-3 task f2738334-58b1-49ed-8292-cb7180d5d74c success, 2.8 Crun credits (Crun log 15 s), 2720x1530 JPEG on static.mediaoss.bar; new Crun-only offer (0738)'),
-        ('nano-banana-3-edit', 'probe 2026-12-24 (owner): google/nano-banana-3 with one photo, task b5e2edf8-470d-47c1-bce4-6ea7b8b7b9a4 success, 2.8 Crun credits (Crun log 16 s), 2720x1530 JPEG on static.mediaoss.bar; new Crun-only offer (0738)')
+        ('nano-banana-3-edit', 'probe 2026-12-24 (owner): crun:google/nano-banana-3-edit (sends Crun model google/nano-banana-3) with one photo, task b5e2edf8-470d-47c1-bce4-6ea7b8b7b9a4 success, 2.8 Crun credits (Crun log 16 s), 2720x1530 JPEG on static.mediaoss.bar; new Crun-only offer (0738)')
        ) AS p(model_id, proof)
   JOIN public.model_catalog c ON c.id = p.model_id
  WHERE NOT EXISTS (SELECT 1 FROM public.model_routes r WHERE r.model_id = c.id)

@@ -16,7 +16,7 @@ const SUMMARY = {
   'nano-banana-pro-edit': 'Edit an existing image with written instructions.',
   'nano-banana-kie': 'Fast, low-cost image generation.',
   'nano-banana-3': 'Realistic 2K images from a prompt, at a low price.',
-  'nano-banana-3-edit': 'Edit up to eight photos with written instructions, at 2K.',
+  'nano-banana-3-edit': 'Edit a photo with written instructions, at 2K.',
   'flux-2-pro': 'Detailed, prompt-led image generation.',
   'seedream-4': 'High-resolution image concepts and artwork.',
   'topaz-upscale': 'Upscale an existing image by 2×.',
