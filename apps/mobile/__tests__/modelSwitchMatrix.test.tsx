@@ -162,7 +162,7 @@ describe('Create a Video full model-switch matrix (including Kling)', () => {
         expect(klingButton.length).toBeGreaterThan(0);
 
         await act(async () => klingChip[0].props.onClick(event));
-        await act(async () => byLabel(`Veo 3.1 Lite (8s), ${plural('create.from', 46)}`)[0].props.onClick(event));
+        await act(async () => byLabel(`Veo 3.1 Lite (8s), ${plural('create.from', 23)}`)[0].props.onClick(event));
         expect(mockReplace).toHaveBeenCalledTimes(1);
         expect(mockReplace.mock.calls[0][0].params).toMatchObject({ modelId: 'veo-3.1-lite-kie', prompt: 'Ocean waves at sunrise' });
 
@@ -170,7 +170,7 @@ describe('Create a Video full model-switch matrix (including Kling)', () => {
         root = createRoot();
         mockParams = { modelId: 'veo-3.1-lite-kie', prompt: 'Ocean waves at sunrise' };
         await render();
-        const veoButton = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes('46 credits'));
+        const veoButton = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes('23 credits'));
         expect(veoButton.length).toBeGreaterThan(0);
     });
 
