@@ -45,3 +45,7 @@ Supabase OAuth 2.1 is already enabled for the MCP connector. It provides authori
 **Decision.** Add `POST /api/v1/developer/uploads` to the surface in decision 3. It calls the existing uploads route with the verified identity and passes on only `content_type` and `size_bytes`. The key format, 15-minute URL, size limits, credit check, rate limit, pending limit and 24-hour removal are that route's. The accepted types are the MCP connector's list, which leaves out `video/quicktime`. Ownership, file bytes and consent are still checked by the generation route.
 
 **Consequences.** Existing developer authorizations can now add files to the approving user's account, inside the web app's limits. Users can revoke a client in Account & security. Storage still accepts browser uploads from `https://veyrnox.ai` only, so third-party web pages must upload from their server. No credits are charged, and no ledger, schema or flag changes.
+
+## Amendment 2 (2026-12-24): job notifications
+
+`GET` and `POST /webhooks` and `DELETE /webhooks/{id}` join the surface, off by default. The decision, limits and the exception to the outbound-address rule are in [ADR-0405](0405-developer-job-webhooks.md).
