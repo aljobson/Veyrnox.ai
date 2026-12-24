@@ -13,7 +13,7 @@ import { useCatalog } from '../../../_lib/useCatalog';
 import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, chosenModelId, modelForShape, promptMaxOf } from '../../../_lib/music/video/model.mjs';
 import { validCuts } from '../../../_lib/music/video/cutsCaptions.mjs';
 import englishMusicVideo from '../../../../../lib/i18n/messages/app/en/music-video.mjs';
-import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, saveVideoDraft, saveVideoWords } from './VideoDraft';
+import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, readVideoIdea, saveVideoDraft, saveVideoIdea, saveVideoWords } from './VideoDraft';
 import { VideoBody } from './VideoDetail';
 import { VideoPending } from './VideoPending';
 import { CARD, SECONDARY, VideoSignIn, useVideoText } from './VideoParts';
@@ -113,9 +113,10 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
         resolution: ['720p', '1080p'].includes(wanted.resolution) ? wanted.resolution : '720p' };
       const now = draft ?? inputs.current;
       const nextLyricGuide = now.lyricGuide !== false;
-      const nextLook = fromHome.current ? inputs.current.look : now.look;
+      const nextLook = (fromHome.current && inputs.current.look) || now.look;
       edited.current = personEdit || fromHome.current;
       fromHome.current = false;
+      saveVideoIdea(account, null);
       setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(nextLook ?? ''); setModelId(now.modelId ?? null);
       const nextMode = now.mvMode ?? 'story';
       setMvMode(nextMode); setCharacter(now.character ?? ''); setLyricGuide(nextLyricGuide);
@@ -140,8 +141,8 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
     const kept = readVideoDraft(account);
     const draft = kept?.song.own && !ownAudio ? null : kept;
     const start = async () => {
-      const words = wordsFromHome();
-      if (words) { fromHome.current = true; inputs.current = { ...inputs.current, look: words }; setLook(words); }
+      const words = wordsFromHome() ?? readVideoIdea(account);
+      if (words) { fromHome.current = true; inputs.current = { ...inputs.current, look: words }; setLook(words); saveVideoIdea(account, words); }
       if (initialSong) {
         try {
           const body = await gatewayFetch(`/music/songs/${encodeURIComponent(initialSong)}`);
@@ -174,6 +175,8 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
   useEffect(() => {
     if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer, own: song.own }, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, ...beat });
   }, [account, song, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, beat]);
+
+  useEffect(() => { if (fromHome.current && !song) saveVideoIdea(account, look); }, [account, song, look]);
 
   const changePart = (patch) => {
     if (!song) { formatTouched.current = true; setPart((was) => ({ ...was, ...patch })); return; }

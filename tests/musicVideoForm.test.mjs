@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const old = { id: 'old', version_id: 'old-version', title: 'Paper Lanterns', audio_url: '/api/v1/jobs/old/asset', created_at: '2026-12-06T00:00:00.000Z' };
 const newest = { ...old, id: 'new', version_id: 'new-version', title: 'Neon Rain', created_at: '2026-12-07T00:00:00.000Z' };
 
-async function mount(t, { initialSong, draft = { song: { versionId: old.version_id, title: old.title, audioUrl: old.audio_url } }, refusal, listError, songs = [old, newest], models = false, words = null } = {}) {
+async function mount(t, { initialSong, draft = { song: { versionId: old.version_id, title: old.title, audioUrl: old.audio_url } }, refusal, listError, songs = [old, newest], models = false, words = null, ideas = new Map() } = {}) {
   const values = [], dependencies = [], effects = [];
   let index = 0;
   const react = { ...React, useCallback: fn => fn, useRef: initial => { const i = index++; return values[i] ??= { current: initial }; },
@@ -37,7 +37,8 @@ async function mount(t, { initialSong, draft = { song: { versionId: old.version_
     '../../../_lib/music/video/model.mjs': videoModel, '../../../_lib/music/video/cutsCaptions.mjs': cutsCaptions,
     './VideoParts': { useVideoText: () => ({ t: key => key }) }, './useVideoPress': { videoPressStore: () => ({ bought: () => false }) },
     '../../../_lib/landingDraft': { MUSIC_VIDEO_DRAFT: 'music-video', takeLandingDraft: () => words },
-    './VideoDraft': { readVideoDraft: () => draft, saveVideoDraft(...args) { saves.push(args); }, clearVideoDraft() {} },
+    './VideoDraft': { readVideoDraft: () => draft, saveVideoDraft(...args) { saves.push(args); }, clearVideoDraft() {},
+      readVideoIdea: account => ideas.get(account) ?? null, saveVideoIdea: (account, value) => { if (value) ideas.set(account, value); else ideas.delete(account); } },
   };
   const loaded = { exports: {} };
   new Function('require', 'module', 'exports', code)(id => mocks[id] ?? (id === 'react/jsx-runtime' ? require(id) : {}), loaded, loaded.exports);
@@ -76,6 +77,20 @@ test('words from the home prompt box fill the prompt and are kept, over a new so
   const resumed = await mount(t, { words: 'neon rooftop dance', draft: { song: { versionId: old.version_id, title: old.title }, look: 'older words', savedAt: newest.created_at } });
   assert.equal(resumed.form.song.title, 'Paper Lanterns');
   assert.equal(resumed.form.look, 'neon rooftop dance');
+});
+
+test('a home idea with no song yet waits for this account until a song holds it', async t => {
+  const ideas = new Map();
+  const first = await mount(t, { words: 'neon rooftop dance', songs: [], draft: null, ideas });
+  assert.equal(first.form.song, null);
+  assert.equal(ideas.get('person'), 'neon rooftop dance');
+  first.form.setLook('neon rooftop dance at dawn'); first.render();
+  assert.equal(ideas.get('person'), 'neon rooftop dance at dawn');
+  const back = await mount(t, { draft: null, ideas });
+  assert.equal(back.form.song.title, 'Neon Rain');
+  assert.equal(back.form.look, 'neon rooftop dance at dawn');
+  assert.equal(back.saves.at(-1)[1].look, 'neon rooftop dance at dawn');
+  assert.equal(ideas.size, 0);
 });
 
 test('automatic preselection preserves the old draft until a person edits', async t => {

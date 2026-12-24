@@ -4,7 +4,7 @@ import { MUSIC_ASSET_PATH } from '../validate';
 import type { MusicSongRow } from '../types';
 import { getSong, listSongs } from '../client';
 import { asVideoError, readVideoSong } from './client';
-import { boughtWith, clearVideoDraft, markDraftPressed, pressedWith, loadVideoDraft, readVideoDraft, saveVideoDraft, type DraftSong, type VideoDraft } from './drafts';
+import { boughtWith, clearVideoDraft, markDraftPressed, pressedWith, loadVideoDraft, readVideoDraft, saveVideoDraft, saveVideoIdea, type DraftSong, type VideoDraft } from './drafts';
 import { probeOwnAudio } from './ownAudio';
 import { videoPressStore } from './pressStorage';
 import { MAX_SECONDS, buildStoryboard, chosenModelId, modelForShape, MUSIC_VIDEO_MODEL, partBounds, refitStoryboard, templateById, validResolution, type Board, type MusicVideoMode, type MusicVideoTemplate, type Part } from './shared';
@@ -65,6 +65,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             // A person can type while the song is still loading. Read their latest edit after the await.
             const typed = pendingPrompt.current;
             pendingPrompt.current = null;
+            saveVideoIdea(account, null);
             const now: Pick<VideoDraft, 'lookId' | 'look' | 'modelId' | 'mvMode' | 'character' | 'lyricGuide' | 'templateId'> = draft ?? { lookId: null, look: '', modelId: null, mvMode: 'story', character: '', lyricGuide: true, templateId: null };
             const nextLyricGuide = now.lyricGuide !== false;
             const nextMode = now.mvMode ?? 'story';
@@ -178,7 +179,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         setBoard(current => refit(song, part, current, lyricGuide, tpl.mode, tpl.id, shotSecondsFor(modelId, part.aspect)));
     };
     return {
-        initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId, picking, songError, choose, ready, draft, changePart: edit(changePart), setLook: (value: string) => { edited.current = true; if (!song) pendingPrompt.current = value; setLook(value); }, changeModel: edit(changeModel), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide), applyTemplate: edit(applyTemplate),
+        initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, look, modelId, mvMode, character, lyricGuide, board, templateId, picking, songError, choose, ready, draft, changePart: edit(changePart), setLook: (value: string) => { edited.current = true; if (!song) { pendingPrompt.current = value; saveVideoIdea(account, value); } setLook(value); }, changeModel: edit(changeModel), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide), applyTemplate: edit(applyTemplate),
         retrySong: last && songError && ![404, 422].includes(songError.status ?? 0) && songError.code !== 'song_too_short' ? () => void choose(last) : undefined,
         markPressed: async (quoteId: string) => { const now = draft(); if (now) await markDraftPressed(account, now, quoteId); },
         // Choosing a style never touches the typed prompt, the character or an edited shot (A1).
