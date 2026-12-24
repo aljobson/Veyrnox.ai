@@ -221,8 +221,10 @@ describe('CRUN template subjects', () => {
         test('Kling plays one large preview at a time, and a tap moves it to another tile', async () => {
             await openCrun('Kling');
             expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([true, false]);
+            const before = mockList.extraData;
             await click(`${t('music.play')}, Magic Carpet`);
             expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, true]);
+            expect(mockList.extraData).not.toBe(before); // the real list redraws its tiles when this changes
             await click(`${t('music.pause')}, Magic Carpet`);
             expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
         });
