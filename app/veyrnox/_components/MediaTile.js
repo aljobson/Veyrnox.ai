@@ -18,11 +18,15 @@ import { ClipBadge } from './ClipBadge';
 // nothing on load. A clip that fails to load keeps its still poster.
 // The tile is the link, so the whole card is one target and the video is
 // decoration only (aria-hidden, no controls, not focusable).
+// `autoplay`: keep playing while on screen, as the Library does. The page must then show a PreviewToggle (WCAG 2.2.2).
 // `badge` replaces the clip's source disclosure in its corner (ClipBadge).
 
 import { useClipPlayback } from '../_lib/useClipPlayback';
 
-export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaStyle, className = '', style, ariaLabel, onClick, footer, badge = null, children, uncroppedOnMobile = false, ambient = false, imageSizes = '(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw' }) {
+// Under a hero, a fifth of a card is all a laptop screen has room for.
+const AUTOPLAY_VIEW = 0.2;
+
+export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaStyle, className = '', style, ariaLabel, onClick, footer, badge = null, children, uncroppedOnMobile = false, ambient = false, autoplay = false, imageSizes = '(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw' }) {
   const rootRef = useRef(null);
   const videoRef = useRef(null);
   const [failed, setFailed] = useState(false);
@@ -45,7 +49,7 @@ export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaSty
     return () => observer.disconnect();
   }, [clipVideo]);
 
-  useClipPlayback(rootRef, videoRef, nearViewport && !player);
+  useClipPlayback(rootRef, videoRef, nearViewport && !player, autoplay, autoplay ? AUTOPLAY_VIEW : undefined);
 
   const showVideo = clip && nearViewport && !failed;
   const mediaFit = uncroppedOnMobile ? 'object-contain lg:object-cover' : 'object-cover';

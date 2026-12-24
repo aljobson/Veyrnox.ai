@@ -1566,6 +1566,12 @@
     "ratio": 1.68
   },
   {
+    "id": "explore.kind.song",
+    "english": "Song",
+    "translation": "Canción",
+    "ratio": 1.75
+  },
+  {
     "id": "explore.type.all",
     "english": "All",
     "translation": "Todos",

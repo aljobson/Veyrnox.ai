@@ -16,9 +16,9 @@ test('mobile Studio has a compact model picker and a visible cost action', () =>
   assert.match(src, /sticky bottom-3[\s\S]*lg:static/);
 });
 
-test('the Explore hero image is eagerly responsive', () => {
+test('the Explore promotion image is responsive and waits until it is near', () => {
   const src = read('app/veyrnox/app/page.js');
-  assert.match(src, /oddling-body-chaos\.webp[\s\S]*loading="eager"[\s\S]*sizes="\(max-width: 1023px\) 100vw, 55vw"/);
+  assert.match(src, /oddling-body-chaos\.webp[\s\S]*loading="lazy"[\s\S]*sizes="\(max-width: 1023px\) 100vw, 55vw"/);
 });
 
 test('Publish failures lead to recovery and calendar loading has a ceiling', () => {

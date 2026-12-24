@@ -22,7 +22,7 @@ export default function NewMusicVideo() {
     const [opened, setOpened] = useState(state === 'on');
     useEffect(() => { if (state === 'on') setOpened(true); }, [state]);
     const retry = useRetryVideosState();
-    const { song } = useLocalSearchParams<{ song?: string }>();
+    const { song, idea } = useLocalSearchParams<{ song?: string; idea?: string }>();
     const initial = typeof song === 'string' && UUID.test(song) ? song : null;
     const router = useRouter();
     const openType = (type: CreateType) => {
@@ -39,7 +39,7 @@ export default function NewMusicVideo() {
             <EmptyState title={t(state === 'off' ? 'musicVideo.off' : 'app.music.video.loading')} actionLabel={t('app.music.video.back')} href={'/music/videos' as never} />
             {state === 'unknown' ? <Button variant="tertiary" label={t('app.music.video.retry')} onPress={retry} /> : null}
         </> : <>
-            {who ? <VideoForm key={`${who.account}:${initial ?? ''}`} who={who} initialSong={initial} tabs={tabs} /> : null}
+            {who ? <VideoForm key={`${who.account}:${initial ?? ''}`} who={who} initialSong={initial} initialWords={typeof idea === 'string' ? idea : undefined} tabs={tabs} /> : null}
         </>}
     </View>;
 }
