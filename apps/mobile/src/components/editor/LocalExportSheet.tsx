@@ -414,7 +414,7 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
     const save = async () => { if (!artifact || artifact.kind !== 'mp4' || saving) return; setError(null); await deliver(artifact, 'save'); };
     const share = async () => { if (!artifact || saving) return; if (fee.current !== 'none') setError(null); await deliver(artifact, 'share'); };
     // A paid file that has not reached Photos or the share sheet yet is never thrown away for a new export.
-    const canExportAgain = !saving && (!delivery.current || delivery.current.delivered);
+    const canExportAgain = !saving && (delivery.current?.delivered ?? fee.current === 'none');
     const exportAgain = () => {
         if (!canExportAgain || locked()) return;
         // The edit may have changed while the finished file was showing; the next export starts from what is there now.

@@ -268,8 +268,9 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             }
             const plan = planned.plan;
             // "Original" is the shape of the footage, not of the project it lands in.
-            const aspect: Timeline['aspect'] = shape === 'source' ? await footageAspect(api, clips) ?? 'source' : shape;
+            const aspect: Timeline['aspect'] = shape === 'source' ? await footageAspect(api, clips, abort.current.signal) ?? 'source' : shape;
             if (!live()) return;
+            if (abort.current.signal.aborted) { setInterrupted('cancelled'); return; }
             plan.droppedClips = output.silent.length;
             const original = before();
             const plans = bestCutOutputPlans(plan, inputs, multipleReels ? outputCount : 1);
