@@ -84,24 +84,67 @@ test.each([null, 'edit', 'publish', 'unsure', 'skipped'])('no media goal (%s) ke
     expect(header()).toContain(t('credits.hardPaywall.title'));
 });
 
-test('expired examples disappear across remounts without another fetch until account change', async () => {
+const STALE = { value: [{ id: 'm1', name: 'Model One', credits: 12 }], meta: { fromCache: true, stale: true } };
+const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+
+test('a fresh catalog answer is shared until it expires, then asked for again', async () => {
     const [a, b] = await Promise.all([exampleCatalog(), exampleCatalog()]);
     expect(a).toBe(b);
     expect(await exampleCatalog()).toBe(a);
     expect(mockCatalog).toHaveBeenCalledTimes(1);
     const now = jest.spyOn(Date, 'now').mockReturnValue(a.expires);
     try {
+        expect(await exampleCatalog()).not.toBe(a);
+        expect(mockCatalog).toHaveBeenCalledTimes(2);
+    } finally { now.mockRestore(); }
+});
+test('an answer still on its way when the account changes does not become the next account\'s answer', async () => {
+    const old = exampleCatalog();
+    clearExampleCatalog();
+    const next = exampleCatalog();
+    expect(await next).not.toBe(await old);
+    expect(await exampleCatalog()).toBe(await next);
+    expect(mockCatalog).toHaveBeenCalledTimes(2);
+});
+describe('with the clock under test', () => {
+    beforeEach(() => { jest.useFakeTimers(); });
+    afterEach(() => { mockCatalog.mockReset().mockImplementation(async () => ({ value: [{ id: 'm1', name: 'Model One', credits: 12 }], meta: { fromCache: false, stale: false } })); jest.useRealTimers(); });
+
+    test('a saved copy is followed by a fresh one a few seconds later', async () => {
+        mockCatalog.mockResolvedValueOnce(STALE);
         await render();
         expect(note().join(' ')).not.toContain('12 credits');
+        await wait(3_000);
+        expect(note().join(' ')).toContain('12 credits');
+        expect(mockCatalog).toHaveBeenCalledTimes(2);
+    });
+    test('it stops asking after three more tries, and asks again when the offer is reopened', async () => {
+        mockCatalog.mockResolvedValue(STALE);
+        await render();
+        await wait(60_000);
+        expect(mockCatalog).toHaveBeenCalledTimes(4);
         await act(async () => root.unmount());
         root = createRoot();
         await render();
-        expect(note().join(' ')).not.toContain('12 credits');
+        expect(mockCatalog).toHaveBeenCalledTimes(5);
+    });
+    test('an expired price is replaced, never kept', async () => {
+        await render();
+        expect(note().join(' ')).toContain('12 credits');
+        mockCatalog.mockResolvedValueOnce(STALE).mockResolvedValueOnce({ value: [{ id: 'm1', name: 'Model One', credits: 15 }], meta: { fromCache: false, stale: false } });
+        await wait(300_000);
+        expect(note().join(' ')).not.toMatch(/1[25] credits/);
+        await wait(3_000);
+        expect(note().join(' ')).toContain('15 credits');
+    });
+    test('a closed offer asks for nothing more', async () => {
+        mockCatalog.mockResolvedValue(STALE);
+        await render();
+        await act(async () => root.unmount());
+        await wait(60_000);
         expect(mockCatalog).toHaveBeenCalledTimes(1);
-        clearExampleCatalog();
-        await exampleCatalog();
-        expect(mockCatalog).toHaveBeenCalledTimes(2);
-    } finally { now.mockRestore(); }
+        root = createRoot();
+    });
 });
 test('image example names the scene, model and fresh cost', async () => {
     mockGoal = 'image';
@@ -124,7 +167,6 @@ test('enlarged captions follow the picture, with no expired prices on the spoken
         expect(picture.props.style.flexDirection).toBe('column');
         expect(picture.props.accessibilityLabel).toContain('Nano Banana Pro');
         expect(picture.props.accessibilityLabel).not.toMatch(/credits/);
-        await exampleCatalog();
         expect(mockCatalog).toHaveBeenCalledTimes(1);
     } finally { dims.mockRestore(); }
 });
