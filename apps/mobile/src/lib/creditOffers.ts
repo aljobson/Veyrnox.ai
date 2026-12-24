@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import type { DisplayPackage } from './billing';
-import { kindOf, type CatalogModel } from './media';
+import { estimateCredits, kindOf, type CatalogModel } from './media';
+import { outputDurationLabel } from './modelFacts';
 
 /** A saving is never overstated: always rounded down. The small step keeps an exact percentage exact. */
 const wholePercent = (share: number) => Math.floor(share * 100 + 1e-9);
@@ -102,16 +103,30 @@ export function typicalCosts(models: readonly CatalogModel[]) {
 }
 export const planName = (value: string) => t(['lite', 'starter', 'plus', 'ultra'].includes(value) ? `credits.plan.${value}` : 'credits.plan.unknown');
 
+const FINISHED_VIDEO_SECONDS = 30;
+
+// The cheapest clip a person can really buy, with the model, length and charge it comes from.
+function clipExample(models: readonly CatalogModel[]) {
+    const clips = models.flatMap(m => {
+        const length = m.durations[0] ?? null;
+        const seconds = Number.parseInt(outputDurationLabel(m, length ?? undefined) ?? '', 10);
+        return seconds > 0 ? [{ model: m.name.replace(/\s*\(\d+\s?s\)$/i, ''), seconds, credits: estimateCredits(m, length) }] : [];
+    });
+    return clips.reduce<(typeof clips)[number] | null>((best, clip) => !best || clip.credits < best.credits ? clip : best, null);
+}
+
 // Informational examples only. Never substitute the median pack examples or a cached quote.
 export function creationExamples(models: readonly CatalogModel[]) {
     const eligible = models.filter(m => !m.gated && Number.isSafeInteger(m.credits) && m.credits > 0 &&
         !Object.values(m.capabilities?.media ?? {}).some(slot => slot.required));
     const lowest = (items: CatalogModel[]) => Math.min(...items.map(m => m.credits));
     const image = lowest(eligible.filter(m => m.modality === 'text-to-image'));
-    const video = lowest(eligible.filter(m => m.modality === 'text-to-video' &&
+    const video = clipExample(eligible.filter(m => m.modality === 'text-to-video' &&
         !['plan', 'plan_id', 'topic', 'clips'].some(key => key in (m.capabilities?.inputs ?? {}))));
     const song = lowest(eligible.filter(m => m.modality === 'text-to-audio' && !!m.capabilities?.inputs?.lyrics));
-    return [image, video, song].every(Number.isFinite) ? { image, video, song } : null;
+    if (!video || ![image, song].every(Number.isFinite)) return null;
+    const clips = Math.ceil(FINISHED_VIDEO_SECONDS / video.seconds);
+    return { image, video, song, finished: { seconds: FINISHED_VIDEO_SECONDS, clips, credits: clips * video.credits } };
 }
 
 export function annualDifference(plan: DisplayPackage, plans: readonly DisplayPackage[], locale?: string) {

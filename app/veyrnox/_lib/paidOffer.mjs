@@ -1,4 +1,5 @@
 import { internalModelId } from '../../../lib/publicModelIds.js';
+import { pricedDuration } from '../../../lib/veoLiteDuration.js';
 import { isAllowedTrialDays } from '../../../lib/subscriptions/trial.js';
 // Which paid offers a paywall surface may show (PAYWALL-6PILLAR-WEB-01). Pure, so every state is testable.
 // Generation plans, one-time credit packs and Publish plans are three separate surfaces: none borrows another's rows.
@@ -110,10 +111,24 @@ export function checkoutRequest({ account, plan, catalog, agreed, attempt, newKe
   return { base, attempt: attempt?.signature === snapshot ? attempt : { signature: snapshot, key: newKey() } };
 }
 
+const PRICING_UNIT_SECONDS = 5;
+const FINISHED_VIDEO_SECONDS = 30;
+
+// The shortest clip a video row sells: the length a person gets and what it is charged. Null when the length is unknown.
+function clipExample(model) {
+  const sold = model.durations?.[0] ?? PRICING_UNIT_SECONDS;
+  const { durationByOption, fixedDurationLabel } = model.capabilities.presentation ?? {};
+  const length = /^(\d+)\s*s?$/i.exec(String(durationByOption?.[String(sold)] ?? fixedDurationLabel ?? sold).trim());
+  if (!length || !Number(length[1]) || typeof model.name !== 'string') return null;
+  const units = Math.ceil(pricedDuration(internalModelId(model.id), sold) / PRICING_UNIT_SECONDS);
+  return { model: model.name.replace(/\s*\(\d+\s?s\)$/i, ''), seconds: Number(length[1]), credits: model.credits * units };
+}
+
 // Use the monthly grant even on annual plans. Never substitute the offline picker.
 export function offerValues(catalog, grant) {
   if (catalog?.stale || !Array.isArray(catalog?.models) || !isCents(grant)) return null;
   const prices = new Map();
+  let clip = null;
   for (const model of catalog.models) {
     if (!model?.capabilities || model.gated || model.premium) continue;
     const inputs = model.capabilities.inputs ?? {};
@@ -123,10 +138,22 @@ export function offerValues(catalog, grant) {
     if (kind === 'text-to-video' && (inputs.plan_id || inputs.topic || inputs.clips)) continue;
     if (kind === 'text-to-audio' && !inputs.lyrics) continue;
     if (!isCents(model.credits)) return null;
+    if (kind === 'text-to-video') {
+      const example = clipExample(model);
+      if (example && (!clip || example.credits < clip.credits)) clip = example;
+      continue;
+    }
     prices.set(kind, Math.min(prices.get(kind) ?? Infinity, model.credits));
   }
-  const counts = ['text-to-image','text-to-video','text-to-audio'].map(kind => Math.floor(grant / prices.get(kind)));
-  return counts.every(Number.isFinite) ? counts : null;
+  const image = prices.get('text-to-image');
+  const song = prices.get('text-to-audio');
+  if (!clip || !image || !song) return null;
+  const count = (credits) => Math.floor(grant / credits);
+  const clipsNeeded = Math.ceil(FINISHED_VIDEO_SECONDS / clip.seconds);
+  return {
+    images: count(image), clips: count(clip.credits), songs: count(song), clip,
+    finished: { seconds: FINISHED_VIDEO_SECONDS, clips: clipsNeeded, credits: clipsNeeded * clip.credits },
+  };
 }
 
 export function exampleCredits(catalog, kind) {

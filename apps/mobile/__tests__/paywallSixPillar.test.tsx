@@ -5,7 +5,7 @@ import * as handoff from '../src/lib/offerDismissal';
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
     { modality: 'text-to-image', credits: 2 },
-    { modality: 'text-to-video', credits: 20 },
+    { id: 'clip', name: 'Clip Model (5s)', modality: 'text-to-video', credits: 20, durations: [5] },
     { modality: 'text-to-audio', credits: 5, capabilities: { inputs: { lyrics: {} } } },
 ] }));
 import { act } from 'react';
@@ -117,7 +117,9 @@ test('both periods show monthly output and the yearly card announces its saving'
     await render();
     const checkCounts = () => {
         expect(all()).toContain('Up to 100 images each month at 2 credits each');
-        expect(all()).toContain('Or 10 videos each month at 20 credits each');
+        expect(all()).toContain('Or 5 s clips with Clip Model: up to 10 each month, at 20 credits each');
+        expect(all()).toContain('A 30 s video costs 120 credits (clips needed: 6). Other models may cost more.');
+        expect(all()).not.toMatch(/\d videos/);
         expect(all()).toContain('Or 40 songs each month (60 seconds max) at 5 credits each');
     };
     checkCounts();
@@ -125,7 +127,7 @@ test('both periods show monthly output and the yearly card announces its saving'
     expect(all()).not.toContain('Save £20.00 a year');
     await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
     checkCounts();
-    expect(all()).toContain('Over 12 months, up to 1,200 images, 120 videos or 480 songs');
+    expect(all()).toContain('Over 12 months, up to 1,200 images, 120 clips (5 s) or 480 songs');
     const annual = radio('starter-annual');
     for (const line of ['Credits arrive monthly', 'Save £20.00 a year', 'About £8.33 per month']) {
         expect(textOf(annual)).toContain(line);
