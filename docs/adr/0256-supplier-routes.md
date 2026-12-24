@@ -522,3 +522,10 @@ the R2 copy allowlist. Web and phone list it from `/api/catalog` once active; no
 The owner's billed probe (task `1c294b4e-fe2d-4c60-bea8-428954777f0c`) cost 85.0 Crun credits ($0.4126), as staged, and gave a
 5.2 s 1920x1080 clip with sound in 95 s from `static.mediaoss.bar`. 0669 sets `magi-2` active at 128 credits (ADR-0386: ceil(85 x 1.5);
 0668's 23 credits used the pre-0641 floor) with one active Crun route (no fallback). Web and phone list it from `/api/catalog`. Other aspect ratios are not yet proved by a billed run.
+
+## Amendment 2026-12-24: Voice Design at 78 credits (0735)
+
+0674 priced Voice Design at 28 credits on one bill of 8 Crun credits (2026-12-10). Crun's price list, read 2026-12-24, shows 52
+credits a request ($0.2524 at 206 per $1). 0735 records that cost on the catalog row and the Crun route and sets the price to 78
+credits (ADR-0386: ceil(52 x 1.5)). It rests on the list price, not a bill: merge it only after Crun's free estimate-credits answers 52.
+The route order, limits and the unproved fal standby are unchanged, and earlier jobs refund what they paid.
