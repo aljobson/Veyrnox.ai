@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { buildRequest, endpointKind, parseEndpoint, submitTask } from '../packages/adapters/crun.js';
 import { capabilityFor } from '../lib/modelCapabilities.js';
 import { chooseProbe } from '../scripts/probe-crun.mjs';
+import { modelBadges, modelSummary } from '../app/veyrnox/_lib/modelSummaries.js';
 
 // Nano Banana 3 (Google, via Crun). Contract: docs.crun.ai/models/google/nano-banana-3.json, read 2026-12-24.
 const TEXT = parseEndpoint('crun:google/nano-banana-3');
@@ -78,4 +79,20 @@ test('the paid probe covers both, and the edit probe needs a photo', () => {
   const edit = chooseProbe(['nano-banana-3-edit', '--image', PHOTO]).probe;
   assert.equal(edit.image, true);
   assert.equal(buildRequest(parseEndpoint(edit.endpoint), { prompt: 'x', ...edit.inputs }).ok, true);
+});
+
+test('0738 puts both offers on sale at the staged price, each with its own paid proof', () => {
+  const sql = readFileSync('packages/db/schema/supabase/0738_crun_nano_banana_3_live.sql', 'utf8');
+  assert.match(sql, /SET active = true, updated_at = now\(\)\s+WHERE/); // the price is checked, never changed
+  assert.match(sql, /GET DIAGNOSTICS affected = ROW_COUNT/);
+  assert.match(sql, /credits_5s = 5 AND provider_cost_per_unit = 0\.0136/);
+  assert.match(sql, /'nano-banana-3', '[^']*f2738334-58b1-49ed-8292-cb7180d5d74c[^']*2\.8 Crun credits/);
+  assert.match(sql, /'nano-banana-3-edit', '[^']*b5e2edf8-470d-47c1-bce4-6ea7b8b7b9a4[^']*2\.8 Crun credits/);
+});
+
+test('the photo edit is described as an edit, not as text to image', () => {
+  const edit = { id: 'nano-banana-3-edit', kind: 'image' };
+  assert.match(modelSummary(edit), /edit/i);
+  assert.deepEqual(modelBadges(edit), ['Image ref', 'Edit']);
+  assert.notEqual(modelSummary({ id: 'nano-banana-3', kind: 'image' }), modelSummary({ id: 'unknown', kind: 'image' }));
 });

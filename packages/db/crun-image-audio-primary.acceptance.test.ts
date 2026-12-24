@@ -31,6 +31,15 @@ describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL
     ]);
   });
 
+  it('sells both Nano Banana 3 offers at 5 credits on one proved Crun route each (0736, 0738)', async () => {
+    const { rows } = await pool.query(`SELECT c.id, c.active, c.credits_5s, r.priority, r.supplier, r.state,
+        r.endpoint = c.provider_endpoint AND r.cost_per_unit = c.provider_cost_per_unit AS matches, r.parity_record IS NOT NULL AS proved
+      FROM public.model_catalog c JOIN public.model_routes r ON r.model_id = c.id
+      WHERE c.id IN ('nano-banana-3','nano-banana-3-edit') ORDER BY c.id`);
+    const sold = { active: true, credits_5s: 5, priority: 1, supplier: 'crun', state: 'active', matches: true, proved: true };
+    assert.deepEqual(rows, [{ id: 'nano-banana-3', ...sold }, { id: 'nano-banana-3-edit', ...sold }]);
+  });
+
   it('keeps the intended secondary route order', async () => {
     const { rows } = await pool.query(`SELECT model_id, priority, supplier, endpoint, state,
         parity_record IS NOT NULL AS proved

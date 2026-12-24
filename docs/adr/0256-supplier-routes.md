@@ -538,3 +538,11 @@ Crun lists 2.8 credits for a 2K image ($0.0136 at 206 per $1), so each is 5 cred
 price, not a bill. Crun also offers 4K and 8K at 3.6 and 4 credits, and up to 14 photos; none of that is sold here.
 Activation is a later migration (route rows and `active = true`) after billed probes of both (`node scripts/probe-crun.mjs
 nano-banana-3` and `nano-banana-3-edit`) confirm the charge, the size, the picture and an output host on the R2 copy allowlist.
+
+## Amendment 2026-12-24: Nano Banana 3 goes live (0738)
+
+The owner's two paid probes each cost 2.8 Crun credits in Crun's log, as staged: text to image (task
+`f2738334-58b1-49ed-8292-cb7180d5d74c`) and an edit of one photo (task `b5e2edf8-470d-47c1-bce4-6ea7b8b7b9a4`). Both gave a
+2720x1530 JPEG from `static.mediaoss.bar`, which the R2 copy allows. 0738 sets both offers active at 5 credits with one active
+Crun route each and no fallback, so a job Crun refuses is refunded. Web, phone and the developer API list them from the catalog.
+The edit tools, templates and Oddlings stay on Nano Banana Pro. Other aspect ratios, several photos and people are not proved.
