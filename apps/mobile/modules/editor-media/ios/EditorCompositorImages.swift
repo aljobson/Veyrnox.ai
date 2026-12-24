@@ -60,10 +60,19 @@ extension EditorCompositor {
       let notes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
       return StoredPicture(image, turn: Int(number(notes?[kCGImagePropertyOrientation]) ?? 1))
     }
-    let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url)); generator.appliesPreferredTrackTransform = true
-    generator.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 600); generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 600)
-    do { return StoredPicture(try generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600_000), actualTime: nil)) }
+    let asset = AVURLAsset(url: url), tolerance = CMTime(value: 1, timescale: 600)
+    let generator = AVAssetImageGenerator(asset: asset); generator.appliesPreferredTrackTransform = true
+    generator.requestedTimeToleranceBefore = tolerance; generator.requestedTimeToleranceAfter = tolerance
+    do { return StoredPicture(try generator.copyCGImage(at: pictureTime(seconds, in: asset, tolerance: tolerance), actualTime: nil)) }
     catch { throw EditorMediaFailure.result(.corruptMedia, "compositor-decode-failed", (error as NSError).code) }
+  }
+
+  /// The sound can start before the first picture or go on after the last one. Such a time gets the nearest picture.
+  private static func pictureTime(_ seconds: Double, in asset: AVAsset, tolerance: CMTime) -> CMTime {
+    let time = CMTime(seconds: seconds, preferredTimescale: 600_000)
+    let parts = asset.tracks(withMediaType: .video).first?.segments.filter { !$0.isEmpty } ?? []
+    guard let first = parts.first?.timeMapping.target.start, let end = parts.last?.timeMapping.target.end else { return time }
+    return CMTimeMaximum(first, CMTimeMinimum(time, CMTimeSubtract(end, tolerance)))
   }
 
   static func graphicImage(_ graphic: [String: Any]) throws -> CGImage {
