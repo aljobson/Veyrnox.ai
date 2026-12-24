@@ -60,3 +60,12 @@ No sanctioned regeneration script or README instruction was found for tests/fixt
 ## Rollout order and fail-open (inspection 3)
 
 Apply migration 0425 on a database before `AGE_CONFIRMATION_ENABLED` is turned on against it: with the flag on and the `age_confirmed_at` column missing, `GET /api/v1/account` answers 502. The gate itself is deliberately fail-open: if the account read keeps failing or is rate limited, it retries a few times and then lets the person through, because this is a self-declaration control and not age verification.
+
+## Amendment 1 (2026-12-24): the owner does not want an age question at sign-in
+
+The owner asked for the 18+ requirement to be removed from signing in. Nothing asks for an age at sign-in today, and that is now the decision, not only the rollout state:
+
+- The app's sign-in tick stopped stating an age in #3451 (ADR-0110 amendment of the same date). It is still required, for the Terms and the Privacy Policy. App builds made before that change still show the old sentence until they are updated.
+- `AGE_CONFIRMATION_ENABLED` is not set in production and is `false` in staging, so neither the website nor any installed app version shows the recorded confirmation. Turning it on again needs a new owner decision.
+
+This replaces the line above that says the native ConsentRow remains 18. The gate components, the route, the stored confirmations and migration 0425 stay as they are. The minimum age in the Terms and the Privacy Policy, the adult consent for voice cloning and the Cinema age ratings are separate and unchanged. What is lost is the record that a person declared their age, which app store age ratings or AI provider terms may expect.

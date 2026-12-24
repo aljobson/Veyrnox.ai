@@ -149,20 +149,19 @@ export default function SignIn() {
                     <Text variant="display" style={styles.onWave}>{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
                     <Text style={styles.onWaveMuted}>{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
                 </View>
-                {/* The owner chose this screen by picture on 2026-12-12: tiles with emoji, a consent box, one colour per button.
-                    On 2026-12-20 the owner replaced the heading with the waves and asked for stronger colours below it.
-                    Keep it unless the owner asks for a change. loginLook.test.tsx pins it. */}
+                {/* The owner chose this layout by picture on 2026-12-12 and the waves on 2026-12-20. On 2026-12-24 the owner found it
+                    too colourful and asked for the brand colours. Keep it unless the owner asks for a change. loginLook.test.tsx pins it. */}
                     {!creating ? (
                         <View style={styles.promiseRow} accessibilityLabel={t('signIn.promiseLabel')}>
-                            <View accessible accessibilityLabel={t('signIn.photo')} style={[styles.promiseTile, styles.promisePhoto]}>
+                            <View accessible accessibilityLabel={t('signIn.photo')} style={styles.promiseTile}>
                                 <Emoji>📸</Emoji>
                                 <Text variant="footnote" maxFontSizeMultiplier={1.2} style={styles.promiseText}>{t('signIn.photo')}</Text>
                             </View>
-                            <View accessible accessibilityLabel={t('signIn.video')} style={[styles.promiseTile, styles.promiseVideo]}>
+                            <View accessible accessibilityLabel={t('signIn.video')} style={styles.promiseTile}>
                                 <Emoji>🎬</Emoji>
                                 <Text variant="footnote" maxFontSizeMultiplier={1.2} style={styles.promiseText}>{t('signIn.video')}</Text>
                             </View>
-                            <View accessible accessibilityLabel={t('signIn.idea')} style={[styles.promiseTile, styles.promiseIdea]}>
+                            <View accessible accessibilityLabel={t('signIn.idea')} style={styles.promiseTile}>
                                 <Emoji>✨</Emoji>
                                 <Text variant="footnote" maxFontSizeMultiplier={1.2} style={styles.promiseText}>{t('signIn.idea')}</Text>
                             </View>
@@ -177,7 +176,7 @@ export default function SignIn() {
                     <Text variant="title2">{t('signIn.choose')}</Text>
                     <ConsentRow agreed={agreed} onChange={setAgreed} />
                     <Text variant="footnote" tone="secondary">{t('signIn.methodsBelow')}</Text>
-                    <Text variant="footnote" tone={agreed ? 'accent' : 'tertiary'}>
+                    <Text variant="footnote" tone="tertiary" style={agreed && styles.ready}>
                         {t(agreed ? 'signIn.ready' : 'signIn.tickFirst')}
                     </Text>
                     <AuthProviderButton
@@ -215,7 +214,7 @@ export default function SignIn() {
                         onPress={() => void run(() => signInWithEmail('demo@veyrnox.ai', 'demo-password', 'mock'))}
                     />
                 ) : null}
-                {busy ? <ActivityIndicator color={colors.accent} accessibilityLabel={t('signIn.busy')} /> : null}
+                {busy ? <ActivityIndicator color={styles.ready.color} accessibilityLabel={t('signIn.busy')} /> : null}
                 {error ? (
                     <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
                         {error}
@@ -228,7 +227,7 @@ export default function SignIn() {
     );
 }
 
-const sheets = themedStyles((p) => ({
+const sheets = themedStyles((p, _, scheme) => ({
     frame: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
     backButton: { alignSelf: 'flex-start' },
@@ -236,15 +235,13 @@ const sheets = themedStyles((p) => ({
     head: { gap: ds.space.sm, paddingBottom: WAVE_EDGE_ROOM },
     onWave: { color: WAVE_INK },
     onWaveMuted: { color: WAVE_INK_MUTED },
+    ready: { color: loginLook.accent[scheme].accent },
     promiseRow: { flexDirection: 'row', gap: ds.space.sm },
-    promiseTile: { flex: 1, minWidth: 0, minHeight: 92, justifyContent: 'space-between', gap: ds.space.sm, padding: ds.space.sm, borderRadius: ds.radius.lg },
-    promisePhoto: { backgroundColor: loginLook.tiles.photo },
-    promiseVideo: { backgroundColor: loginLook.tiles.video },
-    promiseIdea: { backgroundColor: loginLook.tiles.idea },
-    promiseText: { color: loginLook.ink, fontWeight: '700' },
-    passkey: { borderWidth: 1, backgroundColor: loginLook.passkey.fill, borderColor: loginLook.passkey.edge },
-    passkeyText: { color: loginLook.ink, textAlign: 'center' },
-    passkeyOff: { opacity: 1, backgroundColor: loginLook.passkey.offFill, borderColor: loginLook.passkey.offEdge },
+    promiseTile: { flex: 1, minWidth: 0, minHeight: 92, justifyContent: 'space-between', gap: ds.space.sm, padding: ds.space.sm, borderRadius: ds.radius.lg, backgroundColor: loginLook.accent[scheme].wash },
+    promiseText: { color: p.textPrimary, fontWeight: '700' },
+    passkey: { borderWidth: 1, backgroundColor: p.bgElevated2, borderColor: p.borderStrong },
+    passkeyText: { color: p.textPrimary, textAlign: 'center' },
+    passkeyOff: { opacity: 1, borderColor: p.borderSubtle },
     passkeyWordsOff: { opacity: loginLook.offWordsOpacity },
     authCard: { gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.xl, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
 }));

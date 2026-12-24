@@ -2,6 +2,7 @@ import {
     WAVE_BAND_MIN, WAVE_EDGE_ROOM, WAVE_INK, WAVE_INK_MUTED, WAVE_LAYERS, WAVE_SPLASH_COLOR, WAVE_TOP_COLOR,
     waveBandHeight, waveCanvasWidth, waveEdge, wavePath, waveTravel,
 } from '../src/lib/authWaves';
+import { accentPairs } from '../src/theme';
 
 const WIDTH = 402;
 // From a one-line heading under a Back button, the shortest the screens have, up to one at the largest text size.
@@ -67,6 +68,16 @@ test('layers sit back to front from the lowest edge to the highest, each in its 
     const rest = WAVE_LAYERS.map(layer => layer.base);
     expect(rest).toEqual([...rest].sort((a, b) => b - a));
     expect(new Set(WAVE_LAYERS.map(layer => layer.color)).size).toBe(WAVE_LAYERS.length);
+});
+
+test('every wave is a shade of the brand mint, so the header reads as one colour', () => {
+    const hue = (hex: string) => {
+        const [r, g, b] = channels(hex);
+        const max = Math.max(r, g, b), span = max - Math.min(r, g, b);
+        return 60 * (max === r ? ((g - b) / span + 6) % 6 : max === g ? (b - r) / span + 2 : (r - g) / span + 4);
+    };
+    const brand = hue(accentPairs.mint.light[0]);
+    for (const layer of WAVE_LAYERS) expect(Math.abs(hue(layer.color) - brand)).toBeLessThanOrEqual(6);
 });
 
 test('white and muted words reach 4.5:1 on every wave', () => {

@@ -62,17 +62,17 @@ export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (v
         <LegalSheet doc={document} onClose={() => setDocument(null)} />
     </>);
 }
-const sheets = themedStyles((p) => ({
-    row: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md, minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, borderWidth: 2, backgroundColor: loginLook.consent.fill, borderColor: loginLook.consent.fill },
-    rowOn: { backgroundColor: loginLook.consent.onFill, borderColor: loginLook.consent.onEdge },
-    box: { width: 26, height: 26, borderRadius: ds.radius.xs, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: loginLook.consent.box, borderColor: loginLook.consent.boxEdge },
-    boxOn: { backgroundColor: p.accent, borderColor: p.accent },
-    tick: { color: p.onAccent },
+const sheets = themedStyles((p, _, scheme) => ({
+    row: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md, minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, borderWidth: 2, backgroundColor: p.bgElevated2, borderColor: p.borderStrong },
+    rowOn: { borderColor: loginLook.accent[scheme].accent },
+    box: { width: 26, height: 26, borderRadius: ds.radius.xs, borderWidth: 2, alignItems: 'center', justifyContent: 'center', borderColor: p.borderStrong },
+    boxOn: { backgroundColor: loginLook.accent[scheme].accent, borderColor: loginLook.accent[scheme].accent },
+    tick: { color: loginLook.accent[scheme].onAccent },
     // A touch area never reaches past its parent, so the space above and below the words belongs to this view.
     // All three sentences read left to right, also when the app itself is in a right-to-left language.
     sentence: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: ds.space.xs, paddingVertical: ds.space.md, direction: 'ltr' },
-    word: { flexDirection: 'row', maxWidth: '100%' },
+    word: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
     linkBox: { minWidth: 44, minHeight: 44, justifyContent: 'center', flexShrink: 1 },
-    ink: { color: loginLook.consent.ink, writingDirection: 'ltr' },
-    link: { color: loginLook.consent.link, fontWeight: '700', textDecorationLine: 'underline', writingDirection: 'ltr' },
+    ink: { color: p.textPrimary, writingDirection: 'ltr' },
+    link: { color: loginLook.accent[scheme].accent, fontWeight: '700', textDecorationLine: 'underline', writingDirection: 'ltr' },
 }));

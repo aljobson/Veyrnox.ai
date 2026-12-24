@@ -269,25 +269,19 @@ test('cooldown announces its start and zero, not every second', async () => {
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
 test('the standard sign-in keeps the accepted creative promise tiles and create sign-up stays compact', async () => {
     const { t } = require('../src/lib/i18n');
-    // The owner chose this screen by picture on 2026-12-12; loginLook.test.tsx checks the rest of it.
-    const { loginLook } = require('../src/theme');
+    // loginLook.test.tsx checks the colours.
     await act(async () => root.render(<SignIn />));
     expect(texts()).toContain(t('signIn.title'));
-    const promises = [
-        [t('signIn.photo'), loginLook.tiles.photo],
-        [t('signIn.video'), loginLook.tiles.video],
-        [t('signIn.idea'), loginLook.tiles.idea],
-    ] as const;
-    for (const [label, fill] of promises) {
+    const promises = [t('signIn.photo'), t('signIn.video'), t('signIn.idea')];
+    for (const label of promises) {
         const tile = root.container.queryAll(n => n.props.accessibilityLabel === label)[0];
         expect(tile).toBeDefined();
-        expect(RN.StyleSheet.flatten(tile.props.style).backgroundColor).toBe(fill);
     }
 
     mockFrom = 'create';
     await act(async () => root.render(<SignIn />));
     expect(texts()).toContain(t('tryCreate.signUpTitle'));
-    for (const [label] of promises) expect(root.container.queryAll(n => n.props.accessibilityLabel === label)).toHaveLength(0);
+    for (const label of promises) expect(root.container.queryAll(n => n.props.accessibilityLabel === label)).toHaveLength(0);
 });
 test('the sign-in screen makes no free-credit offer', async () => {
     await act(async () => root.render(<SignIn />));

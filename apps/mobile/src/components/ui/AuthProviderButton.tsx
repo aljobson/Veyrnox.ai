@@ -8,7 +8,7 @@ import { Button } from './Button';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles, useAppearance } from './AppearanceContext';
-export type AuthProviderButtonProps = { provider: 'apple' | 'google' | 'email'; consent: boolean; busy: boolean; nativeAvailable?: boolean; onPress: () => void; label?: string; /** The login screen's pale buttons. Other screens keep the standard ones. */ look?: 'login'; /** Decoration before the words, login look only. */ mark?: ReactNode };
+export type AuthProviderButtonProps = { provider: 'apple' | 'google' | 'email'; consent: boolean; busy: boolean; nativeAvailable?: boolean; onPress: () => void; label?: string; /** The login screen's outlined buttons. Other screens keep the standard ones. */ look?: 'login'; /** Decoration before the words, login look only. */ mark?: ReactNode };
 export function AuthProviderButton({ provider, consent, busy, nativeAvailable, onPress, label, look, mark }: AuthProviderButtonProps) {
     const s = useThemedStyles(sheets);
     const { scheme } = useAppearance();
@@ -44,9 +44,9 @@ export function AuthProviderButton({ provider, consent, busy, nativeAvailable, o
         );
     if (look && provider !== 'apple')
         return (
-            <Button label={title} variant="secondary" disabled={blocked} accessibilityHint={hint} onPress={press} style={[s.login, s[`${provider}Login`]]} disabledStyle={s[`${provider}LoginOff`]}>
-                {provider === 'google' ? <View style={s.googleMark}><Icon name="googleG" size={20} /></View> : mark}
-                <Text variant="bodyStrong" style={[s.loginText, blocked && s.loginWordsOff]}>{title}</Text>
+            <Button label={title} variant="secondary" disabled={blocked} accessibilityHint={hint} onPress={press} style={[s.login, provider === 'google' && s.google]} disabledStyle={s.loginButtonOff}>
+                {provider === 'google' ? <Icon name="googleG" size={20} /> : mark}
+                <Text variant="bodyStrong" style={[s.loginText, provider === 'google' && s.googleText, blocked && s.loginWordsOff]}>{title}</Text>
             </Button>
         );
     return (
@@ -63,20 +63,16 @@ export function AuthProviderButton({ provider, consent, busy, nativeAvailable, o
         />
     );
 }
-const sheets = themedStyles((_, __, scheme) => ({
+const sheets = themedStyles((p, __, scheme) => ({
     native: { height: 52, width: '100%' },
     disabled: { opacity: 0.4 },
     apple: { backgroundColor: brandColors.apple[scheme].fill },
     appleText: { color: brandColors.apple[scheme].text },
     google: { backgroundColor: brandColors.google[scheme].fill, borderColor: brandColors.google[scheme].border, borderWidth: 1 },
     googleText: { color: brandColors.google[scheme].text },
-    login: { borderWidth: 1 },
-    loginText: { color: loginLook.ink, textAlign: 'center' },
+    login: { borderWidth: 1, backgroundColor: p.bgElevated2, borderColor: p.borderStrong },
+    loginText: { color: p.textPrimary, textAlign: 'center' },
     loginOff: { opacity: loginLook.offOpacity },
-    googleLogin: { backgroundColor: loginLook.google.fill, borderColor: loginLook.google.edge },
-    emailLogin: { backgroundColor: loginLook.email.fill, borderColor: loginLook.email.edge },
-    googleLoginOff: { opacity: 1, backgroundColor: loginLook.google.offFill, borderColor: loginLook.google.offEdge },
-    emailLoginOff: { opacity: 1, backgroundColor: loginLook.email.offFill, borderColor: loginLook.email.offEdge },
+    loginButtonOff: { opacity: 1, borderColor: p.borderSubtle },
     loginWordsOff: { opacity: loginLook.offWordsOpacity },
-    googleMark: { width: 30, height: 30, borderRadius: ds.radius.pill, backgroundColor: loginLook.google.markFill, alignItems: 'center', justifyContent: 'center' },
 }));
