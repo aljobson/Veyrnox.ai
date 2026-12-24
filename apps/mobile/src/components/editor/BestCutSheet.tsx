@@ -18,6 +18,8 @@ import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
 import { editorImportHasSpace } from '../../lib/editorImportSpace';
 import { probeDuration } from '../../lib/editorMediaDuration';
 import { libraryMedia } from '../../lib/editorLibraryLength';
+import { fetchClipDimensions } from '../../lib/clipEdit';
+import { mediaAspect } from '../../lib/mediaAspect';
 import type { LibraryChoice } from '../../lib/librarySource';
 import { LibraryChooser } from '../LibraryChooser';
 import { JobThumb, useAssetLinks } from '../JobThumb';
@@ -190,7 +192,8 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         if (working.current || clips.length >= 10 || clips.some(c => c.media.id === `j-${choice.jobId}`)) return;
         working.current = true; setBusy(true);
         try {
-            const media = await libraryMedia(api, choice, 'video'); if (!live()) return;
+            const [found, size] = await Promise.all([libraryMedia(api, choice, 'video'), fetchClipDimensions(api, choice.jobId)]); if (!live()) return;
+            const media = found && size ? { ...found, ...size } : found;
             if (!media || !media.frames || media.frames > BEST_CUT_MAX_SECONDS * 30) throw new ApiError(400, 'source_too_long');
             editClips([...clips, { media, duration: media.frames / 30, source: { type: 'job', jobId: choice.jobId } }]); setLibraryOpen(false);
         } catch (error) { if (live()) setMessage(speechMessage(error)); }
@@ -235,7 +238,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 schema_version: 3,
                 project_id: created.id,
                 timeline: outputTimeline,
-                canvas: { aspect_ratio: shape === 'source' ? '16:9' : shape, frame_rate: outputTimeline.fps },
+                canvas: { aspect_ratio: outputTimeline.aspect === 'source' ? canvasAspect : outputTimeline.aspect, frame_rate: outputTimeline.fps },
             }, randomUUID());
         }
     };
@@ -266,15 +269,17 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 return;
             }
             const plan = planned.plan;
+            // "Original" is the shape of the footage, not of the project it lands in.
+            const aspect: Timeline['aspect'] = shape === 'source' ? mediaAspect(clips.map(c => c.media)) ?? 'source' : shape;
             plan.droppedClips = output.silent.length;
             const original = before();
             const plans = bestCutOutputPlans(plan, inputs, multipleReels ? outputCount : 1);
             const compiled = plans.map(outputPlan => ({ plan: outputPlan, value: applyBestCut(original, outputPlan, inputs, musicVideo ? false : settings.captions) }))
                 .filter((entry): entry is { plan: BestCutPlan; value: NonNullable<ReturnType<typeof applyBestCut>> } => !!entry.value);
             if (!compiled.length) { setMessage(t('bestCut.noChange')); return; }
-            await saveAdditionalReels(compiled.slice(1).map(entry => ({ ...entry.value.timeline, aspect: shape })));
+            await saveAdditionalReels(compiled.slice(1).map(entry => ({ ...entry.value.timeline, aspect })));
             const primary = compiled[0];
-            const value = { before: original, timeline: { ...primary.value.timeline, aspect: shape }, plan: primary.plan, uris: uris(), captionsOmitted: primary.value.captionsOmitted, refunded: output.refunded };
+            const value = { before: original, timeline: { ...primary.value.timeline, aspect }, plan: primary.plan, uris: uris(), captionsOmitted: primary.value.captionsOmitted, refunded: output.refunded };
             if (!live() || abort.current.signal.aborted) return;
             if (compare && currentSelection.current !== selection) { setMessage(t('bestCut.stale')); setApplyBlocked(true); return; }
             void notifyReady();
@@ -284,7 +289,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 const cut = applyBestCut(original, shorterPlan, inputs, settings.captions);
                 if (cut && !cut.captionsOmitted && sameRetainedCaptions(
                     value.timeline.text, cut.timeline.text, value.plan.ranges[1].start)) {
-                    const shorter = { ...value, plan: shorterPlan, timeline: { ...cut.timeline, aspect: shape } };
+                    const shorter = { ...value, plan: shorterPlan, timeline: { ...cut.timeline, aspect } };
                     const snapshot = () => JSON.stringify([inputs, value, shorter]);
                     const captured = snapshot();
                     setChoice({ both: value, shorter, first, second, valid: () => currentSelection.current === selection && snapshot() === captured });

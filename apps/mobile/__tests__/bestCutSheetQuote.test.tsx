@@ -20,7 +20,7 @@ jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: {} }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn() }));
 jest.mock('../src/components/JobThumb', () => ({ JobThumb: () => null, useAssetLinks: () => ({}) }));
 jest.mock('../src/components/LibraryChooser', () => ({ LibraryChooser: (props: any) => { mockPick = props.onPick; return null; } }));
-jest.mock('../src/lib/editorLibraryLength', () => ({ libraryMedia: async () => ({ id: 'j-33333333-3333-4333-8333-333333333333', kind: 'video', name: 'Take', frames: 300, hasAudio: true, width: 640, height: 360 }) }));
+jest.mock('../src/lib/editorLibraryLength', () => ({ libraryMedia: async () => ({ id: 'j-33333333-3333-4333-8333-333333333333', kind: 'video', name: 'Take', frames: 300, hasAudio: true, width: 0, height: 0 }) }));
 jest.mock('../src/lib/aiConsent', () => ({ ...jest.requireActual('../src/lib/aiConsent'), createConsentGate: () => ({ setUser: jest.fn(), hasAgreed: async () => true, setPrompter: jest.fn(), ensure: async () => {}, forget: async () => {} }) }));
 jest.mock('../src/lib/bestCutFlow', () => ({ ...jest.requireActual('../src/lib/bestCutFlow'), createBestCutFlow: jest.fn(() => ({ run: jest.fn() })) }));
 jest.mock('../src/components/editor/useBestCutAvailability', () => ({
@@ -77,4 +77,29 @@ test('the AI-sharing consent appears inside the Best Cut sheet, not under it, an
     await act(async () => agree[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     await expect(answered).resolves.toBe(true);
     expect(root.container.queryAll(n => n.children.includes(AI_CONSENT_TEXT.title))).toHaveLength(0);
+});
+
+test.each([
+    ['takes the shape of a tall video', { seconds: 10, width: 720, height: 1280 }, '9:16'],
+    ['keeps the project shape when the size of the video is unknown', null, 'source'],
+])('Original %s', async (_name, info, expected) => {
+    const mediaId = 'j-33333333-3333-4333-8333-333333333333';
+    const chunks = ['hello', 'there', 'my', 'friends.'].map((text, index) => ({ start: 3 + index * 0.4, end: 3.3 + index * 0.4, text }));
+    const run = jest.fn().mockResolvedValue({ inputs: [{ mediaId, analysis: { version: 1, assetId: mediaId, duration: 10, provider: 'fal-scribe-v2',
+        transcript: 'hello there my friends.', language: 'en', chunks } }], silent: [], refunded: 0 });
+    const { createBestCutFlow } = jest.requireMock('../src/lib/bestCutFlow');
+    jest.mocked(createBestCutFlow).mockReturnValue({ run });
+    const request = jest.fn(async (path: string) => { if (path.endsWith('/media-info') && info) return info; throw new Error('not found'); });
+    const api = { request, getBalance: jest.fn().mockResolvedValue({ balance: 100 }) } as unknown as ApiClient;
+    const onApply = jest.fn().mockReturnValue({ status: 'accepted' });
+    await act(async () => root.render(<BestCutSheet api={api} projectId="project" quote={quote} timeline={{ aspect: 'source', media: {}, video: [], audio: [], text: [] } as never} onClose={jest.fn()} onApply={onApply} />));
+    const tap = async (label: string) => act(async () => {
+        root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 });
+        for (let i = 0; i < 5; i++) await new Promise(done => setTimeout(done, 0));
+    });
+    await tap(t('bestCut.library'));
+    await act(async () => mockPick({ jobId: '33333333-3333-4333-8333-333333333333', name: 'Take' }));
+    await tap(t('bestCut.title'));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply.mock.calls[0][0].timeline.aspect).toBe(expected);
 });

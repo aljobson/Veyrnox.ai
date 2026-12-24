@@ -304,6 +304,7 @@ const ko = {
     'app.create.error.inputs_invalid:prompt': '이 프롬프트는 이 모델의 요구 사항을 충족하지 않습니다. 확인한 후 다시 시도하세요. 요금이 부과되지 않았습니다.',
     'app.create.error.topic_refused_unsafe': '단편에는 성적인 내용, 폭력, 아동을 포함할 수 없습니다. 다른 주제를 사용해 보세요. 크레딧이 환불되었습니다.',
     'app.create.error.topic_refused_person': '단편에서는 일반 개인이나 실존 인물에 대한 입증되지 않은 주장을 다룰 수 없습니다. 다른 주제를 사용해 보세요. 크레딧이 환불되었습니다.',
+    'app.create.error.script_failed': '이 주제의 대본을 작성하지 못했습니다. 다시 시도하거나 주제를 다르게 표현해 보세요. 크레딧이 환불되었습니다.',
     'app.create.error.topic_refused_not_factual': '단편은 사실만 다루며, 이 주제는 적합하지 않습니다. 사실에 기반한 주제를 사용해 보세요. 크레딧이 환불되었습니다.',
     'app.create.error.inputs_invalid:voice_description': '목소리를 최대 500자로 설명하세요. 요금이 부과되지 않았습니다.',
     'app.create.error.rate_limited': '짧은 시간에 생성 요청이 너무 많습니다. 잠시 기다리세요.',

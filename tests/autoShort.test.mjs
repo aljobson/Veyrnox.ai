@@ -134,6 +134,7 @@ test('a refusal keeps a known reason and drops anything else the model writes', 
         assert.equal(why(r), `script_refused_${r}`);
         assert.equal(publicErrorCode(why(r)), `topic_refused_${r}`);
     }
+    assert.equal(publicErrorCode('script_invalid'), 'script_failed');
     for (const r of [undefined, 'Jane Doe', { a: 1 }, 'toString']) assert.equal(why(r), 'script_refused');
 });
 

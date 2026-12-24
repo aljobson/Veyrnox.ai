@@ -6,7 +6,7 @@ export default {
     "publish.connectedaccounts": "Connected accounts",
     "publish.ofaccounts": "{value1} of {value2} accounts",
     "publish.noaccountsareconnectedyet": "No accounts are connected yet.",
-    "publish.accessrenewsby": "Access renews by {value1}",
+    "publish.reconnectby": "Reconnect by {value1}",
     "publish.enterthedateasYYYYMMDD": "Enter the date as YYYY-MM-DD and the time as HH:MM.",
     "publish.postnow": "Post now?",
     "publish.schedulethispost": "Schedule this post?",

@@ -211,7 +211,7 @@ export default function Publish() {
                     </View>
 
                     {renewing.map((account) => (
-                        <Text key={account.id} variant="footnote" style={styles.error} accessibilityRole="alert">{`${account.displayName}: ${t('publish.accessrenewsby', { value1: new Date(account.tokenExpiresAt as string).toLocaleDateString(formatLocale()) })}`}</Text>
+                        <Text key={account.id} variant="footnote" style={styles.error} accessibilityRole="alert">{`${account.displayName}: ${t('publish.reconnectby', { value1: new Date(account.tokenExpiresAt as string).toLocaleDateString(formatLocale()) })}`}</Text>
                     ))}
 
                     <Card accessibilityRole="button" style={[styles.nextCard]} onPress={() => router.push(summary.nextScheduled ? '/publish/calendar' : canCreate && summary.connected ? '/publish/compose' : '/publish/posts')}>

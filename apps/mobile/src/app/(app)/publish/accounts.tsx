@@ -3,6 +3,7 @@ import { Text as StatusText } from '../../../components/ui/Text';
 import { Button, Card, Text as ThemedText, themedStyles, useThemedStyles } from '../../../components/ui';
 import { NetworkLogo } from '../../../components/publish/NetworkLogo';
 import { networkName } from '../../../lib/networkLogos';
+import { needsReconnectBy } from '../../../lib/publishDashboard';
 import { publishScope } from '../../../lib/usePublishRole';
 import { subscribeCacheUser } from '../../../lib/appCache';
 import { brandStore } from '../../../lib/publishBrand';
@@ -109,7 +110,7 @@ export default function Accounts() {
                                 <ThemedText variant="bodyStrong">{item.displayName}</ThemedText>
                                 <View style={rowStyles.network}><NetworkLogo network={item.network} /><ThemedText tone="secondary">{networkName(item.network)}</ThemedText></View>
                                 <ThemedText tone={item.status === 'active' ? 'accent' : 'warning'}>{accountStatusLabel(item.status)}</ThemedText>
-                                {item.tokenExpiresAt && item.status === 'active' ? <ThemedText tone="secondary">{t('publish.accessrenewsby', { value1: date(item.tokenExpiresAt) ?? '' })}</ThemedText> : null}
+                                {needsReconnectBy(item) ? <ThemedText tone="secondary">{t('publish.reconnectby', { value1: date(item.tokenExpiresAt) ?? '' })}</ThemedText> : null}
                                 {data.brandRole === 'owner' ? <Button variant="tertiary" tone="danger" label={t('accounts.disconnectAction')} accessibilityLabel={rawText(t('accounts.disconnect', { name: item.displayName }))} onPress={() => confirmDisconnect(item)} /> : null}
                             </View>
                         </Card>

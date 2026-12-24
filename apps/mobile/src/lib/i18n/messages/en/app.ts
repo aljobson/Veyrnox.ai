@@ -150,6 +150,7 @@ export default {
     "app.create.error.inputs_invalid:prompt": "This prompt does not meet this model's requirements. Check it and try again. Nothing was charged.",
     "app.create.error.topic_refused_unsafe": "Shorts can't include sexual content, violence or children. Try a different topic. Credits refunded.",
     "app.create.error.topic_refused_person": "Shorts can't cover private people or unproven claims about a real person. Try a different topic. Credits refunded.",
+    "app.create.error.script_failed": "We couldn't write a script for this topic. Try again, or word the topic differently. Credits refunded.",
     "app.create.error.topic_refused_not_factual": "Shorts only cover facts, and this topic isn't something a short factual video can explain. Try a factual topic. Credits refunded.",
     "app.create.error.inputs_invalid:voice_description": "Describe the voice in up to 500 characters. Nothing was charged.",
     "app.create.error.rate_limited": "Too many generations in a short window. Wait a moment.",

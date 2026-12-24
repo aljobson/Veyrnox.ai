@@ -179,6 +179,12 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
         });
         return () => { active = false; };
     }, [scope, visible]);
+    const clearExport = () => {
+        delivery.current = null;
+        fee.current = 'none'; saveToken.current += 1;
+        const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined);
+        setArtifact(null); setError(null); setFailureCode(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setPhase('idle');
+    };
     useEffect(() => {
         const identityChanged = lastIdentity.current !== exportIdentity, contentChanged = lastContentIdentity.current !== contentIdentity;
         if (!identityChanged && !contentChanged) return;
@@ -191,10 +197,7 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
         if (delivery.current?.state === 'unknown' || delivery.current?.state === 'reconciling' || delivery.current?.state === 'begun') {
             detach(delivery.current); latestArtifact.current = null;
         } else if (returnable()) void onCancel().catch(() => false);
-        delivery.current = null;
-        fee.current = 'none'; saveToken.current += 1;
-        const value = latestArtifact.current; latestArtifact.current = null; if (value) void releaseArtifact(value).catch(() => undefined);
-        setArtifact(null); setError(null); setFailureCode(null); setProgress(null); setSaved(false); setSaving(false); setPendingCredits(null); setPhase('idle');
+        clearExport();
     }, [contentIdentity, exportIdentity, pendingCredits, projectId, visible]);
     // A dark screen stops the export, so the screen stays on from the first frame until the file is saved or the export ends.
     const working = visible && (phase === 'exporting' || phase === 'verifying' || saving);
@@ -410,6 +413,9 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
     const retry = async () => { const kept = latestArtifact.current; if (kept && !confirming) await deliver(kept, wanted.current); };
     const save = async () => { if (!artifact || artifact.kind !== 'mp4' || saving) return; setError(null); await deliver(artifact, 'save'); };
     const share = async () => { if (!artifact || saving) return; if (fee.current !== 'none') setError(null); await deliver(artifact, 'share'); };
+    // A paid file that has not reached Photos or the share sheet yet is never thrown away for a new export.
+    const canExportAgain = !saving && (!delivery.current || delivery.current.delivered);
+    const exportAgain = () => { if (canExportAgain && !locked()) clearExport(); };
     const openCloud = () => { if (locked()) return; dropUnsettled(); onCloud(); };
     const cloudIsPrimary = output === 'video' && resolution !== '720p', onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;
     const value = Math.round((progress?.value ?? 0) * 100), messageKey = error ? `editorLocalExport.${error}` as Parameters<typeof t>[0] : null;
@@ -454,7 +460,8 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
         {artifact && phase === 'done' ? <><Text style={styles.text}>{t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })}</Text>
             {artifact.kind === 'mp4' ? saving ? <Text style={styles.text}>{t('editorLocalExport.saving')}</Text> : saved ? <Text style={styles.text}>{t('editorLocalExport.saved')}</Text>
                 : <Button variant="primary" icon="arrowDown" label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
-            <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} /></> : null}
+            <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} />
+            {canExportAgain ? <Button icon="swap" label={t('editorLocalExport.again')} onPress={exportAgain} /> : null}</> : null}
         {phase !== 'exporting' && phase !== 'verifying' && !saving && !stillsOnPhone && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={closeDisabled} onPress={close} />
         </ScrollView></View></View></Modal>;
 }

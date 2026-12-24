@@ -301,6 +301,7 @@
   "app.create.error.inputs_invalid:prompt",
   "app.create.error.topic_refused_unsafe",
   "app.create.error.topic_refused_person",
+  "app.create.error.script_failed",
   "app.create.error.topic_refused_not_factual",
   "app.create.error.inputs_invalid:voice_description",
   "app.create.error.rate_limited",
