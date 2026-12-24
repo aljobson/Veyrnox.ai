@@ -57,6 +57,7 @@ test('positive generation capabilities use 30,000 or an explicit verified provid
     ['crun:google/nano-banana', 20000], // Crun's documented limit.
     ['crun:google/nano-banana-pro', 20000], // Crun's documented limit.
     ['crun:google/nano-banana-pro-edit', 20000], // Same model with documented reference images.
+    ['crun:google/nano-banana-3', 20000], ['crun:google/nano-banana-3-edit', 20000], // Crun's documented limit, read 2026-12-24.
     ['crun:bytedance/seedream-4', 5000], // Crun's documented limit.
     ['crun:sandai/magi-2-t2v', 15000], // Crun's documented limit.
     ['crun:minimax/hailuo-02', 1500], // Crun's documented limit (0727).

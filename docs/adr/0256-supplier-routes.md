@@ -529,3 +529,12 @@ The owner's billed probe (task `1c294b4e-fe2d-4c60-bea8-428954777f0c`) cost 85.0
 credits a request ($0.2524 at 206 per $1). 0735 records that cost on the catalog row and the Crun route and sets the price to 78
 credits (ADR-0386: ceil(52 x 1.5)). It rests on the list price, not a bill: merge it only after Crun's free estimate-credits answers 52.
 The route order, limits and the unproved fal standby are unchanged, and earlier jobs refund what they paid.
+
+## Amendment 2026-12-24: Nano Banana 3, staged inactive (0736)
+
+0736 adds `nano-banana-3` (text to image) and `nano-banana-3-edit` (one to eight photos) with `active = false` and no route row,
+so nothing can buy them. Both send Crun's `google/nano-banana-3` with the resolution pinned to 2K, the size Nano Banana Pro sells.
+Crun lists 2.8 credits for a 2K image ($0.0136 at 206 per $1), so each is 5 credits (ADR-0386: ceil(2.8 x 1.5)). That is a list
+price, not a bill. Crun also offers 4K and 8K at 3.6 and 4 credits, and up to 14 photos; none of that is sold here.
+Activation is a later migration (route rows and `active = true`) after billed probes of both (`node scripts/probe-crun.mjs
+nano-banana-3` and `nano-banana-3-edit`) confirm the charge, the size, the picture and an output host on the R2 copy allowlist.

@@ -13,6 +13,8 @@
  *   node scripts/probe-crun.mjs happywan      # about $0.31, 5 s 720P with sound
  *   node scripts/probe-crun.mjs kling-2-6         # about $0.27
  *   node scripts/probe-crun.mjs kling-3 --image <https url>   # about $0.44, 1080p image to video
+ *   node scripts/probe-crun.mjs nano-banana-3     # about $0.014, one 2K image
+ *   node scripts/probe-crun.mjs nano-banana-3-edit --image <https url>   # about $0.014, one 2K edit
  *   node scripts/probe-crun.mjs veo --yes         # about $1.00, needs --yes
  *   unset CRUN_API_KEY
  *
@@ -42,6 +44,8 @@ const PROBES = {
     'seedance-fast': { endpoint: 'crun:bytedance/seedance2-0-fast-t2v', usd: 0.29, inputs: { duration_seconds: 5 } },
     'nano-banana': { endpoint: 'crun:google/nano-banana', usd: 0.015, image: true, inputs: {} },
     'nano-banana-2-1': { endpoint: 'crun:google/nano-banana-2-1', usd: 0.015, image: true, inputs: {} },
+    'nano-banana-3': { endpoint: 'crun:google/nano-banana-3', usd: 0.014, image: true, inputs: {} },
+    'nano-banana-3-edit': { endpoint: 'crun:google/nano-banana-3-edit', usd: 0.014, image: true, inputs: {}, needsImage: true },
     seedream: { endpoint: 'crun:bytedance/seedream-4', usd: 0.015, image: true, inputs: {} },
     veo: { endpoint: 'crun:google/veo3-1-t2v', usd: 1.0, inputs: { duration_seconds: 8 }, needsYes: true },
     'kling-2-6': { endpoint: 'crun:kling/v2-6', usd: 0.27, inputs: { duration_seconds: 5 } },
