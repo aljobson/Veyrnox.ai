@@ -90,6 +90,8 @@ const KLING_MODELS = {
 // and its aspect set is the square only, because that row has no aspect input.
 const NANO_BANANA_PRO_MODEL = 'google/nano-banana-pro';
 const NANO_BANANA_PRO_EDIT_MODEL = 'google/nano-banana-pro-edit';
+const NANO_BANANA_3_MODEL = 'google/nano-banana-3';
+const NANO_BANANA_3_EDIT_MODEL = 'google/nano-banana-3-edit';
 const NANO_BANANA_PRO_ASPECTS = new Set(['auto', '21:9', '16:9', '3:2', '4:3', '5:4', '1:1', '4:5', '3:4', '2:3', '9:16']);
 const QWEN_VOICE_DESIGN_MODEL = 'qwen3-tts/voice-design';
 const QWEN_VOICE_CLONING_MODEL = 'qwen3-tts/voice-cloning';
@@ -105,6 +107,12 @@ const IMAGE_MODELS = {
         defaultAspect: 'auto', promptMax: NANO_BANANA_PROMPT_MAX, fixed: { resolution: '2K', output_format: 'png' } },
     [NANO_BANANA_PRO_EDIT_MODEL]: { kind: 'image', apiModel: NANO_BANANA_PRO_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
         defaultAspect: 'auto', promptMax: NANO_BANANA_PROMPT_MAX, imageMin: 1, imageMax: 8, fixed: { resolution: '2K', output_format: 'png' } },
+    // Docs read 2026-12-24: 1K | 2K | 4K | 8K, up to 14 references, no output_format field. 2K is the priced tier (0736).
+    // As with Pro, the edit endpoint is ours and both send Crun's google/nano-banana-3 model id.
+    [NANO_BANANA_3_MODEL]: { kind: 'image', apiModel: NANO_BANANA_3_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
+        defaultAspect: 'auto', promptMax: NANO_BANANA_PROMPT_MAX, fixed: { resolution: '2K' } },
+    [NANO_BANANA_3_EDIT_MODEL]: { kind: 'image', apiModel: NANO_BANANA_3_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
+        defaultAspect: 'auto', promptMax: NANO_BANANA_PROMPT_MAX, imageMin: 1, imageMax: 8, fixed: { resolution: '2K' } },
     'bytedance/seedream-4': { kind: 'image', aspects: new Set(['1:1']), fixed: { resolution: '2K', num_outputs: 1 } },
     // Built by buildFluxRequest: unlike the rows above it takes a seed and has a 4:3 default.
     [FLUX_2_PRO_MODEL]: { kind: 'image', aspects: new Set(CRUN_FLUX_2_PRO_ASPECTS), fixed: { resolution: '1K', output_format: 'png' } },
@@ -126,7 +134,7 @@ const KLING_O1_SWAP_TIERS = Object.freeze({
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL;
+const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL;
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
