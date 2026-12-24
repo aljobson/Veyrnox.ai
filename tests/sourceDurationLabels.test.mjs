@@ -81,6 +81,22 @@ test('Kling O1 price slips and Chat preserve selected 5s/10s clip labels and cat
   }
 });
 
+test('the prompt box shows no price until the live catalog answers, and names what a failure returns', () => {
+  const model = { ...modelFor('fal-ai/kling-video/o1/video-to-video/reference'), credits: 47 };
+  const html = (props) => renderToStaticMarkup(createElement(Slip, { models: [model], ...props }));
+  assert.doesNotMatch(html({ priceReady: false }), /\b47\b/);
+  assert.match(html({}), /47 cr back/);
+});
+
+test('the prompt box offers only models that start from words, plus the one already chosen', () => {
+  const start = (id, kind, credits, media = {}) => ({ id, name: id, kind, credits, media, gated: false, takesPrompt: true, durations: [5] });
+  const models = [start('words-image', 'image', 5), start('needs-photo', 'image', 1, { image: { required: true } }), start('words-video', 'video', 20)];
+  const html = renderToStaticMarkup(createElement(Slip, { models }));
+  assert.match(html, /<option value="words-image"/);
+  assert.doesNotMatch(html, /needs-photo/);
+  assert.match(html, />Image<\/button>[\s\S]*>Video<\/button>/);
+});
+
 test('prompt-less Chat transforms allow an offer at zero balance and require valid inputs and live prices', () => {
   const model = modelFor('fal-ai/latentsync');
   const generateButton = (html) => html.match(/<button\b[^>]*data-testid="chat-media-generate"[^>]*>[^<]*<\/button>/)[0];

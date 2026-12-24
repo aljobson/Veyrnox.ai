@@ -880,3 +880,45 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
     scroll-behavior: auto;
   }
 }
+
+/* The home prompt box wears the brand hues (owner, 2026-12-24): a ring and a soft glow. It turns once on arrival
+   and once on focus, each under 5 s, so it needs no pause control (WCAG 2.2.2). Reduced motion keeps the colour. */
+@property --vx-ring-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 200deg;
+}
+@keyframes vxRingArrive { from { --vx-ring-angle: 200deg; } to { --vx-ring-angle: 560deg; } }
+@keyframes vxRingFocus { from { --vx-ring-angle: 200deg; } to { --vx-ring-angle: 560deg; } }
+.vx-prompt-ring {
+  position: relative;
+  isolation: isolate;
+  --vx-ring-radius: 24px; /* the box's own rounded-2xl, so the ring is even at the corners */
+}
+.vx-prompt-ring::before,
+.vx-prompt-ring::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background: conic-gradient(from var(--vx-ring-angle), rgb(var(--vx-accent)), rgb(var(--vx-hue-sky)), rgb(var(--vx-hue-iris)), rgb(var(--vx-hue-rose)), rgb(var(--vx-hue-amber)), rgb(var(--vx-accent)));
+}
+.vx-prompt-ring::before { inset: -2px; border-radius: calc(var(--vx-ring-radius) + 2px); }
+.vx-prompt-ring::after {
+  inset: -6px;
+  border-radius: calc(var(--vx-ring-radius) + 6px);
+  filter: blur(22px);
+  opacity: 0.42;
+  transition: opacity 240ms var(--vx-ease-out);
+}
+.vx-prompt-ring:focus-within::after { opacity: 0.72; }
+:root[data-theme='light'] .vx-prompt-ring::before { filter: saturate(1.3) brightness(1.5); }
+:root[data-theme='light'] .vx-prompt-ring::after { opacity: 0.34; filter: blur(22px) saturate(1.3) brightness(1.5); }
+:root[data-theme='light'] .vx-prompt-ring:focus-within::after { opacity: 0.55; }
+@media (prefers-reduced-motion: no-preference) {
+  .vx-prompt-ring { animation: vxRingArrive 4.5s var(--vx-ease-out) 1; }
+  .vx-prompt-ring:focus-within { animation: vxRingFocus 4.5s var(--vx-ease-out) 1; }
+}
+@media (forced-colors: active) {
+  .vx-prompt-ring::before, .vx-prompt-ring::after { display: none; }
+}

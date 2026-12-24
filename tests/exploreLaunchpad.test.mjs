@@ -18,17 +18,20 @@ test('Explore starts with the core creation workspaces and Smart Cut', () => {
 });
 
 test('the launchpad is usable at narrow widths and names the template gallery', () => {
-  assert.match(page, /className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"/,
-    'cards stack by default and become columns only when space allows');
+  assert.match(page, /className="-mx-4 my-6 flex gap-2 overflow-x-auto \[scrollbar-width:none\] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4"/,
+    'cards are one slim swipe row on a phone and columns when space allows');
   assert.match(page, /aria-labelledby="explore-presets-title"/);
   assert.match(page, /id="explore-presets-title"/);
   assert.match(page, /active:scale-\[0\.97\]/,
     'interactive cards use the restrained shared press scale');
 });
 
-test('web Explore does not repeat Create with a generic idea composer', () => {
-  assert.doesNotMatch(page, /focusIdea|ideaTitle|promptPlaceholder|makeVideo|makeImage/);
-  assert.doesNotMatch(page, /<textarea\b/);
+// Owner, 2026-12-24: both homes open on the prompt box, then pictures. This replaces the 2026-11-26 rule against one here.
+test('the signed-in home opens on the prompt box, then pictures, then everything else', () => {
+  const order = ['<PriceSlip', '<StarterCard href="/app/create"', '<SwapRow />', '<HomeTemplateCatalog />', '<VibeOffer', 'href="/app/oddlings"'].map((part) => page.lastIndexOf(part));
+  assert.ok(order.every((at) => at > 0), 'every part is on the page');
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.match(page, /priceReady=\{live\}/, 'no price is shown until the live catalog answers');
 });
 
 test('every app locale translates the new entry hierarchy', async () => {

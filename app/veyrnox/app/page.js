@@ -8,6 +8,8 @@ import { SwapRow } from '../_components/SwapRow';
 import { HomeTemplateCatalog } from '../_components/HomeTemplateCatalog';
 import { VibeOffer } from '../_components/VibeOffer';
 import { YourWinsCard } from '../_components/YourWinsCard';
+import { PriceSlip } from '../_components/PriceSlip';
+import { useCatalog } from '../_lib/useCatalog';
 import { useVibe } from '../_lib/creatorProfile';
 import { recordHomeStart } from '../_lib/firstGoalSync';
 import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
@@ -48,21 +50,23 @@ function StarterCard({ href, label, description, icon, suggested }) {
       href={href}
       onClick={() => { void recordHomeStart(icon); }}
       data-testid={`explore-starter-${icon}`}
-      className={`group flex min-h-48 flex-col rounded-2xl border border-vx-border bg-vx-panel p-5 transition-[border-color,background-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent hover:bg-vx-base active:scale-[0.97]`}
+      className="group flex min-h-14 shrink-0 items-center gap-2 rounded-2xl border border-vx-border bg-vx-panel py-2 ps-2 pe-4 sm:min-h-20 sm:shrink sm:gap-3 sm:p-4 transition-[border-color,background-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent hover:bg-vx-base active:scale-[0.97]"
     >
-      <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${hue}`}>
+      <span className={`inline-flex h-10 w-10 shrink-0 sm:h-11 sm:w-11 items-center justify-center rounded-xl ${hue}`}>
         <StarterIcon name={icon} />
       </span>
-      {suggested && <span data-testid="explore-starter-suggested" className="mb-2 mt-4 w-fit rounded-full bg-vx-fg/10 px-2.5 py-1 text-xs font-semibold text-vx-fg-body">{suggested}</span>}
-      <span className={`${suggested ? 'mt-1' : 'mt-5'} text-xl font-bold tracking-[-0.02em]`}>{label}</span>
-      <span className="mt-2 text-pretty text-sm leading-6 text-vx-fg-body">{description}</span>
-      <span aria-hidden="true" className="mt-auto pt-5 text-lg leading-none text-vx-accent transition-transform duration-150 ease-(--vx-ease-out) group-hover:translate-x-1 rtl:group-hover:-translate-x-1"><Icon name="arrowRight" size={16} className="rtl:-scale-x-100" /></span>
+      <span className="min-w-0 flex-1">
+        {suggested && <span data-testid="explore-starter-suggested" className="mb-1 block w-fit rounded-full bg-vx-fg/10 px-2 py-0.5 text-xs font-semibold text-vx-fg-body">{suggested}</span>}
+        <span className="block whitespace-nowrap text-sm font-bold sm:whitespace-normal sm:text-base">{label}</span>
+        <span className="sr-only text-pretty text-sm text-vx-fg-muted sm:not-sr-only sm:line-clamp-2">{description}</span>
+      </span>
     </Link>
   );
 }
 
 export default function Explore() {
   const { t } = useI18n();
+  const { models, live } = useCatalog();
   // The vibe check (ADR-0251): an invitation while no choice is on record, and the order of templates once there is one.
   const vibe = useVibe();
   // The first-run answers (ADR-0339) order the start options; with none on record the order is the default one.
@@ -76,12 +80,14 @@ export default function Explore() {
       <AppNav active="explore" />
       <FirstRunFlow />
       <Main className="mx-auto max-w-[1400px] px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
-        <header className="max-w-[760px]">
+        <header className="mx-auto max-w-3xl text-center">
           <h1 className="vx-display text-balance text-[40px] sm:text-[56px]">{t('app.explore.start')}</h1>
-          <p className="mt-3 max-w-[62ch] text-pretty leading-[1.6] text-vx-fg-body">{t('app.explore.startIntro')}</p>
+          <div className="vx-prompt-ring mt-6">
+            <PriceSlip models={models} priceReady={live} onStart={() => { void recordHomeStart('create'); }} />
+          </div>
         </header>
 
-        <section aria-label={t('app.explore.start')} className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section aria-label={t('app.explore.start')} className="-mx-4 my-6 flex gap-2 overflow-x-auto [scrollbar-width:none] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4">
           {orderStarts(profile.ready ? profile.role : null, profile.ready ? profile.goal : null).filter((key) => FILM_STUDIO_ENABLED || key !== 'film').map((key, index) => (
             key === 'create' ? <StarterCard href="/app/create" key={key} label={t('label.Create')} description={t('app.explore.createStart')} icon="create" suggested={suggestedLabel(index)} />
               : key === 'social' ? <StarterCard href="/social-cinema" key={key} label={t('label.Social Cinema')} description={t('streaming.description')} icon="social" suggested={suggestedLabel(index)} />
@@ -91,16 +97,22 @@ export default function Explore() {
           ))}
         </section>
 
+        {/* Pictures come before the statistics, the invitation and the promotion. */}
+        <SwapRow />
+        <section aria-labelledby="explore-presets-title" className="mb-12">
+          <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
+          <HomeTemplateCatalog />
+        </section>
         <YourWinsCard />
         <VibeOffer status={vibe.status} onSkipped={vibe.reload} />
-        <Link href="/app/oddlings" className="group mb-12 grid overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.99] lg:grid-cols-[.9fr_1.1fr]">
+        <Link href="/app/oddlings" className="group mt-8 grid overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.99] lg:grid-cols-[.9fr_1.1fr]">
           <div className="relative min-h-52 overflow-hidden bg-vx-base lg:min-h-64">
             <Image
               src="/oddlings/oddling-body-chaos.webp"
               width={1600}
               height={800}
               alt={t("app.explore.castAlt")}
-              loading="eager"
+              loading="lazy"
               sizes="(max-width: 1023px) 100vw, 55vw"
               className="absolute inset-0 h-full w-full object-cover outline -outline-offset-1 outline-white/10 transition-transform duration-300 ease-(--vx-ease-out) motion-safe:group-hover:scale-[1.02]"
             />
@@ -114,12 +126,6 @@ export default function Explore() {
             <span className="mt-5 font-bold text-vx-accent">{t("app.explore.openOddlings")}</span>
           </span>
         </Link>
-        <SwapRow />
-        <section aria-labelledby="explore-presets-title">
-          <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
-          <p className="mb-7 mt-2 max-w-[72ch] text-pretty leading-[1.6] text-vx-fg-body">{t('app.templates.intro')}</p>
-          <HomeTemplateCatalog />
-        </section>
       </Main>
     </div>
   );

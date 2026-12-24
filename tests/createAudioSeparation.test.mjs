@@ -34,7 +34,7 @@ test('generic Create entry points contain image and video, not audio', () => {
   const mobileHome = read('apps/mobile/src/app/(app)/(tabs)/index.tsx');
   const authenticatedMediaQa = read('e2e/authenticated-media.spec.mjs');
   assert.match(priceSlip, /m\.kind === 'image' \|\| m\.kind === 'video'/);
-  assert.match(priceSlip, /\['video', 'image'\]/);
+  assert.match(priceSlip, /KINDS = \[\['image', 'home\.models\.image'\], \['video', 'home\.models\.video'\]\]/);
   assert.doesNotMatch(createGoals.match(/CREATE_GOALS = \[[\s\S]*?\];/)?.[0] ?? '', /audio|all/);
   assert.match(firstGoalCard, /id !== 'audio'/);
   assert.doesNotMatch(mobileCreate.match(/const MAKE:[\s\S]*?\];/)?.[0] ?? '', /audio/);
